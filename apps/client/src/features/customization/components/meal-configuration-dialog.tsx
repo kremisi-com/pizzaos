@@ -7,17 +7,19 @@ import { createPortal } from "react-dom";
 import { CollapsibleSection } from "./collapsible-section";
 import { PizzaFoodDetails } from "./pizza-food-details";
 import { ProductPairings } from "./product-pairings";
+import { MealChoiceDialog } from "./meal-choice-dialog";
+import { mealChoicePreview } from "../meal-choice-model";
+import choiceStyles from "./meal-choice-dialog.module.css";
 import styles from "./product-detail-screen.module.css";
 import live from "./live-pizza-editor.module.css";
 
 const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const money = (cents: number) => euro.format(cents / 100);
-const delta = (cents: number) => cents === 0 ? "Incluso" : `${cents > 0 ? "+" : "−"}${money(Math.abs(cents))}`;
+const delta = (cents: number) => cents === 0 ? "" : `${cents > 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 
 function validPhase(product: IndividualProduct, index: number, selection: MealSelection | undefined, products: IndividualProduct[]) {
   const step = product.meal?.steps[index];
-  return Boolean(step && selection && resolveMealComposition({ ...product, priceCents: 0, meal: { steps: [{ ...step,
-    alternatives: step.alternatives.map(item => ({ ...item, priceCents: 0 })) }] } }, [selection], products).valid);
+  return Boolean(step && selection && step.id === selection.stepId && mealChoicePreview(product, selection, products).valid);
 }
 
 function firstInvalidPhase(product: IndividualProduct, selections: MealSelection[], products: IndividualProduct[]) {
@@ -31,6 +33,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const openPhase = useRef<HTMLDivElement>(null);
+  const choiceWasOpen = useRef(false);
   const title = useId();
   const [draft, setDraft] = useState(() => ({ selections: structuredClone(line?.mealSelections ?? []), recovered: false }));
   const [openStepId, setOpenStepId] = useState<string | null>(() => {
@@ -38,6 +41,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     return product.meal?.steps[Math.max(0, invalid)]?.id ?? null;
   });
   const [notes, setNotes] = useState(line?.notes ?? "");
+  const [pending, setPending] = useState<{ selection: MealSelection; hadSelection: boolean } | null>(null);
   const steps = product.meal?.steps ?? [];
   const selections = draft.selections.flatMap(choice => {
     const source = store.products.find(item => item.id === choice.productId);
@@ -57,7 +61,8 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
   }
   const preview = resolveMealComposition(product, selections, store.products);
   const count = line?.quantity ?? quantity;
-  const canSave = !disabled && product.available && preview.valid;
+  const orderingDisabled = disabled || !store.acceptingOrders;
+  const canSave = !orderingDisabled && product.available && preview.valid;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]
     .filter(label => avoid.some(value => menuAllergenKey(label) === menuAllergenKey(value)));
   useEffect(() => {
@@ -67,20 +72,34 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     return () => { panel?.close(); if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
   }, []);
   useEffect(() => {
+    if (pending) {
+      choiceWasOpen.current = true;
+      return;
+    }
+    if (choiceWasOpen.current) {
+      choiceWasOpen.current = false;
+      const active = document.activeElement;
+      // The child restores its trigger. Fall back to the current phase if catalog recovery removed it.
+      if (active instanceof HTMLElement && dialog.current?.contains(active) && !active.closest("[inert]")) return;
+    }
     const header = openPhase.current?.querySelector("button");
     header?.focus({ preventScroll: true });
     header?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-  }, [openStepId]);
+  }, [openStepId, pending]);
 
   function choose(index: number, productId: string) {
     const step = steps[index];
-    if (!step || selections.some(item => item.stepId === step.id && item.productId === productId)) return;
-    setDraft(current => ({ ...current, selections: [...current.selections.filter(item => item.stepId !== step.id),
-      { stepId: step.id, productId, removedIngredientIds: [], notes: "" }] }));
-    if (steps[index + 1]) setOpenStepId(steps[index + 1].id);
+    if (!step || orderingDisabled || !product.available) return;
+    const previous = selections.find(item => item.stepId === step.id);
+    setPending({ selection: structuredClone(previous?.productId === productId ? previous
+      : { stepId: step.id, productId, removedIngredientIds: [], notes: "" }), hadSelection: Boolean(previous) });
   }
-  function update(stepId: string, change: Partial<MealSelection>) {
-    setDraft(current => ({ ...current, selections: current.selections.map(item => item.stepId === stepId ? { ...item, ...change } : item) }));
+  function confirmChoice(selection: MealSelection) {
+    if (!pending || orderingDisabled || !mealChoicePreview(product, selection, store.products).valid) return;
+    const index = steps.findIndex(item => item.id === selection.stepId);
+    setDraft(current => ({ ...current, selections: [...current.selections.filter(item => item.stepId !== selection.stepId), selection] }));
+    setOpenStepId(pending.hadSelection ? selection.stepId : steps[index + 1]?.id ?? selection.stepId);
+    setPending(null);
   }
   function save() {
     if (!canSave) return;
@@ -90,7 +109,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
   }
   if (typeof document === "undefined") return null;
   const action = recovered ? "Conferma modifica" : edit ? "Aggiorna scelta" : "Aggiungi al carrello";
-  return createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}
+  return <>{createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
       <section className={styles.hero}>
@@ -109,10 +128,19 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
           const selection = selections.find(item => item.stepId === step.id);
           const child = store.products.find(item => item.id === selection?.productId);
           const adjustment = step.alternatives.find(item => item.productId === selection?.productId)?.priceCents ?? 0;
-          const removable = child ? mealRemovableIngredientIds(child) : [];
           return <div key={step.id} ref={openStepId === step.id ? openPhase : undefined}>
             <CollapsibleSection icon="🍽️" title={step.name} currentValue={child?.name ?? "Scegli una voce"}
               delta={adjustment} isOpen={openStepId === step.id}
+              summary={child && selection ? <div className={choiceStyles.summary}>
+                <button type="button" className={choiceStyles.name} disabled={orderingDisabled || !product.available} onClick={() => choose(index, child.id)}>
+                  <span>{child.name}</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
+                  </svg>
+                </button>
+                <button type="button" className={choiceStyles.edit} disabled={orderingDisabled || !product.available} onClick={() => choose(index, child.id)}
+                  aria-label={`Personalizza Scelta: ${step.name} — ${child.name}`}>Personalizza Scelta</button>
+              </div> : undefined}
               onToggle={() => setOpenStepId(current => current === step.id ? null : step.id)}>
               <div className={styles.optionList} role="radiogroup" aria-label={step.name}>
                 {step.alternatives.map(alternative => {
@@ -122,7 +150,8 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
                   const available = validPhase(product, index, { stepId: step.id, productId: item.id, removedIngredientIds: [], notes: "" }, store.products);
                   return <label key={item.id} className={`${live.optionControl} ${styles.optionRow} ${chosen ? styles.optionRowActive : ""}`}>
                     <input className={styles.hiddenInput} type="radio" name={`${title}-${step.id}`} checked={chosen}
-                      disabled={disabled || !available} onChange={() => choose(index, item.id)} />
+                      disabled={orderingDisabled || !product.available || !available}
+                      onClick={() => { if (chosen) choose(index, item.id); }} onChange={() => { if (!chosen) choose(index, item.id); }} />
                     <span className={styles.optionInfo}><span className={styles.optionTitle}>{item.name}</span>
                       {!available && <span className={styles.optionDescription}>Non disponibile</span>}</span>
                     <span className={styles.optionRight}><span className={styles.optionDelta}>{delta(alternative.priceCents)}</span>
@@ -130,40 +159,19 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
                   </label>;
                 })}
               </div>
-              {child && selection && <div role="group" aria-label={`Personalizza ${child.name}`}>
-                {removable.length > 0 && <div className={styles.ingredientList}>
-                  {removable.map(id => {
-                    const name = child.foodIngredients?.find(item => item.id === id)?.name ?? id;
-                    const included = !selection.removedIngredientIds.includes(id);
-                    return <div key={id} className={`${styles.ingredientRow} ${live.ingredientRow}`}>
-                      <div className={styles.ingredientInfo}><h3 className={styles.ingredientName}>{name}</h3></div>
-                      <button type="button" className={`${styles.ingredientToggle} ${included ? styles.ingredientToggleActive : ""}`}
-                        aria-label={`${name} ${included ? "incluso" : "escluso"}`} aria-pressed={included} disabled={disabled}
-                        onClick={() => update(step.id, { removedIngredientIds: included ? [...selection.removedIngredientIds, id] : selection.removedIngredientIds.filter(value => value !== id) })}>
-                        <span className={styles.ingredientToggleIndicator} aria-hidden="true" />
-                        <span className={styles.ingredientToggleLabel}>{included ? "Incluso" : "Escluso"}</span>
-                      </button>
-                    </div>;
-                  })}
-                </div>}
-                <label className={`${styles.noteField} ${live.feedback}`}><span className={styles.noteLabel}>Note per la cucina</span>
-                  <textarea className={styles.noteTextarea} value={selection.notes} maxLength={1000} rows={3} disabled={disabled}
-                    onChange={event => update(step.id, { notes: event.target.value })} /></label>
-                {!validPhase(product, index, selection, store.products) && <p className={`${live.feedback} ${live.status}`}>Questa scelta non è più disponibile. Controlla il prodotto selezionato.</p>}
-              </div>}
             </CollapsibleSection>
           </div>;
         })}
         {!steps.length && <p className={live.feedback}>Questo Menu non contiene fasi disponibili.</p>}
       </div>
-      <ProductPairings store={store} product={product} disabled={disabled} onChoose={onChoosePairing} />
+      <ProductPairings store={store} product={product} disabled={orderingDisabled} onChoose={onChoosePairing} />
       <section className={styles.noteSection} aria-labelledby={`${title}-notes`}>
         <div className={styles.noteHeader}><span className={styles.noteIcon} aria-hidden="true">📝</span>
           <div className={styles.noteCopy}><h2 id={`${title}-notes`} className={styles.noteTitle}>Note per la cucina</h2>
             <p className={styles.noteDescription}>Aggiungi richieste semplici come taglio, cottura o confezione separata.</p></div>
         </div>
         <label className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
-          <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={disabled}
+          <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
             onChange={event => setNotes(event.target.value)} /></label>
       </section>
       <div className={styles.stickyCtaWrapper} aria-live="polite">
@@ -174,5 +182,8 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
         </button>
       </div>
     </div>
-  </dialog>, document.body);
+  </dialog>, document.body)}
+    {pending && <MealChoiceDialog store={store} menu={product} initialSelection={pending.selection} disabled={disabled} avoid={avoid}
+      onClose={() => setPending(null)} onSave={confirmChoice} />}
+  </>;
 }

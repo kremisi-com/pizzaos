@@ -1,0 +1,1 @@
+- [x] **choice-detail**: scheda isolata della scelta Menu, conferma/annullamento, riapertura, prezzi, recupero catalogo e regressioni.

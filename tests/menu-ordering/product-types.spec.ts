@@ -100,19 +100,24 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     }).toPass({ timeout: 60_000 });
     await admin.getByRole("button", { name: "Modifica Box prova", exact: true }).click();
     await expect(admin.getByRole("button", { name: "Aggiungi gruppo di scelte", exact: true })).toBeVisible();
-    await admin.locator("summary").filter({ hasText: "Tre scelte" }).click();
-    await admin.getByLabel("Quantità massima").fill("4");
-    await admin.getByLabel("Quantità minima").fill("2");
-    await admin.getByLabel("Consenti più unità della stessa scelta").uncheck();
+    const boxChoices = admin.getByRole("region", { name: "Scelte del cliente" });
+    await boxChoices.locator("summary").filter({ hasText: "Tre scelte" }).click();
+    await boxChoices.getByRole("combobox", { name: "Quantità richieste", exact: true }).selectOption({ label: "Intervallo" });
+    await boxChoices.getByRole("spinbutton", { name: "Quantità massima", exact: true }).fill("4");
+    await boxChoices.getByRole("spinbutton", { name: "Quantità massima", exact: true }).blur();
+    await boxChoices.getByRole("spinbutton", { name: "Quantità minima", exact: true }).fill("2");
+    await boxChoices.getByRole("spinbutton", { name: "Quantità minima", exact: true }).blur();
+    await boxChoices.getByRole("checkbox", { name: "Consenti più unità della stessa scelta" }).uncheck();
     await admin.getByRole("heading", { name: "Il tuo menu", exact: true }).click();
     await expect.poll(async () => {
       const current = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
       const group = current.drafts.find(entry => entry.id === seed.id)?.products.find(product => product.id === box.id)?.groups?.[0];
       return group ? { min: group.min, max: group.max, allowRepeat: group.allowRepeat } : null;
     }).toEqual({ min: 2, max: 4, allowRepeat: false });
-    await admin.getByLabel("Quantità minima").fill("3");
-    await admin.getByLabel("Quantità massima").fill("3");
-    await admin.getByLabel("Consenti più unità della stessa scelta").check();
+    await boxChoices.getByRole("combobox", { name: "Quantità richieste", exact: true }).selectOption({ label: "Quantità esatta" });
+    await boxChoices.getByRole("spinbutton", { name: "Quantità esatta", exact: true }).fill("3");
+    await boxChoices.getByRole("spinbutton", { name: "Quantità esatta", exact: true }).blur();
+    await boxChoices.getByRole("checkbox", { name: "Consenti più unità della stessa scelta" }).check();
     await admin.getByRole("heading", { name: "Il tuo menu", exact: true }).click();
     await expect.poll(async () => {
       const current = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
@@ -141,24 +146,40 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     await page.getByRole("button", { name: "Aggiungi Menu prova", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Menu prova", exact: true });
     const portataHeader = editor.getByRole("button", { name: /^Portata / });
-    const portataPanel = editor.locator(`[id="${await portataHeader.getAttribute("aria-controls")}"]`);
+    const beverageHeader = editor.getByRole("button", { name: /^Bibita / });
+    const add = editor.getByRole("button", { name: /[0-9].*Aggiungi al carrello/ });
     await expect(editor.getByRole("radio", { name: /Panino prova/ })).not.toBeChecked();
-    await editor.getByRole("radio", { name: /Panino prova/ }).locator("..").click();
-    await editor.getByRole("button", { name: /^Portata / }).click();
-    await expect(editor.getByRole("button", { name: "Formaggio prova incluso", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await editor.getByRole("button", { name: "Formaggio prova incluso", exact: true }).click();
-    await portataPanel.getByRole("textbox", { name: "Note per la cucina", exact: true }).fill("Ben caldo");
-    for (const name of ["Impasto", "Formato", "Extra", "Abbinamenti"]) {
-      await expect(editor.getByRole("heading", { name, exact: true })).toHaveCount(0);
+    await expect(editor.getByRole("radio", { name: /Panino prova/ })).not.toHaveAccessibleName(/Incluso/i);
+    await editor.getByRole("radiogroup", { name: "Portata" }).getByText("Panino prova", { exact: true }).click();
+    const sandwichDetail = page.getByRole("dialog", { name: "Panino prova", exact: true });
+    await expect(sandwichDetail).toBeVisible();
+    await expect(sandwichDetail).toHaveCSS("height", "844px");
+    await sandwichDetail.getByRole("button", { name: /^Ingredienti/ }).click();
+    await expect(sandwichDetail.getByRole("button", { name: "Formaggio prova incluso", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await sandwichDetail.getByRole("button", { name: "Formaggio prova incluso", exact: true }).click();
+    await sandwichDetail.getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ }).fill("Ben caldo");
+    for (const name of ["Impasto", "Formato", "Extra", "Abbinamenti consigliati", "Quantità"]) {
+      await expect(sandwichDetail.getByRole("heading", { name, exact: true })).toHaveCount(0);
     }
-    await editor.getByRole("button", { name: /^Bibita / }).click();
-    await expect(editor.getByRole("radio", { name: /Acqua prova/ })).not.toBeChecked();
-    await editor.getByRole("radio", { name: /Acqua prova/ }).locator("..").click();
-    await editor.getByRole("button", { name: /^Portata / }).click();
-    await expect(editor.getByRole("radio", { name: /Panino prova/ })).toBeChecked();
-    await expect(editor.getByRole("button", { name: "Formaggio prova escluso", exact: true })).toHaveAttribute("aria-pressed", "false");
-    await expect(portataPanel.getByRole("textbox", { name: "Note per la cucina", exact: true })).toHaveValue("Ben caldo");
-    await editor.getByRole("button", { name: /^Bibita / }).click();
+    await sandwichDetail.getByRole("button", { name: /Aggiungi al menu/i }).click();
+    await expect(sandwichDetail).toHaveCount(0);
+    await expect(portataHeader).toHaveAttribute("aria-expanded", "false");
+    await expect(beverageHeader).toHaveAttribute("aria-expanded", "true");
+    await expect(add).toBeDisabled();
+    await expect(editor.getByRole("button", { name: "Panino prova", exact: true })).toBeVisible();
+    await editor.getByRole("radiogroup", { name: "Bibita" }).getByText("Acqua prova", { exact: true }).click();
+    const drinkDetail = page.getByRole("dialog", { name: "Acqua prova", exact: true });
+    await expect(drinkDetail.getByText(/[-−].*0,50/)).toBeVisible();
+    await expect(drinkDetail.getByRole("button", { name: /incluso|escluso/ })).toHaveCount(0);
+    await drinkDetail.getByRole("button", { name: /Aggiungi al menu/i }).click();
+    await editor.getByRole("button", { name: /Personalizza Scelta.*Portata/i }).click();
+    if (await sandwichDetail.getByRole("button", { name: /^Ingredienti/ }).getAttribute("aria-expanded") !== "true") {
+      await sandwichDetail.getByRole("button", { name: /^Ingredienti/ }).click();
+    }
+    await expect(sandwichDetail.getByRole("button", { name: "Formaggio prova escluso", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(sandwichDetail.getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ })).toHaveValue("Ben caldo");
+    await sandwichDetail.getByRole("button", { name: /Aggiungi al menu/i }).click();
+    await expect(add).toHaveAccessibleName(/11,50/);
     await editor.screenshot({ path: testInfo.outputPath("menu-cliente-mobile.png") });
     await editor.getByRole("button", { name: /[0-9].*Aggiungi al carrello/ }).click();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
@@ -168,6 +189,7 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     const quoted = await quoting;
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const request = quoted.request().postDataJSON() as { cart: { lines: { productId: string; optionIds: string[]; selections?: unknown[]; mealSelections?: unknown[] }[] } };
+    expect(request.cart.lines).toHaveLength(1);
     const sentLine = request.cart.lines.find(line => line.productId === parent.id)!;
     expect(sentLine.optionIds).toEqual([]);
     expect(sentLine.selections ?? []).toEqual([]);

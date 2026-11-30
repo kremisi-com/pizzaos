@@ -1,0 +1,40 @@
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 0 20px 20px 52px;
+}
+
+.name, .edit {
+  border: 0;
+  min-height: 44px;
+  padding: 8px 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--pizzaos-color-foreground);
+  font-weight: 600;
+}
+
+.name span { overflow-wrap: anywhere; }
+.name svg { flex-shrink: 0; }
+
+.edit {
+  color: var(--pizzaos-color-primary);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.name:disabled, .edit:disabled { opacity: .55; cursor: default; }

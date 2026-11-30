@@ -311,3 +311,8 @@ Il 30 novembre 2026 Andrea approva l'implementazione del [piano UX Box](../desig
 ## Visibilità della ricetta nel menu cliente
 
 Andrea richiede il checkbox **visualizza ricetta nel menu** sotto **Ricetta base**, prima della ricetta, e conferma il 30 novembre 2026 che sia selezionato di default. Togliendo la spunta si nasconde la riga ingredienti nel menu cliente; la ricetta rimane salvata. La scelta segue bozza e pubblicazione. [Flusso corrente](flows/menu-ordering.md).
+
+
+## Scheda dedicata della scelta Menu
+
+Il 30 novembre 2026 Andrea approva il piano che sostituisce la personalizzazione interna alla fase: selezionare un'alternativa apre una scheda a pagina intera dell'istanza in quella fase. **Aggiungi al menu** conferma e avanza soltanto alla prima scelta; modifiche/sostituzioni tornano alla fase corrente. Chiudere/Escape scarta la preparazione e conserva l'eventuale scelta confermata. Nome cliccabile con pennino e **Personalizza Scelta** riaprono la scheda. Restano rimozioni solo Pizza/Panino, note per tutti, impasto/formato automatici e nessun extra. Solo nei prezzi del Menu il supplemento zero resta vuoto; Incluso/Escluso ingredienti invariato. Conferma finale del Menu e prezzo fisso più variazioni restano quelli correnti. [Flusso](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi), [SDD](../design/2026-11-30-meal-choice-detail/design.md).

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyPizzaCatalog, materializePizzaMenu, type IndividualCart, type IndividualLine, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
-import { cleanupDom, domFireEvent, domScreen, renderDom } from "@pizzaos/testing";
+import { cleanupDom, domFireEvent, domScreen, domWithin, renderDom } from "@pizzaos/testing";
 import { MenuLineEditor } from "../features/menu";
 import { LivePizzaEditor } from "../features/customization";
 import { IndividualCartScreen } from "../features/cart";
@@ -181,6 +181,9 @@ describe("recupero esplicito delle personalizzazioni obsolete", () => {
     expect(choice.checked).toBe(false);
     expect(save).not.toHaveBeenCalled();
     domFireEvent.click(choice);
+    const child = domWithin(domScreen.getByRole("dialog", { name: "Portata" }));
+    domFireEvent.click(child.getByRole("button", { name: /Aggiungi al menu/i }));
+    expect(save).not.toHaveBeenCalled();
     expect((domScreen.getByRole("radio", { name: /Acqua/ }) as HTMLInputElement).checked).toBe(true);
     domFireEvent.click(confirm());
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Ben cotta", mealSelections: [

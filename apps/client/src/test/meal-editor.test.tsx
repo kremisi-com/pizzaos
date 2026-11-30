@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { materializeSandwich, type IndividualLine, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
-import { cleanupDom, domFireEvent, domScreen, domWithin, renderDom } from "@pizzaos/testing";
+import { cleanupDom, domFireEvent, domScreen, domWaitFor, domWithin, renderDom } from "@pizzaos/testing";
 import { MenuLineEditor, OperationalMenu } from "../features/menu";
 import { appendMenuLine } from "../features/menu/live-menu-model";
 import { copyIndividualCart, isIndividualCart, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
@@ -61,13 +61,22 @@ it("preserves different Menu compositions in cart identity, storage and editing"
 });
 
 
-function phase(name: string) {
-  return domWithin(domScreen.getByRole("radiogroup", { name }).parentElement!);
+
+function parent() { return domWithin(domScreen.getByRole("dialog", { name: meal.name })); }
+function child(name: string) { return domWithin(domScreen.getByRole("dialog", { name })); }
+function header(name: string) { return parent().getByRole("button", { name: new RegExp(`^${name} `) }); }
+function show(name: string) { const button = header(name); if (button.getAttribute("aria-expanded") !== "true") domFireEvent.click(button); }
+function choose(step: string, name: string) {
+  show(step);
+  domFireEvent.click(domWithin(parent().getByRole("radiogroup", { name: step })).getByRole("radio", { name: new RegExp(`^${name}`) }));
+  return child(name);
 }
-function header(name: string) { return domScreen.getByRole("button", { name: new RegExp(`^${name} `) }); }
-function show(name: string) {
-  const button = header(name);
-  if (button.getAttribute("aria-expanded") !== "true") domFireEvent.click(button);
+function notes(name: string) { return child(name).getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ }); }
+function confirmChild(name: string) { domFireEvent.click(child(name).getByRole("button", { name: /Aggiungi al menu/i })); }
+function closeChild(name: string) { domFireEvent.click(child(name).getByRole("button", { name: /Chiudi/ })); }
+function removeTomato(name: string) {
+  if (!child(name).queryByRole("button", { name: "Pomodoro incluso" })) domFireEvent.click(child(name).getByRole("button", { name: /^Ingredienti/ }));
+  domFireEvent.click(child(name).getByRole("button", { name: "Pomodoro incluso" }));
 }
 function menuView(products = store.products, product = meal, line?: IndividualLine) {
   const onSave = vi.fn();
@@ -75,105 +84,262 @@ function menuView(products = store.products, product = meal, line?: IndividualLi
   domFireEvent.click(domScreen.getByRole("button", { name: `${line ? "Modifica" : "Personalizza"} ${product.name}` }));
   return { onSave, view };
 }
+function savedLine(): IndividualLine { return { productId: meal.id, quantity: 2, optionIds: [], notes: "Nota finale", mealSelections: [
+  { stepId: "portata", productId: base.id, removedIngredientIds: ["pomodoro"], notes: "Ben caldo" },
+  { stepId: "bibita", productId: water.id, removedIngredientIds: [], notes: "Fredda" }
+] }; }
 
-it("espande le fasi dopo la scelta e salva ingredienti, note della fase e note finali", () => {
+it("apre la scheda prima di avanzare e conferma le scelte solo nella bozza Menu", () => {
   const { onSave } = menuView();
-  expect(header("Portata").getAttribute("aria-expanded")).toBe("true");
-  expect((domScreen.getByRole("button", { name: /Aggiungi al carrello/ }) as HTMLButtonElement).disabled).toBe(true);
-  domFireEvent.click(phase("Portata").getByRole("radio", { name: /Panino/ }));
+  const outer = domScreen.getByRole("dialog", { name: meal.name });
+  const mainHeader = header("Portata"); const drinkHeader = header("Bibita");
+  domFireEvent.change(parent().getByLabelText("Messaggio opzionale"), { target: { value: "Da dividere" } });
+  choose("Portata", "Panino");
+  expect(outer.isConnected).toBe(true);
+  expect(mainHeader.getAttribute("aria-expanded")).toBe("true");
+  expect(drinkHeader.getAttribute("aria-expanded")).toBe("false");
+  expect(onSave).not.toHaveBeenCalled();
+  removeTomato("Panino");
+  domFireEvent.change(notes("Panino"), { target: { value: "Ben caldo" } });
+  for (const name of ["Impasto", "Formato", "Extra", "Abbinamenti consigliati", "Quantità"]) expect(child("Panino").queryByRole("heading", { name })).toBeNull();
+  expect(child("Panino").queryByRole("spinbutton")).toBeNull();
+  expect((notes("Panino") as HTMLTextAreaElement).maxLength).toBe(1000);
+  confirmChild("Panino");
+  expect(onSave).not.toHaveBeenCalled();
   expect(header("Portata").getAttribute("aria-expanded")).toBe("false");
   expect(header("Bibita").getAttribute("aria-expanded")).toBe("true");
-  show("Portata");
-  const main = phase("Portata");
-  domFireEvent.click(main.getByRole("button", { name: "Pomodoro incluso" }));
-  domFireEvent.change(main.getByLabelText("Note per la cucina"), { target: { value: "Ben caldo" } });
-  show("Bibita");
-  domFireEvent.click(phase("Bibita").getByRole("radio", { name: /Acqua/ }));
-  expect(phase("Bibita").queryByRole("button", { pressed: true })).toBeNull();
-  domFireEvent.change(phase("Bibita").getByLabelText("Note per la cucina"), { target: { value: "Fredda" } });
-  domFireEvent.change(domScreen.getByLabelText("Messaggio opzionale"), { target: { value: "Da dividere" } });
-  expect(domScreen.getByTestId("customization-total-value").textContent).toMatch(/11,50/);
-  expect(domScreen.queryByRole("button", { name: "Scelta Successiva" })).toBeNull();
-  expect(domScreen.queryByRole("button", { name: "Indietro" })).toBeNull();
-  domFireEvent.click(domScreen.getByRole("button", { name: /Aggiungi al carrello/ }));
+  choose("Bibita", "Acqua");
+  expect(child("Acqua").queryByRole("button", { name: /incluso|escluso/ })).toBeNull();
+  domFireEvent.change(notes("Acqua"), { target: { value: "Fredda" } }); confirmChild("Acqua");
+  expect(onSave).not.toHaveBeenCalled();
+  expect((parent().getByLabelText("Messaggio opzionale") as HTMLTextAreaElement).value).toBe("Da dividere");
+  expect((parent().getByLabelText("Messaggio opzionale") as HTMLTextAreaElement).maxLength).toBe(500);
+  domFireEvent.click(parent().getByRole("button", { name: /11,50.*Aggiungi al carrello/ }));
+  expect(onSave).toHaveBeenCalledOnce();
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ notes: "Da dividere", mealSelections: [
     { stepId: "portata", productId: "panino", removedIngredientIds: ["pomodoro"], notes: "Ben caldo" },
     { stepId: "bibita", productId: "acqua", removedIngredientIds: [], notes: "Fredda" }
   ] }));
 });
 
-it("conserva le altre fasi e ripristina solo ingredienti e note della scelta sostituita", () => {
+it.each(["chiusura", "Escape"])("annulla la prima scelta con %s senza salvare la bozza", method => {
+  const { onSave } = menuView(); choose("Portata", "Panino"); removeTomato("Panino");
+  domFireEvent.change(notes("Panino"), { target: { value: "Da scartare" } });
+  if (method === "Escape") {
+    const dialog = domScreen.getByRole("dialog", { name: "Panino" });
+    domFireEvent.keyDown(dialog, { key: "Escape", code: "Escape" });
+    domFireEvent(dialog, new Event("cancel", { cancelable: true }));
+  } else closeChild("Panino");
+  expect(domScreen.queryByRole("dialog", { name: "Panino" })).toBeNull();
+  expect((parent().getByRole("radio", { name: /^Panino/ }) as HTMLInputElement).checked).toBe(false);
+  expect((parent().getByRole("button", { name: /Aggiungi al carrello/ }) as HTMLButtonElement).disabled).toBe(true);
+  choose("Portata", "Panino"); expect((notes("Panino") as HTMLTextAreaElement).value).toBe("");
+  removeTomato("Panino"); closeChild("Panino"); expect(onSave).not.toHaveBeenCalled();
+});
+
+it("nome e Personalizza Scelta riaprono anche una fase chiusa e annulla conserva i valori", () => {
+  const line = savedLine(); const original = structuredClone(line);
+  const { onSave } = menuView(store.products, meal, line);
+  if (header("Portata").getAttribute("aria-expanded") === "true") domFireEvent.click(header("Portata"));
+  const mainHeader = header("Portata");
+  expect(parent().getAllByRole("button").every(button => !button.parentElement?.closest("button"))).toBe(true);
+  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  expect((notes("Panino") as HTMLTextAreaElement).value).toBe("Ben caldo");
+  expect(mainHeader.getAttribute("aria-expanded")).toBe("false");
+  domFireEvent.change(notes("Panino"), { target: { value: "Da scartare" } }); closeChild("Panino");
+  domFireEvent.click(parent().getAllByRole("button", { name: /^Personalizza scelta/i })[0]);
+  expect((notes("Panino") as HTMLTextAreaElement).value).toBe("Ben caldo");
+  if (!child("Panino").queryByRole("button", { name: "Pomodoro escluso" })) domFireEvent.click(child("Panino").getByRole("button", { name: /^Ingredienti/ }));
+  expect(child("Panino").getByRole("button", { name: "Pomodoro escluso" })).toBeTruthy();
+  domFireEvent.change(notes("Panino"), { target: { value: "Aggiornata" } }); confirmChild("Panino");
+  expect(header("Bibita").getAttribute("aria-expanded")).toBe("false");
+  expect(onSave).not.toHaveBeenCalled(); domFireEvent.click(parent().getByRole("button", { name: /Aggiorna scelta/ }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [{ ...line.mealSelections![0], notes: "Aggiornata" }, line.mealSelections![1]] }));
+  expect(line).toEqual(original);
+});
+
+it("annulla una sostituzione e azzera note e rimozioni solo dopo la conferma", () => {
   const alternate = { ...base, id: "altro", name: "Altro panino" };
-  const configured = { ...meal, meal: { steps: meal.meal!.steps.map((step, index) => index === 0
-    ? { ...step, alternatives: [...step.alternatives, { productId: alternate.id, priceCents: 50 }] } : step) } };
-  const { onSave } = menuView([base, water, alternate, configured], configured);
-  domFireEvent.click(phase("Portata").getByRole("radio", { name: /^Panino/ }));
-  show("Portata");
-  domFireEvent.click(phase("Portata").getByRole("button", { name: "Pomodoro incluso" }));
-  domFireEvent.change(phase("Portata").getByLabelText("Note per la cucina"), { target: { value: "Prima nota" } });
-  show("Bibita");
-  domFireEvent.click(phase("Bibita").getByRole("radio", { name: /Acqua/ }));
-  domFireEvent.change(phase("Bibita").getByLabelText("Note per la cucina"), { target: { value: "Fredda" } });
-  show("Portata");
-  expect(phase("Portata").getByRole("button", { name: "Pomodoro escluso" })).toBeTruthy();
-  domFireEvent.click(phase("Portata").getByRole("radio", { name: /Altro panino/ }));
-  domFireEvent.click(domScreen.getByRole("button", { name: /Aggiungi al carrello/ }));
-  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSelections: [
-    { stepId: "portata", productId: "altro", removedIngredientIds: [], notes: "" },
-    { stepId: "bibita", productId: "acqua", removedIngredientIds: [], notes: "Fredda" }
+  const configured = { ...meal, meal: { steps: meal.meal!.steps.map((step, index) => index === 0 ? { ...step, alternatives: [...step.alternatives, { productId: alternate.id, priceCents: 50 }] } : step) } };
+  const line = savedLine(); const { onSave } = menuView([base, water, alternate, configured], configured, line);
+  choose("Portata", "Altro panino"); expect((notes("Altro panino") as HTMLTextAreaElement).value).toBe(""); closeChild("Altro panino");
+  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  expect((notes("Panino") as HTMLTextAreaElement).value).toBe("Ben caldo"); closeChild("Panino");
+  choose("Portata", "Altro panino"); confirmChild("Altro panino");
+  expect(header("Portata").getAttribute("aria-expanded")).toBe("true"); expect(onSave).not.toHaveBeenCalled();
+  domFireEvent.click(parent().getByRole("button", { name: /Aggiorna scelta/ }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [
+    { stepId: "portata", productId: "altro", removedIngredientIds: [], notes: "" }, line.mealSelections![1]
   ] }));
+});
+
+it("isola lo stesso prodotto in due fasi senza mutare catalogo e altre righe", () => {
+  const configured = { ...meal, meal: { steps: meal.meal!.steps.map(step => ({ ...step, alternatives: [{ productId: base.id, priceCents: 0 }] })) } };
+  const untouched = savedLine(); const original = structuredClone({ base, untouched });
+  const { onSave } = menuView([base, configured], configured);
+  choose("Portata", "Panino"); removeTomato("Panino"); confirmChild("Panino");
+  choose("Bibita", "Panino"); expect((notes("Panino") as HTMLTextAreaElement).value).toBe("");
+  domFireEvent.change(notes("Panino"), { target: { value: "Fredda" } }); confirmChild("Panino");
+  domFireEvent.click(parent().getByRole("button", { name: /Aggiungi al carrello/ }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSelections: [
+    { stepId: "portata", productId: base.id, removedIngredientIds: ["pomodoro"], notes: "" },
+    { stepId: "bibita", productId: base.id, removedIngredientIds: [], notes: "Fredda" }
+  ] })); expect({ base, untouched }).toEqual(original);
+});
+
+it.each([0, 50, -50])("mostra la variazione %i senza listino figlio o Incluso come prezzo", cents => {
+  const configured = { ...meal, meal: { steps: [{ id: "portata", name: "Portata", alternatives: [{ productId: base.id, priceCents: cents }] }] } };
+  const { onSave } = menuView([base, configured], configured);
+  const alternatives = domWithin(parent().getByRole("radiogroup", { name: "Portata" }));
+  expect(alternatives.queryByText("Incluso", { exact: true })).toBeNull();
+  if (cents) expect(alternatives.getAllByText(new RegExp(`${cents > 0 ? "[+]" : "[-−]"}.*0,50`)).length).toBeGreaterThan(0);
+  choose("Portata", "Panino");
+  expect(child("Panino").queryAllByText("Incluso", { exact: true }).every(node => node.closest("button")?.hasAttribute("aria-pressed") === true)).toBe(true);
+  if (cents) expect(child("Panino").getAllByText(new RegExp(`${cents > 0 ? "[+]" : "[-−]"}.*0,50`)).length).toBeGreaterThan(0);
+  confirmChild("Panino");
+  expect(parent().getByRole("button", { name: new RegExp(`${cents === 50 ? "12,50" : cents === -50 ? "11,50" : "12,00"}.*Aggiungi al carrello`) })).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
 });
 
 it("recupera fasi obsolete con conferma esplicita senza mutare la riga", () => {
-  const line: IndividualLine = { productId: meal.id, quantity: 2, optionIds: [], notes: "Nota finale", mealSelections: [
-    { stepId: "fase-rimossa", productId: base.id, removedIngredientIds: [], notes: "" }
-  ] };
+  const line: IndividualLine = { productId: meal.id, quantity: 2, optionIds: [], notes: "Nota finale", mealSelections: [{ stepId: "fase-rimossa", productId: base.id, removedIngredientIds: [], notes: "" }] };
   const { onSave } = menuView(store.products, meal, line);
   expect(domScreen.getAllByRole("status").some(node => /scelte del Menu non sono/.test(node.textContent ?? ""))).toBe(true);
-  domFireEvent.click(phase("Portata").getByRole("radio", { name: /Panino/ }));
-  domFireEvent.click(phase("Bibita").getByRole("radio", { name: /Acqua/ }));
-  domFireEvent.click(domScreen.getByRole("button", { name: "Conferma modifica" }));
+  choose("Portata", "Panino"); confirmChild("Panino"); choose("Bibita", "Acqua"); confirmChild("Acqua");
+  domFireEvent.click(parent().getByRole("button", { name: "Conferma modifica" }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [
-    { stepId: "portata", productId: base.id, removedIngredientIds: [], notes: "" },
-    { stepId: "bibita", productId: water.id, removedIngredientIds: [], notes: "" }
-  ] }));
-  expect(line.mealSelections![0].stepId).toBe("fase-rimossa");
+    { stepId: "portata", productId: base.id, removedIngredientIds: [], notes: "" }, { stepId: "bibita", productId: water.id, removedIngredientIds: [], notes: "" }
+  ] })); expect(line.mealSelections![0].stepId).toBe("fase-rimossa");
 });
 
-it("mostra solo gli abbinamenti del Menu completo dopo le fasi e prima delle note finali", () => {
-  const drink = { ...water, id: "birra", name: "Birra" };
-  const hidden = { ...water, id: "dolce", name: "Dolce" };
-  const configured = { ...meal, pairingProductIds: [drink.id] };
-  const onAdd = vi.fn();
-  renderDom(<OperationalMenu store={{ ...store, products: [{ ...base, pairingProductIds: [hidden.id] }, water, drink, hidden, configured] }}
-    preferences={{ avoid: [], busy: false, message: "", authenticated: false, available: true, retry: vi.fn(), save: vi.fn() }} onAdd={onAdd} />);
+it("conserva le fasi quando aggiunge un abbinamento del Menu completo", () => {
+  const drink = { ...water, id: "birra", name: "Birra" }; const hidden = { ...water, id: "dolce", name: "Dolce" };
+  const configured = { ...meal, pairingProductIds: [drink.id] }; const onAdd = vi.fn();
+  renderDom(<OperationalMenu store={{ ...store, products: [{ ...base, pairingProductIds: [hidden.id] }, water, drink, hidden, configured] }} preferences={{ avoid: [], busy: false, message: "", authenticated: false, available: true, retry: vi.fn(), save: vi.fn() }} onAdd={onAdd} />);
   domFireEvent.click(domScreen.getByRole("button", { name: "Aggiungi Menu pranzo" }));
-  domFireEvent.click(phase("Portata").getByRole("radio", { name: /Panino/ }));
-  domFireEvent.click(phase("Bibita").getByRole("radio", { name: /Acqua/ }));
-  domFireEvent.change(domScreen.getByLabelText("Messaggio opzionale"), { target: { value: "Nota finale" } });
-  const pairing = domScreen.getByRole("region", { name: "Abbinamenti consigliati" });
+  choose("Portata", "Panino"); expect(child("Panino").queryByRole("region", { name: "Abbinamenti consigliati" })).toBeNull();
+  confirmChild("Panino"); choose("Bibita", "Acqua"); confirmChild("Acqua"); expect(onAdd).not.toHaveBeenCalled();
+  domFireEvent.change(parent().getByLabelText("Messaggio opzionale"), { target: { value: "Nota finale" } });
+  const pairing = parent().getByRole("region", { name: "Abbinamenti consigliati" });
   expect(header("Bibita").compareDocumentPosition(pairing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(pairing.compareDocumentPosition(domScreen.getByLabelText("Messaggio opzionale")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(pairing.compareDocumentPosition(parent().getByLabelText("Messaggio opzionale")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(domWithin(pairing).queryByText("Dolce")).toBeNull();
   domFireEvent.click(domWithin(pairing).getByRole("button", { name: "Aggiungi Birra al carrello" }));
   expect(onAdd).toHaveBeenCalledWith({ productId: "birra", quantity: 1, optionIds: [], notes: "" });
-  expect((domScreen.getByLabelText("Messaggio opzionale") as HTMLTextAreaElement).value).toBe("Nota finale");
-  domFireEvent.click(domScreen.getByRole("button", { name: /[0-9].*Aggiungi al carrello/ }));
+  expect((parent().getByLabelText("Messaggio opzionale") as HTMLTextAreaElement).value).toBe("Nota finale");
+  domFireEvent.click(parent().getByRole("button", { name: /[0-9].*Aggiungi al carrello/ }));
   expect(onAdd).toHaveBeenLastCalledWith(expect.objectContaining({ productId: meal.id, notes: "Nota finale", mealSelections: expect.any(Array) }));
 });
 
+it("chiudere il Menu dopo una conferma figlia non salva note o selezioni", () => {
+  const line = savedLine(); const original = structuredClone(line); const { onSave } = menuView(store.products, meal, line);
+  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.change(notes("Panino"), { target: { value: "Nuova nota figlia" } }); confirmChild("Panino");
+  domFireEvent.change(parent().getByLabelText("Messaggio opzionale"), { target: { value: "Nuova nota" } });
+  domFireEvent.click(parent().getByRole("button", { name: "Chiudi personalizzazione" }));
+  expect(onSave).not.toHaveBeenCalled(); expect(line).toEqual(original); expect(domScreen.queryByRole("dialog")).toBeNull();
+});
 
-it("chiudere la composizione modificata non salva note o selezioni", () => {
-  const line: IndividualLine = { productId: meal.id, quantity: 2, optionIds: [], notes: "Nota originale", mealSelections: [
-    { stepId: "portata", productId: base.id, removedIngredientIds: [], notes: "" },
-    { stepId: "bibita", productId: water.id, removedIngredientIds: [], notes: "" }
-  ] };
-  const original = structuredClone(line);
-  const { onSave } = menuView(store.products, meal, line);
-  domFireEvent.click(phase("Portata").getByRole("button", { name: "Pomodoro incluso" }));
-  domFireEvent.change(domScreen.getByLabelText("Messaggio opzionale"), { target: { value: "Nuova nota" } });
-  domFireEvent.click(domScreen.getByRole("button", { name: "Chiudi personalizzazione" }));
+
+it.each(["prodotto rimosso", "prodotto indisponibile", "alternativa rimossa", "fase rimossa"])("impedisce una conferma obsoleta con figlio aperto: %s", change => {
+  const line = savedLine(); const original = structuredClone(line); const { onSave, view } = menuView(store.products, meal, line);
+  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.change(notes("Panino"), { target: { value: "Bozza da non confermare" } });
+  const current: IndividualProduct = change === "fase rimossa" ? { ...meal, meal: { steps: [meal.meal!.steps[1]] } }
+    : change === "alternativa rimossa" ? { ...meal, meal: { steps: [{ ...meal.meal!.steps[0], alternatives: [] }, meal.meal!.steps[1]] } } : meal;
+  const products = [water, current, ...(change === "prodotto rimosso" ? [] : [{ ...base, available: change !== "prodotto indisponibile" }])];
+  view.rerender(<MenuLineEditor store={{ ...store, products }} product={current} line={line} avoid={[]} onSave={onSave} />);
+  const openChild = domScreen.queryByRole("dialog", { name: "Panino" });
+  if (openChild) {
+    const confirm = domWithin(openChild).queryByRole("button", { name: /Aggiungi al menu/i });
+    expect(!confirm || (confirm as HTMLButtonElement).disabled).toBe(true);
+    domFireEvent.click(domWithin(openChild).getByRole("button", { name: /Chiudi/ }));
+  }
   expect(onSave).not.toHaveBeenCalled();
   expect(line).toEqual(original);
-  expect(domScreen.queryByRole("dialog")).toBeNull();
+  expect(parent().getByRole("button", { name: "Acqua" })).toBeTruthy();
+  const notices = [...parent().queryAllByRole("alert"), ...parent().queryAllByRole("status")];
+  expect(notices.some(node => /rimo|eliminat|cambiat|disponibil|scelte/i.test(node.textContent ?? ""))).toBe(true);
+  const save = parent().getByRole("button", { name: /Conferma modifica|Aggiorna scelta/ }) as HTMLButtonElement;
+  if (change === "fase rimossa") {
+    expect(save.disabled).toBe(false); domFireEvent.click(save);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [line.mealSelections![1]] }));
+  } else expect(save.disabled).toBe(true);
+});
+
+it("richiede correzione esplicita quando un ingrediente rimosso non è più ammesso con figlio aperto", () => {
+  const line = savedLine(); const { onSave, view } = menuView(store.products, meal, line);
+  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  const current = { ...base, ingredients: { pane: 1 }, baseIngredientIds: ["pane"], foodIngredients: [{ id: "pane", name: "Pane" }] };
+  view.rerender(<MenuLineEditor store={{ ...store, products: [current, water, meal] }} product={meal} line={line} avoid={[]} onSave={onSave} />);
+  const notices = [...domScreen.queryAllByRole("alert"), ...domScreen.queryAllByRole("status")];
+  expect(notices.some(node => /rimo|ingredient|cambiat|corregg/i.test(node.textContent ?? ""))).toBe(true);
+  expect(onSave).not.toHaveBeenCalled();
+  const openChild = domScreen.queryByRole("dialog", { name: "Panino" });
+  if (openChild) {
+    const confirm = domWithin(openChild).getByRole("button", { name: /Aggiungi al menu/i }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(false);
+    domFireEvent.click(confirm);
+  }
+  expect(onSave).not.toHaveBeenCalled();
+  expect(line.mealSelections![0].removedIngredientIds).toEqual(["pomodoro"]);
+  domFireEvent.click(parent().getByRole("button", { name: /Conferma modifica|Aggiorna scelta/ }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [
+    { ...line.mealSelections![0], removedIngredientIds: [] }, line.mealSelections![1]
+  ] }));
+});
+
+it("disabilita la conferma figlia se l'ordinazione viene chiusa durante la bozza", () => {
+  const { onSave, view } = menuView(); choose("Portata", "Panino");
+  view.rerender(<MenuLineEditor store={{ ...store, acceptingOrders: false }} product={meal} avoid={[]} onSave={onSave} />);
+  const dialog = domScreen.queryByRole("dialog", { name: "Panino" });
+  if (dialog) {
+    const confirm = domWithin(dialog).getByRole("button", { name: /Aggiungi al menu/i }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true); domFireEvent.click(confirm);
+  }
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+
+it("porta il focus alla fase successiva dopo conferma e al nome dopo annulla", async () => {
+  const { onSave } = menuView();
+  const outer = domScreen.getByRole("dialog", { name: meal.name });
+  const choice = parent().getByRole("radio", { name: /^Panino/ });
+  choice.focus();
+  domFireEvent.click(choice);
+  const confirm = child("Panino").getByRole("button", { name: /Aggiungi al menu/i });
+  confirm.focus();
+  domFireEvent.click(confirm);
+  await domWaitFor(() => expect(document.activeElement).toBe(header("Bibita")));
+  const name = parent().getByRole("button", { name: "Panino" });
+  name.focus();
+  domFireEvent.click(name);
+  const close = child("Panino").getByRole("button", { name: /Chiudi/ });
+  close.focus();
+  domFireEvent.click(close);
+  await domWaitFor(() => expect(document.activeElement).toBe(parent().getByRole("button", { name: "Panino" })));
+  expect(outer.isConnected).toBe(true);
+  expect(domScreen.getByRole("dialog", { name: meal.name })).toBe(outer);
+  expect(domScreen.queryByRole("dialog", { name: "Panino" })).toBeNull();
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+it("restituisce il focus a una fase corrente se il catalogo elimina quella della scheda aperta", async () => {
+  const line = savedLine();
+  const { onSave, view } = menuView(store.products, meal, line);
+  const name = parent().getByRole("button", { name: "Panino" });
+  name.focus();
+  domFireEvent.click(name);
+  const current = { ...meal, meal: { steps: [meal.meal!.steps[1]] } };
+  view.rerender(<MenuLineEditor store={{ ...store, products: [base, water, current] }} product={current} line={line} avoid={[]} onSave={onSave} />);
+  const openChild = domScreen.queryByRole("dialog", { name: "Panino" });
+  if (openChild) {
+    const close = domWithin(openChild).getByRole("button", { name: /Chiudi/ });
+    close.focus();
+    domFireEvent.click(close);
+  }
+  await domWaitFor(() => expect(document.activeElement).toBe(header("Bibita")));
+  expect(document.activeElement?.isConnected).toBe(true);
+  expect(domScreen.getByRole("dialog", { name: meal.name }).contains(document.activeElement)).toBe(true);
+  expect(onSave).not.toHaveBeenCalled();
 });
