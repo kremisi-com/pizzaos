@@ -56,8 +56,9 @@ export function LandingShell({
   void seed; /* Used to trigger hydration from mock-data — future sections can consume seed data */
 
   function handleOpenModal(intent: DemoRequestIntent = "demo-access"): void {
-    if (!isModalOpen) trackDemoAcquisition("demo_form_open", intent);
-    setRequestIntent(intent);
+    const nextIntent = intent === "free-trial" ? "free-trial" : "demo-access";
+    if (!isModalOpen) trackDemoAcquisition("demo_form_open", nextIntent);
+    setRequestIntent(nextIntent);
     setIsModalOpen(true);
   }
 

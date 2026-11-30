@@ -53,6 +53,7 @@ describe("acquisizione landing", () => {
     domFireEvent.click(button);
     expect(domScreen.getByRole("dialog")).toBeTruthy();
     expect(analytics.gtag).toHaveBeenCalledTimes(1);
+    expect(analytics.gtag).toHaveBeenCalledWith("event", "demo_form_open", { ...attribution, request_intent: "demo-access", send_to: googleTagId });
     domFireEvent.click(domScreen.getByRole("button", { name: "Chiudi", exact: true }));
     domFireEvent.click(button);
     expect(analytics.gtag).toHaveBeenCalledTimes(2);
