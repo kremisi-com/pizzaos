@@ -264,9 +264,11 @@ Andrea conferma il 26 novembre 2026 che l'organizzatore può rimuovere articoli 
 
 Andrea approva il recupero delle opzioni rimosse o esaurite con proposta locale, avviso e una sola **Conferma modifica** con prezzo corrente, senza ulteriori finestre o checkbox. Chiudere senza confermare conserva la riga originale; una scelta obbligatoria mancante richiede un'alternativa esplicita. Quote, revisioni gruppo, idempotenza e snapshot ordini restano autorevoli nel servizio. Il cambio di significato di un'opzione mantenendo lo stesso ID è esplicitamente escluso per ora. [Flusso corrente](flows/menu-ordering.md#recupero-delle-personalizzazioni-obsolete), [SDD](../design/2026-11-26-customization-recovery/design.md).
 
+
 ## Coerenza delle schede prodotto e personalizzazione Menu
 
 Andrea conferma il 27 novembre 2026 che Panino deve usare struttura, sezioni espandibili, controlli e riepilogo della creazione Pizza, con sole opzioni pertinenti. Gli abbinamenti consigliati compaiono esclusivamente nelle schede prodotto, sotto Extra per Pizza e Panino, e sono rimossi dalla home e dalla vista menu. Nel Menu il comando pizza diventa **Personalizza Scelta**, a larghezza piena con colori migliorati; **Scelta Successiva** sostituisce Avanti, a larghezza piena con fondo bianco e bordo colorato. L'esclusione degli ingredienti nelle fasi è riservata a Pizza e Panino; i Prodotti ordinari conservano le note. [Flusso proprietario](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
+
 
 ## Accesso allo storico dalla navbar
 
@@ -274,17 +276,17 @@ Andrea richiede di distanziare il pulsante Carrello dall’ultima categoria e di
 
 Andrea richiede di rimuovere la stessa sezione «I tuoi ordini», incluso «Aggiorna ordini», anche dal fondo della pagina checkout. La conferma dell'invio mantiene l'accesso allo stato tramite «Segui l'ordine».
 
+
 ## Salvataggio automatico della configurazione sede
 
 Andrea richiede il 27 novembre 2026 di rimuovere **Salva configurazione** da **Configurazione della sede**, salvando automaticamente ogni modifica come Menu e Magazzino. Il Profilo salva testi e numeri all'uscita dal campo, selezioni e azioni subito; conserva la conferma dell'indirizzo, le validazioni e le protezioni dai conflitti. Aggiorna la precedente esclusione del Profilo dall'autosalvataggio; la creazione sede resta esplicita. [Flusso corrente](flows/store-configuration.md#salvataggi-concorrenti).
+
+
 
 Andrea richiede che ogni extra sia selezionabile al massimo una volta per prodotto, rimuovendo il contatore dal dettaglio Pizza e Panino e mantenendo Incluso/Escluso. La scelta aggiorna la precedente possibilità di ripetere gli extra; quantità delle righe e gruppi Box restano quelle previste. [Flusso corrente](flows/menu-ordering.md#gusti-e-formule-di-composizione).
 
 Andrea richiede di rimuovere il pulsante extra accanto agli ingredienti escludibili delle schede Pizza e Panino: gli extra si aggiungono soltanto dalla sezione **Extra** già esistente. [Flusso corrente](flows/menu-ordering.md#gusti-e-formule-di-composizione).
 
-## Creazione Menu nella scheda condivisa
-
-Andrea approva il 27 novembre 2026 la creazione Menu nella stessa scheda a pagina intera di Pizza e Panino: sezioni espandibili per tutte le fasi, riepilogo della scelta nelle sezioni chiuse, avanzamento automatico dopo la selezione e riapertura senza perdita di dati. La personalizzazione è interna alla scelta, con rimozioni solo per Pizza/Panino e note per gli altri prodotti. Il riepilogo fisso abilita Aggiungi al carrello quando tutte le fasi sono complete. Gli abbinamenti sono quelli del Menu completo, dopo le fasi e prima delle note finali; quelli dei singoli prodotti non sono ereditati. Aggiungerli crea articoli separati conservando il Menu aperto. Questa approvazione supera i pulsanti Personalizza Scelta e Scelta Successiva del percorso precedente. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
 
 ## Carrello condiviso e pagamenti per quota
 
@@ -296,8 +298,16 @@ Ognuno paga anticipatamente con carta la propria quota: prezzo e ingredienti ris
 
 Prima invio rimborsano pagante e pizzeria, non creatore per quote altrui. Rimborso elimina scelte/partecipazione invitato, libera riserve e richiede nuovo ingresso nel gruppo (non logout account); creatore conserva ruolo. La pizzeria rimborsa per quota o intero con azioni dirette. Dopo invio rimborso monetario conserva comanda/cronologia e torna al finanziatore effettivo. Annullamento completo restituisce tutti i pagamenti. Aggiorna D61–D63, D64/D69 e i permessi del 26 novembre. [Flusso](flows/group-ordering.md), [SDD](../design/2026-11-27-shared-cart/design.md).
 
+
+
 ## Pagina Ordini cliente del 27 novembre 2026
+
 Andrea approva una pagina Ordini dedicata, con UI/UX ripresa dal POC e dati reali. Include storico, avanzamento e azioni già supportate dal servizio, con riordino nel carrello operativo. Tracking GPS, feedback e centro notifiche restano fuori da questo incremento. [Flusso corrente](flows/customer-ordering-and-payment.md#pagina-ordini-cliente); [SDD](../design/2026-11-27-customer-orders/design.md). Nessuna pubblicazione online attestata dalla decisione.
+
+## Creazione Menu nella scheda condivisa
+
+Andrea approva il 27 novembre 2026 la creazione Menu nella stessa scheda a pagina intera di Pizza e Panino: sezioni espandibili per tutte le fasi, riepilogo della scelta nelle sezioni chiuse, avanzamento automatico dopo la selezione e riapertura senza perdita di dati. La personalizzazione è interna alla scelta, con rimozioni solo per Pizza/Panino e note per gli altri prodotti. Il riepilogo fisso abilita Aggiungi al carrello quando tutte le fasi sono complete. Gli abbinamenti sono quelli del Menu completo, dopo le fasi e prima delle note finali; quelli dei singoli prodotti non sono ereditati. Aggiungerli crea articoli separati conservando il Menu aperto. Questa approvazione supera i pulsanti Personalizza Scelta e Scelta Successiva del percorso precedente. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
+
 
 ## Allineamento UI del carrello condiviso
 
@@ -306,7 +316,6 @@ Andrea approva il 27 novembre 2026 menu, carrello e checkout del gruppo coerenti
 ## Editor Box dedicato
 
 Il 30 novembre 2026 Andrea approva l'implementazione del [piano UX Box](../design/2026-11-27-box-editor-ux/design.md): stessa scheda operativa, contenuto fisso denominato **Sempre incluso nella box**, gruppi **Scelte del cliente** con riepilogo delle regole, quantità esatta/intervallo e aggiunta guidata dal Magazzino con conferma esplicita. Il supplemento iniziale è zero, indipendente dal prezzo del Magazzino. Le alternative complesse e i gruppi precedenti mantengono i dati e i dettagli modificabili. Il riepilogo descrive la bozza locale e i supplementi per unità, senza sostituire il preventivo del servizio. Foto e abbinamenti sono secondari; gli abbinamenti restano acquisti separati. Solo nella Box l'etichetta Nome prodotto perde l'indice della riga. Non cambia la distinzione Box dal Magazzino / Menu da prodotti del catalogo. [Flusso](flows/menu-ordering.md#configurazione-box).
-
 
 ## Visibilità della ricetta nel menu cliente
 

@@ -149,7 +149,9 @@ L'ordinazione reale e la demo condividono la palette e gli asset ufficiali espos
 
 Il tema client usa Poppins, superfici calde, testo blu, accenti sabbia/arancio e un arancio scuro accessibile per le azioni con testo bianco. Colori di successo, avviso ed errore sono semantici e distinti dal brand. I moduli del client consumano i token condivisi anche nei flussi gruppo, personalizzazione, carrello, checkout e post-ordine. Contratti e verifiche dell'allineamento: [SDD del brand](../../.agents/design/2026-11-24-brand-alignment/design.md).
 
+
 ## Pagina Ordini operativa
+
 La navbar **Ordini** apre `/ordina/ordini`, con UI/UX del POC alimentata dai dati persistenti dell'account. La [feature](src/features/orders/README.md) presenta ordini in corso, storico e dettagli acquistati; la [composizione](src/composition/README.md) collega aggiornamenti, riordino nel draft e aggiunte esistenti. Tracking GPS, feedback e centro notifiche sono esclusi. L'ospite può accedere e tornare alla pagina; conferme individuali/gruppo, vecchie ancore e `/orders` operativo raggiungono la stessa destinazione.
 
 Verifica browser isolata: `pnpm exec playwright test --config playwright.customer-orders.config.ts`, porte 3761/3764, `.next-customer-orders-e2e`, risultati in `test-results/customer-orders`. La suite usa soltanto identità e provider del fixture, senza certificare il deploy online.

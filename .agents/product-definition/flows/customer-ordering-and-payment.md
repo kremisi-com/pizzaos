@@ -146,7 +146,9 @@ Lo stato dopo l'invio è recuperato dal servizio. Ordine annullato e rimborso so
 
 Il [recupero delle personalizzazioni obsolete](menu-ordering.md#recupero-delle-personalizzazioni-obsolete) propone la rimozione delle opzioni non più offerte senza salvare finché il cliente non conferma. La conferma modifica il draft, non riserva scorte e non sostituisce il preventivo server. Se il catalogo cambia dopo il riepilogo, il checkout richiede una nuova verifica. Ordini esistenti e tentativi incerti conservano rispettivamente snapshot acquistato e richiesta originale.
 
+
 ## Pagina Ordini cliente
+
 La navigazione inferiore apre `/ordina/ordini`, una pagina dedicata con intestazione e storico compatto del POC. Ogni ordine in corso mostra stato server, timeline per consegna/ritiro, prodotti e totale acquistati; i terminali e i pagamenti falliti sono nello storico con dettagli e **Riordina**. Sono raggiungibili più ordini attivi. Il catalogo corrente non riscrive prezzi o composizioni già acquistati. Non sono inclusi tracking GPS, stime di arrivo simulate, feedback o centro notifiche.
 
 L'ospite vede l'invito ad accedere, con ritorno alla pagina Ordini. Caricamento, assenza ordini, errore e riprova sono espliciti. La revoca della sessione elimina i dati riservati dalla vista. Aggiornamenti SSE/polling e **Aggiorna ordini** rileggono il servizio senza avanzamenti locali né perdita delle note in bozza. Un errore transitorio conserva l'ultima lettura; una risposta precedente non sovrascrive quella nuova.
