@@ -17,6 +17,7 @@ import {
   type DemoSuccessLinks,
 } from "../demo-links";
 import type { DemoAccess } from "../demo-handoff";
+import { trackDemoAcquisition } from "../acquisition-analytics";
 import {
   createDemoRequestMessage,
   type DemoRequestIntent,
@@ -101,6 +102,7 @@ export function DemoRequestModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const submissionPending = useRef(false);
 
   /* Close on Escape */
   const handleKeyDown = useCallback(
@@ -165,6 +167,7 @@ export function DemoRequestModal({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
+    if (submissionPending.current || submitted) return;
     const validationErrors = validateForm(formData);
 
     if (Object.keys(validationErrors).length > 0) {
@@ -172,6 +175,7 @@ export function DemoRequestModal({
       return;
     }
 
+    submissionPending.current = true;
     setSubmitting(true);
     setSubmitError(null);
     const requestMessage = createDemoRequestMessage(requestIntent);
@@ -200,9 +204,11 @@ export function DemoRequestModal({
 
       setDemoAccess(result.demoAccess);
       setSubmitted(true);
+      trackDemoAcquisition("generate_lead", requestIntent);
     } catch {
       setSubmitError("Impossibile inviare il form. Riprova tra poco.");
     } finally {
+      submissionPending.current = false;
       setSubmitting(false);
     }
   }

@@ -50,7 +50,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
               <p>{site === "unassigned" ? "Verifica l’indirizzo con il ristorante." : "Riprova tra qualche minuto."}</p>
             </section>}
         </main>
-        <PoweredBy />
+        <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} />
         {site === "ready" && <BottomNav live={!demo} />}
         <GoogleTag />
         <MicrosoftClarity />

@@ -55,7 +55,7 @@ describe("identità della sede nel client", () => {
     const footer = domScreen.getByRole("contentinfo");
     expect(footer.textContent).toContain("Powered by PizzaOS");
     const link = domScreen.getByRole("link", { name: "PizzaOS" });
-    expect(link.getAttribute("href")).toBe("https://pizzaos.app");
+    expect(new URL(link.getAttribute("href")!).origin).toBe("https://www.pizzaos.app");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.textContent).toBe("PizzaOS");
   });

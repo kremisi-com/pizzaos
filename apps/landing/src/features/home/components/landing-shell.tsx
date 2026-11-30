@@ -7,6 +7,7 @@ import {
   type DemoSuccessLinks,
 } from "../demo-links";
 import type { DemoRequestIntent } from "../demo-request-mail";
+import { trackDemoAcquisition } from "../acquisition-analytics";
 import { AnalyticsGrowthSection } from "./analytics-growth-section";
 import { DemoRequestModal } from "./demo-request-modal";
 import { ChainManagementSection } from "./chain-management-section";
@@ -55,6 +56,7 @@ export function LandingShell({
   void seed; /* Used to trigger hydration from mock-data — future sections can consume seed data */
 
   function handleOpenModal(intent: DemoRequestIntent = "demo-access"): void {
+    if (!isModalOpen) trackDemoAcquisition("demo_form_open", intent);
     setRequestIntent(intent);
     setIsModalOpen(true);
   }

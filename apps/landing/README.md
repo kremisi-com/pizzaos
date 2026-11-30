@@ -58,3 +58,14 @@ From repository root:
 - Create a dedicated Vercel project for this app.
 - Set `Root Directory` to `apps/landing`.
 - Keep install and build aligned with the app-level `vercel.json`.
+
+
+## Attribuzione del traffico dalle sedi
+
+I link del footer client arrivano direttamente all'origine canonica con UTM: hostname pubblico della sede come sorgente, `referral` come mezzo, `powered_by` come campagna e `client_footer` come posizione. `client` e `client_demo` distinguono ingressi generici e demo. La visita usa il `page_view` già fornito dal Google tag; non viene duplicata.
+
+La landing emette `demo_form_open` all'apertura del modulo e `generate_lead` solo dopo risposta API riuscita, con `request_intent` (`demo-access` o `free-trial`) e gli UTM presenti nell'URL corrente. La pagina singola mantiene la query durante apertura e invio del modulo; nessuna nuova persistenza browser o tracciamento fra dispositivi. Gli eventi sono destinati alla proprietà landing `G-6SN8XE5KY1`, non contengono i campi del lead e non concedono consenso. Gli eventi precedenti al bootstrap sono accodati in memoria e riprodotti dopo la configurazione del tag. Errori di Analytics non bloccano il modulo; invii invalidi, falliti o doppi non generano conversioni.
+
+In GA4 il report Acquisizione traffico mostra sorgente/mezzo/campagna delle visite raccolte. Per un funnel usare `page_view` → `demo_form_open` → `generate_lead`, filtrando per pagina landing e `request_intent`. `generate_lead` deve essere contrassegnato come evento chiave dal pannello GA4 se non lo è già; per usare UTM e intento come dimensioni personalizzate degli eventi registrarli nel pannello. Le modifiche al pannello GA4 non sono incluse nella verifica locale. Il consenso dipende dalla configurazione Google/Iubenda esistente: accettare le policy nel form non viene interpretato come consenso Analytics. Script bloccati, rifiuto del consenso e visite con query rimossa limitano la misurazione; i contatti ricevuti per email restano indipendenti da Analytics.
+
+Verifica: `pnpm exec vitest run tests/landing-acquisition.test.tsx apps/client/src/test/powered-by.test.tsx`, oltre ai controlli delle due app. I test coprono provenienza, bootstrap ritardato, apertura, errori, invio riuscito e deduplicazione; non attestano la ricezione dei dati nella proprietà GA4 online.

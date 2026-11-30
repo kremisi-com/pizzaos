@@ -1,7 +1,8 @@
 import Script from "next/script";
 import type { ReactElement } from "react";
+import { googleTagId } from "../src/features/home/acquisition-analytics";
 
-export const googleTagId = "G-6SN8XE5KY1";
+export { googleTagId };
 
 export function createGoogleTagInitScript(tagId: string): string {
   return `
@@ -9,6 +10,8 @@ window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', '${tagId}');
+(window.pizzaosAcquisitionQueue || []).forEach(function(event) { gtag('event', event.name, event.parameters); });
+window.pizzaosAcquisitionQueue = [];
 `;
 }
 
