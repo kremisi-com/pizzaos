@@ -595,3 +595,31 @@ describe("food classifications and personal preferences", () => {
     }
   });
 });
+
+
+describe("Visibilità della ricetta nel menu", () => {
+  it.each([true, false])("salva e pubblica la visibilità (%s) conservando ricetta, allergeni e preventivo", async showRecipeInMenu => {
+    const f = fixture();
+    const next = draft("visibilita", product("prodotto", { showRecipeInMenu, ingredients: { mozzarella: 2 } }));
+    const saved = await f.save((await f.workspace()).revision, next);
+    expect(saved.drafts.find(item => item.id === next.id)?.products[0]).toMatchObject({ showRecipeInMenu, ingredients: { mozzarella: 2 } });
+    f.restart();
+    expect((await f.workspace()).drafts.find(item => item.id === next.id)?.products[0].showRecipeInMenu).toBe(showRecipeInMenu);
+    expect(json<IndividualStore>(await f.request("GET", catalog)).products.some(item => item.id === "prodotto")).toBe(false);
+    await f.publish(saved.revision, next.id);
+    const publicProduct = json<IndividualStore>(await f.request("GET", catalog)).products.find(item => item.id === "prodotto");
+    expect(publicProduct).toMatchObject({ showRecipeInMenu, foodIngredients: [{ id: "mozzarella", food: { contains: ["Latte"] } }], baseIngredientIds: ["mozzarella"] });
+    expect((await f.quoteRequest(orderCart(line("prodotto")))).statusCode).toBe(200);
+    expect(json<IndividualStore>(await f.request("GET", catalog, "operator")).products.find(item => item.id === "prodotto")?.ingredients).toEqual({ mozzarella: 2 });
+  });
+
+  it.each(["false", 0, null])("rifiuta una visibilità non booleana (%s)", async value => {
+    const f = fixture();
+    const next = draft("non-valida", product("prodotto"));
+    const response = await f.request("PUT", `${menu}/drafts`, "operator", {
+      revision: (await f.workspace()).revision,
+      draft: { ...next, products: [{ ...next.products[0], showRecipeInMenu: value }] }
+    });
+    expect(response.statusCode).toBe(400);
+  });
+});

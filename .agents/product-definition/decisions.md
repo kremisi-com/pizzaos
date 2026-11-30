@@ -306,3 +306,8 @@ Andrea approva il 27 novembre 2026 menu, carrello e checkout del gruppo coerenti
 ## Editor Box dedicato
 
 Il 30 novembre 2026 Andrea approva l'implementazione del [piano UX Box](../design/2026-11-27-box-editor-ux/design.md): stessa scheda operativa, contenuto fisso denominato **Sempre incluso nella box**, gruppi **Scelte del cliente** con riepilogo delle regole, quantità esatta/intervallo e aggiunta guidata dal Magazzino con conferma esplicita. Il supplemento iniziale è zero, indipendente dal prezzo del Magazzino. Le alternative complesse e i gruppi precedenti mantengono i dati e i dettagli modificabili. Il riepilogo descrive la bozza locale e i supplementi per unità, senza sostituire il preventivo del servizio. Foto e abbinamenti sono secondari; gli abbinamenti restano acquisti separati. Solo nella Box l'etichetta Nome prodotto perde l'indice della riga. Non cambia la distinzione Box dal Magazzino / Menu da prodotti del catalogo. [Flusso](flows/menu-ordering.md#configurazione-box).
+
+
+## Visibilità della ricetta nel menu cliente
+
+Andrea richiede il checkbox **visualizza ricetta nel menu** sotto **Ricetta base**, prima della ricetta, e conferma il 30 novembre 2026 che sia selezionato di default. Togliendo la spunta si nasconde la riga ingredienti nel menu cliente; la ricetta rimane salvata. La scelta segue bozza e pubblicazione. [Flusso corrente](flows/menu-ordering.md).

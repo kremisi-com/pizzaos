@@ -24,6 +24,8 @@ export interface IndividualProduct {
   id: string; name: string; description: string; priceCents: number; available: boolean;
   /** null keeps the ingredient reference with untracked consumption; it does not block ordering. */
   allergens: string[]; ingredients: Record<string, number | null>; options: IndividualOption[];
+  /** Whether menu cards show recipe ingredients; absent means visible. */
+  showRecipeInMenu?: boolean;
   groups?: MenuOptionGroup[]; extraOffer?: MenuExtraOffer; pairingProductIds?: string[]; imageId?: string;
   food?: MenuFoodInformation;
   /** Public projection of exhaustion; manual unavailability remains separate. */

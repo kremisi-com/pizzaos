@@ -170,3 +170,10 @@ Le alternative sono righe compatte con nome e supplemento; i dettagli permettono
 Il riepilogo deriva dalla bozza locale, non dalla descrizione promozionale: contenuto fisso, regole per gruppo, prezzo base e variazioni per unità. Dosi o riferimenti irrisolti sono indicati da verificare. Non espone un totale cliente senza scelte né include abbinamenti fra omaggi o prezzo. Le formule extra precedenti richiamano il preventivo autorevole. Errore/conflitto conservano le modifiche locali secondo l'autosalvataggio corrente; il cliente cambia soltanto alla pubblicazione.
 
 Decisione: [Editor Box dedicato](../decisions.md#editor-box-dedicato). Test: [composizione](../../../apps/admin/src/test/menu-box-composition.test.tsx), [riepilogo](../../../apps/admin/src/test/menu-box-summary.test.tsx), [errore e retry salvataggio](../../../apps/admin/src/test/menu-box-autosave.test.tsx), [percorso browser admin/API/cliente](../../../tests/menu-ordering/box-editor.spec.ts). Evidenze nel [riesame](../../design/2026-11-27-box-editor-ux/REVIEW.md), distinte dal rilascio online.
+
+
+### Visibilità della ricetta nelle card cliente
+
+Sotto **Ricetta base**, prima degli ingredienti, **visualizza ricetta nel menu** è selezionato di default, anche per prodotti precedenti. Togliendo la spunta l'operatore nasconde la riga ingredienti della card nel menu cliente individuale e di gruppo. La scelta si salva subito nella bozza e diventa pubblica con **Pubblica menu**; riattivandola la riga ricompare. Ricetta, consumi, allergeni e informazioni nel dettaglio restano disponibili. Il servizio conserva `IndividualProduct.showRecipeInMenu` e accetta solo booleani; campo assente equivale a selezionato. I flussi di errore e conflitto restano quelli del salvataggio automatico della bozza.
+
+Copertura locale: [admin](../../../apps/admin/src/test/menu-autosave.test.tsx), [card e dettaglio](../../../apps/client/src/test/operational-menu-ingredients.test.tsx), [salvataggio e pubblicazione HTTP](../../../services/checkout-api/src/menu-ordering.acceptance.test.ts), [flusso browser](../../../tests/menu-ordering/recipe-visibility.spec.ts). Nessuna nuova evidenza online.

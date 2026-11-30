@@ -191,7 +191,10 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
     {type !== "meal" && <MenuRecipeFields label={type === "box" ? "Sempre incluso nella box" : "Ricetta base"}
       help={type === "box" ? "Seleziona dal Magazzino ciò che è incluso in ogni box: una unità per voce." : undefined}
-      recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit />}
+      recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit>
+      {type !== "box" && <label className={styles.check}><input type="checkbox" checked={product.showRecipeInMenu !== false}
+        onChange={event => onChange({ showRecipeInMenu: event.target.checked })} />visualizza ricetta nel menu</label>}
+    </MenuRecipeFields>}
     {type === "box" && Object.keys(product.ingredients).length === 0 && <p className={styles.small}>Nessun contenuto fisso: il contenuto può dipendere interamente dalle scelte del cliente.</p>}
     {type === "meal" && <MenuMealFields product={product} products={products} sections={sections} onChange={onChange} />}
     {type === "sandwich" && <p className={styles.small}>Gli ingredienti inclusi sono rimovibili dal cliente. Gli extra comuni si gestiscono nel Magazzino.</p>}

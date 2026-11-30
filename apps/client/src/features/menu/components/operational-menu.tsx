@@ -201,7 +201,7 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
         <strong className={styles.itemPrice}>{!product.pizza && needsChoices && product.groups?.some(group => group.min > 0) ? "Base " : ""}{menuMoney(preview.unitCents)}</strong>
       </h4>
       {product.description && <p>{product.description}</p>}
-      {preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>{preview.composition.ingredients.join(", ")}</p>}
+      {product.showRecipeInMenu !== false && preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>{preview.composition.ingredients.join(", ")}</p>}
       {!product.available ? <p className={styles.unavailable}>{product.soldOut ? "Esaurito" : "Non disponibile"}</p>
         : product.maxAvailable !== undefined && <p className={styles.stock}>Quantità max disponibile: {product.maxAvailable}</p>}
       {product.extraOffer && product.extraOffer.quota > 0 && product.extraOffer.percent > 0 && <p className={styles.offer}>

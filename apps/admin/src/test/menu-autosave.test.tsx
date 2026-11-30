@@ -135,3 +135,25 @@ describe("salvataggio automatico menu", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });
+
+
+it("salva subito la visibilità della ricetta e conserva la scelta riaprendo il prodotto", async () => {
+  const { saveDraft } = setup();
+  await openDraft();
+  fireEvent.click(screen.getByRole("button", { name: /^Modifica Bibita$/ }));
+  const checkbox = screen.getByRole("checkbox", { name: "visualizza ricetta nel menu" });
+  expect(checkbox).toBeChecked();
+  const recipe = screen.getByRole("group", { name: "Ricetta base" });
+  expect(recipe.contains(checkbox)).toBe(true);
+  expect(checkbox.compareDocumentPosition(screen.getByRole("button", { name: "Seleziona ingredienti per Ricetta base" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(checkbox);
+  await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1));
+  expect(saveDraft.mock.calls[0][2].products[0]).toMatchObject({ showRecipeInMenu: false, ingredients: {} });
+  await waitFor(() => expect(screen.getByText("Bozza salvata")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "Chiudi scheda" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Modifica Bibita$/ }));
+  expect(screen.getByRole("checkbox", { name: "visualizza ricetta nel menu" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "visualizza ricetta nel menu" }));
+  await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(2));
+  expect(saveDraft.mock.calls[1][2].products[0].showRecipeInMenu).toBe(true);
+});

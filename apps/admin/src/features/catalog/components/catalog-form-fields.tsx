@@ -1,14 +1,15 @@
 import { MENU_ALLERGENS, menuAllergenKey } from "@pizzaos/domain";
 import type { IndividualIngredient, MenuFoodInformation } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import styles from "./operational-catalog.module.css";
 
-export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false, help }: {
+export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false, help, children }: {
   label: string;
   ingredients: readonly IndividualIngredient[];
   recipe: Record<string, number | null>;
   onChange: (recipe: Record<string, number | null>) => void;
+  children?: ReactNode;
   singleUnit?: boolean;
   help?: string;
 }) {
@@ -35,6 +36,7 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
     const matching = ingredients.filter(ingredient => ingredient.name.toLocaleLowerCase("it-IT").includes(search.toLocaleLowerCase("it-IT")));
     return <fieldset className={styles.inner}>
       <legend>{label}</legend>
+      {children}
       <div className={styles.ingredientSelect} onKeyDown={event => {
         if (event.key === "Escape" && open) {
           event.preventDefault();
@@ -63,6 +65,7 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
 
   return <fieldset className={styles.inner}>
     <legend>{label}</legend>
+    {children}
     {Object.entries(recipe).map(([id, units]) => {
       const name = ingredients.find(ingredient => ingredient.id === id)?.name || "Ingrediente da verificare";
       return <div className={styles.row} key={id}>

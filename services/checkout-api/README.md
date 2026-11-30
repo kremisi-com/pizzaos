@@ -209,3 +209,6 @@ Il servizio proietta gli extra abilitati con prezzo completo sul catalogo pizza 
 Copertura locale API: `src/pizza-catalog.acceptance.test.ts`. Browser: `pnpm exec playwright test --config playwright.inventory-extras.config.ts`, porte 3831/3832/3834 e directory `.next-inventory-extras-e2e`; verifica scorta/prezzo/dose al blur con ricaricamento e visibilità immediata di extra ignoti, positivi e a zero. Nessuna nuova evidenza online.
 
 Le dosi ignote delle ricette, dei formati impasto e degli extra non bloccano pubblicazione, preventivo o checkout. Restano null; il servizio non inventa riserve né consumi. Contributi noti e ignoti allo stesso ingrediente producono una dose totale ignota. Identità ingrediente e allergeni restano nella composizione. Zero segue la policy della sede anche con dose ignota; prezzo extra mancante resta bloccante. Verifica: `src/optional-recipe-doses.test.ts`.
+
+
+`IndividualProduct.showRecipeInMenu` è una preferenza di presentazione della bozza, conservata alla pubblicazione e nel catalogo pubblico. Sono ammessi solo booleani; campo assente equivale a visibile. Non modifica ricetta, allergeni o disponibilità. Copertura HTTP: `src/menu-ordering.acceptance.test.ts`.

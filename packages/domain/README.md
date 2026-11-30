@@ -101,3 +101,6 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 `ResolvedMenuComposition.recipe` conserva dosi `number | null`: null propaga un consumo ignoto mantenendo identità ingrediente e allergeni. La validità della composizione non richiede dosi compilate.
 
 `mealRemovableIngredientIds` espone rimozioni solo per Pizza e Panino nelle fasi di un Menu; `resolveMealComposition` rifiuta rimozioni sui Prodotti ordinari e mantiene le note. La regola è condivisa dal client e dal preventivo server. Copertura: `src/product-types.test.ts`.
+
+
+`IndividualProduct.showRecipeInMenu` controlla la riga ingredienti delle card cliente: false la nasconde; true o campo assente la mostrano. È una scelta di presentazione salvata nella bozza e pubblicata col menu, senza modificare ricetta, consumi o allergeni.

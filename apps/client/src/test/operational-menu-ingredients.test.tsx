@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndividualProduct, IndividualStore } from "@pizzaos/domain";
-import { cleanupDom, domScreen, renderDom } from "@pizzaos/testing";
+import { cleanupDom, domFireEvent, domScreen, renderDom } from "@pizzaos/testing";
 import { OperationalMenu, useMenuPreferences } from "../features/menu";
 
 function Menu({ product }: { product: IndividualProduct }) {
@@ -42,4 +42,19 @@ describe("ingredients in menu cards", () => {
     }} />);
     expect(domScreen.getByRole("heading", { name: "Rossa" }).nextElementSibling).toBe(domScreen.getByText("Pomodoro", { exact: true }));
   });
+});
+
+
+it.each([true, false])("rispetta la visibilità della ricetta (%s) senza perdere gli allergeni nel dettaglio", showRecipeInMenu => {
+  const product: IndividualProduct = {
+    id: "prodotto", name: "Prodotto", description: "Descrizione", priceCents: 500, available: true,
+    options: [], allergens: [], ingredients: { mozzarella: 1 }, showRecipeInMenu,
+    foodIngredients: [{ id: "mozzarella", name: "Mozzarella" }],
+    food: { contains: ["Latte"], mayContain: [] }
+  };
+  renderDom(<Menu product={product} />);
+  expect(Boolean(domScreen.queryByText("Mozzarella", { exact: true }))).toBe(showRecipeInMenu);
+  domFireEvent.click(domScreen.getByRole("button", { name: "Aggiungi Prodotto" }));
+  expect(domScreen.getByRole("dialog").textContent).toContain("Mozzarella");
+  expect(domScreen.getByRole("dialog").textContent).toContain("Latte");
 });
