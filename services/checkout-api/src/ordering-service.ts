@@ -1,3 +1,4 @@
+import { validStoredHeader } from "./store-header-image";
 import { preparePizzaMenu } from "./pizza-catalog";
 import { assertIndividualCartState } from "./group/group-service";
 import { inventoryExtraProducts } from "./inventory-extras";
@@ -90,6 +91,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   if (!record(store)) fail("invalid_input", "Configurazione sede non valida.");
   identifier(store.id); text(store.name); coordinate(store.latitude, 90); coordinate(store.longitude, 180);
   if (store.address !== undefined) text(store.address, storeAddressLimit);
+  if (store.headerImageId !== undefined && store.headerImageId !== null) identifier(store.headerImageId);
   if (store.logoImageId !== undefined && store.logoImageId !== null) identifier(store.logoImageId);
   if (store.logoBackgroundColor !== undefined && store.logoBackgroundColor !== null
     && (typeof store.logoBackgroundColor !== "string" || !/^#[a-f\d]{6}$/i.test(store.logoBackgroundColor))) invalid("Colore dello sfondo non valido.");
@@ -1140,6 +1142,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (!image) invalid("Il logo selezionato non appartiene a questa sede.");
         if (!await validStoredLogo(image)) invalid("Il logo selezionato non è valido. Caricalo dal Profilo.");
       }
+      if (input.headerImageId !== undefined && input.headerImageId !== null) {
+        identifier(input.headerImageId);
+        await transact(state => {
+          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
+          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
+        });
+        // Media are immutable. Release the ordering lock before using another pool connection.
+        const image = await options.storeImages?.get(input.id, input.headerImageId);
+        if (!image) invalid("L’immagine header selezionata non appartiene a questa sede.");
+        if (!await validStoredHeader(image)) invalid("L’immagine header selezionata non è valida. Caricala dal Profilo.");
+      }
       return transact(state => {
         const existing = Object.hasOwn(state.stores, input.id) ? state.stores[input.id] : undefined;
         if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
@@ -1167,6 +1180,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
         if (input.publicInformation === undefined && existing?.publicInformation !== undefined) {
           next = { ...next, publicInformation: existing.publicInformation };
+        }
+        if (input.headerImageId === undefined && existing?.headerImageId !== undefined) {
+          next = { ...next, headerImageId: existing.headerImageId };
         }
         if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
           next = { ...next, logoImageId: existing.logoImageId };

@@ -95,6 +95,7 @@ export interface IndividualStore {
   openingHours?: StoreOpeningDay[];
   /** Store identity image. Omission on update preserves it; null explicitly removes it. */
   logoImageId?: string | null;
+  headerImageId?: string | null;
   /** Omission preserves presentation; null restores the default. */
   logoBackgroundColor?: string | null;
   logoCrop?: import("./store-logo").StoreLogoCrop | null;

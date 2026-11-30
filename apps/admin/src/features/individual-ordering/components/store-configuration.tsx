@@ -1,11 +1,12 @@
 "use client";
 
 import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
-import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi } from "@pizzaos/domain";
+import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
+import { StoreHeaderField } from "./store-header-field";
 import { StoreLogoField } from "./store-logo-field";
 import styles from "./individual-operations.module.css";
 
@@ -31,6 +32,7 @@ interface StoreConfigurationProps {
   orderingDomain?: string;
   canPublish?: boolean;
   onSearchAddress: StoreAddressApi["searchStoreAddresses"];
+  onUploadHeader?: StoreHeaderApi["uploadHeader"];
   onUploadLogo?: StoreLogoApi["uploadLogo"];
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) => Promise<IndividualStore | boolean | void>;
 }
@@ -39,7 +41,7 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave, onUploadLogo }: StoreConfigurationProps) {
+function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave, onUploadLogo, onUploadHeader }: StoreConfigurationProps) {
   const [original] = useState(store);
   const [draft, setDraft] = useState(() => isNew || section === "inventory" ? {
     ...store,
@@ -90,7 +92,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     const next = { ...draftRef.current, [key]: value, ...(key === "logoImageId" ? { logoCrop: null } : {}) };
     draftRef.current = next;
     setDraft(next);
-    if (automatic && (immediate || key === "logoImageId" || key === "logoCrop" || !editingText.current)) queueSave(next);
+    if (automatic && (immediate || key === "headerImageId" || key === "logoImageId" || key === "logoCrop" || !editingText.current)) queueSave(next);
   };
   function productChange(index: number, change: Partial<IndividualProduct>) { update("products", draft.products.map((product, i) => i === index ? { ...product, ...change } : product)); }
   return <form ref={form} className={`${styles.page} ${styles.configuration}`}
@@ -119,6 +121,8 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       crop={draft.logoCrop} backgroundColor={draft.logoBackgroundColor}
       onBackgroundChange={(color, immediate) => update("logoBackgroundColor", color, immediate)} onCropChange={crop => update("logoCrop", crop)}
       onChange={id => update("logoImageId", id)} />}
+    {!isNew && onUploadHeader && <StoreHeaderField storeId={store.id} imageId={draft.headerImageId}
+      onUpload={onUploadHeader} onChange={id => update("headerImageId", id)} />}
     <div className={styles.formGrid}>
       <label>Identificativo sede<input required value={draft.id} disabled={!isNew} pattern="[a-zA-Z0-9_-]+" onChange={event => {
         update("id", event.target.value);

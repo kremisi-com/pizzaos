@@ -334,7 +334,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
         store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
         orderingDomain={orderingDomain} canPublish={session.superadmin}
-        onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} />}
+        onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader} />}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
       {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => setCreating(false)}>Annulla creazione</Button>}
       {tab === "profile" && session.superadmin && storeId && !creating &&

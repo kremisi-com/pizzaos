@@ -237,3 +237,7 @@ Con `STRIPE_SECRET_KEY=sk_test_…` riconcilia i tentativi prima di elaborare gl
 ## Informazioni pubbliche della sede
 
 `IndividualStore.publicInformation` è salvato nello snapshot JSONB esistente senza migrazioni DDL; omissione conserva il valore precedente, `{}` lo rimuove. La validazione accetta solo campi noti, testi semplici fino a 2000 caratteri e URL http(s) senza credenziali fino a 2048. Le letture del catalogo includono indirizzo confermato e `openingHours`, proiezione del calendario settimanale senza capacità/revisione; il calendario operativo resta privato. `openingHours` inviato in scrittura non diventa fonte di verità. [Flusso e test](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).
+
+## Immagine header delle sedi
+
+`POST /v1/pilot/stores/:id/header-images` applica gli stessi permessi, formati e limiti di upload del logo, con ottimizzazione fino a 1920 px. `PUT /v1/pilot/stores/:id` attiva `headerImageId` con revisione e controllo appartenenza/formato; omissione conserva, null ripristina. `GET .../header-images/:imageId` espone pubblicamente solo l’immagine attiva; le altre richiedono accesso operatore. Il catalogo pubblico e l’identità del dominio includono il riferimento. Nessun DDL aggiuntivo. [Flusso e casi limite](../../.agents/product-definition/flows/store-configuration.md#immagine-header-del-menu-cliente).

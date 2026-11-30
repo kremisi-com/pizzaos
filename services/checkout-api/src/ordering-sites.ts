@@ -13,6 +13,7 @@ export interface OrderingSites {
 export interface OrderingSite {
   storeId: string;
   name: string;
+  headerImageId?: string | null;
   logoImageId?: string | null;
   logoBackgroundColor?: string | null;
   logoCrop?: StoreLogoCrop | null;
@@ -33,6 +34,7 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
   return sites.repository.transact(state => {
     const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain);
     return store ? { storeId: store.id, name: store.name,
+      ...(store.headerImageId !== undefined ? { headerImageId: store.headerImageId } : {}),
       ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}),
       ...(store.logoBackgroundColor !== undefined ? { logoBackgroundColor: store.logoBackgroundColor } : {}),
       ...(store.logoCrop !== undefined ? { logoCrop: store.logoCrop } : {}) } : null;
@@ -76,7 +78,7 @@ export async function authorizeOrderingSiteRoute(
   const { id } = (request.params ?? {}) as { id?: string };
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
     || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
-    || route === `GET ${pilot}/stores/:id/logo-images/:imageId`) {
+    || route === `GET ${pilot}/stores/:id/logo-images/:imageId` || route === `GET ${pilot}/stores/:id/header-images/:imageId`) {
     if (id !== site.storeId) throw unavailable();
     return;
   }

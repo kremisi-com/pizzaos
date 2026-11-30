@@ -1,8 +1,9 @@
 import { StoreLogo, type StoreIdentity } from "../../identity";
+import { storeHeaderImagePath } from "@pizzaos/domain";
 import styles from "./ordering-cover.module.css";
 
 export function OrderingCover({ profileHref, store }: { profileHref?: string; store?: StoreIdentity }) {
-  return <div className={styles.cover}>
+  return <div className={styles.cover} style={store?.headerImageId ? { backgroundImage: `url("${storeHeaderImagePath(store.id, store.headerImageId)}")` } : undefined}>
     <div className={`${styles.brand} ${store?.logoBackgroundColor ? styles.customBackground : ""}`} style={{ backgroundColor: store?.logoBackgroundColor ?? undefined }}>
       <StoreLogo store={store} width={148} height={37} fit="cover" />
     </div>

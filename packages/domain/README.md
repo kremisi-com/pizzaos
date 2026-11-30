@@ -122,3 +122,5 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 ## Informazioni pubbliche della sede
 
 `IndividualStore.publicInformation` usa `StorePublicInformation` per avviso, sito/social, allergeni e descrizioni di servizi/pagamenti facoltativi. Omissione in aggiornamento conserva, `{}` svuota. `StoreOpeningDay` descrive `openingHours`, proiezione di sola lettura della settimana senza capacità/revisione. L’indirizzo confermato è pubblico. Persistenza, validazione e derivazione appartengono al servizio checkout; nessuna modalità di checkout è attivata dai testi. [Flusso](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).
+
+`IndividualStore.headerImageId` e `StoreHeaderApi.uploadHeader` gestiscono la copertina della sede: upload privato, attivazione revisionata, omissione conserva e null ripristina. `storeHeaderImagePath` costruisce il percorso proxy same-origin; `DEFAULT_STORE_HEADER_URL` conserva la foto predefinita esistente.

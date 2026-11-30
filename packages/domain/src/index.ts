@@ -17,3 +17,5 @@ export * from "./pizza-catalog";
 export { simplifyPizzaInventory } from "./pizza-inventory";
 export * from "./product-classification";
 export * from "./product-types";
+
+export * from "./store-header";

@@ -71,3 +71,15 @@ Dal menu individuale o gruppo, anche come ospite, **Informazioni sul locale** (p
 La pagina diretta senza parametro usa la prima sede consentita (sul dominio locale il servizio limita la lettura alla sede assegnata). Un identificativo esplicito inesistente mostra sede non disponibile, senza fallback ad altro locale. Errore di caricamento: messaggio con Riprova; nessuna sede: stato esplicito. La visita e il ritorno al menu non cambiano il carrello. La demo senza identità reale non espone il collegamento. La lettura pubblica include ora l'indirizzo confermato, `publicInformation` e `openingHours`; scorte e calendario operativo restano privati.
 
 Copertura: `apps/client/src/test/store-information.test.tsx`, `apps/admin/src/test/store-public-information.test.tsx`, `services/checkout-api/src/store-public-information.test.ts`; prove browser in `tests/e2e/store-information.spec.ts`. Stato delle verifiche nel [SDD](../../design/2026-11-30-store-information/design.md). Nessuna prova online attestata.
+
+## Immagine header del menu cliente
+
+In **Profilo → Identità e contatti → Immagine header**, gli operatori della sede e il superadmin possono caricare o sostituire la copertina del menu cliente, con anteprima e autosalvataggio revisionato. **Ripristina immagine predefinita** rimuove la personalizzazione: senza configurazione resta la foto già utilizzata dal client. La stessa copertina compare nel menu individuale e di gruppo.
+
+PNG/JPEG/WebP fino a 5 MiB, massimo 16 milioni di pixel, senza animazioni. Browser e servizio ottimizzano in WebP fino a 1920 px, conservando proporzioni e senza ingrandire. Il menu mantiene il ritaglio centrale adattivo esistente. Nessuna nuova migrazione DDL: riferimento nella configurazione della sede e file nell’archivio immagini esistente.
+
+`StoreHeaderApi.uploadHeader` carica un file immutabile privato; `saveStore` attiva `headerImageId` verificando appartenenza, formato e revisione. Omissione conserva, null ripristina. Solo l’immagine attiva è pubblica; anteprime e immagini sostituite richiedono accesso operatore. I domini sede possono leggere soltanto le proprie immagini. Errori di upload conservano l’immagine precedente; errori/conflitti di salvataggio conservano la bozza per il recupero previsto dal Profilo. Un upload completato dopo il cambio sede non modifica la nuova sede.
+
+Copertura locale: `store-header.test.tsx` in admin/client, `store-header.acceptance.test.ts` nel servizio e `playwright.store-header.config.ts` per il percorso admin → client. La verifica online resta distinta dai controlli locali.
+
+Verifiche locali riuscite: test dedicati e regressioni del logo, percorso browser completo admin → client → ripristino, lint e typecheck dei tre moduli, build admin/client/servizio e controllo architettura. La suite completa del servizio ha 977 test riusciti; quattro suite PostgreSQL/realtime richiedono un database dedicato non configurato in questa esecuzione. Nessuna nuova verifica online attestata.

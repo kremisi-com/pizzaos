@@ -11,6 +11,7 @@ import { registerMenuRoutes } from "./menu-http";
 import { validateMenuSelections } from "./menu-catalog";
 import { validateMealSelections } from "./product-types";
 import type { MenuImages } from "./menu-images";
+import { registerStoreHeaderRoutes } from "./store-header";
 import { registerStoreLogoRoutes } from "./store-logo";
 import { storeAddressLimit } from "./store-address";
 import { authorizeOrderingSiteRoute, findOrderingSite, orderingSubdomainForOrigin, type OrderingSite, type OrderingSites } from "./ordering-sites";
@@ -57,6 +58,7 @@ const food = { type: "object", additionalProperties: false, required: ["contains
 const store = { type: "object", additionalProperties: false, required: ["id", "name", "latitude", "longitude", "acceptingOrders", "deliveryBands", "ingredients", "products", "slots"], properties: {
   configurationRevision: { type: "string", pattern: "^[a-f0-9]{64}$" },
   logoImageId: { anyOf: [text, { type: "null" }] },
+  headerImageId: { anyOf: [text, { type: "null" }] },
   logoBackgroundColor: { anyOf: [{ type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, { type: "null" }] },
   logoCrop: { anyOf: [{ type: "object", additionalProperties: false, required: ["x", "y", "zoom"], properties: {
     x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, zoom: { type: "number", minimum: 1, maximum: 5 }
@@ -159,6 +161,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
+  registerStoreHeaderRoutes(app, { service, authenticate, menuImages: options.menuImages });
   app.get("/health", async () => ({ status: "ok" }));
   app.get("/v1/pilot/ordering-site", async request => {
     const site = requestSites.get(request);

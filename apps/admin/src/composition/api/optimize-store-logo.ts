@@ -17,23 +17,23 @@ function validContainer(bytes: ArrayBuffer, type: string): boolean {
   return true;
 }
 
-export async function optimizeStoreLogo(file: File): Promise<File> {
-  const invalid = "Scegli un logo PNG, JPEG o WebP valido, fino a 5 MB.";
+export async function optimizeStoreLogo(file: File, maxDimension = STORE_LOGO_MAX_DIMENSION, label = "logo"): Promise<File> {
+  const invalid = `Scegli un’immagine ${label} PNG, JPEG o WebP valida, fino a 5 MB.`;
   if (!STORE_LOGO_IMAGE_TYPES.some(type => type === file.type) || !file.size || file.size > STORE_LOGO_MAX_BYTES) throw new Error(invalid);
   if (!validContainer(await file.arrayBuffer(), file.type)) throw new Error(invalid);
   let image: ImageBitmap;
   try { image = await createImageBitmap(file); } catch { throw new Error(invalid); }
   try {
     if (!image.width || !image.height || image.width * image.height > STORE_LOGO_MAX_PIXELS) throw new Error(invalid);
-    const scale = Math.min(1, STORE_LOGO_MAX_DIMENSION / image.width, STORE_LOGO_MAX_DIMENSION / image.height);
+    const scale = Math.min(1, maxDimension / image.width, maxDimension / image.height);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Impossibile preparare il logo. Riprova.");
+    if (!context) throw new Error(`Impossibile preparare l’immagine ${label}. Riprova.`);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", .8));
-    if (!blob || blob.size > STORE_LOGO_MAX_BYTES) throw new Error("Impossibile preparare il logo. Riprova.");
+    if (!blob || blob.size > STORE_LOGO_MAX_BYTES) throw new Error(`Impossibile preparare l’immagine ${label}. Riprova.`);
     return new File([blob], blob.type === "image/webp" ? "logo.webp" : "logo.png", { type: blob.type });
   } finally { image.close(); }
 }

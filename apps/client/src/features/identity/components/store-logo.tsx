@@ -6,7 +6,7 @@ import { BRAND_ASSETS } from "@pizzaos/brand";
 import { BrandLogo } from "@pizzaos/ui";
 import { DEFAULT_STORE_LOGO_CROP, STORE_LOGO_FRAME_RATIO, storeLogoImagePath, type IndividualStore } from "@pizzaos/domain";
 
-export type StoreIdentity = Pick<IndividualStore, "id" | "name" | "logoImageId" | "logoBackgroundColor" | "logoCrop">;
+export type StoreIdentity = Pick<IndividualStore, "id" | "name" | "headerImageId" | "logoImageId" | "logoBackgroundColor" | "logoCrop">;
 
 export function StoreLogo({ store, width, height, className, fit = "contain" }: { store?: StoreIdentity; width: number; height: number; className?: string; fit?: "contain" | "cover" }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);

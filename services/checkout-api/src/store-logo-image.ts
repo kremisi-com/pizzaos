@@ -9,27 +9,27 @@ function animatedPng(bytes: Buffer): boolean {
   return false;
 }
 
-export async function optimizeStoreLogo(image: MenuImage): Promise<MenuImage | null> {
+export async function optimizeStoreLogo(image: MenuImage, maxDimension = STORE_LOGO_MAX_DIMENSION): Promise<MenuImage | null> {
   if (!STORE_LOGO_IMAGE_TYPES.some(type => type === image.type) || !image.bytes.length || image.bytes.length > STORE_LOGO_MAX_BYTES
     || (image.type === "image/png" && animatedPng(image.bytes))) return null;
   try {
     const decoder = sharp(image.bytes, { limitInputPixels: STORE_LOGO_MAX_PIXELS, failOn: "error" });
     const info = await decoder.metadata();
     if (!info.width || !info.height || image.type !== `image/${info.format}` || (info.pages ?? 1) !== 1) return null;
-    const bytes = await decoder.autoOrient().resize({ width: STORE_LOGO_MAX_DIMENSION, height: STORE_LOGO_MAX_DIMENSION, fit: "inside", withoutEnlargement: true })
+    const bytes = await decoder.autoOrient().resize({ width: maxDimension, height: maxDimension, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 80 }).toBuffer();
     return { type: "image/webp", bytes };
   } catch { return null; }
 }
 
 /** Referencing an owned product photo cannot bypass the stored-logo size/format invariant. */
-export async function validStoredLogo(image: MenuImage): Promise<boolean> {
+export async function validStoredLogo(image: MenuImage, maxDimension = STORE_LOGO_MAX_DIMENSION): Promise<boolean> {
   if (image.type !== "image/webp" || !image.bytes.length || image.bytes.length > STORE_LOGO_MAX_BYTES) return false;
   try {
-    const decoder = sharp(image.bytes, { limitInputPixels: STORE_LOGO_MAX_DIMENSION ** 2, failOn: "error" });
+    const decoder = sharp(image.bytes, { limitInputPixels: maxDimension ** 2, failOn: "error" });
     const info = await decoder.metadata();
-    if (info.format !== "webp" || !info.width || !info.height || info.width > STORE_LOGO_MAX_DIMENSION
-      || info.height > STORE_LOGO_MAX_DIMENSION || (info.pages ?? 1) !== 1) return false;
+    if (info.format !== "webp" || !info.width || !info.height || info.width > maxDimension
+      || info.height > maxDimension || (info.pages ?? 1) !== 1) return false;
     await decoder.stats();
     return true;
   } catch { return false; }
