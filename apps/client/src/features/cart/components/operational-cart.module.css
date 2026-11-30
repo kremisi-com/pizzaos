@@ -1,1 +1,1 @@
-.screen { padding-bottom: 130px; --order-dock-width: 520px; }
+.screen { min-height: 0; padding-bottom: 24px; --order-dock-width: 520px; }

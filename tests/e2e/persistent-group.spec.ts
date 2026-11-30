@@ -77,6 +77,7 @@ async function expectFixedAction(page: Page, finalContent?: Locator) {
   const dock = page.getByRole("complementary");
   const navigation = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) });
   await expect(dock).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 0));
   const before = await dock.boundingBox();
   const navbar = await navigation.boundingBox();
@@ -295,6 +296,43 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
       await expectFixedAction(page, summary);
       await page.screenshot({ path: testInfo.outputPath(`group-checkout-${viewport.width}.png`), fullPage: true });
     }
+  } finally { await context.close(); }
+});
+
+test("il carrello breve non duplica lo spazio sotto le scelte e il footer resta sopra il riepilogo", async ({ browser }, testInfo) => {
+  const { context, page } = await account(browser, "alice");
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await resetActive(page);
+    await page.goto(`${clientOrigin}/ordina`);
+    const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [
+      { productId: "pizza", quantity: 1, optionIds: [], notes: "" }
+    ] };
+    await page.evaluate(draft => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft })), cart);
+    await page.goto(`${clientOrigin}/ordina/gruppo`);
+    await invitation(page);
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    const choices = page.getByRole("region", { name: "Le mie scelte", exact: true });
+    const payShare = choices.getByRole("button", { name: "Paga la mia quota", exact: true });
+    await expect(payShare).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const footer = page.getByRole("contentinfo");
+    const gap = await footer.evaluate(element => {
+      const choices = document.querySelector('[aria-label="Le mie scelte"]');
+      if (!choices) throw new Error("Scelte personali non trovate");
+      return element.getBoundingClientRect().top - choices.getBoundingClientRect().bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(64);
+    await expectFixedAction(page, payShare);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const brand = footer.getByRole("link", { name: "PizzaOS", exact: true });
+    const brandBox = await brand.boundingBox();
+    const dockBox = await page.getByRole("complementary").boundingBox();
+    if (!brandBox || !dockBox) throw new Error("Footer o riepilogo senza dimensioni");
+    expect(brandBox.y).toBeGreaterThanOrEqual(0);
+    expect(brandBox.y + brandBox.height).toBeLessThanOrEqual(dockBox.y);
+    await page.screenshot({ path: testInfo.outputPath("short-group-cart-mobile.png") });
   } finally { await context.close(); }
 });
 
