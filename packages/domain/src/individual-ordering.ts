@@ -75,6 +75,9 @@ export type OutOfStockBehavior = "allow" | "disable" | "hide";
 export interface IndividualStore {
   /** Store identity image. Omission on update preserves it; null explicitly removes it. */
   logoImageId?: string | null;
+  /** Omission preserves presentation; null restores the default. */
+  logoBackgroundColor?: string | null;
+  logoCrop?: import("./store-logo").StoreLogoCrop | null;
   /** Store policy for ingredients at zero; absent means disable. */
   outOfStockBehavior?: OutOfStockBehavior;
   /** Opaque operator-only version. Required when saving an existing store. */

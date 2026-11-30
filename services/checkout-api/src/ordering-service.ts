@@ -5,7 +5,7 @@ import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, isStoreLogoCrop, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
@@ -91,6 +91,9 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   identifier(store.id); text(store.name); coordinate(store.latitude, 90); coordinate(store.longitude, 180);
   if (store.address !== undefined) text(store.address, storeAddressLimit);
   if (store.logoImageId !== undefined && store.logoImageId !== null) identifier(store.logoImageId);
+  if (store.logoBackgroundColor !== undefined && store.logoBackgroundColor !== null
+    && (typeof store.logoBackgroundColor !== "string" || !/^#[a-f\d]{6}$/i.test(store.logoBackgroundColor))) invalid("Colore dello sfondo non valido.");
+  if (store.logoCrop !== undefined && store.logoCrop !== null && !isStoreLogoCrop(store.logoCrop)) invalid("Ritaglio del logo non valido.");
   if (store.timeZone !== undefined) {
     text(store.timeZone, 100);
     try { new Intl.DateTimeFormat("it-IT", { timeZone: store.timeZone }).format(); }
@@ -1142,6 +1145,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
         if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
           next = { ...next, logoImageId: existing.logoImageId };
+        }
+        if (input.logoBackgroundColor === undefined && existing?.logoBackgroundColor !== undefined) {
+          next = { ...next, logoBackgroundColor: existing.logoBackgroundColor };
+        }
+        if (input.logoCrop === undefined) {
+          if (input.logoImageId !== undefined && input.logoImageId !== existing?.logoImageId) next = { ...next, logoCrop: null };
+          else if (existing?.logoCrop !== undefined) next = { ...next, logoCrop: existing.logoCrop };
         }
         if (confirmation !== undefined) {
           const geocoding = options.storeGeocoding;

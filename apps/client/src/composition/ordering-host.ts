@@ -2,7 +2,7 @@ import { orderingSubdomainForHost } from "@pizzaos/domain";
 import { cache } from "react";
 import type { IndividualStore } from "@pizzaos/domain";
 
-interface ResolvedOrderingSite { storeId: string; name: string; logoImageId?: string | null }
+interface ResolvedOrderingSite extends Pick<IndividualStore, "logoImageId" | "logoBackgroundColor" | "logoCrop"> { storeId: string; name: string }
 
 type OrderingSiteStatus = "ready" | "unassigned" | "unavailable";
 interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteStatus }
@@ -37,9 +37,9 @@ export async function checkOrderingSite(origin: string): Promise<"ready" | "unas
   return (await readOrderingSite(origin)).status;
 }
 
-export async function getOrderingSiteIdentity(origin: string): Promise<Pick<IndividualStore, "id" | "name" | "logoImageId"> | undefined> {
+export async function getOrderingSiteIdentity(origin: string): Promise<Pick<IndividualStore, "id" | "name" | "logoImageId" | "logoBackgroundColor" | "logoCrop"> | undefined> {
   const { site } = await readOrderingSite(origin);
-  return site ? { id: site.storeId, name: site.name, logoImageId: site.logoImageId } : undefined;
+  return site ? { id: site.storeId, name: site.name, logoImageId: site.logoImageId, logoBackgroundColor: site.logoBackgroundColor, logoCrop: site.logoCrop } : undefined;
 }
 
 const readOrderingSite = cache(async (origin: string): Promise<{ status: OrderingSiteStatus; site?: ResolvedOrderingSite }> => {

@@ -1,4 +1,4 @@
-import { orderingSubdomainForHost } from "@pizzaos/domain";
+import { orderingSubdomainForHost, type StoreLogoCrop } from "@pizzaos/domain";
 import type { FastifyRequest } from "fastify";
 import { groupStoreId } from "./group/group-service";
 import type { OrderingRepository } from "./ordering-contract";
@@ -14,6 +14,8 @@ export interface OrderingSite {
   storeId: string;
   name: string;
   logoImageId?: string | null;
+  logoBackgroundColor?: string | null;
+  logoCrop?: StoreLogoCrop | null;
 }
 
 export function orderingSubdomainForOrigin(origin: string, domain: string | undefined): string | undefined {
@@ -30,7 +32,10 @@ export function orderingSubdomainForOrigin(origin: string, domain: string | unde
 export function findOrderingSite(sites: OrderingSites, subdomain: string): Promise<OrderingSite | null> {
   return sites.repository.transact(state => {
     const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain);
-    return store ? { storeId: store.id, name: store.name, ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}) } : null;
+    return store ? { storeId: store.id, name: store.name,
+      ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}),
+      ...(store.logoBackgroundColor !== undefined ? { logoBackgroundColor: store.logoBackgroundColor } : {}),
+      ...(store.logoCrop !== undefined ? { logoCrop: store.logoCrop } : {}) } : null;
   });
 }
 

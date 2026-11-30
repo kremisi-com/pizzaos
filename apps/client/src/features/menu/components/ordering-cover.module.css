@@ -10,8 +10,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  width: 184px;
+  height: 63px;
   padding: 13px 18px;
   border-radius: 16px;
+  overflow: hidden;
   background: var(--pizzaos-brand-navy);
   box-shadow: 0 6px 20px color-mix(in srgb, var(--pizzaos-brand-navy) 18%, transparent);
 }
@@ -28,6 +31,7 @@
 }
 
 .brand img { position: relative; max-width: 100%; }
+.customBackground::before { display: none; }
 
 .profileLink {
   position: absolute;

@@ -3,6 +3,21 @@ export interface StoreLogoApi {
   uploadLogo(storeId: string, image: File): Promise<{ id: string }>;
 }
 
+/** Position within the available crop overflow; .5 is centered. */
+export interface StoreLogoCrop { x: number; y: number; zoom: number; }
+export const DEFAULT_STORE_LOGO_CROP: Readonly<StoreLogoCrop> = { x: .5, y: .5, zoom: 1 };
+export const STORE_LOGO_FRAME_RATIO = 184 / 63;
+export const STORE_LOGO_MAX_ZOOM = 5;
+
+export function isStoreLogoCrop(value: unknown): value is StoreLogoCrop {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const crop = value as Record<string, unknown>;
+  return Object.keys(crop).length === 3 && ["x", "y", "zoom"].every(key => Object.hasOwn(crop, key) && typeof crop[key] === "number" && Number.isFinite(crop[key]))
+    && typeof crop.x === "number" && crop.x >= 0 && crop.x <= 1
+    && typeof crop.y === "number" && crop.y >= 0 && crop.y <= 1
+    && typeof crop.zoom === "number" && crop.zoom >= 1 && crop.zoom <= STORE_LOGO_MAX_ZOOM;
+}
+
 export const STORE_LOGO_MAX_BYTES = 5 * 1024 * 1024;
 export const STORE_LOGO_MAX_PIXELS = 16_000_000;
 export const STORE_LOGO_MAX_DIMENSION = 512;

@@ -1,0 +1,1 @@
+- [x] **presentation**: Impostazioni persistenti di sfondo e crop del logo, editor accessibile, presentazione client, test e documentazione.

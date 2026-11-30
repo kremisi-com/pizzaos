@@ -51,7 +51,7 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
       {error && <p className={styles.error} role="alert">{error}</p>}
     </section>
   </div>;
-  return <div className={styles.page}><a href={returnTo}>← Torna a PizzaOS</a><section className={styles.card}><div className={styles.brand}><StoreLogo store={store} width={172} height={43} /></div>
+  return <div className={styles.page}><a href={returnTo}>← Torna a PizzaOS</a><section className={styles.card}><div className={styles.brand} style={{ backgroundColor: store?.logoBackgroundColor ?? undefined }}><StoreLogo store={store} width={172} height={43} /></div>
     <h1>{verification ? "Controlla la tua email" : "Accedi e continua"}</h1>
     {verification ? <><p>Ti abbiamo inviato un link per accedere. Aprilo sullo stesso dispositivo per ritrovare il carrello.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href="/accesso">Richiedi un altro link</a></> : <>
       <p>Usa Google oppure ricevi un link sicuro via email. Il carrello resta su questo dispositivo.</p>

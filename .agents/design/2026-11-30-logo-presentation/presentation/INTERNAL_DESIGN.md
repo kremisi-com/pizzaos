@@ -1,0 +1,7 @@
+# Interni
+
+- Configurazione JSON esistente: nuovi campi opzionali, validati nel dominio/servizio e schema HTTP; omissione conserva e nuovo imageId resetta crop omesso. Nessun DDL o nuovo upload endpoint.
+- Crop normalizzato x/y/zoom. CSS object-position e transform-origin entrambi x/y, object-fit cover e scale(zoom) restituiscono la stessa finestra; wrapper overflow hidden. Area render 184:63. In contain con crop esplicito, wrapper dimensionato dentro width/height richiesti; cover usa il contenitore. Colore sui contenitori del logo in copertina/accesso e preview admin.
+- Dialog nativo con focus iniziale, Escape/cancel, cleanup showModal/close e ripristino focus. Pointer capture: delta del trascinamento diviso per overflow dell'immagine dopo cover+zoom, clamp x/y. Frecce disponibili. Crop bozza locale, commit solo su Applica. Metadata naturalWidth/height da ref per file già in cache e da onLoad per calcolare overflow; immagine eager dentro il dialog aperto.
+- StoreLogoField riceve crop/colore e callback appositi, mantenendo upload esistente. Parent accoda crop/colore direttamente; sostituzione id resetta crop nella stessa bozza. Editor smontato con sede. Validazione input hex nativa del form protegge autosave; colore picker aggiorna subito, codice al blur.
+- Verifiche: contratti HTTP e form indipendenti; browser con fixture isolato per colore, zoom/drag, annulla, reload e client.

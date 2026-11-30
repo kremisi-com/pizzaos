@@ -86,11 +86,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   }
   const [address, setAddress] = useState(store.address ?? "");
   const needsConfirmation = (isNew || address.trim() !== (store.address ?? "")) && !confirmedAddress;
-  const update = <K extends keyof IndividualStore>(key: K, value: IndividualStore[K]) => {
-    const next = { ...draftRef.current, [key]: value };
+  const update = <K extends keyof IndividualStore>(key: K, value: IndividualStore[K], immediate = false) => {
+    const next = { ...draftRef.current, [key]: value, ...(key === "logoImageId" ? { logoCrop: null } : {}) };
     draftRef.current = next;
     setDraft(next);
-    if (automatic && (key === "logoImageId" || !editingText.current)) queueSave(next);
+    if (automatic && (immediate || key === "logoImageId" || key === "logoCrop" || !editingText.current)) queueSave(next);
   };
   function productChange(index: number, change: Partial<IndividualProduct>) { update("products", draft.products.map((product, i) => i === index ? { ...product, ...change } : product)); }
   return <form ref={form} className={`${styles.page} ${styles.configuration}`}
@@ -104,7 +104,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     onBlur={event => {
       if (!automatic || !(event.target instanceof HTMLInputElement) || ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
       editingText.current = false;
-      queueSave(draft);
+      queueSave(draftRef.current);
     }} onSubmit={event => {
     event.preventDefault();
     if (automatic) { queueSave(draft); return; }
@@ -113,6 +113,8 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     <h2>{isNew ? "Crea una sede" : section === "inventory" ? "Magazzino ingredienti" : "Configurazione della sede"}</h2><p>{!automatic && "Le modifiche vengono applicate quando salvi. "}Le risorse già impegnate dagli ordini devono restare disponibili.</p>
     {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Identità e contatti</legend>
     {!isNew && onUploadLogo && <StoreLogoField storeId={store.id} name={draft.name} imageId={draft.logoImageId} onUpload={onUploadLogo}
+      crop={draft.logoCrop} backgroundColor={draft.logoBackgroundColor}
+      onBackgroundChange={(color, immediate) => update("logoBackgroundColor", color, immediate)} onCropChange={crop => update("logoCrop", crop)}
       onChange={id => update("logoImageId", id)} />}
     <div className={styles.formGrid}>
       <label>Identificativo sede<input required value={draft.id} disabled={!isNew} pattern="[a-zA-Z0-9_-]+" onChange={event => {

@@ -1,7 +1,7 @@
 import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } from "fastify";
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
-import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH } from "@pizzaos/domain";
+import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, isStoreLogoCrop } from "@pizzaos/domain";
 import type { IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { DeliveryAddressAutocomplete } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
@@ -57,6 +57,10 @@ const food = { type: "object", additionalProperties: false, required: ["contains
 const store = { type: "object", additionalProperties: false, required: ["id", "name", "latitude", "longitude", "acceptingOrders", "deliveryBands", "ingredients", "products", "slots"], properties: {
   configurationRevision: { type: "string", pattern: "^[a-f0-9]{64}$" },
   logoImageId: { anyOf: [text, { type: "null" }] },
+  logoBackgroundColor: { anyOf: [{ type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, { type: "null" }] },
+  logoCrop: { anyOf: [{ type: "object", additionalProperties: false, required: ["x", "y", "zoom"], properties: {
+    x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, zoom: { type: "number", minimum: 1, maximum: 5 }
+  } }, { type: "null" }] },
   outOfStockBehavior: { enum: ["allow", "disable", "hide"] },
   orderingSubdomain: { type: "string", minLength: 1, maxLength: 63 },
   address: { type: "string", minLength: 1, maxLength: storeAddressLimit },
@@ -253,7 +257,19 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     reply.header("cache-control", "no-store");
     return service.searchStoreAddresses(await options.authenticate(request), request.params.id, request.body.query);
   });
-  app.put<{ Params: { id: string }; Body: IndividualStore & { addressConfirmation?: string } }>("/v1/pilot/stores/:id", { schema: { body: store } }, async (request, reply) => {
+  async function rawLogoPresentation(request: FastifyRequest) {
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return;
+    const input = body as Record<string, unknown>;
+    if (input.logoBackgroundColor !== undefined && input.logoBackgroundColor !== null
+      && (typeof input.logoBackgroundColor !== "string" || !/^#[a-f\d]{6}$/i.test(input.logoBackgroundColor))) {
+      throw new OrderingError("invalid_input", "Colore dello sfondo non valido.");
+    }
+    if (input.logoCrop !== undefined && input.logoCrop !== null && !isStoreLogoCrop(input.logoCrop)) {
+      throw new OrderingError("invalid_input", "Ritaglio del logo non valido.");
+    }
+  }
+  app.put<{ Params: { id: string }; Body: IndividualStore & { addressConfirmation?: string } }>("/v1/pilot/stores/:id", { preValidation: rawLogoPresentation, schema: { body: store } }, async (request, reply) => {
     if (request.params.id !== request.body.id) return reply.code(400).send({ code: "invalid_input", message: "La sede non corrisponde." });
     const { addressConfirmation, ...configuration } = request.body;
     return service.saveStore(await options.authenticate(request), configuration, addressConfirmation);

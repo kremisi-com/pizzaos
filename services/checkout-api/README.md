@@ -41,6 +41,8 @@ Errors: `{code,message,requestId}`, with 400 invalid input, 401 login required, 
 
 `PUT /v1/pilot/stores/:id` associa `logoImageId` con revisione e controllo appartenenza; omissione conserva, null rimuove. `GET /v1/pilot/stores/:id/logo-images/:imageId` espone pubblicamente solo il logo attivo (cache 300s, nosniff); le anteprime restano riservate agli operatori. Le route pubbliche del dominio sede sono limitate alla sede risolta. `GET /v1/pilot/ordering-site` aggiunge il riferimento logo all'identità del dominio per l'accesso client. Foto prodotto ancora limitate a 2 MiB. [Flusso e test](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
 
+La configurazione include `logoBackgroundColor` (#RRGGBB/null) e `logoCrop` ({x,y,zoom}/null), proiettati anche al catalogo pubblico e all'identità del dominio. Validazione rigorosa prima della coercizione HTTP: x/y numerici finiti tra 0 e 1, zoom tra 1 e 5, nessuna chiave extra. Omissione conserva, null ripristina; nuovo logo senza crop esplicito azzera il crop, mantenendo il colore. Stessa revisione e transazione delle altre impostazioni; nessun upload o DDL per cambiare la presentazione. Test: `src/store-logo-presentation.test.ts`.
+
 ## Errori e osservabilità
 
 Il 23 novembre il pilota è tornato operativo dopo l'upgrade Neon a Launch. La migrazione dello snapshot e il nuovo backend sono pubblicati sul test. Il worker è stato attivato per il collaudo completo e riportato a zero istanze. [Stato e riscontri online](online-deployment.md#ripristino-e-collaudo-del-23-novembre-2026).
