@@ -307,6 +307,12 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   const ownCount = own?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
   const hasLines = Boolean(group?.participants.some(person => person.lines.length));
   const active = group && !["submitted", "cancelled"].includes(group.status);
+  const useIndividual = () => void run(async () => {
+    if (!group) return;
+    if (onUseIndividual) await onUseIndividual(group);
+    else await api.activate(group.storeId, null);
+    window.location.assign("/ordina");
+  });
   const signIn = `/accesso?ritorno=${encodeURIComponent(view === "checkout" ? "/ordina/checkout" : "/ordina/carrello")}`;
   const beginSharePayment = () => {
     setShowSharePayment(true);
@@ -320,7 +326,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
       <h1>Ordine di gruppo</h1>
       {view === "share" && <p className={styles.lead}>Pensa solo a cosa vuoi mangiare, mentre i tuoi amici scelgono.</p>}
     </header>}
-    {view === "menu" && <OrderingMenuHeader store={store} signedIn={Boolean(session?.actor)} groupHref={group ? `/ordina/gruppo/${encodeURIComponent(group.id)}` : undefined} signInHref={signIn} />}
+    {view === "menu" && <OrderingMenuHeader store={store} signedIn={Boolean(session?.actor)} showActions={false} signInHref={signIn} />}
     {view === "cart" && <header className={styles.cartHeader}>
       <a className={styles.backButton} href="/ordina#il-menu">← Menu</a><h1>Carrello condiviso</h1>
       <p>Rivedi prodotti, quantità e totale prima del checkout.</p>
@@ -345,8 +351,25 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
           <ParticipantChoices person={person} store={store} editable={false} busy={busy} avoid={preferences.avoid} onReplace={() => {}} />
         </details>)}</section>}
       </>}
-      {view !== "share" && <nav className={styles.context} aria-label="Carrello condiviso"><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Ordine di gruppo</a><span>{own?.name}</span>
-        <button type="button" className={styles.textButton} disabled={busy} onClick={() => void run(async () => { if (onUseIndividual) await onUseIndividual(group); else await api.activate(group.storeId, null); window.location.assign("/ordina"); })}>Carrello individuale</button></nav>}
+      {view === "menu" && <div className={styles.menuContext}>
+        <section className={styles.groupCard} aria-label="Ordine di gruppo">
+          <div className={styles.groupDescription}>
+            <span className={styles.groupIcon} aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="7" r="3" /><path d="M6 21v-2a6 6 0 0 1 12 0v2M5 5a3 3 0 0 0 0 6M19 5a3 3 0 0 1 0 6M2 19v-1a5 5 0 0 1 3-4.6M22 19v-1a5 5 0 0 0-3-4.6" />
+              </svg>
+            </span>
+            <div><h2>Stai ordinando in gruppo</h2><p>Le tue scelte vanno nel carrello condiviso.</p></div>
+          </div>
+          <a className={styles.openGroup} href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Apri il gruppo <span aria-hidden="true">→</span></a>
+        </section>
+        <button type="button" className={styles.switchMode} disabled={busy} onClick={useIndividual}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5" /></svg>
+          Passa all’ordine individuale
+        </button>
+      </div>}
+      {(view === "cart" || view === "checkout") && <nav className={styles.context} aria-label="Carrello condiviso"><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Ordine di gruppo</a><span>{own?.name}</span>
+        <button type="button" className={styles.textButton} disabled={busy} onClick={useIndividual}>Carrello individuale</button></nav>}
       {group.role === "visitor" && <p>Apri il link invito per entrare nel carrello condiviso.</p>}
       {group.payments?.some(payment => payment.own && payment.participantId !== own?.id) && <section className={styles.stack} aria-label="I tuoi pagamenti">
         {group.payments.filter(payment => payment.own && payment.participantId !== own?.id).map(payment => <article key={payment.id}><p>{money(payment.amountCents)} · <span role="status">{paymentLabels[payment.status]}</span></p>

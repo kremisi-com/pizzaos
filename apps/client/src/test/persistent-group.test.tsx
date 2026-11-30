@@ -85,6 +85,42 @@ describe("carrello condiviso persistente", () => {
     expect(screen.queryByText("Failed to fetch")).toBeNull();
   });
 
+  it.each(["host", "participant"] as const)("rende esplicito il gruppo attivo nel menu per %s senza nome o azioni di creazione", async role => {
+    const { api, individualApi } = ports({ ...initial, role });
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" />);
+    expect(screen.queryByRole("navigation", { name: "Inizia a ordinare" })).toBeNull();
+    const context = await screen.findByRole("region", { name: "Ordine di gruppo" });
+    expect(within(context).getByRole("heading", { name: "Stai ordinando in gruppo" })).toBeTruthy();
+    expect(within(context).getByText("Le tue scelte vanno nel carrello condiviso.")).toBeTruthy();
+    expect(within(context).getByRole("link", { name: "Apri il gruppo" })).toHaveProperty("href", expect.stringContaining("/ordina/gruppo/group"));
+    expect(screen.queryByText("Alice", { exact: true })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sfoglia il menu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Carrello individuale" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Il menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Passa all’ordine individuale" })).toBeTruthy();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it("attende il cambio modalità e conserva il contesto del gruppo se fallisce", async () => {
+    const { api, individualApi } = ports();
+    let fail: ((reason: Error) => void) | undefined;
+    const onUseIndividual = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" onUseIndividual={onUseIndividual} />);
+    const change = await screen.findByRole("button", { name: "Passa all’ordine individuale" });
+    fireEvent.click(change);
+    expect(change).toHaveProperty("disabled", true);
+    fireEvent.click(change);
+    expect(onUseIndividual).toHaveBeenCalledTimes(1);
+    expect(onUseIndividual).toHaveBeenCalledWith(initial);
+    if (!fail) throw new Error("Cambio modalità non avviato");
+    fail(new Error("Connessione interrotta"));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Connessione interrotta");
+    await waitFor(() => expect(change).toHaveProperty("disabled", false));
+    expect(screen.getByRole("link", { name: "Apri il gruppo" })).toBeTruthy();
+    expect(api.activate).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
   it("mostra subito la pagina richiesta con QR e link, senza form, menu o checkout", async () => {
     const { api, individualApi } = ports();
     render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);

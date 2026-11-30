@@ -203,6 +203,40 @@ test("il creatore verifica la consegna nel checkout separato usando il civico se
   } finally { await context.close(); }
 });
 
+test("il menu distingue il gruppo attivo e permette di passare all’individuale senza perderlo", async ({ browser }, testInfo) => {
+  const { context, page } = await account(browser);
+  try {
+    await page.goto(`${clientOrigin}/ordina`);
+    await expect(page.getByRole("link", { name: "Sfoglia il menu", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Ordine di gruppo", exact: true }).click();
+    const { id } = await invitation(page);
+    const original = await snapshot(page, id);
+    await page.goto(`${clientOrigin}/ordina`);
+    const group = page.getByRole("region", { name: "Ordine di gruppo", exact: true });
+    await expect(group.getByRole("heading", { name: "Stai ordinando in gruppo" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Inizia a ordinare" })).toHaveCount(0);
+    await expect(page.getByText(original.participants[0].name, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
+    for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await expect(group.getByRole("link", { name: "Apri il gruppo", exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath(`active-group-menu-${viewport.width}.png`), fullPage: true });
+    }
+    await group.getByRole("link", { name: "Apri il gruppo", exact: true }).click();
+    await expect(page).toHaveURL(`${clientOrigin}/ordina/gruppo/${id}`);
+    await expect(page.getByLabel("Link invito", { exact: true })).toBeVisible();
+    await page.goto(`${clientOrigin}/ordina`);
+    await page.getByRole("button", { name: "Passa all’ordine individuale", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Sfoglia il menu", exact: true })).toBeVisible();
+    await expect(group).toHaveCount(0);
+    expect(await snapshot(page, id)).toEqual(original);
+    await page.getByRole("button", { name: `Carrello condiviso · ${original.participants[0].name}`, exact: true }).click();
+    await expect(group).toBeVisible();
+    await expect(group.getByRole("link", { name: "Apri il gruppo", exact: true })).toHaveAttribute("href", `/ordina/gruppo/${id}`);
+  } finally { await context.close(); }
+});
+
 test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobile e desktop", async ({ browser }, testInfo) => {
   test.setTimeout(150_000);
   const { context, page } = await account(browser, "alice");
