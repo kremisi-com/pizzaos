@@ -18,6 +18,8 @@ Verifiche: suite `persistent-group.test.tsx`, `shared-cart-bootstrap.test.ts`, r
 
 ## Presentazione allineata al percorso individuale
 
+Le interruzioni delle letture periodiche del gruppo/catalogo usano solo il messaggio di stato discreto in italiano già previsto, rimosso alla prima lettura completa riuscita. Non alimentano l'errore delle operazioni: il recupero non nasconde salvataggi o pagamenti falliti. La suite `persistent-group.test.tsx` copre interruzioni ripetute e recupero; il test browser del gruppo simula una richiesta interrotta.
+
 Menu, righe prodotto e checkout riusano le capacità pubbliche di `menu`, `cart` e `individual-ordering`: intestazione e pulsante Carrello con conteggio personale, `CartProductRow`, `OrderActionDock`, sezioni e radio checkout. La pagina QR conserva titolo, testi e funzione dedicata. Gli stili di condivisione sono separati da quelli delle viste operative.
 
 Il carrello tiene aperte le scelte personali e rende espandibili le altre persone. Il blocco fisso dell'organizzatore mostra stima prodotti, anticipi e residuo stimato con accesso al checkout; quello dell'invitato mostra quota, accesso, conferma o recupero del pagamento personale. L'organizzatore conserva l'anticipo personale nel contenuto. Una quota pagata usa lo snapshot anche per composizione e prezzo della riga.

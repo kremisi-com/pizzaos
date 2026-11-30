@@ -34,6 +34,7 @@ Il residuo del creatore comprende quote non anticipate e consegna. Quote pagate 
 
 ## Rimborsi e casi limite
 
+- Se una lettura periodica del gruppo o del catalogo fallisce, il client conserva i dati già caricati e mostra soltanto il messaggio di stato discreto «Aggiornamenti interrotti. Riprovo automaticamente.», senza riquadro rosso né testo tecnico del browser. Il tentativo successivo riuscito rimuove lo stato, anche dopo interruzioni ripetute e senza riaprire la pagina. Gli errori delle operazioni esplicite restano separati: il recupero della connessione non nasconde un salvataggio o pagamento fallito. Regressioni locali: [componenti gruppo](../../../apps/client/src/test/persistent-group.test.tsx); simulazione browser di interruzione/ripresa: [browser gruppo](../../../tests/e2e/persistent-group.spec.ts). Queste prove non attestano un nuovo rilascio online.
 - Prima dell'invio rimborsano il pagante della quota e gli operatori autorizzati della sede. Il creatore non può rimborsare quote altrui.
 - Rimborso pre-invio elimina scelte e partecipazione invitato, libera riserve e richiede nuovo ingresso dal link. Non effettua logout dall'account. Il creatore conserva il ruolo se rimborsa il proprio contributo.
 - Denaro al finanziatore effettivo. Dopo invio il rimborso per quota è monetario e conserva comanda/cronologia; se il creatore aveva coperto la quota, riceve il rimborso. Annullamento completo segue flusso ordine e restituisce tutti i pagamenti. Contanti già incassati richiedono restituzione manuale esplicita.

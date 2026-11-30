@@ -47,6 +47,44 @@ function ports(group: GroupSnapshot = initial) {
 }
 
 describe("carrello condiviso persistente", () => {
+  it.each(["gruppo", "catalogo"] as const)("rimuove lo stato di connessione al recupero del %s senza mostrare errori tecnici", async source => {
+    const { api, individualApi } = ports();
+    const reading = source === "gruppo" ? vi.mocked(api.read) : vi.mocked(individualApi.catalog);
+    reading.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" pollMs={100} />);
+    const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
+    expect((await screen.findByText(message)).getAttribute("role")).toBe("status");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Failed to fetch")).toBeNull();
+    if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
+    else vi.mocked(individualApi.catalog).mockResolvedValue(store);
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(await screen.findByRole("heading", { name: "Il menu" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // A second interruption must also clear after recovery, without reloading the page.
+    reading.mockRejectedValue(new TypeError("Failed to fetch"));
+    await screen.findByText(message);
+    if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
+    else vi.mocked(individualApi.catalog).mockResolvedValue(store);
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+  });
+
+  it("il recupero della connessione non cancella l'errore di un salvataggio fallito", async () => {
+    const { api, individualApi } = ports();
+    vi.mocked(api.replaceLines).mockRejectedValue(Object.assign(new Error("Forbidden"), { code: "forbidden" }));
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" pollMs={100} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Aumenta quantità Pizza di Alice" }));
+    const failure = "Non puoi effettuare questa operazione. Controlla il link o la tua partecipazione.";
+    await screen.findByText(failure);
+    vi.mocked(api.read).mockRejectedValue(new TypeError("Failed to fetch"));
+    const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
+    await screen.findByText(message);
+    vi.mocked(api.read).mockResolvedValue(initial);
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(screen.getByRole("alert").textContent).toBe(failure);
+    expect(screen.queryByText("Failed to fetch")).toBeNull();
+  });
+
   it("mostra subito la pagina richiesta con QR e link, senza form, menu o checkout", async () => {
     const { api, individualApi } = ports();
     render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);

@@ -5,6 +5,31 @@ import jsQR from "jsqr";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3501";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3502";
 
+test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi di errore", async ({ browser }) => {
+  const { context, page } = await account(browser, "alice");
+  try {
+    await page.goto(`${clientOrigin}/ordina`);
+    await resetActive(page);
+    await addProduct(page);
+    await page.goto(`${clientOrigin}/ordina/gruppo`);
+    const { id } = await invitation(page);
+    let interrupted = true;
+    await page.route(`**/api/pilot/v1/pilot/groups/${id}`, route => interrupted ? route.abort("failed") : route.continue());
+    await page.goto(`${clientOrigin}/ordina`);
+    const status = page.getByRole("status").filter({ hasText: "Aggiornamenti interrotti. Riprovo automaticamente." });
+    await expect(status).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await expect(page.getByText("Failed to fetch", { exact: true })).toHaveCount(0);
+    interrupted = false;
+    await expect(status).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Il menu", exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    const group = await snapshot(page, id);
+    expect(group.participants.find(person => person.host)?.lines).toHaveLength(1);
+  } finally { await context.close(); }
+});
+
+
 async function account(browser: Browser, identity?: "alice" | "bob" | "operator", origin = clientOrigin) {
   const context = await browser.newContext();
   if (identity) await context.addCookies([{ name: "pizzaos-e2e-actor", value: identity, url: origin }]);

@@ -198,7 +198,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
       if (!alive || inFlight || busyRef.current) return;
       inFlight = true;
       try { await refresh(); if (alive) setConnection(""); }
-      catch (failure) { if (alive) { setConnection("Aggiornamenti interrotti. Riprovo automaticamente."); setError(errorText(failure)); } }
+      catch { if (alive) setConnection("Aggiornamenti interrotti. Riprovo automaticamente."); }
       finally { inFlight = false; }
     };
     void poll();
