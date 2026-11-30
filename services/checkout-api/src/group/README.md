@@ -12,6 +12,8 @@ Route: /v1/pilot/groups per creazione, GET /context per il solo carrello corrent
 
 ## Uscita, annullamento e sviluppo
 
+Sul sottodominio della pizzeria `cancel` e `leave` passano dal filtro delle route cliente, che verifica l'appartenenza del gruppo alla sede risolta prima dei permessi personali. L'organizzatore può annullare; soltanto gli invitati possono uscire, anche da ospiti con capability HttpOnly. Un gruppo di un'altra sede resta non disponibile (404), senza mutazioni. Regressioni HTTP complete: `../store-subdomains.test.ts`.
+
 `leave` rimuove le scelte e la partecipazione dell'invitato non pagante. Una quota pagata richiede prima il rimborso: `exitStatus` conserva il contesto e blocca il contributo e il checkout finale durante `refund_pending` o `refund_failed`; al successo il worker completa la rimozione. Il retry della richiesta originale non duplica il movimento; dopo un fallimento definitivo un nuovo tentativo usa una nuova chiave.
 
 Anche `refundShare` dell'invitato avvia questa uscita, mentre il rimborso della quota del creatore conserva il suo ruolo. Letture autorizzate di contesto/gruppo riconciliano il rimborso personale pendente; non dipendono dal worker per osservare il completamento. Le risposte provider identiche non fanno avanzare la revisione. Login collega l'identità anche nelle mutazioni autorizzate senza una lettura preventiva.

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { IndividualCart, IndividualCheckoutResult, IndividualEvent, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
+import type { GroupContext, GroupSnapshot, IndividualCart, IndividualCheckoutResult, IndividualEvent, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingRuntime } from "./runtime";
 
@@ -224,6 +224,76 @@ describe("sottodomini di ordinazione per sede", () => {
     expect(events.every(event => event.storeId === roma.id)).toBe(true);
     const foreignNotes = await app.inject({ method: "PATCH", url: `${base}/orders/${offsiteOrder.id}/notes`, headers: own, payload: { notes: "Altra sede" } });
     expect(foreignNotes.statusCode).toBe(404);
+  });
+
+  it("annulla il gruppo dal sottodominio della sede e libera il carrello dell'organizzatore", async () => {
+    const { app, save } = await fixture();
+    expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
+    const own = headers(siteOrigin, owner);
+    const created = await app.inject({ method: "POST", url: `${base}/groups`, headers: own,
+      payload: { storeId: roma.id, lines: [pizzaLine], idempotencyKey: "site-cancel-create" } });
+    expect(created.statusCode).toBe(200);
+    const group = created.json<GroupSnapshot>();
+    const cancelled = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/cancel`, headers: own,
+      payload: { revision: group.revision, idempotencyKey: "site-cancel" } });
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json<GroupSnapshot>()).toMatchObject({ id: group.id, status: "cancelled", role: "host" });
+    expect(cancelled.json<GroupSnapshot>().participants.every(person => person.lines.length === 0)).toBe(true);
+    const context = await app.inject({ url: `${base}/groups/context?storeId=${roma.id}`, headers: own });
+    expect(context.statusCode).toBe(200);
+    expect(context.json<GroupContext>()).toEqual({ activeId: null, groups: [] });
+    const read = await app.inject({ url: `${base}/groups/${group.id}`, headers: own });
+    expect(read.statusCode).toBe(200);
+    expect(read.json<GroupSnapshot>().status).toBe("cancelled");
+  });
+
+  it.each(["account", "ospite"])("lascia il gruppo come %s dal sottodominio senza annullare quello dell'organizzatore", async identity => {
+    const { app, save } = await fixture();
+    expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
+    const own = headers(siteOrigin, owner);
+    const created = await app.inject({ method: "POST", url: `${base}/groups`, headers: own,
+      payload: { storeId: roma.id, lines: [pizzaLine], idempotencyKey: "site-leave-create" } });
+    expect(created.statusCode).toBe(200);
+    const group = created.json<GroupSnapshot>();
+    const participant = headers(siteOrigin, identity === "account" ? operator : undefined);
+    const joined = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/join`, headers: participant,
+      payload: { inviteToken: group.inviteToken, lines: [pizzaLine], idempotencyKey: "site-leave-join" } });
+    expect(joined.statusCode).toBe(200);
+    const capability = joined.cookies.find(cookie => cookie.name === "pizzaos-group-access");
+    expect(capability).toBeDefined();
+    const access = { ...participant, cookie: [participant.cookie, `pizzaos-group-access=${capability?.value}`].filter(Boolean).join("; ") };
+    const input = { revision: joined.json<GroupSnapshot>().revision, idempotencyKey: "site-leave" };
+    const deniedCancel = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/cancel`, headers: access, payload: input });
+    expect(deniedCancel.statusCode).toBe(403);
+    const deniedLeave = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/leave`, headers: own, payload: input });
+    expect(deniedLeave.statusCode).toBe(403);
+    const left = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/leave`, headers: access, payload: input });
+    expect(left.statusCode).toBe(200);
+    expect(left.json<GroupContext>()).toEqual({ activeId: null, groups: [] });
+    const context = await app.inject({ url: `${base}/groups/context?storeId=${roma.id}`, headers: access });
+    expect(context.statusCode).toBe(200);
+    expect(context.json<GroupContext>()).toEqual({ activeId: null, groups: [] });
+    const read = await app.inject({ url: `${base}/groups/${group.id}`, headers: own });
+    expect(read.statusCode).toBe(200);
+    expect(read.json<GroupSnapshot>()).toMatchObject({ status: "open", participants: [{ host: true, lines: [pizzaLine] }] });
+    expect(read.json<GroupSnapshot>().participants).toHaveLength(1);
+  });
+
+  it.each(["cancel", "leave"])("nega %s dal sottodominio su un gruppo di un'altra sede", async operation => {
+    const { app, save } = await fixture();
+    expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
+    const pilot = headers(pilotOrigin, owner);
+    const created = await app.inject({ method: "POST", url: `${base}/groups`, headers: pilot,
+      payload: { storeId: napoli.id, lines: [pizzaLine], idempotencyKey: "offsite-transition-create" } });
+    expect(created.statusCode).toBe(200);
+    const group = created.json<GroupSnapshot>();
+    const denied = await app.inject({ method: "POST", url: `${base}/groups/${group.id}/${operation}`, headers: headers(siteOrigin, owner),
+      payload: { revision: group.revision, idempotencyKey: "offsite-transition" } });
+    expect(denied.statusCode).toBe(404);
+    expect(denied.json()).toMatchObject({ code: "not_found" });
+    const read = await app.inject({ url: `${base}/groups/${group.id}`, headers: pilot });
+    expect(read.statusCode).toBe(200);
+    expect(read.json<GroupSnapshot>()).toMatchObject({ status: "open", revision: group.revision, participants: group.participants });
   });
 
   it("usa la callback Google stabile e restituisce il browser al sottodominio di partenza", async () => {
