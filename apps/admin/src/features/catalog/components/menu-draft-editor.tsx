@@ -1,13 +1,45 @@
 import { materializePizzaMenu, productType, PIZZA_EXTRA_OFFERS, simplifyPizzaInventory, syncPizzaInventory } from "@pizzaos/domain";
 import type { IndividualIngredient, IndividualProduct, MenuDraft, OrderingMenuSection, PizzaEntry, ProductType } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MenuProductForm } from "./menu-product-form";
 import { blankPizzaCatalog, createPizzaEntry, PizzaCustomCard, PizzaSettingsPanel, PizzaTastePanel } from "./menu-pizza-panels";
 import styles from "./operational-catalog.module.css";
 import { CategoryVisibilitySwitch } from "./category-visibility-switch";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+function CategoryDescription({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const textarea = ref.current;
+    if (!textarea) return;
+    function resize() {
+      if (!textarea) return;
+      textarea.style.height = "auto";
+      const borderHeight = textarea.offsetHeight - textarea.clientHeight;
+      textarea.style.height = `${textarea.scrollHeight + borderHeight}px`;
+    }
+    resize();
+    let previousWidth = -1;
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === previousWidth) return;
+      previousWidth = entry.contentRect.width;
+      resize();
+    });
+    observer?.observe(textarea);
+    window.addEventListener("resize", resize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [value]);
+
+  return <label className={styles.categoryDescription}><span>Descrizione</span>
+    <textarea ref={ref} value={value} rows={3} maxLength={1000} onChange={event => onChange(event.target.value)} />
+  </label>;
+}
 
 function move<T>(items: readonly T[], index: number, offset: -1 | 1): T[] {
   const next = [...items];
@@ -171,8 +203,8 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
           })}>Rimuovi sezione</Button>}
         </div>
       </div>
-      <label>Descrizione<textarea value={section.description ?? ""} maxLength={1000}
-        onChange={event => updateSection(section.id, { description: event.target.value || undefined })} /></label>
+      <CategoryDescription value={section.description ?? ""}
+        onChange={description => updateSection(section.id, { description: description || undefined })} />
       <AddProductSelect onAdd={type => addProduct(section, undefined, type)} />
       <ul className={styles.productList}>
         {section.productIds.map((id, position) => {

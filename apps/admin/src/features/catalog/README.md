@@ -1,5 +1,7 @@
 # Gestione catalogo
 
+La **Descrizione** della categoria ha l'etichetta sopra la textarea, con un'altezza iniziale di almeno 4,5 rem. Il campo mostra per intero il testo già salvato e si adatta quando cambia il contenuto o la larghezza disponibile, anche passando fra categorie; accorciando o cancellando il testo torna all'altezza minima. Il salvataggio della bozza resta quello esistente. Verifica browser: `tests/menu-ordering/menu-category-description.spec.ts`.
+
 Nell’editor Menu ogni fase si può richiudere e riaprire dall’intestazione. La ricerca per nome filtra i prodotti della singola fase senza perdere selezioni o variazioni di prezzo; chiudere la fase conserva anche il filtro. L’elenco scorre in un’area alta circa cinque elementi, con variazioni di prezzo accanto alle checkbox. Senza corrispondenze compare un messaggio dedicato. Ricerca e apertura/chiusura sono stato locale dell’admin e non modificano la bozza. Verifica locale: `src/test/menu-meal-fields.test.tsx`.
 
 **Categoria**, accanto a **Nome fase**, filtra i prodotti della singola fase per categoria della bozza, combinandosi con la ricerca per nome. Il valore iniziale **Scelta libera** mostra tutti i prodotti ammessi. I filtri sono locali: non salvano modifiche alla bozza, non rimuovono alternative selezionate e non cambiano le variazioni di prezzo. Si conservano chiudendo o riordinando la fase. Una categoria vuota o senza corrispondenze mostra il messaggio di nessun prodotto trovato. Verifica locale: `src/test/menu-meal-fields.test.tsx`.
