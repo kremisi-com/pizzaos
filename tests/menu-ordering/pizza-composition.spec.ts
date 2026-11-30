@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import { writeFile } from "node:fs/promises";
 import type { IndividualCheckoutResult, IndividualQuote, IndividualStore, MenuDraft, MenuWorkspace, PizzaComponent, PizzaEntry } from "@pizzaos/domain";
 
@@ -111,7 +111,7 @@ test("gusti e formule usano la scheda PoC, il prezzo server e l'ordine cucina", 
     expect(quote.totalCents).toBe(780);
     expect(quote.lines[0].composition?.choices).toContainEqual(expect.objectContaining({ name: "Olive", quantity: 1 }));
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
-    await page.getByLabel("Come paghi?").selectOption("cash");
+    await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const confirming = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
     const confirmed = await confirming;
@@ -128,7 +128,7 @@ test("gusti e formule usano la scheda PoC, il prezzo server e l'ordine cucina", 
   } finally { await operator.close(); }
 });
 
-test("Magazzino e formula libera arrivano al preventivo con impasto e base scelti nel dettaglio", async ({ browser, page, context }, testInfo) => {
+test("Magazzino e formula libera arrivano al preventivo con impasto ed extra scelti nel dettaglio", async ({ browser, page, context }, testInfo) => {
   const operator = await browser.newContext();
   await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
@@ -192,18 +192,20 @@ test("Magazzino e formula libera arrivano al preventivo con impasto e base scelt
     });
     await expect(admin.getByRole("heading", { name: "Il tuo menu", exact: true })).toBeInViewport();
     await admin.screenshot({ path: testInfo.outputPath("menu-editor-desktop.png"), fullPage: true });
-    await admin.getByRole("button", { name: /Impasti, basi e formati/ }).click();
-    await expect(admin.getByRole("region", { name: "Impasti, basi e formati", exact: true })).toBeVisible();
+    await admin.getByRole("button", { name: /Impasti e formati/ }).click();
+    await expect(admin.getByRole("region", { name: "Impasti e formati", exact: true })).toBeVisible();
     await admin.evaluate(() => {
       for (const element of document.querySelectorAll("*")) if (element instanceof HTMLElement) element.scrollTo(0, 0);
       window.scrollTo(0, 0);
     });
     await expect(admin.getByRole("heading", { name: "Il tuo menu", exact: true })).toBeInViewport();
     await admin.screenshot({ path: testInfo.outputPath("menu-settings-desktop.png"), fullPage: true });
-    await admin.getByRole("button", { name: "Annulla", exact: true }).click();
-    const saving = admin.waitForResponse(response => response.url().endsWith(`${menuPath}/drafts`) && response.request().method() === "PUT");
-    await admin.getByRole("button", { name: "Salva bozza", exact: true }).click();
-    expect((await saving).ok()).toBe(true);
+    await admin.getByLabel("Chiudi configurazione", { exact: true }).click();
+    await expect(admin.getByRole("button", { name: "Salva bozza", exact: true })).toHaveCount(0);
+    await expect.poll(async () => {
+      const workspace = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
+      return workspace.drafts.find(item => item.id === candidate.id)?.pizzaCatalog?.formulas[0];
+    }).toMatchObject({ name: "La mia pizza", priceCents: 900, extraOffer: { quota: 2, percent: 40 } });
     await admin.getByRole("button", { name: "Pubblica menu", exact: true }).click();
     const publishing = admin.waitForResponse(response => response.url().endsWith(`${menuPath}/publish`) && response.request().method() === "POST");
     await admin.getByRole("button", { name: "Conferma pubblicazione", exact: true }).click();
@@ -236,11 +238,11 @@ test("Magazzino e formula libera arrivano al preventivo con impasto e base scelt
     await expect(editor.getByRole("button", { name: "Chiudi personalizzazione" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("pizza-editor-mobile.png") });
     await editor.getByRole("button", { name: /Impasto/ }).click();
-    await editor.getByRole("radio", { name: /Integrale/ }).check();
-    await editor.getByRole("button", { name: /Base/ }).click();
-    await editor.getByRole("radio", { name: /Bianca/ }).check();
+    await editor.getByText("Integrale", { exact: true }).click();
+    await expect(editor.getByRole("radio", { name: /Integrale/ })).toBeChecked();
+    await expect(editor.getByRole("button", { name: /^Base/ })).toHaveCount(0);
     await expect(editor.getByTestId("customization-total-value")).toContainText("10,20");
-    await editor.getByRole("heading", { name: "Extra", exact: true }).first().locator("..").click();
+    await editor.getByRole("button", { name: /^Extra\b/ }).click();
     for (const { name } of additions) await expect(editor.getByRole("button", { name: `${name} escluso`, exact: true })).toBeVisible();
     for (const { name } of additions) await editor.getByRole("button", { name: `${name} escluso`, exact: true }).click();
     await expect(editor.getByTestId("customization-total-value")).toContainText("14,20");
@@ -268,7 +270,7 @@ test("Magazzino e formula libera arrivano al preventivo con impasto e base scelt
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;
     expect(quote.totalCents).toBe(1420);
-    expect(quote.lines[0].composition?.choices.map(({ name }) => name)).toEqual(expect.arrayContaining(["Integrale", "Bianca", "Peperoni", "Zucchine", "Cipolle"]));
+    expect(quote.lines[0].composition?.choices.map(({ name }) => name)).toEqual(expect.arrayContaining(["Integrale", "Peperoni", "Zucchine", "Cipolle"]));
   } finally {
     await operator.close();
   }

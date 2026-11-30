@@ -72,7 +72,7 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
         participants: current.participants.map(person => person.id === input.participantId ? { ...person, lines: input.lines } : person) })),
       removeParticipant: unexpected, close: unexpected, quote: vi.fn(unexpected), checkout: vi.fn(unexpected), recover: unexpected };
     const individualApi = individualPorts();
-    renderDom(<PersistentGroupScreen api={api} individualApi={individualApi} groupId={group.id} view="cart" pollMs={20} />);
+    const view = renderDom(<PersistentGroupScreen api={api} individualApi={individualApi} groupId={group.id} view="cart" />);
     const own = await domScreen.findByLabelText("Le mie scelte");
     const other = domWithin(await domScreen.findByLabelText("Marco"));
     if (role === "host") {
@@ -86,6 +86,7 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
     expect(api.replaceLines).not.toHaveBeenCalled();
     current = { ...group, revision: 7 };
     const previousReads = vi.mocked(api.read).mock.calls.length;
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId={group.id} view="cart" refreshVersion={1} />);
     await domWaitFor(() => expect(vi.mocked(api.read).mock.calls.length).toBeGreaterThan(previousReads));
     domFireEvent.click(domScreen.getByRole("button", { name: "Conferma modifica" }));
     await domWaitFor(() => expect(api.replaceLines).toHaveBeenCalledWith(group.id, {

@@ -7,3 +7,5 @@ Owns customer order presentation. `OperationalOrdersScreen`, exported from `inde
 The separate demo `OrdersScreen` continues to use local orders, notifications, deterministic progression, simulated tracking and feedback. `orders-model` belongs to that demo; it is not used by the persistent screen.
 
 Run `pnpm --filter @pizzaos/client test` for model, demo and persistent screen coverage. Browser acceptance: `pnpm exec playwright test --config playwright.customer-orders.config.ts` from the repository root.
+
+La composizione può fornire `OrderPushApi` per riprendere l’attivazione delle [push operative](../order-push/README.md) su iPhone/iPad dopo aggiunta alla Home. Il recupero è proposto solo nell’app standalone per un ordine inviato e ancora in corso; non costituisce un centro notifiche.

@@ -16,6 +16,8 @@ This package does not own app-specific rendering concerns.
 
 ## Public API
 
+`OrderPushApi` espone configurazione pubblica e iscrizione/disattivazione Web Push per sede e browser. `PushSubscriptionData` contiene soltanto endpoint e chiavi pubbliche del browser; identità, sessione, origine e destinatari sono verificati dal servizio. `OrderPushConfiguration.subscribed` riguarda l'endpoint passato e la sessione corrente, non altri dispositivi dell'account. La capability non modifica checkout, pagamenti o stati ordine.
+
 `IndividualStore.logoImageId` identifica il logo della sede: campo omesso nell'aggiornamento conserva il riferimento, `null` lo rimuove. `StoreLogoApi.uploadLogo` carica un'immagine privata senza attivarla; l'attivazione passa da `saveStore` e dalla sua revisione. `storeLogoImagePath` costruisce il percorso proxy same-origin delle immagini logo; limiti e formati pubblici sono esportati da `store-logo.ts`. [Comportamento](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
 
 `logoBackgroundColor?: string | null` e `logoCrop?: StoreLogoCrop | null` configurano il riquadro senza modificare il file. Colore #RRGGBB; crop normalizzato x/y in [0,1], zoom in [1,5], con centro/zoom1 predefiniti. `isStoreLogoCrop` verifica forma esatta e numeri finiti, prima della coercizione HTTP. Omissione conserva e null ripristina; nuovo imageId senza crop esplicito azzera il crop. `STORE_LOGO_FRAME_RATIO` descrive la preview condivisa 184:63.
@@ -118,6 +120,8 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 `isCatalogBundle`, `isCatalogAlternative` e `catalogStepRules` espongono tipi ammessi e cardinalità. `resolveMealComposition` risolve entrambi dai prodotti di catalogo: `MealStep` aggiunge min/max/ripetizioni per Box, `MealSelection.quantity` conta le unità e `meal.included` referenzia i prodotti fissi. Menu mantiene una scelta per fase. Prezzo base più quantità × variazioni, ricette aggregate con null conservati e snapshot con quantità; nessuna nidificazione o somma dei listini. I nomi tecnici del contratto sono condivisi, senza un secondo motore Box. Test indipendenti `src/catalog-boxes.test.ts`; [flusso](../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).
 
 `OrderingMenuSection.hidden?: boolean` distingue categorie pubbliche e categorie riservate ai componenti (default visibile). `IndividualProduct.standaloneAvailable?: boolean` è una proiezione pubblica del servizio: false impedisce l'acquisto singolo, senza cambiare `available` o l'uso del prodotto in Box/Menu. Appartenenza ad almeno una categoria visibile consente la vendita singola. [Flusso](../../.agents/product-definition/flows/menu-ordering.md#categorie-non-visibili).
+
+`PizzaProductIdentity.inventoryMode` conserva il modello `dough-format` nella proiezione pubblica senza esporre dosi o scorte. Il risolutore omette la voce di Magazzino dell'impasto dagli ingredienti visibili anche quando la dose del formato è privata; allergeni e consumi autorevoli rimangono invariati. Le ricette precedenti conservano la propria presentazione. Contratto indipendente: `src/dough-stock-visibility.contract.test.ts`.
 
 ## Informazioni pubbliche della sede
 

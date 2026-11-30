@@ -44,8 +44,9 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
 const pilot = "/v1/pilot";
 const customerRoutes = new Set([
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/stores`,
-  `GET ${pilot}/orders`, `GET ${pilot}/events`, `GET ${pilot}/stream`,
+  `GET ${pilot}/orders`, `GET ${pilot}/events`,
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`
+  , `POST ${pilot}/realtime/subscriptions`
 ]);
 const orderRoutes = new Set([
   `POST ${pilot}/orders/:id/reconcile`, `POST ${pilot}/orders/:id/actions`,
@@ -65,6 +66,11 @@ export async function authorizeOrderingSiteRoute(
   const route = `${request.method} ${request.routeOptions.url}`;
   const unavailable = () => new OrderingError("not_found", "Percorso non disponibile per questa sede.");
   if (request.routeOptions.url === "/api/pilot/auth/*") return;
+  if (route === `GET ${pilot}/push` || route === `POST ${pilot}/push/subscriptions` || route === `POST ${pilot}/push/unsubscribe`) {
+    const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
+    if (value?.storeId !== site.storeId) throw unavailable();
+    return;
+  }
   if (customerRoutes.has(route)) {
     const query = request.query as { storeId?: unknown };
     if (query.storeId !== undefined) throw unavailable();

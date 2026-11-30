@@ -1,5 +1,11 @@
 # Stato corrente e punto zero
 
+## Stabilizzazione in corso — 30 novembre 2026
+
+Andrea ha approvato il pilota sandbox a due sedi/venti sessioni e l'integrazione dei lavori web concorrenti. La candidata sostituisce polling/SSE con revisioni Neon Realtime e il Daemon con job durevoli ammessi prima del commit. Conferma di uscita protegge gli autosalvataggi; la bonifica delle sole configurazioni obsolete conserva gli acquisti storici. [Scelte, audit e gate SDD](../design/2026-11-30-neon-realtime/design.md).
+
+Il nuovo PostgreSQL18 di prova è separato dalla fonte17 e dalla produzione; dump/restore e prima sottoscrizione contro Neon reale sono verificati. Il soak e il gate completo sono in corso: questa sezione non certifica cutover, riduzione dei costi o stabilità finale. [Evidenze e limiti correnti](../design/2026-11-30-neon-realtime/REVIEW.md). Le prove sotto appartengono alle versioni indicate, non si estendono automaticamente alla candidata.
+
 Consolidamento del **25 novembre 2026**, dalla base `9c27263610a01e57ef08e3bd5e1762a76c04aa0d` con la stabilizzazione descritta nel [riesame](../design/2026-11-25-stabilization/REVIEW.md). Il checkout principale aveva lavori non committati su catalogo e configurazione Next: sono esclusi da questa fotografia e conservati nel loro checkout. Questo documento è l'ingresso corrente; i verbali datati attestano soltanto le versioni effettivamente provate.
 
 ## Maturità e perimetro
@@ -15,6 +21,7 @@ PizzaOS è un pilota avanzato per ordinazione e operazioni di una sede, senza cl
 | Carrello condiviso persistente, QR, anticipi e rimborsi per quota | [Gruppo](flows/group-ordering.md), [SDD del 27 novembre](../design/2026-11-27-shared-cart/design.md) | Incremento locale senza scadenza: quote pagate con ingredienti riservati, saldo del creatore e visibilità anticipata alla pizzeria. Il collaudo online di questo incremento resta distinto dalle prove precedenti |
 | Coda/preparazione, assegnazione rider, problemi e nuovo tentativo | [Operazioni e consegne](flows/operations-and-delivery.md) | Assegnazione manuale; GPS e ottimizzazione percorsi esclusi |
 | Coupon/fedeltà, email operative e cinque metriche | [Promozioni](flows/promotions-and-loyalty.md), [email](flows/operational-emails.md), [analytics](flows/analytics.md) | Non comprende campagne automatiche, BI/AI, abbonamenti o fatturazione PizzaOS |
+| Push ordine facoltative dopo invio individuale/gruppo | [Push operative](flows/order-push.md), [SDD](../design/2026-11-30-order-push/design.md) | Incremento locale: VAPID, dispatch cloud e ricezione su dispositivi fisici da configurare e collaudare dopo rilascio |
 | Log sanitizzati, correlazione, Sentry opzionale e retry durevoli | [Diagnostica](flows/backend-observability.md) | Configurare un SDK non certifica recapito alert, retention o servizio presidiato |
 
 Recensioni, abbonamenti, marketing automatico, GPS, AI/BI avanzata, POS/contabilità, fatturazione PizzaOS e CRM/onboarding restano demo, esclusi dagli incrementi o da definire secondo le decisioni esistenti. Il riordino documentale non ne approva il rinvio commerciale né ne attesta l'implementazione. La mappa completa F01–F24 resta nell'[inventario](flow-inventory.md).

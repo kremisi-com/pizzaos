@@ -1,0 +1,43 @@
+import { spawn } from "node:child_process";
+import { fileURLToPath, URL } from "node:url";
+import process from "node:process";
+import { mkdir, readFile } from "node:fs/promises";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+
+/** Use pnpm's Node entrypoint so Windows never needs a command shell. */
+export async function runPnpm(args, environment = {}) {
+  const entrypoint = process.env.npm_execpath;
+  if (!entrypoint || !/\.(?:c?js|mjs)$/i.test(entrypoint)) {
+    throw new Error("Avvia questo controllo tramite il comando pnpm documentato.");
+  }
+  const name = `pnpm ${args.join(" ")}`;
+  process.stdout.write(`\n${name}\n`);
+  const code = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [entrypoint, ...args], {
+      cwd: root, stdio: "inherit", shell: false, env: { ...process.env, ...environment }, windowsHide: true,
+    });
+    child.once("error", reject);
+    child.once("exit", code => resolve(code ?? 1));
+  });
+  if (code !== 0) throw new Error(`Controllo fallito (${code}): ${name}`);
+}
+
+export async function runBrowserSuite(configuration) {
+  const directory = new URL("../.codex/evidence/", import.meta.url);
+  await mkdir(directory, { recursive: true });
+  const name = configuration ?? "poc";
+  const report = new URL(`browser-${name}-${Date.now()}.json`, directory);
+  const args = configuration ? ["exec", "playwright", "test", "--config", `playwright.${configuration}.config.ts`]
+    : ["e2e"];
+  await runPnpm([...args, "--reporter=line,json"], { PLAYWRIGHT_JSON_OUTPUT_FILE: fileURLToPath(report) });
+  const results = JSON.parse(await readFile(report, "utf8"));
+  if (!results.stats?.expected || results.stats.skipped || results.stats.unexpected || results.stats.flaky) {
+    throw new Error(`Suite browser ${name} incompleta: richiede scenari eseguiti, zero skip e zero retry instabili.`);
+  }
+}
+
+export function reportFailure(error) {
+  process.stderr.write(`${error instanceof Error ? error.message : "Verifica non riuscita."}\n`);
+  process.exitCode = 1;
+}

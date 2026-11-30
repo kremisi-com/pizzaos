@@ -144,7 +144,7 @@ function journal(state: State, previous: Map<string, IndividualOrder["status"]>,
 }
 export function createPromotionsOrderingServices(options: OrderingServiceOptions) {
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID;
-  const decorated: OrderingRepository = { transact: work => options.repository.transact(async state => {
+  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: work => options.repository.transact(async state => {
     const previous = new Map(Object.values(state.orders).map(order => [order.id, order.status]));
     const result = await work(state); journal(state, previous, now()); return result;
   }) };

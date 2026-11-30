@@ -16,6 +16,22 @@ Una task è sbloccata quando tutte le decisioni obbligatorie sono `DECISO` o `NO
 
 Stati ammessi: `DECISO`, `APERTO`, `DA VALIDARE`, `RINVIATO`, `NON APPLICABILE`.
 
+## Regole correnti che sostituiscono decisioni precedenti
+
+Le righe storiche conservano la scelta registrata all'epoca. Per i punti sotto si applica la conferma successiva; una sostituzione esplicita non è un conflitto ancora aperto.
+
+| Ambito | Regola corrente | Parte superata e fonte |
+|---|---|---|
+| Aggiornamenti web | Neon Realtime, revisioni e ACL atomiche; nessun polling dati o SSE, rinnovi brevi ammessi | D40 e il trasporto SSE di D54; [SDD approvato il 30 novembre](../design/2026-11-30-neon-realtime/design.md) |
+| Esecuzione automatica | Job durevoli Vercel Workflow ammessi prima del commit, nessun daemon continuo | Vecchia topologia del pilota; stesso SDD |
+| Dati del menu nascosti | Bonifica selettiva di Scegli l'impasto/Scegli la pizza; storico acquistato immutato | Sottoscelta di eliminazione rimasta aperta in D86; stesso SDD |
+| Navigazione cliente | Storico e checkout nelle route dedicate correnti | Precedente presentazione inline; [flusso corrente](flows/customer-ordering-and-payment.md) |
+| Gruppo | Carrello unico, quote e contributi persistenti senza deadline del gruppo | Gruppo iniziale con deadline e selettore carrelli; [conferma carrello unico](#carrello-unico-operativo--30-novembre-2026) |
+| Componenti Box/Menu | Entrambi basati sul catalogo, categorie nascoste conservano componenti | Box proveniente direttamente dal Magazzino; [flusso corrente](flows/menu-ordering.md#configurazione-box) |
+| Notifiche ordine | Push facoltative post-invio con dispatch effettivo | Rinvio delle push operative in D68; [fonte corrente](flows/order-push.md) |
+
+Perimetro della stabilizzazione: pilota sandbox a due sedi e venti sessioni. Non approva l'apertura commerciale e non risolve D16/D31. La conferma di uscita protegge modifiche admin non salvate, in corso o fallite; confermare l'uscita non promette un salvataggio riuscito. Il [riesame](../design/2026-11-30-neon-realtime/REVIEW.md) distingue implementazione e prove locali, provider e cloud.
+
 ## Sfondi del carrello
 
 Andrea richiede un fondo del carrello a tutta larghezza, la rimozione del rettangolo decorativo vuoto in fondo alla pagina e delle sfumature superflue. La pulizia visiva conserva il checkout fisso e lo spazio necessario a leggere i contenuti senza sovrapposizioni. [Flusso corrente](flows/customer-ordering-and-payment.md#persistenza-e-autorità-dei-dati).
@@ -343,10 +359,15 @@ Ingresso da invito con prodotti: conferma prima del trasferimento. Uscita invita
 
 Autorizzata la bonifica dei gruppi non inviati già presenti nell’ambiente di sviluppo: annullamento e rimborsi senza wipe del database o cancellazione degli ordini inviati. Le prove locali e la bonifica effettiva devono essere documentate separatamente da eventuali pubblicazioni. [Flusso proprietario](flows/group-ordering.md#uscita-annullamento-e-riordino-carrello-unico), [SDD](../design/2026-11-30-single-cart/design.md).
 
-
 ## Informazioni pubbliche della sede — 30 novembre 2026
 
 Andrea richiede una pagina informazioni del locale nel client, accessibile da un punto di domanda a sinistra del profilo, e approva la soluzione completa con i campi mancanti gestibili dal Profilo della sede admin. Nome, contatti, indirizzo e calendario esistenti restano le fonti; avviso, sito/social, testo allergeni, servizi e pagamenti descrittivi diventano configurazione facoltativa. Non si copiano i dati del locale del riferimento. [Flusso proprietario](flows/store-configuration.md#informazioni-pubbliche-del-locale), [SDD](../design/2026-11-30-store-information/design.md). Nessuna pubblicazione online attestata.
+
+
+## Notifiche push ordine — 30 novembre 2026
+
+Andrea approva banner facoltativo dopo l’invio riuscito individuale e finale gruppo: «Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine», Ok e Non ora. Ok apre il consenso nativo; Non ora chiude per ordine e ripropone al successivo. Include invio push effettivo per stati principali all’acquirente/organizzatore (accettazione, preparazione, pronto/in consegna, completamento, annullamento, attesa contatto ed esito rimborso). Su iPhone/iPad non installati mostrare istruzioni Home, con recupero attivazione dalla pagina Ordini. Iscrizione valida anche per ordini futuri fino al logout su quel browser. Supera il rinvio delle push operative D68; SMS, marketing e WhatsApp automatico restano esclusi. [Flusso corrente](flows/order-push.md), [SDD](../design/2026-11-30-order-push/design.md). Rilascio e prova push su dispositivi fisici non attestati da questa decisione.
+
 
 ## Attribuzione del traffico alla landing dalle sedi — 30 novembre 2026
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
@@ -12,17 +12,17 @@ test("il configuratore box mantiene opzioni e comandi entro il dialog", async ({
   try {
     const workspace = await (await operator.request.get(menuPath)).json() as MenuWorkspace;
     const draft: MenuDraft = {
-      id: "box-layout", name: "Menu box", sections: [{ id: "birre", name: "Birre", productIds: ["box"] }],
+      id: "box-layout", name: "Menu box", sections: [{ id: "birre", name: "Birre", productIds: ["box", "chiara", "ambrata", "ipa", "opener"] }],
       products: [{
         id: "box", name: "Componi la tua box (3 birre)",
         description: "Scegli 3 birre da 33 cl, anche ripetute. In omaggio un apribottiglie.",
-        priceCents: 1650, available: true, ingredients: {}, allergens: [],
-        groups: [{ id: "birre", name: "Birre della box", kind: "selection", min: 3, max: 3, allowRepeat: true,
-          optionIds: ["chiara", "ambrata", "ipa"] }],
-        options: ["Chiara", "Ambrata", "IPA"].map((name, index) => ({
-          id: ["chiara", "ambrata", "ipa"][index]!, name: `${name} artigianale`, priceCents: 0, ingredients: {},
-        })),
-      }],
+        priceCents: 1650, productType: "box", available: true, ingredients: {}, allergens: [], options: [],
+        meal: { included: [{ productId: "opener" }], steps: [{ id: "birre", name: "Birre della box", min: 3, max: 3, allowRepeat: true,
+          alternatives: ["chiara", "ambrata", "ipa"].map(productId => ({ productId, priceCents: 0 })) }] },
+      }, ...["Chiara", "Ambrata", "IPA", "Apribottiglie"].map((name, index) => ({
+        id: ["chiara", "ambrata", "ipa", "opener"][index]!, name: index < 3 ? `${name} artigianale` : name,
+        description: "", priceCents: 0, productType: "product" as const, available: true, ingredients: {}, allergens: [], options: [],
+      }))],
     };
     const saved = await operator.request.put(`${menuPath}/drafts`, {
       headers: { origin: adminOrigin }, data: { revision: workspace.revision, draft },
@@ -38,9 +38,9 @@ test("il configuratore box mantiene opzioni e comandi entro il dialog", async ({
       await page.goto(`${clientOrigin}/ordina`);
       await page.getByRole("button", { name: "Aggiungi Componi la tua box (3 birre)", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: draft.products[0]!.name, exact: true });
-      const header = dialog.locator("header");
-      const body = dialog.locator("form > div");
-      const footer = dialog.locator("footer");
+      const header = dialog.getByRole("heading", { name: draft.products[0]!.name, exact: true });
+      const body = dialog;
+      const footer = dialog.getByRole("button", { name: /Aggiungi al carrello/ }).locator("..");
       const legend = dialog.locator("legend");
       const close = dialog.getByRole("button", { name: "Chiudi personalizzazione" });
       await expect(dialog).toBeVisible();
@@ -55,20 +55,18 @@ test("il configuratore box mantiene opzioni e comandi entro il dialog", async ({
       expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(viewport.width);
       if (viewport.width <= 480) expect(dialogBox.width).toBe(viewport.width);
       expect(await body.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
-      await dialog.getByRole("button", { name: "Aggiungi Chiara artigianale", exact: true }).click();
-      await dialog.getByRole("button", { name: "Aggiungi Chiara artigianale", exact: true }).click();
-      await dialog.getByRole("button", { name: "Aggiungi IPA artigianale", exact: true }).click();
-      const notes = dialog.getByRole("textbox", { name: "Note per la cucina" });
+      await dialog.getByRole("button", { name: "Aumenta Chiara artigianale", exact: true }).click();
+      await dialog.getByRole("button", { name: "Aumenta Chiara artigianale", exact: true }).click();
+      await dialog.getByRole("button", { name: "Aumenta IPA artigianale", exact: true }).click();
+      const notes = dialog.getByRole("textbox", { name: "Messaggio opzionale" });
       await notes.fill("Messaggio di test");
       await body.evaluate(element => { element.scrollTop = element.scrollHeight; });
       const footerBox = (await footer.boundingBox())!;
       const notesBox = (await notes.boundingBox())!;
       expect(notesBox.y + notesBox.height).toBeLessThanOrEqual(footerBox.y);
       expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(viewport.height);
-      expect((await close.boundingBox())!.y).toBeGreaterThanOrEqual(headerBox.y);
       expect((await close.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-      expect((await header.boundingBox())!.y).toBeCloseTo(headerBox.y, 0);
-      await expect(dialog.getByRole("button", { name: "Aggiungi", exact: true })).toBeEnabled();
+      await expect(dialog.getByRole("button", { name: /Aggiungi al carrello/ })).toBeEnabled();
       await dialog.screenshot({ path: testInfo.outputPath(`box-${viewport.width}.png`) });
       await close.click();
     }

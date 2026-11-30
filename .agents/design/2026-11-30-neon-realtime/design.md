@@ -1,6 +1,6 @@
 # Neon Realtime e pilota web stabile
 
-Approvato da Andrea il 30 novembre 2026 nella chat: pilota sandbox, tutte le capacità operative esistenti, due sedi e venti sessioni. Base bf36bff. Le modifiche preesistenti alla copertina/logo client e al flusso configurazione sede restano estranee: non sovrascriverle né includerle nei commit di questa attività.
+Approvato da Andrea il 30 novembre 2026 nella chat: pilota sandbox, tutte le capacità operative esistenti, due sedi e venti sessioni. Base bf36bff. Durante l'implementazione Andrea ha autorizzato di integrare anche le modifiche delle altre chat: logo, informazioni della sede, notifiche push ordine e attribuzione landing. Si conservano requisiti e test dei rispettivi incrementi, verificando la candidata integrata.
 
 ## Decisioni
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
 
 test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastiera", async ({ page, context }, testInfo) => {
@@ -62,13 +62,15 @@ test("il gruppo conferma il prodotto dalla scheda prima di aggiungerlo alle scel
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina/gruppo`);
-  await page.getByRole("button", { name: "Crea gruppo", exact: true }).click();
+  await expect(page.getByLabel("Link invito", { exact: true })).toHaveValue(/#invito=/);
+  await page.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
   await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Pizza", exact: true });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Note per la cucina").fill("Da dividere");
   await dialog.getByRole("button", { name: "Aggiungi", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Le mie scelte").getByRole("spinbutton")).toHaveValue("1");
-  await expect(page.getByLabel("Le mie scelte").getByRole("textbox", { name: "Note per Pizza" })).toHaveValue("Da dividere");
+  await page.getByRole("link", { name: /^Carrello/ }).click();
+  await expect(page.getByLabel("Le mie scelte").getByRole("button", { name: "Aumenta quantità Pizza di Alice", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Le mie scelte").getByRole("textbox", { name: "Note per Pizza di Alice", exact: true })).toHaveValue("Da dividere");
 });

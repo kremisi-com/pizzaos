@@ -1,6 +1,6 @@
 # Email operative
 
-Fonte D68-D69, aggiornata per il [carrello condiviso](group-ordering.md) il 27 novembre 2026. Il creatore riceve le notifiche dell'ordine completo: ricevuto dopo submission, accettato, pronto al ritiro oppure in consegna, annullato. Ogni pagante riceve separatamente la conferma della propria quota e gli esiti dei propri rimborsi, senza dati o note degli altri. Nessuna ricevuta ordine anticipata al primo pagamento. Marketing, push e SMS esclusi; WhatsApp manuale, stato sempre nell'app.
+Fonte D68-D69, aggiornata per il [carrello condiviso](group-ordering.md) il 27 novembre 2026. Il creatore riceve le notifiche dell'ordine completo: ricevuto dopo submission, accettato, pronto al ritiro oppure in consegna, annullato. Ogni pagante riceve separatamente la conferma della propria quota e gli esiti dei propri rimborsi, senza dati o note degli altri. Nessuna ricevuta ordine anticipata al primo pagamento. Marketing e SMS esclusi; WhatsApp manuale, stato sempre nell'app. Le push operative hanno un [flusso distinto](order-push.md).
 
 L'outbox è persistente e atomica con il lifecycle canonico. Invio separato, retry automatici e stato/errori sanitizzati nell'admin della sede; email guasta non blocca ordine o pagamento. Per ogni ordine l'invio conserva l'ordine degli eventi, senza bloccare altri ordini. Message-ID stabile e deduplica applicativa; un ACK SMTP perso può ancora causare duplicati esterni, senza promessa exactly-once.
 
@@ -14,7 +14,7 @@ Il servizio email possiede outbox e dispatch; il lifecycle canonico produce gli 
 
 Con D73 il dispatch registra errori tecnici sanitizzati correlati a email/ordine/sede, senza destinatario o contenuto e senza cambiare retry o stato pubblico. I guasti del reporter non bloccano il dispatch. [Regole diagnostiche](backend-observability.md), [test SMTP e worker indipendenti](../../../services/checkout-api/src/diagnostics-operational.acceptance.test.ts).
 
-- SMTP non raggiungibile o lento: ordine e pagamento continuano, il worker riprova e l'admin espone stato/errore sanitizzato.
+- SMTP non raggiungibile o lento: ordine e pagamento continuano, il job durevole della coda riprova e l'admin espone stato/errore sanitizzato. L'ammissione del job precede il commit; nessun invio SMTP avviene sotto il lock dell'ordine.
 - Un invio fallisce: conserva l'ordine degli eventi di quell'ordine, senza bloccare ordini diversi.
 - ACK SMTP perso dopo l'invio: un retry può duplicare la consegna esterna; non si promette exactly-once.
 - Ordine di gruppo: lifecycle al creatore, incassi/rimborsi al finanziatore effettivo con contenuto limitato alla quota. Il blocco di un destinatario non ferma un altro pagante dello stesso gruppo.

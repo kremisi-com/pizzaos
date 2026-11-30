@@ -18,7 +18,7 @@ Gli attuali host operativi pubblici ospitano il pilota test. L'ambiente Vercel d
 
 ## Configurazione hosting e riferimenti
 
-Andrea ha autorizzato il 26 novembre 2026 i deploy automatici del backend dal solo branch `main`, per ora unico branch di rilascio. Il progetto esistente `pizzaos-api` usa il repository `kremisi-com/pizzaos`, root `services/checkout-api`, con i file esterni alla root inclusi. Configurazione e controlli appartengono al servizio: [runtime e deploy](../../../services/checkout-api/README.md#runtime-e-artefatto-vercel). API e worker vengono preparati dalla stessa revisione; il worker resta fermo (`fra1=0`). Migrazioni e pubblicazione dei menu non sono conseguenze del push. La verifica effettiva del collegamento e dei rilasci è distinta dalla scelta ed è registrata nel [verbale online](../../../services/checkout-api/online-deployment.md).
+Andrea ha autorizzato il 26 novembre 2026 i deploy automatici del backend dal solo branch `main`, per ora unico branch di rilascio. Il progetto esistente `pizzaos-api` usa il repository `kremisi-com/pizzaos`, root `services/checkout-api`, con i file esterni alla root inclusi. Configurazione e controlli appartengono al servizio: [runtime e deploy](../../../services/checkout-api/README.md#runtime-e-artefatto-vercel). La stabilizzazione approvata del 30 novembre sostituisce il Daemon con Vercel Workflow e Nitro nella stessa revisione dell'API; la precedente evidenza del worker fermo (`fra1=0`) resta storica. Migrazioni, bootstrap e pubblicazione dei menu non sono conseguenze del push. La verifica effettiva del collegamento e dei rilasci è distinta dalla scelta ed è registrata nel [verbale online](../../../services/checkout-api/online-deployment.md).
 
 Le associazioni sotto derivano dai verbali del pilota. Non attestano disponibilità o numero istanze al momento della lettura; prima di un rilascio applicare il [runbook](../../../services/checkout-api/pilot-operations.md).
 
@@ -48,13 +48,13 @@ Le sessioni browser restano sul rispettivo host; condividere Auth.js e il databa
 
 ## Dati e backend
 
-Client, admin e rider consumano le API del medesimo servizio autorevole `services/checkout-api`. Il servizio possiede PostgreSQL, pagamenti e transizioni. I browser non accedono direttamente al database. Nessuna app importa l'implementazione di un'altra app.
+Client, admin e rider consumano le API del medesimo servizio autorevole `services/checkout-api`. Il servizio possiede PostgreSQL, pagamenti e transizioni. I browser ricevono revisioni tramite Neon Realtime con query sigillate dal backend; non ricevono credenziali PostgreSQL, SQL modificabile o segreti server. I dati operativi e tutte le mutazioni passano dalle API. Nessuna app importa l'implementazione di un'altra app.
 
 Un database PostgreSQL per ambiente conserva identità, sedi, configurazioni, ordini, assegnazioni e analytics. Le sedi restano isolate dalle autorizzazioni lato servizio; rider e clienti ricevono soltanto i dati pertinenti. Un database per ogni frontend creerebbe copie da sincronizzare e non è previsto.
 
 Test e futura produzione usano database e credenziali distinti, incluse chiavi Stripe, segreti sessione/proxy e configurazioni email/OAuth. I deploy di anteprima non devono usare il database di produzione.
 
-Il backend Vercel separa le richieste Fastify/SSE in Functions dal worker persistente Daemon. I due ingressi usano lo stesso runtime e database; il worker possiede i cicli indipendenti per riconciliazione e invii operativi. Il processo standalone conserva HTTP e worker per lo sviluppo. L'ultima evidenza registra il worker fermo dopo il collaudo: pubblicare frontend/API non ne certifica l'attività. Disponibilità, piani, quote e costi si verificano sulla piattaforma al momento del rilascio, conservando le misure nel registro online.
+Il backend usa Fastify in Nitro con route Vercel Workflow generate prima del catch-all. Ogni transazione che produce lavoro automatico ottiene l'ammissione durevole di un dispatcher prima del commit; un'ammissione fallita restituisce503 e annulla la mutazione. Job mirati gestiscono scadenze, pagamenti, gruppi e invii; non esiste una scansione globale ogni5secondi. Revisioni, grant e intenti job sono relazionali nello stesso database dello snapshot canonico. I browser rinnovano capability brevi, senza polling dati. Disponibilità, piani, quote e costi si verificano sulla piattaforma al momento del rilascio, conservando le misure nel registro online; build locale e vecchi verbali non certificano la nuova topologia.
 
 ## Verifiche di rilascio e prossimi ambienti
 

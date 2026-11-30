@@ -33,8 +33,8 @@ export function PromotionSelectionPanel({ api, storeId, selection, disabled = fa
       } catch { if (active) setError("Saldo punti non disponibile. Riprova tra poco: prezzi e benefici si verificano al checkout."); }
       finally { inFlight = false; }
     };
-    void read(); const timer = setInterval(() => void read(), 5000);
-    return () => { active = false; clearInterval(timer); };
+    void read();
+    return () => { active = false; };
   }, [api, storeId, refreshVersion]);
   const current = wallet?.storeId === storeId ? wallet : null;
   const canRedeem = Boolean(current?.program.enabled && current.availablePoints >= current.program.rewardPoints);

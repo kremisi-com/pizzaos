@@ -1,7 +1,7 @@
 "use client";
 
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
+import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
@@ -14,6 +14,7 @@ import { PromotionSelectionPanel, PromotionSummary } from "../../promotions";
 import { appendMenuLine, lineIssue, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { OrderTimeline } from "../../orders/components/operational-order-timeline";
 import { IndividualCartScreen } from "../../cart";
+import { OrderPushPrompt } from "../../order-push";
 import styles from "./individual-ordering.module.css";
 import checkoutStyles from "./individual-checkout.module.css";
 
@@ -60,13 +61,15 @@ function readGeneration(storeId: string): string | null {
 
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
 
-export function IndividualOrderingScreen({ view = "all", api, promotionsApi, preferencesApi, refreshVersion = 0, connection = "", storefront = false }: { view?: IndividualOrderingView; api: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; refreshVersion?: number; connection?: string; storefront?: boolean }) {
+export function IndividualOrderingScreen({ view = "all", api, promotionsApi, preferencesApi, pushApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged }: { view?: IndividualOrderingView; api: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void }) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [store, setStore] = useState<IndividualStore | null>(null);
   const [cart, setCart] = useState<IndividualCart>(EMPTY_CART);
+  useEffect(() => { if (cart.storeId) onStoreChanged?.(cart.storeId); }, [cart.storeId, onStoreChanged]);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmationStoreId, setConfirmationStoreId] = useState("");
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
   const [phone, setPhone] = useState("");
@@ -215,7 +218,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   function clearSubmittedCart(order: IndividualOrder, submitted: IndividualCheckoutAttempt | null) {
     if (!submitted || attemptRef.current?.key !== submitted.key) return;
     if (order.status !== "pending_payment" && order.payment !== "failed") {
-      if (order.submittedAt && order.status !== "cancelled") setConfirmation(order.id);
+      if (order.submittedAt && order.status !== "cancelled") { setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
       setResumeOrderId(null);
       if (submitted.input && JSON.stringify(copyIndividualCart(cartRef.current)) === JSON.stringify(submitted.input.cart)) {
         changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined });
@@ -267,7 +270,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       }
       const submitted = attemptRef.current?.orderId === result.order.id ? attemptRef.current : null;
       clearSubmittedCart(result.order, submitted);
-      if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) setConfirmation(result.order.id);
+      if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) { setConfirmationStoreId(result.order.storeId); setConfirmation(result.order.id); }
       await reloadOrders();
     } catch (failure) { setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
     finally { setBusy(false); }
@@ -303,6 +306,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       <a className={styles.linkButton} href={`/ordina/ordini#ordine-${encodeURIComponent(confirmation)}`}>Segui l&apos;ordine</a>
       <button type="button" className={styles.secondary} onClick={() => setConfirmation(null)}>Chiudi riepilogo</button>
     </section>}
+    {confirmation && pushApi && session?.actor && !orders.some(order => order.id === confirmation && order.status === "cancelled") && <OrderPushPrompt key={`${session.actor.id}-${confirmation}`} api={pushApi} accountId={session.actor.id} storeId={confirmationStoreId} orderId={confirmation} />}
     {notice && <div className={styles.notice} role="status">{notice}</div>}
     {attempt && <aside className={styles.notice} aria-label="Tentativo ordine da recuperare"><p>L&apos;esito del tentativo precedente deve essere verificato prima di inviare un altro ordine. Il carrello attuale resta salvato.</p>
       {attempt.input && attempt.actorId === session?.actor?.id ? view !== "checkout" && <button type="button" disabled={busy} onClick={() => void submitAttempt(attempt, false)}>Recupera tentativo ordine</button>

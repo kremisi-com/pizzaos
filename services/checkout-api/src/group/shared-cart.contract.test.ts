@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { IndividualActor, IndividualLine, IndividualStore } from "@pizzaos/domain";
 import type { OrderingPayments, OrderingRepository, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund } from "../ordering-contract";
 import { createOrderingService } from "../ordering-service";
@@ -336,7 +336,14 @@ describe("shared-cart public contract", () => {
     expect(refunded.exitStatus).toBe("refund_pending");
     await expectCapacity(h, 10);
     for (const refund of h.payments.refunds.values()) refund.status = "succeeded";
-    const access = await h.restart().read(guestAccess, group.id, group.inviteToken);
+    const restarted = h.restart();
+    const readRefund = vi.spyOn(h.payments.port, "readRefund");
+    expect((await restarted.read(guestAccess, group.id, group.inviteToken)).exitStatus).toBe("refund_pending");
+    await restarted.operations(operator, storeId);
+    expect(readRefund).not.toHaveBeenCalled();
+    await restarted.reconcileJob("group-payment", group.id, paid.payment.id);
+    expect(readRefund).toHaveBeenCalledTimes(1);
+    const access = await restarted.read(guestAccess, group.id, group.inviteToken);
     expect(access.participantId).toBeNull();
     expect(access.role).toBe("visitor");
     await expect(h.service.replaceLines({ actor: null, capability: guestAccess.capability }, group.id, { participantId: joined.participantId!, revision: access.revision, lines: [line()] })).rejects.toMatchObject({ code: "forbidden" });

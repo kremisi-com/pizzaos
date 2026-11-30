@@ -1,11 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { IndividualQuote, IndividualStore, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3732";
 const menuPath = "/api/pilot/v1/pilot/stores/roma/menu-admin";
 
-test("classificazione strutturale Box vincolante e scelte precedenti arrivano al cliente", async ({ browser, page, context }, testInfo) => {
+test("il tipo Box resta vincolante e le scelte di catalogo arrivano al cliente", async ({ browser, page, context }, testInfo) => {
   const operator = await browser.newContext();
   await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
@@ -26,11 +26,11 @@ test("classificazione strutturale Box vincolante e scelte precedenti arrivano al
     expect(configured.ok(), await configured.text()).toBe(true);
     const component = (id: string, name: string, ingredients: Record<string, number>) => ({ id, name, description: "", priceCents: 0, available: true, ingredients, food: { contains: [], mayContain: [] } });
     const candidate: MenuDraft = {
-      id: "classification-browser", name: "Menu classificazione", sections: [{ id: "specialita", name: "Specialità e bevande", productIds: ["specialita-classificata", "birra-classificazione"] }],
+      id: "classification-browser", name: "Menu classificazione", sections: [{ id: "specialita", name: "Specialità e bevande", productIds: ["specialita-classificata", "birra-classificazione", "salsa-specifica"] }],
       products: [
-        { id: "specialita-classificata", name: "Specialità classificata", description: "Ricetta con salsa a scelta", priceCents: 800, available: true, allergens: [], ingredients: { dough: 1 }, food: { contains: [], mayContain: [] },
-          options: [{ id: "salsa-specifica", name: "Salsa speciale", priceCents: 70, ingredients: {}, food: { contains: [], mayContain: [] } }],
-          groups: [{ id: "salse-specifiche", name: "Salse speciali", kind: "selection", min: 1, max: 2, allowRepeat: true, optionIds: ["salsa-specifica"] }] },
+        { id: "specialita-classificata", name: "Specialità classificata", description: "Ricetta con salsa a scelta", priceCents: 800, available: true, allergens: [], ingredients: {}, food: { contains: [], mayContain: [] },
+          productType: "box", options: [], meal: { included: [], steps: [{ id: "salse-specifiche", name: "Salse speciali", min: 1, max: 2, allowRepeat: true, alternatives: [{ productId: "salsa-specifica", priceCents: 70 }] }] } },
+        { id: "salsa-specifica", name: "Salsa speciale", description: "", priceCents: 0, productType: "product", available: true, ingredients: {}, allergens: [], options: [], food: { contains: [], mayContain: [] } },
         { id: "birra-classificazione", name: "Birra classificazione", description: "Bevanda", priceCents: 300, available: true, allergens: [], ingredients: {}, options: [], food: { contains: [], mayContain: [] } }
       ],
       pizzaCatalog: {
@@ -70,15 +70,15 @@ test("classificazione strutturale Box vincolante e scelte precedenti arrivano al
     const editor = page.getByRole("dialog", { name: "Specialità classificata", exact: true });
     await expect(editor).toBeVisible();
     await expect(editor.getByText("Salse speciali", { exact: true })).toBeVisible();
-    await expect(editor.getByRole("button", { name: "Aggiungi", exact: true })).toBeDisabled();
-    await editor.getByRole("button", { name: /^Aggiungi Salsa speciale$/ }).click();
+    await expect(editor.getByRole("button", { name: /Aggiungi al carrello/ })).toBeDisabled();
+    await editor.getByRole("button", { name: "Aumenta Salsa speciale", exact: true }).click();
     const publicStore = await (await context.request.get(`${clientOrigin}/api/pilot/v1/pilot/stores/roma`)).json() as IndividualStore;
     const box = publicStore.products.find((entry) => entry.id === "specialita-classificata")!;
     expect(box.productType).toBe("box");
     expect(box.options.some(option => option.pizza?.kind === "topping")).toBe(false);
     await expect(editor).toContainText("8,70");
     await editor.screenshot({ path: testInfo.outputPath("classificazione-scelte-cliente-mobile.png") });
-    await editor.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await editor.getByRole("button", { name: /Aggiungi al carrello/ }).click();
     const quoting = page.waitForResponse((response) => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
@@ -87,7 +87,10 @@ test("classificazione strutturale Box vincolante e scelte precedenti arrivano al
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;
     expect(quote.lines.find((line) => line.productId === box.id)?.unitCents).toBe(870);
-    expect(quote.lines.find((line) => line.productId === box.id)?.composition?.choices.map((choice) => choice.name)).toEqual(["Salsa speciale"]);
+    expect(quote.lines.find((line) => line.productId === box.id)?.composition?.mealSteps).toMatchObject([
+      { stepId: "salse-specifiche", productId: "salsa-specifica", productName: "Salsa speciale", quantity: 1, priceCents: 70 },
+    ]);
+    await page.goto(`${clientOrigin}/ordina`);
     await page.getByRole("button", { name: "Aggiungi Birra classificazione", exact: true }).click();
     const drink = page.getByRole("dialog", { name: "Birra classificazione", exact: true });
     await expect(drink).toBeVisible();

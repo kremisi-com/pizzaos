@@ -6,7 +6,7 @@ Owner: checkout-api per ordine, riserve e avanzamento; modulo consegne per asseg
 
 Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile «Ordine di gruppo ancora in corso»: la pizzeria consulta scelte/riserve e rimborsa quote o intero gruppo, senza accettare o preparare. Solo la conferma finale autenticata del creatore avvia il percorso sotto. Dopo invio il rimborso per quota conserva la comanda e restituisce il denaro al finanziatore effettivo; l'annullamento completo restituisce tutti i pagamenti. I contanti dovuti escludono sempre gli anticipi carta. I gruppi aperti non scadono: la pizzeria può annullarli e liberare le riserve tramite rimborso.
 
-1. L'ordine in contanti inviato o con carta confermata entra nella coda della sede in attesa di accettazione. La coda mostra scadenza, importi, contatti, articoli, note e stato pagamento/rimborso. SSE e polling recuperano le variazioni, senza avanzamenti simulati nel browser.
+1. L'ordine in contanti inviato o con carta confermata entra nella coda della sede in attesa di accettazione. La coda mostra scadenza, importi, contatti, articoli, note e stato pagamento/rimborso. Revisioni Neon Realtime invalidano le letture pertinenti, senza avanzamenti simulati nel browser o polling dati.
 2. L'operatore accetta, avvia la preparazione e dichiara l'ordine pronto. Per il ritiro completa e registra i contanti dovuti. Per la consegna assegna manualmente un rider attivo della stessa sede.
 3. Il rider vede solo le consegne proprie pronte/in corso. Avvia e completa la consegna; la transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
 4. Completati e annullati escono dall'elenco consegne attive. La coda/storico restano nel servizio dopo riavvio. La navigazione admin e la scelta sede sono descritte nelle [interfacce](poc-and-interface.md).
@@ -20,6 +20,7 @@ Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile �
 - Riassegnazione fra lettura e azione: il vecchio rider perde accesso; il servizio ricontrolla l'assegnazione nella transazione di avanzamento. Il problema non completa l'ordine e ripetere la stessa nota non duplica eventi.
 - Rider non può accettare/annullare, rimborsare, cambiare note cliente o configurare la sede. Riceve nome/telefono, indirizzo, note, articoli e contanti dovuti; non email cliente, identificativi Stripe o dati di magazzino.
 - Rete interrotta o errore provider: mostrare stato autorevole e retry consentiti. Un rimborso fallito non significa ordine riaperto o rimborso già accreditato.
+- Una riconnessione riallinea i dati dal servizio. Revoca e riassegnazione rimuovono i dati non più autorizzati; il rider autenticato può osservare la propria futura attivazione senza interrogazioni periodiche. Il segnale trasporta solo scope opaco, topic e revisione, non contatti o dettagli ordine.
 
 ## Verifiche e confini
 

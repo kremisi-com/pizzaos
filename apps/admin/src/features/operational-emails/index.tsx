@@ -20,8 +20,8 @@ const errorLabels = {
 const date = (value: string) => new Date(value).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "medium" });
 
 /** Server snapshots are authoritative; this panel never sends or advances messages locally. */
-export function OperationalEmailPanel({ api, storeId, refreshVersion = 0, pollMs = 3000 }: {
-  api: OperationalEmailApi; storeId: string; refreshVersion?: number; pollMs?: number;
+export function OperationalEmailPanel({ api, storeId, refreshVersion = 0 }: {
+  api: OperationalEmailApi; storeId: string; refreshVersion?: number;
 }) {
   const showToast = useAdminToast();
   const [snapshot, setSnapshot] = useState<{ storeId: string; overview: OperationalEmailOverview } | null>(null);
@@ -49,9 +49,8 @@ export function OperationalEmailPanel({ api, storeId, refreshVersion = 0, pollMs
       } finally { inFlight = false; if (active) setLoading(false); }
     };
     void read();
-    const timer = pollMs > 0 ? setInterval(() => void read(), Math.max(100, pollMs)) : undefined;
-    return () => { active = false; if (timer !== undefined) clearInterval(timer); };
-  }, [api, showToast, storeId, refreshVersion, reload, pollMs]);
+    return () => { active = false; };
+  }, [api, showToast, storeId, refreshVersion, reload]);
   const current = snapshot?.storeId === storeId ? snapshot.overview : null;
   return <section className={styles.panel} aria-label="Email operative"><header className={styles.header}><div><h2>Email operative</h2>
     <p>Il servizio riprova automaticamente gli invii non riusciti. Lo stato dell&apos;ordine resta sempre disponibile nell&apos;app; WhatsApp rimane manuale.</p></div>

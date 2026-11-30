@@ -11,6 +11,7 @@ const appEnvironment = {
 
 process.env.PIZZAOS_E2E_CLIENT_URL = clientOrigin;
 process.env.PIZZAOS_E2E_ADMIN_URL = adminOrigin;
+process.env.PIZZAOS_E2E_SERVICE_URL = serviceOrigin;
 
 export default defineConfig({
   testDir: "./tests/menu-ordering",
@@ -18,7 +19,7 @@ export default defineConfig({
   workers: 1,
   timeout: 120_000,
   expect: { timeout: 20_000 },
-  use: { trace: "retain-on-failure" },
+  use: { trace: "retain-on-failure", actionTimeout: 20_000 },
   webServer: [
     {
       command: "pnpm --filter @pizzaos/checkout-api exec tsx ../../tests/fixtures/individual-service.ts",

@@ -17,22 +17,37 @@ From the repository root:
 
 - `pnpm test`
 - `pnpm test:workspaces`
-- `pnpm e2e`
+- `pnpm e2e`: gli otto scenari POC dei quattro file esplicitamente selezionati; non include per errore suite con server dedicati.
 - The default browser suite signs in to the POC with fixture-only demo credentials. It starts its own service on 3114, client/admin on 3001/3002 and landing on 3010, refusing unrelated existing servers. Dedicated demo-session acceptance uses 3301/3302/3304 and `.next-session-demo` build output; `PIZZAOS_BUILD_DIRECTORY` selects a separate Next output for isolated runs.
 - `pnpm architecture:check`
 - `pnpm lint`
 - `pnpm typecheck`
 - `pnpm exec playwright test --config playwright.individual.config.ts` verifies guest cart persistence, authenticated individual checkout, and fulfillment across two real Next apps with an isolated service fixture. Identity/payment substitutions exist only in `tests/fixtures/individual-service.ts`, never in the live service entry point.
 - `pnpm exec playwright test --config playwright.session-demo.config.ts` verifies email/password demo access, protected POC routes, operational API isolation, simulated card checkout without Stripe, and logout on both real Next apps. The fixture supplies only test credentials; production has no default demo password. Node demo acceptance tests assert that no database connection or query occurs during demo access.
-- `pnpm exec playwright test --config playwright.group-ordering.config.ts` verifies durable group collection across separate browser identities, participant permissions, deadlines and submission by the organizer.
+- `pnpm exec playwright test --config playwright.group-ordering.config.ts` verifies durable group collection across separate browser identities, participant permissions, the persistent shared cart without expiry, participant payments and submission by the organizer.
 - `pnpm exec playwright test --config playwright.promotions-loyalty.config.ts` verifies coupon/program configuration, individual and group discounts, points credited at completion and benefits restored on cancellation.
 - `pnpm exec playwright test --config playwright.operational-emails.config.ts` verifies email failure isolation, automatic retry and the operational status shown in admin.
 - `pnpm exec playwright test --config playwright.operational-domains.config.ts` verifies separate admin/rider entry points, host-local sessions and API restrictions.
 
-The default `pnpm e2e` suite selects only POC smoke, ordering, group and reorder scenarios. Durable ordering, group collection, promotions, operational emails, domains, rider and demo-session acceptance run through their dedicated configurations. Run the configurations sequentially to avoid sharing service state or Next build output. The group, promotions and email configurations also include earlier ordering scenarios as regression coverage; pass a spec filename to run only the new scenarios when those regressions have already passed in the same verification.
+The default `pnpm e2e` suite selects only POC smoke, ordering, group and reorder scenarios. Durable ordering, group collection, promotions, operational emails, domains, rider and demo-session acceptance run through their dedicated configurations. Run the configurations sequentially to avoid sharing service state or Next build output. Group, promotions and email configurations select their owning scenarios. The individual regression runs once through its own configuration in the complete gate.
 
 Service tests run in Node; browser suites keep DOM setup. PostgreSQL/real Auth.js tests require `PIZZAOS_TEST_DATABASE_URL` whose database name is exactly `pizzaos_individual_test`, migrated with the checkout service schema. They are skipped without that explicit local-test configuration. The repository suite resets its singleton state and must not share a database with a running live pilot. Magic-link tests use a real local SMTP protocol fixture. Actual Google OAuth and Stripe/3DS require external test credentials and are reported separately from isolated boundary tests.
 
 Use the nearest app, package, or service README for narrower commands while iterating.
 
 `pnpm exec playwright test --config playwright.pilot-extensions.config.ts` verifies the operator/rider flow using an isolated service harness: enablement, assignment, failed delivery, retry, canonical completion, cash, stock and analytics. It uses dedicated ports 3402/3404, an isolated Next build directory and artifacts under ignored `.codex/test-results/pilot-extensions`. Customer API setup runs with a separate identity through the same proxy; the individual suite separately verifies the client UI. Identity substitutions are confined to the test fixture; this is not an external OAuth, Stripe, DNS or deployed-host smoke test.
+
+## Gate della candidata web
+
+- `pnpm verify:web` richiede `PIZZAOS_TEST_DATABASE_URL` sul database locale dedicato `pizzaos_individual_test`, verifica PostgreSQL18, genera i tipi delle route delle tre app con `next typegen` anche su checkout pulito, poi esegue lint, typecheck, architettura, tutti i test unitari/integrati senza skip, build, POC e suite operative. Termina al primo errore e conserva i rapporti in `.codex/evidence/`. Non stampa la connessione database.
+- `pnpm e2e:operational` esegue in sequenza le configurazioni dedicate di realtime, ordini, checkout, storico, gruppo, calendario, catalogo/ricette/pubblicazione, magazzino, scorte, promozioni, email, rider, domini, accessi/demo e identità. Ogni configurazione avvia esclusivamente i propri server. La lista delle suite è esplicita e versionata; incrementi ancora esterni alla candidata non vengono aggiunti automaticamente dal working tree.
+- La candidata integrata comprende anche le suite completate di presentazione logo, immagine header, informazioni pubbliche del locale e notifiche push:23configurazioni dedicate, oltre alla suite POC predefinita. La prova push del service worker usa Chromium completo (`pnpm exec playwright install chromium --no-shell`); non certifica il recapito tramite provider push esterni.
+- `pnpm exec playwright test --config playwright.realtime.config.ts` verifica una schermata senza letture periodiche per una finestra maggiore dei vecchi intervalli e il recupero di uno stato cambiato durante un'interruzione di rete, senza reload o nuovo checkout.
+
+L'harness `tests/fixtures/neon-realtime.ts` sostituisce soltanto il provider esterno in memoria: usa un vero WebSocket con il protocollo v3 dell'SDK Neon 0.2.2, notifica dopo il commit del repository isolato e filtra segnali per scope e grant. Nessun codice di produzione importa questo provider. Queste prove verificano browser, adapter e flussi; non certificano Neon cloud, SQL live o replica logica. La verifica del provider reale rimane separata e registra branch, versione e ambiente.
+
+La protezione degli editor amministrativi viene verificata con testi prima del blur, salvataggi pendenti/falliti, annullamento che conserva la coda, conferma di uscita e navigazione della cronologia. Nessuna bozza amministrativa viene persistita nel browser.
+
+Gli scenari di `tests/menu-ordering` ripristinano il servizio fixture prima di ogni test, tramite il fixture condiviso e una route disponibile solo nel server di test locale. Pubblicazioni, tipi prodotto, scorte, ordini e provider simulati di un caso non diventano le precondizioni del successivo. Il ripristino attraversa il commit del repository e aggiorna la proiezione realtime del provider fixture; il percorso browser/API di ciascuna prova resta operativo.
+
+Una lista di test (`--list`), una build riuscita o l'avvio dei server non equivalgono all'esecuzione delle suite. Un gate con test PostgreSQL saltati non può attestare la candidata stabile.

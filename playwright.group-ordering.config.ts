@@ -4,7 +4,7 @@ process.env.PIZZAOS_E2E_CLIENT_URL = "http://127.0.0.1:3501";
 process.env.PIZZAOS_E2E_ADMIN_URL = "http://127.0.0.1:3502";
 const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3504", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters" };
 export default defineConfig({
-  testDir: "./tests/e2e", testMatch: ["persistent-group.spec.ts", "individual-ordering.spec.ts"], workers: 1,
+  testDir: "./tests/e2e", testMatch: "persistent-group.spec.ts", workers: 1,
   outputDir: "test-results/group-ordering", timeout: 90_000, expect: { timeout: 20_000 },
   use: { trace: "retain-on-failure" },
   webServer: [

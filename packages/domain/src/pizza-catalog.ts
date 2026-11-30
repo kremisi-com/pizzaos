@@ -142,6 +142,7 @@ function projectPizza(catalog: PizzaCatalog, entry: PizzaTaste | PizzaFormula, k
     available: entry.available, ingredients, allergens: taste?.allergens ? [...taste.allergens] : [], options, groups,
     ...(taste?.food ? { food: copyFood(taste.food) } : {}),
     pizza: { kind, sourceId: entry.id, defaultSelections,
+      ...(catalog.inventoryMode ? { inventoryMode: catalog.inventoryMode } : {}),
       ...(entry.recommendedDoughId && entry.recommendedDoughId !== entry.standardDoughId
         ? { recommendedDoughOptionId: makeId("dough", entry.recommendedDoughId) } : {}), ...(entry.previewImages ? { previewImages: entry.previewImages.map(image => ({ ...image })) } : {}), ...(entry.toppingImagePath ? { toppingImagePath: entry.toppingImagePath } : {}), includedToppings: catalog.toppings.filter(item => included.includes(item.id)).map(item => ({ sourceId: item.id, ingredientIds: Object.keys(item.ingredients), available: item.available, ...(item.food ? { food: copyFood(item.food) } : {}) })) },
     pizzaRecipeSources: catalog.toppings.filter(item => included.includes(item.id)).map(item => ({ sourceId: item.id, ingredients: { ...item.ingredients } })),

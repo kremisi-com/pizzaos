@@ -4,18 +4,12 @@ const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3114", PIZZAOS_PROXY_SEC
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  // Durable pilot uses its own service and proxy configuration.
-  testIgnore: [
-    "**/individual-ordering.spec.ts",
-    "**/individual-cart.spec.ts",
-    "**/order-calendar.spec.ts",
-    "**/pilot-extensions.spec.ts",
-    "**/operational-domains.spec.ts",
-    "**/store-subdomains.spec.ts",
-    "**/session-demo.spec.ts",
-    "**/persistent-group.spec.ts",
-    "**/promotions-loyalty.spec.ts",
-    "**/operational-emails.spec.ts"
+  // These POC suites use exactly the four servers configured below.
+  testMatch: [
+    "apps-smoke.spec.ts",
+    "client-order-flow.spec.ts",
+    "client-group-order-flow.spec.ts",
+    "client-reorder-flow.spec.ts"
   ],
   fullyParallel: true,
   retries: 0,

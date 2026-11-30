@@ -1,0 +1,321 @@
+{
+  "timestamp": "2026-11-30T17:46:57.002Z",
+  "node": "v24.22.3",
+  "schema": "benchmark_90f5191409bd447a97500a8151afac69",
+  "dataset": {
+    "orders": 1000,
+    "groups": 100,
+    "emails": 5000,
+    "stores": 2,
+    "logicalSessions": 20,
+    "rounds": 3
+  },
+  "bytes": {
+    "jsonUtf8": 4171217,
+    "storedCompressed": 288545,
+    "jsonbText": 4459016
+  },
+  "isolation": "20/20 domain reads and grant ownership checks passed",
+  "providerCalls": 0,
+  "admissions": 0,
+  "timings": {
+    "snapshotStringifyCpu": {
+      "count": 10,
+      "minMs": 8.075399999999718,
+      "p50Ms": 8.62079999999969,
+      "p95Ms": 9.861000000000104,
+      "maxMs": 9.861000000000104
+    },
+    "snapshotCloneCpu": {
+      "count": 10,
+      "minMs": 20.449299999999766,
+      "p50Ms": 23.57420000000002,
+      "p95Ms": 27.001700000000028,
+      "maxMs": 27.001700000000028
+    },
+    "projectionHashCpu": {
+      "count": 10,
+      "minMs": 135.4675000000002,
+      "p50Ms": 157.13400000000001,
+      "p95Ms": 168.61290000000008,
+      "maxMs": 168.61290000000008
+    },
+    "hostSelect1": {
+      "count": 100,
+      "minMs": 0.5300999999999476,
+      "p50Ms": 0.7350000000001273,
+      "p95Ms": 1.1193999999995867,
+      "maxMs": 2.0186000000003332
+    },
+    "select1ServerExecution": {
+      "count": 10,
+      "minMs": 0.005,
+      "p50Ms": 0.006,
+      "p95Ms": 0.008,
+      "maxMs": 0.008
+    },
+    "host250000ByteRoundTrip": {
+      "count": 10,
+      "minMs": 3.778899999999794,
+      "p50Ms": 4.323900000000322,
+      "p95Ms": 19.36130000000003,
+      "maxMs": 19.36130000000003
+    },
+    "repository.readSnapshotSqlAndDecode": {
+      "count": 150,
+      "minMs": 1.1487999999999374,
+      "p50Ms": 232.57489999999962,
+      "p95Ms": 1307.9440000000004,
+      "maxMs": 1432.1237999999994
+    },
+    "repository.readDraftAndCache": {
+      "count": 150,
+      "minMs": 7.861899999999878,
+      "p50Ms": 10.104800000000068,
+      "p95Ms": 14.43289999999979,
+      "maxMs": 22.10529999999926
+    },
+    "repository.readCallback": {
+      "count": 150,
+      "minMs": 0.09469999999964784,
+      "p50Ms": 1.0036000000000058,
+      "p95Ms": 5.436399999999594,
+      "maxMs": 9.876500000000306
+    },
+    "repository.readTotal": {
+      "count": 150,
+      "minMs": 12.396700000000237,
+      "p50Ms": 246.42929999999978,
+      "p95Ms": 1318.8932999999997,
+      "maxMs": 1442.6612999999998
+    },
+    "concurrentRead.operator": {
+      "count": 6,
+      "minMs": 23.1279999999997,
+      "p50Ms": 46.140699999999924,
+      "p95Ms": 1251.3006000000005,
+      "maxMs": 1251.3006000000005
+    },
+    "concurrentRead.cold": {
+      "count": 20,
+      "minMs": 794.5975999999996,
+      "p50Ms": 1181.0193999999997,
+      "p95Ms": 1419.8381,
+      "maxMs": 1442.7072000000003
+    },
+    "concurrentRead.guest": {
+      "count": 12,
+      "minMs": 229.3170999999993,
+      "p50Ms": 266.6742000000004,
+      "p95Ms": 1398.3022999999998,
+      "maxMs": 1398.3022999999998
+    },
+    "concurrentRead.rider": {
+      "count": 6,
+      "minMs": 33.03830000000016,
+      "p50Ms": 73.4947000000002,
+      "p95Ms": 1089.2038000000002,
+      "maxMs": 1089.2038000000002
+    },
+    "concurrentRead.customer": {
+      "count": 36,
+      "minMs": 61.547999999999774,
+      "p50Ms": 193.02840000000015,
+      "p95Ms": 1419.8365000000003,
+      "maxMs": 1442.7047000000002
+    },
+    "concurrentRead.warm": {
+      "count": 40,
+      "minMs": 23.146299999999428,
+      "p50Ms": 153.46039999999994,
+      "p95Ms": 277.53769999999986,
+      "maxMs": 303.058
+    },
+    "serialWarmCustomerRead": {
+      "count": 10,
+      "minMs": 12.41190000000006,
+      "p50Ms": 13.285200000000259,
+      "p95Ms": 18.53729999999996,
+      "maxMs": 18.53729999999996
+    },
+    "repository.poolAcquire": {
+      "count": 11,
+      "minMs": 0.027299999999740976,
+      "p50Ms": 0.035600000000158616,
+      "p95Ms": 0.08349999999973079,
+      "maxMs": 0.08349999999973079
+    },
+    "repository.beginSql": {
+      "count": 11,
+      "minMs": 1.0819000000001324,
+      "p50Ms": 1.7178000000003522,
+      "p95Ms": 4.276799999999639,
+      "maxMs": 4.276799999999639
+    },
+    "repository.lockedSnapshotSqlAndDecode": {
+      "count": 11,
+      "minMs": 0.8551000000006752,
+      "p50Ms": 62.2536999999993,
+      "p95Ms": 112.6252999999997,
+      "maxMs": 112.6252999999997
+    },
+    "repository.originalStringify": {
+      "count": 11,
+      "minMs": 0.004100000000107684,
+      "p50Ms": 8.231599999999162,
+      "p95Ms": 8.73909999999978,
+      "maxMs": 8.73909999999978
+    },
+    "repository.draftParse": {
+      "count": 11,
+      "minMs": 0.00949999999920692,
+      "p50Ms": 0.011999999999716238,
+      "p95Ms": 10.766000000000531,
+      "maxMs": 10.766000000000531
+    },
+    "repository.beforeParse": {
+      "count": 11,
+      "minMs": 9.43369999999959,
+      "p50Ms": 9.742400000000089,
+      "p95Ms": 11.205400000000736,
+      "maxMs": 11.205400000000736
+    },
+    "repository.domainCallbackAndDecorators": {
+      "count": 11,
+      "minMs": 19.622400000000198,
+      "p50Ms": 21.07719999999972,
+      "p95Ms": 25.547599999999875,
+      "maxMs": 25.547599999999875
+    },
+    "repository.resultClone": {
+      "count": 11,
+      "minMs": 0.011899999999513966,
+      "p50Ms": 0.026499999999941792,
+      "p95Ms": 0.033800000000155705,
+      "maxMs": 0.033800000000155705
+    },
+    "repository.updatedStringify": {
+      "count": 11,
+      "minMs": 7.886600000000726,
+      "p50Ms": 8.835000000000036,
+      "p95Ms": 10.10280000000057,
+      "maxMs": 10.10280000000057
+    },
+    "repository.snapshotUpdateSql": {
+      "count": 11,
+      "minMs": 82.3774000000003,
+      "p50Ms": 120.4452999999994,
+      "p95Ms": 150.59069999999883,
+      "maxMs": 150.59069999999883
+    },
+    "projectionSqlAndHash": {
+      "count": 11,
+      "minMs": 287.33810000000085,
+      "p50Ms": 302.080899999999,
+      "p95Ms": 354.5617000000002,
+      "maxMs": 354.5617000000002
+    },
+    "jobProjectionAndAdmission": {
+      "count": 11,
+      "minMs": 1.387499999999818,
+      "p50Ms": 1.5840000000007421,
+      "p95Ms": 2.8227999999999156,
+      "maxMs": 2.8227999999999156
+    },
+    "repository.beforeCommitHooks": {
+      "count": 11,
+      "minMs": 288.9519,
+      "p50Ms": 303.71640000000116,
+      "p95Ms": 357.4819000000007,
+      "maxMs": 357.4819000000007
+    },
+    "repository.commitSql": {
+      "count": 11,
+      "minMs": 2.0883999999996377,
+      "p50Ms": 2.658000000001266,
+      "p95Ms": 8.251899999999296,
+      "maxMs": 8.251899999999296
+    },
+    "repository.total": {
+      "count": 11,
+      "minMs": 465.5102999999999,
+      "p50Ms": 541.5582999999997,
+      "p95Ms": 613.9796999999999,
+      "maxMs": 613.9796999999999
+    },
+    "domainCommitWithProjection": {
+      "count": 10,
+      "minMs": 486.259,
+      "p50Ms": 541.5742999999993,
+      "p95Ms": 614.0110999999997,
+      "maxMs": 614.0110999999997
+    },
+    "sharedRuntime.coldRead": {
+      "count": 20,
+      "minMs": 850.3665000000001,
+      "p50Ms": 1117.4825999999994,
+      "p95Ms": 1326.164999999999,
+      "maxMs": 1345.6362000000008
+    },
+    "sharedRuntime.warmRead": {
+      "count": 40,
+      "minMs": 23.17150000000038,
+      "p50Ms": 168.88990000000013,
+      "p95Ms": 279.6885000000002,
+      "maxMs": 294.09439999999995
+    },
+    "sharedRuntime.readAfterWrite": {
+      "count": 20,
+      "minMs": 788.1695,
+      "p50Ms": 1038.2708999999995,
+      "p95Ms": 1241.7050999999992,
+      "maxMs": 1260.8903999999984
+    },
+    "sharedRuntime.writeThroughRead": {
+      "count": 20,
+      "minMs": 1253.8490999999995,
+      "p50Ms": 1503.9881999999998,
+      "p95Ms": 1707.4096000000009,
+      "maxMs": 1726.6054000000004
+    },
+    "uncontendedLockProtocol": {
+      "count": 10,
+      "minMs": 0.5151999999998225,
+      "p50Ms": 0.5520999999989726,
+      "p95Ms": 0.7215999999989435,
+      "maxMs": 0.7215999999989435
+    },
+    "commitProtocol": {
+      "count": 10,
+      "minMs": 1.4349999999994907,
+      "p50Ms": 1.5904000000009546,
+      "p95Ms": 3.8482999999996537,
+      "maxMs": 3.8482999999996537
+    },
+    "contendedLockProtocol20": {
+      "count": 20,
+      "minMs": 1.529899999999543,
+      "p50Ms": 15.81800000000112,
+      "p95Ms": 32.143299999999726,
+      "maxMs": 33.9357
+    }
+  },
+  "limits": [
+    "Local Windows/Docker only; no Vercel memory usage or online latency measured.",
+    "20 logical identities with independent backend caches plus one shared runtime; not 20 browsers or Neon WebSockets.",
+    "Terminal history; no active payment/refund/email job throughput measured.",
+    "Projection callback timing includes hash and SQL; lock probe includes protocol RTT, not solely PostgreSQL lock wait.",
+    "Workflow admission is fail-closed and not exercised; provider latency needs separate online evidence."
+  ],
+  "dockerSocket": {
+    "measuredQueries": 100,
+    "timings": {
+      "count": 100,
+      "minMs": 0.046,
+      "p50Ms": 0.085,
+      "p95Ms": 0.138,
+      "maxMs": 0.266
+    },
+    "totalReportedMs": 9.310000000000002
+  }
+}

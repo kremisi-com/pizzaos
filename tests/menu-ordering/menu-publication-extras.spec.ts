@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { IndividualStore, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3732";
@@ -16,11 +16,11 @@ test("conferma gli extra correnti e pubblica senza aggiornare manualmente la boz
   expect(configured.ok(), await configured.text()).toBe(true);
   const component = (id: string, name: string, ingredients: Record<string, number | null>) => ({ id, name, description: "", priceCents: 0, available: true, ingredients, food: { contains: [], mayContain: [] } });
   const draft: MenuDraft = { id: "publication-extras", name: "Menu", products: [],
-    sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza"] }], pizzaCatalog: {
+    sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza-publication-extras"] }], pizzaCatalog: {
       defaults: { doughId: "classico", baseId: "rossa", formatId: "tonda" },
       doughs: [component("classico", "Classico", { dough: null })],
       bases: [component("rossa", "Rossa", {})], formats: [component("tonda", "Tonda", {})], toppings: [], formulas: [],
-      tastes: [{ id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true,
+      tastes: [{ id: "pizza-publication-extras", name: "Pizza", description: "", priceCents: 800, available: true,
         standardDoughId: "classico", standardBaseId: "rossa", standardFormatId: "tonda",
         doughIds: ["classico"], baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], includedToppingIds: [] }]
     } };

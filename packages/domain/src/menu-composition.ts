@@ -66,12 +66,13 @@ export function resolveMenuComposition(product: IndividualProduct, selections: r
   const format = selected.find(({ option }) => option.pizza?.kind === "format")?.option.pizza;
   const visibleIngredientIds = new Set(base.map(([id]) => id));
   const doughQuantity = format?.doughQuantity;
+  const inventoryDough = product.pizza?.inventoryMode === "dough-format" || doughQuantity !== undefined;
   if (doughQuantity != null && (!Number.isSafeInteger(doughQuantity) || doughQuantity < 1)) valid = false;
   for (const { option, quantity } of selected) {
     const references = option.ingredientIds?.map(id => [id, 1] as const) ?? Object.entries(option.ingredients);
     const ownRemovals = new Set(option.removesIngredientIds);
     for (const [id, units] of references) {
-      if (option.pizza?.kind !== "dough" || doughQuantity === undefined) visibleIngredientIds.add(id);
+      if (option.pizza?.kind !== "dough" || !inventoryDough) visibleIngredientIds.add(id);
       const dose = option.pizza?.kind === "dough" && doughQuantity !== undefined ? doughQuantity : units;
       if (!removed.has(id) || ownRemovals.has(id) || groupByOption.get(option.id)?.kind === "extras"
         || option.pizza?.kind === "dough" && doughQuantity !== undefined) {

@@ -9,15 +9,15 @@ Owner: checkout-api. D73 e [flusso F23/F24](../../.agents/product-definition/flo
 | `LOG_LEVEL` | info predefinito; trace/debug/info/warn/error/fatal/silent. Un valore sconosciuto usa info. |
 | `PIZZAOS_ENVIRONMENT` | test/production; separare dati, credenziali e destinatari degli alert. |
 | `PIZZAOS_RELEASE` | Versione tecnica senza spazi; fallback commit Vercel, poi local. |
-| `SENTRY_DSN` | Opzionale, protetta nel progetto backend e nel worker. Assente: nessuna inizializzazione/invio Sentry. |
-| `NODE_OPTIONS` | `--enable-source-maps` per il bundle HTTP; il Dockerfile worker lo abilita già. |
+| `SENTRY_DSN` | Opzionale, protetta nel progetto backend e negli step durevoli. Assente: nessuna inizializzazione/invio Sentry. |
+| `NODE_OPTIONS` | `--enable-source-maps` per HTTP e step; Nitro genera mappe senza contenuto sorgente. |
 
 Nessuna configurazione passa al browser. Non serve un token amministrativo Sentry per inviare eventi. Il codice non crea account/progetti, non configura destinatari e non acquista piani. DSN/SDK non utilizzabili lasciano operative API e log locali: verificare la ricezione prima di dichiarare il monitoraggio attivo.
 
 ## Consultazione e triage
 
 1. Leggere `x-request-id` negli strumenti di rete del browser oppure `requestId` nel JSON errore. Il backend genera l'ID, ignorando quello del chiamante. Gli errori generati prima di raggiungere il servizio (proxy non configurato/rete interrotta) non hanno un ID backend.
-2. Cercare quell'ID nei runtime log del progetto API. Per i worker cercare jobId, operation e orderId nei log del processo. stdout JSON è la destinazione canonica, senza file locali da ruotare o nuova tabella errori.
+2. Cercare quell'ID nei runtime log del progetto API. Per i job cercare jobId, operation e gli ID opachi nei log dello step e nel relativo run Workflow. stdout JSON è la destinazione canonica, senza file locali da ruotare o nuova tabella errori.
 3. Usare code/category/route/statusCode/environment/release e frame file/riga/colonna. I messaggi arbitrari delle eccezioni sono esclusi: non aggiungere dump di request, oggetti provider, query SQL o contenuti email.
 4. `http_completed` indica status e durata; dependency usa warn, unexpected/operational error, expected info senza Sentry. Usare almeno warn per conservare i guasti delle dipendenze. Sentry mostra identificatori nei dettagli e operation/code/category nei tag; l'impronta usa operazione/codice/route/tipo/posizione, senza raggruppare per cliente/ordine.
 

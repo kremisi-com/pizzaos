@@ -4,6 +4,7 @@ import { formatOrderWindow, type IndividualStore } from "@pizzaos/domain";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3101";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3102";
 const storeApi = "/api/pilot/v1/pilot/stores/roma";
+test.use({ actionTimeout: 15_000 });
 
 test("la settimana tipo del Profilo governa entrambi i checkout", async ({ browser, page, context }, testInfo) => {
   const admin = await browser.newContext({ viewport: { width: 1536, height: 1000 } });
@@ -74,22 +75,30 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(page.getByText(`Orario: ${exclusiveLabel}`, { exact: true })).toBeVisible();
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
     await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
-    await expect(page.getByRole("heading", { name: "In attesa del ristorante", exact: true })).toBeVisible();
-    await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
-
-    await page.getByRole("link", { name: "Ordine di gruppo", exact: true }).click();
-    await page.getByRole("button", { name: "Crea gruppo", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
-    await expect(page.getByLabel("Le mie scelte").getByRole("spinbutton")).toHaveValue("1");
-    await page.getByRole("button", { name: "Chiudi raccolta", exact: true }).click();
+    await page.getByRole("link", { name: /^Carrello/ }).click();
+    await page.getByRole("link", { name: /Vai al checkout/ }).click();
+    await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
+    await page.getByRole("link", { name: "← Carrello", exact: true }).click();
+    await page.getByRole("button", { name: "Svuota carrello", exact: true }).click();
+    await page.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
+    await page.getByRole("link", { name: "Ordine di gruppo", exact: true }).click();
+    await expect(page.getByLabel("Link invito", { exact: true })).toHaveValue(/#invito=/);
+    await page.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
+    await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await page.getByRole("link", { name: /^Carrello/ }).click();
+    await page.getByRole("link", { name: /Vai al checkout/ }).click();
     await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
     await page.getByLabel("Quando?").selectOption(other!.id);
     await page.getByRole("button", { name: "Verifica totale gruppo" }).click();
     await expect(page.getByText(`Orario: ${otherLabel}`, { exact: true })).toBeVisible();
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
     await page.getByRole("button", { name: "Conferma ordine di gruppo" }).click();
-    await expect(page.getByRole("heading", { name: "Ordine di gruppo inviato", exact: true })).toBeVisible();
+    await expect(page.getByText("Ordine di gruppo inviato.", { exact: true })).toBeVisible();
   } finally {
     await admin.close();
   }
@@ -125,6 +134,7 @@ test("il Profilo conserva la bozza se una modifica arriva fra rilettura e salvat
     const canonical = await operator.request.get(`${adminOrigin}${storeApi}`);
     expect(await canonical.json()).toMatchObject({ name: originalName, contactPhone: "0612345678" });
     await page.unroute(`**${storeApi}`);
+    page.once("dialog", async dialog => { expect(dialog.type()).toBe("beforeunload"); await dialog.accept(); });
     await page.reload();
     await name.fill("Nome dopo rilettura");
     const saved = page.waitForResponse(response => response.url().endsWith(storeApi) && response.request().method() === "PUT");

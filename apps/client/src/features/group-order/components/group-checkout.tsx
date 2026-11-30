@@ -30,6 +30,7 @@ interface GroupCheckoutProps {
   canConfirm: boolean;
   signIn: string;
   promotionsApi?: PromotionsApi;
+  refreshVersion?: number;
   individualApi: IndividualApi;
   onFulfillment: (next: GroupFulfillment) => void;
   onPhone: (value: string) => void;
@@ -43,7 +44,7 @@ interface GroupCheckoutProps {
 
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
-  phone, method, busy, pending, error, cardReady, canConfirm, signIn, promotionsApi, individualApi,
+  phone, method, busy, pending, error, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onPhone, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
   const id = useId();
   const hadQuote = useRef(false);
@@ -102,7 +103,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
             value={phone} onChange={event => onPhone(event.target.value)} /></label>
         </section>
         {promotionsApi && <div className={styles.promotions}>
-          <PromotionSelectionPanel api={promotionsApi} storeId={group.storeId} selection={fulfillment.benefits} disabled={frozen}
+          <PromotionSelectionPanel api={promotionsApi} storeId={group.storeId} selection={fulfillment.benefits} disabled={frozen} refreshVersion={refreshVersion}
             onChange={benefits => onFulfillment({ ...fulfillment, benefits })} onTermsChange={onTermsChange} />
         </div>}
         <section className={styles.section} aria-label="Pagamento">

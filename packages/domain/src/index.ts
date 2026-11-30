@@ -9,6 +9,7 @@ export * from "./rider-deliveries";
 export * from "./group-ordering";
 export * from "./promotions-loyalty";
 export * from "./operational-emails";
+export * from "./order-push";
 
 export * from "./menu-ordering";
 export * from "./menu-composition";
@@ -17,5 +18,6 @@ export * from "./pizza-catalog";
 export { simplifyPizzaInventory } from "./pizza-inventory";
 export * from "./product-classification";
 export * from "./product-types";
+export type { UpdateScopeKind, UpdateTopic, UpdateScope, UpdateSignal, UpdatesState } from "./updates";
 
 export * from "./store-header";

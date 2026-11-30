@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { IndividualQuote, IndividualStore, MenuDraft, MenuWorkspace, PizzaComponent } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
@@ -51,6 +51,7 @@ test("impasto dal Magazzino e consumo del formato arrivano dalla bozza al client
     await settings.getByLabel("Quantità impasto Maxi", { exact: true }).fill("3");
     await settings.getByLabel("Quantità impasto Maxi", { exact: true }).blur();
     await expect(admin.getByText("Bozza salvata", { exact: true })).toBeVisible();
+    await settings.screenshot({ path: testInfo.outputPath("impasti-formati-desktop.png") });
     await settings.getByRole("button", { name: "Chiudi configurazione", exact: true }).last().click();
     await admin.getByRole("button", { name: "Modifica Pizza magazzino", exact: true }).click();
     await admin.getByRole("combobox", { name: /^Impasto consigliato/ }).selectOption("integrale");
@@ -59,7 +60,6 @@ test("impasto dal Magazzino e consumo del formato arrivano dalla bozza al client
     const draft = persisted.drafts.find(item => item.id === candidate.id)!;
     expect(draft.pizzaCatalog?.doughs[1].inventoryIngredientId).toBe("panetto-integrale");
     expect(draft.pizzaCatalog?.formats[1].doughQuantity).toBe(3);
-    await settings.screenshot({ path: testInfo.outputPath("impasti-formati-desktop.png") });
     await admin.getByRole("button", { name: "Pubblica menu", exact: true }).click();
     const publishing = admin.waitForResponse(response => response.url().endsWith(`${menuPath}/publish`) && response.request().method() === "POST");
     await admin.getByRole("button", { name: "Conferma pubblicazione", exact: true }).click();
@@ -89,7 +89,7 @@ test("impasto dal Magazzino e consumo del formato arrivano dalla bozza al client
     await expect(dialog.getByRole("button", { name: "Informazioni ingredienti e allergeni" })).toHaveCount(0);
     await expect(dialog.getByRole("heading", { name: "Ingredienti e allergeni" })).toHaveCount(0);
     await expect(dialog.getByText(/Panetto integrale/)).toHaveCount(0);
-    await expect(dialog.getByText("Pomodoro", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("paragraph").filter({ hasText: /^Pomodoro$/ })).toBeVisible();
     const gluten = dialog.getByRole("button", { name: "Contiene Glutine", exact: true });
     await expect(gluten).toHaveText("🌾");
     await gluten.focus();

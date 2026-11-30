@@ -5,10 +5,6 @@ const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:360
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3602";
 const endpoint = (origin: string, path: string) => `${origin}/api/pilot/v1/pilot${path}`;
 test.use({ actionTimeout: 20_000 });
-function localDeadline() {
-  const date = new Date(Date.now() + 60 * 60_000);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 async function identity(context: BrowserContext, origin: string, value: "alice" | "operator") {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value, url: origin }]);
 }
@@ -34,12 +30,15 @@ async function completeOrder(admin: Page, customer: Page, note: string, id: stri
     return orders.find(order => order.id === id)?.status;
   }).toBe("completed");
 }
-async function createIndividual(page: Page, note: string, code?: string) {
+async function openIndividualCheckout(page: Page) {
   await page.goto(`${clientOrigin}/ordina`);
   await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
   await page.getByRole("link", { name: /^Carrello/ }).click();
   await page.getByRole("link", { name: /Vai al checkout/ }).click();
+}
+async function createIndividual(page: Page, note: string, code?: string) {
+  await openIndividualCheckout(page);
   await page.locator("textarea").first().fill(note);
   if (code) {
     await page.getByLabel("Codici coupon").fill(code);
@@ -50,27 +49,32 @@ async function createIndividual(page: Page, note: string, code?: string) {
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   const quote = await (await quoteResponse).json() as IndividualQuote;
   await page.getByLabel("Telefono per l'ordine").fill("+393331234567");
-  await page.getByLabel("Come paghi?").selectOption("cash");
+  await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
   const checkoutResponse = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   const response = await checkoutResponse;
   expect(response.ok()).toBe(true);
   const result = await response.json() as { order: IndividualOrder };
+  await page.getByRole("link", { name: "Segui l'ordine", exact: true }).click();
   return { order: result.order, quote };
 }
 
 test("programma e coupon configurati nel browser, credito al completamento e ripristino annullamento", async ({ browser }, testInfo) => {
   const operatorContext = await browser.newContext();
   const customerContext = await browser.newContext();
+  const walletContext = await browser.newContext();
   await identity(operatorContext, adminOrigin, "operator");
   await identity(customerContext, clientOrigin, "alice");
+  await identity(walletContext, clientOrigin, "alice");
   const admin = await operatorContext.newPage();
   const client = await customerContext.newPage();
+  const monitor = await walletContext.newPage();
   const code = `PROMO_${Date.now()}`;
   const marker = `Fedeltà ${Date.now()}`;
   try {
     await admin.goto(`${adminOrigin}/operazioni`);
     await admin.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Marketing", exact: true }).click();
+    await admin.getByLabel("Programma attivo", { exact: true }).check();
     await admin.getByLabel("Punti per euro").fill("1");
     await admin.getByLabel("Punti per premio").fill("1");
     await admin.getByLabel("Valore premio (€)").fill("1");
@@ -87,12 +91,13 @@ test("programma e coupon configurati nel browser, credito al completamento e rip
     expect((await couponSaved).ok()).toBe(true);
     await expect(admin.getByRole("button", { name: `Modifica ${code}` })).toBeVisible();
     const before = await wallet(client);
+    await openIndividualCheckout(monitor);
     const first = await createIndividual(client, `${marker} primo`);
     expect((await wallet(client)).balancePoints).toBe(before.balancePoints);
     await completeOrder(admin, client, `${marker} primo`, first.order.id);
     const firstEarned = Math.floor(first.quote.subtotalCents / 100);
     await expect.poll(async () => (await wallet(client)).balancePoints).toBe(before.balancePoints + firstEarned);
-    await expect(availablePoints(client)).toHaveText(String(before.balancePoints + firstEarned));
+    await expect(availablePoints(monitor)).toHaveText(String(before.balancePoints + firstEarned));
     const second = await createIndividual(client, `${marker} scontato`, code);
     expect(second.quote.promotions).toMatchObject({ rewardDiscountCents: 100, redeemedPoints: 1, coupons: [{ code, discountCents: 100 }] });
     expect(second.quote.subtotalCents).toBe(second.quote.promotions!.originalSubtotalCents - 200);
@@ -100,16 +105,16 @@ test("programma e coupon configurati nel browser, credito al completamento e rip
     const earnedSecond = Math.floor(second.quote.subtotalCents / 100);
     const afterSecond = before.balancePoints + firstEarned - 1 + earnedSecond;
     await expect.poll(async () => (await wallet(client)).balancePoints).toBe(afterSecond);
-    await expect(availablePoints(client)).toHaveText(String(afterSecond));
+    await expect(availablePoints(monitor)).toHaveText(String(afterSecond));
     const reloaded = await wallet(client);
     expect(reloaded.movements.filter(movement => movement.orderId === second.order.id && movement.kind === "earn")).toHaveLength(1);
     const third = await createIndividual(client, `${marker} annullato`, code);
-    const article = client.getByRole("article").filter({ hasText: `${marker} annullato` }).last();
+    const article = client.getByRole("article", { name: `Ordine in corso ${third.order.id}`, exact: true });
     await article.getByRole("button", { name: "Annulla ordine", exact: true }).click();
     await expect.poll(async () => (await wallet(client)).availablePoints).toBe(afterSecond);
-    await expect(availablePoints(client)).toHaveText(String(afterSecond));
+    await expect(availablePoints(monitor)).toHaveText(String(afterSecond));
     const screenshot = testInfo.outputPath("wallet-individuale-ripristinato.png");
-    await client.screenshot({ path: screenshot, fullPage: true });
+    await monitor.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach("Wallet individuale ripristinato", { path: screenshot, contentType: "image/png" });
     const movements = (await wallet(client)).movements.filter(movement => movement.orderId === third.order.id);
     expect(movements.filter(movement => movement.kind === "reward")).toMatchObject([{ status: "released" }]);
@@ -121,6 +126,7 @@ test("programma e coupon configurati nel browser, credito al completamento e rip
   } finally {
     await operatorContext.close();
     await customerContext.close();
+    await walletContext.close();
   }
 });
 
@@ -128,11 +134,14 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
   const operatorContext = await browser.newContext();
   const hostContext = await browser.newContext();
   const guestContext = await browser.newContext();
+  const walletContext = await browser.newContext();
   await identity(operatorContext, adminOrigin, "operator");
   await identity(hostContext, clientOrigin, "alice");
+  await identity(walletContext, clientOrigin, "alice");
   const admin = await operatorContext.newPage();
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
+  const monitor = await walletContext.newPage();
   const marker = `Gruppo fedeltà ${Date.now()}`;
   const code = `GRUPPO_${Date.now()}`;
   try {
@@ -149,22 +158,31 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
     }
     const before = await wallet(host);
     await host.goto(`${clientOrigin}/ordina/gruppo`);
-    await host.getByLabel("Nome", { exact: true }).fill(marker);
-    await host.getByLabel("Scadenza raccolta").fill(localDeadline());
-    await host.getByRole("button", { name: "Crea gruppo", exact: true }).click();
+    await expect(host.getByLabel("Link invito")).toHaveValue(/#invito=/);
     const link = await host.getByLabel("Link invito").inputValue();
+    await host.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
     await host.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
     await host.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await host.getByRole("link", { name: /^Carrello/ }).click();
+    await host.getByLabel("Note per Pizza di Alice", { exact: true }).fill(marker);
+    await host.getByLabel("Note per Pizza di Alice", { exact: true }).blur();
     await guest.goto(link);
-    await guest.getByLabel("Nome", { exact: true }).fill("Invitato fedeltà");
-    await guest.getByRole("button", { name: "Entra nel gruppo", exact: true }).click();
+    await expect(guest.getByLabel("Link invito")).toHaveValue(/#invito=/);
+    await guest.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
     await guest.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
     await guest.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await guest.getByRole("link", { name: /^Carrello/ }).click();
+    await guest.getByRole("button", { name: "Modifica nome", exact: true }).click();
+    await guest.getByLabel("Nome", { exact: true }).fill("Invitato fedeltà");
+    await guest.getByRole("button", { name: "Salva nome", exact: true }).click();
+    await guest.goto(`${clientOrigin}/ordina/checkout`);
     await expect(guest.getByText(/Saldo punti/)).toHaveCount(0);
     await expect(guest.getByLabel("Usa premio fedeltà")).toHaveCount(0);
-    await expect(host.getByText("Invitato fedeltà", { exact: true })).toBeVisible();
-    await expect(host.getByRole("article", { name: "Invitato fedeltà", exact: true })).toContainText("Pizza");
-    await host.getByRole("button", { name: "Chiudi raccolta", exact: true }).click();
+    const guestSummary = host.locator("details").filter({ hasText: "Invitato fedeltà" }).locator("summary");
+    await expect(guestSummary).toContainText("Invitato fedeltà");
+    await guestSummary.click();
+    await expect(host.getByRole("region", { name: "Invitato fedeltà", exact: true })).toContainText("Pizza");
+    await host.getByRole("link", { name: /Vai al checkout/ }).click();
     await host.getByLabel("Codici coupon").fill(code);
     await host.getByRole("button", { name: "Applica coupon", exact: true }).click();
     await host.getByLabel("Usa premio fedeltà").check();
@@ -182,6 +200,7 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
     expect(result.order.cart.lines.some(line => line.notes.includes(marker))).toBe(true);
     expect(result.order.cart.lines.some(line => line.notes.includes("Invitato fedeltà"))).toBe(true);
     expect((await wallet(host)).availablePoints).toBe(before.availablePoints - 1);
+    await openIndividualCheckout(monitor);
     await guest.reload();
     await expect(guest.getByText(/Saldo punti/)).toHaveCount(0);
     await expect(guest.getByLabel("Usa premio fedeltà")).toHaveCount(0);
@@ -192,18 +211,18 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
     await expect(article.getByLabel("Benefici applicati all'ordine")).toBeVisible();
     await expect(article).toContainText(code);
     await admin.screenshot({ path: testInfo.outputPath("ordine-gruppo-promozioni.png"), fullPage: true });
-    await host.goto(`${clientOrigin}/ordina`);
-    await host.getByRole("article").filter({ hasText: marker }).last().getByRole("button", { name: "Annulla ordine", exact: true }).click();
+    await host.goto(`${clientOrigin}/ordina/ordini#ordine-${result.order.id}`);
+    await host.getByRole("article", { name: `Ordine in corso ${result.order.id}`, exact: true }).getByRole("button", { name: "Annulla ordine", exact: true }).click();
     await expect.poll(async () => (await wallet(host)).availablePoints).toBe(before.availablePoints);
-    await expect(availablePoints(host)).toHaveText(String(before.availablePoints));
+    await expect(availablePoints(monitor)).toHaveText(String(before.availablePoints));
     const response = await admin.request.get(endpoint(adminOrigin, `/stores/${initial.storeId}/promotions`));
     const restored = await response.json() as PromotionConfiguration;
     const restoredCoupon = restored.coupons.find(coupon => coupon.code === code);
     expect(restored.usage.find(usage => usage.couponId === restoredCoupon?.id)).toMatchObject({ reserved: 0, consumed: 0 });
     const screenshot = testInfo.outputPath("wallet-ripristinato.png");
-    await host.screenshot({ path: screenshot, fullPage: true });
+    await monitor.screenshot({ path: screenshot, fullPage: true });
     await testInfo.attach("Wallet ripristinato", { path: screenshot, contentType: "image/png" });
   } finally {
-    await Promise.all([operatorContext.close(), hostContext.close(), guestContext.close()]);
+    await Promise.all([operatorContext.close(), hostContext.close(), guestContext.close(), walletContext.close()]);
   }
 });

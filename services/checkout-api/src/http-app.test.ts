@@ -27,6 +27,7 @@ function fakeService(): OrderingService {
     invite: unavailable,
     events: vi.fn(async (actor) => { if (!actor) throw unauthorized(); return { cursor: 0, events: [] }; }),
     tick: vi.fn(async () => undefined),
+    reconcileJob: unavailable,
   };
 }
 const openApps: FastifyInstance[] = [];

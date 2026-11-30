@@ -8,7 +8,8 @@ import styles from "./rider-deliveries.module.css";
 export interface RiderDeliveriesScreenProps {
   api: RiderDeliveryApi;
   loginUrl: string;
-  refreshMs?: number;
+  refreshVersion?: number;
+  onSessionChanged?: (session: RiderSession) => void;
 }
 
 function message(error: unknown): string {
@@ -17,7 +18,7 @@ function message(error: unknown): string {
 
 const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function RiderDeliveriesScreen({ api, loginUrl, refreshMs = 5000 }: RiderDeliveriesScreenProps): ReactElement {
+export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
   const showToast = useAdminToast();
   const lastNotifiedError = useRef("");
   const [session, setSession] = useState<RiderSession | null>(null);
@@ -28,12 +29,10 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshMs = 5000 }: Rider
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [refreshKey, setRefreshKey] = useState(0);
   const actionPending = useRef(false);
-  const intervalMs = Number.isInteger(refreshMs) && refreshMs > 0 ? refreshMs : 5000;
 
   useEffect(() => {
     let active = true;
     let inFlight = false;
-    let timer: ReturnType<typeof setInterval> | undefined;
 
     async function refresh(): Promise<void> {
       if (inFlight || !active) return;
@@ -42,12 +41,11 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshMs = 5000 }: Rider
         const currentSession = await api.session();
         if (!active) return;
         setSession(currentSession);
+        onSessionChanged?.(currentSession);
         if (!currentSession.actor || currentSession.storeIds.length === 0) {
           setDeliveries([]);
           setError(null);
           setLoaded(true);
-          if (timer !== undefined) clearInterval(timer);
-          timer = undefined;
           return;
         }
         const currentDeliveries = await api.deliveries();
@@ -55,7 +53,6 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshMs = 5000 }: Rider
         setDeliveries(currentDeliveries);
         setError(null);
         setLoaded(true);
-        if (timer === undefined) timer = setInterval(() => { void refresh(); }, intervalMs);
       } catch (cause) {
         if (active) {
           setDeliveries([]);
@@ -72,9 +69,8 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshMs = 5000 }: Rider
     void refresh();
     return () => {
       active = false;
-      if (timer !== undefined) clearInterval(timer);
     };
-  }, [api, intervalMs, refreshKey, showToast]);
+  }, [api, refreshVersion, refreshKey, showToast, onSessionChanged]);
 
   async function perform(orderId: string, action: () => Promise<void>): Promise<void> {
     if (actionPending.current) return;

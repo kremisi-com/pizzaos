@@ -107,6 +107,7 @@ async function startRelay(database: { host: string; port: number }) {
   const relay = createServer((client) => {
     const upstream = createConnection(database);
     for (const socket of [client, upstream]) {
+      socket.setNoDelay(true);
       sockets.add(socket);
       socket.once("close", () => sockets.delete(socket));
       socket.on("error", () => socket.destroy());

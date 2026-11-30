@@ -47,6 +47,8 @@ export interface PizzaOptionIdentity {
   doughQuantity?: number | null;
 }
 export interface PizzaProductIdentity {
+  /** Public recipe model; quantities and stock remain server-side. */
+  inventoryMode?: "dough-format";
   recommendedDoughOptionId?: string;
   kind: "taste" | "formula"; sourceId: string; defaultSelections: { optionId: string; quantity: number }[];
   previewImages?: PizzaPreviewImage[]; toppingImagePath?: string;

@@ -1,0 +1,43 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { IndividualActor, PushSubscriptionData } from "@pizzaos/domain";
+import type { OrderPushService, PushContext } from "./index";
+import { OrderingError } from "../ordering-service";
+
+export function registerOrderPushRoutes(app: FastifyInstance, options: {
+  push: OrderPushService;
+  authenticate(request: FastifyRequest): Promise<IndividualActor | null>;
+  sessionId(request: FastifyRequest): string;
+}) {
+  async function context(request: FastifyRequest): Promise<PushContext> {
+    const origin = request.headers["x-pizzaos-origin"];
+    if (typeof origin !== "string" || request.method !== "GET" && request.headers.origin !== origin) throw new OrderingError("forbidden", "Origine richiesta non consentita.");
+    return { actor: await options.authenticate(request), origin, sessionId: options.sessionId(request) };
+  }
+  function fields(value: unknown, keys: string[]): Record<string, unknown> {
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) throw new OrderingError("invalid_input", "Controlla i dati delle notifiche.");
+    return value as Record<string, unknown>;
+  }
+  function string(value: unknown, max = 4096): string {
+    if (typeof value !== "string" || !value || value.length > max) throw new OrderingError("invalid_input", "Controlla i dati delle notifiche.");
+    return value;
+  }
+  app.get("/v1/pilot/push", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const query = fields(request.query, ["storeId", "endpoint"]);
+    return options.push.configuration(await context(request), string(query.storeId, 200), query.endpoint === undefined ? undefined : string(query.endpoint));
+  });
+  app.post("/v1/pilot/push/subscriptions", { bodyLimit: 8192 }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const body = fields(request.body, ["storeId", "subscription"]);
+    const input = fields(body.subscription, ["endpoint", "keys"]); const keys = fields(input.keys, ["p256dh", "auth"]);
+    const subscription: PushSubscriptionData = { endpoint: string(input.endpoint), keys: { p256dh: string(keys.p256dh, 100), auth: string(keys.auth, 100) } };
+    await options.push.subscribe(await context(request), string(body.storeId, 200), subscription);
+    return reply.code(204).send();
+  });
+  app.post("/v1/pilot/push/unsubscribe", { bodyLimit: 8192 }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const body = fields(request.body, ["storeId", "endpoint"]);
+    await options.push.unsubscribe(await context(request), string(body.storeId, 200), string(body.endpoint));
+    return reply.code(204).send();
+  });
+}

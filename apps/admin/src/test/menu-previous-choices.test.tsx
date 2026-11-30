@@ -5,7 +5,7 @@ import { hasMenuProductChoices, MenuProductChoices } from "../features/catalog/c
 
 afterEach(cleanup);
 
-it("rimuove i controlli del precedente metodo e conserva le altre scelte e i dati salvati", () => {
+it("rende modificabile ogni gruppo salvato senza nasconderlo in base al nome", () => {
   const product: IndividualProduct = {
     id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true, ingredients: {}, allergens: [],
     groups: [
@@ -17,12 +17,14 @@ it("rimuove i controlli del precedente metodo e conserva le altre scelte e i dat
   };
   const onChange = vi.fn();
   render(<MenuProductChoices product={product} ingredients={[]} onChange={onChange} />);
-  expect(screen.queryByText("Scegli l’impasto")).toBeNull();
-  expect(screen.queryByText("Scegli la pizza")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Nome gruppo"), { target: { value: "Contorno" } });
+  expect(screen.getByText("Scegli l’impasto")).toBeTruthy();
+  expect(screen.getByText("Scegli la pizza")).toBeTruthy();
+  expect(screen.getAllByLabelText("Nome gruppo")).toHaveLength(3);
+  fireEvent.change(screen.getAllByLabelText("Nome gruppo")[2], { target: { value: "Contorno" } });
   expect(onChange.mock.lastCall![0].groups).toEqual([
     product.groups![0], product.groups![1], { ...product.groups![2], name: "Contorno" }
   ]);
-  expect(hasMenuProductChoices({ ...product, groups: product.groups!.slice(0, 2) })).toBe(false);
+  expect(hasMenuProductChoices({ ...product, groups: product.groups!.slice(0, 2) })).toBe(true);
+  expect(hasMenuProductChoices({ ...product, groups: [], options: [] })).toBe(false);
   expect(hasMenuProductChoices({ ...product, groups: undefined })).toBe(true);
 });

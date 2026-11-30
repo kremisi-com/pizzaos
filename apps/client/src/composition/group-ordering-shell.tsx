@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createIndividualApi } from "./api/individual-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
+import { createOrderPushApi } from "./api/order-push-api";
 import { createPromotionsApi } from "./api/promotions-api";
-import type { GroupSnapshot } from "@pizzaos/domain";
+import type { GroupSnapshot, UpdateScope } from "@pizzaos/domain";
 import { openSharedCart, resetIndividualCart, SharedCartConflict, SharedCartTransferConfirmation } from "./shared-cart-bootstrap";
 import styles from "../features/group-order/components/persistent-group-screen.module.css";
+import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
 
 export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; storefront?: boolean }) {
   const api = useMemo(() => createGroupOrderingApi(), []);
+  const pushApi = useMemo(() => createOrderPushApi(), []);
   const individualApi = useMemo(() => createIndividualApi(), []);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -22,6 +25,17 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [currentGroup, setCurrentGroup] = useState<GroupSnapshot | null>(null);
+  const snapshotChanged = useCallback((group: GroupSnapshot) => setCurrentGroup(previous => previous?.revision === group.revision
+    && previous.role === group.role && previous.status === group.status ? previous : group), []);
+  const group = currentGroup ?? invitation?.group;
+  const scopes: UpdateScope[] = group ? [{ kind: "customer", id: "self" }] : [];
+  if (group) {
+    scopes.push({ kind: "public-store", id: group.storeId });
+    if (group.role !== "visitor") scopes.push({ kind: "group", id: group.id });
+  }
+  const updateState = usePilotUpdates(scopes, () => setRefreshVersion(value => value + 1));
   useEffect(() => {
     let active = true;
     const token = new URLSearchParams(window.location.hash.slice(1)).get("invito") ?? undefined;
@@ -55,5 +69,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
   if (!invitation) return <p role="status">Caricamento del gruppo…</p>;
-  return <PersistentGroupScreen api={api} individualApi={individualApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token} storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;
+  return <PersistentGroupScreen api={api} individualApi={individualApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
+    refreshVersion={refreshVersion} connection={updatesMessage(updateState)} onSnapshot={snapshotChanged}
+    storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;
 }

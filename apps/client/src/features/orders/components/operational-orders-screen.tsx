@@ -1,17 +1,19 @@
 "use client";
 
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { IndividualApi, IndividualOrder, IndividualSession, IndividualStore } from "@pizzaos/domain";
+import type { IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
 import { OrderTimeline } from "./operational-order-timeline";
+import { OrderPushPrompt } from "../../order-push";
 import poc from "./orders-screen.module.css";
 import styles from "./operational-orders-screen.module.css";
 
 export interface OperationalOrdersScreenProps {
   api: IndividualApi;
+  pushApi?: OrderPushApi;
   refreshVersion?: number;
   connection?: string;
   onReorder: (order: IndividualOrder) => Promise<void>;
@@ -48,7 +50,7 @@ function orderDate(order: IndividualOrder) {
   return new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeStyle: "short", timeZone: order.quote.slotTimeZone }).format(new Date(order.createdAt));
 }
 
-export function OperationalOrdersScreen({ api, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [contacts, setContacts] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone">[]>([]);
@@ -195,6 +197,7 @@ export function OperationalOrdersScreen({ api, refreshVersion = 0, connection = 
   }
   const active = orders.filter(order => !archived(order));
   const history = orders.filter(archived);
+  const notificationOrder = active.find(order => order.submittedAt && order.status !== "pending_payment");
   return <section className={`${poc.screen} ${styles.screen}`} aria-labelledby="customer-orders-title">
     <header className={poc.header}><div className={poc.headerTopRow}>
       <a href="/ordina" className={poc.backLink}>← Home</a>
@@ -208,6 +211,7 @@ export function OperationalOrdersScreen({ api, refreshVersion = 0, connection = 
     {session?.actor && <>
       {connection && <p className={styles.message} role="status">{connection}</p>}
       {reordered && <div className={poc.reorderNotice} role="status"><span className={poc.reorderNoticeText}>Carrello pronto.</span><a className={poc.reorderNoticeLink} href="/ordina/carrello">Vai al carrello</a></div>}
+      {pushApi && notificationOrder && <OrderPushPrompt key={`${session.actor.id}-${notificationOrder.id}`} api={pushApi} accountId={session.actor.id} storeId={notificationOrder.storeId} orderId={notificationOrder.id} recovery />}
       <div className={styles.content}>
         {active.map(order => <article tabIndex={-1} id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${poc.activeOrderSection} ${styles.active}`} aria-label={`Ordine in corso ${order.id}`}>
           <div className={styles.cardHeading}><span className={styles.reference}>#{order.id}</span><Badge tone="neutral">In corso</Badge></div>

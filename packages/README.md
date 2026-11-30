@@ -11,6 +11,7 @@ Consumers use public package entry points only; deep imports into another packag
 - [`brand`](brand/README.md) — shared brand contracts and surface theme helpers.
 - [`ui`](ui/README.md) — reusable UI primitives and shared component interfaces.
 - [`domain`](domain/README.md) — shared domain types, status constants, and transport-neutral contracts.
+- [`realtime`](realtime/README.md) — browser subscription lifecycle and short-lived authorization renewal; service and apps retain domain rules.
 - [`mock-data`](mock-data/README.md) — deterministic seeds, simulation helpers, and demo persistence helpers.
 - [`testing`](testing/README.md) — deterministic shared test helpers.
 - [`eslint-config`](eslint-config/README.md) — shared ESLint presets.

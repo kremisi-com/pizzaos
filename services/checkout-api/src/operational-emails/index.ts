@@ -6,7 +6,9 @@ import { OrderingError } from "../ordering-service";
 import { createPromotionsOrderingServices } from "../promotions";
 import { emailText, groupPaymentEmailText, type RefundSnapshot } from "./snapshot";
 import { validFrom, validRecipient } from "./validation";
+import { readOrdering } from "../ordering-read";
 import type { OperationalEmailOptions, OperationalEmailService } from "./contract";
+import type { JobOutcome } from "../jobs/contract";
 export type { OperationalEmailMessage, OperationalEmailSender, OperationalEmailOptions, OperationalEmailService } from "./contract";
 export { createSmtpOperationalEmailSender, readOperationalEmailConfiguration } from "./smtp";
 interface RecordEntry extends OperationalEmailDelivery {
@@ -28,6 +30,7 @@ const errorMessages: Record<OperationalEmailErrorCode, string> = {
 function data(state: State) { return state.operationalEmails ??= { messages: [], revisions: {}, sequence: 0 }; }
 function revision(state: State, storeId: string) { const values = data(state).revisions; return Object.hasOwn(values, storeId) ? values[storeId] : 0; }
 function changed(state: State, record: RecordEntry, date: string) { record.updatedAt = date; data(state).revisions[record.storeId] = revision(state, record.storeId) + 1; }
+export function emailRecipientHash(recipient: string): string { return createHash("sha256").update(recipient.trim().toLowerCase()).digest("hex"); }
 function enqueue(state: State, order: IndividualOrder, event: OperationalEmailEvent, scope: string, date: string, refund?: RefundSnapshot) {
   const outbox = data(state); const key = JSON.stringify([order.id, event, scope]);
   if (outbox.messages.some(record => record.key === key)) return;
@@ -85,27 +88,41 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
   const base = bounded(email.retryBaseMs, 5000, 86_400_000, "retryBaseMs");
   const max = bounded(email.maxRetryMs, 900_000, 86_400_000, "maxRetryMs");
   const batch = bounded(email.batchSize, 10, 100, "batchSize");
-  const decorated: OrderingRepository = { transact: work => options.repository.transact(async state => {
+  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: work => options.repository.transact(async state => {
     const previous = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
     const result = await work(state); journal(state, previous, now().toISOString()); return result;
   }) };
   const services = createPromotionsOrderingServices({ ...options, repository: decorated });
   const repository = services.repository;
   const emails: OperationalEmailService = {
-    list: (actor, storeId) => repository.transact(state => {
+    list: (actor, storeId) => readOrdering(repository, (state: State) => {
       if (!actor) throw new OrderingError("unauthorized", "Accedi per continuare.");
       if (typeof storeId !== "string" || !storeId || storeId.length > 200 || ["__proto__", "constructor", "prototype"].includes(storeId)) throw new OrderingError("invalid_input", "Controlla la sede richiesta.");
       if (!Object.hasOwn(state.stores, storeId)) throw new OrderingError("not_found", "Sede non trovata.");
       const normalized = actor.email.trim().toLowerCase();
       if (!options.superadminEmails.some(item => item.trim().toLowerCase() === normalized) && !state.memberships.some(item => item.storeId === storeId && item.email.trim().toLowerCase() === normalized)) throw new OrderingError("forbidden", "Non hai accesso a questa sede.");
-      return { revision: revision(state, storeId), messages: data(state).messages.filter(record => record.storeId === storeId).sort((a, b) => a.sequence - b.sequence).map(({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError }) => structuredClone({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError })) };
+      return { revision: state.operationalEmails?.revisions[storeId] ?? 0, messages: (state.operationalEmails?.messages ?? []).filter(record => record.storeId === storeId).sort((a, b) => a.sequence - b.sequence).map(({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError }) => structuredClone({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError })) };
     }),
-    async dispatch() {
+    async dispatchFor(orderId, recipientHash): Promise<JobOutcome> {
+      await dispatch({ orderId, recipientHash });
+      return repository.transact((state: State) => {
+        const next = data(state).messages.filter(record => record.orderId === orderId && emailRecipientHash(record.recipient) === recipientHash && record.status !== "sent")
+          .sort((left, right) => left.sequence - right.sequence)[0];
+        if (!next) return { status: "done" };
+        if (next.status === "blocked") return { status: "blocked", code: next.lastError?.code ?? "email_blocked" };
+        const nextAttemptAt = Math.max(now().getTime(), Date.parse(next.nextAttemptAt ?? "") || 0, Date.parse(next.leaseUntil ?? "") || 0);
+        return { status: "wait", nextAttemptAt: new Date(nextAttemptAt).toISOString() };
+      });
+    },
+    dispatch: () => dispatch()
+  };
+  async function dispatch(scope?: { orderId: string; recipientHash: string }) {
       const counts = { sent: 0, failed: 0, blocked: 0 }; const attempted = new Set<string>();
       for (let index = 0; index < batch; index++) {
         const record = await repository.transact(state => {
           const instant = now(); const date = instant.toISOString(); const blockedOrders = new Set<string>();
           for (const candidate of data(state).messages) {
+            if (scope && (candidate.orderId !== scope.orderId || emailRecipientHash(candidate.recipient) !== scope.recipientHash)) continue;
             if (candidate.status === "sent") continue;
             const recipientOrder = JSON.stringify([candidate.orderId, candidate.recipient]);
             if (blockedOrders.has(recipientOrder)) continue;
@@ -144,8 +161,7 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
         }
       }
       return counts;
-    }
-  };
+  }
   return { ...services, emails };
 }
 export function registerOperationalEmailRoutes(app: FastifyInstance, options: { emails: OperationalEmailService; authenticate: (request: FastifyRequest) => Promise<IndividualActor | null> }): void {

@@ -13,5 +13,8 @@ playwright-report
 test-results
 npm-debug.log*
 .turbo
+.vercel
+.nitro
+.output
 *.tsbuildinfo
 .codex

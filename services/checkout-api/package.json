@@ -3,38 +3,50 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc --project tsconfig.json --noEmit",
-    "build:deployment": "node scripts/build-deployment.mjs",
-    "build:vercel": "node scripts/build-vercel.mjs",
+    "dev": "nitro dev",
+    "build": "nitro build",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "test": "vitest run --config ../../vitest.config.ts src",
     "migrate": "tsx src/migrate.ts",
+    "runtime:bootstrap": "tsx src/bootstrap-runtime.ts",
+    "menu:cleanup-legacy": "tsx src/cleanup-menu.ts",
+    "benchmark:runtime": "tsx src/benchmarks/runtime-benchmark.ts",
     "groups:cleanup-development": "tsx src/cleanup-development-groups.ts",
     "menu:import": "tsx src/import-menu.ts",
     "menu:migrate-pizza": "tsx src/migrate-pizza-menu.ts",
-    "lint": "eslint src api/index.mjs scripts/build-vercel.mjs --max-warnings 0"
+    "lint": "eslint src nitro.config.ts --max-warnings 0"
   },
   "dependencies": {
     "@auth/core": "0.41.3",
     "@auth/pg-adapter": "1.11.3",
     "@fastify/cors": "^11.0.1",
+    "@neon/realtime": "0.2.2",
     "@pizzaos/domain": "workspace:*",
     "@sentry/node": "^11.15.0",
+    "@workflow/world-vercel": "5.6.0",
     "fastify": "^5.12.4",
+    "nitro": "3.0.261103-rc",
     "nodemailer": "10.3.1",
     "pg": "^8.13.3",
     "pino": "^10.4.0",
+    "rollup": "4.69.1",
     "sharp": "0.35.5",
-    "stripe": "^17.5.0"
+    "stripe": "^17.5.0",
+    "web-push": "^4.0.0",
+    "workflow": "5.8.0"
   },
   "devDependencies": {
     "@pizzaos/typescript-config": "workspace:*",
     "@types/node": "^22.13.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.10",
+    "@types/web-push": "^3.6.4",
     "esbuild": "0.25.12",
+    "rolldown": "1.3.4",
     "tsx": "^4.19.3",
     "vitest": "^2.1.9"
   }

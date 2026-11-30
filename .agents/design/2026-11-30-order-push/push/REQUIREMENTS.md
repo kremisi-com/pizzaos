@@ -1,0 +1,11 @@
+# Requisiti osservabili
+
+R1. Dopo submission riuscita individuale e finale gruppo mostrare «Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine», Ok e Non ora, solo per acquirente/host autenticato. Nessun invito su pending payment, errore, annullo o anticipo quota.
+R2. Ok apre richiesta nativa dal gesto diretto; con granted registra iscrizione nel servizio. Non ora chiude per account/ordine anche al reload e ripropone per ordine nuovo. Granted già iscritto: nessun invito. Denied: nessun nuovo prompt. Permesso chiuso: resta possibile riprovare. Registrazione fallita: retry senza ripetere richiesta nativa granted. Non dichiarare successo prima della registrazione server.
+R3. Su iOS/iPadOS non standalone mostrare istruzioni per aggiunta Home e consentire attivazione dalla pagina Ordini dopo installazione; browser senza supporto e servizio non configurato non mostrano invito standard.
+R4. Iscrizione valida per ordini futuri dello stesso account/sede/origine/browser; logout la disattiva e sessione scaduta blocca invio. Account cambiato non eredita il consenso applicativo dell’altro. Nessuna iscrizione o credenziale in localStorage.
+R5. Push per transizioni accettato, preparazione, pronto ritiro, in consegna, completato, annullato, attesa contatto e rimborso riuscito/fallito. Acquirente/host soltanto, senza push per anticipi o per ogni revisione. Attivazione non riproduce eventi storici.
+R6. Transizione e outbox atomiche, deduplica per transizione/iscrizione, dispatch esterno alla transazione ordine, retry con limite e lease. Guasto push non cambia ordine; 404/410 disattivano iscrizione, 429/5xx ritentano.
+R7. Notifica minimale italiana; clic apre ordine nella stessa origine autenticata, senza contatti/note/indirizzo nel payload. Ricezione tramite service worker anche a pagina chiusa; nessuna cache offline del checkout.
+R8. HTTP autenticato, demo bloccata, CSRF/proxy/origine e sede autorizzati; identity/sessione ricavate server-side. Endpoint push esterni HTTPS di provider supportati; rifiutare localhost, IP privati, credenziali URL e redirect. Dati e segreti esclusi dai log.
+R9. Test iniettano provider/configurazione e clock; nessuna consegna push remota dai test. Verifiche locali separate da deploy e prova reale.

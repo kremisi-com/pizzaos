@@ -18,6 +18,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      "@pizzaos/realtime": fileURLToPath(new URL("./packages/realtime/src/index.ts", import.meta.url)),
       "react": fileURLToPath(new URL("./packages/ui/node_modules/react", import.meta.url)),
       "react-dom": fileURLToPath(new URL("./packages/ui/node_modules/react-dom", import.meta.url)),
       "@pizzaos/domain": fileURLToPath(new URL("./packages/domain/src/index.ts", import.meta.url)),

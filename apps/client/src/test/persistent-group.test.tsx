@@ -51,35 +51,40 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports();
     const reading = source === "gruppo" ? vi.mocked(api.read) : vi.mocked(individualApi.catalog);
     reading.mockRejectedValue(new TypeError("Failed to fetch"));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" pollMs={100} />);
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
     const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
     expect((await screen.findByText(message)).getAttribute("role")).toBe("status");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Failed to fetch")).toBeNull();
     if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
     else vi.mocked(individualApi.catalog).mockResolvedValue(store);
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={1} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
     expect(await screen.findByRole("heading", { name: "Il menu" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     // A second interruption must also clear after recovery, without reloading the page.
     reading.mockRejectedValue(new TypeError("Failed to fetch"));
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={2} />);
     await screen.findByText(message);
     if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
     else vi.mocked(individualApi.catalog).mockResolvedValue(store);
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={3} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
   it("il recupero della connessione non cancella l'errore di un salvataggio fallito", async () => {
     const { api, individualApi } = ports();
     vi.mocked(api.replaceLines).mockRejectedValue(Object.assign(new Error("Forbidden"), { code: "forbidden" }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" pollMs={100} />);
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Aumenta quantità Pizza di Alice" }));
     const failure = "Non puoi effettuare questa operazione. Controlla il link o la tua partecipazione.";
     await screen.findByText(failure);
     vi.mocked(api.read).mockRejectedValue(new TypeError("Failed to fetch"));
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
     const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
     await screen.findByText(message);
     vi.mocked(api.read).mockResolvedValue(initial);
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={2} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
     expect(screen.getByRole("alert").textContent).toBe(failure);
     expect(screen.queryByText("Failed to fetch")).toBeNull();
@@ -136,10 +141,11 @@ describe("carrello condiviso persistente", () => {
       current = { ...current, revision: 3, exitStatus: "refund_pending" };
       return { activeId: current.id, groups: [current] };
     }).mockResolvedValueOnce({ activeId: null, groups: [] });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} pollMs={100} onGroupEnded={ended} />);
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} />);
     fireEvent.click(await screen.findByRole("button", { name: "Lascia il gruppo" }));
     await screen.findByText(/Rimborso in corso. Al termine/);
     current = { ...current, revision: 4, exitStatus: "refund_failed" };
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} refreshVersion={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Ritenta rimborso e uscita" }));
     await screen.findByRole("heading", { name: "Hai lasciato il gruppo" });
     expect(vi.mocked(api.leave).mock.calls[1][1].revision).toBe(4);
@@ -231,12 +237,13 @@ describe("carrello condiviso persistente", () => {
     expect(person.queryByRole("textbox")).toBeNull(); expect(person.queryByRole("button")).toBeNull();
   });
 
-  it("conserva le note locali durante il polling e salva con la revisione più recente", async () => {
+  it("conserva le note locali durante un aggiornamento push e salva con la revisione più recente", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" pollMs={20} />);
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const note = await screen.findByLabelText("Note per Pizza di Alice");
     fireEvent.change(note, { target: { value: "Appena scritta" } });
     vi.mocked(api.read).mockResolvedValue({ ...initial, revision: 7, participants: initial.participants.map(person => person.id === "alice" ? { ...person, lines: person.lines.map(line => ({ ...line, notes: "Altro dispositivo" })) } : person) });
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
     await waitFor(() => expect(vi.mocked(api.read).mock.calls.length).toBeGreaterThan(1));
     expect(note).toHaveProperty("value", "Appena scritta");
     fireEvent.blur(note);
@@ -353,7 +360,7 @@ describe("carrello condiviso persistente", () => {
     const individualCheckout = vi.spyOn(individualApi, "checkout");
     let finish = () => {};
     stripe.confirm.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" pollMs={20} />);
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "3331234567" } });
@@ -382,13 +389,14 @@ describe("carrello condiviso persistente", () => {
     expect(api.quote).toHaveBeenCalledWith("group", expect.objectContaining({ revision: 2 }));
   });
 
-  it("invalida il totale quando il polling osserva una revisione nuova", async () => {
+  it("invalida il totale quando il push segnala una revisione nuova", async () => {
     const closed = { ...initial, status: "closed" as const };
     const { api, individualApi } = ports(closed);
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" pollMs={20} />);
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     vi.mocked(api.read).mockResolvedValue({ ...closed, revision: 8 });
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
     await waitFor(() => expect(screen.queryByLabelText("Riepilogo da confermare")).toBeNull());
     const dock = screen.getByRole("complementary");
     expect(within(dock).queryByRole("button", { name: "Conferma ordine di gruppo" })).toBeNull();

@@ -3,7 +3,7 @@
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
-  IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi
+  IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi
 } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -11,6 +11,7 @@ import { IndividualStripeFields, type ConfirmIndividualPayment } from "../../ind
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
+import { OrderPushPrompt } from "../../order-push";
 import styles from "./persistent-group-screen.module.css";
 
 export type SharedCartView = "share" | "menu" | "cart" | "checkout";
@@ -73,13 +74,17 @@ function estimate(lines: IndividualLine[], store: IndividualStore | null): numbe
 
 function LineNote({ title, personName, value, disabled, onSave }: { title: string; personName: string; value: string; disabled: boolean; onSave: (value: string) => void }) {
   const [draft, setDraft] = useState(value);
-  const dirty = useRef(false);
+  const draftRef = useRef(value);
+  const serverValue = useRef(value);
   useEffect(() => {
-    if (!dirty.current) setDraft(value);
-    else if (value === draft) dirty.current = false;
-  }, [value, draft]);
+    if (serverValue.current === value) return;
+    if (draftRef.current === serverValue.current || draftRef.current === value) {
+      draftRef.current = value; setDraft(value);
+    }
+    serverValue.current = value;
+  }, [value]);
   return <label>Note per {title}<input aria-label={`Note per ${title} di ${personName}`} maxLength={500} value={draft} disabled={disabled}
-    onChange={event => { dirty.current = true; setDraft(event.target.value); }} onBlur={() => { if (draft !== value) onSave(draft); }} /></label>;
+    onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></label>;
 }
 
 function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove }: {
@@ -113,10 +118,11 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
   </section>;
 }
 
-export function PersistentGroupScreen({ api, individualApi, promotionsApi, preferencesApi, groupId, inviteToken, pollMs = 2000, view = "share", initialGroup, onGroupEnded }: {
+export function PersistentGroupScreen({ api, individualApi, promotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
   storefront?: boolean; view?: SharedCartView; initialGroup?: GroupSnapshot;
-  api: GroupOrderingApi; individualApi: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; groupId?: string; inviteToken?: string; pollMs?: number;
+  api: GroupOrderingApi; individualApi: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; groupId?: string; inviteToken?: string; refreshVersion?: number; connection?: string;
   onGroupEnded?: (group: GroupSnapshot) => void;
+  onSnapshot?: (group: GroupSnapshot) => void;
 }) {
   const [leftGroup, setLeftGroup] = useState(false);
   const transitionAttempt = useRef<{ revision: number; idempotencyKey: string } | null>(null);
@@ -172,13 +178,13 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
       onGroupEnded?.(previous); setLeftGroup(true); return;
     }
     if (!previous || previous.revision !== next.revision || previous.status !== next.status) invalidateQuote();
-    groupRef.current = next; setGroup(next); setLocalPending(Boolean(next.checkoutPending));
+    groupRef.current = next; setGroup(next); setLocalPending(Boolean(next.checkoutPending)); onSnapshot?.(next);
     if (!initialDetails.current) {
       initialDetails.current = true;
       const details = next.fulfillment ?? initialFulfillment;
       fulfillmentRef.current = details; setFulfillment(details);
     }
-  }, [invalidateQuote, onGroupEnded]);
+  }, [invalidateQuote, onGroupEnded, onSnapshot]);
   const activeId = groupId ?? initialGroup?.id;
   const refresh = useCallback(async () => {
     if (!activeId) return;
@@ -213,9 +219,8 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
       finally { inFlight = false; }
     };
     void poll();
-    const timer = setInterval(() => void poll(), Math.max(100, pollMs));
-    return () => { alive = false; clearInterval(timer); };
-  }, [activeId, pollMs, refresh]);
+    return () => { alive = false; };
+  }, [activeId, refreshVersion, refresh]);
 
   async function run(work: () => Promise<void>) {
     if (busyRef.current) return;
@@ -358,7 +363,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
     {error && <div role="alert" className={styles.error}>{error}</div>}
     {sessionError && <div role="alert" className={styles.error}><p>{sessionError}</p><button type="button" disabled={busy || sessionLoading} onClick={() => void run(async () => { await Promise.all([loadIdentity(), refresh()]); })}>Riprova accesso</button></div>}
     {!session && sessionLoading && <p role="status" className={styles.small}>Verifica dell’accesso…</p>}
-    {connection && <p role="status" className={styles.small}>{connection}</p>}
+    {(connection || updatesConnection) && <p role="status" className={styles.small}>{connection || updatesConnection}</p>}
     {!group && <p role="status">Caricamento del gruppo…</p>}
     {group && <>
       {view === "share" && <>
@@ -389,8 +394,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
         </section>
       </div>}
       {(view === "cart" || view === "checkout") && <section className={styles.context} aria-label="Gruppo corrente">
-        <div className={styles.groupIdentity}><span>Gruppo</span><strong>{group.name}</strong></div>
-        <a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Ordine di gruppo →</a>
+        <div className={styles.groupIdentity}><span>Gruppo</span><strong>{group.name}</strong><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Ordine di gruppo →</a></div>
       </section>}
       {group.exitStatus && <div role="status" className={styles.notice}><p>{group.exitStatus === "refund_pending" ? "Rimborso in corso. Al termine uscirai dal gruppo e il tuo carrello sarà vuoto." : "Il rimborso non è riuscito. Ritenta l’uscita: le tue scelte restano bloccate."}</p></div>}
       {view === "share" && active && <section className={styles.management} aria-label="Gestione gruppo">
@@ -468,10 +472,11 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
         phone={phone} method={method} busy={busy} pending={pending} error={error} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
-        signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi}
+        signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onPhone={setPhone} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => void run(verify)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
       {view === "checkout" && !host && <p>Solo l’organizzatore può confermare l’ordine e il residuo.</p>}
+      {host && group.status !== "cancelled" && pushApi && session?.actor && result?.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status) && <OrderPushPrompt key={`${session.actor.id}-${result.order.id}`} api={pushApi} accountId={session.actor.id} storeId={group.storeId} orderId={result.order.id} />}
       {group.status === "submitted" && <section className={styles.notice}><p>{result?.order.payment === "requires_action" ? "Pagamento carta da completare nei tuoi ordini." : "Ordine di gruppo inviato."}</p>{host && <a href="/ordina/ordini">Apri i tuoi ordini</a>}</section>}
       {group.status === "cancelled" && <p role="status">Ordine di gruppo annullato. I rimborsi restano consultabili.</p>}
       {view === "share" && <a className={styles.backLink} href="/ordina#il-menu">Sfoglia il menu →</a>}

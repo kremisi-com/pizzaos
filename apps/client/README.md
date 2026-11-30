@@ -50,6 +50,7 @@ un checkout che trova uno slot o un prodotto non più disponibile riceve un conf
 - [`src/features/group-order`](src/features/group-order/README.md): local group cart
 - [`src/features/checkout`](src/features/checkout/README.md): checkout flow
 - [`src/features/orders`](src/features/orders/README.md): customer order lifecycle
+- [`src/features/order-push`](src/features/order-push/README.md): consenso e attivazione delle notifiche push dopo l’invio operativo
 - [`src/features/feedback`](src/features/feedback/README.md): post-order ratings
 - [`src/features/loyalty`](src/features/loyalty/README.md): points and rewards
 - `src/features/products`: extended catalog view using menu and cart behavior

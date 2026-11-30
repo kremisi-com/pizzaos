@@ -1,26 +1,26 @@
 # Esercizio del pilota test
 
-Runbook corrente dal 25 novembre 2026. [Runtime e comandi](README.md), [ultimo stato registrato e cronologia](online-deployment.md), [lavoro residuo](../../.agents/product-definition/roadmap.md). Non sostituisce una procedura di produzione né attesta nuovi controlli cloud.
+Runbook aggiornato per l'incremento Realtime del 30 novembre 2026. [Runtime e comandi](README.md), [ultimo stato registrato e cronologia](online-deployment.md), [lavoro residuo](../../.agents/product-definition/roadmap.md). Non sostituisce una procedura di produzione né attesta nuovi controlli cloud.
 
 ## Prima di un rilascio
 
-Per il backend il branch autorizzato è `main`. Il progetto Vercel esistente deve essere collegato a `kremisi-com/pizzaos`, con root `services/checkout-api` e accesso ai file esterni; il manifest del servizio definisce installazione, controlli e handler. Verificare che il deployment avviato dal push sia Ready e che l'alias `api.pizzaos.app` punti al suo commit. Una build fallita conserva il precedente alias: il push riuscito da solo non prova un rilascio. Il worker resta configurato a zero istanze. Il comando `build:deployment` rimane disponibile per interventi manuali.
+Per il backend il branch autorizzato è `main`. Il progetto Vercel esistente deve essere collegato a `kremisi-com/pizzaos`, con root `services/checkout-api` e accesso ai file esterni; il manifest del servizio definisce installazione, controlli e handler Nitro/Workflow. Verificare che il deployment avviato dal push sia Ready e che l'alias `api.pizzaos.app` punti al suo commit. Una build fallita conserva il precedente alias: il push riuscito da solo non prova un rilascio. Non riavviare il vecchio Daemon: l'esecuzione automatica della candidata usa job durevoli.
 
 Identificare commit candidato, progetto backend `pizzaos-api` nel team corretto, database `pizzaos_test`, origini app e chiavi Stripe sandbox. Non usare il nome Vercel Production come prova di un ambiente commerciale: gli alias pubblici del pilota servono test. Il database commerciale separato non va usato dalle prove.
 
-Eseguire suite e build dal candidato; `pnpm --filter @pizzaos/checkout-api build:deployment` prepara l'artefatto API/worker. Applicare le migrazioni richieste da quella versione con la connessione diretta del database corretto. La protezione `configurationRevision` del 25 novembre non richiede una migrazione ma richiede un admin aggiornato: pubblicare servizio/admin coordinati e far rileggere le configurazioni prima del salvataggio. Non aprire una sede durante un disallineamento.
+Eseguire `pnpm verify:web` con PostgreSQL18 locale dedicato: lint, tipi, architettura, tutti i test senza skip, build e suite browser esplicite. Il build hosting esegue lint/tipi/build: non tenta di usare il database dedicato locale. Applicare lo schema con la connessione diretta del database corretto. Durante il cutover conservare dump recuperabile, impedire scritture sulla fonte, copiare i dati aggiornati e verificare conteggi/hash; applicare bonifica selettiva e bootstrap prima della promozione. Pubblicare servizio/admin/client coordinati e far rileggere le configurazioni prima del salvataggio. Non aprire una sede durante un disallineamento.
 
 Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per host, `x-request-id` su risposte/errori e log sanitizzati. Un health positivo non prova dispatch email o avanzamento delle scadenze.
 
-## Worker e apertura controllata
+## Job durevoli e apertura controllata
 
-Il worker è necessario per scadenze, riconciliazioni e outbox senza browser aperti. L'ultima evidenza lo registra fermo: verificare override e istanze della versione candidata, senza dedurre lo stato dal manifest. Durante un collaudo pianificato verificare una sola istanza stabile, stato delle operazioni pendenti, modalità email/destinatari e costo/quote disponibili sull'account attuale. Non riattivare vecchi ordini o invii senza riesaminarli.
+Verificare URL e secret Realtime abbinati al database18, origini esatte e capability rinnovate. Il bootstrap parte in dry-run; `--apply` richiede un World Workflow attivo per il deployment esplicito. Nessun pending job deve essere lasciato senza dispatcher ammesso. Durante il collaudo verificare stato delle operazioni pendenti, modalità email/destinatari e costo/quote disponibili sull'account attuale. Non riattivare vecchi ordini o invii senza riesaminarli.
 
-Aprire solo la sede di prova con capacità controllata e dati validati. Provare ordine contanti e carta/3DS, coda, ritiro/consegna, email e scadenza con viste chiuse; controllare ordini, scorte, riserve, punti e rimborsi dopo riavvio. Registrare data, commit di ogni superficie, ID ordine/pagamento/invio, dispositivi e limiti. Lasciare espliciti lo stato finale di sede e worker.
+Aprire solo la sede di prova con capacità controllata e dati validati. Provare ordine contanti e carta/3DS, coda, ritiro/consegna, email e scadenza con viste chiuse; controllare ordini, scorte, riserve, punti e rimborsi dopo riavvio. Provare revoche, logout e recupero rete nelle sottoscrizioni private. Registrare data, commit di ogni superficie, ID ordine/pagamento/invio, dispositivi e limiti. Lasciare espliciti lo stato finale di sede e job.
 
 ## Misura del traffico
 
-Annotare piano corrente, contatori disponibili e ritardo di aggiornamento mostrato dalla piattaforma. Confrontare due finestre della stessa durata: worker attivo con browser chiusi, poi attività controllata. Registrare byte trasferiti, CU/tempo compute, istanze, richieste e scritture; distinguere attività estranee e aggregazioni di progetto. La misura su [PostgreSQL locale](../../.agents/design/2026-11-20-snapshot-traffic/REVIEW.md) verifica l'ottimizzazione ma non il traffico fatturabile Neon.
+Annotare piano corrente, contatori disponibili e ritardo di aggiornamento mostrato dalla piattaforma. Confrontare finestre equivalenti con20sessioni e2sedi: aggiornamenti UI in quiete prima/dopo, poi attività controllata. Registrare separatamente GB-ore Fluid Memory Vercel, invocazioni e durata, CU/tempo compute e traffico Neon; distinguere attività estranee e aggregazioni di progetto. I rinnovi di capability restano richieste brevi e le sottoscrizioni possono mantenere Neon sveglio. La misura su [PostgreSQL locale](../../.agents/design/2026-11-20-snapshot-traffic/REVIEW.md) verifica l'ottimizzazione ma non il traffico fatturabile o le GB-ore.
 
 Il vecchio piano di attesa del reset Free è [archiviato](../../.agents/archive/2026-11-20-restore-test-after-quota.md), superato dal ripristino su Launch. Non usarlo come azione pendente. Quote/prezzi e piani vanno letti sulla piattaforma al momento dell'azione, non dedotti da verbali precedenti.
 

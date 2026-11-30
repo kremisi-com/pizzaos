@@ -11,6 +11,7 @@
     "test": "vitest run src/test --passWithNoTests"
   },
   "dependencies": {
+    "@pizzaos/realtime": "workspace:*",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",

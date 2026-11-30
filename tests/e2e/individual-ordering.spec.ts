@@ -26,16 +26,17 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await expect(page.getByRole("region", { name: "Consegna e pagamento", exact: true })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Consegna e pagamento", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
 
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.reload();
   await page.goto(`${clientOrigin}/ordina/checkout`);
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   await page.getByLabel(/Telefono per l.ordine/).fill("+39 3331234567");
-  await page.getByLabel("Come paghi?").selectOption({ label: "Contanti al ritiro o alla consegna" });
+  await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
 
   const operationsContext = await browser.newContext();
   try {
@@ -52,6 +53,8 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
     const checkout = await checkoutResponse;
     expect(checkout.ok()).toBe(true);
     const { order } = await checkout.json() as IndividualCheckoutResult;
+    await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Segui l'ordine", exact: true }).click();
     await expect(page.getByRole("heading", { name: "In attesa del ristorante", exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "In attesa del ristorante", exact: true })).toBeVisible();
@@ -75,8 +78,7 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
     await expect(detail.getByText("Completato", { exact: true })).toBeVisible();
     await navigation.getByRole("link", { name: "Dashboard", exact: true }).click();
     await expect(awaiting.getByText("0", { exact: true })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Completato", exact: true })).toBeVisible();
+    await expect(page.getByRole("article", { name: `Ordine ${order.id}`, exact: true }).getByText("Completato", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /Annulla ordine/i })).toHaveCount(0);
   } finally {
     await operationsContext.close();
@@ -105,7 +107,7 @@ test("guest delivery requires a selected street number and sends its point to th
   await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await page.getByLabel("Modalità", { exact: true }).selectOption("delivery");
+  await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
   const address = page.getByLabel("Indirizzo completo", { exact: true });
   const verify = page.getByRole("button", { name: "Verifica disponibilità e totale" });
   await expect(address).toHaveCount(1);
@@ -151,7 +153,7 @@ test("guest delivery requires a selected street number and sends its point to th
   await expect(verify).toBeDisabled();
   await address.fill("Via Verdi 10");
   await expect(option).toBeVisible();
-  await page.getByLabel("Modalità", { exact: true }).selectOption("pickup");
+  await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
   await expect(address).toHaveCount(0);
   await expect(verify).toBeEnabled();
 });
@@ -167,14 +169,11 @@ test("delivery reuses an older cart and recovers the original checkout request",
       address: savedAddress,
     },
   };
-  const replacement = { text: "Via Verdi 20, Roma", latitude: 41.92, longitude: 12.51 };
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.addInitScript(savedCart => {
     const key = "pizzaos.individual-cart.v1";
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(savedCart));
   }, draft);
-  await page.route("**/v1/pilot/stores/roma/delivery-address-search", route =>
-    route.fulfill({ json: [{ kind: "address", ...replacement }] }));
   const checkout = "**/v1/pilot/checkouts";
   await page.route(checkout, route => route.fulfill({
     status: 503, json: { code: "unavailable", message: "Invio temporaneamente non disponibile." },
@@ -194,14 +193,19 @@ test("delivery reuses an older cart and recovers the original checkout request",
 
   const recover = page.getByRole("button", { name: "Recupera tentativo ordine" });
   await expect(recover).toBeEnabled();
-  await address.fill("Via Verdi 20");
-  await page.getByRole("option", { name: replacement.text, exact: true }).click();
+  // The approved checkout gives recovery precedence over editing delivery details.
+  await expect(address).toHaveCount(0);
+  await page.goto(`${clientOrigin}/ordina/carrello`);
+  await page.getByRole("button", { name: "Aumenta quantità Pizza", exact: true }).click();
   await page.reload();
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await expect(address).toHaveValue(replacement.text);
+  await expect(address).toHaveCount(0);
   const retry = page.waitForRequest(checkout);
   await recover.click();
   expect((await retry).postDataJSON()).toEqual(originalBody);
+  const remaining = await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null") as IndividualDraft | null);
+  expect(remaining?.cart.lines[0].quantity).toBe(2);
+  expect(remaining?.cart.address).toEqual(savedAddress);
 });
 
 test("the live admin sidebar switches tools and restricts store management to superadmin", async ({ browser, context, page }) => {

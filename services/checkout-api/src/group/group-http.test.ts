@@ -15,7 +15,7 @@ afterEach(async () => { await Promise.all(apps.splice(0).map((app) => app.close(
 
 function setup() {
   const unexpected = async (): Promise<never> => { throw new Error("Canonical service must not be called by route adapter test"); };
-  const service: OrderingService = { session: unexpected, stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, additionQuote: unexpected, additions: unexpected, searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, events: unexpected, tick: unexpected };
+  const service: OrderingService = { session: unexpected, stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, additionQuote: unexpected, additions: unexpected, searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, events: unexpected, tick: unexpected, reconcileJob: unexpected };
   const groups: GroupOrderingService = {
     create: vi.fn(async () => ({ ...snapshot, role: "host" as const, inviteToken: "invitation-secret" })),
     read: vi.fn(async () => snapshot),
@@ -30,7 +30,7 @@ function setup() {
     replaceLines: vi.fn(async () => snapshot), removeParticipant: vi.fn(async () => snapshot), close: vi.fn(async () => ({ ...snapshot, status: "closed" as const })),
     quote: vi.fn(unexpected), checkout: vi.fn(unexpected), recover: vi.fn(unexpected),
     payShare: vi.fn(unexpected), reconcileShare: vi.fn(unexpected), refundShare: vi.fn(async () => snapshot),
-    operations: vi.fn(async () => []), refund: vi.fn(unexpected), tick: vi.fn(async () => undefined)
+    operations: vi.fn(async () => []), refund: vi.fn(unexpected), tick: vi.fn(async () => undefined), reconcileJob: vi.fn(unexpected)
   };
   const authenticate = vi.fn(async (request: FastifyRequest) => request.headers["x-test-account"] === "alice" ? actor : null);
   const app = buildOrderingApp({ service, authenticate, authorizeProxy: (request) => request.headers["x-trusted-proxy"] === "yes", isDemoRequest: (request) => request.headers["x-demo"] === "yes" });

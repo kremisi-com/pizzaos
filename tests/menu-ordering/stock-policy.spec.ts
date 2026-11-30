@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { IndividualStore, MenuDraft, MenuWorkspace, OutOfStockBehavior } from "@pizzaos/domain";
 
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:4032";
@@ -11,6 +11,16 @@ test("il Profilo governa prodotti con scorte zero, le scorte vuote consentono pu
   const customer = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await customer.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
   const client = await customer.newPage();
+  async function choose(behavior: OutOfStockBehavior) {
+    await page.goto(`${adminOrigin}/operazioni/profilo`);
+    const saving = page.waitForResponse(response => response.url().endsWith(storePath) && response.request().method() === "PUT");
+    await page.getByRole("combobox", { name: "Prodotti con ingredienti esauriti" }).selectOption(behavior);
+    const response = await saving;
+    expect(response.ok(), await response.text()).toBe(true);
+    expect((await response.json()).outOfStockBehavior).toBe(behavior);
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Prodotti con ingredienti esauriti" })).toHaveValue(behavior);
+  }
   try {
     const current = await (await context.request.get(`${adminOrigin}${storePath}`)).json() as IndividualStore;
     const configured = await context.request.put(`${adminOrigin}${storePath}`, { headers: { origin: adminOrigin }, data: {
@@ -42,16 +52,6 @@ test("il Profilo governa prodotti con scorte zero, le scorte vuote consentono pu
     await expect(client.getByText("Esaurito", { exact: true })).toBeVisible();
     await expect(client.getByRole("button", { name: "Pizza al pomodoro non disponibile", exact: true })).toBeDisabled();
 
-    async function choose(behavior: OutOfStockBehavior) {
-      await page.goto(`${adminOrigin}/operazioni/profilo`);
-      const saving = page.waitForResponse(response => response.url().endsWith(storePath) && response.request().method() === "PUT");
-      await page.getByRole("combobox", { name: "Prodotti con ingredienti esauriti" }).selectOption(behavior);
-      const response = await saving;
-      expect(response.ok(), await response.text()).toBe(true);
-      expect((await response.json()).outOfStockBehavior).toBe(behavior);
-      await page.reload();
-      await expect(page.getByRole("combobox", { name: "Prodotti con ingredienti esauriti" })).toHaveValue(behavior);
-    }
     await choose("hide");
     await client.reload();
     await expect(client.getByRole("button", { name: /Pizza al pomodoro/ })).toHaveCount(0);
@@ -77,7 +77,7 @@ test("il Profilo governa prodotti con scorte zero, le scorte vuote consentono pu
 
     await choose("disable");
     await page.screenshot({ path: testInfo.outputPath("profilo-policy.png"), fullPage: true });
-    await client.reload();
+    await client.goto(`${clientOrigin}/ordina`);
     await expect(client.getByText("Esaurito", { exact: true })).toBeVisible();
     const publishedMenu = await (await context.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
     expect(publishedMenu.published.id).toBe(draft.id);

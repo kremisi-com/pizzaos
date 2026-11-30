@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import { materializePizzaMenu, type IndividualStore, type MenuDraft, type MenuWorkspace, type PizzaComponent } from "@pizzaos/domain";
 
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3732";
@@ -39,16 +39,17 @@ test("mostra subito gli extra con scorta ignota o positiva e nasconde lo zero", 
     const path = `${adminOrigin}/api/pilot/v1/pilot/stores/roma`;
     const headers = { origin: adminOrigin };
     const store = await (await operator.request.get(path)).json() as IndividualStore;
+    store.outOfStockBehavior = "hide";
     store.ingredients.find(item => item.id === "dough")!.extra = undefined;
     store.ingredients.push({ id: "pomodoro", name: "Pomodoro", stock: null });
     expect((await operator.request.put(path, { headers, data: store })).ok()).toBe(true);
     const component = (id: string): PizzaComponent => ({ id, name: id, description: "", priceCents: 0, available: true, ingredients: {} });
     const draft: MenuDraft = materializePizzaMenu({ id: "extra-browser", name: "Menu", products: [],
-      sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza"] }], pizzaCatalog: {
+      sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza-extras-browser"] }], pizzaCatalog: {
         inventoryMode: "dough-format", bases: [], toppings: [], formulas: [],
         doughs: [{ ...component("classico"), inventoryIngredientId: "dough" }],
         formats: [{ ...component("tonda"), doughQuantity: 1 }],
-        tastes: [{ id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true,
+        tastes: [{ id: "pizza-extras-browser", name: "Pizza", description: "", priceCents: 800, available: true,
           standardDoughId: "classico", standardBaseId: "", standardFormatId: "tonda", doughIds: ["classico"], baseIds: [],
           formatIds: ["tonda"], toppingIds: [], includedToppingIds: [] }],
       } });
@@ -66,12 +67,12 @@ test("mostra subito gli extra con scorta ignota o positiva e nasconde lo zero", 
       await page.goto(`${clientOrigin}/ordina`);
       await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Pizza", exact: true });
-      await dialog.getByRole("button", { name: "Extra Nessun extra", exact: true }).click();
+      const extras = dialog.getByRole("button", { name: /^Extra\b/ });
+      if (await extras.getAttribute("aria-expanded") === "false") await extras.click();
       if (stock === 0) {
         await expect(dialog.getByText("Nessun extra disponibile.")).toBeVisible();
         await expect(dialog.getByRole("button", { name: "Pomodoro escluso", exact: true })).toHaveCount(0);
       } else {
-        await dialog.getByRole("button", { name: "Extra 1 opzioni disponibili", exact: true }).click();
         await expect(dialog.getByRole("button", { name: "Pomodoro escluso", exact: true })).toBeEnabled();
       }
     }

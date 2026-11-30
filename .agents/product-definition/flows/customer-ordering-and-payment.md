@@ -29,13 +29,13 @@ Le azioni iniziali del client sono «Sfoglia il menu» e «Ordine di gruppo». I
 
 Il menu mantiene 24 px tra l’ultima categoria e il pulsante Carrello. Lo storico «I tuoi ordini» e «Aggiorna ordini» non sono visibili in fondo al menu: compaiono aprendo Ordini nella navbar o un collegamento diretto allo storico o al singolo ordine. Tornare a Ordina o al menu nasconde nuovamente lo storico, anche tramite indietro/avanti. La suite browser del carrello verifica visibilità e spaziatura.
 
-Il checkout `/ordina/checkout` non include lo storico «I tuoi ordini» né «Aggiorna ordini», anche per il cliente autenticato e dopo l'invio. La conferma mantiene «Segui l'ordine», che apre l'ordine nello storico di `/ordina`; resta disponibile anche Ordini nella navbar. La suite `tests/e2e/individual-cart.spec.ts` verifica l'assenza della sezione nel checkout e l'accesso allo stato dell'ordine dopo l'invio.
+Il checkout `/ordina/checkout` non include lo storico «I tuoi ordini» né «Aggiorna ordini», anche per il cliente autenticato e dopo l'invio. La conferma mantiene «Segui l'ordine», che apre il dettaglio nella pagina `/ordina/ordini`; resta disponibile anche Ordini nella navbar. La suite `tests/e2e/individual-cart.spec.ts` verifica l'assenza della sezione nel checkout e l'accesso allo stato dell'ordine dopo l'invio.
 
-La navigazione inferiore evidenzia **Ordini** su `/ordina#i-tuoi-ordini` e sulle ancore del singolo ordine `/ordina#ordine-…`, anche all'apertura diretta, al reload e usando indietro/avanti. Il ritorno a `/ordina` o al menu ripristina **Ordina**; carrello e checkout mantengono **Carrello**. La POC conserva `/orders`. Verifiche locali: [navigazione](../../../apps/client/src/test/bottom-nav.test.tsx) e [browser](../../../tests/e2e/individual-cart.spec.ts); nessuna nuova evidenza online.
+La navigazione inferiore evidenzia **Ordini** su `/ordina/ordini`; le vecchie ancore dello storico e degli ordini sono normalizzate alla pagina dedicata. Menu evidenzia **Ordina**, mentre `/ordina/carrello` e `/ordina/checkout` evidenziano **Carrello**. La POC conserva `/orders`. Verifica: navigazione, pagina Ordini e suite browser operative della candidata.
 
 Nel menu operativo, se una sola sezione contiene prodotti visibili, il suo titolo non compare sotto «Il menu». Con più sezioni visibili, il client mostra titoli e navigazione delle categorie. Le descrizioni restano visibili anche per la sezione singola; i nomi salvati nell'admin non cambiano.
 
-La home mostra il checkout «Consegna e pagamento» solo dopo il clic su «Vai a consegna e pagamento», disponibile quando il carrello contiene articoli. Il focus passa alla sezione aperta. Un reload conserva il draft ma richiede nuovamente il clic per aprire il checkout; il recupero «Completa pagamento esistente» apre i campi necessari anche senza articoli nel carrello. Verifica browser: `tests/e2e/individual-ordering.spec.ts`.
+Il checkout operativo è la pagina `/ordina/checkout`, raggiunta dal carrello dedicato. Il reload conserva il draft e il percorso; il recupero di un pagamento esistente resta un tentativo autorevole da riconciliare, anche senza nuovi articoli. Le API mantengono importi, disponibilità e permessi autorevoli.
 
 1. Sull'indirizzo pubblico della sede il cliente trova già il menu della sede e sceglie modalità (consegna o ritiro), prodotti, personalizzazioni e slot. Può iniziare senza autenticarsi. L'origine storica del pilota conserva la scelta della sede.
 2. Il carrello e il contesto di checkout si conservano localmente quanto basta per recuperare il percorso dopo reload. La UI mantiene i dati durante il passaggio a login/signup.
@@ -87,7 +87,7 @@ Il pagamento carta del pilota usa Stripe Elements e credenziali sandbox; non usa
 
 ## Aggiornamenti admin
 
-La dashboard admin è il canale operativo per nuovi ordini e scadenze; si aggiorna tramite SSE con polling di recupero (D40/D54). I contatti per concordare alternative via email/WhatsApp sono avviati manualmente. Le email automatiche del lifecycle sono descritte nella [specifica email operative](operational-emails.md).
+La dashboard admin è il canale operativo per nuovi ordini e scadenze; si aggiorna tramite revisioni Neon Realtime e riallineamento alla riconnessione, che sostituiscono il trasporto precedente di D40/D54. Non interroga periodicamente i dati. I contatti per concordare alternative via email/WhatsApp sono avviati manualmente. Le email automatiche del lifecycle sono descritte nella [specifica email operative](operational-emails.md).
 
 ## Sottodomini delle sedi
 
@@ -153,7 +153,7 @@ Il [recupero delle personalizzazioni obsolete](menu-ordering.md#recupero-delle-p
 
 La navigazione inferiore apre `/ordina/ordini`, una pagina dedicata con intestazione e storico compatto del POC. Ogni ordine in corso mostra stato server, timeline per consegna/ritiro, prodotti e totale acquistati; i terminali e i pagamenti falliti sono nello storico con dettagli e **Riordina**. Sono raggiungibili più ordini attivi. Il catalogo corrente non riscrive prezzi o composizioni già acquistati. Non sono inclusi tracking GPS, stime di arrivo simulate, feedback o centro notifiche.
 
-L'ospite vede l'invito ad accedere, con ritorno alla pagina Ordini. Caricamento, assenza ordini, errore e riprova sono espliciti. La revoca della sessione elimina i dati riservati dalla vista. Aggiornamenti SSE/polling e **Aggiorna ordini** rileggono il servizio senza avanzamenti locali né perdita delle note in bozza. Un errore transitorio conserva l'ultima lettura; una risposta precedente non sovrascrive quella nuova.
+L'ospite vede l'invito ad accedere, con ritorno alla pagina Ordini. Caricamento, assenza ordini, errore e riprova sono espliciti. La revoca della sessione elimina i dati riservati dalla vista. Revisioni Neon Realtime e **Aggiorna ordini** rileggono il servizio senza avanzamenti locali né perdita delle note in bozza. Il rinnovo dell'autorizzazione non interroga periodicamente gli ordini. Un errore transitorio conserva l'ultima lettura; una risposta precedente non sovrascrive quella nuova.
 
 Le note restano modificabili prima della preparazione; l'annullamento cliente è disponibile soltanto prima dell'accettazione. Le aggiunte conservano preventivo e pagamento canonici, con le preferenze alimentari dell'account. Pagamento in verifica e rimborsi in attesa, falliti o completati restano distinti dall'avanzamento ordine. **Verifica pagamento** riconcilia il tentativo; **Completa pagamento esistente** apre il checkout con il riferimento dell'ordine, senza generare un nuovo checkout.
 
@@ -164,3 +164,8 @@ Conferme individuali e gruppo raggiungono la pagina dedicata. Le vecchie ancore 
 Verifica locale: [contratto della schermata](../../../apps/client/src/test/operational-orders.test.tsx), [browser con servizio isolato](../../../tests/e2e/customer-orders.spec.ts), `pnpm exec playwright test --config playwright.customer-orders.config.ts`. Prove locali e stato online restano distinti.
 
 Le righe singole di prodotti presenti soltanto in categorie nascoste richiedono correzione del carrello: il preventivo canonico restituisce `product_unavailable`, anche per riordini o richieste dirette. I componenti dentro Box/Menu restano validi; ordini confermati e contributi già pagati mantengono gli snapshot. [Regole di visibilità delle categorie](menu-ordering.md#categorie-non-visibili).
+
+
+## Invito alle notifiche dopo l’invio
+
+Dopo submission autorevole, il cliente può attivare gli aggiornamenti push dal banner con Ok/Non ora. Pagamenti pending e tentativi incerti completano prima il flusso esistente. Le regole di consenso, destinatari, logout, iOS e gestione errori sono nella [fonte F15](order-push.md). La verifica locale non attesta la disponibilità delle push sul deploy.

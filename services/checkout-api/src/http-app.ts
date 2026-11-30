@@ -285,30 +285,6 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   const eventsQuery = { type: "object", properties: { cursor: { type: "integer", minimum: 0 }, storeId: text } };
   app.get<{ Querystring: { cursor?: number; storeId?: string } }>("/v1/pilot/events", { schema: { querystring: eventsQuery } }, async request => service.events(await authenticate(request), request.query.cursor ?? 0, request.query.storeId, requestSites.get(request)?.storeId));
-  app.get<{ Querystring: { cursor?: number; storeId?: string } }>("/v1/pilot/stream", { schema: { querystring: eventsQuery } }, async (request, reply) => {
-    let cursor = request.query.cursor ?? Number(request.headers["last-event-id"] ?? 0);
-    if (!Number.isSafeInteger(cursor) || cursor < 0) return reply.code(400).send({ code: "invalid_input", message: "Cursore non valido." });
-    let actor = await options.authenticate(request);
-    const customerStoreId = requestSites.get(request)?.storeId;
-    const initial = await service.events(actor, cursor, request.query.storeId, customerStoreId);
-    reply.hijack();
-    reply.raw.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-Request-Id": request.id });
-    const emit = (payload: typeof initial) => { cursor = payload.cursor; reply.raw.write(`id: ${cursor}\ndata: ${JSON.stringify(payload)}\n\n`); };
-    emit(initial);
-    let busy = false;
-    const timer = setInterval(async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        actor = await options.authenticate(request);
-        emit(await service.events(actor, cursor, request.query.storeId, customerStoreId));
-      } catch (error) {
-        diagnostics.report(error, { operation: "event_stream", requestId: request.id, route: request.routeOptions.url, method: request.method });
-        reply.raw.end();
-      } finally { busy = false; }
-    }, 2000);
-    reply.raw.on("close", () => clearInterval(timer));
-  });
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, body, done) => done(null, body));
   app.route({ method: ["GET", "POST"], url: "/api/pilot/auth/*", handler: async (request, reply) => {
     if (!options.authHandler) return reply.code(503).send({ code: "service_unavailable", message: "Accesso non configurato." });

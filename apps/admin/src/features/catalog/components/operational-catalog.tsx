@@ -5,6 +5,7 @@ import { materializePizzaMenu, syncPizzaInventory } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useAdminToast } from "../../notifications";
+import { useUnsavedChanges } from "../../unsaved-changes";
 import { MenuDraftEditor } from "./menu-draft-editor";
 import { MenuPreview } from "./menu-preview";
 import { MenuExtraChanges } from "./menu-extra-changes";
@@ -20,7 +21,7 @@ function isTextEdit(event: SyntheticEvent) {
     && !["checkbox", "radio", "file", "button", "submit"].includes(target.type);
 }
 
-export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior }: {
+export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior, refreshVersion = 0 }: {
   api: MenuAdminApi;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -28,6 +29,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   onInventory?: () => void;
   loadIngredients?: (storeId: string) => Promise<readonly IndividualIngredient[]>;
   outOfStockBehavior?: OutOfStockBehavior;
+  refreshVersion?: number;
 }) {
   const showToast = useAdminToast();
   const [workspace, setWorkspace] = useState<MenuWorkspace | null>(null);
@@ -43,6 +45,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const [saving, setSaving] = useState(false);
   const [failedDraft, setFailedDraft] = useState<MenuDraft | null>(null);
   const saveInFlight = useRef(false);
+  const unsaved = useRef(false);
+  unsaved.current = busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
   const publishDialog = useRef<HTMLDialogElement>(null);
   const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[] } | null>(null);
 
@@ -91,6 +95,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   }, [api, busy, queued, failedDraft, saving, showToast, storeId, workspace]);
 
   useEffect(() => {
+    if (unsaved.current) return;
     let active = true;
     void api.workspace(storeId).then(result => {
       if (active) setWorkspace(result);
@@ -98,7 +103,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
       if (active) { setError(message(failure)); showToast(message(failure), "error"); }
     });
     return () => { active = false; };
-  }, [api, showToast, storeId, reload]);
+  }, [api, showToast, storeId, reload, refreshVersion]);
 
   function select(id: string | null) {
     setSelectedId(id);
@@ -148,6 +153,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const menu = selectedDraft || workspace?.published;
   const dirty = Object.keys(edits).length > 0;
   const pending = busy || saving || dirty;
+  useUnsavedChanges(pending || failedDraft !== null);
 
   async function reviewPublication() {
     if (!selectedDraft || pending) return;

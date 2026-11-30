@@ -1,5 +1,6 @@
 import type { IndividualActor, IndividualStore, PilotAnalyticsProduct, PilotAnalyticsQuery, PilotAnalyticsReport } from "@pizzaos/domain";
 import type { OrderingRepository } from "../ordering-contract";
+import { readOrdering } from "../ordering-read";
 import { PilotAnalyticsError } from "./error";
 import type { AnalyticsState } from "./journal";
 import { analyticsRange } from "./period";
@@ -25,7 +26,7 @@ export function createPilotAnalyticsService(options: PilotAnalyticsOptions): Pil
       if (!query || typeof query.storeId !== "string" || !query.storeId.trim()) {
         throw new PilotAnalyticsError("invalid_input", "Seleziona una sede valida.");
       }
-      return options.repository.transact((state: AnalyticsState) => {
+      return readOrdering(options.repository, (state: AnalyticsState) => {
         const email = actor.email.trim().toLowerCase();
         const authorized = superadmins.has(email) || state.memberships.some((membership) =>
           membership.storeId === query.storeId && membership.email.trim().toLowerCase() === email

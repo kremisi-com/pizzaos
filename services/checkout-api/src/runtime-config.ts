@@ -17,6 +17,7 @@ export interface RuntimeConfiguration {
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   geoapifyApiKey?: string;
+  realtime?: { url: string; secret: string; database: string };
 }
 
 /** Validate server configuration without opening resources or revealing values. */
@@ -56,6 +57,10 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   const reservationMs = Number(env.PAYMENT_RESERVATION_MINUTES ?? 10) * 60_000;
   if (!Number.isFinite(reservationMs) || reservationMs <= 0) throw new Error("PAYMENT_RESERVATION_MINUTES non valido.");
   const geoapifyApiKey = env.GEOAPIFY_API_KEY?.trim();
+  const realtimeUrl = env.NEON_REALTIME_URL?.trim();
+  const realtimeSecret = env.NEON_REALTIME_SECRET?.trim();
+  if (Boolean(realtimeUrl) !== Boolean(realtimeSecret)) throw new Error("Configurazione Realtime incompleta.");
+  const realtime = realtimeUrl && realtimeSecret ? { url: realtimeUrl, secret: realtimeSecret, database: decodeURIComponent(new URL(databaseUrl).pathname.slice(1)) } : undefined;
   const handoffSecret = env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   const landingOrigin = env.PIZZAOS_DEMO_LANDING_ORIGIN?.trim();
   const demoHandoff = handoffSecret && handoffSecret.length >= 32 && landingOrigin
@@ -66,6 +71,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
     smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"), stripeSecretKey,
     stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
     ...(geoapifyApiKey ? { geoapifyApiKey } : {}),
+    ...(realtime ? { realtime } : {}),
     ...(env.PIZZAOS_DEMO_PASSWORD ? { demoPassword: env.PIZZAOS_DEMO_PASSWORD } : {}),
     ...(demoHandoff ? { demoHandoff } : {})
   };

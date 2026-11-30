@@ -3,8 +3,10 @@ import type { FoodPreferences, MenuDraft, MenuWorkspace } from "@pizzaos/domain"
 import type { StoreAddressGeocoder } from "./store-address";
 import type { Diagnostics } from "./diagnostics";
 import type { MenuImages } from "./menu-images";
+import type { JobOutcome } from "./jobs/contract";
 
 export interface OrderingState {
+  orderPush?: import("./order-push/contract").OrderPushState;
   groupPaymentNotifications?: GroupPaymentNotification[];
   stores: Record<string, IndividualStore>;
   memberships: { storeId: string; email: string }[];
@@ -23,9 +25,11 @@ export interface GroupPaymentNotification {
   participantName: string; amountCents: number; status: "paid" | "refunded" | "refund_failed";
   occurredAt: string; lines: IndividualQuote["lines"]; attempt: number;
 }
-/** Transactions serialize all reads/writes; a thrown callback rolls back changes. */
+/** Write transactions serialize mutations; a thrown callback rolls back changes. */
 export interface OrderingRepository {
   transact<T>(work: (state: OrderingState) => T | Promise<T>): Promise<T>;
+  /** Detached committed read, without write locks or mutation decorators. Optional on in-memory fixtures. */
+  read?<T>(work: (state: OrderingState) => T | Promise<T>): Promise<T>;
 }
 export interface ProviderPayment {
   id: string;
@@ -81,6 +85,8 @@ export interface OrderingService {
   events(actor: IndividualActor | null, cursor: number, storeId?: string, customerStoreId?: string): Promise<{ cursor: number; events: IndividualEvent[] }>;
   /** Reconcile remote operations and acceptance/reservation deadlines, safe across restarts. */
   tick(): Promise<void>;
+  /** Trusted durable execution for one order; never accepts a browser identity. */
+  reconcileJob(orderId: string, attempt?: number): Promise<JobOutcome>;
 }
 export interface RiderOrderingService extends OrderingService {
   menu: MenuOperations;

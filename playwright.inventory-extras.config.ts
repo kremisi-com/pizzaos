@@ -3,6 +3,7 @@ import menuConfig from "./playwright.menu-ordering.config";
 
 process.env.PIZZAOS_E2E_CLIENT_URL = "http://127.0.0.1:3831";
 process.env.PIZZAOS_E2E_ADMIN_URL = "http://127.0.0.1:3832";
+process.env.PIZZAOS_E2E_SERVICE_URL = "http://127.0.0.1:3834";
 
 export default defineConfig({ ...menuConfig,
   testMatch: "inventory-extras.spec.ts",

@@ -31,10 +31,11 @@ test("ignores isolated Next build output while still checking application source
   const prefix = resolve(tmpdir(), "pizzaos-architecture-");
   const root = mkdtempSync(prefix);
   try {
-    for (const directory of ["apps/client/.next-menu-ordering-e2e/server", "apps/client/src", "packages", "services"]) {
+    for (const directory of ["apps/client/.next-menu-ordering-e2e/server", "apps/client/src", "packages", "services/checkout-api/.vercel/output/functions", "services/checkout-api/.nitro", "services/checkout-api/.output"]) {
       mkdirSync(resolve(root, directory), { recursive: true });
     }
     writeFileSync(resolve(root, "apps/client/.next-menu-ordering-e2e/server/generated.js"), 'import "services/private";');
+    for (const directory of [".vercel/output/functions", ".nitro", ".output"]) writeFileSync(resolve(root, `services/checkout-api/${directory}/generated.js`), 'import "../../../apps/private";');
     assert.deepEqual(checkArchitecture(root), []);
     writeFileSync(resolve(root, "apps/client/src/source.ts"), 'import "services/private";');
     assert.match(checkArchitecture(root).join(" "), /app imports service implementation/);

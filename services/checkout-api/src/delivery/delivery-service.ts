@@ -11,6 +11,7 @@ import type {
 } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
 import { randomUUID } from "node:crypto";
+import { readOrdering } from "../ordering-read";
 
 export interface DeliveryData {
   riders: Record<string, DeliveryRider>;
@@ -150,6 +151,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
   const id = options.id ?? randomUUID;
   const superadminEmails = new Set(options.superadminEmails.map(normalizedEmail));
   const transact = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>): Promise<T> => options.repository.transact(work);
+  const read = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>): Promise<T> => readOrdering(options.repository, work);
 
   function operator(state: DeliveryOrderingState, actor: IndividualActor, storeId: string): void {
     identifier(storeId);
@@ -176,14 +178,14 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
     async session(actor) {
       if (!actor) return { actor: null, storeIds: [] };
       const user = authenticated(actor);
-      return transact(state => ({ actor: structuredClone(user), storeIds: [...new Set(Object.values(state.delivery?.riders ?? {})
+      return read(state => ({ actor: structuredClone(user), storeIds: [...new Set(Object.values(state.delivery?.riders ?? {})
         .filter(rider => rider.active && normalizedEmail(rider.email) === normalizedEmail(user.email))
         .map(rider => rider.storeId))].sort() }));
     },
 
     async deliveries(actor) {
       const user = authenticated(actor);
-      return transact(state => Object.values(state.orders)
+      return read(state => Object.values(state.orders)
         .filter(order => actionable(order) && ownsAssignment(state, user, order))
         .sort((first, second) => first.quote.slotStartsAt.localeCompare(second.quote.slotStartsAt) || first.id.localeCompare(second.id))
         .filter(actionable)
@@ -192,7 +194,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
 
     async riders(actor, storeId) {
       const user = authenticated(actor);
-      return transact(state => {
+      return read(state => {
         operator(state, user, storeId);
         return structuredClone(Object.values(state.delivery?.riders ?? {}).filter(rider => rider.storeId === storeId)
           .sort((first, second) => first.name.localeCompare(second.name, "it") || first.id.localeCompare(second.id)));
@@ -233,7 +235,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
 
     async assignments(actor, storeId) {
       const user = authenticated(actor);
-      return transact(state => {
+      return read(state => {
         operator(state, user, storeId);
         return Object.values(state.delivery?.assignments ?? {})
           .filter(assignment => lookup(state.orders, assignment.orderId)?.storeId === storeId)

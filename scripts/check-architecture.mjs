@@ -3,7 +3,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const sourceExtensions = new Set([".js", ".jsx", ".mjs", ".ts", ".tsx"]);
-const ignoredDirectories = new Set(["node_modules", ".next", "dist", ".turbo"]);
+const ignoredDirectories = new Set(["node_modules", ".next", "dist", ".turbo", ".vercel", ".nitro", ".output"]);
 const importPattern = /(?:\bfrom\s*|\bimport\s*\(|\bimport\s*|\brequire\s*\()\s*["']([^"']+)["']/g;
 
 function collectSourceFiles(directory) {

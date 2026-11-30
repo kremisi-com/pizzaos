@@ -10,6 +10,10 @@
         "dist/**"
       ]
     },
+    "@pizzaos/checkout-api#build": {
+      "dependsOn": ["^build"],
+      "outputs": [".vercel/output/**"]
+    },
     "dev": {
       "cache": false,
       "persistent": true

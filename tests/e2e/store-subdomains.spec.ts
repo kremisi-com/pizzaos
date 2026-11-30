@@ -53,17 +53,14 @@ test("il superadmin pubblica Roma e il link apre menu e gruppo della stessa sede
   await page.getByRole("link", { name: /Menu$/ }).click();
 
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: assigned, httpOnly: true, secure: true }]);
+  const creation = page.waitForResponse(response => response.url() === `${assigned}/api/pilot/v1/pilot/groups` && response.request().method() === "POST");
   await page.getByRole("navigation", { name: "Inizia a ordinare" }).getByRole("link", { name: "Ordine di gruppo" }).click();
   await expect(page.getByRole("heading", { name: "Ordine di gruppo" })).toBeVisible();
-  await expect(page.getByText("Sede Roma")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Sede", exact: true })).toHaveCount(0);
-  const creation = page.waitForResponse(response => response.url() === `${assigned}/api/pilot/v1/pilot/groups` && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Crea gruppo" }).click();
   const created = await creation;
   expect(created.ok()).toBe(true);
   const submitted: Parameters<GroupOrderingApi["create"]>[0] = created.request().postDataJSON();
   expect(submitted.storeId).toBe("roma");
-  await expect(page.getByRole("heading", { name: "Raccolta aperta" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Link invito" })).toHaveValue(new RegExp(`^${assigned}/ordina/gruppo/`));
 });
 

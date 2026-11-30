@@ -3,7 +3,7 @@ import Google from "@auth/core/providers/google";
 import Nodemailer from "@auth/core/providers/nodemailer";
 import PostgresAdapter from "@auth/pg-adapter";
 import { createTransport } from "nodemailer";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { IndividualActor } from "@pizzaos/domain";
@@ -19,11 +19,21 @@ export interface OrderingAuthOptions {
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   diagnostics?: Diagnostics;
+  onSessionEnded?: (sessionId: string) => Promise<void>;
 }
 function equalSecret(actual: unknown, expected: string): boolean {
   if (typeof actual !== "string") return false;
   const a = Buffer.from(actual); const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+/** Only the server reads the HttpOnly Auth.js cookie. Its digest can identify a delivery binding without storing credentials. */
+function sessionDigest(cookie: string, secure: boolean): string {
+  const name = `${secure ? "__Secure-" : ""}authjs.session-token`;
+  const parts = cookie.split(";").map(item => item.trim()).map(item => { const index = item.indexOf("="); return [item.slice(0, index), item.slice(index + 1)] as const; });
+  let token = parts.find(([key]) => key === name)?.[1];
+  if (!token) token = parts.filter(([key]) => key.startsWith(`${name}.`) && /^\d+$/.test(key.slice(name.length + 1)))
+    .sort(([left], [right]) => Number(left.slice(name.length + 1)) - Number(right.slice(name.length + 1))).map(([, value]) => value).join("");
+  return token ? createHash("sha256").update(token).digest("hex") : "";
 }
 /** Auth.js owns identity in this service, independently of the application UIs. */
 export function createOrderingAuth(options: OrderingAuthOptions) {
@@ -31,7 +41,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
   const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff });
   const tenantOrigin = (origin: string) => !!options.orderingDomain && !options.origins.includes(origin) && !!orderingSubdomainForOrigin(origin, options.orderingDomain);
   const knownOrigin = (value: unknown): value is string => typeof value === "string" && (options.origins.includes(value) || tenantOrigin(value));
-  function originOf(request: FastifyRequest): string {
+  function originOf(request: Pick<FastifyRequest, "headers">): string {
     const origin = request.headers["x-pizzaos-origin"];
     if (!knownOrigin(origin)) throw new Error("Origine non consentita.");
     return origin;
@@ -67,7 +77,16 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       }
     };
   }
+  function sessionId(request: Pick<FastifyRequest, "headers">): string {
+    return sessionDigest(typeof request.headers.cookie === "string" ? request.headers.cookie : "", originOf(request).startsWith("https:"));
+  }
   return {
+    sessionId,
+    async isSessionActive(id: string, customerId: string): Promise<boolean> {
+      if (!id || !/^\d+$/.test(customerId)) return false;
+      const sessions = await options.pool.query<{ sessionToken: string }>('SELECT "sessionToken" FROM sessions WHERE "userId"=$1 AND expires > now()', [customerId]);
+      return sessions.rows.some(row => createHash("sha256").update(row.sessionToken).digest("hex") === id);
+    },
     isDemoRequest(request: FastifyRequest) {
       const origin = originOf(request);
       return !tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin);
@@ -93,7 +112,9 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const demoResponse = tenant ? undefined : await demo.handle(webRequest.clone());
       if (demoResponse) return demoResponse;
       if (new URL(webRequest.url).pathname === "/api/pilot/auth/session" && demo.isActive(headers.get("cookie") ?? "", origin)) return Response.json(null, { headers: { "cache-control": "no-store" } });
+      const endingSession = path === "/api/pilot/auth/signout" && request.method === "POST" ? sessionId(request) : "";
       const response = await Auth(webRequest, config(origin));
+      if (endingSession && response.status < 400 && response.headers.getSetCookie().some(value => /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?=;/.test(value))) await options.onSessionEnded?.(endingSession);
       const output = new Headers(response.headers);
       output.set("cache-control", "no-store");
       if (response.headers.getSetCookie().some(value => /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?=[^;]/.test(value) && !/Max-Age=0(?:;|$)/i.test(value))) output.append("set-cookie", demo.clearSession(origin));

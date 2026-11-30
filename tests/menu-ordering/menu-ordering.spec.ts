@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixture";
 import type { IndividualCheckoutResult, IndividualQuote, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
@@ -54,7 +54,7 @@ test("la pubblicazione rende ordinabile la pizza componibile e la cucina riceve 
     expect(published.ok(), await published.text()).toBe(true);
 
     await page.reload();
-    await expect(page.getByText("Pizze componibili", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aggiungi Pizza al taglio", exact: true })).toBeVisible();
     await expect(page.getByText(draft.name, { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Scegli dal menu", exact: true })).toHaveCount(0);
     await expect(page.getByText("Scopri le proposte della pizzeria.", { exact: true })).toHaveCount(0);
@@ -78,13 +78,13 @@ test("la pubblicazione rende ordinabile la pizza componibile e la cucina riceve 
     expect(quote.ok(), await quote.text()).toBe(true);
     expect((await quote.json() as IndividualQuote).totalCents).toBe(1550);
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
-    await page.getByLabel("Come paghi?").selectOption("cash");
+    await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const confirming = page.waitForResponse((response) => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
     const confirmed = await confirming;
     expect(confirmed.ok(), await confirmed.text()).toBe(true);
     const { order } = await confirmed.json() as IndividualCheckoutResult;
-    await expect(page.getByRole("heading", { name: "In attesa del ristorante", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
 
     await operations.getByRole("link", { name: "Ordini", exact: true }).click();
     await admin.getByRole("button", { name: `Apri ordine ${order.id} di Alice`, exact: true }).click();

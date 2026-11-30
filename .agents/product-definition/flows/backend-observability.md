@@ -13,11 +13,11 @@ La diagnostica contiene codici, operazioni, route template, identificatori opach
 - Guasto Stripe con esito incerto: preservare prenotazioni/idempotenza e recuperare lo stesso tentativo; log con ordine e operazione, nessun client secret.
 - Webhook con firma errata: 400 senza elaborazione; errore dopo firma valida: 500/503, così il provider può ritentare.
 - SMTP fallisce: stato retrying/bloccato nell'admin e diagnostica senza destinatario o contenuto; nessun blocco dell'ordine, nessun nuovo limite ai tentativi.
-- Worker ripete un errore: prima emissione immediata, poi massimo una per minuto per chiave/processo con numero delle ripetizioni soppresse; richieste HTTP diverse restano distinguibili. La deduplica non è un audit durevole.
-- Stream già aperto: chiusura e diagnostica; non tentare un secondo payload HTTP.
-- Arresto durante l'inizializzazione: chiudere il runtime appena pronto senza avviare il worker; se il primo ciclo è già attivo, terminarlo prima di chiudere il runtime e saltare l'apertura della porta HTTP. [Test del processo](../../../services/checkout-api/src/process-host.test.ts).
-- Reporter o sink guasto: non interrompere flussi o timer. Errore fatale del processo: diagnostica, flush limitato e terminazione; il processo non continua in stato incerto.
-- DSN assente: solo log locali/piattaforma. DSN presente: invio opt-in di eventi sanitizzati; niente auto raccolta di richieste o breadcrumb. API serverless e worker tentano flush limitato.
+- Job ripete un errore: prima emissione immediata, poi massimo una per minuto per chiave/processo con numero delle ripetizioni soppresse; richieste HTTP diverse restano distinguibili. La deduplica non è un audit durevole.
+- Ammissione Workflow fallita o incerta:503 e rollback, senza ordine/intento orfano committato. Un dispatcher già avviato per una transazione abortita termina senza effetti; errori di lettura del database si ritentano.
+- Inizializzazione fallita: chiudere il pool; un job ricrea il runtime al retry successivo. Non si avviano timer globali. [Contratti e verifiche dei job](../../../services/checkout-api/src/jobs/README.md).
+- Reporter o sink guasto: non interrompere flussi. Errore fatale del processo: diagnostica, flush limitato e terminazione; il processo non continua in stato incerto.
+- DSN assente: solo log locali/piattaforma. DSN presente: invio opt-in di eventi sanitizzati; niente auto raccolta di richieste o breadcrumb. API e step durevoli tentano flush limitato.
 
 ## Attivazione e verifica
 

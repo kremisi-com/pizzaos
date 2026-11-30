@@ -5,6 +5,7 @@ import type { AnalyticsState } from "./journal";
 /** Capture terminal transitions inside the same transaction as the authoritative order. */
 export function withPilotAnalytics(repository: OrderingRepository, now: () => Date = () => new Date()): OrderingRepository {
   return {
+    read: repository.read?.bind(repository),
     transact(work) {
       return repository.transact(async (state: AnalyticsState) => {
         const previous = new Map(Object.values(state.orders).map((order) => [order.id, order.status]));

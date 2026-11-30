@@ -20,6 +20,9 @@ import {
 import { activateOrderCalendar, normalizeOrderSchedule, protectCalendarChanges, protectedOrderDates, upcomingOrderSlots } from "./order-calendar";
 import { storeConfigurationVersion } from "./store-configuration-version";
 import { validStoredLogo } from "./store-logo-image";
+import type { JobOutcome } from "./jobs/contract";
+import { paymentRetryDelay } from "./jobs/retry";
+import { readOrdering } from "./ordering-read";
 
 interface Reservation { ingredients: Record<string, number>; slotId: string; }
 interface State extends OrderingState {
@@ -291,6 +294,15 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   if (!Number.isSafeInteger(reservationMs) || reservationMs <= 0) fail("invalid_input", "Durata riserva non valida.");
   const superadmins = new Set(options.superadminEmails.map(value => email(value)));
   const transact = <T>(work: (state: State) => T | Promise<T>) => options.repository.transact(state => work(state));
+  const read = <T>(work: (state: State) => T | Promise<T>) => readOrdering(options.repository, work);
+  async function readCatalog<T>(storeIds: string[] | undefined, work: (state: State) => T): Promise<T> {
+    const result = await read(state => {
+      const stores = storeIds ? storeIds.flatMap(storeId => Object.hasOwn(state.stores, storeId) ? [state.stores[storeId]] : []) : Object.values(state.stores);
+      if (options.activateOrderCalendar && stores.some(store => !store.orderSchedule)) return { requiresWrite: true } as const;
+      return { requiresWrite: false, value: work(state) } as const;
+    });
+    return result.requiresWrite ? transact(work) : result.value;
+  }
   const inFlight = new Map<string, Promise<IndividualCheckoutResult>>();
   const refundInFlight = new Map<string, Promise<void>>();
   const additionInFlight = new Map<string, Promise<IndividualCheckoutResult>>();
@@ -925,7 +937,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     group: groupCapability,
     menu: {
       workspace(actor, storeId) {
-        return transact(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); });
+        return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); });
       },
       saveDraft(actor, storeId, revision, draft) {
         return transact(state => {
@@ -989,7 +1001,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         });
       },
       imageAccess(actor, storeId, imageId) {
-        return transact(state => {
+        return read(state => {
           const store = getStore(state, storeId);
           if (imageId !== undefined) {
             identifier(imageId);
@@ -1001,7 +1013,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       },
       preferences(actor) {
         const { id } = authenticated(actor);
-        return transact(state => copy(state.foodPreferences && Object.hasOwn(state.foodPreferences, id) ? state.foodPreferences[id] : { avoid: [] }));
+        return read(state => copy(state.foodPreferences && Object.hasOwn(state.foodPreferences, id) ? state.foodPreferences[id] : { avoid: [] }));
       },
       savePreferences(actor, value) {
         const { id } = authenticated(actor);
@@ -1017,16 +1029,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     async session(actor) {
       if (!actor) return { actor: null, superadmin: false, storeIds: [] };
       authenticated(actor);
-      return transact(state => ({ actor: copy(actor), superadmin: isSuper(actor), storeIds: isSuper(actor) ? Object.keys(state.stores)
+      return read(state => ({ actor: copy(actor), superadmin: isSuper(actor), storeIds: isSuper(actor) ? Object.keys(state.stores)
         : state.memberships.filter(item => item.email.toLowerCase() === actor.email.trim().toLowerCase()).map(item => item.storeId) }));
     },
-    async stores(actor) { return transact(state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
-    async catalog(storeId, actor) { return transact(state => visibleStore(state, getStore(state, storeId), actor)); },
+    async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
+    async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
     async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote); }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);
-      return transact(state => {
+      return read(state => {
         if (storeId !== undefined) operator(state, user, storeId);
         return Object.values(state.orders).filter(order => storeId === undefined
           ? order.customerId === user.id && (customerStoreId === undefined || order.storeId === customerStoreId)
@@ -1279,12 +1291,33 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     async events(actor, cursor, storeId, customerStoreId) {
       const user = authenticated(actor); integer(cursor);
-      return transact(state => {
+      return read(state => {
         if (storeId !== undefined) operator(state, user, storeId);
         const events = state.events.filter(event => event.cursor > cursor && (customerStoreId === undefined || event.storeId === customerStoreId)
           && (storeId !== undefined ? event.storeId === storeId
           : (event.orderId ? state.orders[event.orderId]?.customerId === user.id : false)));
         return { cursor: state.cursor, events: copy(events) };
+      });
+    },
+    async reconcileJob(orderId, attempt = 0): Promise<JobOutcome> {
+      const exists = await read(state => Object.hasOwn(state.orders, orderId));
+      if (!exists) return { status: "done" };
+      await paymentOrder(orderId);
+      await expireOrder(orderId);
+      await settleAdditions(orderId);
+      return transact(state => {
+        const order = getOrder(state, orderId);
+        const uncertain = order.status === "pending_payment" || order.payment === "refund_pending"
+          || (order.status === "cancelled" && order.payment === "failed" && order.providerIntentId !== null)
+          || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
+            || (order.status === "cancelled" && addition.payment === "failed" && addition.providerIntentId !== null));
+        if (uncertain) {
+          const deadlines = [order.reservationExpiresAt, ...order.additions?.map(addition => addition.reservationExpiresAt) ?? []]
+            .filter((value): value is string => value !== null && value !== undefined && Date.parse(value) > now().getTime());
+          return { status: "wait", nextAttemptAt: new Date(Math.min(now().getTime() + paymentRetryDelay(attempt), ...deadlines.map(Date.parse))).toISOString() };
+        }
+        if (order.status === "awaiting_acceptance" && order.acceptanceDeadline) return { status: "wait", nextAttemptAt: order.acceptanceDeadline };
+        return { status: "done" };
       });
     },
     async tick() {

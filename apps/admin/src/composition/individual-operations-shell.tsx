@@ -1,6 +1,6 @@
 "use client";
 
-import type { GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualSession, IndividualStore } from "@pizzaos/domain";
+import type { GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualSession, IndividualStore, UpdateTopic } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAdminNavigation } from "./use-admin-navigation";
@@ -16,6 +16,8 @@ import { createIndividualApi } from "./api/individual-api";
 import { createGroupOperationsApi } from "./api/group-operations-api";
 import { OperationalDashboard } from "./operational-dashboard";
 import { PilotOperationalPanels } from "./pilot-operational-panels";
+import { usePilotUpdates } from "./use-pilot-updates";
+import { UnsavedChangesProvider, useConfirmNavigation } from "../features/unsaved-changes";
 import styles from "./admin-shell.module.css";
 
 const titles: Record<AdminTab, string> = {
@@ -51,6 +53,11 @@ function mergeStoreChanges(current: IndividualStore, original: IndividualStore, 
 }
 
 export function IndividualOperationsShell({ riderHref, orderingDomain }: { riderHref?: string; orderingDomain?: string }) {
+  return <UnsavedChangesProvider><OperationalShell riderHref={riderHref} orderingDomain={orderingDomain} /></UnsavedChangesProvider>;
+}
+
+function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; orderingDomain?: string }) {
+  const confirmNavigation = useConfirmNavigation();
   const showToast = useAdminToast();
   const api = useMemo(() => createIndividualApi(), []);
   const groupsApi = useMemo(() => createGroupOperationsApi(), []);
@@ -75,7 +82,10 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
   const [inviteEmail, setInviteEmail] = useState("");
   const [configurationVersion, setConfigurationVersion] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const [connection, setConnection] = useState("Connessione agli aggiornamenti in corso");
+  const [topicVersions, setTopicVersions] = useState<Partial<Record<UpdateTopic, number>>>({});
+  const orderUpdates = refreshVersion + (topicVersions.orders ?? 0);
+  const groupUpdates = refreshVersion + (topicVersions.groups ?? 0);
+  const catalogUpdates = refreshVersion + (topicVersions.catalog ?? 0) + (topicVersions.configuration ?? 0);
   const refresh = useCallback(() => setRefreshVersion(value => value + 1), []);
 
   const load = useCallback(async () => {
@@ -119,7 +129,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       setOrderError("");
     }).catch(failure => { if (active) setOrderError(errorText(failure)); });
     return () => { active = false; };
-  }, [api, storeId, refreshVersion]);
+  }, [api, storeId, orderUpdates]);
 
   useEffect(() => {
     if (!storeId || !["orders", "dashboard"].includes(tab)) return;
@@ -144,9 +154,8 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       finally { inFlight = false; }
     };
     void poll();
-    const timer = setInterval(() => void poll(), 3000);
-    return () => { alive = false; clearInterval(timer); };
-  }, [groupsApi, storeId, refreshVersion, tab]);
+    return () => { alive = false; };
+  }, [groupsApi, storeId, groupUpdates, tab]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -155,43 +164,28 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       if (active) { setCatalog(store); setCatalogError(""); }
     }).catch(failure => { if (active) setCatalogError(errorText(failure)); });
     return () => { active = false; };
-  }, [api, storeId, refreshVersion, configurationVersion]);
+  }, [api, storeId, catalogUpdates, configurationVersion]);
 
-  useEffect(() => {
-    if (!storeId) return;
-    setConnection("Connessione agli aggiornamenti in corso");
-    let alive = true;
-    let cursor = 0;
-    let stream: EventSource | null = null;
-    let pollingInFlight = false;
-    const changed = () => { if (alive) setRefreshVersion(value => value + 1); };
-    async function poll() {
-      if (pollingInFlight || !alive) return;
-      pollingInFlight = true;
-      try {
-        const update = await api.events(cursor, storeId); cursor = Math.max(cursor, update.cursor);
-        if (alive) { setConnection(stream?.readyState === 1 ? "Aggiornamenti in tempo reale" : "Aggiornamenti periodici attivi"); if (update.events.length) changed(); }
-      } catch { if (alive) setConnection("Connessione interrotta. Riprovo automaticamente."); }
-      finally { pollingInFlight = false; }
+  const updateState = usePilotUpdates(storeId ? [{ kind: "store", id: storeId }] : [], signals => {
+    if (!signals.length) refresh();
+    else setTopicVersions(previous => {
+      const next = { ...previous };
+      for (const topic of new Set(signals.map(signal => signal.topic))) next[topic] = (next[topic] ?? 0) + 1;
+      return next;
+    });
+    if (!signals.length || signals.some(signal => signal.topic === "access")) {
+      void api.session().then(async identity => {
+        const available = identity.actor ? (await api.stores()).filter(item => identity.superadmin || identity.storeIds.includes(item.id)) : [];
+        setSession(identity); setStores(available);
+        setStoreId(previous => resolveActiveStore(available, previous));
+      }).catch(() => { setStores([]); setStoreId(""); setCatalog(null); setQueue(null); });
     }
-    if (typeof EventSource !== "undefined") {
-      stream = new EventSource(`/api/pilot/v1/pilot/stream?cursor=0&storeId=${encodeURIComponent(storeId)}`);
-      stream.onopen = () => { if (alive) setConnection("Aggiornamenti in tempo reale"); };
-      stream.onmessage = event => {
-        try {
-          const envelope = JSON.parse(event.data) as { cursor?: number; events?: unknown[] };
-          if (typeof envelope.cursor === "number" && Number.isSafeInteger(envelope.cursor)) cursor = Math.max(cursor, envelope.cursor);
-          if (Array.isArray(envelope.events) && envelope.events.length > 0) changed();
-        } catch { /* Polling recovers malformed or interrupted stream messages. */ }
-      };
-      stream.onerror = () => { if (alive) setConnection("Recupero aggiornamenti in corso"); void poll(); };
-    }
-    const polling = setInterval(() => void poll(), 5000); void poll();
-    return () => { alive = false; stream?.close(); clearInterval(polling); };
-  }, [api, storeId]);
+  });
+  const connection = updateState === "live" ? "Aggiornamenti in tempo reale" : updateState === "connecting"
+    ? "Connessione agli aggiornamenti in corso" : "Connessione interrotta. Riprovo al ritorno della connessione.";
 
   function navigate(next: AdminTab) {
-    if (next === tab) return;
+    if (next === tab || !confirmNavigation()) return;
     setTab(next);
     setCreating(false);
     setError("");
@@ -199,7 +193,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
   }
 
   function selectStore(id: string) {
-    if (id === storeId) return;
+    if (id === storeId || !confirmNavigation()) return;
     setStoreId(id);
     setCatalog(null);
     setQueue(null);
@@ -254,7 +248,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
     try {
       const next = creating ? draft : mergeStoreChanges(await api.catalog(original.id), original, draft);
       const saved = await api.saveStore(next, addressConfirmation);
-      if (storeId !== saved.id) selectStore(saved.id);
+      if (storeId !== saved.id) { setStoreId(saved.id); setQueue(null); setGroupQueue(null); }
       setCreating(false);
       setCatalog(saved);
       if (creating) setConfigurationVersion(value => value + 1);
@@ -303,14 +297,14 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       activeStoreId={storeId} onStoreChange={selectStore} disabled={busy || loading} />}
     sidebarFooter={session?.actor && <>
       <strong>{session.actor.name || session.actor.email}</strong>
-      <Button type="button" variant="secondary" onClick={() => void load()} disabled={busy || loading}>Ricarica sedi</Button>
+      <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={busy || loading}>Ricarica sedi</Button>
       <div className={styles.operationalSignOut}><SignOutButton allowDemo={false} /></div>
     </>}>
     {tab !== "catalog" && <header className={styles.operationalHeading}>
       <h1>{titles[tab]}</h1>
       {tab === "orders" && <p>Gestione ordini · {connection}</p>}
     </header>}
-    {loadError && <Button type="button" variant="secondary" onClick={() => void load()} disabled={loading}>Riprova caricamento</Button>}
+    {loadError && <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={loading}>Riprova caricamento</Button>}
     {loading && <p role="status">Caricamento dell’area operativa…</p>}
     {!loading && !session?.actor && !loadError && <p><a href="/accesso">Accedi all’area ristorante</a></p>}
     {!loading && session?.actor && !storeId && !creating && <p>Nessuna sede assegnata.</p>}
@@ -318,7 +312,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       ? <><OperationalGroupOrders groups={groups} products={store?.products ?? []} busy={busy} onRefund={refundGroup} />
           {groupError && <p role="alert">{groupError}</p>}
           <OperationalDashboard key={storeId} storeId={storeId} orders={orders} connection={connection}
-          refreshVersion={refreshVersion} timeZone={timeZone} onNavigate={navigate} /></>
+          refreshVersion={refreshVersion + (topicVersions.analytics ?? 0) + (topicVersions.access ?? 0)} timeZone={timeZone} onNavigate={navigate} /></>
       : <p role="status">Caricamento degli ordini…</p>)}
     {storeId && tab === "orders" && (orders
       ? <><p role={groupError ? "alert" : undefined}>{groupError}</p><OperationalOrders key={storeId} orders={orders} groups={groups} products={store?.products ?? []}
@@ -326,9 +320,9 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}
     {isSettings(tab) && session?.actor && <div className={styles.operationalSettings}>
       {tab === "profile" && session.superadmin && !creating &&
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => { setCreating(true); setError(""); setNotice(""); }}>Nuova sede</Button>}
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (!confirmNavigation()) return; setCreating(true); setError(""); setNotice(""); }}>Nuova sede</Button>}
       {tab === "catalog" && store && <OperationalCatalog key={storeId} api={api} storeId={storeId}
-        outOfStockBehavior={store.outOfStockBehavior}
+        outOfStockBehavior={store.outOfStockBehavior} refreshVersion={catalogUpdates}
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
       {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
@@ -336,7 +330,7 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
         orderingDomain={orderingDomain} canPublish={session.superadmin}
         onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader} />}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
-      {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => setCreating(false)}>Annulla creazione</Button>}
+      {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (confirmNavigation()) setCreating(false); }}>Annulla creazione</Button>}
       {tab === "profile" && session.superadmin && storeId && !creating &&
         <form className={styles.operationalInvite} onSubmit={event => { event.preventDefault(); void invite(); }}>
           <h2>Invita un operatore</h2>
@@ -346,6 +340,6 @@ export function IndividualOperationsShell({ riderHref, orderingDomain }: { rider
     </div>}
     {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "integrations") &&
       <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders}
-        refreshVersion={refreshVersion} onChanged={refresh} riderHref={riderHref} />}
+        refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0)} onChanged={refresh} riderHref={riderHref} />}
   </AdminFrame>;
 }

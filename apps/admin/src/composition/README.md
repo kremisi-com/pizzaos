@@ -8,7 +8,7 @@ Verify with `pnpm --filter @pizzaos/admin test`, `pnpm --filter @pizzaos/admin t
 
 `IndividualOperationsShell` possiede la selezione sede, la coda condivisa da Dashboard, Ordini e Consegne, e gli aggiornamenti. La Dashboard usa la griglia del POC con ordini, vendite e rider della sede. `PilotOperationalPanels` collega le voci Marketing, Analytics & AI, Consegne e Integrazioni agli strumenti persistenti. Marketing riceve il catalogo della sede dalla composizione e usa il port `PromotionsApi`.
 
-«Email operative» si trova in Integrazioni e riceve `OperationalEmailApi` da `api/operational-email-api.ts`. È una lettura del servizio, con polling e aggiornamento operativo. Menu usa `MenuAdminApi` per bozze, immagini e pubblicazione. Magazzino e Profilo usano `IndividualApi` per le impostazioni della sede.
+«Email operative» si trova in Integrazioni e riceve `OperationalEmailApi` da `api/operational-email-api.ts`. È una lettura del servizio, con revisioni push e aggiornamento operativo. Menu usa `MenuAdminApi` per bozze, immagini e pubblicazione. Magazzino e Profilo usano `IndividualApi` per le impostazioni della sede.
 
 Il salvataggio sede confronta la bozza con la lettura corrente e conserva i campi indipendenti. La `configurationRevision` della rilettura resta sulla richiesta: non viene sostituita dalla versione della bozza. Un conflitto atomico del servizio mantiene form e bozza senza retry automatico. Test: `src/test/store-configuration-concurrency.test.tsx`.
 
@@ -23,3 +23,5 @@ La composizione operativa salva soltanto l'ID della sede attiva nella chiave loc
 Verifica: `src/test/admin-navigation.test.tsx` copre tutte le sezioni, riapertura, cronologia, scorciatoie, selezione salvata, revoca e storage bloccato.
 
 Il provider toast appartiene alla composizione; le feature richiedono notifiche attraverso il contratto pubblico di `features/notifications`, senza importare la composizione.
+
+`use-pilot-updates` autorizza sottoscrizioni Neon per sede o rider tramite i proxy esistenti. Il package pubblico `@pizzaos/realtime` gestisce connessione, rinnovi e riconnessione; le feature ricevono soltanto invalidazioni. `UnsavedChangesProvider` protegge le navigazioni della shell operativa quando gli editor registrano testo non ancora salvato, una coda in corso o un errore.

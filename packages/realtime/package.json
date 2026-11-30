@@ -1,0 +1,22 @@
+{
+  "name": "@pizzaos/realtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --noEmit",
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@neon/realtime": "0.2.2",
+    "@pizzaos/domain": "workspace:*",
+    "react": "^19.1.0"
+  },
+  "devDependencies": {
+    "@pizzaos/eslint-config": "workspace:*",
+    "@pizzaos/typescript-config": "workspace:*"
+  }
+}

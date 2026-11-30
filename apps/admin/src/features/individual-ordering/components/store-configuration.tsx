@@ -8,9 +8,19 @@ import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
 import { StoreHeaderField } from "./store-header-field";
 import { StoreLogoField } from "./store-logo-field";
+import { useUnsavedChanges } from "../../unsaved-changes";
 import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
+
+function withIngredientFood(store: IndividualStore): IndividualStore {
+  return { ...store, ingredients: store.ingredients.map(ingredient => ({ ...ingredient, food: ingredient.food ?? { contains: [], mayContain: [] } })) };
+}
+
+function storeSnapshot(store: IndividualStore): string {
+  return JSON.stringify(store, (_key, value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))) : value);
+}
 
 function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, saved: IndividualStore): IndividualStore {
   const next = { ...local };
@@ -43,15 +53,13 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
 
 function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave, onUploadLogo, onUploadHeader }: StoreConfigurationProps) {
   const [original] = useState(store);
-  const [draft, setDraft] = useState(() => isNew || section === "inventory" ? {
-    ...store,
-    ingredients: store.ingredients.map(ingredient => ({ ...ingredient, food: ingredient.food ?? { contains: [], mayContain: [] } }))
-  } : store);
+  const [draft, setDraft] = useState(() => isNew || section === "inventory" ? withIngredientFood(store) : store);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
   const baseline = useRef(store);
+  const observedStore = useRef(store);
   const savedAddressConfirmation = useRef<string | undefined>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const editingText = useRef(false);
@@ -63,13 +71,18 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   useEffect(() => {
     if (!automatic || !queued || failed || inFlight.current || !form.current?.checkValidity()) return;
     const addressConfirmation = queued.addressConfirmation !== savedAddressConfirmation.current ? queued.addressConfirmation : undefined;
-    if (JSON.stringify(queued.draft) === JSON.stringify(baseline.current) && !addressConfirmation) return;
+    if (storeSnapshot(queued.draft) === storeSnapshot(baseline.current) && !addressConfirmation) return;
     const submitted = queued;
+    // Revisions belong to the last canonical response, including events queued before React renders it.
+    const submittedDraft: IndividualStore = { ...submitted.draft, configurationRevision: baseline.current.configurationRevision,
+      ...(submitted.draft.orderSchedule && baseline.current.orderSchedule ? {
+        orderSchedule: { ...submitted.draft.orderSchedule, revision: baseline.current.orderSchedule.revision }
+      } : {}) };
     inFlight.current = true;
     setSaving(true);
-    void onSave(submitted.draft, baseline.current, addressConfirmation).then(result => {
+    void onSave(submittedDraft, baseline.current, addressConfirmation).then(result => {
       if (result === false) { setFailed(true); return; }
-      const saved = typeof result === "object" ? result : submitted.draft;
+      const saved = typeof result === "object" ? result : submittedDraft;
       baseline.current = saved;
       if (addressConfirmation) savedAddressConfirmation.current = addressConfirmation;
       setDraft(current => rebaseSavedStore(current, submitted.draft, saved));
@@ -87,6 +100,19 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     setQueued({ draft: next, addressConfirmation });
   }
   const [address, setAddress] = useState(store.address ?? "");
+  const comparableBaseline = isNew || section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
+  const unsaved = saving || failed || busy || storeSnapshot(draft) !== storeSnapshot(comparableBaseline)
+    || address.trim() !== (baseline.current.address ?? "").trim();
+  useUnsavedChanges(unsaved);
+  useEffect(() => {
+    if (isNew || unsaved || inFlight.current || observedStore.current === store) return;
+    observedStore.current = store;
+    baseline.current = store;
+    const next = section === "inventory" ? withIngredientFood(store) : store;
+    draftRef.current = next;
+    setDraft(current => storeSnapshot(current) === storeSnapshot(next) ? current : next);
+    setAddress(store.address ?? "");
+  }, [store, isNew, section, unsaved]);
   const needsConfirmation = (isNew || address.trim() !== (store.address ?? "")) && !confirmedAddress;
   const update = <K extends keyof IndividualStore>(key: K, value: IndividualStore[K], immediate = false) => {
     const next = { ...draftRef.current, [key]: value, ...(key === "logoImageId" ? { logoCrop: null } : {}) };

@@ -16,12 +16,8 @@ const groupNames: Record<MenuOptionGroup["kind"], string> = {
   extras: "Extra", recipe: "Ricetta", selection: "Selezione"
 };
 
-function isPreviousMenuGroup(group: MenuOptionGroup) {
-  return ["scegli l'impasto", "scegli la pizza"].includes(group.name.trim().toLocaleLowerCase("it-IT").replaceAll("’", "'").replace(/\s+/g, " "));
-}
-
 export function hasMenuProductChoices(product: Pick<IndividualProduct, "groups" | "options">) {
-  return product.groups ? product.groups.some(group => !isPreviousMenuGroup(group)) : product.options.length > 0;
+  return product.groups ? product.groups.length > 0 : product.options.length > 0;
 }
 
 function MenuGroupForm({ group, product, ingredients, onChange }: {
@@ -95,7 +91,7 @@ export function MenuProductChoices({ product, ingredients, onChange }: {
   const assigned = new Set(groups.flatMap(group => group.optionIds));
   const previousOptions = product.options.filter(option => !product.groups || productType(product) === "box" && !assigned.has(option.id));
   return <>
-    {groups.filter(group => !isPreviousMenuGroup(group)).map(group =>
+    {groups.map(group =>
       <MenuGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />)}
     {product.groups && previousOptions.length > 0 && <p className={styles.boxWarning}>Scelte precedenti da associare a un gruppo prima della pubblicazione. I dettagli restano modificabili.</p>}
     {previousOptions.map(option => <MenuOptionForm key={option.id} option={option} baseRecipe={product.ingredients} ingredients={ingredients}

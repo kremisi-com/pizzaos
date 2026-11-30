@@ -11,6 +11,7 @@
     "test": "vitest run --config ../../vitest.config.ts src --passWithNoTests"
   },
   "dependencies": {
+    "@pizzaos/realtime": "workspace:*",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",

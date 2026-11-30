@@ -124,13 +124,14 @@ describe("RiderDeliveriesScreen public contract", () => {
     expect(api.deliveries).toHaveBeenCalledTimes(2);
   });
 
-  it("polls only while authenticated and removes stale deliveries when the session is revoked", async () => {
+  it("refreshes on a signal and removes stale deliveries when the session is revoked", async () => {
     const api = port();
     vi.mocked(api.session).mockResolvedValueOnce({ actor: rider, storeIds: ["roma"] }).mockResolvedValue({ actor: null, storeIds: [] });
     vi.useFakeTimers();
-    await act(async () => { render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" refreshMs={1000} />); });
+    const view = render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+    await act(async () => {});
     expect(screen.getByText("Via Roma 1")).toBeTruthy();
-    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await act(async () => { view.rerender(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" refreshVersion={1} />); });
     expect(screen.queryByText("Via Roma 1")).toBeNull();
     expect(screen.getByRole("link", { name: /accedi|login/i })).toBeTruthy();
     const fetched = vi.mocked(api.deliveries).mock.calls.length;

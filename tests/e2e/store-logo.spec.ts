@@ -14,7 +14,7 @@ async function footerVisible(page: Page) {
   await footer.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const link = footer.getByRole("link", { name: "PizzaOS", exact: true });
-  await expect(link).toHaveAttribute("href", "https://pizzaos.app");
+  await expect(link).toHaveAttribute("href", "https://www.pizzaos.app/?utm_source=roma-logo.pizzaos.app&utm_medium=referral&utm_campaign=powered_by&utm_content=client_footer");
   await expect(link).toBeInViewport();
   await expect.poll(() => link.evaluate(element => {
     window.scrollTo(0, document.body.scrollHeight);

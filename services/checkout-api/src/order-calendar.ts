@@ -21,6 +21,22 @@ function localDay(instant: number, formatter: Intl.DateTimeFormat) {
   return wallTime(instant, formatter).slice(0, 10);
 }
 
+/** First future calendar day in the store's timezone, including clock changes. */
+export function nextCalendarDay(timeZone: string, instant: number): number {
+  if (!Number.isFinite(instant)) throw new RangeError("Istante calendario non valido.");
+  const formatter = orderDateFormatter(timeZone);
+  const today = localDay(instant, formatter);
+  let lower = Math.floor(instant);
+  let upper = lower + 36 * 60 * minuteMs;
+  while (localDay(upper, formatter) <= today) upper += dayMs;
+  while (upper - lower > 1) {
+    const middle = lower + Math.floor((upper - lower) / 2);
+    if (localDay(middle, formatter) <= today) lower = middle;
+    else upper = middle;
+  }
+  return upper;
+}
+
 function dateKey(day: number) {
   return new Date(day).toISOString().slice(0, 10);
 }

@@ -68,3 +68,8 @@ Il residuo del creatore comprende quote non anticipate e consegna. Quote pagate 
 ## Copertura ed evidenze
 
 Test indipendenti: [servizio](../../../services/checkout-api/src/group/shared-cart.contract.test.ts), [pizzeria](../../../apps/admin/src/test/shared-group-orders.test.tsx). Suite client e browser sono collegate dal [riesame](../../design/2026-11-27-shared-cart/REVIEW.md). Le vecchie prove del 25–26 novembre restano evidenze dei rispettivi incrementi. Modifiche a codice/documentazione non rinnovano le prove online.
+
+
+## Notifiche push dopo l’invio finale
+
+Il banner di attivazione compare soltanto all’organizzatore dopo l’invio finale riuscito dell’ordine canonico, mai dopo un anticipo personale. Gli aggiornamenti push dell’ordine spettano all’organizzatore; iscrizione, stati comunicati e casi limite seguono la [fonte F15](order-push.md). Nessun nuovo permesso o dato viene assegnato ai partecipanti.

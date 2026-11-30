@@ -1,0 +1,9 @@
+.banner { margin: 16px 0; padding: 18px; border: 1px solid var(--pizzaos-color-border); border-radius: 17px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); }
+.banner p { margin: 0 0 12px; line-height: 1.55; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions button { min-height: 44px; padding: 10px 20px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.banner .primary { border: 1px solid var(--pizzaos-color-primary); background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); }
+.banner .secondary { border: 1px solid var(--pizzaos-color-border); background: transparent; color: var(--pizzaos-color-foreground) !important; }
+.actions button:focus-visible { outline: 3px solid var(--pizzaos-color-foreground); outline-offset: 3px; }
+.actions button:disabled { opacity: .65; cursor: wait; }
+.banner .error { margin-top: 12px; color: var(--pizzaos-color-error); }
