@@ -5,6 +5,42 @@ import type { IndividualCart, IndividualCheckoutResult, IndividualStore } from "
 // Uses the isolated individual ordering harness and its public Roma/Pizza fixture.
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3741";
 
+test("il testo del carrello flottante resta leggibile con gli stili pagina caricati per ultimi", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${clientOrigin}/ordina`);
+  const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [
+    { productId: "pizza", quantity: 2, optionIds: [], notes: "" }
+  ] };
+  await page.evaluate(draft => {
+    localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft }));
+  }, cart);
+  await page.reload();
+  const entry = page.getByRole("link", { name: "Carrello · 2 articoli", exact: true });
+  await expect(entry).toBeVisible();
+  // Reproduce route-dependent CSS loading order with the actual page stylesheet.
+  await entry.evaluate(link => {
+    const sheet = Array.from(document.styleSheets).find(candidate => Array.from(candidate.cssRules).some(rule =>
+      rule instanceof CSSStyleRule && rule.style.color === "var(--pizzaos-color-primary)" && link.matches(rule.selectorText)
+    ));
+    if (!sheet?.ownerNode) throw new Error("Foglio stili della pagina non trovato");
+    document.head.appendChild(sheet.ownerNode);
+  });
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await entry.scrollIntoViewIfNeeded();
+    await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+    const colors = await entry.evaluate(link => ({ color: getComputedStyle(link).color, background: getComputedStyle(link).backgroundColor }));
+    expect(colors.color).not.toBe(colors.background);
+  }
+  await entry.click();
+  await expect(page).toHaveURL(`${clientOrigin}/ordina/carrello`);
+  await page.getByRole("link", { name: /Menu$/ }).click();
+  await expect(entry).toBeVisible();
+  await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+  await page.reload();
+  await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
 async function expectMobileCheckoutAboveNavigation(page: Page) {
   const checkout = page.getByRole("link", { name: /Vai al checkout/ });
   const navigation = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) });
