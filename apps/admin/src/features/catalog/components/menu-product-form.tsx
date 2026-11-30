@@ -1,6 +1,9 @@
+import { MenuOptionForm } from "./menu-option-form";
+import { BoxGroupForm } from "./menu-box-group";
+import { BoxSummary, boxGroupRules } from "./menu-box-summary";
 import { MenuPairingSelect } from "./menu-pairing-select";
 import { menuImagePath, productType, PIZZA_EXTRA_OFFERS } from "@pizzaos/domain";
-import type { IndividualIngredient, IndividualOption, IndividualProduct, MenuOptionGroup, OrderingMenuSection } from "@pizzaos/domain";
+import type { IndividualIngredient, IndividualProduct, MenuOptionGroup, OrderingMenuSection } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
@@ -21,40 +24,6 @@ export function hasMenuProductChoices(product: Pick<IndividualProduct, "groups" 
   return product.groups ? product.groups.some(group => !isPreviousMenuGroup(group)) : product.options.length > 0;
 }
 
-function MenuOptionForm({ option, ingredients, baseRecipe, onChange, onRemove }: {
-  option: IndividualOption;
-  ingredients: readonly IndividualIngredient[];
-  baseRecipe: IndividualProduct["ingredients"];
-  onChange: (change: Partial<IndividualOption>) => void;
-  onRemove: () => void;
-}) {
-  const removable = ingredients.filter(ingredient => Object.hasOwn(baseRecipe, ingredient.id));
-  return <fieldset className={styles.inner}>
-    <legend>{option.name || "Nuova scelta"}</legend>
-    <div className={styles.formGrid}>
-      <label>Nome scelta<input value={option.name} required maxLength={200} onChange={event => onChange({ name: event.target.value })} /></label>
-      <MenuPriceField label="Supplemento in euro" cents={option.priceCents} onChange={priceCents => onChange({ priceCents })} />
-    </div>
-    <label>Descrizione scelta<textarea value={option.description ?? ""} maxLength={1000}
-      onChange={event => onChange({ description: event.target.value || undefined })} /></label>
-    <MenuRecipeFields label="Ingredienti aggiunti" recipe={option.ingredients} ingredients={ingredients}
-      onChange={recipe => onChange({ ingredients: recipe })} />
-    {removable.length > 0 && <fieldset className={styles.inner}>
-      <legend>Ingredienti della ricetta da rimuovere</legend>
-      <div className={styles.checkGrid}>
-        {removable.map(ingredient => <label key={ingredient.id} className={styles.check}>
-          <input type="checkbox" checked={option.removesIngredientIds?.includes(ingredient.id) ?? false} onChange={event => {
-            const remaining = option.removesIngredientIds?.filter(id => id !== ingredient.id) ?? [];
-            onChange({ removesIngredientIds: event.target.checked ? [...remaining, ingredient.id] : remaining });
-          }} />
-          {ingredient.name}
-        </label>)}
-      </div>
-    </fieldset>}
-    <div><Button type="button" variant="ghost" onClick={onRemove}>Rimuovi scelta</Button></div>
-  </fieldset>;
-}
-
 function MenuGroupForm({ group, product, ingredients, onChange }: {
   group: MenuOptionGroup;
   product: IndividualProduct;
@@ -73,7 +42,7 @@ function MenuGroupForm({ group, product, ingredients, onChange }: {
     });
   }
   return <details className={styles.optionGroup} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{group.name || "Nuovo gruppo"}</summary>
+    <summary>{group.name || "Nuovo gruppo"}{productType(product) === "box" && <span className={styles.boxRules}>{boxGroupRules(group, product.options)}</span>}</summary>
     <div className={styles.stack}>
       <div className={styles.formGrid}>
         <label>Nome gruppo<input value={group.name} required maxLength={200} onChange={event => updateGroup({ name: event.target.value })} /></label>
@@ -91,7 +60,10 @@ function MenuGroupForm({ group, product, ingredients, onChange }: {
       </label>
       {group.optionIds.map(id => {
         const option = options.get(id);
-        if (!option) return null;
+        if (!option) return <div key={id} className={styles.boxOption}>
+          <p>Alternativa mancante da verificare</p>
+          <Button type="button" variant="ghost" onClick={() => updateGroup({ optionIds: group.optionIds.filter(optionId => optionId !== id) })}>Rimuovi riferimento mancante</Button>
+        </div>;
         return <MenuOptionForm key={id} option={option} ingredients={ingredients} baseRecipe={product.ingredients}
           onChange={change => onChange({ options: product.options.map(item => item.id === id ? { ...item, ...change } : item) })}
           onRemove={() => updateGroup({ optionIds: group.optionIds.filter(optionId => optionId !== id) }, product.options.filter(item => item.id !== id))} />;
@@ -120,9 +92,15 @@ export function MenuProductChoices({ product, ingredients, onChange }: {
   onChange: (change: Partial<IndividualProduct>) => void;
 }) {
   const groups = product.groups ?? [];
+  const assigned = new Set(groups.flatMap(group => group.optionIds));
+  const previousOptions = product.options.filter(option => !product.groups || productType(product) === "box" && !assigned.has(option.id));
   return <>
-    {groups.filter(group => !isPreviousMenuGroup(group)).map(group => <MenuGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />)}
-    {!product.groups && product.options.map(option => <MenuOptionForm key={option.id} option={option} baseRecipe={product.ingredients} ingredients={ingredients}
+    {groups.filter(group => product.productType === "box" || !isPreviousMenuGroup(group)).map(group =>
+      productType(product) === "box" && group.kind === "selection"
+        ? <BoxGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />
+        : <MenuGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />)}
+    {product.groups && previousOptions.length > 0 && <p className={styles.boxWarning}>Scelte precedenti da associare a un gruppo prima della pubblicazione. I dettagli restano modificabili.</p>}
+    {previousOptions.map(option => <MenuOptionForm key={option.id} option={option} baseRecipe={product.ingredients} ingredients={ingredients}
       onChange={change => onChange({ options: product.options.map(item => item.id === option.id ? { ...item, ...change } : item) })}
       onRemove={() => onChange({ options: product.options.filter(item => item.id !== option.id) })} />)}
     {productType(product) === "box" && <Button type="button" variant="secondary" onClick={() => onChange({ groups: [...groups, {
@@ -165,41 +143,7 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
     });
   }
 
-  return <section className={styles.productEditor} aria-label="Modifica prodotto">
-    <div className={styles.header}>
-      <h3>{product.name || "Nuovo prodotto"}</h3>
-      <div className={styles.productHeaderActions}>{headerActions}
-        <Button type="button" variant="ghost" onClick={onClose} aria-label="Chiudi scheda">×</Button>
-      </div>
-    </div>
-    <div className={styles.formGrid}>
-      <label>Nome prodotto {index + 1}<input value={product.name} required maxLength={200}
-        onChange={event => onChange({ name: event.target.value })} /></label>
-      <MenuPriceField label="Prezzo base in euro" cents={product.priceCents} onChange={priceCents => onChange({ priceCents })} />
-      <label>Sezione<select value={sectionId ?? ""} onChange={event => onMove(event.target.value)}>
-        {!sectionId && <option value="">Scegli una sezione</option>}
-        {sections.map(section => <option key={section.id} value={section.id}>{section.name}</option>)}
-      </select></label>
-    </div>
-    <label>Descrizione prodotto<textarea value={product.description} maxLength={2000}
-      onChange={event => onChange({ description: event.target.value })} /></label>
-    <label className={styles.check}><input type="checkbox" checked={product.available}
-      onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
-    {type !== "meal" && <MenuRecipeFields label="Ricetta base" recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit />}
-    {type === "meal" && <MenuMealFields product={product} products={products} sections={sections} onChange={onChange} />}
-    {type === "sandwich" && <p className={styles.small}>Gli ingredienti inclusi sono rimovibili dal cliente. Gli extra comuni si gestiscono nel Magazzino.</p>}
-    {product.allergens.length > 0 && <div className={styles.row}>
-      <p className={styles.small}>Allergeni del catalogo precedente · {product.allergens.join(", ")}</p>
-      <Button type="button" variant="ghost" onClick={() => onChange({ allergens: [] })}>Rimuovi diciture precedenti</Button>
-    </div>}
-    {type !== "meal" && type !== "sandwich" && <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />}
-    {type !== "meal" && type !== "sandwich" && (groups.some(group => group.kind === "extras") || currentOffer) && <label>Formula sconto extra
-      <select value={selectedOffer} onChange={event => onChange({ extraOffer: presets.find(([name]) => name === event.target.value)?.[1] })}>
-        <option value="">Nessuna formula</option>
-        {selectedOffer === "personalizzata" && <option value="personalizzata">{currentOffer?.quota} extra, {currentOffer?.percent}%</option>}
-        {presets.map(([name, offer]) => <option key={name} value={name}>{name} · {offer.quota} extra al −{offer.percent}%</option>)}
-      </select>
-    </label>}
+  const secondaryContent = <>
     <MenuPairingSelect productId={product.id} products={products} selectedIds={product.pairingProductIds}
       onChange={pairingProductIds => onChange({ pairingProductIds })} />
     <section className={styles.photoCard} aria-label="Foto del prodotto">
@@ -223,6 +167,57 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       </label>
       {product.imageId && <div><Button type="button" variant="ghost" onClick={() => onChange({ imageId: undefined })}>Rimuovi foto</Button></div>}
     </section>
+  </>;
+
+  return <section className={styles.productEditor} aria-label="Modifica prodotto">
+    <div className={styles.header}>
+      <h3>{product.name || "Nuovo prodotto"}</h3>
+      <div className={styles.productHeaderActions}>{headerActions}
+        <Button type="button" variant="ghost" onClick={onClose} aria-label="Chiudi scheda">×</Button>
+      </div>
+    </div>
+    <div className={styles.formGrid}>
+      <label>Nome prodotto{type === "box" ? "" : ` ${index + 1}`}<input value={product.name} required maxLength={200}
+        onChange={event => onChange({ name: event.target.value })} /></label>
+      <MenuPriceField label="Prezzo base in euro" cents={product.priceCents} onChange={priceCents => onChange({ priceCents })} />
+      <label>Sezione<select value={sectionId ?? ""} onChange={event => onMove(event.target.value)}>
+        {!sectionId && <option value="">Scegli una sezione</option>}
+        {sections.map(section => <option key={section.id} value={section.id}>{section.name}</option>)}
+      </select></label>
+    </div>
+    <label>Descrizione prodotto<textarea value={product.description} maxLength={2000}
+      onChange={event => onChange({ description: event.target.value })} /></label>
+    <label className={styles.check}><input type="checkbox" checked={product.available}
+      onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
+    {type !== "meal" && <MenuRecipeFields label={type === "box" ? "Sempre incluso nella box" : "Ricetta base"}
+      help={type === "box" ? "Seleziona dal Magazzino ciò che è incluso in ogni box: una unità per voce." : undefined}
+      recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit />}
+    {type === "box" && Object.keys(product.ingredients).length === 0 && <p className={styles.small}>Nessun contenuto fisso: il contenuto può dipendere interamente dalle scelte del cliente.</p>}
+    {type === "meal" && <MenuMealFields product={product} products={products} sections={sections} onChange={onChange} />}
+    {type === "sandwich" && <p className={styles.small}>Gli ingredienti inclusi sono rimovibili dal cliente. Gli extra comuni si gestiscono nel Magazzino.</p>}
+    {product.allergens.length > 0 && <div className={styles.row}>
+      <p className={styles.small}>Allergeni del catalogo precedente · {product.allergens.join(", ")}</p>
+      <Button type="button" variant="ghost" onClick={() => onChange({ allergens: [] })}>Rimuovi diciture precedenti</Button>
+    </div>}
+    {type === "box" ? <section className={styles.boxSection} aria-label="Scelte del cliente">
+      <h4>Scelte del cliente</h4>
+      <p className={styles.small}>Definisci cosa può scegliere il cliente e in quali quantità.</p>
+      <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />
+    </section> : type !== "meal" && type !== "sandwich" && <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />}
+    {type === "box" && <BoxSummary product={product} ingredients={ingredients} />}
+    {type === "box" && <details className={styles.boxSecondary}>
+      <summary>Foto e abbinamenti</summary>
+      <p className={styles.small}>Gli abbinamenti sono suggerimenti da acquistare separatamente, non contenuti della box.</p>
+      {secondaryContent}
+    </details>}
+    {type !== "meal" && type !== "sandwich" && (groups.some(group => group.kind === "extras") || currentOffer) && <label>Formula sconto extra
+      <select value={selectedOffer} onChange={event => onChange({ extraOffer: presets.find(([name]) => name === event.target.value)?.[1] })}>
+        <option value="">Nessuna formula</option>
+        {selectedOffer === "personalizzata" && <option value="personalizzata">{currentOffer?.quota} extra, {currentOffer?.percent}%</option>}
+        {presets.map(([name, offer]) => <option key={name} value={name}>{name} · {offer.quota} extra al −{offer.percent}%</option>)}
+      </select>
+    </label>}
+    {type !== "box" && secondaryContent}
     <div><Button type="button" variant="ghost" onClick={onRemove}>Rimuovi prodotto dalla bozza</Button></div>
   </section>;
 }

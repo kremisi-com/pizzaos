@@ -1,6 +1,6 @@
 # Requisiti proposti — composizione Box
 
-Da confermare prima dei test e dell'implementazione insieme al design generale.
+Approvati da Andrea il 30 novembre 2026 insieme al piano generale.
 
 - R1. La Box distingue contenuto sempre incluso e scelte del cliente; Pizza, Panino, Prodotto e Menu mantengono il comportamento corrente. Le voci incluse provengono dal Magazzino, non dai prodotti del catalogo.
 - R2. Con Apribottiglie incluso, tre birre obbligatorie e ripetizioni consentite, l'operatore legge tutte queste regole senza aprire il gruppo. Due alternative e nessuna ripetizione devono risultare distinguibili da tre alternative ripetibili.

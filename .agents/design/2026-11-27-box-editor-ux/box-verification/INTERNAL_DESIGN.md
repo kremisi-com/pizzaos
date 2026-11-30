@@ -9,4 +9,4 @@
 - Coprire prezzo base e opzioni gratuite/a supplemento, ripetizioni e gruppi multipli senza dipendere da testi promozionali del fixture.
 - Aggiornare flusso menu-ordering e README catalogo dopo implementazione. Riesaminare i soli cambiamenti del task prima di commit/push.
 
-Checklist: [ ] V1 dati locali e supplementi; [ ] V2 più gruppi; [ ] V3 incompletezza; [ ] V4 salvataggio/pubblicazione; [ ] V5 abbinamenti/foto; [ ] V6 percorso browser; [ ] V7 accessibilità/layout; [ ] V8 documentazione ed evidenze.
+Checklist: [x] V1 dati locali e supplementi; [x] V2 più gruppi; [x] V3 incompletezza; [x] V4 salvataggio/pubblicazione; [x] V5 abbinamenti/foto; [x] V6 percorso browser; [x] V7 accessibilità/layout; [x] V8 documentazione ed evidenze.

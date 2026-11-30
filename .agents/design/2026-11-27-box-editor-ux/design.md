@@ -1,6 +1,6 @@
 # Piano UX per la configurazione Box
 
-Stato: proposta da approvare. La richiesta autorizza la pianificazione, non l'implementazione né l'adozione dei testi proposti. Nessun comportamento corrente viene ridefinito come approvato da questo documento.
+Stato: approvato per l'implementazione da Andrea il 30 novembre 2026 con «Implementa il piano». Le verifiche e i limiti sono nel [riesame](REVIEW.md).
 
 ## Obiettivo e perimetro
 
@@ -18,7 +18,7 @@ Fonti: [catalogo admin](../../../apps/admin/src/features/catalog/README.md), [fl
 
 La Box mantiene scelte dal Magazzino. Il Menu collega prodotti del catalogo: l'esempio precedente in chat «scegli una pizza» appartiene al Menu e non viene trasferito alla Box.
 
-## Proposta da approvare
+## Proposta approvata
 
 1. Conservare l'editor nella scheda attuale, con sezioni leggibili: informazioni, composizione, riepilogo, impostazioni secondarie. Evitare un wizard per la modifica quotidiana.
 2. Per Box sostituire Ricetta base con **Sempre incluso nella box**. Aiuto proposto: «Seleziona dal Magazzino ciò che è incluso in ogni box: una unità per voce». Se vuoto, esplicitare che tutto il contenuto può dipendere dalle scelte.
@@ -30,18 +30,18 @@ La Box mantiene scelte dal Magazzino. Il Menu collega prodotti del catalogo: l'e
 8. Rendere secondari abbinamenti e foto, mantenendo accessibili disponibilità e stato di salvataggio. Spiegare che gli abbinamenti sono acquisti separati.
 9. Proporre di rimuovere il numero dall'etichetta Nome prodotto nella sola Box. Nome prodotto, descrizione e titoli salvati non vengono riscritti.
 
-### Decisioni da confermare prima del codice
+### Decisioni confermate con l’approvazione del piano
 
 - Approvazione della struttura nella scheda esistente, senza wizard.
 - Etichette e testi di aiuto, inclusa la rimozione dell'indice da Nome prodotto.
 - Aggiunta guidata dal Magazzino con conferma esplicita dei dati, mantenendo l'editor completo per casi complessi.
 - Controlli quantità esatta/intervallo e posizione delle impostazioni secondarie.
 
-Queste scelte sono proposte, non decisioni aggiunte al registro. Dopo la conferma registrare solo le scelte approvate e riallineare i requisiti prima dell'implementazione. I dati commerciali continuano a essere configurati dal pannello; nessuna modifica diretta a box, nomi o prezzi delle sedi.
+Queste scelte sono approvate con la richiesta di implementazione e registrate in [Editor Box dedicato](../../product-definition/decisions.md#editor-box-dedicato). I dati commerciali continuano a essere configurati dal pannello; nessuna modifica diretta a box, nomi o prezzi delle sedi.
 
 ## Sequenza
 
-Due incrementi verificabili: [editor](box-composition/REQUIREMENTS.md), poi [riepilogo e flusso completo](box-verification/REQUIREMENTS.md). Task dettagliati in [TASKS.md](TASKS.md). Entrambi dipendono dalla conferma della proposta.
+Due incrementi verificabili: [editor](box-composition/REQUIREMENTS.md), poi [riepilogo e flusso completo](box-verification/REQUIREMENTS.md). Task dettagliati in [TASKS.md](TASKS.md). Entrambi sono autorizzati dalla conferma del 30 novembre 2026.
 
 Nell'implementazione applicare TDD della skill SDD: l'agente dei test riceve soltanto REQUIREMENTS e CONTRACT_DESIGN; l'agente di implementazione può leggere INTERNAL_DESIGN. Nessun agente di implementazione è avviato durante la pianificazione.
 
@@ -61,4 +61,4 @@ Comandi: `pnpm --filter @pizzaos/admin lint`, `typecheck`, `test`, `build`; Play
 
 Nella stessa implementazione aggiornare il README catalogo e il flusso proprietario con casi limite e test. Inventario/roadmap solo se cambia copertura o lavoro residuo. Verificare diff e stato, commit e push dei soli file della richiesta, conferma del commit sul remoto. Un push non attesta un collaudo online.
 
-Questa pianificazione non modifica applicazione, contratti o dati; non richiede l'esecuzione delle suite applicative. Restano da eseguire tutte le verifiche dell'implementazione.
+La pianificazione iniziale non modificava l'applicazione. L'implementazione autorizzata e le verifiche effettive sono registrate nel [riesame](REVIEW.md), separatamente dalle evidenze online.

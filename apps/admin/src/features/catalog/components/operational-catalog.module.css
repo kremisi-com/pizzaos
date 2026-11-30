@@ -517,3 +517,79 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* The Box editor follows the existing detail panel scroll and form controls. */
+.boxSection,
+.boxSummary {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.boxSection h4,
+.boxSummary h4,
+.boxSummary p {
+  margin: 0;
+}
+
+.boxGroup,
+.boxOption,
+.boxSecondary,
+.boxSummary {
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 0.75rem;
+}
+
+.boxGroup > summary,
+.boxOption > summary,
+.boxSecondary > summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+.boxGroup > div,
+.boxOption > fieldset,
+.boxSecondary > :not(summary) {
+  margin-top: 0.85rem;
+}
+
+.boxRules,
+.boxOption > summary > span {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--pizzaos-color-foreground-muted);
+}
+
+.boxWarning {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--pizzaos-color-foreground);
+  font-weight: 600;
+}
+
+.boxSummary {
+  background: var(--pizzaos-color-background-accent);
+  overflow-wrap: anywhere;
+}
+
+.boxSummary ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.boxAddButton {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 0.65rem;
+  background: var(--pizzaos-color-background-accent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

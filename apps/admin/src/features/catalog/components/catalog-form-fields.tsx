@@ -4,14 +4,16 @@ import { Button } from "@pizzaos/ui";
 import { useId, useRef, useState } from "react";
 import styles from "./operational-catalog.module.css";
 
-export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false }: {
+export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false, help }: {
   label: string;
   ingredients: readonly IndividualIngredient[];
   recipe: Record<string, number | null>;
   onChange: (recipe: Record<string, number | null>) => void;
   singleUnit?: boolean;
+  help?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const ingredientTrigger = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState("");
   const selected = new Set(Object.keys(recipe));
   const remaining = ingredients.filter(ingredient => !selected.has(ingredient.id));
@@ -33,11 +35,18 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
     const matching = ingredients.filter(ingredient => ingredient.name.toLocaleLowerCase("it-IT").includes(search.toLocaleLowerCase("it-IT")));
     return <fieldset className={styles.inner}>
       <legend>{label}</legend>
-      <div className={styles.ingredientSelect}>
-        <button type="button" className={styles.selectTrigger} aria-label={`Seleziona ingredienti per ${label}`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <div className={styles.ingredientSelect} onKeyDown={event => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          ingredientTrigger.current?.focus();
+        }
+      }}>
+        <button ref={ingredientTrigger} type="button" className={styles.selectTrigger} aria-label={`Seleziona ingredienti per ${label}`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
           <span>{selected.size ? [...selected].map(id => names.get(id) || "Ingrediente da verificare").join(", ") : "Scegli gli ingredienti"}</span><span aria-hidden="true">⌄</span>
         </button>
-        <p className={styles.small}>Una unità per ogni ingrediente selezionato.</p>
+        <p className={styles.small}>{help ?? "Una unità per ogni ingrediente selezionato."}</p>
         <div className={styles.chips}>{[...selected].map(id => <button type="button" key={id}
           aria-label={`Rimuovi ${names.get(id) || "Ingrediente da verificare"} da ${label}`} onClick={() => toggle(id, false)}>{names.get(id) || "Ingrediente da verificare"} ×</button>)}</div>
         {open && <div className={styles.ingredientOptions}>
@@ -46,7 +55,7 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
             <input type="checkbox" checked={selected.has(ingredient.id)} onChange={event => toggle(ingredient.id, event.target.checked)} />{ingredient.name || "Senza nome"}
           </label>)}
           {!ingredients.length ? <p>Aggiungi prima gli ingredienti in Magazzino.</p> : !matching.length && <p>Nessun ingrediente corrisponde alla ricerca.</p>}
-          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Chiudi ingredienti</Button>
+          <Button type="button" variant="ghost" onClick={() => { setOpen(false); ingredientTrigger.current?.focus(); }}>Chiudi ingredienti</Button>
         </div>}
       </div>
     </fieldset>;

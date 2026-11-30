@@ -9,4 +9,4 @@
 - Collegare le mutazioni allo stesso onChange e al contenitore di autosalvataggio esistente; verificare gli eventi blur quando si chiudono dettagli o controlli.
 - CSS limitato ai componenti Box; rispettare scroll e layout della scheda operativa.
 
-Checklist: [ ] R1 isolamento tipi; [ ] R2 riepilogo gruppo; [ ] R3 D86; [ ] R4 quantità; [ ] R5 aggiunta/conferma/annulla; [ ] R6 dettagli senza perdita; [ ] R7 dati precedenti e riferimenti mancanti; [ ] R8 autosalvataggio/errori; [ ] R9 accessibilità e viewport.
+Checklist: [x] R1 isolamento tipi; [x] R2 riepilogo gruppo; [x] R3 D86; [x] R4 quantità; [x] R5 aggiunta/conferma/annulla; [x] R6 dettagli senza perdita; [x] R7 dati precedenti e riferimenti mancanti; [x] R8 autosalvataggio/errori; [x] R9 accessibilità e viewport.
