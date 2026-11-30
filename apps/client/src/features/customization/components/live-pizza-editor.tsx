@@ -71,7 +71,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
   const specificGroups = allGroups.filter(group => !groups.includes(group));
   const preview = resolveMenuComposition(product, selections);
   const lineQuantity = line?.quantity ?? quantity;
-  const canSave = !disabled && product.available && preview.valid;
+  const canSave = !disabled && product.available && product.standaloneAvailable !== false && preview.valid;
   const requiredGroup = allGroups.find(group => selectionCount(group, selections) < group.min);
   const requiredGroupId = requiredGroup?.id;
   const requiredSection = requiredGroup && groups.some(group => group.id === requiredGroup.id) ? requiredGroup.kind : null;

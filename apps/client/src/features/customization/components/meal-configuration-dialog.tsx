@@ -61,7 +61,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
   }
   const preview = resolveMealComposition(product, selections, store.products);
   const count = line?.quantity ?? quantity;
-  const orderingDisabled = disabled || !store.acceptingOrders;
+  const orderingDisabled = disabled || !store.acceptingOrders || product.standaloneAvailable === false;
   const canSave = !orderingDisabled && product.available && preview.valid;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]
     .filter(label => avoid.some(value => menuAllergenKey(label) === menuAllergenKey(value)));

@@ -18,11 +18,12 @@ export function MenuPreview({ menu, storeId, ingredients }: {
     })
   }));
   const products = new Map(describedProducts.map(product => [product.id, product]));
+  const sections = menu.sections.filter(section => section.hidden !== true);
   return <section className={styles.preview} aria-label="Anteprima menu">
     <h3>{menu.name}</h3>
     {menu.kitchenNotice && <p>{menu.kitchenNotice}</p>}
-    {menu.sections.length === 0 && <p>Il menu non ha ancora sezioni.</p>}
-    {menu.sections.map(section => <section key={section.id} className={styles.stack} aria-label={section.name}>
+    {sections.length === 0 && <p>Il menu non contiene categorie visibili.</p>}
+    {sections.map(section => <section key={section.id} className={styles.stack} aria-label={section.name}>
       <h4>{section.name}</h4>
       {section.description && <p>{section.description}</p>}
       {section.productIds.length === 0 && <p className={styles.small}>Nessun prodotto nella sezione.</p>}

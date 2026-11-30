@@ -1,0 +1,1 @@
+- [x] **category-visibility**: configurare e pubblicare la visibilità delle categorie, preservare componenti Box/Menu e impedire acquisti singoli, con switch accessibile, contratti, API, client, documentazione e verifica browser.

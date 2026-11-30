@@ -14,6 +14,7 @@ export function lineChoiceLabels(product: IndividualProduct | undefined, line: I
 
 export function lineIssue(product: IndividualProduct | undefined, line: IndividualLine, products: readonly IndividualProduct[] = []): string | undefined {
   if (!product) return "Prodotto non più nel menu";
+  if (product.standaloneAvailable === false) return "Prodotto non acquistabile singolarmente";
   if (!product.available) return "Prodotto esaurito";
   if (product.maxAvailable !== undefined && line.quantity > product.maxAvailable) {
     return `Disponibili al massimo ${product.maxAvailable} unità. Riduci la quantità.`;

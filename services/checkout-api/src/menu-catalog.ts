@@ -76,8 +76,9 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
   const sectionIds = new Set<string>();
   const listedProducts = new Set<string>();
   for (const section of draft.sections) {
-    if (!isMenuRecord(section) || !only(section, ["id", "name", "description", "productIds"]) || !isId(section.id) ||
+    if (!isMenuRecord(section) || !only(section, ["id", "name", "description", "productIds", "hidden"]) || !isId(section.id) ||
       !isText(section.name) || sectionIds.has(section.id) || !isUniqueStrings(section.productIds, 500) ||
+      (section.hidden !== undefined && typeof section.hidden !== "boolean") ||
       (section.description !== undefined && !isText(section.description, 1000))) invalid("Sezione del menu non valida.");
     sectionIds.add(section.id);
     for (const productId of section.productIds) {

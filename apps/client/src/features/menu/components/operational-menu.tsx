@@ -16,17 +16,21 @@ function optionCount(group: MenuOptionGroup, choices: MenuSelection[]): number {
 
 function ConfigurationDialog(props: Parameters<typeof GenericConfigurationDialog>[0]) {
   const [pairing, setPairing] = useState<IndividualProduct | null>(null);
+  const currentProduct = props.store.products.find(item => item.id === props.product.id) ?? props.product;
   function choosePairing(product: IndividualProduct) {
+    if (props.store.products.find(item => item.id === product.id)?.standaloneAvailable === false) return;
     if (product.groups?.length || product.pizza || isCatalogBundle(product)) setPairing(product);
     else props.onSave({ productId: product.id, quantity: 1, optionIds: [], notes: "" });
   }
+  const configuredProps = { ...props, product: currentProduct, disabled: props.disabled || currentProduct.standaloneAvailable === false,
+    onSave: (line: IndividualLine) => { if (currentProduct.standaloneAvailable !== false) props.onSave(line); } };
   const onChoosePairing = props.line ? undefined : choosePairing;
   return <>
-    {productType(props.product) === "meal" ? <MealConfigurationDialog {...props} onChoosePairing={onChoosePairing} />
-      : productType(props.product) === "box" ? <BoxConfigurationDialog {...props} onChoosePairing={onChoosePairing} />
+    {productType(props.product) === "meal" ? <MealConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />
+      : productType(props.product) === "box" ? <BoxConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />
       : props.product.pizza || productType(props.product) === "sandwich"
-        ? <LivePizzaEditor {...props} onChoosePairing={onChoosePairing} />
-        : <GenericConfigurationDialog {...props} onChoosePairing={onChoosePairing} />}
+        ? <LivePizzaEditor {...configuredProps} onChoosePairing={onChoosePairing} />
+        : <GenericConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />}
     {pairing && <ConfigurationDialog {...props} product={pairing} line={undefined} quantity={1} edit={false}
       initialSelections={undefined} onClose={() => setPairing(null)} />}
   </>;
@@ -93,6 +97,7 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
         <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Chiudi personalizzazione">×</button>
       </header>
       <div className={styles.dialogBody}>
+        {product.standaloneAvailable === false && <p className={styles.warning} role="status">Questo prodotto non è acquistabile singolarmente.</p>}
         {recovered && <p className={styles.warning} role="status">{recoveryMessage}</p>}
         {groups.map(group => {
           const count = optionCount(group, choices);
@@ -229,9 +234,10 @@ export function OperationalMenu({ store, preferences, disabled = false, onAdd }:
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const products = new Map(store.products.map(product => [product.id, product]));
   const sections = (store.menu?.sections ?? [{ id: "prodotti", name: "Prodotti", description: undefined, productIds: store.products.map(product => product.id) }])
+    .filter(section => section.hidden !== true)
     .map(section => ({ ...section, products: section.productIds.flatMap(id => {
       const product = products.get(id);
-      return product ? [product] : [];
+      return product && product.standaloneAvailable !== false ? [product] : [];
     }) })).filter(section => section.products.length);
   const firstSectionOfProduct = new Map<string, string>();
   for (const section of sections) {

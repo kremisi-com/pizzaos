@@ -43,7 +43,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
   if (recoveryNeeded) setDraft({ selections: choices, recovered: true });
   const recovered = draft.recovered || recoveryNeeded;
   const preview = resolveMealComposition(product, choices, store.products);
-  const orderingDisabled = disabled || !store.acceptingOrders || !product.available;
+  const orderingDisabled = disabled || !store.acceptingOrders || !product.available || product.standaloneAvailable === false;
   const count = line?.quantity ?? quantity;
   const canSave = !orderingDisabled && preview.valid;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]

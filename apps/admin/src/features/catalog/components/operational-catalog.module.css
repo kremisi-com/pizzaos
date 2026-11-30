@@ -593,3 +593,4 @@
   font-weight: 600;
   cursor: pointer;
 }
+.categoryNameActions { display: inline-flex; align-items: center; gap: 4px; }

@@ -1,0 +1,10 @@
+.control { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.icon { color: var(--pizzaos-color-foreground-muted); }
+.active { color: var(--pizzaos-color-primary); }
+.switch { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 36px; padding: 4px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.switch:focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 2px; }
+.track { position: relative; display: block; width: 36px; height: 20px; border-radius: 12px; background: var(--pizzaos-brand-navy); }
+.switch[aria-checked="true"] .track { background: var(--pizzaos-color-foreground-muted); }
+.thumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: transform 150ms ease; }
+.switch[aria-checked="true"] .thumb { transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }

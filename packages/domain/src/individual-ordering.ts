@@ -27,6 +27,8 @@ export interface IndividualProduct {
   allergens: string[]; ingredients: Record<string, number | null>; options: IndividualOption[];
   /** Whether menu cards show recipe ingredients; absent means visible. */
   showRecipeInMenu?: boolean;
+  /** Public projection only: false permits use inside Box/Menu but prevents standalone purchase. */
+  standaloneAvailable?: boolean;
   groups?: MenuOptionGroup[]; extraOffer?: MenuExtraOffer; pairingProductIds?: string[]; imageId?: string;
   food?: MenuFoodInformation;
   /** Public projection of exhaustion; manual unavailability remains separate. */

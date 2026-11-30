@@ -24,13 +24,14 @@ export function IndividualAdditions({ api, order, avoid, onChanged }: { api: Ind
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    void api.catalog(order.storeId).then(value => { if (active) { setStore(value); setProductId(value.products.find(product => product.available)?.id ?? ""); } }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Menu non disponibile."); });
+    void api.catalog(order.storeId).then(value => { if (active) { setStore(value); setProductId(value.products.find(product => product.available && product.standaloneAvailable !== false)?.id ?? ""); } }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Menu non disponibile."); });
     return () => { active = false; };
   }, [api, order.storeId, enabled]);
   if (!enabled || !api.additionQuote || !api.additions) return null;
-  const product = store?.products.find(item => item.id === productId);
+  const product = store?.products.find(item => item.id === productId && item.available && item.standaloneAvailable !== false);
   const keyName = `pizzaos.individual-addition.${order.id}`;
   function addLine(line: IndividualLine) {
+    if (!store?.products.some(item => item.id === line.productId && item.available && item.standaloneAvailable !== false)) return;
     setLines(current => [...current, { ...line, quantity }]);
     setQuote(null);
   }
@@ -73,7 +74,7 @@ export function IndividualAdditions({ api, order, avoid, onChanged }: { api: Ind
   }
   return <details className={styles.additions}><summary>Aggiungi prodotti a questo ordine</summary><p className={styles.small}>Puoi aggiungere prodotti prima dell&apos;accettazione. L&apos;ordine originale resta invariato finché l&apos;eventuale pagamento aggiuntivo non è confermato.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}{notice && <p className={styles.notice} role="status">{notice}</p>}
-    {!pending && <><label>Prodotto da aggiungere<select value={productId} onChange={event => setProductId(event.target.value)}>{store?.products.filter(item => item.available).map(item => <option key={item.id} value={item.id}>{item.name} · {money(item.priceCents)}</option>)}</select></label>
+    {!pending && <><label>Prodotto da aggiungere<select value={productId} onChange={event => setProductId(event.target.value)}>{store?.products.filter(item => item.available && item.standaloneAvailable !== false).map(item => <option key={item.id} value={item.id}>{item.name} · {money(item.priceCents)}</option>)}</select></label>
       <label>Quantità da aggiungere<input type="number" min="1" max="99" step="1" value={quantity} onChange={event => setQuantity(Number(event.target.value))} /></label>
       {store && product && (product.options.length > 0 || product.meal) && <MenuLineEditor key={product.id} store={store} product={product} quantity={quantity} disabled={busy || !Number.isInteger(quantity) || quantity < 1 || quantity > 100}
         avoid={avoid} onSave={addLine} />}

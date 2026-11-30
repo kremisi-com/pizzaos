@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MenuProductForm } from "./menu-product-form";
 import { blankPizzaCatalog, createPizzaEntry, PizzaCustomCard, PizzaSettingsPanel, PizzaTastePanel } from "./menu-pizza-panels";
 import styles from "./operational-catalog.module.css";
+import { CategoryVisibilitySwitch } from "./category-visibility-switch";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -158,7 +159,11 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
             }} /> : <h3>{section.name || "Nuova sezione"}</h3>}
         </div>
         <div className={styles.actions}>
-          <Button type="button" variant="ghost" onClick={() => setEditingSectionId(section.id)}>Modifica nome</Button>
+          <div className={styles.categoryNameActions}>
+            <Button type="button" variant="ghost" onClick={() => setEditingSectionId(section.id)}>Modifica nome</Button>
+            <CategoryVisibilitySwitch name={section.name || "Nuova sezione"} hidden={section.hidden === true}
+              onChange={hidden => updateSection(section.id, { hidden })} />
+          </div>
           <MoveButtons label={section.name || "sezione"} index={index} count={draft.sections.length}
             onMove={offset => onChange({ ...draft, sections: move(draft.sections, index, offset) })} />
           {section.productIds.length === 0 && <Button type="button" variant="ghost" onClick={() => onChange({

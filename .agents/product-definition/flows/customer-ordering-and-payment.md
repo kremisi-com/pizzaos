@@ -160,3 +160,5 @@ Le note restano modificabili prima della preparazione; l'annullamento cliente è
 Conferme individuali e gruppo raggiungono la pagina dedicata. Le vecchie ancore `/ordina#i-tuoi-ordini` e `/ordina#ordine-ID` vengono normalizzate mantenendo il riferimento; `/orders` in modalità live raggiunge la pagina operativa, mentre la demo conserva il proprio schermo e repository locali. Reload e cronologia mantengono la sezione corretta.
 
 Verifica locale: [contratto della schermata](../../../apps/client/src/test/operational-orders.test.tsx), [browser con servizio isolato](../../../tests/e2e/customer-orders.spec.ts), `pnpm exec playwright test --config playwright.customer-orders.config.ts`. Prove locali e stato online restano distinti.
+
+Le righe singole di prodotti presenti soltanto in categorie nascoste richiedono correzione del carrello: il preventivo canonico restituisce `product_unavailable`, anche per riordini o richieste dirette. I componenti dentro Box/Menu restano validi; ordini confermati e contributi già pagati mantengono gli snapshot. [Regole di visibilità delle categorie](menu-ordering.md#categorie-non-visibili).

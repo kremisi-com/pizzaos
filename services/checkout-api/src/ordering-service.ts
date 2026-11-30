@@ -116,6 +116,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   const ids = new Set(store.ingredients.map(item => item.id));
   for (const product of store.products) {
     if (!record(product)) fail("invalid_input", "Prodotto non valido.");
+    if (Object.hasOwn(product, "standaloneAvailable")) invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
     identifier(product.id); text(product.name, 200, allowIncompleteProductNames); text(product.description, 2000, true); integer(product.priceCents);
     if (typeof product.available !== "boolean" || !Array.isArray(product.options) || !Array.isArray(product.allergens)) fail("invalid_input", "Prodotto incompleto.");
     product.allergens.forEach(allergen => text(allergen)); recipeValid(product.ingredients, ids);
@@ -187,6 +188,11 @@ function describeFood(product: IndividualProduct, store: IndividualStore): Indiv
   const used = new Set([...Object.keys(product.ingredients), ...product.options.flatMap(option => Object.keys(option.ingredients))]);
   return { ...product, foodIngredients: store.ingredients.filter(item => used.has(item.id))
     .map(({ id, name, food }) => ({ id, name, ...(food ? { food } : {}) })) };
+}
+
+/** Only the published category membership determines standalone sale; legacy stores have no restriction. */
+function standaloneProductIds(store: IndividualStore): Set<string> | undefined {
+  return store.menu ? new Set(store.menu.sections.filter(section => section.hidden !== true).flatMap(section => section.productIds)) : undefined;
 }
 
 function publicProduct(product: IndividualProduct, store: IndividualStore, reserved: Record<string, number>): IndividualProduct {
@@ -298,6 +304,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const recipe: Record<string, number> = {};
     let subtotalCents = 0;
     const products = inventoryExtraProducts(store);
+    const standalone = standaloneProductIds(store);
     const lines = cartLines.map((line, index) => {
       const locked = context?.lockedLines.find(item => item.index === index);
       if (locked) {
@@ -307,6 +314,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
       const product = products.find(item => item.id === line.productId);
       if (!product?.available) fail("product_unavailable", "Un prodotto non è disponibile: correggi il carrello.");
+      if (standalone && !standalone.has(product.id)) fail("product_unavailable", "Un prodotto non è più acquistabile singolarmente: correggi il carrello.");
       if (store.outOfStockBehavior !== "allow" && hasZeroStock(product.ingredients, store)) {
         fail("inventory_changed", "Un prodotto è esaurito: correggi il carrello.");
       }
@@ -678,6 +686,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (publicStore.menu) delete publicStore.menu.pizzaCatalog;
     publicStore.ingredients = [];
     const products = inventoryExtraProducts(store);
+    const standalone = standaloneProductIds(store);
     const hiddenProductIds = new Set(store.outOfStockBehavior === "hide"
       ? products.filter(product => hasZeroStock(product.ingredients, store)).map(product => product.id) : []);
     publicStore.products = products
@@ -695,11 +704,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     publicStore.products = publicStore.products.filter(product => !hiddenProductIds.has(product.id));
     for (const product of publicStore.products) {
-      if (product.pairingProductIds) product.pairingProductIds = product.pairingProductIds.filter(id => !hiddenProductIds.has(id));
+      if (standalone && !standalone.has(product.id)) product.standaloneAvailable = false;
+      else delete product.standaloneAvailable;
+      if (product.pairingProductIds) product.pairingProductIds = product.pairingProductIds.filter(id => !hiddenProductIds.has(id) && (!standalone || standalone.has(id)));
     }
-    if (publicStore.menu && hiddenProductIds.size > 0) publicStore.menu.sections = publicStore.menu.sections
+    if (publicStore.menu) publicStore.menu.sections = publicStore.menu.sections.filter(section => section.hidden !== true)
       .map(section => ({ ...section, productIds: section.productIds.filter(id => !hiddenProductIds.has(id)) }))
-      .filter(section => section.productIds.length > 0);
+      .filter(section => hiddenProductIds.size === 0 || section.productIds.length > 0);
     publicStore.slots = remainingSlots(state, store, instant);
     return publicStore;
   }
@@ -1093,6 +1104,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const existing = Object.hasOwn(state.stores, input.id) ? state.stores[input.id] : undefined;
         if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
         if (existing) operator(state, user, input.id);
+        if (Array.isArray(input.products) && input.products.some(product => record(product) && Object.hasOwn(product, "standaloneAvailable"))) {
+          invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
+        }
         if (input.configurationRevision !== undefined) {
           text(input.configurationRevision, 200);
           if (!/^[a-f0-9]{64}$/.test(input.configurationRevision)) invalid("Versione della configurazione non valida.");

@@ -11,6 +11,8 @@ export interface OrderingMenuSection {
   id: string;
   name: string;
   description?: string;
+  /** Hidden categories remain in the operator's catalog; absent or false means visible. */
+  hidden?: boolean;
   productIds: string[];
 }
 

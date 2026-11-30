@@ -12,7 +12,7 @@ export function ProductPairings({ store, product, disabled, onChoose, simpleOnly
 }) {
   const titleId = useId();
   const [message, setMessage] = useState("");
-  const pairings = store.products.filter(item => item.available && product.pairingProductIds?.includes(item.id)
+  const pairings = store.products.filter(item => item.available && item.standaloneAvailable !== false && product.pairingProductIds?.includes(item.id)
     && (!simpleOnly || !item.groups?.length && !item.pizza && item.productType !== "meal"));
   if (!onChoose || pairings.length === 0) return null;
   return <section className={styles.pairingsSection} aria-labelledby={titleId}>

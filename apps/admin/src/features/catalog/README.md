@@ -74,3 +74,7 @@ Le Box dal Magazzino restano leggibili con riepilogo precedente e richiedono **R
 
 
 Sotto **Ricetta base**, **visualizza ricetta nel menu** è selezionato di default. Si salva automaticamente nella bozza e, dopo la pubblicazione, governa la riga ingredienti sulla card cliente. Ricetta e allergeni restano disponibili nel dettaglio. Test: `src/test/menu-autosave.test.tsx`.
+
+### Visibilità delle categorie
+
+Accanto a **Modifica nome**, lo switch fra occhio e occhio sbarrato salva `OrderingMenuSection.hidden`: sinistra visibile, destra nascosta, default visibile. Mouse/tastiera e stato accessibile seguono il controllo locale `CategoryVisibilitySwitch`; nessun nome viene modificato. La categoria rimane nell'editor e nei filtri Box/Menu, mentre `MenuPreview` la omette dalla presentazione cliente. Autosalvataggio, reload/duplicazione e pubblicazione conservano il valore; il menu cliente cambia soltanto pubblicando. Una categoria visibile consente la vendita singola dei propri prodotti anche se appartengono a categorie nascoste. Test `hidden-menu-categories.test.tsx` e browser `hidden-menu-categories.spec.ts`. [Regole](../../../../../.agents/product-definition/flows/menu-ordering.md#categorie-non-visibili).
