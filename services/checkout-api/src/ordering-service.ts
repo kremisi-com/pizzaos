@@ -101,6 +101,24 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   }
   if (store.contactEmail !== undefined && store.contactEmail !== "") email(store.contactEmail);
   if (store.contactPhone !== undefined) text(store.contactPhone, 100, true);
+  if (store.publicInformation !== undefined) {
+    const information = store.publicInformation;
+    if (!record(information)) invalid("Informazioni pubbliche non valide.");
+    for (const [key, value] of Object.entries(information)) {
+      if (!["notice", "websiteUrl", "facebookUrl", "instagramUrl", "allergenNotice", "services", "paymentMethods"].includes(key)) {
+        invalid("Campo delle informazioni pubbliche non valido.");
+      }
+      const link = key.endsWith("Url");
+      text(value, link ? 2048 : 2000, true);
+      if (link && value !== "") {
+        let url: URL;
+        try { url = new URL(value as string); } catch { invalid("Inserisci un link http o https valido."); }
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+          invalid("Inserisci un link http o https senza credenziali.");
+        }
+      }
+    }
+  }
   if (store.outOfStockBehavior !== undefined && !["allow", "disable", "hide"].includes(store.outOfStockBehavior)) {
     invalid("Comportamento dei prodotti esauriti non valido.");
   }
@@ -678,7 +696,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     ensureCalendar(state, store, instant);
     const operatorView = member(state, actor, store.id);
     if (operatorView) {
-      const operatorStore = { ...copy(store), configurationRevision: storeConfigurationVersion(store) };
+      const operatorStore = { ...copy(store), openingHours: store.orderSchedule?.days.map(day => ({
+        weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
+      })), configurationRevision: storeConfigurationVersion(store) };
       return store.orderSchedule ? {
         ...operatorStore, slots: remainingSlots(state, store, instant), protectedOrderDates: protectedOrderDates(state, store, instant)
       } : operatorStore;
@@ -686,7 +706,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const reserved = ingredientsReserved(state, store.id);
     const publicStore = copy(store);
     delete publicStore.configurationRevision;
-    delete publicStore.address;
+    publicStore.openingHours = store.orderSchedule?.days.map(day => ({
+      weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
+    }));
     delete publicStore.orderSchedule;
     delete publicStore.protectedOrderDates;
     if (publicStore.menu) delete publicStore.menu.pizzaCatalog;
@@ -1143,6 +1165,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         let next = input.outOfStockBehavior === undefined && existing?.outOfStockBehavior !== undefined
           ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
+        if (input.publicInformation === undefined && existing?.publicInformation !== undefined) {
+          next = { ...next, publicInformation: existing.publicInformation };
+        }
         if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
           next = { ...next, logoImageId: existing.logoImageId };
         }
@@ -1218,6 +1243,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
         delete saved.protectedOrderDates;
         delete saved.configurationRevision;
+        delete saved.openingHours;
         state.stores[input.id] = saved;
         if (existing && !existing.menu && JSON.stringify(existing.products) !== JSON.stringify(saved.products)) {
           const current = workspace(state, existing);

@@ -139,3 +139,7 @@ Il pulsante ricevuto dopo il form della landing apre `/poc` senza chiedere la pa
 `src/composition/session-mode.ts` verifica la sessione con il servizio; il middleware riporta alla home demo chi apre `/operazioni` o `/rider` con quella sessione. Tutte le API operative rifiutano le sessioni demo, anche con URL diretti. Client e admin richiedono login distinti sui rispettivi host. `PIZZAOS_MODE` non abilita il POC.
 
 Verifica dalla root: `pnpm exec playwright test --config playwright.session-demo.config.ts`.
+
+## Informazioni pubbliche della sede
+
+Il Profilo operativo salva anche `IndividualStore.publicInformation`: avviso, sito, Facebook, Instagram, testo allergeni, servizi e metodi di pagamento descrittivi. Usa autosalvataggio, revisione e gestione errori della configurazione esistente. Orari e contatti provengono dai campi già presenti. [Flusso](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).

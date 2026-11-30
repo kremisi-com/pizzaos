@@ -72,7 +72,27 @@ export function createDefaultWeeklyOrderSchedule(): WeeklyOrderSchedule {
 }
 export type OutOfStockBehavior = "allow" | "disable" | "hide";
 
+/** Optional plain-text information configured in the store profile for customers. */
+export interface StorePublicInformation {
+  notice?: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  allergenNotice?: string;
+  services?: string;
+  paymentMethods?: string;
+}
+
+/** Read-only projection of the weekly schedule; no operational capacity or revision. */
+export interface StoreOpeningDay {
+  weekday: number;
+  windows: { startMinute: number; endMinute: number }[];
+}
+
 export interface IndividualStore {
+  /** Omission on update preserves the saved information; {} clears it. */
+  publicInformation?: StorePublicInformation;
+  openingHours?: StoreOpeningDay[];
   /** Store identity image. Omission on update preserves it; null explicitly removes it. */
   logoImageId?: string | null;
   /** Omission preserves presentation; null restores the default. */
@@ -85,7 +105,7 @@ export interface IndividualStore {
   orderingSubdomain?: string;
   menu?: PublishedMenu;
   id: string; name: string; latitude: number; longitude: number; acceptingOrders: boolean;
-  /** Confirmed store address, present only in the operator catalog. */
+  /** Confirmed store address, also visible to customers. */
   address?: string;
   /** IANA zone for store-local reporting and ordering; legacy pilot stores use Europe/Rome. */
   timeZone?: string;

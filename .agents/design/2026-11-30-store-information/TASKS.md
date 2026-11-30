@@ -1,0 +1,1 @@
+- [x] **information**: Configurazione pubblica della sede, pagina client e accesso dal menu con verifiche di contratto, admin e client.

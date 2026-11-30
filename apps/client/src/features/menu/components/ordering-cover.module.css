@@ -33,10 +33,16 @@
 .brand img { position: relative; max-width: 100%; }
 .customBackground::before { display: none; }
 
-.profileLink {
+.actions {
   position: absolute;
   top: 20px;
   right: clamp(16px, 3vw, 32px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profileLink {
   display: grid;
   place-items: center;
   width: 48px;
@@ -49,3 +55,9 @@
 }
 
 .profileLink:focus-visible { outline: 3px solid var(--pizzaos-brand-navy); outline-offset: 3px; }
+
+@media (max-width: 360px) {
+  .brand { width: 160px; }
+  .actions { gap: 6px; }
+  .profileLink { width: 44px; height: 44px; }
+}

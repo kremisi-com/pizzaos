@@ -344,6 +344,10 @@ Ingresso da invito con prodotti: conferma prima del trasferimento. Uscita invita
 Autorizzata la bonifica dei gruppi non inviati già presenti nell’ambiente di sviluppo: annullamento e rimborsi senza wipe del database o cancellazione degli ordini inviati. Le prove locali e la bonifica effettiva devono essere documentate separatamente da eventuali pubblicazioni. [Flusso proprietario](flows/group-ordering.md#uscita-annullamento-e-riordino-carrello-unico), [SDD](../design/2026-11-30-single-cart/design.md).
 
 
+## Informazioni pubbliche della sede — 30 novembre 2026
+
+Andrea richiede una pagina informazioni del locale nel client, accessibile da un punto di domanda a sinistra del profilo, e approva la soluzione completa con i campi mancanti gestibili dal Profilo della sede admin. Nome, contatti, indirizzo e calendario esistenti restano le fonti; avviso, sito/social, testo allergeni, servizi e pagamenti descrittivi diventano configurazione facoltativa. Non si copiano i dati del locale del riferimento. [Flusso proprietario](flows/store-configuration.md#informazioni-pubbliche-del-locale), [SDD](../design/2026-11-30-store-information/design.md). Nessuna pubblicazione online attestata.
+
 ## Attribuzione del traffico alla landing dalle sedi — 30 novembre 2026
 
 Andrea approva link del footer con provenienza della sede, conservazione del referrer tramite `noopener`, misura della visita, dell'apertura del modulo e della richiesta demo riuscita nella proprietà Analytics della landing. Testo e aspetto del footer rimangono invariati; nessuna modifica alla strategia commerciale D15 o all'accesso demo D74. Il tracciamento non usa i dati compilati del lead e non modifica i consensi esistenti. [Comportamento e casi limite F21](flows/poc-and-interface.md#acquisizione-della-landing-dalle-sedi-f21).

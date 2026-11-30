@@ -96,13 +96,16 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   return <form ref={form} className={`${styles.page} ${styles.configuration}`}
     onChangeCapture={event => {
       const target = event.target;
-      editingText.current = target instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(target.type);
+      editingText.current = target instanceof HTMLTextAreaElement && target.hasAttribute("data-public-information")
+        || target instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(target.type);
     }}
     onClickCapture={event => {
       if (event.target instanceof Element && event.target.closest("button")) editingText.current = false;
     }}
     onBlur={event => {
-      if (!automatic || !(event.target instanceof HTMLInputElement) || ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
+      if (!automatic || !(event.target instanceof HTMLInputElement
+        || event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-public-information"))
+        || event.target instanceof HTMLInputElement && ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
       editingText.current = false;
       queueSave(draftRef.current);
     }} onSubmit={event => {
@@ -148,6 +151,28 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         }
       }} />
     <label className={styles.check}><input type="checkbox" checked={draft.acceptingOrders} onChange={event => update("acceptingOrders", event.target.checked)} />Accetta nuovi ordini</label></fieldset>}
+
+    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Informazioni pubbliche</legend>
+      <p>Mostrate nella pagina informazioni del locale. Lascia vuoti i campi che non vuoi pubblicare.</p>
+      <div className={styles.formGrid}>
+        {([
+          ["websiteUrl", "Sito web"], ["facebookUrl", "Facebook"], ["instagramUrl", "Instagram"]
+        ] as const).map(([key, label]) => <label key={key}>{label}<input type="url" maxLength={2048}
+          value={draft.publicInformation?.[key] ?? ""} onChange={event => {
+            const value = event.target.value;
+            let valid = value === "";
+            try { const url = new URL(value); valid = ["http:", "https:"].includes(url.protocol) && !url.username && !url.password; } catch { /* Empty values remain optional. */ }
+            event.target.setCustomValidity(valid ? "" : "Inserisci un link http o https senza credenziali.");
+            update("publicInformation", { ...draftRef.current.publicInformation, [key]: value });
+          }} /></label>)}
+      </div>
+      {([
+        ["notice", "Avviso informativo"], ["allergenNotice", "Informazioni sugli allergeni"],
+        ["services", "Servizi disponibili"], ["paymentMethods", "Metodi di pagamento"]
+      ] as const).map(([key, label]) => <label key={key}>{label}<textarea aria-label={label} data-public-information maxLength={2000} rows={3}
+        value={draft.publicInformation?.[key] ?? ""} onChange={event => update("publicInformation", { ...draftRef.current.publicInformation, [key]: event.target.value })} /></label>)}
+      <p>Servizi e metodi di pagamento descrivono il locale; non modificano le opzioni del checkout.</p>
+    </fieldset>}
 
     {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Disponibilità dei prodotti</legend>
       <label>Prodotti con ingredienti esauriti<select value={draft.outOfStockBehavior ?? "disable"} onChange={event => {

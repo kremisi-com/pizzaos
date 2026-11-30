@@ -1,0 +1,23 @@
+import type { IndividualStore } from "@pizzaos/domain";
+
+/** Optional public plain text and http(s) links; omission preserves, {} clears. */
+export interface StorePublicInformation {
+  notice?: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  allergenNotice?: string;
+  services?: string;
+  paymentMethods?: string;
+}
+
+/** Derived weekly windows; capacity and configuration revision are never included. */
+export interface StoreOpeningDay {
+  weekday: number;
+  windows: { startMinute: number; endMinute: number }[];
+}
+
+/** Presents the configured public data without changing the cart. */
+export declare function StoreInformationScreen(props: { store: IndividualStore }): React.JSX.Element;
+/** Resolves an explicit allowed store or the first allowed store, with loading and retry. */
+export declare function StoreInformationShell(props: { storeId?: string }): React.JSX.Element;

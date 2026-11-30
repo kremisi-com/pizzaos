@@ -155,3 +155,7 @@ Il tema client usa Poppins, superfici calde, testo blu, accenti sabbia/arancio e
 La navbar **Ordini** apre `/ordina/ordini`, con UI/UX del POC alimentata dai dati persistenti dell'account. La [feature](src/features/orders/README.md) presenta ordini in corso, storico e dettagli acquistati; la [composizione](src/composition/README.md) collega aggiornamenti, riordino nel draft e aggiunte esistenti. Tracking GPS, feedback e centro notifiche sono esclusi. L'ospite può accedere e tornare alla pagina; conferme individuali/gruppo, vecchie ancore e `/orders` operativo raggiungono la stessa destinazione.
 
 Verifica browser isolata: `pnpm exec playwright test --config playwright.customer-orders.config.ts`, porte 3761/3764, `.next-customer-orders-e2e`, risultati in `test-results/customer-orders`. La suite usa soltanto identità e provider del fixture, senza certificare il deploy online.
+
+## Informazioni del locale
+
+`/ordina/informazioni?sede=<id>` mostra i dati pubblici della sede tramite `IndividualApi`, anche agli ospiti. `store-information-shell.tsx` seleziona la sede e gestisce caricamento/errori; `src/features/store-information` presenta contatti, mappa, calendario settimanale e informazioni configurate nell'admin. `OrderingCover` espone il punto di domanda a sinistra del profilo quando riceve una sede reale. [Comportamento e casi limite](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).

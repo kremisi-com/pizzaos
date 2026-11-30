@@ -98,8 +98,8 @@ describe("store address confirmation over HTTP", () => {
     expect(privateCatalog.json()).toMatchObject(second);
     const publicCatalog = await f.read(null, store.id, restarted);
     expect(publicCatalog.statusCode).toBe(200);
-    expect(publicCatalog.json()).not.toHaveProperty("address");
-    expect((await f.read(customer, store.id, restarted)).json()).not.toHaveProperty("address");
+    expect(publicCatalog.json()).toHaveProperty("address", second.address);
+    expect((await f.read(customer, store.id, restarted)).json()).toHaveProperty("address", second.address);
 
     const cart: IndividualCart = {
       storeId: store.id, mode: "delivery", slotId: "evening", notes: "",
