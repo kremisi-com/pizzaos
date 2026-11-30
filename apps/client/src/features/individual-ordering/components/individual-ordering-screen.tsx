@@ -269,7 +269,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     && (!attempt || attempt.orderId === order.id));
 
   return <>
-    {(view === "all" || view === "menu") && <OrderingCover profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
+    {(view === "all" || view === "menu") && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
     <div className={view === "cart" ? styles.cartPage : view === "checkout" ? checkoutStyles.page : styles.page}>
     {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} signedIn={Boolean(session?.actor)} hasStores={stores.length > 0} />}
     {connection && <p className={styles.connection} role="status">{connection}</p>}

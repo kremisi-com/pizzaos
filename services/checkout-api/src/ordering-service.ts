@@ -17,6 +17,7 @@ import {
 } from "./menu-catalog";
 import { activateOrderCalendar, normalizeOrderSchedule, protectCalendarChanges, protectedOrderDates, upcomingOrderSlots } from "./order-calendar";
 import { storeConfigurationVersion } from "./store-configuration-version";
+import { validStoredLogo } from "./store-logo-image";
 
 interface Reservation { ingredients: Record<string, number>; slotId: string; }
 interface State extends OrderingState {
@@ -88,6 +89,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   if (!record(store)) fail("invalid_input", "Configurazione sede non valida.");
   identifier(store.id); text(store.name); coordinate(store.latitude, 90); coordinate(store.longitude, 180);
   if (store.address !== undefined) text(store.address, storeAddressLimit);
+  if (store.logoImageId !== undefined && store.logoImageId !== null) identifier(store.logoImageId);
   if (store.timeZone !== undefined) {
     text(store.timeZone, 100);
     try { new Intl.DateTimeFormat("it-IT", { timeZone: store.timeZone }).format(); }
@@ -1100,6 +1102,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Configurazione sede non valida.");
       text(input.id);
+      if (input.logoImageId !== undefined && input.logoImageId !== null) {
+        identifier(input.logoImageId);
+        await transact(state => {
+          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
+          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
+        });
+        // Media are immutable. Release the ordering lock before using another pool connection.
+        const image = await options.storeImages?.get(input.id, input.logoImageId);
+        if (!image) invalid("Il logo selezionato non appartiene a questa sede.");
+        if (!await validStoredLogo(image)) invalid("Il logo selezionato non è valido. Caricalo dal Profilo.");
+      }
       return transact(state => {
         const existing = Object.hasOwn(state.stores, input.id) ? state.stores[input.id] : undefined;
         if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
@@ -1125,6 +1138,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         let next = input.outOfStockBehavior === undefined && existing?.outOfStockBehavior !== undefined
           ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
+        if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
+          next = { ...next, logoImageId: existing.logoImageId };
+        }
         if (confirmation !== undefined) {
           const geocoding = options.storeGeocoding;
           const confirmed = geocoding && readAddressConfirmation(confirmation, user.id, input.id, now().getTime(), geocoding.signingSecret);

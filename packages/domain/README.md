@@ -16,6 +16,8 @@ This package does not own app-specific rendering concerns.
 
 ## Public API
 
+`IndividualStore.logoImageId` identifica il logo della sede: campo omesso nell'aggiornamento conserva il riferimento, `null` lo rimuove. `StoreLogoApi.uploadLogo` carica un'immagine privata senza attivarla; l'attivazione passa da `saveStore` e dalla sua revisione. `storeLogoImagePath` costruisce il percorso proxy same-origin delle immagini logo; limiti e formati pubblici sono esportati da `store-logo.ts`. [Comportamento](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
+
 Entry point: `@pizzaos/domain`
 
 `IndividualIngredient.stock` ammette null per scorta non tracciata; le dosi di `IndividualProduct.ingredients` / `IndividualOption.ingredients` ammettono null per consumo non tracciato. Zero indica esaurimento esplicito. `IndividualStore.outOfStockBehavior` sceglie `allow`, `disable` (default) o `hide` per gli ingredienti zero; la scelta appartiene alla sede e non alla bozza menu. `IndividualProduct.soldOut` è proiezione pubblica dell’esaurimento e distingue la dicitura Esaurito dalla disabilitazione manuale. Scorte null non bloccano pubblicazione/ordine; dosi incomplete non bloccano pubblicazione/ordine e non generano consumi fittizi. [Regole correnti](../../.agents/product-definition/flows/store-configuration.md#scorte-non-tracciate-e-prodotti-esauriti).

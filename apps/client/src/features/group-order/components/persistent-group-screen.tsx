@@ -320,7 +320,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   };
 
   return <>
-    {view === "menu" && <OrderingCover profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
+    {view === "menu" && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
     <main className={view === "share" ? `${styles.page} ${styles.sharePage}` : `${styles.orderingPage} ${view === "menu" ? styles.menuPage : view === "cart" ? styles.cartPage : styles.checkoutPage}`}>
     {view === "share" && <header className={styles.header}><span className={styles.eyebrow}>PizzaOS · Insieme a tavola</span>
       <h1>Ordine di gruppo</h1>

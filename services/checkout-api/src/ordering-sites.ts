@@ -13,6 +13,7 @@ export interface OrderingSites {
 export interface OrderingSite {
   storeId: string;
   name: string;
+  logoImageId?: string | null;
 }
 
 export function orderingSubdomainForOrigin(origin: string, domain: string | undefined): string | undefined {
@@ -29,7 +30,7 @@ export function orderingSubdomainForOrigin(origin: string, domain: string | unde
 export function findOrderingSite(sites: OrderingSites, subdomain: string): Promise<OrderingSite | null> {
   return sites.repository.transact(state => {
     const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain);
-    return store ? { storeId: store.id, name: store.name } : null;
+    return store ? { storeId: store.id, name: store.name, ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}) } : null;
   });
 }
 
@@ -68,7 +69,8 @@ export async function authorizeOrderingSiteRoute(
   }
   const { id } = (request.params ?? {}) as { id?: string };
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
-    || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `GET ${pilot}/stores/:id/menu-images/:imageId`) {
+    || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
+    || route === `GET ${pilot}/stores/:id/logo-images/:imageId`) {
     if (id !== site.storeId) throw unavailable();
     return;
   }

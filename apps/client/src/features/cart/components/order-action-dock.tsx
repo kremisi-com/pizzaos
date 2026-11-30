@@ -15,11 +15,15 @@ export function OrderActionDock({ label, amount, message, children, testId, brea
   useEffect(() => {
     const dock = ref.current;
     if (!dock || typeof ResizeObserver === "undefined") return;
-    const measure = () => setHeight(dock.getBoundingClientRect().height);
+    const measure = () => {
+      const measured = dock.getBoundingClientRect().height;
+      setHeight(measured);
+      document.body.style.setProperty("--client-action-dock-height", `${measured}px`);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(dock);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); document.body.style.removeProperty("--client-action-dock-height"); };
   }, []);
   return <>
     <div aria-hidden="true" style={{ height: height + 24 }} />

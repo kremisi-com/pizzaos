@@ -11,6 +11,7 @@ import { getExperienceMode } from "@/composition/session-mode";
 import { checkOrderingSite, resolveClientHost } from "@/composition/ordering-host";
 import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
+import { PoweredBy } from "@/composition/powered-by";
 
 export const metadata: Metadata = {
   title: "PizzaOS Client",
@@ -42,13 +43,14 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         }}
       >
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
-        <main style={{ flex: 1, paddingBottom: "100px" }}>
+        <main style={{ flex: 1 }}>
           {site === "ready" ? (demo ? <ClientApiProvider>{props.children}</ClientApiProvider> : props.children) :
             <section style={{ maxWidth: "36rem", margin: "4rem auto", padding: "0 1.5rem" }}>
               <h1>{site === "unassigned" ? "Sito ordini non configurato" : "Sito ordini temporaneamente non disponibile"}</h1>
               <p>{site === "unassigned" ? "Verifica l’indirizzo con il ristorante." : "Riprova tra qualche minuto."}</p>
             </section>}
         </main>
+        <PoweredBy />
         {site === "ready" && <BottomNav live={!demo} />}
         <GoogleTag />
         <MicrosoftClarity />

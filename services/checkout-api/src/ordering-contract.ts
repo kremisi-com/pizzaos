@@ -2,6 +2,7 @@ import type { IndividualActor, IndividualApi, IndividualCart, IndividualCheckout
 import type { FoodPreferences, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 import type { StoreAddressGeocoder } from "./store-address";
 import type { Diagnostics } from "./diagnostics";
+import type { MenuImages } from "./menu-images";
 
 export interface OrderingState {
   groupPaymentNotifications?: GroupPaymentNotification[];
@@ -87,6 +88,7 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  storeImages?: MenuImages;
   diagnostics?: Diagnostics;
   repository: OrderingRepository;
   payments: OrderingPayments;

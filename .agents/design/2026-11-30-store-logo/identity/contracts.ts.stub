@@ -1,0 +1,16 @@
+import type { IndividualStore } from "@pizzaos/domain";
+
+/** A private upload does not activate the logo; saveStore owns activation. */
+export interface StoreLogoApi {
+  uploadLogo(storeId: string, image: File): Promise<{ id: string }>;
+}
+
+/** Omission preserves the saved value; null removes it with the store revision. */
+export interface StoreLogoConfiguration {
+  logoImageId?: string | null;
+}
+
+export type StoreIdentity = Pick<IndividualStore, "id" | "name" | "logoImageId">;
+
+/** Same-origin proxy path scoped by store and image identity. */
+export declare function storeLogoImagePath(storeId: string, imageId: string): string;

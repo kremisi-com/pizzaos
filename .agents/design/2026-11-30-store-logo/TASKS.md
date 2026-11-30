@@ -1,0 +1,1 @@
+- [x] **identity**: Logo persistente della sede, ottimizzazione backend, integrazione Profilo/client e footer, con verifiche e documentazione.

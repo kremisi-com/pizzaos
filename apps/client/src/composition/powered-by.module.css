@@ -1,0 +1,7 @@
+.footer {
+  padding: 24px 20px calc(124px + var(--client-action-dock-height, 0px) + env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: .75rem;
+  color: var(--pizzaos-color-foreground-muted);
+}
+.footer a { color: var(--pizzaos-color-foreground); font-weight: 600; text-underline-offset: 3px; }

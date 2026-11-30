@@ -35,6 +35,12 @@ Public domain shapes are `Individual*` and `IndividualApi` from `@pizzaos/domain
 
 Errors: `{code,message,requestId}`, with 400 invalid input, 401 login required, 403 denied, 404 missing, 409 conflict, 413 oversized body, 415 unsupported media type, 500 `internal_error` and 503 `service_unavailable` for transient dependency failure. Every response carries a service-generated UUID in `x-request-id`; app proxies preserve it. Public POC `/v1/checkouts*` routes that trusted browser totals/identity are removed; the previous demo client does not use them.
 
+## Logo delle sedi
+
+`POST /v1/pilot/stores/:id/logo-images` accetta PNG/JPEG/WebP fino a 5 MiB per operatori della sede e superadmin; decodifica reale, limite 16 milioni di pixel, esclusione animazioni e conversione WebP qualità 80 entro 512×512 senza ritaglio/ingrandimento, con trasparenza. Il browser invia già la versione ottimizzata per ridurre traffico e rispettare il limite predefinito delle Functions. La tabella immagini esistente conserva solo il file ottimizzato: nessuna migrazione DDL richiesta. Il runtime inietta lo stesso archivio immagini nel servizio e nelle route.
+
+`PUT /v1/pilot/stores/:id` associa `logoImageId` con revisione e controllo appartenenza; omissione conserva, null rimuove. `GET /v1/pilot/stores/:id/logo-images/:imageId` espone pubblicamente solo il logo attivo (cache 300s, nosniff); le anteprime restano riservate agli operatori. Le route pubbliche del dominio sede sono limitate alla sede risolta. `GET /v1/pilot/ordering-site` aggiunge il riferimento logo all'identità del dominio per l'accesso client. Foto prodotto ancora limitate a 2 MiB. [Flusso e test](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
+
 ## Errori e osservabilità
 
 Il 23 novembre il pilota è tornato operativo dopo l'upgrade Neon a Launch. La migrazione dello snapshot e il nuovo backend sono pubblicati sul test. Il worker è stato attivato per il collaudo completo e riportato a zero istanze. [Stato e riscontri online](online-deployment.md#ripristino-e-collaudo-del-23-novembre-2026).

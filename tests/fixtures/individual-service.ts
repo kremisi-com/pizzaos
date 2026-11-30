@@ -49,7 +49,15 @@ const payments: OrderingPayments = {
 const groupPayments: OrderingPayments = { ...payments,
   async create(input) { return paymentIntent(input, process.env.PIZZAOS_E2E_GROUP_PAYMENTS === "1"); }
 };
+const media = new Map<string, { type: string; bytes: Buffer }>();
+const storeImages = {
+  async save(storeId: string, image: { type: string; bytes: Buffer }) {
+    const id = randomUUID(); media.set(`${storeId}/${id}`, image); return id;
+  },
+  async get(storeId: string, imageId: string) { return media.get(`${storeId}/${imageId}`) ?? null; }
+};
 const operational = createOperationalEmailServices({
+  storeImages,
   repository, superadminEmails: ["superadmin@example.test"], activateOrderCalendar: process.env.PIZZAOS_E2E_ORDER_CALENDAR === "1", storeGeocoding: {
   signingSecret: "browser-test-only-store-address-signing-secret",
   async search(query) {
@@ -85,6 +93,7 @@ const authenticate: OrderingHttpOptions["authenticate"] = async request => {
   return match ? actors[match[1]] ?? null : null;
 };
 const app = buildOrderingApp({ service,
+  menuImages: storeImages,
   ...(orderingDomain ? { orderingSites: { domain: orderingDomain,
     origins: [process.env.PIZZAOS_E2E_CLIENT_URL ?? "", process.env.PIZZAOS_E2E_ADMIN_URL ?? ""], repository: operational.repository } } : {}),
   isDemoRequest(request) { return demo.isActive(request.headers.cookie ?? "", String(request.headers["x-pizzaos-origin"])); },

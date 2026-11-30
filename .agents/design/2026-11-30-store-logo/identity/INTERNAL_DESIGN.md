@@ -1,0 +1,12 @@
+# Implementazione interna
+
+- Riutilizzare MenuImages e tabella immagini esistente. Nuove route dedicate logo, decoder Sharp con limite pixel e un solo frame; autoRotate, resize fit inside withoutEnlargement, webp quality 80. Parser comune accetta fino a 5 MiB, route foto resta limitata a 2 MiB.
+- Adapter admin ottimizza ogni File con createImageBitmap e canvas (512px, WebP .8), preservando alpha; prima verifica dimensione/formato/container non animato e dopo decodifica limite pixel. Rilascia ImageBitmap in finally. Backend riceve File ottimizzato e ripete i controlli.
+- Logo salvato nella configurazione JSON esistente. Dipendenza opzionale server per verificare appartenenza nel saveStore, passata dal runtime e fixture; operatore verificato prima di interrogare i media. Nessuna migrazione DDL. GET logo controlla riferimento attivo tramite catalogo pubblico o permesso operatore, quindi recupera bytes della stessa sede.
+- L'associazione verifica anche decodifica, WebP statico e dimensioni entro 512px, così una foto prodotto non ottimizzata non aggira il contratto logo. PNG con chunk acTL è rifiutato prima di Sharp, che può non esporre i frame APNG nei metadati.
+- Autorizzare prima della lettura media, rilasciare la transazione e validare il file immutabile fuori dal lock degli ordini; autorizzazione e revisione sono ricontrollate nella scrittura finale. Evita che una richiesta trattenga il lock mentre aspetta un'altra connessione dello stesso pool saturo.
+- Nel form, componente separato per upload; prop callback fornita dalla composizione. Ref al draft corrente per includere modifiche durante upload; evitare che input file generi autosalvataggi al blur. Blocco sostituzioni concorrenti, errori locali accessibili, ignorare risposte dopo unmount/cambio sede.
+- Nuovo componente StoreLogo locale con fallback per URL fallito; component key per URL consente recupero su sostituzione. Next Image unoptimized, object-fit contain. Copertina passa la sede reale, demo senza prop. Accesso server legge ordering-site solo sul dominio sede; cache per richiesta.
+- Footer root condiviso dopo main, con spazio inferiore per bottom nav e safe area; rimuovere padding ridondante sotto main mantenendo spazio sufficiente per dock.
+
+Checklist: [x] formati/limiti; [x] compressione/alpha; [x] autorizzazioni/appartenenza; [x] pubblico solo attivo; [x] autosave/retry/concorrenza; [x] menu/accesso/fallback/demo; [x] footer globale; [x] documentazione e test. Commit e push sono verificati nella consegna del task.

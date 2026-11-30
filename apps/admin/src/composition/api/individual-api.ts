@@ -1,10 +1,11 @@
-import type { IndividualApi, MenuAdminApi, StoreAddressApi } from "@pizzaos/domain";
+import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi } from "@pizzaos/domain";
+import { optimizeStoreLogo } from "./optimize-store-logo";
 
 export class IndividualApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "IndividualApiError"; }
 }
 
-export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi {
+export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi {
   const base = "/api/pilot/v1/pilot";
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const upload = body instanceof File;
@@ -33,6 +34,7 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     removeDraft: (storeId, revision, draftId) => request(`${menu(storeId)}/drafts/${id(draftId)}`, "DELETE", { revision }),
     publish: (storeId, revision, draftId) => request(`${menu(storeId)}/publish`, "POST", { revision, draftId }),
     uploadImage: (storeId, image) => request(`/stores/${id(storeId)}/menu-images`, "POST", image),
+    uploadLogo: async (storeId, image) => request(`/stores/${id(storeId)}/logo-images`, "POST", await optimizeStoreLogo(image)),
     quote: cart => request("/quote", "POST", { cart }),
     checkout: input => request("/checkouts", "POST", input),
     orders: storeId => request(`/orders${storeId ? `?storeId=${id(storeId)}` : ""}`),

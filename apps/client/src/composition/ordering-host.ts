@@ -1,4 +1,8 @@
 import { orderingSubdomainForHost } from "@pizzaos/domain";
+import { cache } from "react";
+import type { IndividualStore } from "@pizzaos/domain";
+
+interface ResolvedOrderingSite { storeId: string; name: string; logoImageId?: string | null }
 
 type OrderingSiteStatus = "ready" | "unassigned" | "unavailable";
 interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteStatus }
@@ -30,16 +34,28 @@ export async function resolveClientHost(authority: string | null, fallbackOrigin
 }
 
 export async function checkOrderingSite(origin: string): Promise<"ready" | "unassigned" | "unavailable"> {
+  return (await readOrderingSite(origin)).status;
+}
+
+export async function getOrderingSiteIdentity(origin: string): Promise<Pick<IndividualStore, "id" | "name" | "logoImageId"> | undefined> {
+  const { site } = await readOrderingSite(origin);
+  return site ? { id: site.storeId, name: site.name, logoImageId: site.logoImageId } : undefined;
+}
+
+const readOrderingSite = cache(async (origin: string): Promise<{ status: OrderingSiteStatus; site?: ResolvedOrderingSite }> => {
   const endpoint = process.env.PIZZAOS_SERVICE_URL;
   const secret = process.env.PIZZAOS_PROXY_SECRET;
-  if (!endpoint || !secret) return "unavailable";
+  if (!endpoint || !secret) return { status: "unavailable" };
   try {
     const response = await fetch(new URL("/v1/pilot/ordering-site", endpoint), {
       headers: { "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
-    return response.ok ? "ready" : response.status === 404 ? "unassigned" : "unavailable";
+    if (!response.ok) return { status: response.status === 404 ? "unassigned" : "unavailable" };
+    const site = await response.json() as ResolvedOrderingSite;
+    if (typeof site.storeId !== "string" || typeof site.name !== "string") return { status: "unavailable" };
+    return { status: "ready", site };
   } catch {
-    return "unavailable";
+    return { status: "unavailable" };
   }
-}
+});

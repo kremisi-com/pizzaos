@@ -33,7 +33,7 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
     const output = new Headers();
     for (const name of ["content-type", "location", "x-accel-buffering", "x-request-id", "x-content-type-options"]) { const value = response.headers.get(name); if (value) output.set(name, value); }
     for (const cookie of response.headers.getSetCookie()) output.append("set-cookie", cookie);
-    const menuImage = request.method === "GET" && response.ok && path[4] === "menu-images" && path.length === 6;
+    const menuImage = request.method === "GET" && response.ok && ["menu-images", "logo-images"].includes(path[4]) && path.length === 6;
     output.set("cache-control", menuImage ? response.headers.get("cache-control") ?? "no-store" : "no-store");
     return new Response(response.body, { status: response.status, headers: output });
   } catch {

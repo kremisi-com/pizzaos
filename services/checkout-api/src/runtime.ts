@@ -27,7 +27,9 @@ export async function createOrderingRuntime(env: Record<string, string | undefin
     await pool.query("SELECT snapshot_version FROM individual_ordering_state LIMIT 1");
     const stripe = new Stripe(config.stripeSecretKey);
     const email = readOperationalEmailConfiguration(env);
+    const storeImages = createPostgresMenuImages(pool);
     const operational = createOperationalEmailServices({ repository: createPostgresOrderingRepository(pool), payments: createStripeOrderingPayments(stripe, reporting),
+      storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
@@ -38,7 +40,7 @@ export async function createOrderingRuntime(env: Record<string, string | undefin
       smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting });
     const reconcileOrders = async () => { await groups.tick(); await service.tick(); };
     const dispatchEmails = () => operational.emails.dispatch();
-    const app = buildOrderingApp({ service, ...auth, diagnostics: reporting, menuImages: createPostgresMenuImages(pool),
+    const app = buildOrderingApp({ service, ...auth, diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.geoapifyApiKey ? createGeoapifyAddressAutocomplete(config.geoapifyApiKey) : undefined,
       async webhook(body, signature) {

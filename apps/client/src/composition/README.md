@@ -1,5 +1,7 @@
 # Client composition
 
+Il layout root monta una sola volta `PoweredBy`, con link alla landing e spazio per navbar/safe area. I dock del carrello/checkout pubblicano la propria altezza tramite `--client-action-dock-height` e la rimuovono allo smontaggio, per mantenere il footer raggiungibile. `ordering-host.ts` risolve anche l'identità pubblica della sede per l'accesso, deduplicando la lettura del dominio nella richiesta server; la copertina riceve invece la sede dal catalogo individuale/gruppo. La demo non eredita loghi delle sedi reali.
+
 This module owns the client home shell, app-wide demo state, and the local implementation of `ClientApiContract`. `client-shell.tsx` coordinates the home, reorder, and reset flow. `client-demo-state.ts` exposes load, save, reset, and storage-key helpers. `api/local-client-api.ts` exposes the deterministic adapter; `api/client-api-provider.tsx` mounts it for the customer UI.
 
 Feature screens may use the provider and demo-state contract. The existing ordering flow also contains direct imports between feature models; those remain coupled until a dedicated workflow refactor. Verify this module with `pnpm --filter @pizzaos/client test` and `pnpm --filter @pizzaos/client typecheck`.

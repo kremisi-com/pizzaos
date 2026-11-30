@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { FoodPreferences, IndividualActor, MenuDraft } from "@pizzaos/domain";
+import { STORE_LOGO_MAX_BYTES, type FoodPreferences, type IndividualActor, type MenuDraft } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { isMenuRecord } from "./menu-catalog";
@@ -21,7 +21,7 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
     return service.menu;
   }
 
-  app.addContentTypeParser(MENU_IMAGE_TYPES, { parseAs: "buffer", bodyLimit: MENU_IMAGE_BODY_LIMIT }, (_request, body, done) => done(null, body));
+  app.addContentTypeParser(MENU_IMAGE_TYPES, { parseAs: "buffer", bodyLimit: STORE_LOGO_MAX_BYTES }, (_request, body, done) => done(null, body));
   app.get<{ Params: { id: string } }>(menus, async (request, reply) => {
     reply.header("cache-control", "no-store");
     return menu().workspace(await authenticate(request), request.params.id);

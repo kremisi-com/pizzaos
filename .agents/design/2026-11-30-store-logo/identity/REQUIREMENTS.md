@@ -1,0 +1,10 @@
+# Requisiti osservabili
+
+- In cima a Profilo → Identità e contatti, prima degli altri campi, «Logo» presenta anteprima e «Carica logo» oppure «Sostituisci logo» e «Rimuovi logo». Riguarda sedi già create; creazione sede invariata.
+- PNG/JPEG/WebP fino a 5 MiB sono accettati. File vuoti/corrotti, MIME discordante, formati diversi, animazioni, oltre 16 milioni di pixel o oltre 5 MiB sono rifiutati. Un PNG 1200×600 diventa WebP 512×256; uno 80×40 resta 80×40; trasparenza e proporzioni restano.
+- Scelta successiva di Andrea: ottimizzare tutti i loghi già nel frontend per ridurre il trasferimento, mantenendo l'ottimizzazione e validazione autorevole backend. Un originale PNG di diversi MB attraversa la rete solo dopo il ridimensionamento; l'originale non viene persistito.
+- Solo operatore della sede o superadmin possono caricare e associare. Nessun riferimento a immagini di altre sedi o inesistenti. Cliente/ospite può leggere solo il logo attivo. Un upload non attiva il logo finché la configurazione non è salvata. Altri salvataggi che omettono il campo lo conservano, null lo rimuove. Controllo revisione e rollback restano autorevoli.
+- Profilo salva automaticamente dopo upload riuscito o rimozione, senza perdere altre modifiche in coda. Errore upload conserva il precedente; errore salvataggio conserva bozza e retry esplicito. Operazioni in corso sulla sede A non cambiano la sede B.
+- Copertina individuale/gruppo e accesso sul dominio della sede usano il suo logo con testo alternativo uguale al nome della sede. Logo assente o immagine in errore mostra PizzaOS. Accesso generico senza sede, admin e demo restano PizzaOS. Nessun ritaglio del logo.
+- Tutte le pagine del client presentano «Powered by PizzaOS» nel footer del documento, con link sul solo PizzaOS a https://pizzaos.app nella stessa scheda. Footer raggiungibile su mobile e desktop, non coperto da barre fisse. Compare anche in demo e accesso.
+- Foto prodotti mantengono limite 2 MiB. Nessuna modifica a favicon, titoli e testi preesistenti. Nessuna pubblicazione online implicita.

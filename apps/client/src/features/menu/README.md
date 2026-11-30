@@ -41,6 +41,8 @@ Gli abbinamenti disponibili sono mostrati solo nel dettaglio; su Pizza e Panino 
 
 L'entry pubblico espone `OrderingCover`, `OrderingMenuHeader` e `MenuCartEntry`: individuale e gruppo condividono copertina, intestazione e accesso al carrello durante lo scorrimento. La composizione passa la destinazione del gruppo e il conteggio dei soli prodotti personali; dati e permessi del gruppo restano nel loro proprietario.
 
+`OrderingCover` riceve anche l'identità della sede dal catalogo e presenta il suo logo tramite il componente pubblico locale `StoreLogo` della feature identità. Senza riferimento o in caso di errore immagine mostra PizzaOS. Il POC non passa l'identità reale. [Configurazione e verifiche](../../../../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
+
 Il testo di `MenuCartEntry` mantiene il colore di contrasto anche quando gli stili dei link della pagina vengono caricati dopo quelli del componente. La regressione browser in `tests/e2e/individual-cart.spec.ts` riordina il foglio reale della pagina e verifica il colore su mobile e desktop, il ritorno dal carrello e il reload.
 
 `OrderingMenuHeader` permette di omettere le azioni iniziali con `showActions={false}`. Il menu del gruppo attivo usa questa opzione e presenta il contesto e il cambio modalità nella feature gruppo; il menu individuale mantiene **Sfoglia il menu** e **Ordine di gruppo**.

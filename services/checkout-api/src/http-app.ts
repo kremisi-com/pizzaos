@@ -11,6 +11,7 @@ import { registerMenuRoutes } from "./menu-http";
 import { validateMenuSelections } from "./menu-catalog";
 import { validateMealSelections } from "./product-types";
 import type { MenuImages } from "./menu-images";
+import { registerStoreLogoRoutes } from "./store-logo";
 import { storeAddressLimit } from "./store-address";
 import { authorizeOrderingSiteRoute, findOrderingSite, orderingSubdomainForOrigin, type OrderingSite, type OrderingSites } from "./ordering-sites";
 
@@ -54,6 +55,7 @@ const foodLabels = { type: "array", maxItems: 32, uniqueItems: true, items: { ty
 const food = { type: "object", additionalProperties: false, required: ["contains", "mayContain"], properties: { contains: foodLabels, mayContain: foodLabels } };
 const store = { type: "object", additionalProperties: false, required: ["id", "name", "latitude", "longitude", "acceptingOrders", "deliveryBands", "ingredients", "products", "slots"], properties: {
   configurationRevision: { type: "string", pattern: "^[a-f0-9]{64}$" },
+  logoImageId: { anyOf: [text, { type: "null" }] },
   outOfStockBehavior: { enum: ["allow", "disable", "hide"] },
   orderingSubdomain: { type: "string", minLength: 1, maxLength: 63 },
   address: { type: "string", minLength: 1, maxLength: storeAddressLimit },
@@ -149,6 +151,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
   });
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
+  registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
   app.get("/health", async () => ({ status: "ok" }));
   app.get("/v1/pilot/ordering-site", async request => {
     const site = requestSites.get(request);

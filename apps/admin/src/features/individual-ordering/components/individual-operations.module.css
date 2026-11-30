@@ -19,6 +19,10 @@
 .addressResults ul { display: grid; gap: 8px; padding: 0; list-style: none; }
 .addressResults button { text-align: left; }
 .formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+.logoField { margin-bottom: 22px; }
+.logoPreview { display: inline-flex; padding: 12px; margin-bottom: 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 8px; background: var(--pizzaos-color-surface-muted); }
+.logoPreview img { object-fit: contain; max-width: 100%; }
+.page .logoInput { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .repeatRow { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--pizzaos-color-border); margin-bottom: 14px; }
 .repeatRow label { flex: 1; min-width: 170px; }
 .productEditor { border: 1px solid var(--pizzaos-color-border); border-radius: 8px; padding: 20px; margin: 18px 0; background: var(--pizzaos-color-background); }

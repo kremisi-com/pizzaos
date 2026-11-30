@@ -1,11 +1,12 @@
 "use client";
 
 import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
-import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate } from "@pizzaos/domain";
+import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
+import { StoreLogoField } from "./store-logo-field";
 import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
@@ -22,7 +23,7 @@ function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, sa
   return next;
 }
 
-export function StoreConfiguration({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave }: {
+interface StoreConfigurationProps {
   store: IndividualStore;
   isNew: boolean;
   section: StoreConfigurationSection;
@@ -30,13 +31,22 @@ export function StoreConfiguration({ store, isNew, section, busy, orderingDomain
   orderingDomain?: string;
   canPublish?: boolean;
   onSearchAddress: StoreAddressApi["searchStoreAddresses"];
+  onUploadLogo?: StoreLogoApi["uploadLogo"];
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) => Promise<IndividualStore | boolean | void>;
-}) {
+}
+
+export function StoreConfiguration(props: StoreConfigurationProps) {
+  return <StoreConfigurationForm key={props.store.id} {...props} />;
+}
+
+function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave, onUploadLogo }: StoreConfigurationProps) {
   const [original] = useState(store);
   const [draft, setDraft] = useState(() => isNew || section === "inventory" ? {
     ...store,
     ingredients: store.ingredients.map(ingredient => ({ ...ingredient, food: ingredient.food ?? { contains: [], mayContain: [] } }))
   } : store);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
   const baseline = useRef(store);
@@ -77,21 +87,22 @@ export function StoreConfiguration({ store, isNew, section, busy, orderingDomain
   const [address, setAddress] = useState(store.address ?? "");
   const needsConfirmation = (isNew || address.trim() !== (store.address ?? "")) && !confirmedAddress;
   const update = <K extends keyof IndividualStore>(key: K, value: IndividualStore[K]) => {
-    const next = { ...draft, [key]: value };
+    const next = { ...draftRef.current, [key]: value };
+    draftRef.current = next;
     setDraft(next);
-    if (automatic && !editingText.current) queueSave(next);
+    if (automatic && (key === "logoImageId" || !editingText.current)) queueSave(next);
   };
   function productChange(index: number, change: Partial<IndividualProduct>) { update("products", draft.products.map((product, i) => i === index ? { ...product, ...change } : product)); }
   return <form ref={form} className={`${styles.page} ${styles.configuration}`}
     onChangeCapture={event => {
       const target = event.target;
-      editingText.current = target instanceof HTMLInputElement && !["checkbox", "radio"].includes(target.type);
+      editingText.current = target instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(target.type);
     }}
     onClickCapture={event => {
       if (event.target instanceof Element && event.target.closest("button")) editingText.current = false;
     }}
     onBlur={event => {
-      if (!automatic || !(event.target instanceof HTMLInputElement) || ["checkbox", "radio", "search"].includes(event.target.type)) return;
+      if (!automatic || !(event.target instanceof HTMLInputElement) || ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
       editingText.current = false;
       queueSave(draft);
     }} onSubmit={event => {
@@ -100,7 +111,10 @@ export function StoreConfiguration({ store, isNew, section, busy, orderingDomain
     if (!busy && !needsConfirmation) void onSave(draft, original, confirmedAddress?.confirmation);
   }}>
     <h2>{isNew ? "Crea una sede" : section === "inventory" ? "Magazzino ingredienti" : "Configurazione della sede"}</h2><p>{!automatic && "Le modifiche vengono applicate quando salvi. "}Le risorse già impegnate dagli ordini devono restare disponibili.</p>
-    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Identità e contatti</legend><div className={styles.formGrid}>
+    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Identità e contatti</legend>
+    {!isNew && onUploadLogo && <StoreLogoField storeId={store.id} name={draft.name} imageId={draft.logoImageId} onUpload={onUploadLogo}
+      onChange={id => update("logoImageId", id)} />}
+    <div className={styles.formGrid}>
       <label>Identificativo sede<input required value={draft.id} disabled={!isNew} pattern="[a-zA-Z0-9_-]+" onChange={event => {
         update("id", event.target.value);
         setConfirmedAddress(null);
