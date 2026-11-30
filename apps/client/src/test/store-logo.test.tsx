@@ -50,13 +50,13 @@ describe("identità della sede nel client", () => {
     expect(domScreen.queryByRole("img", { name: store.name })).toBeNull();
   });
 
-  it("presenta Powered by PizzaOS con link solo su PizzaOS nella stessa scheda", () => {
+  it("presenta Powered by PizzaOS con link solo su PizzaOS in una nuova scheda", () => {
     renderDom(<PoweredBy />);
     const footer = domScreen.getByRole("contentinfo");
     expect(footer.textContent).toContain("Powered by PizzaOS");
     const link = domScreen.getByRole("link", { name: "PizzaOS" });
     expect(link.getAttribute("href")).toBe("https://pizzaos.app");
-    expect(link.getAttribute("target")).not.toBe("_blank");
+    expect(link.getAttribute("target")).toBe("_blank");
     expect(link.textContent).toBe("PizzaOS");
   });
 });
