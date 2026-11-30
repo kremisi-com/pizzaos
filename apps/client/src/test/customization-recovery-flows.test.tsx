@@ -61,13 +61,13 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
   });
 
   it.each(["host", "participant"] as const)("corregge il proprio contributo %s e invia la revisione corrente", async role => {
-    const group: GroupSnapshot = { id: "gruppo", storeId: store.id, status: "open", revision: 2,
+    const group: GroupSnapshot = { id: "gruppo", name: "Basilico Vivace", storeId: store.id, status: "open", revision: 2,
       role, participantId: "alice", participants: [
         { id: "alice", name: "Alice", host: true, lines: [structuredClone(obsolete)] },
         { id: "marco", name: "Marco", host: false, lines: [{ ...structuredClone(obsolete), notes: "Senza sale" }] }
       ] };
     let current = group;
-    const api: GroupOrderingApi = { context: unexpected, activate: unexpected, rename: unexpected, payShare: unexpected, reconcileShare: unexpected, refundShare: unexpected, create: unexpected, join: unexpected, read: vi.fn(async () => structuredClone(current)),
+    const api: GroupOrderingApi = { context: unexpected, transfer: unexpected, leave: unexpected, cancel: unexpected, rename: unexpected, payShare: unexpected, reconcileShare: unexpected, refundShare: unexpected, create: unexpected, join: unexpected, read: vi.fn(async () => structuredClone(current)),
       replaceLines: vi.fn(async (_id, input) => ({ ...current, revision: current.revision + 1,
         participants: current.participants.map(person => person.id === input.participantId ? { ...person, lines: input.lines } : person) })),
       removeParticipant: unexpected, close: unexpected, quote: vi.fn(unexpected), checkout: vi.fn(unexpected), recover: unexpected };

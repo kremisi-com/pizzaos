@@ -1,0 +1,2 @@
+- [x] **single-cart**: contratti, transizioni server, client e test indipendenti del percorso unico.
+- [x] **development-cleanup**: comando di bonifica verificabile per gruppi di sviluppo, documentazione e verifiche finali.

@@ -125,7 +125,7 @@ describe("group collection authorization and lifecycle", () => {
     for (const access of [{ actor: null, capability: "Giulia-cookie" }, { actor: null, capability: group.inviteToken }, { actor: other }]) {
       await expect(f.groups.replaceLines(access, group.id, input)).rejects.toMatchObject({ code: "forbidden", statusCode: 403 });
     }
-    const second = await f.create();
+    const second = await f.groups.create({ actor: other }, { storeId: "store", lines: [], idempotencyKey: "second-owner" });
     await expect(f.groups.replaceLines({ actor: null, capability: "Marco-cookie" }, second.id, { ...input, revision: second.revision, participantId: second.participantId! })).rejects.toMatchObject({ code: "forbidden" });
     const updated = await f.groups.replaceLines({ actor: null, capability: "Marco-cookie" }, group.id, { ...input, lines: [{ ...line, quantity: 2 }] });
     const finished = await f.groups.replaceLines({ actor: null, capability: "Giulia-cookie" }, group.id, { participantId: giulia.participantId!, revision: updated.revision, lines: [line] });
@@ -208,11 +208,85 @@ describe("group collection authorization and lifecycle", () => {
 });
 
 describe("group canonical quote and durable checkout", () => {
+  it("recovers a committed canonical handoff before development cleanup and preserves the submitted order", async () => {
+    const f = fixture(); const { group, checkout } = await f.prepared();
+    const canonical = f.ordering.group;
+    if (!canonical) throw new Error("Canonical group ordering unavailable");
+    const send = canonical.checkout.bind(canonical);
+    vi.spyOn(canonical, "checkout").mockImplementationOnce(async (...args) => { await send(...args); throw new Error("Risposta persa prima della sincronizzazione gruppo"); });
+    await expect(f.groups.checkout(host, group.id, checkout)).rejects.toThrow("Risposta persa");
+    const committed = Object.values((await f.snapshot()).orders)[0];
+    expect(committed.submittedAt).toBeTruthy();
+    const report = await f.groups.cleanupDevelopment({ environment: "test", apply: true });
+    expect(report.groups).toEqual([expect.objectContaining({ id: group.id, outcome: "submitted", status: "submitted" })]);
+    expect((await f.snapshot()).orders[committed.id]).toMatchObject({ id: committed.id, cart: committed.cart, quote: committed.quote,
+      payment: committed.payment, status: committed.status, submittedAt: committed.submittedAt, reservationReleased: false });
+    expect(f.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it("keeps development dry run side-effect free and refuses other environments", async () => {
+    const f = fixture(); await f.create();
+    await f.groups.create({ actor: other }, { storeId: "store", lines: [line], idempotencyKey: "second-identity" });
+    const before = await f.snapshot();
+    await expect(f.groups.cleanupDevelopment({ environment: "production", apply: true })).rejects.toMatchObject({ code: "forbidden" });
+    const dryRun = await f.groups.cleanupDevelopment({ environment: "test", apply: false });
+    expect(dryRun.applied).toBe(false); expect(dryRun.groups.map(group => group.outcome)).toEqual(["would_cancel", "would_cancel"]);
+    expect(await f.snapshot()).toEqual(before); expect(f.payments.refund).not.toHaveBeenCalled();
+    const applied = await f.groups.cleanupDevelopment({ environment: "test", apply: true });
+    expect(applied.groups.every(group => group.outcome === "cancelled")).toBe(true);
+    expect((await f.groups.context(host, "store")).activeId).toBeNull();
+    expect((await f.groups.context({ actor: other }, "store")).activeId).toBeNull();
+  });
+
+  it("cancels financially empty development groups without consulting a payment provider", async () => {
+    const f = fixture(); const group = await f.create();
+    const report = await f.groups.cleanupDevelopment({ environment: "test", apply: true, unpaidOnly: true });
+    expect(report.groups).toEqual([expect.objectContaining({ id: group.id, status: "cancelled", outcome: "cancelled" })]);
+    for (const operation of [f.payments.create, f.payments.read, f.payments.cancel, f.payments.refund, f.payments.readRefund]) expect(operation).not.toHaveBeenCalled();
+  });
+
+  it("blocks financially unsettled development groups without reading, cancelling or refunding a payment", async () => {
+    const f = fixture(); const group = await f.create();
+    const composed = await f.groups.replaceLines(host, group.id, { participantId: group.participantId!, revision: group.revision, lines: [line] });
+    await f.groups.payShare(host, group.id, { revision: composed.revision, idempotencyKey: "pending-cleanup" });
+    const before = await f.snapshot();
+    const report = await f.groups.cleanupDevelopment({ environment: "test", apply: true, unpaidOnly: true });
+    expect(report.groups).toEqual([expect.objectContaining({ id: group.id, status: "open", outcome: "blocked" })]);
+    expect(await f.snapshot()).toEqual(before);
+    expect(f.payments.create).toHaveBeenCalledTimes(1);
+    for (const operation of [f.payments.read, f.payments.cancel, f.payments.refund, f.payments.readRefund]) expect(operation).not.toHaveBeenCalled();
+  });
+
+  it("binds a guest participation when payment is requested directly after account access", async () => {
+    const f = fixture(); const capability = "anonymous-host-browser";
+    const group = await f.groups.create({ actor: null, capability }, { storeId: "store", lines: [line], idempotencyKey: "anonymous-create" });
+    const payment = await f.groups.payShare({ actor: other, capability }, group.id, { revision: group.revision, idempotencyKey: "direct-account-payment" });
+    expect(payment.group.participants[0].name).toBe(other.name);
+    f.restart();
+    const recovered = await f.groups.context({ actor: other }, "store");
+    expect(recovered.activeId).toBe(group.id); expect(recovered.groups[0].role).toBe("host");
+  });
+
+  it("appends a confirmed transfer only once and never resurrects it after departure", async () => {
+    const f = fixture(); const group = await f.create(); const access = { actor: other, capability: "transfer-browser" };
+    const joined = await f.groups.join(access, group.id, { inviteToken: group.inviteToken!, lines: [line], idempotencyKey: "join-transfer" });
+    const input = { revision: joined.revision, lines: [{ ...line, quantity: 2 }], idempotencyKey: "confirmed-transfer" };
+    const transferred = await f.groups.transfer(access, group.id, input);
+    expect(transferred.participants.find(person => person.id === joined.participantId)?.lines.map(item => item.quantity)).toEqual([1, 2]);
+    const changed = await f.groups.replaceLines(host, group.id, { participantId: group.participantId!, revision: transferred.revision, lines: [line] });
+    expect((await f.groups.transfer(access, group.id, input)).revision).toBe(changed.revision);
+    await expect(f.groups.transfer(access, group.id, { ...input, lines: [line] })).rejects.toMatchObject({ code: "idempotency_conflict" });
+    await f.groups.leave(access, group.id, { revision: changed.revision, idempotencyKey: "leave-transfer" });
+    await expect(f.groups.transfer(access, group.id, input)).rejects.toMatchObject({ code: "invalid_transition" });
+    expect((await f.groups.read(host, group.id)).participants).toHaveLength(1);
+  });
+
   it("isolates group checkout from a customer-chosen canonical idempotency key", async () => {
     const f = fixture(); let group = await f.create();
     const cart = { storeId: "store", ...fulfillment, lines: [{ ...line, notes: "Ordine individuale" }] };
     const individualQuote = await f.ordering.quote(cart);
-    const individual = await f.ordering.checkout(alice, { cart, fingerprint: individualQuote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: `group:${group.id}` });
+    await expect(f.ordering.checkout(alice, { cart, fingerprint: individualQuote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: `group:${group.id}` })).rejects.toMatchObject({ code: "group_conflict" });
+    const individual = await f.ordering.checkout(other, { cart, fingerprint: individualQuote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: `group:${group.id}` });
     const stillCollecting = await f.groups.read(host, group.id);
     expect(stillCollecting.status).toBe("open"); expect(stillCollecting.orderId).toBeUndefined();
     group = await f.groups.replaceLines(host, group.id, { participantId: group.participantId!, revision: stillCollecting.revision, lines: [{ ...line, quantity: 2 }] });
@@ -221,7 +295,8 @@ describe("group canonical quote and durable checkout", () => {
     const result = await f.groups.checkout(host, group.id, { revision: group.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "3331234567", method: "cash", idempotencyKey: "group-public-request" });
     expect(result.order.id).not.toBe(individual.order.id);
     expect(result.order.cart.lines).toMatchObject([{ quantity: 2, notes: "Per Alice · Ben cotta" }]);
-    expect(await f.ordering.orders(alice)).toHaveLength(2);
+    expect(await f.ordering.orders(alice)).toHaveLength(1);
+    expect(await f.ordering.orders(other)).toHaveLength(1);
   });
 
   it("requires a nonempty group and host for quote", async () => {

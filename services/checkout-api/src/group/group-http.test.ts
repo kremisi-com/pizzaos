@@ -8,7 +8,7 @@ import { registerGroupOrderingRoutes } from "./group-http";
 import type { GroupOrderingService } from "./group-service";
 
 const actor: IndividualActor = { id: "alice", name: "Alice", email: "alice@example.test" };
-const snapshot: GroupSnapshot = { id: "group-one", storeId: "store", status: "open", revision: 1, participants: [{ id: "person", name: "Marco", host: false, lines: [] }], role: "participant", participantId: "person" };
+const snapshot: GroupSnapshot = { id: "group-one", name: "Basilico Vivace", storeId: "store", status: "open", revision: 1, participants: [{ id: "person", name: "Marco", host: false, lines: [] }], role: "participant", participantId: "person" };
 const headers = { "x-trusted-proxy": "yes", origin: "https://client.example.test", "x-pizzaos-origin": "https://client.example.test" };
 const apps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map((app) => app.close())); });
@@ -20,8 +20,12 @@ function setup() {
     create: vi.fn(async () => ({ ...snapshot, role: "host" as const, inviteToken: "invitation-secret" })),
     read: vi.fn(async () => snapshot),
     join: vi.fn(async () => snapshot),
+    transfer: vi.fn(async () => snapshot),
     context: vi.fn(async () => ({ activeId: snapshot.id, groups: [snapshot] })),
-    activate: vi.fn(async () => ({ activeId: snapshot.id, groups: [snapshot] })),
+    assertIndividualCart: vi.fn(async () => undefined),
+    leave: vi.fn(async () => ({ activeId: null, groups: [] })),
+    cancel: vi.fn(async () => ({ ...snapshot, status: "cancelled" as const })),
+    cleanupDevelopment: vi.fn(async () => ({ applied: false, groups: [] })),
     rename: vi.fn(async () => snapshot),
     replaceLines: vi.fn(async () => snapshot), removeParticipant: vi.fn(async () => snapshot), close: vi.fn(async () => ({ ...snapshot, status: "closed" as const })),
     quote: vi.fn(unexpected), checkout: vi.fn(unexpected), recover: vi.fn(unexpected),
@@ -35,6 +39,32 @@ function setup() {
 }
 
 describe("group HTTP strict boundary", () => {
+  it("replaces arbitrary context activation with explicit revisioned leave and cancel routes", async () => {
+    const { app, groups } = setup();
+    const payload = { revision: 1, idempotencyKey: "transition" };
+    const leave = await app.inject({ method: "POST", url: "/v1/pilot/groups/group-one/leave", headers, payload });
+    expect(leave.statusCode).toBe(200);
+    expect(leave.json()).toEqual({ activeId: null, groups: [] });
+    expect(groups.leave).toHaveBeenCalledWith(expect.objectContaining({ actor: null, capability: expect.any(String) }), "group-one", payload);
+    const cancel = await app.inject({ method: "POST", url: "/v1/pilot/groups/group-one/cancel", headers: { ...headers, "x-test-account": "alice" }, payload });
+    expect(cancel.statusCode).toBe(200);
+    expect(cancel.json()).toMatchObject({ status: "cancelled" });
+    expect(groups.cancel).toHaveBeenCalledWith(expect.objectContaining({ actor }), "group-one", payload);
+    const activate = await app.inject({ method: "POST", url: "/v1/pilot/groups/context", headers, payload: { storeId: "store", groupId: "group-one" } });
+    expect(activate.statusCode).toBe(404);
+  });
+
+  it.each(["leave", "cancel"])("rejects unsafe %s inputs and origin before invoking the service", async operation => {
+    const { app, groups } = setup();
+    for (const payload of [{ revision: "1", idempotencyKey: "key" }, { revision: 1, idempotencyKey: "key", participantId: "other" }, { revision: 1 }]) {
+      const response = await app.inject({ method: "POST", url: `/v1/pilot/groups/group-one/${operation}`, headers, payload });
+      expect(response.statusCode).toBe(400);
+    }
+    const response = await app.inject({ method: "POST", url: `/v1/pilot/groups/group-one/${operation}`, headers: { ...headers, origin: "https://attacker.example.test" }, payload: { revision: 1, idempotencyKey: "key" } });
+    expect(response.statusCode).toBe(403);
+    expect(operation === "leave" ? groups.leave : groups.cancel).not.toHaveBeenCalled();
+  });
+
   it("keeps server-issued personal capability exclusively in a secure HttpOnly cookie and returns only snapshot", async () => {
     const { app, groups } = setup();
     const context = await app.inject({ method: "GET", url: "/v1/pilot/groups/context?storeId=store", headers });

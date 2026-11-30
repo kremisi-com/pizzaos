@@ -1,4 +1,4 @@
-import type { IndividualOrder } from "@pizzaos/domain";
+import type { GroupOrderingApi, GroupSnapshot, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { reorderCustomerOrder } from "../composition/reorder-customer-order";
 
@@ -58,4 +58,52 @@ describe("riordino nel carrello operativo", () => {
     await expect(reorderCustomerOrder(api, window.localStorage, purchased())).rejects.toThrow(/tentativo/);
     expect(window.localStorage.getItem(draftKey)).toBeNull();
   });
+});
+
+
+describe("riordino nel gruppo corrente", () => {
+  const group: GroupSnapshot = { id: "group", name: "Basilico Vivace", storeId: "roma", status: "open", revision: 3, role: "participant", participantId: "alice", participants: [{ id: "alice", name: "Alice", host: false, lines: [{ productId: "gia-presente", quantity: 1, optionIds: [], notes: "" }] }] };
+  const catalog: IndividualStore = { id: "roma", name: "Sede", latitude: 45, longitude: 9, acceptingOrders: true, ingredients: [], slots: [], deliveryBands: [], products: [{ id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true, ingredients: {}, allergens: [], options: [] }] };
+  const individual = () => ({ orders: async () => [], catalog: vi.fn(async () => catalog) });
+  function groups() {
+    const api: Pick<GroupOrderingApi, "context" | "read" | "transfer"> = { context: vi.fn(async () => ({ activeId: group.id, groups: [group] })), read: vi.fn(async () => group), transfer: vi.fn(async () => group) };
+    return api;
+  }
+  it("dopo conferma aggiunge al contributo senza scrivere un draft parallelo", async () => {
+    const api = groups(); const confirm = vi.fn(() => true);
+    await reorderCustomerOrder(individual(), localStorage, purchased(), api, confirm);
+    expect(confirm).toHaveBeenCalledWith(group);
+    expect(api.transfer).toHaveBeenCalledWith(group.id, { revision: 3, lines: [purchased().cart.lines[0]], idempotencyKey: expect.any(String) });
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+  it("annullare la conferma non modifica gruppo o draft", async () => {
+    const api = groups();
+    await reorderCustomerOrder(individual(), localStorage, purchased(), api, () => false);
+    expect(api.transfer).not.toHaveBeenCalled();
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+  it("non modifica una quota già pagata", async () => {
+    const api = groups();
+    vi.mocked(api.read).mockResolvedValue({ ...group, participants: [{ ...group.participants[0], payment: { id: "paid", participantId: "alice", status: "paid", amountCents: 800 } }] });
+    await expect(reorderCustomerOrder(individual(), localStorage, purchased(), api, () => true)).rejects.toThrow(/bloccate/);
+    expect(api.transfer).not.toHaveBeenCalled();
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+  it("filtra prodotti non più disponibili nel catalogo corrente", async () => {
+    const api = groups(); const live = individual();
+    live.catalog.mockResolvedValue({ ...catalog, products: [{ ...catalog.products[0], available: false }] });
+    await expect(reorderCustomerOrder(live, localStorage, purchased(), api, () => true)).rejects.toThrow(/non sono disponibili/);
+    expect(api.transfer).not.toHaveBeenCalled();
+  });
+  it("recupera lo stesso append dopo risposta persa senza duplicare il riordino", async () => {
+    const api = groups(); const live = individual();
+    vi.mocked(api.transfer).mockRejectedValueOnce(new Error("Risposta persa"));
+    await expect(reorderCustomerOrder(live, localStorage, purchased(), api, () => true)).rejects.toThrow("Risposta persa");
+    await reorderCustomerOrder(live, localStorage, purchased(), api, () => true);
+    expect(api.transfer).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.transfer).mock.calls[1]).toEqual(vi.mocked(api.transfer).mock.calls[0]);
+    expect(api.read).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
+
 });

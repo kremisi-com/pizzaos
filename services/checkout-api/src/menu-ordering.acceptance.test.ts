@@ -571,11 +571,12 @@ describe("food classifications and personal preferences", () => {
     const f = fixture();
     await f.deploy(draft("gruppo", pizza));
     json<FoodPreferences>(await f.request("PUT", preferences, "alice", { avoid: ["Molluschi"] }));
+    const chosen = line(pizza.id, ["dough", 1], ["recipe", 1]);
+    const individual = await f.quote(orderCart(chosen));
     const created = json<GroupSnapshot>(await f.request("POST", `${base}/groups`, "alice", {
       storeId: "roma", lines: [], idempotencyKey: "menu-ordering-group",
     }));
     const groupPath = `${base}/groups/${created.id}`;
-    const chosen = line(pizza.id, ["dough", 1], ["recipe", 1]);
     const updated = json<GroupSnapshot>(await f.request("PUT", `${groupPath}/lines`, "alice", {
       participantId: created.participantId, revision: created.revision, lines: [chosen],
     }));
@@ -585,7 +586,9 @@ describe("food classifications and personal preferences", () => {
     const groupQuote = json<{ quote: IndividualQuote }>(await f.request("POST", `${groupPath}/quote`, "alice", {
       revision: closed.revision, fulfillment,
     }));
-    const individual = await f.quote(orderCart(chosen));
+    const staleIndividual = await f.request("POST", `${base}/quote`, "alice", { cart: orderCart(chosen) });
+    expect(staleIndividual.statusCode).toBe(409);
+    expect(staleIndividual.json()).toMatchObject({ code: "group_conflict" });
     expect(groupQuote.quote.lines).toEqual(individual.lines.map((line) => ({ ...line, notes: "Per Alice" })));
     expect(groupQuote.quote.totalCents).toBe(1550);
     const checkedOut = json<IndividualCheckoutResult>(await f.request("POST", `${groupPath}/checkout`, "alice", {

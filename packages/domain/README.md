@@ -37,6 +37,10 @@ Current exports from `src/index.ts`:
 - `WeeklyOrderSchedule` descrive la settimana in minuti locali. `IndividualSlot` e `IndividualQuote` possono riportare fine e fuso della finestra. `formatOrderWindow` presenta la finestra o l'orario puntuale storico in italiano.
 - `GroupOrderingApi`, `GroupSnapshot`, `GroupParticipant`, `GroupFulfillment`, `GroupQuote` e `GroupCheckout`: port live per carrello condiviso senza scadenza, identità ospite/account, contesto attivo, anticipi personali e saldo canonico del creatore. `GroupOperationsApi`/`GroupOperationalOrder` espongono la visibilità anticipata e i rimborsi riservati agli operatori. `GroupSharePayment` mostra importi/stati senza identità private dei finanziatori; `OrderSettlementSummary` distingue anticipi, residuo, contanti dovuti e rimborsi. Capability personali esclusivamente HttpOnly; prezzi e permessi autorevoli nel servizio.
 
+  Il contesto operativo contiene un solo gruppo per identità e sede; `conflicts` espone soltanto conflitti di login da risolvere esplicitamente. `activate` è rimosso. `leave` e `cancel` ricevono revisione e chiave idempotente: l'invitato esce con carrello vuoto dopo eventuale rimborso, il creatore annulla prima dell'invio e avvia i rimborsi per tutti. `GroupSnapshot.name` identifica stabilmente il gruppo; `exitStatus` distingue uscita con rimborso pendente o fallito. Il nome account non è modificabile tramite `rename`, che resta disponibile ai guest.
+
+  `transfer` aggiunge righe al contributo personale già esistente dopo conferma, con revisione e chiave idempotente. Il retry di `join` o `transfer` con payload diverso è rifiutato; il replay di una partecipazione terminata non la ricrea.
+
 - app shell primitives: `APP_SURFACES`, `AppSurface`, `AppShellSeed`
 - shared entity contracts: `Money`, `Product`, `Menu`, `Order`, `StoreProfile`, `InventoryItem`, `Coupon`,
   `LoyaltyState`, `AnalyticsSnapshot`, `AiInsight`, `SlotAvailability`

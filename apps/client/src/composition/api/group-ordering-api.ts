@@ -21,7 +21,9 @@ export function createGroupOrderingApi(): GroupOrderingApi {
   const id = encodeURIComponent;
   return {
     context: storeId => request(`/context?storeId=${id(storeId)}`),
-    activate: (storeId, groupId) => request("/context", "POST", { storeId, groupId }),
+    transfer: (groupId, input) => request(`/${id(groupId)}/transfer`, "POST", input),
+    leave: (groupId, input) => request(`/${id(groupId)}/leave`, "POST", input),
+    cancel: (groupId, input) => request(`/${id(groupId)}/cancel`, "POST", input),
     create: input => request("", "POST", input),
     read: (groupId, inviteToken) => request(`/${id(groupId)}${inviteToken ? `?inviteToken=${id(inviteToken)}` : ""}`),
     join: (groupId, input) => request(`/${id(groupId)}/join`, "POST", input),

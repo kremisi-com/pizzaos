@@ -333,3 +333,12 @@ Il 30 novembre 2026 Andrea richiede di basare anche le Box sui prodotti disponib
 ## Categorie non visibili e vendita dei componenti
 
 Il 30 novembre 2026 Andrea approva categorie non visibili per mantenere prodotti piccoli, come il singolo supplì, nel catalogo delle composizioni senza offrirli singolarmente. Richiede uno switch accanto a **Modifica nome**, con occhio a sinistra (visibile) e occhio sbarrato a destra (nascosta). La scelta segue bozza/autosalvataggio e pubblicazione. Nell'admin le categorie restano modificabili e selezionabili in Box/Menu. Un prodotto presente anche in una categoria visibile rimane acquistabile singolarmente; se appartiene soltanto a categorie nascoste resta un componente Box/Menu, con ricette e scorte indipendenti dalla visibilità. Abbinamenti, aggiunte e API rispettano il divieto di acquisto singolo. Gli snapshot confermati o pagati restano validi. Questa scelta estende la composizione dal catalogo senza introdurre prodotti esterni alla bozza corrente. [Flusso](flows/menu-ordering.md#categorie-non-visibili), [SDD](../design/2026-11-30-hidden-menu-categories/design.md). Nessun nuovo rilascio online attestato.
+
+
+## Carrello unico operativo — 30 novembre 2026
+
+Andrea approva un unico carrello per identità e sede, individuale fino alla creazione o all’ingresso in un gruppo. Questa scelta supera sospensione/riattivazione e selettore dei carrelli del 27 novembre. La home individuale mantiene Sfoglia il menu/Ordine di gruppo; quella condivisa conserva il riquadro approvato con nome del gruppo alimentare sostantivo–aggettivo, senza cambio modalità. Account non rinominabile nel carrello; guest modificabile.
+
+Ingresso da invito con prodotti: conferma prima del trasferimento. Uscita invitato: elimina proprie scelte e riparte vuoto; con quota pagata prima rimborso riuscito. Organizzatore: può annullare per tutti, richiede rimborsi e riparte subito vuoto, mantenendo storico e stati economici. Altro invito: prima uscita esplicita. Riordino nel gruppo: conferma e aggiunta al proprio contributo modificabile. Pagamenti incerti si recuperano prima delle transizioni incompatibili.
+
+Autorizzata la bonifica dei gruppi non inviati già presenti nell’ambiente di sviluppo: annullamento e rimborsi senza wipe del database o cancellazione degli ordini inviati. Le prove locali e la bonifica effettiva devono essere documentate separatamente da eventuali pubblicazioni. [Flusso proprietario](flows/group-ordering.md#uscita-annullamento-e-riordino-carrello-unico), [SDD](../design/2026-11-30-single-cart/design.md).

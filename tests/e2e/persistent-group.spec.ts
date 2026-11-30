@@ -1,12 +1,12 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import type { GroupFulfillment, GroupPaymentResult, GroupSnapshot, IndividualCart } from "@pizzaos/domain";
+import type { GroupContext, GroupFulfillment, GroupPaymentResult, GroupSnapshot, IndividualCart } from "@pizzaos/domain";
 import jsQR from "jsqr";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3501";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3502";
 
 test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi di errore", async ({ browser }) => {
-  const { context, page } = await account(browser, "alice");
+  const { context, page } = await account(browser);
   try {
     await page.goto(`${clientOrigin}/ordina`);
     await resetActive(page);
@@ -51,10 +51,15 @@ async function invitation(page: Page) {
   return { link, id: new URL(link).pathname.split("/").at(-1)! };
 }
 async function resetActive(page: Page) {
-  const context = await page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/context?storeId=roma`);
-  expect(context.ok()).toBe(true);
-  const response = await page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/context`, { headers: { origin: clientOrigin }, data: { storeId: "roma", groupId: null } });
+  const response = await page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/context?storeId=roma`);
   expect(response.ok()).toBe(true);
+  const current = await response.json() as GroupContext;
+  for (const entry of [...current.groups, ...(current.conflicts ?? [])]) {
+    const group = await snapshot(page, entry.id);
+    const endpoint = group.role === "host" ? "cancel" : "leave";
+    const result = await page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${group.id}/${endpoint}`, { headers: { origin: clientOrigin }, data: { revision: group.revision, idempotencyKey: `reset-${group.id}-${group.revision}` } });
+    expect(result.ok()).toBe(true);
+  }
 }
 async function rename(page: Page, name: string) {
   await page.goto(`${clientOrigin}/ordina/carrello`);
@@ -198,12 +203,11 @@ test("il creatore verifica la consegna nel checkout separato usando il civico se
     expect((response.request().postDataJSON() as { fulfillment: GroupFulfillment }).fulfillment.address).toEqual(chosenAddress);
     expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({ quote: { deliveryCents: 200, totalCents: 1000 }, remainingCents: 1000 });
-    const suspended = await page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/context`, { headers: { origin: clientOrigin }, data: { storeId: "roma", groupId: null } });
-    expect(suspended.ok()).toBe(true);
+    await resetActive(page);
   } finally { await context.close(); }
 });
 
-test("il menu distingue il gruppo attivo e permette di passare all’individuale senza perderlo", async ({ browser }, testInfo) => {
+test("il menu mostra il gruppo corrente e torna individuale solo dopo annullamento esplicito", async ({ browser }, testInfo) => {
   const { context, page } = await account(browser);
   try {
     await page.goto(`${clientOrigin}/ordina`);
@@ -215,7 +219,7 @@ test("il menu distingue il gruppo attivo e permette di passare all’individuale
     const group = page.getByRole("region", { name: "Ordine di gruppo", exact: true });
     await expect(group.getByRole("heading", { name: "Stai ordinando in gruppo" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Inizia a ordinare" })).toHaveCount(0);
-    await expect(page.getByText(original.participants[0].name, { exact: true })).toHaveCount(0);
+    await expect(group.getByText(original.name, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
     for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(viewport);
@@ -226,14 +230,14 @@ test("il menu distingue il gruppo attivo e permette di passare all’individuale
     await group.getByRole("link", { name: "Apri il gruppo", exact: true }).click();
     await expect(page).toHaveURL(`${clientOrigin}/ordina/gruppo/${id}`);
     await expect(page.getByLabel("Link invito", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Passa all’ordine individuale", exact: true })).toHaveCount(0);
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Annulla il gruppo", exact: true }).click();
+    await expect(page.getByText("Gruppo annullato. I rimborsi restano consultabili in questa pagina.")).toBeVisible();
+    expect((await snapshot(page, id)).status).toBe("cancelled");
     await page.goto(`${clientOrigin}/ordina`);
-    await page.getByRole("button", { name: "Passa all’ordine individuale", exact: true }).click();
     await expect(page.getByRole("link", { name: "Sfoglia il menu", exact: true })).toBeVisible();
-    await expect(group).toHaveCount(0);
-    expect(await snapshot(page, id)).toEqual(original);
-    await page.getByRole("button", { name: `Carrello condiviso · ${original.participants[0].name}`, exact: true }).click();
-    await expect(group).toBeVisible();
-    await expect(group.getByRole("link", { name: "Apri il gruppo", exact: true })).toHaveAttribute("href", `/ordina/gruppo/${id}`);
+    await expect(page.getByRole("button", { name: /Carrello condiviso ·/ })).toHaveCount(0);
   } finally { await context.close(); }
 });
 
@@ -296,7 +300,7 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
 
 test("il dock dell’invitato distingue accesso e anticipo facoltativo senza conferma finale", async ({ browser }) => {
   test.setTimeout(150_000);
-  const alice = await account(browser, "alice");
+  const alice = await account(browser);
   const guest = await account(browser);
   const bob = await account(browser, "bob");
   try {
@@ -328,6 +332,7 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
   const operator = await account(browser, "operator", adminOrigin);
   try {
     await resetActive(alice.page);
+    await resetActive(bob.page);
     await alice.page.goto(`${clientOrigin}/ordina/gruppo`);
     const { link, id } = await invitation(alice.page);
     await bob.page.goto(link);
@@ -362,4 +367,58 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
     expect(rejoined.participantId).not.toBe(before.participantId);
     expect(rejoined.participants.find(person => person.id === rejoined.participantId)?.lines).toEqual([]);
   } finally { await Promise.all([alice.context.close(), bob.context.close(), operator.context.close()]); }
+});
+
+
+test("l'invito con prodotti richiede conferma e l'uscita elimina le proprie scelte", async ({ browser }) => {
+  const alice = await account(browser);
+  const bob = await account(browser, "bob");
+  try {
+    await resetActive(alice.page); await resetActive(bob.page);
+    await alice.page.goto(`${clientOrigin}/ordina/gruppo`);
+    const { link, id } = await invitation(alice.page);
+    await addProduct(bob.page);
+    await bob.page.goto(link);
+    await expect(bob.page.getByRole("button", { name: "Entra nel gruppo", exact: true })).toBeVisible();
+    expect((await snapshot(alice.page, id)).participants).toHaveLength(1);
+    expect(await bob.page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null").cart.lines.length)).toBe(1);
+    await bob.page.getByRole("link", { name: "Resta nel carrello", exact: true }).click();
+    expect((await snapshot(alice.page, id)).participants).toHaveLength(1);
+    await bob.page.goto(link);
+    await bob.page.getByRole("button", { name: "Entra nel gruppo", exact: true }).click();
+    await expect(bob.page.getByLabel("Link invito", { exact: true })).toBeVisible();
+    const joined = await snapshot(bob.page, id);
+    expect(joined.participants.find(person => person.id === joined.participantId)?.lines).toHaveLength(1);
+    expect(await bob.page.evaluate(() => localStorage.getItem("pizzaos.individual-cart.v1"))).toBeNull();
+    bob.page.once("dialog", dialog => dialog.accept());
+    await bob.page.getByRole("button", { name: "Lascia il gruppo", exact: true }).click();
+    await expect(bob.page.getByRole("heading", { name: "Hai lasciato il gruppo" })).toBeVisible();
+    expect((await snapshot(alice.page, id)).participants).toHaveLength(1);
+    await bob.page.goto(`${clientOrigin}/ordina/carrello`);
+    await expect(bob.page.getByText("Carrello vuoto", { exact: true })).toBeVisible();
+  } finally { await Promise.all([alice.context.close(), bob.context.close()]); }
+});
+
+
+test("una scheda superata non ripristina prodotti dopo creazione e annullamento del gruppo", async ({ browser }) => {
+  const { context, page } = await account(browser);
+  const other = await context.newPage();
+  let release: (() => void) | undefined;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await addProduct(page);
+    await page.route("**/api/pilot/v1/pilot/groups/context?*", async route => { await blocked; await route.continue().catch(() => {}); });
+    await other.goto(`${clientOrigin}/ordina/gruppo`);
+    await invitation(other);
+    other.once("dialog", dialog => dialog.accept());
+    await other.getByRole("button", { name: "Annulla il gruppo", exact: true }).click();
+    await expect(other.getByText("Gruppo annullato. I rimborsi restano consultabili in questa pagina.")).toBeVisible();
+    await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Riapri il carrello prima di continuare" })).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null").cart.lines)).toEqual([]);
+    release?.();
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    await expect(page.getByText("Carrello vuoto", { exact: true })).toBeVisible();
+  } finally { release?.(); await context.close(); }
 });

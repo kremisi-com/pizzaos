@@ -3,7 +3,7 @@
 import { formatOrderWindow } from "@pizzaos/domain";
 import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
+import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { IndividualAdditions } from "./individual-additions";
@@ -54,6 +54,10 @@ function errorText(error: unknown): string {
   return messages[code] ?? "Non è stato possibile completare l'operazione. Riprova senza inviare un nuovo ordine.";
 }
 
+function readGeneration(storeId: string): string | null {
+  try { return localStorage.getItem(`pizzaos.cart-generation.${storeId}`); } catch { return null; }
+}
+
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
 
 export function IndividualOrderingScreen({ view = "all", api, promotionsApi, preferencesApi, refreshVersion = 0, connection = "", storefront = false }: { view?: IndividualOrderingView; api: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; refreshVersion?: number; connection?: string; storefront?: boolean }) {
@@ -96,6 +100,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const cartRef = useRef<IndividualCart>(EMPTY_CART);
   const draftLoaded = useRef(false);
   const storeRef = useRef<IndividualStore | null>(null);
+  const cartGeneration = useRef<string | null>(null);
   const quoteRequest = useRef(0);
   const confirmPayment = useRef<ConfirmIndividualPayment | null>(null);
   const onCardReady = useCallback((confirm: ConfirmIndividualPayment | null) => { confirmPayment.current = confirm; setCardReady(Boolean(confirm)); }, []);
@@ -115,6 +120,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       } catch { /* Ordering remains usable when browser storage is unavailable. */ }
       const chosen = draftLoaded.current ? cartRef.current
         : draft && nextStores.some(item => item.id === draft.storeId) ? draft : { ...EMPTY_CART, storeId: nextStores[0]?.id ?? "" };
+      if (!draftLoaded.current || cartRef.current.storeId !== chosen.storeId) cartGeneration.current = readGeneration(chosen.storeId);
       draftLoaded.current = true;
       cartRef.current = chosen; setCart(chosen); setQuote(null); quoteRequest.current++;
       if (nextSession.actor) await reloadOrders();
@@ -154,9 +160,25 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     }
   }, [view, orders]);
 
+  function currentCart(): boolean {
+    try {
+      if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(`pizzaos.group-active.${cartRef.current.storeId}`) || localStorage.getItem(`pizzaos.cart-transition.${cartRef.current.storeId}`)) {
+        setError(new CartContextChangedError().message); return false;
+      }
+    } catch { /* In-memory ordering remains available when storage is denied. */ }
+    return true;
+  }
   function changeCart(next: IndividualCart) {
-    cartRef.current = next; quoteRequest.current++; setCart(next); setQuote(null); setNotice("");
-    try { writeIndividualDraft(localStorage, next); } catch { setNotice("Il browser non consente il salvataggio locale: mantieni aperta questa pagina fino all'invio."); }
+    if (next.storeId === cartRef.current.storeId && !currentCart()) return;
+    let storageUnavailable = false;
+    try { writeIndividualDraft(localStorage, next); }
+    catch (failure) {
+      if (failure instanceof CartContextChangedError) { setError(failure.message); return; }
+      storageUnavailable = true;
+    }
+    cartGeneration.current = readGeneration(next.storeId);
+    cartRef.current = next; quoteRequest.current++; setCart(next); setQuote(null);
+    setNotice(storageUnavailable ? "Il browser non consente il salvataggio locale: mantieni aperta questa pagina fino all'invio." : "");
   }
   function add(line: IndividualLine) {
     const current = cartRef.current;
@@ -169,6 +191,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   }
 
   async function verifyQuote() {
+    if (!currentCart()) return;
     setBusy(true); setVerifying(true); setError(""); setQuote(null);
     const request = ++quoteRequest.current;
     try { const next = await api.quote(cart); if (request === quoteRequest.current) setQuote(next); }
@@ -201,6 +224,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     } else if (order.payment === "failed") forgetAttempt();
   }
   async function sendOrder() {
+    if (!currentCart()) return;
     if (!quote || !session?.actor || busy || attemptRef.current) return;
     if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
     const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };

@@ -23,6 +23,8 @@ Consentire al cliente di comporre un ordine come ospite, autenticarsi al termine
 
 ## Percorso approvato
 
+Il percorso operativo usa un solo carrello per identità e sede. Creazione o ingresso nel gruppo rendono condiviso il carrello; uscita o annullamento riportano a un individuale vuoto secondo le [regole del gruppo](group-ordering.md#uscita-annullamento-e-riordino-carrello-unico). Non esistono un draft individuale sospeso e un condiviso selezionabili in parallelo. Un riordino durante un gruppo aggiunge, dopo conferma, le scelte al proprio contributo modificabile. Le richieste economiche individuali da una scheda obsoleta vengono rifiutate prima dell’invio se il contesto è diventato condiviso.
+
 Le azioni iniziali del client sono «Sfoglia il menu» e «Ordine di gruppo». Il pulsante «I tuoi ordini» non compare in questo blocco; gli ordini restano accessibili dalla navigazione inferiore e lo storico mantiene le azioni di recupero e gestione.
 
 Il menu mantiene 24 px tra l’ultima categoria e il pulsante Carrello. Lo storico «I tuoi ordini» e «Aggiorna ordini» non sono visibili in fondo al menu: compaiono aprendo Ordini nella navbar o un collegamento diretto allo storico o al singolo ordine. Tornare a Ordina o al menu nasconde nuovamente lo storico, anche tramite indietro/avanti. La suite browser del carrello verifica visibilità e spaziatura.

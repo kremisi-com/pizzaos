@@ -194,6 +194,9 @@ describe("sottodomini di ordinazione per sede", () => {
     expect(group.statusCode).toBe(200);
     const groupRead = await app.inject({ url: `${base}/groups/${group.json<{ id: string }>().id}`, headers: own });
     expect(groupRead.statusCode).toBe(404);
+    const cancellation = await app.inject({ method: "POST", url: `${base}/groups/${group.json<{ id: string }>().id}/cancel`, headers: pilot,
+      payload: { revision: group.json<{ revision: number }>().revision, idempotencyKey: "cancel-subdomain-group" } });
+    expect(cancellation.statusCode).toBe(200);
 
     async function place(storeId: string, requestHeaders: typeof pilot) {
       const catalog = await app.inject({ url: `${base}/stores/${storeId}`, headers: requestHeaders });

@@ -17,7 +17,7 @@ vi.mock("../features/individual-ordering", async importOriginal => {
 const store: IndividualStore = { id: "store", name: "Sede", latitude: 45, longitude: 9, acceptingOrders: true, ingredients: [], deliveryBands: [],
   slots: [{ id: "slot", startsAt: "2030-11-05T19:00:00Z", capacity: 20 }],
   products: [{ id: "pizza", name: "Pizza", description: "Pomodoro", priceCents: 800, available: true, ingredients: {}, allergens: ["glutine"], options: [{ id: "olive", name: "Olive", priceCents: 100, ingredients: {} }] }] };
-const initial: GroupSnapshot = { id: "group", storeId: "store", status: "open", revision: 2, inviteToken: "invitation-secret",
+const initial: GroupSnapshot = { id: "group", name: "Basilico Vivace", storeId: "store", status: "open", revision: 2, inviteToken: "invitation-secret",
   participants: [{ id: "alice", name: "Alice", host: true, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "Ben cotta" }] },
     { id: "marco", name: "Marco", host: false, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "Senza sale" }] }],
   role: "host", participantId: "alice" };
@@ -30,7 +30,7 @@ function ports(group: GroupSnapshot = initial) {
     stores: vi.fn(async () => [store]), catalog: vi.fn(async () => store), quote: unexpected, checkout: unexpected, orders: vi.fn(async () => []), reconcile: unexpected,
     action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected, events: vi.fn(async () => ({ cursor: 0, events: [] })) };
   const api: GroupOrderingApi = {
-    context: vi.fn(async () => ({ activeId: current.id, groups: [current] })), activate: vi.fn(async (_storeId, activeId) => ({ activeId, groups: [current] })),
+    context: vi.fn(async () => ({ activeId: current.id, groups: [current] })), transfer: vi.fn(async () => current), leave: vi.fn(async () => ({ activeId: null, groups: [] })), cancel: vi.fn(async () => ({ ...current, status: "cancelled" as const })),
     create: vi.fn(async () => current), read: vi.fn(async () => current), join: vi.fn(async () => current),
     rename: vi.fn(async (_id, input) => { current = { ...current, revision: current.revision + 1, participants: current.participants.map(person => person.id === current.participantId ? { ...person, name: input.name } : person) }; return current; }),
     replaceLines: vi.fn(async (_id, input) => { current = { ...current, revision: current.revision + 1, participants: current.participants.map(person => person.id === input.participantId ? { ...person, lines: input.lines } : person) }; return current; }),
@@ -97,28 +97,72 @@ describe("carrello condiviso persistente", () => {
     expect(screen.queryByRole("link", { name: "Sfoglia il menu" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Carrello individuale" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Il menu" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Passa all’ordine individuale" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Passa all’ordine individuale" })).toBeNull();
+    expect(within(context).getByText("Basilico Vivace")).toBeTruthy();
     expect(api.create).not.toHaveBeenCalled();
   });
 
-  it("attende il cambio modalità e conserva il contesto del gruppo se fallisce", async () => {
+  it("chiede conferma per annullare il gruppo e conserva il contesto se il servizio fallisce", async () => {
     const { api, individualApi } = ports();
-    let fail: ((reason: Error) => void) | undefined;
-    const onUseIndividual = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" onUseIndividual={onUseIndividual} />);
-    const change = await screen.findByRole("button", { name: "Passa all’ordine individuale" });
-    fireEvent.click(change);
-    expect(change).toHaveProperty("disabled", true);
-    fireEvent.click(change);
-    expect(onUseIndividual).toHaveBeenCalledTimes(1);
-    expect(onUseIndividual).toHaveBeenCalledWith(initial);
-    if (!fail) throw new Error("Cambio modalità non avviato");
-    fail(new Error("Connessione interrotta"));
+    const ended = vi.fn();
+    const confirmation = vi.spyOn(window, "confirm").mockReturnValue(false);
+    vi.mocked(api.cancel).mockRejectedValue(new Error("Connessione interrotta"));
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" onGroupEnded={ended} />);
+    const cancel = await screen.findByRole("button", { name: "Annulla il gruppo" });
+    fireEvent.click(cancel);
+    expect(api.cancel).not.toHaveBeenCalled();
+    confirmation.mockReturnValue(true);
+    fireEvent.click(cancel);
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Connessione interrotta");
-    await waitFor(() => expect(change).toHaveProperty("disabled", false));
-    expect(screen.getByRole("link", { name: "Apri il gruppo" })).toBeTruthy();
-    expect(api.activate).not.toHaveBeenCalled();
-    expect(api.create).not.toHaveBeenCalled();
+    expect(api.cancel).toHaveBeenCalledWith("group", { revision: initial.revision, idempotencyKey: expect.any(String) });
+    expect(ended).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Link invito")).toBeTruthy();
+  });
+
+  it("mostra l'identità account senza un comando per rinominarla", async () => {
+    const { api, individualApi } = ports();
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    await screen.findByText("Alice", { exact: true });
+    expect(screen.queryByRole("button", { name: "Modifica nome" })).toBeNull();
+    expect(api.rename).not.toHaveBeenCalled();
+  });
+
+  it("ritenta l'uscita dopo rimborso fallito con una nuova richiesta e la revisione corrente", async () => {
+    let current: GroupSnapshot = { ...initial, role: "participant", participantId: "marco", participants: initial.participants.map(person => person.id === "marco" ? { ...person, payment: { id: "paid", participantId: "marco", status: "paid", amountCents: 800 } } : person) };
+    const { api, individualApi } = ports(current); const ended = vi.fn();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(api.read).mockImplementation(async () => current);
+    vi.mocked(api.leave).mockImplementationOnce(async () => {
+      current = { ...current, revision: 3, exitStatus: "refund_pending" };
+      return { activeId: current.id, groups: [current] };
+    }).mockResolvedValueOnce({ activeId: null, groups: [] });
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} pollMs={100} onGroupEnded={ended} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Lascia il gruppo" }));
+    await screen.findByText(/Rimborso in corso. Al termine/);
+    current = { ...current, revision: 4, exitStatus: "refund_failed" };
+    fireEvent.click(await screen.findByRole("button", { name: "Ritenta rimborso e uscita" }));
+    await screen.findByRole("heading", { name: "Hai lasciato il gruppo" });
+    expect(vi.mocked(api.leave).mock.calls[1][1].revision).toBe(4);
+    expect(vi.mocked(api.leave).mock.calls[1][1].idempotencyKey).not.toBe(vi.mocked(api.leave).mock.calls[0][1].idempotencyKey);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("una revisione cambiata richiede una nuova conferma e una nuova richiesta di annullamento", async () => {
+    let current = initial; const { api, individualApi } = ports();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(api.read).mockImplementation(async () => current);
+    vi.mocked(api.cancel).mockImplementationOnce(async () => { current = { ...initial, revision: 8 }; throw Object.assign(new Error("Gruppo cambiato"), { code: "revision_conflict" }); })
+      .mockImplementationOnce(async () => ({ ...current, status: "cancelled" }));
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Annulla il gruppo" }));
+    await screen.findByRole("alert");
+    const retry = screen.getByRole("button", { name: "Annulla il gruppo" });
+    await waitFor(() => expect(retry).toHaveProperty("disabled", false));
+    fireEvent.click(retry);
+    await screen.findByText("Gruppo annullato. I rimborsi restano consultabili in questa pagina.");
+    expect(vi.mocked(api.cancel).mock.calls[1][1].revision).toBe(8);
+    expect(vi.mocked(api.cancel).mock.calls[1][1].idempotencyKey).not.toBe(vi.mocked(api.cancel).mock.calls[0][1].idempotencyKey);
+    expect(window.confirm).toHaveBeenCalledTimes(2);
   });
 
   it("mostra subito la pagina richiesta con QR e link, senza form, menu o checkout", async () => {
@@ -572,7 +616,7 @@ describe("group browser HTTP adapter", () => {
     vi.stubGlobal("fetch", fetcher);
     const writes = vi.spyOn(Storage.prototype, "setItem");
     const api = createGroupOrderingApi();
-    await api.context("store"); await api.activate("store", "group");
+    await api.context("store"); await api.leave("group", { revision: 2, idempotencyKey: "leave" });
     await api.join("group", { inviteToken: "invitation-secret", lines: [] });
     await api.payShare("group", { revision: 2, idempotencyKey: "pay" });
     await api.reconcileShare("group", "payment/id"); await api.refundShare("group", { paymentId: "payment/id", idempotencyKey: "refund" });

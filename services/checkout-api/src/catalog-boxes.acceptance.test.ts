@@ -170,6 +170,11 @@ describe("Box da catalogo: confini HTTP", () => {
     expect(created.statusCode, created.body).toBe(200); const group = created.json<GroupSnapshot>();
     expect((await f.request("PUT", `${base}/groups/${group.id}/lines`, { participantId: group.participantId, revision: group.revision, lines: invalid.lines })).statusCode).toBe(400);
     const initial = cart(); initial.lines = [{ productId: "ambrata", quantity: 1, optionIds: [], notes: "" }];
+    const staleIndividual = await f.request("POST", `${base}/quote`, { cart: initial });
+    expect(staleIndividual.statusCode).toBe(409);
+    expect(staleIndividual.json()).toMatchObject({ code: "group_conflict" });
+    const cancelled = await f.request("POST", `${base}/groups/${group.id}/cancel`, { revision: group.revision, idempotencyKey: "cancel-invalid-box-group" });
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
     const quote = (await f.request("POST", `${base}/quote`, { cart: initial })).json<IndividualQuote>();
     const checkout = await f.request("POST", `${base}/checkouts`, { cart: initial, fingerprint: quote.fingerprint, phone: "+393331234567", method: "cash", idempotencyKey: "before-addition" });
     expect(checkout.statusCode, checkout.body).toBe(200); const order = checkout.json<{ order: IndividualOrder }>().order;

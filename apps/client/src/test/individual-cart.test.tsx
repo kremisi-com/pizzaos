@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import { emptyPizzaCatalog, materializePizzaMenu, type IndividualApi, type IndividualCart, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
+import { resetIndividualCart } from "../composition/shared-cart-bootstrap";
 import { IndividualOrderingScreen } from "../features/individual-ordering/components/individual-ordering-screen";
 
 const draftKey = "pizzaos.individual-cart.v1";
@@ -79,6 +80,18 @@ describe("contratto della vista carrello individuale", () => {
     await domWaitFor(() => expect(persistedCart().lines).toEqual([]));
     expect(domScreen.getByRole("link", { name: /Sfoglia il menu/ }).getAttribute("href")).toBe("/ordina#il-menu");
     expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+  });
+
+  it("una vista superata non ripristina le scelte dopo il reset del gruppo in un'altra scheda", async () => {
+    const { api } = fixture();
+    seed();
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    const increase = await domScreen.findByRole("button", { name: "Aumenta quantità Margherita" });
+    resetIndividualCart("roma");
+    domFireEvent.click(increase);
+    await domScreen.findByText(/Riapri il carrello prima di continuare/);
+    expect(persistedCart().lines).toEqual([]);
+    expect(api.checkout).not.toHaveBeenCalled();
   });
 
   it.each(["Rimuovi", "Svuota carrello"])("%s svuota il draft e impedisce il checkout", async action => {

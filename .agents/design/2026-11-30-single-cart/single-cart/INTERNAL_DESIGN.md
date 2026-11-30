@@ -1,0 +1,4 @@
+# Disegno interno
+Estendere il servizio gruppo e snapshot JSONB esistenti con nome e journal transizioni idempotente. Conservare la membership durante leave con rimborso pendente e completarla in settleRefund/tick. Bloccare quote/checkout che includano uscite pendenti; cancellazione host terminalizza subito e riusa motore refund. Contesto determinato da membership non terminale; nessuna activate. Conflitti account/capability prima del binding, con risoluzione esplicita.
+Client: bootstrap separa invito da ingresso confermato; coordinator mantiene solo trasferimento tecnico fino ack, non un altro carrello utilizzabile. Group shell mostra conferma e group management espone leave/cancel. Account rename rimosso, guest preservato. Riordino composition usa gruppo quando attivo. Aggiornare vecchie fixture activate e nomi snapshot.
+Checklist: R1–R12, audit economico preservato, proprietà confini, errori e concorrenza.

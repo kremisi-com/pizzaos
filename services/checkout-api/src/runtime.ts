@@ -16,6 +16,7 @@ import { createRuntimeDiagnostics } from "./sentry-reporter";
 import type { Diagnostics } from "./diagnostics";
 import { createPostgresMenuImages } from "./menu-images";
 import { OrderingError } from "./ordering-service";
+import { createIndividualCartGuard } from "./individual-cart-context";
 
 /** Construct one runtime. Entry points own listening, workers and process signals. */
 export async function createOrderingRuntime(env: Record<string, string | undefined> = process.env, diagnostics?: Diagnostics) {
@@ -40,7 +41,7 @@ export async function createOrderingRuntime(env: Record<string, string | undefin
       smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting });
     const reconcileOrders = async () => { await groups.tick(); await service.tick(); };
     const dispatchEmails = () => operational.emails.dispatch();
-    const app = buildOrderingApp({ service, ...auth, diagnostics: reporting, menuImages: storeImages,
+    const app = buildOrderingApp({ service, ...auth, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.geoapifyApiKey ? createGeoapifyAddressAutocomplete(config.geoapifyApiKey) : undefined,
       async webhook(body, signature) {

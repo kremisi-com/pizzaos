@@ -12,14 +12,16 @@ export interface GroupParticipant {
   payment?: GroupSharePayment; quotedLines?: IndividualQuote["lines"];
 }
 export interface GroupSnapshot {
-  id: string; storeId: string; status: "open" | "closed" | "submitted" | "cancelled"; revision: number;
+  id: string; name: string; storeId: string; status: "open" | "closed" | "submitted" | "cancelled"; revision: number;
   participants: GroupParticipant[]; role: "host" | "participant" | "visitor"; participantId: string | null;
   inviteToken?: string; orderId?: string; checkoutPending?: boolean;
   /** Creator-only delivery preferences, order notes and benefit selection. Omitted for all invitees. */
   fulfillment?: GroupFulfillment;
   payments?: GroupSharePayment[];
+  /** Personal departure remains active until its requested refund succeeds. */
+  exitStatus?: "refund_pending" | "refund_failed";
 }
-export interface GroupContext { activeId: string | null; groups: GroupSnapshot[]; }
+export interface GroupContext { activeId: string | null; groups: GroupSnapshot[]; conflicts?: GroupSnapshot[]; }
 export interface GroupPaymentResult { group: GroupSnapshot; payment: GroupSharePayment; clientSecret?: string; }
 export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "notes" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
@@ -33,10 +35,12 @@ export interface GroupOperationalOrder {
 }
 export interface GroupOrderingApi {
   context(storeId: string): Promise<GroupContext>;
-  activate(storeId: string, groupId: string | null): Promise<GroupContext>;
+  leave(id: string, input: { revision: number; idempotencyKey: string }): Promise<GroupContext>;
+  cancel(id: string, input: { revision: number; idempotencyKey: string }): Promise<GroupSnapshot>;
   create(input: GroupCreate): Promise<GroupSnapshot>;
   read(id: string, inviteToken?: string): Promise<GroupSnapshot>;
   join(id: string, input: { inviteToken: string; lines?: IndividualLine[]; idempotencyKey?: string }): Promise<GroupSnapshot>;
+  transfer(id: string, input: { revision: number; lines: IndividualLine[]; idempotencyKey: string }): Promise<GroupSnapshot>;
   rename(id: string, input: { name: string; revision: number }): Promise<GroupSnapshot>;
   replaceLines(id: string, input: { participantId: string; revision: number; lines: IndividualLine[] }): Promise<GroupSnapshot>;
   removeParticipant(id: string, input: { participantId: string; revision: number }): Promise<GroupSnapshot>;

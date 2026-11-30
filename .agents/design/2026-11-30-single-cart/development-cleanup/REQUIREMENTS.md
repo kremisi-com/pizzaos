@@ -1,0 +1,1 @@
+ Bonifica esplicitamente autorizzata: tutti i gruppi non inviati dello sviluppo/test; riconciliazione tentativi, annullamento, rimborsi e report reali. Mai wipe DB, mai rimuovere ordini inviati, account, catalogo o registro economico. Rifiuto in produzione. Dry run disponibile; applicazione esplicita.

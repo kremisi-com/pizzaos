@@ -1,4 +1,5 @@
 import { preparePizzaMenu } from "./pizza-catalog";
+import { assertIndividualCartState } from "./group/group-service";
 import { inventoryExtraProducts } from "./inventory-extras";
 import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
@@ -824,6 +825,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
           return copy(getOrder(state, previous.orderId));
         }
+        if (!context) assertIndividualCartState(state, { actor: user }, input.cart.storeId);
         const pending = Object.values(state.orders).find(item => item.customerId === user.id && item.storeId === input.cart.storeId && item.status === "pending_payment");
         const selectedBenefits = input.cart.benefits && (input.cart.benefits.couponCodes.length > 0 || input.cart.benefits.redeemReward);
         if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
@@ -993,7 +995,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     async stores(actor) { return transact(state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return transact(state => visibleStore(state, getStore(state, storeId), actor)); },
-    async quote(cart, actor) { return transact(state => { const quote = quoteIn(state, cart).quote; return copy(options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote); }); },
+    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote); }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);

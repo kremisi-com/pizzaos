@@ -28,7 +28,7 @@ export function registerGroupOrderingRoutes(app: FastifyInstance, options: { gro
       if (request.method === "GET") return;
       const route = request.routeOptions.url;
       const operations: Record<string, keyof GroupOrderingApi | "refund"> = {
-        [base]: "create", [`${base}/context`]: "activate", [`${base}/:id/join`]: "join", [`${base}/:id/name`]: "rename",
+        [base]: "create", [`${base}/:id/leave`]: "leave", [`${base}/:id/cancel`]: "cancel", [`${base}/:id/join`]: "join", [`${base}/:id/transfer`]: "transfer", [`${base}/:id/name`]: "rename",
         [`${base}/:id/lines`]: "replaceLines", [`${base}/:id/remove-participant`]: "removeParticipant", [`${base}/:id/close`]: "close",
         [`${base}/:id/quote`]: "quote", [`${base}/:id/checkout`]: "checkout", [`${base}/:id/recover`]: "recover",
         [`${base}/:id/pay-share`]: "payShare", [`${base}/:id/payments/:paymentId/reconcile`]: "reconcileShare",
@@ -40,13 +40,15 @@ export function registerGroupOrderingRoutes(app: FastifyInstance, options: { gro
       if (typeof request.query.storeId !== "string" || Object.keys(request.query).some(key => key !== "storeId")) throw new GroupOrderingError("invalid_input", 400, "Sede non valida.");
       return options.groups.context(await access(request, reply), request.query.storeId);
     });
-    routes.post<{ Body: { storeId: string; groupId: string | null } }>(`${base}/context`, async (request, reply) => options.groups.activate(await access(request, reply), request.body.storeId, request.body.groupId));
+    routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["leave"]>[1] }>(`${base}/:id/leave`, async (request, reply) => options.groups.leave(await access(request, reply), request.params.id, request.body));
+    routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["cancel"]>[1] }>(`${base}/:id/cancel`, async (request, reply) => options.groups.cancel(await access(request, reply), request.params.id, request.body));
     routes.post<{ Body: Parameters<GroupOrderingApi["create"]>[0] }>(base, async (request, reply) => options.groups.create(await access(request, reply), request.body));
     routes.get<{ Params: { id: string }; Querystring: { inviteToken?: string } }>(`${base}/:id`, async (request, reply) => {
       if (Object.keys(request.query).some(key => key !== "inviteToken") || (request.query.inviteToken !== undefined && typeof request.query.inviteToken !== "string")) throw new GroupOrderingError("invalid_input", 400, "Invito non valido.");
       return options.groups.read(await access(request, reply), request.params.id, request.query.inviteToken);
     });
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["join"]>[1] }>(`${base}/:id/join`, async (request, reply) => options.groups.join(await access(request, reply), request.params.id, request.body));
+    routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["transfer"]>[1] }>(`${base}/:id/transfer`, async (request, reply) => options.groups.transfer(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["rename"]>[1] }>(`${base}/:id/name`, async (request, reply) => options.groups.rename(await access(request, reply), request.params.id, request.body));
     routes.put<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["replaceLines"]>[1] }>(`${base}/:id/lines`, async (request, reply) => options.groups.replaceLines(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["removeParticipant"]>[1] }>(`${base}/:id/remove-participant`, async (request, reply) => options.groups.removeParticipant(await access(request, reply), request.params.id, request.body));

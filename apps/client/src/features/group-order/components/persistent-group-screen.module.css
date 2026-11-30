@@ -57,8 +57,6 @@
 .groupIcon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--pizzaos-color-primary) 10%, var(--pizzaos-color-surface-muted)); color: var(--pizzaos-color-primary); }
 .openGroup { display: flex; justify-content: center; align-items: center; position: relative; min-height: 48px; box-sizing: border-box; padding: 10px 40px; border: 1.5px solid var(--pizzaos-color-primary); border-radius: 12px; text-align: center; text-decoration: none; }
 .openGroup span { position: absolute; right: 16px; font-size: 1.3rem; }
-.orderingPage .switchMode { display: inline-flex; justify-content: flex-start; gap: 10px; margin-top: 10px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--pizzaos-color-primary); font-size: .9rem; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
-.switchMode svg { flex-shrink: 0; }
 .sectionHeading { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; }
 .personal { margin-bottom: 30px; }
 .sectionHeading h2 { margin: 0; }
@@ -100,3 +98,14 @@
 .orderingPage .sectionHeading { flex-wrap: wrap; gap: 8px; }
 .orderingPage .context { gap: 8px 16px; }
 @media (max-width: 500px) { .menuPage { padding: 24px 16px 60px; } }
+
+.groupIdentity { display: grid; gap: 3px; min-width: 0; margin: 8px 0 12px; }
+.groupIdentity > span { color: var(--pizzaos-color-foreground-muted); font-size: .78rem; font-weight: 500; }
+.groupIdentity > strong { color: var(--pizzaos-color-foreground); font-size: 1.15rem; overflow-wrap: anywhere; }
+.context { padding: 16px; border: 0; border-radius: 18px; background: var(--pizzaos-color-surface-muted); }
+.context .groupIdentity { flex: 1; margin: 0; }
+.accountIdentity { color: var(--pizzaos-color-foreground-muted); margin: 10px 0 18px; }
+.management { padding: 18px; margin: 24px 0; border: 1px solid var(--pizzaos-color-border); border-radius: 18px; }
+.management p { font-size: .9rem; line-height: 1.5; color: var(--pizzaos-color-foreground-muted); }
+.personal .emptyChoices { margin: 0; padding: 24px 18px; border-radius: 20px; text-align: center; background: var(--pizzaos-color-surface-muted); }
+.personal .emptyChoices .addLink { display: block; margin: 18px 0 0; padding: 14px 20px; border-radius: 14px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); text-decoration: none; }

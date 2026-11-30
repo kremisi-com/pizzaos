@@ -205,15 +205,16 @@ describe("shared-cart public contract", () => {
     await expect(h.service.close({ actor: guest }, group.id, { revision: bound.revision })).rejects.toMatchObject({ code: "forbidden" });
   });
 
-  it("retains suspended groups and switches only the active group for the selected store", async () => {
+  it("requires explicit cancellation before creating another operational cart for the selected store", async () => {
     const h = harness();
     const first = await h.service.create(hostAccess, { storeId, lines: [line()], idempotencyKey: "first" });
+    await expect(h.service.create(hostAccess, { storeId, lines: [line("second")], idempotencyKey: "second" })).rejects.toMatchObject({ code: "group_conflict" });
+    await h.service.cancel(hostAccess, first.id, { revision: first.revision, idempotencyKey: "cancel-first" });
     const second = await h.service.create(hostAccess, { storeId, lines: [line("second")], idempotencyKey: "second" });
-    const suspended = await h.service.activate(hostAccess, storeId, null);
-    expect(suspended.activeId).toBeNull();
-    expect(suspended.groups.map(group => group.id).sort()).toEqual([first.id, second.id].sort());
-    expect((await h.service.activate(hostAccess, storeId, first.id)).activeId).toBe(first.id);
-    expect((await h.restart().context({ actor: host }, storeId)).groups).toHaveLength(2);
+    const context = await h.restart().context({ actor: host }, storeId);
+    expect(context.activeId).toBe(second.id);
+    expect(context.groups.map(group => group.id)).toEqual([second.id]);
+    expect((await h.service.read(hostAccess, first.id)).status).toBe("cancelled");
   });
 
   it("requires account payment and refuses a below-minimum share with a typed error before provider calls", async () => {
@@ -331,8 +332,10 @@ describe("shared-cart public contract", () => {
     expect(h.payments.refundCalls).toHaveLength(0);
     h.payments.refundStatus("pending");
     const refunded = await h.service.refundShare(guestAccess, group.id, { paymentId: paid.payment.id, idempotencyKey: "refund" });
-    expect(refunded.participants.some(person => person.id === joined.participantId)).toBe(false);
+    expect(refunded.participants.some(person => person.id === joined.participantId)).toBe(true);
+    expect(refunded.exitStatus).toBe("refund_pending");
     await expectCapacity(h, 10);
+    for (const refund of h.payments.refunds.values()) refund.status = "succeeded";
     const access = await h.restart().read(guestAccess, group.id, group.inviteToken);
     expect(access.participantId).toBeNull();
     expect(access.role).toBe("visitor");
@@ -406,7 +409,7 @@ describe("shared-cart public contract", () => {
     expect(intent.status).toBe("paid");
   });
 
-  it("recovers a lost refund response and failed refund without restoring removed choices or duplicating the refund", async () => {
+  it("recovers a lost refund response and failed refund while retaining the blocked contribution until success", async () => {
     const h = harness();
     const group = await h.service.create(hostAccess, { storeId, lines: [line()], idempotencyKey: "create" });
     const joined = await h.service.join(guestAccess, group.id, { inviteToken: group.inviteToken!, lines: [line("second")], idempotencyKey: "join" });
@@ -416,10 +419,15 @@ describe("shared-cart public contract", () => {
     const input = { paymentId: paid.payment.id, idempotencyKey: "refund" };
     await h.service.refundShare(guestAccess, group.id, input).catch(() => undefined);
     const afterUncertain = await h.restart().read(hostAccess, group.id);
-    expect(afterUncertain.participants.some(person => person.id === joined.participantId)).toBe(false);
+    expect(afterUncertain.participants.some(person => person.id === joined.participantId)).toBe(true);
     const recovered = await h.restart().refundShare(guestAccess, group.id, input);
-    expect(recovered.participants.some(person => person.id === joined.participantId)).toBe(false);
+    expect(recovered.participants.some(person => person.id === joined.participantId)).toBe(true);
+    expect(recovered.exitStatus).toBe("refund_failed");
     expect(h.payments.refunds.size).toBe(1);
+    h.payments.refundStatus("succeeded");
+    const completed = await h.service.refundShare(guestAccess, group.id, { ...input, idempotencyKey: "refund-retry" });
+    expect(completed.participantId).toBeNull();
+    expect(completed.participants.some(person => person.id === joined.participantId)).toBe(false);
     await expectCapacity(h, 10);
   });
 

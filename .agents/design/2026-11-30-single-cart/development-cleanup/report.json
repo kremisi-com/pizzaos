@@ -1,0 +1,53 @@
+{
+  "applied": true,
+  "groups": [
+    {
+      "id": "685ef8a7-bdb1-4609-a30b-f850436ad8e7",
+      "storeId": "verifica-online",
+      "status": "cancelled",
+      "outcome": "cancelled",
+      "refunds": {
+        "paid": 0,
+        "pending": 0,
+        "failed": 0,
+        "refunded": 0
+      }
+    },
+    {
+      "id": "74f75cb3-9538-411d-8940-9381368aa50b",
+      "storeId": "verifica-online",
+      "status": "cancelled",
+      "outcome": "cancelled",
+      "refunds": {
+        "paid": 0,
+        "pending": 0,
+        "failed": 0,
+        "refunded": 0
+      }
+    },
+    {
+      "id": "b8f1d704-2812-4d83-ba1a-ecd604e695f2",
+      "storeId": "verifica-online",
+      "status": "cancelled",
+      "outcome": "cancelled",
+      "refunds": {
+        "paid": 0,
+        "pending": 0,
+        "failed": 0,
+        "refunded": 0
+      }
+    },
+    {
+      "id": "da99f1e5-9620-4f7a-851d-964032d1e4f2",
+      "storeId": "verifica-online",
+      "status": "cancelled",
+      "outcome": "cancelled",
+      "refunds": {
+        "paid": 0,
+        "pending": 0,
+        "failed": 0,
+        "refunded": 0
+      }
+    }
+  ]
+}

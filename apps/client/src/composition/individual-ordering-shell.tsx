@@ -7,9 +7,9 @@ import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import type { GroupContext } from "@pizzaos/domain";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
+import groupStyles from "../features/group-order/components/persistent-group-screen.module.css";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
-import { readSharedCartDraft, readSharedCartStoreId, rememberSharedCartStore, suspendSharedCart } from "./shared-cart-bootstrap";
-import contextStyles from "./shared-cart-context.module.css";
+import { readSharedCartDraft, readSharedCartStoreId, rememberActiveGroup, resetIndividualCart, openSharedCart } from "./shared-cart-bootstrap";
 
 export function IndividualOrderingShell({ storefront, view = "menu" }: { storefront?: boolean; view?: IndividualOrderingView }) {
   const api = useMemo(() => createIndividualApi(), []);
@@ -18,6 +18,9 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const groupsApi = useMemo(() => createGroupOrderingApi(), []);
   const [sharedContext, setSharedContext] = useState<GroupContext | null>(null);
   const [contextError, setContextError] = useState("");
+  const [cartGeneration, setCartGeneration] = useState("");
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferError, setTransferError] = useState("");
   const [contextVersion, setContextVersion] = useState(0);
   const [hash, setHash] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -28,15 +31,29 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
+    const refreshContext = () => setContextVersion(value => value + 1);
+    const storageChanged = (event: StorageEvent) => { if (event.key?.startsWith("pizzaos.group-active.") || event.key?.startsWith("pizzaos.cart-generation.")) refreshContext(); };
+    window.addEventListener("focus", refreshContext);
+    window.addEventListener("storage", storageChanged);
+    const contextTimer = setInterval(refreshContext, 3000);
     setContextError("");
     void api.stores().then(async stores => {
       const draft = readSharedCartDraft();
       const hint = readSharedCartStoreId();
       const selected = draft && stores.some(store => store.id === draft.storeId) ? draft.storeId : stores.find(store => store.id === hint)?.id ?? stores[0]?.id;
       const context = selected ? await groupsApi.context(selected) : { activeId: null, groups: [] };
-      if (alive) setSharedContext(context);
+      if (alive) {
+        if (selected) {
+          let previous: string | null = null;
+          try { previous = localStorage.getItem(`pizzaos.group-active.${selected}`); } catch { /* Server context still works. */ }
+          if (previous && !context.activeId) resetIndividualCart(selected);
+          else rememberActiveGroup(selected, context.activeId);
+          try { setCartGeneration(localStorage.getItem(`pizzaos.cart-generation.${selected}`) ?? ""); } catch { /* Context still loads without local storage. */ }
+        }
+        setSharedContext(context);
+      }
     }).catch(failure => { if (alive) setContextError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare il carrello."); });
-    return () => { alive = false; window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); };
+    return () => { alive = false; window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); window.removeEventListener("focus", refreshContext); window.removeEventListener("storage", storageChanged); clearInterval(contextTimer); };
   }, [api, groupsApi, contextVersion]);
   useEffect(() => {
     let alive = true;
@@ -78,15 +95,21 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
   if (contextError) return <div role="alert"><p>{contextError}</p><button type="button" onClick={() => setContextVersion(value => value + 1)}>Riprova</button></div>;
   if (!sharedContext) return <p role="status">Caricamento del carrello…</p>;
+  if (sharedContext.conflicts?.length) return <main className={groupStyles.page}><h1>Hai già un gruppo</h1><p>Lascia o annulla uno dei gruppi prima di continuare. Le partecipazioni non verranno unite automaticamente.</p>{[...(activeGroup ? [activeGroup] : []), ...sharedContext.conflicts].map(group => <p key={group.id}><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Gruppo {group.name}</a></p>)}</main>;
+  const retainedDraft = readSharedCartDraft();
+  if (activeGroup && retainedDraft?.storeId === activeGroup.storeId && retainedDraft.lines.length && !history) return <main className={groupStyles.page}>
+    <span className={groupStyles.eyebrow}>Gruppo</span><h1>{activeGroup.name}</h1>
+    <p>Hai delle scelte salvate su questo dispositivo. Puoi aggiungerle al tuo contributo nel gruppo corrente, conservando quantità, personalizzazioni e note.</p>
+    {transferError && <p role="alert">{transferError}</p>}
+    <button type="button" disabled={transferBusy} onClick={() => {
+      if (transferBusy) return;
+      setTransferBusy(true); setTransferError("");
+      void openSharedCart(groupsApi, api, activeGroup.id, undefined, true).then(() => setContextVersion(value => value + 1)).catch(failure => setTransferError(failure instanceof Error ? failure.message : "Non è stato possibile trasferire le scelte.")).finally(() => setTransferBusy(false));
+    }}>Aggiungi le mie scelte al gruppo</button>
+    <p>Le scelte restano salvate finché non confermi il trasferimento o lasci il gruppo.</p>
+    <a href={`/ordina/gruppo/${encodeURIComponent(activeGroup.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>
+  </main>;
   if (activeGroup && !history && view !== "all") return <PersistentGroupScreen key={`${activeGroup.id}-${view}`} view={view} api={groupsApi} individualApi={api}
-    promotionsApi={promotionsApi} preferencesApi={preferencesApi} groupId={activeGroup.id} initialGroup={activeGroup} storefront={storefront} onUseIndividual={group => suspendSharedCart(groupsApi, group)} />;
-  const savedGroups = sharedContext.groups.filter(group => !["submitted", "cancelled"].includes(group.status));
-  return <>
-    {savedGroups.length > 0 && !history && <aside className={contextStyles.switcher} aria-label="Carrelli condivisi">
-      {savedGroups.map(group => <button type="button" key={group.id} onClick={() => {
-        void groupsApi.activate(group.storeId, group.id).then(context => { rememberSharedCartStore(group.storeId); setSharedContext(context); }).catch(failure => setContextError(failure instanceof Error ? failure.message : "Non è stato possibile aprire il carrello condiviso."));
-      }}>Carrello condiviso · {group.participants.find(person => person.host)?.name}</button>)}
-    </aside>}
-    <IndividualOrderingScreen key={view} view={view} api={api} promotionsApi={promotionsApi} preferencesApi={preferencesApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} />
-  </>;
+    promotionsApi={promotionsApi} preferencesApi={preferencesApi} groupId={activeGroup.id} initialGroup={activeGroup} storefront={storefront} onGroupEnded={group => { resetIndividualCart(group.storeId); setContextVersion(value => value + 1); }} />;
+  return <IndividualOrderingScreen key={`${view}-${cartGeneration}`} view={view} api={api} promotionsApi={promotionsApi} preferencesApi={preferencesApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} />;
 }

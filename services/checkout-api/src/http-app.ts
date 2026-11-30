@@ -25,6 +25,7 @@ export interface OrderingHttpOptions {
   diagnostics?: Diagnostics;
   orderingSites?: OrderingSites;
   deliveryAddressAutocomplete?: DeliveryAddressAutocomplete;
+  beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
   menuImages?: MenuImages;
 }
 
@@ -211,8 +212,16 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       if (Object.keys(address).some(key => !["text", "latitude", "longitude"].includes(key)) || typeof address.text !== "string" || typeof address.latitude !== "number" || typeof address.longitude !== "number") return invalid();
     }
   }
-  app.post<{ Body: { cart: IndividualCart } }>("/v1/pilot/quote", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart"], additionalProperties: false, properties: { cart } } } }, async request => service.quote(request.body.cart, await options.authenticate(request)));
-  app.post<{ Body: IndividualCheckout }>("/v1/pilot/checkouts", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "fingerprint", "phone", "method", "idempotencyKey"], additionalProperties: false, properties: { cart, fingerprint: text, phone: text, method: { enum: ["card", "cash"] }, idempotencyKey: text } } } }, async request => service.checkout(await options.authenticate(request), request.body));
+  app.post<{ Body: { cart: IndividualCart } }>("/v1/pilot/quote", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart"], additionalProperties: false, properties: { cart } } } }, async request => {
+    const actor = await options.authenticate(request);
+    await options.beforeIndividualCart?.(request, request.body.cart, actor);
+    return service.quote(request.body.cart, actor);
+  });
+  app.post<{ Body: IndividualCheckout }>("/v1/pilot/checkouts", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "fingerprint", "phone", "method", "idempotencyKey"], additionalProperties: false, properties: { cart, fingerprint: text, phone: text, method: { enum: ["card", "cash"] }, idempotencyKey: text } } } }, async request => {
+    const actor = await options.authenticate(request);
+    await options.beforeIndividualCart?.(request, request.body.cart, actor);
+    return service.checkout(actor, request.body);
+  });
   async function rawAdditionInput(request: FastifyRequest) {
     const value = request.body;
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new OrderingError("invalid_input", "Aggiunta non valida.");
