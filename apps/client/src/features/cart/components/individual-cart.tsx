@@ -1,6 +1,6 @@
 "use client";
 
-import { productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualCart, IndividualStore } from "@pizzaos/domain";
 import { MenuLineDetails, MenuLineEditor } from "../../menu";
 import { CartProductRow } from "./cart-product-row";
@@ -17,7 +17,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange }:
 }) {
   const rows = cart.lines.map((line, index) => {
     const product = store?.products.find(item => item.id === line.productId);
-    const preview = product && (productType(product) === "meal"
+    const preview = product && (isCatalogBundle(product)
       ? resolveMealComposition(product, line.mealSelections ?? [], store?.products ?? [])
       : resolveMenuComposition(product, line.selections ?? line.optionIds.map(optionId => ({ optionId, quantity: 1 }))));
     return { line, index, product, amount: preview ? preview.unitCents * line.quantity : null };

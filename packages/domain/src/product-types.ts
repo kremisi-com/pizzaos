@@ -2,12 +2,28 @@ import type { IndividualIngredient, IndividualProduct } from "./individual-order
 import { menuAllergenKey, type MenuComposition, type MenuOptionGroup, type MenuSelection } from "./menu-ordering";
 import { resolveMenuComposition, type ResolvedMenuComposition } from "./menu-composition";
 
-import type { MealSelection, ProductType } from "./product-type-contracts";
+import type { MealSelection, MealStep, ProductType } from "./product-type-contracts";
 export type { MealSelection, MealStep, ProductType } from "./product-type-contracts";
 
 /** Read explicit behavior, with structural interpretation of saved catalogs. */
 export function productType(product: IndividualProduct): ProductType {
   return product.productType ?? (product.pizza ? "pizza" : product.groups?.some(group => group.kind === "selection") ? "box" : "product");
+}
+
+/** Menu and Box share catalog references, recipe resolution and fixed-price adjustments. */
+export function isCatalogBundle(product: IndividualProduct): boolean {
+  return ["meal", "box"].includes(productType(product));
+}
+
+/** Catalog compositions cannot nest or include a custom pizza formula. */
+export function isCatalogAlternative(product: IndividualProduct): boolean {
+  return ["pizza", "sandwich", "product"].includes(productType(product)) && product.pizza?.kind !== "formula";
+}
+
+/** Menu always requires one choice; Box rules default to that same cardinality. */
+export function catalogStepRules(product: IndividualProduct, step: MealStep) {
+  return productType(product) === "meal" ? { min: 1, max: 1, allowRepeat: false }
+    : { min: step.min ?? 1, max: step.max ?? 1, allowRepeat: step.allowRepeat ?? false };
 }
 
 function optionId(kind: string, ingredientId: string): string {
@@ -68,7 +84,8 @@ export function mealRemovableIngredientIds(product: IndividualProduct): string[]
 function mealChild(product: IndividualProduct, removed: Set<string>): IndividualProduct {
   const filterRecipe = (recipe: Record<string, number | null>) => Object.fromEntries(Object.entries(recipe).filter(([id]) => !removed.has(id)));
   const dimensions = new Set(["dough", "base", "format"]);
-  return { ...product, priceCents: 0, allergens: [], food: undefined, extraOffer: undefined,
+  const ordinary = productType(product) === "product";
+  return { ...product, priceCents: 0, allergens: ordinary ? product.allergens : [], food: ordinary ? product.food : undefined, extraOffer: undefined,
     ingredients: filterRecipe(product.ingredients),
     ...(product.baseIngredientIds ? { baseIngredientIds: product.baseIngredientIds.filter(id => !removed.has(id)) } : {}),
     ...(product.pizzaRecipeSources ? { pizzaRecipeSources: product.pizzaRecipeSources.map(source => ({ ...source, ingredients: filterRecipe(source.ingredients) })) } : {}),
@@ -78,56 +95,87 @@ function mealChild(product: IndividualProduct, removed: Set<string>): Individual
       available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available
     })) } } : {}),
     options: product.options.filter(option => option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option, priceCents: 0 })),
-    groups: (product.groups ?? []).filter(group => dimensions.has(group.kind)) };
+    groups: ordinary ? undefined : (product.groups ?? []).filter(group => dimensions.has(group.kind)) };
 }
 
-/** Resolve exactly one permitted product per step, at the meal's fixed price plus adjustments. */
+/** Resolve Menu and Box from catalog products, at the parent's fixed price plus per-unit adjustments. */
 export function resolveMealComposition(product: IndividualProduct, selections: readonly MealSelection[], products: readonly IndividualProduct[]): ResolvedMenuComposition {
   const steps = product.meal?.steps ?? [];
+  const included = product.meal?.included ?? [];
   const children = new Map(products.map(child => [child.id, child]));
   const recipe: Record<string, number | null> = {};
   const mealSteps: NonNullable<MenuComposition["mealSteps"]> = [];
   const contains = new Map<string, string>();
   const mayContain = new Map<string, string>();
   const names = new Set<string>();
-  let valid = productType(product) === "meal" && product.available !== false && steps.length > 0 && selections.length === steps.length;
+  const box = productType(product) === "box";
+  let valid = isCatalogBundle(product) && product.available !== false && Boolean(product.meal)
+    && (steps.length > 0 || box && included.length > 0) && steps.length <= 30 && included.length <= 100 && selections.length <= 100
+    && Object.keys(product.ingredients).length === 0 && product.options.length === 0 && !product.groups?.length && !product.extraOffer
+    && (box || included.length === 0);
   let foodComplete = true;
-  let unitCents = product.priceCents;
-  if (new Set(steps.map(step => step.id)).size !== steps.length || new Set(selections.map(choice => choice.stepId)).size !== selections.length) valid = false;
-  for (const step of steps) {
-    const choice = selections.find(item => item.stepId === step.id);
-    const alternative = step.alternatives.find(item => item.productId === choice?.productId);
-    const child = alternative && children.get(alternative.productId);
-    if (!choice || !alternative || !child || !["pizza", "sandwich", "product"].includes(productType(child))
-      || child.pizza?.kind === "formula" || child.available === false) {
+  if (!Number.isSafeInteger(product.priceCents)) valid = false;
+  let exactCents = Number.isSafeInteger(product.priceCents) ? BigInt(product.priceCents) : 0n;
+  const key = (choice: MealSelection) => JSON.stringify([choice.stepId, choice.productId]);
+  if (new Set(steps.map(step => step.id)).size !== steps.length
+    || new Set(included.map(item => item.productId)).size !== included.length
+    || new Set(selections.map(key)).size !== selections.length
+    || selections.some(choice => !steps.some(step => step.id === choice.stepId))) valid = false;
+
+  function resolveChoice(stepId: string, name: string, choice: MealSelection, priceCents: number) {
+    const child = children.get(choice.productId);
+    const quantity = choice.quantity ?? 1;
+    if (!child || child.id === product.id || !isCatalogAlternative(child) || child.available === false
+      || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
       valid = false;
-      continue;
+      return;
     }
     const removable = new Set(mealRemovableIngredientIds(child));
     const removed = new Set(choice.removedIngredientIds);
     if (removed.size !== choice.removedIngredientIds.length || [...removed].some(id => !removable.has(id))
       || choice.notes.length > 1000) valid = false;
     const resolved = resolveMenuComposition(mealChild(child, removed), mealDefaultSelections(child));
-    const removedIngredientNames = choice.removedIngredientIds.map(id => child.foodIngredients?.find(item => item.id === id)?.name ?? id);
-    resolved.composition.choices.push(...choice.removedIngredientIds.map((id, index) => ({
+    const removedIngredientIds = [...choice.removedIngredientIds].sort();
+    const removedIngredientNames = removedIngredientIds.map(id => child.foodIngredients?.find(item => item.id === id)?.name ?? id);
+    resolved.composition.choices.push(...removedIngredientIds.map((id, index) => ({
       optionId: `remove:${id}`, name: `Senza ${removedIngredientNames[index]}`, quantity: 1, subtotalCents: 0
     })));
     valid = valid && resolved.valid;
     foodComplete = foodComplete && resolved.composition.foodComplete;
-    unitCents += alternative.priceCents;
-    if (!Number.isSafeInteger(alternative.priceCents)) valid = false;
+    if (!Number.isSafeInteger(priceCents)) valid = false;
+    else exactCents += BigInt(priceCents) * BigInt(quantity);
     for (const [id, units] of Object.entries(resolved.recipe)) {
       const previous = recipe[id];
-      recipe[id] = previous === null || units === null ? null : (previous ?? 0) + units;
+      recipe[id] = previous === null || units === null ? null : (previous ?? 0) + units * quantity;
     }
     for (const label of resolved.composition.contains) contains.set(menuAllergenKey(label), label);
     for (const label of resolved.composition.mayContain) mayContain.set(menuAllergenKey(label), label);
     for (const name of resolved.composition.ingredients) names.add(name);
-    mealSteps.push({ stepId: step.id, name: step.name, productId: child.id, productName: child.name,
-      priceCents: alternative.priceCents, removedIngredientIds: [...choice.removedIngredientIds], removedIngredientNames, notes: choice.notes,
+    mealSteps.push({ stepId, name, productId: child.id, productName: child.name,
+      ...(box || choice.quantity !== undefined ? { quantity } : {}),
+      priceCents, removedIngredientIds, removedIngredientNames, notes: choice.notes,
       composition: resolved.composition });
   }
-  valid = valid && Number.isSafeInteger(unitCents) && unitCents >= 0
+
+  for (const item of included) resolveChoice(`included:${item.productId}`, "Sempre incluso nella box", {
+    stepId: `included:${item.productId}`, productId: item.productId, quantity: 1, removedIngredientIds: [], notes: ""
+  }, 0);
+  for (const step of steps) {
+    const rules = catalogStepRules(product, step);
+    const choices = selections.filter(choice => choice.stepId === step.id).sort((left, right) => left.productId.localeCompare(right.productId));
+    const quantity = choices.reduce((total, choice) => total + (choice.quantity ?? 1), 0);
+    if (step.id.startsWith("included:") || !Number.isSafeInteger(rules.min) || !Number.isSafeInteger(rules.max) || rules.min < 0 || rules.max < 1
+      || rules.min > rules.max || rules.max > 100 || quantity < rules.min || quantity > rules.max
+      || (!box && (step.min !== undefined && step.min !== 1 || step.max !== undefined && step.max !== 1 || step.allowRepeat === true))
+      || new Set(step.alternatives.map(alternative => alternative.productId)).size !== step.alternatives.length) valid = false;
+    for (const choice of choices) {
+      const alternative = step.alternatives.find(item => item.productId === choice.productId);
+      if (!alternative || !rules.allowRepeat && (choice.quantity ?? 1) !== 1) { valid = false; continue; }
+      resolveChoice(step.id, step.name, choice, alternative.priceCents);
+    }
+  }
+  const unitCents = Number(exactCents);
+  valid = valid && exactCents >= 0n && exactCents <= BigInt(Number.MAX_SAFE_INTEGER)
     && Object.values(recipe).every(units => units === null || Number.isSafeInteger(units) && units >= 0);
   return { valid, unitCents, recipe, composition: { choices: [], mealSteps,
     ingredients: [...names], contains: [...contains.values()], mayContain: [...mayContain.values()],

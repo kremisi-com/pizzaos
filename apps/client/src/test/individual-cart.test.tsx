@@ -105,11 +105,10 @@ describe("contratto della vista carrello individuale", () => {
   });
 
   it("include scelte ripetute nel prezzo di un prodotto Menu", async () => {
-    const product: IndividualProduct = { ...pizza, id: "box", name: "Menu", priceCents: 500,
-      groups: [{ id: "scelte", name: "Scelte", kind: "selection", min: 0, max: 3, allowRepeat: true, optionIds: ["olive"] }],
-      options: [{ id: "olive", name: "Olive", priceCents: 100, ingredients: {} }] };
-    const { api } = fixture([product]);
-    seed([{ productId: "box", quantity: 2, optionIds: [], selections: [{ optionId: "olive", quantity: 2 }], notes: "" }]);
+    const product: IndividualProduct = { ...pizza, id: "box", productType: "box", name: "Menu", priceCents: 500,
+      meal: { steps: [{ id: "scelte", name: "Scelte", min: 0, max: 3, allowRepeat: true, alternatives: [{ productId: "olive", priceCents: 100 }] }] } };
+    const { api } = fixture([product, { ...pizza, id: "olive", productType: "product", name: "Olive" }]);
+    seed([{ productId: "box", quantity: 2, optionIds: [], mealSelections: [{ stepId: "scelte", productId: "olive", quantity: 2, removedIngredientIds: [], notes: "" }], notes: "" }]);
     renderDom(<IndividualOrderingScreen api={api} view="cart" />);
     await domScreen.findByRole("button", { name: "Aumenta quantità Menu" });
     expect(domScreen.getAllByText(/14,00\s*€/).length).toBeGreaterThanOrEqual(2);

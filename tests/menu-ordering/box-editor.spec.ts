@@ -24,7 +24,12 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     expect(configured.ok(), await configured.text()).toBe(true);
     const before = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
     const candidate: MenuDraft = { id: "box-editor-browser", name: "Menu Box browser",
-      sections: [{ id: "box-section", name: "Box", productIds: [] }], products: [] };
+      sections: [{ id: "box-section", name: "Box", productIds: ["box-opener-product", "box-lager-product", "box-amber-product"] }],
+      products: [
+        { id: "box-opener-product", name: "Apribottiglie Box", description: "", priceCents: 100, productType: "product", available: true, ingredients: { "box-opener": 1 }, allergens: [], options: [] },
+        { id: "box-lager-product", name: "Chiara browser", description: "", priceCents: 900, productType: "product", available: true, ingredients: { "box-lager": 1 }, allergens: [], options: [] },
+        { id: "box-amber-product", name: "Ambrata browser", description: "", priceCents: 800, productType: "product", available: true, ingredients: { "box-amber": 1 }, allergens: [], options: [] }
+      ] };
     const seeded = await operator.request.put(`${adminOrigin}${menuPath}/drafts`, {
       headers: { origin: adminOrigin }, data: { revision: before.revision, draft: candidate }
     });
@@ -38,10 +43,10 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     await admin.getByLabel("Nome prodotto", { exact: true }).blur();
     await admin.getByLabel("Prezzo base in euro", { exact: true }).fill("16.50");
     await admin.getByLabel("Prezzo base in euro", { exact: true }).blur();
-    await admin.getByRole("button", { name: "Seleziona ingredienti per Sempre incluso nella box" }).click();
+    await admin.getByRole("button", { name: "Seleziona prodotti per Sempre incluso nella box" }).click();
     await admin.getByRole("checkbox", { name: "Apribottiglie Box", exact: true }).check();
     await admin.getByRole("searchbox").press("Escape");
-    await expect(admin.getByRole("button", { name: "Seleziona ingredienti per Sempre incluso nella box" })).toBeFocused();
+    await expect(admin.getByRole("button", { name: "Seleziona prodotti per Sempre incluso nella box" })).toBeFocused();
     await admin.getByRole("button", { name: "Aggiungi gruppo di scelte", exact: true }).click();
     const choices = admin.getByRole("region", { name: "Scelte del cliente" });
     await choices.getByLabel("Nome gruppo", { exact: true }).fill("Birre");
@@ -50,19 +55,18 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     await choices.getByRole("spinbutton", { name: "Quantità esatta", exact: true }).fill("3");
     await choices.getByRole("spinbutton", { name: "Quantità esatta", exact: true }).blur();
     await choices.getByRole("checkbox", { name: "Consenti più unità della stessa scelta" }).check();
-    for (const option of [{ id: "box-lager", name: "Chiara browser", supplement: "1" }, { id: "box-amber", name: "Ambrata browser", supplement: "0" }]) {
-      await choices.getByRole("button", { name: "Aggiungi dal Magazzino", exact: true }).click();
-      const alternative = choices.getByRole("group", { name: "Nuova alternativa", exact: true });
-      await alternative.getByRole("combobox", { name: "Voce del Magazzino", exact: true }).selectOption(option.id);
-      await alternative.getByLabel("Nome scelta", { exact: true }).fill(option.name);
-      await alternative.getByLabel("Supplemento in euro", { exact: true }).fill(option.supplement);
-      await alternative.getByRole("button", { name: "Conferma alternativa", exact: true }).click();
+    for (const option of [{ name: "Chiara browser", supplement: "1" }, { name: "Ambrata browser", supplement: "0" }]) {
+      await choices.getByRole("searchbox", { name: "Cerca prodotti", exact: true }).fill(option.name);
+      await choices.getByRole("checkbox", { name: option.name, exact: true }).check();
+      await choices.getByLabel(`Variazione ${option.name} in euro`, { exact: true }).fill(option.supplement);
+      await choices.getByLabel(`Variazione ${option.name} in euro`, { exact: true }).blur();
     }
-    await expect(admin.getByRole("status").filter({ hasText: "Bozza salvata" })).toBeVisible();
+    await expect(admin.getByRole("status").filter({ hasText: /^Bozza salvata$/ })).toBeVisible();
     const saved = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
-    const box = saved.drafts.find(draft => draft.id === candidate.id)!.products[0];
-    expect(box.ingredients).toEqual({ "box-opener": 1 });
-    expect(box.groups![0]).toMatchObject({ min: 3, max: 3, allowRepeat: true });
+    const box = saved.drafts.find(draft => draft.id === candidate.id)!.products.find(product => product.productType === "box")!;
+    expect(box.ingredients).toEqual({});
+    expect(box.meal!.included).toEqual([{ productId: "box-opener-product" }]);
+    expect(box.meal!.steps[0]).toMatchObject({ min: 3, max: 3, allowRepeat: true });
     expect(saved.published).toEqual(before.published);
     await admin.reload();
     await admin.getByRole("combobox", { name: "Menu da modificare", exact: true }).selectOption(candidate.id);
@@ -81,6 +85,7 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
       expect(await admin.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await admin.screenshot({ path: testInfo.outputPath(`box-editor-${width}.png`), fullPage: true });
     }
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${clientOrigin}/ordina`);
     await expect(page.getByRole("button", { name: "Aggiungi Box birre browser", exact: true })).toHaveCount(0);
     await admin.getByRole("button", { name: "Pubblica menu", exact: true }).click();
@@ -90,11 +95,17 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     await page.reload();
     await page.getByRole("button", { name: "Aggiungi Box birre browser", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Box birre browser", exact: true });
-    await dialog.getByRole("button", { name: "Aggiungi Chiara browser", exact: true }).click();
-    await dialog.getByRole("button", { name: "Aggiungi Chiara browser", exact: true }).click();
-    await dialog.getByRole("button", { name: "Aggiungi Ambrata browser", exact: true }).click();
+    await dialog.getByRole("button", { name: "Aumenta Chiara browser", exact: true }).click();
+    await dialog.getByRole("button", { name: "Aumenta Chiara browser", exact: true }).click();
+    await dialog.getByRole("button", { name: "Aumenta Ambrata browser", exact: true }).click();
     await expect(dialog).toContainText("18,50");
-    await dialog.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expect(dialog.getByRole("button", { name: /Aggiungi al carrello/ })).toBeInViewport();
+      await page.screenshot({ path: testInfo.outputPath(`box-client-${width}.png`) });
+    }
+    await dialog.getByRole("button", { name: /Aggiungi al carrello/ }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");

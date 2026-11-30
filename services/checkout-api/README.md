@@ -212,3 +212,7 @@ Le dosi ignote delle ricette, dei formati impasto e degli extra non bloccano pub
 
 
 `IndividualProduct.showRecipeInMenu` è una preferenza di presentazione della bozza, conservata alla pubblicazione e nel catalogo pubblico. Sono ammessi solo booleani; campo assente equivale a visibile. Non modifica ricetta, allergeni o disponibilità. Copertura HTTP: `src/menu-ordering.acceptance.test.ts`.
+
+## Box e Menu dal catalogo
+
+Box e Menu usano lo stesso risolutore, riferimenti della stessa bozza e `mealSelections`; le Box aggiungono quantità per scelta, min/max/ripetizioni e prodotti sempre inclusi. Il servizio valida riferimenti, composizioni non annidate, limiti e prezzi di tutte le combinazioni; impedisce l’eliminazione dei riferimenti, anche fissi. Quantità conservate nella normalizzazione, fingerprint, gruppo, aggiunte e snapshot/email. Quote e checkout ricostruiscono ricette e riserve; la proiezione pubblica rispetta policy scorte/cardinalità senza esporre dosi. Le vecchie Box dal Magazzino restano in bozza, richiedendo riconfigurazione esplicita prima della pubblicazione; non sono ordinabili nel nuovo contratto. Nessuna migrazione DDL o pubblicazione online implicita. Test `src/catalog-boxes.acceptance.test.ts`; [flusso e casi limite](../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).

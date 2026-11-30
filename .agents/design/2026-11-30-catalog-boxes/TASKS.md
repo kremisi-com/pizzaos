@@ -1,0 +1,1 @@
+- [x] **catalog-composition**: unificare composizione di Box/Menu su catalogo, editor, ordinazione, persistenza delle scelte e riepiloghi; verificare contratti, HTTP, interfacce e percorso browser.

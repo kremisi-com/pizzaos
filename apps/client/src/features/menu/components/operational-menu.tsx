@@ -1,10 +1,10 @@
 "use client";
 
-import { productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { isCatalogBundle, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
-import { LivePizzaEditor, MealConfigurationDialog, ProductPairings, pizzaInitialSelections, pizzaPreview, useSelectionRecovery } from "../../customization";
+import { BoxConfigurationDialog, LivePizzaEditor, MealConfigurationDialog, ProductPairings, pizzaInitialSelections, pizzaPreview, useSelectionRecovery } from "../../customization";
 import { lineChoiceLabels, lineIssue, menuMoney, menuSelections } from "../live-menu-model";
 import { MenuFoodSummary, type MenuPreferences } from "./operational-food";
 import { MealCompositionDetails } from "./meal-composition-details";
@@ -17,12 +17,13 @@ function optionCount(group: MenuOptionGroup, choices: MenuSelection[]): number {
 function ConfigurationDialog(props: Parameters<typeof GenericConfigurationDialog>[0]) {
   const [pairing, setPairing] = useState<IndividualProduct | null>(null);
   function choosePairing(product: IndividualProduct) {
-    if (product.groups?.length || product.pizza || productType(product) === "meal") setPairing(product);
+    if (product.groups?.length || product.pizza || isCatalogBundle(product)) setPairing(product);
     else props.onSave({ productId: product.id, quantity: 1, optionIds: [], notes: "" });
   }
   const onChoosePairing = props.line ? undefined : choosePairing;
   return <>
     {productType(props.product) === "meal" ? <MealConfigurationDialog {...props} onChoosePairing={onChoosePairing} />
+      : productType(props.product) === "box" ? <BoxConfigurationDialog {...props} onChoosePairing={onChoosePairing} />
       : props.product.pizza || productType(props.product) === "sandwich"
         ? <LivePizzaEditor {...props} onChoosePairing={onChoosePairing} />
         : <GenericConfigurationDialog {...props} onChoosePairing={onChoosePairing} />}
@@ -172,8 +173,8 @@ export function MenuLineDetails({ product, line, products = [], avoid = [], show
   product: IndividualProduct | undefined; line: IndividualLine; products?: readonly IndividualProduct[]; avoid?: string[]; showUnknown?: boolean;
 }) {
   const names = lineChoiceLabels(product, line);
-  const issue = lineIssue(product, line);
-  const preview = product && (productType(product) === "meal"
+  const issue = lineIssue(product, line, products);
+  const preview = product && (isCatalogBundle(product)
     ? resolveMealComposition(product, line.mealSelections ?? [], products)
     : resolveMenuComposition(product, menuSelections(line)));
   return <>
@@ -189,9 +190,9 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
   disabled: boolean; onAdd: (line: IndividualLine) => void;
 }) {
   const [configuring, setConfiguring] = useState(false);
-  const needsChoices = Boolean(product.groups?.length) || productType(product) === "meal";
+  const needsChoices = Boolean(product.groups?.length) || isCatalogBundle(product);
   const initialSelections = pizzaInitialSelections(product, {});
-  const preview = resolveMenuComposition(product, initialSelections);
+  const preview = isCatalogBundle(product) ? resolveMealComposition(product, [], store.products) : resolveMenuComposition(product, initialSelections);
   const image = pizzaPreview(product, initialSelections, store.id);
   return <article className={`${styles.item} ${!product.available ? styles.itemUnavailable : ""}`}>
     <div className={styles.itemBody}>

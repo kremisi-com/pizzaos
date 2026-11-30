@@ -4,8 +4,24 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { IndividualProduct } from "@pizzaos/domain";
 import { MenuProductForm } from "../features/catalog/components/menu-product-form";
+import { MenuPreview } from "../features/catalog/components/menu-preview";
 
 afterEach(cleanup);
+
+it("mostra prodotti inclusi e relativi allergeni nell’anteprima della Box da catalogo", () => {
+  const child: IndividualProduct = { id: "dessert", name: "Dessert", description: "", priceCents: 600,
+    available: true, ingredients: { latte: 1 }, allergens: [], options: [] };
+  const box: IndividualProduct = { id: "box", productType: "box", name: "Box", description: "", priceCents: 1000,
+    available: true, ingredients: {}, allergens: [], options: [], meal: { steps: [], included: [{ productId: child.id }] } };
+  render(<MenuPreview storeId="roma" menu={{ id: "menu", name: "Menu", products: [box, child],
+    sections: [{ id: "box", name: "Box", productIds: [box.id] }] }}
+    ingredients={[{ id: "latte", name: "Latte", stock: 10, food: { contains: ["Latte"], mayContain: [] } }]} />);
+  const preview = screen.getByRole("region", { name: "Anteprima menu" });
+  expect(preview).toHaveTextContent("Contiene Latte");
+  fireEvent.click(within(preview).getByText("Mostra contenuto box", { selector: "summary" }));
+  expect(preview).toHaveTextContent("Sempre incluso nella box: Dessert");
+  expect(preview).not.toHaveTextContent("6,00");
+});
 
 function fixture(): IndividualProduct {
   return { id: "box", productType: "box", name: "Box birre", description: "", priceCents: 1650,

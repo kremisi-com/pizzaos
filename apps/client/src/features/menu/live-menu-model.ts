@@ -1,4 +1,4 @@
-import { productType, resolveMenuComposition } from "@pizzaos/domain";
+import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, MenuSelection } from "@pizzaos/domain";
 
 const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -12,15 +12,14 @@ export function lineChoiceLabels(product: IndividualProduct | undefined, line: I
   });
 }
 
-export function lineIssue(product: IndividualProduct | undefined, line: IndividualLine): string | undefined {
+export function lineIssue(product: IndividualProduct | undefined, line: IndividualLine, products: readonly IndividualProduct[] = []): string | undefined {
   if (!product) return "Prodotto non più nel menu";
   if (!product.available) return "Prodotto esaurito";
   if (product.maxAvailable !== undefined && line.quantity > product.maxAvailable) {
     return `Disponibili al massimo ${product.maxAvailable} unità. Riduci la quantità.`;
   }
-  if (productType(product) === "meal") {
-    if ((line.mealSelections?.length ?? 0) !== product.meal?.steps.length || line.optionIds.length || line.selections?.length
-      || product.meal?.steps.some(step => !step.alternatives.some(item => item.productId === line.mealSelections?.find(choice => choice.stepId === step.id)?.productId))) {
+  if (isCatalogBundle(product)) {
+    if (line.optionIds.length || line.selections?.length || !resolveMealComposition(product, line.mealSelections ?? [], products).valid) {
       return "Controlla le scelte: alcune potrebbero essere cambiate.";
     }
     return;
@@ -40,7 +39,7 @@ export function appendMenuLine(lines: IndividualLine[], added: IndividualLine): 
   const key = (line: IndividualLine) => JSON.stringify([
     line.productId, line.notes, [...line.optionIds].sort(),
     line.selections?.map(({ optionId, quantity }) => [optionId, quantity]).sort(),
-    line.mealSelections?.map(choice => [choice.stepId, choice.productId, [...choice.removedIngredientIds].sort(), choice.notes]).sort()
+    line.mealSelections?.map(choice => [choice.stepId, choice.productId, choice.quantity ?? 1, [...choice.removedIngredientIds].sort(), choice.notes]).sort()
   ]);
   const addedKey = key(added);
   const index = lines.findIndex(line => key(line) === addedKey && line.quantity + added.quantity <= 100);

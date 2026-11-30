@@ -1,6 +1,6 @@
 "use client";
 
-import { mealRemovableIngredientIds, menuAllergenKey } from "@pizzaos/domain";
+import { mealRemovableIngredientIds, menuAllergenKey, productType } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -96,7 +96,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
       <div className={styles.stickyCtaWrapper}>
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave}
           onClick={() => { if (canSave) onSave({ ...selection, notes: selection.notes.trim() }); }}>
-          <span className={styles.ctaLabel}>Aggiungi al menu</span>
+          <span className={styles.ctaLabel}>{productType(menu) === "box" ? "Aggiungi alla box" : "Aggiungi al menu"}</span>
         </button>
       </div>
     </div>

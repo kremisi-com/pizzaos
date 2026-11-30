@@ -45,3 +45,7 @@ L'entry pubblico espone `OrderingCover`, `OrderingMenuHeader` e `MenuCartEntry`:
 
 
 Le card rispettano `showRecipeInMenu`: false nasconde la riga ingredienti, true o campo assente la mostrano se non vuota. Dettaglio, allergeni e composizione restano disponibili. La scelta arriva dal menu pubblicato ed è comune a ordine individuale e gruppo. Test: `src/test/operational-menu-ingredients.test.tsx`.
+
+## Composizione Box e Menu
+
+Entrambi referenziano prodotti pubblicati del catalogo e usano `resolveMealComposition` per stime e dettagli. `MenuLineEditor` instrada Box al configuratore pubblico della customization; `MealCompositionDetails` mostra quantità e variazioni complessive per prodotto. L’identità della riga include quantità delle scelte, rimozioni e note. Il Menu conserva il percorso a fasi; la Box conserva gruppi multipli/ripetibili e inclusi fissi. Le vecchie Box dal Magazzino richiedono riconfigurazione del ristorante. Test `catalog-boxes.test.tsx` e browser `box-editor.spec.ts` / `product-types.spec.ts`. [Flusso](../../../../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).

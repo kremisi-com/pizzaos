@@ -35,3 +35,5 @@ Le sezioni del menu, la personalizzazione e le informazioni alimentari apparteng
 L'entry pubblico espone anche `writeIndividualDraft`, `readCheckoutAttempt` e `IndividualAdditions`, utilizzati dalla composizione della pagina Ordini per il riordino e le aggiunte già supportate. Prezzi, scorte, pagamenti e stati restano autorevoli nel servizio.
 
 `CheckoutFrame`, `CheckoutHeader`, `CheckoutChoices`, `CheckoutSummary` e `checkoutPresentationStyles` sono le capacità pubbliche di presentazione riusate dal checkout individuale e dal gruppo. La verifica sposta il focus sul riepilogo; il dock è fornito dall'entry pubblico `cart`. Nessuna logica di quote o checkout individuale è trasferita al gruppo.
+
+Box e Menu condividono i riferimenti di catalogo. Draft, copia carrello e tentativo checkout conservano `mealSelections.quantity`, con unicità gruppo/prodotto e limiti 1..100; le stime checkout usano il risolutore condiviso. Quote e checkout rimangono autorevoli, anche per aggiunte e riordino. Test `catalog-boxes.test.tsx` e suite HTTP `catalog-boxes.acceptance.test.ts`.

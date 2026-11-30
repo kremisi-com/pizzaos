@@ -2,210 +2,127 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { IndividualIngredient, IndividualProduct } from "@pizzaos/domain";
+import type { IndividualProduct } from "@pizzaos/domain";
 import { MenuProductForm } from "../features/catalog/components/menu-product-form";
 
 afterEach(cleanup);
-
-const inventory: IndividualIngredient[] = [
-  { id: "opener", name: "Apribottiglie", stock: 20 },
-  { id: "lager", name: "Birra chiara", stock: 20, extra: { enabled: true, priceCents: 450, dose: 2 } },
-  { id: "amber", name: "Birra ambrata", stock: 20 },
-  { id: "label", name: "Etichetta", stock: null }
+const catalog: IndividualProduct[] = [
+  { id: "opener", name: "Apribottiglie", description: "", priceCents: 500, available: true, ingredients: { metal: 1 }, allergens: [], options: [] },
+  { id: "lager", name: "Birra chiara", description: "", priceCents: 450, available: true, ingredients: { lagerStock: 1 }, allergens: [], options: [] },
+  { id: "amber", name: "Birra ambrata", description: "", priceCents: 600, available: true, ingredients: { amberStock: 1 }, allergens: [], options: [] }
 ];
-
 function box(): IndividualProduct {
   return { id: "box", productType: "box", name: "Box birre", description: "", priceCents: 1650,
-    available: true, allergens: [], ingredients: { opener: 1 },
-    groups: [{ id: "beers", name: "Birre", kind: "selection", min: 3, max: 3, allowRepeat: true, optionIds: ["lager", "amber"] }],
-    options: [
-      { id: "lager", name: "Chiara", description: "Birra con etichetta", priceCents: 100, ingredients: { lager: 1, label: 2 }, removesIngredientIds: ["opener"] },
-      { id: "amber", name: "Ambrata", priceCents: 0, ingredients: { amber: 1 } }
-    ] };
+    available: true, allergens: [], ingredients: {}, options: [], meal: { included: [{ productId: "opener" }], steps: [
+      { id: "beers", name: "Birre", min: 3, max: 3, allowRepeat: true, alternatives: [{ productId: "lager", priceCents: 100 }, { productId: "amber", priceCents: 0 }] }
+    ] } };
 }
-
-function setup(initial = box(), ingredients = inventory) {
+function setup(initial = box(), products = catalog) {
   let current = initial;
   const changed = vi.fn();
   function Harness() {
     const [product, setProduct] = useState(initial);
-    return <MenuProductForm storeId="roma" product={product} index={0} ingredients={ingredients}
-      products={[product]} sections={[]} onChange={change => {
-        changed(change);
-        setProduct(previous => { current = { ...previous, ...change }; return current; });
+    return <MenuProductForm storeId="roma" product={product} index={0} ingredients={[{ id: "warehouse-only", name: "Solo Magazzino", stock: 10 }]}
+      products={[product, ...products]} sections={[]} onChange={change => {
+        changed(change); setProduct(previous => { current = { ...previous, ...change }; return current; });
       }} onMove={vi.fn()} onRemove={vi.fn()} onClose={vi.fn()} onUpload={vi.fn()} />;
   }
   render(<Harness />);
   return { changed, product: () => current };
 }
-
-function includedPicker() {
-  return screen.getByRole("button", { name: "Seleziona ingredienti per Sempre incluso nella box" });
-}
-
-function openGroup() {
+function includedPicker() { return screen.getByRole("button", { name: "Seleziona prodotti per Sempre incluso nella box" }); }
+function group() {
   const region = screen.getByRole("region", { name: "Scelte del cliente" });
-  const summary = within(region).getByText("Birre", { selector: "strong" }).closest("summary")!;
-  fireEvent.click(summary);
-  return within(summary.closest("details")!);
+  const details = region.querySelector("details")!;
+  if (!details.open) fireEvent.click(details.querySelector("summary")!);
+  return within(region);
 }
 
-describe("composizione Box dal confine pubblico MenuProductForm", () => {
-  it("distingue Magazzino incluso e regole del gruppo anche prima di aprirlo", () => {
+describe("composizione Box dal catalogo", () => {
+  it("distingue contenuto fisso e gruppi senza offrire voci del Magazzino", () => {
     const { changed } = setup();
+    expect(screen.getByRole("region", { name: "Scelte del cliente" }).querySelector("details")).not.toHaveAttribute("open");
     expect(screen.getByRole("group", { name: "Sempre incluso nella box" })).toHaveTextContent("Apribottiglie");
-    const choices = screen.getByRole("region", { name: "Scelte del cliente" });
-    expect(choices).toHaveTextContent(/3/);
-    expect(choices).toHaveTextContent(/ripeti|ripetizion|stessa scelta/i);
-    expect(choices).toHaveTextContent(/2 alternative/i);
+    expect(group().getByText("Birre", { selector: "strong" })).toBeVisible();
+    expect(group().getByText(/Ripetizioni consentite/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Aggiungi dal Magazzino" })).toBeNull();
+    expect(screen.queryByText("Solo Magazzino")).toBeNull();
     expect(changed).not.toHaveBeenCalled();
   });
-
-  it("non normalizza dosi alla visualizzazione; la selezione usa una unità e conserva i null", () => {
-    const initial = { ...box(), ingredients: { opener: 4, label: null } };
-    const { changed, product } = setup(initial);
+  it("aggiunge inclusi come riferimenti senza copiare ricetta o listino", () => {
+    const { product } = setup();
     fireEvent.click(includedPicker());
-    expect(changed).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Birra ambrata" }));
-    expect(product().ingredients).toEqual({ opener: 1, label: null, amber: 1 });
-    expect(product().groups).toEqual(initial.groups);
-    expect(product().options).toEqual(initial.options);
+    fireEvent.click(within(screen.getByRole("group", { name: "Sempre incluso nella box" })).getByRole("checkbox", { name: "Birra ambrata" }));
+    expect(product().meal?.included).toEqual([{ productId: "opener" }, { productId: "amber" }]);
+    expect(product().ingredients).toEqual({}); expect(product().options).toEqual([]);
+    expect(product().meal?.steps).toEqual(box().meal?.steps);
   });
-
-  it("filtra senza mutare la bozza e richiude il selettore con Escape riportando il focus", () => {
-    const { changed } = setup();
-    const trigger = includedPicker();
-    fireEvent.click(trigger);
-    const search = screen.getByRole("searchbox");
-    fireEvent.change(search, { target: { value: "inesistente" } });
-    expect(screen.getByText(/Nessun ingrediente corrisponde/)).toBeVisible();
-    fireEvent.keyDown(search, { key: "Escape" });
-    expect(trigger).toHaveFocus();
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(changed).not.toHaveBeenCalled();
+  it("filtra inclusi senza salvare e chiude con Escape restituendo il focus", () => {
+    const { changed } = setup(); const trigger = includedPicker(); fireEvent.click(trigger);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca prodotti inclusi" }), { target: { value: "inesistente" } });
+    expect(within(screen.getByRole("group", { name: "Sempre incluso nella box" })).getByText("Nessun prodotto trovato.")).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Cerca prodotti inclusi" }), { key: "Escape" });
+    expect(trigger).toHaveFocus(); expect(changed).not.toHaveBeenCalled();
   });
-
-  it("permette una Box senza contenuto fisso e segnala il Magazzino vuoto", () => {
-    const { changed } = setup({ ...box(), ingredients: {} }, []);
-    fireEvent.click(includedPicker());
-    expect(within(screen.getByRole("group", { name: "Sempre incluso nella box" })).getByText("Aggiungi prima gli ingredienti in Magazzino.")).toBeVisible();
-    expect(changed).not.toHaveBeenCalled();
-  });
-
-  it("conserva composizione, rimozioni e supplemento quando cambia soltanto il nome di un'alternativa", () => {
-    const initial = box();
+  it("aggiunge alternative dal catalogo con variazione zero indipendente dal listino", () => {
+    const initial = box(); initial.meal!.steps[0].alternatives = [];
     const { product } = setup(initial);
-    const group = openGroup();
-    fireEvent.click(group.getByText("Chiara", { selector: "strong" }).closest("summary")!);
-    const name = within(screen.getByRole("group", { name: "Chiara" })).getByRole("textbox", { name: "Nome scelta" });
-    fireEvent.change(name, { target: { value: "Chiara speciale" } });
-    expect(product().options[0]).toEqual({ ...initial.options[0], name: "Chiara speciale" });
-    expect(product().groups).toEqual(initial.groups);
+    fireEvent.click(group().getByRole("checkbox", { name: "Birra chiara" }));
+    expect(product().meal?.steps[0].alternatives).toEqual([{ productId: "lager", priceCents: 0 }]);
+    fireEvent.change(group().getByLabelText("Variazione Birra chiara in euro"), { target: { value: "-0.5" } });
+    expect(product().meal?.steps[0].alternatives[0].priceCents).toBe(-50);
+    expect(product().options).toEqual([]); expect(catalog[1].name).toBe("Birra chiara");
   });
-
-  it("aggiunge dal Magazzino soltanto alla conferma, senza ereditare il prezzo extra", () => {
-    const { changed, product } = setup();
-    const group = openGroup();
-    fireEvent.click(group.getByRole("button", { name: /Aggiungi.*Magazzino/i }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Voce del Magazzino" }), { target: { value: "lager" } });
-    const dialog = within(screen.getByRole("group", { name: "Nuova alternativa" }));
-    expect(dialog.getByRole("textbox", { name: "Nome scelta" })).toHaveValue("Birra chiara");
-    expect(dialog.getByLabelText("Supplemento in euro")).toHaveValue(0);
-    expect(changed).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole("button", { name: "Annulla" }));
-    expect(product().options).toHaveLength(2);
-    expect(changed).not.toHaveBeenCalled();
-    fireEvent.click(group.getByRole("button", { name: /Aggiungi.*Magazzino/i }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Voce del Magazzino" }), { target: { value: "lager" } });
-    const confirmation = within(screen.getByRole("group", { name: "Nuova alternativa" }));
-    fireEvent.change(confirmation.getByLabelText("Supplemento in euro"), { target: { value: "1.5" } });
-    fireEvent.click(confirmation.getByRole("button", { name: /Conferma alternativa/i }));
-    expect(product().options[2]).toMatchObject({ name: "Birra chiara", priceCents: 150, ingredients: { lager: 1 } });
-    expect(product().groups![0].optionIds).toContain(product().options[2].id);
-    expect(product().options.slice(0, 2)).toEqual(box().options);
+  it("modifica quantità senza alterare inclusi o altri gruppi", () => {
+    const initial = box(); const other = { id: "snacks", name: "Stuzzichini", min: 0, max: 2, allowRepeat: false, alternatives: [] };
+    initial.meal!.steps.push(other); const { product } = setup(initial);
+    const first = within(screen.getByLabelText("Scelte del cliente").querySelector("details")!);
+    fireEvent.click(first.getByText("Birre", { selector: "strong" }).closest("summary")!);
+    fireEvent.change(first.getByLabelText("Quantità esatta"), { target: { value: "4" } });
+    expect(product().meal?.steps[0]).toMatchObject({ min: 4, max: 4 });
+    expect(product().meal?.steps[1]).toEqual(other); expect(product().meal?.included).toEqual(initial.meal?.included);
+    fireEvent.change(first.getByLabelText("Quantità richieste"), { target: { value: "range" } });
+    fireEvent.change(first.getByLabelText("Quantità minima"), { target: { value: "0" } });
+    fireEvent.change(first.getByLabelText("Quantità massima"), { target: { value: "2" } });
+    fireEvent.change(first.getByLabelText("Quantità richieste"), { target: { value: "exact" } });
+    expect(first.getByLabelText("Quantità esatta")).toHaveValue(null);
+    expect(product().meal?.steps[0]).toMatchObject({ min: 0, max: 2 });
   });
-
-  it("modifica quantità esatta e intervallo senza alterare gli altri gruppi", () => {
-    const initial = box();
-    const other = { id: "snacks", name: "Stuzzichini", kind: "selection" as const, min: 0, max: 2, allowRepeat: false, optionIds: [] };
-    const { product } = setup({ ...initial, groups: [...initial.groups!, other] });
-    const group = openGroup();
-    fireEvent.change(group.getByLabelText("Quantità esatta"), { target: { value: "4" } });
-    expect(product().groups![0]).toMatchObject({ min: 4, max: 4 });
-    expect(product().groups![1]).toEqual(other);
-    fireEvent.change(group.getByLabelText("Quantità richieste"), { target: { value: group.getByRole("option", { name: "Intervallo" }).getAttribute("value") } });
-    fireEvent.change(group.getByLabelText("Quantità minima"), { target: { value: "0" } });
-    fireEvent.change(group.getByLabelText("Quantità massima"), { target: { value: "2" } });
-    expect(product().groups![0]).toMatchObject({ min: 0, max: 2 });
-    expect(product().groups![1]).toEqual(other);
-    expect(product().options).toEqual(initial.options);
-    fireEvent.change(group.getByLabelText("Quantità richieste"), { target: { value: group.getByRole("option", { name: "Quantità esatta" }).getAttribute("value") } });
-    expect(group.getByLabelText("Quantità esatta")).toHaveValue(null);
-    expect(product().groups![0]).toMatchObject({ min: 0, max: 2 });
-    fireEvent.change(group.getByLabelText("Quantità esatta"), { target: { value: "2" } });
-    expect(product().groups![0]).toMatchObject({ min: 2, max: 2 });
+  it("rende rimovibili i riferimenti mancanti senza riscrivere prodotti risolti", () => {
+    const initial = box(); initial.meal!.steps[0].alternatives.push({ productId: "missing", priceCents: 0 });
+    const { product } = setup(initial); fireEvent.click(group().getByRole("button", { name: "Rimuovi riferimento" }));
+    expect(product().meal?.steps[0].alternatives).toEqual(box().meal?.steps[0].alternatives);
   });
-
-  it("conserva i gruppi precedenti non-selection quando viene modificato il contenuto incluso", () => {
-    const previous = { id: "old", name: "Formato precedente", kind: "format" as const, min: 1, max: 1, optionIds: ["amber"] };
-    const initial = { ...box(), groups: [previous, ...box().groups!] };
-    const { product, changed } = setup(initial);
-    expect(changed).not.toHaveBeenCalled();
-    fireEvent.click(includedPicker());
-    fireEvent.click(screen.getByRole("checkbox", { name: "Birra chiara" }));
-    expect(product().groups).toEqual(initial.groups);
-    expect(product().options).toEqual(initial.options);
-  });
-
-  it("mantiene modificabili le alternative precedenti senza creare gruppi impliciti", () => {
-    const initial = { ...box(), groups: undefined };
-    const { product } = setup(initial);
-    const option = within(screen.getByRole("group", { name: "Chiara" }));
-    fireEvent.change(option.getByLabelText("Nome scelta"), { target: { value: "Chiara precedente" } });
-    expect(product().groups).toBeUndefined();
-    expect(product().options[0]).toEqual({ ...initial.options[0], name: "Chiara precedente" });
-    expect(product().options[1]).toEqual(initial.options[1]);
-  });
-
-  it("rende rimovibile un riferimento mancante senza eliminare le alternative risolte", () => {
-    const initial = box();
-    initial.groups![0].optionIds.push("missing");
-    const { product } = setup(initial);
-    const group = openGroup();
-    expect(group.getByText(/Alternativa.*mancante|Scelta.*verificare/i)).toBeVisible();
-    fireEvent.click(group.getByRole("button", { name: "Rimuovi riferimento mancante" }));
-    expect(product().groups![0].optionIds).toEqual(["lager", "amber"]);
-    expect(product().options).toEqual(initial.options);
-  });
-
-  it("associa esplicitamente una scelta precedente al nuovo gruppo senza convertirla o perderla", () => {
-    const initial = { ...box(), groups: undefined };
-    const { product } = setup(initial);
+  it("mantiene aperto un nuovo gruppo dopo la prima alternativa e conserva filtro e apertura al riordino", () => {
+    const { product } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi gruppo di scelte" }));
-    expect(product().options).toEqual(initial.options);
-    expect(screen.getByRole("group", { name: "Chiara" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Associa una scelta precedente"), { target: { value: "lager" } });
-    expect(product().groups![0].optionIds).toEqual(["lager"]);
-    expect(product().options).toEqual(initial.options);
+    const region = screen.getByRole("region", { name: "Scelte del cliente" });
+    const details = region.querySelectorAll("details")[1];
+    const fields = within(details);
+    expect(details).toHaveAttribute("open");
+    fireEvent.change(fields.getByRole("searchbox", { name: "Cerca prodotti" }), { target: { value: "chiara" } });
+    fireEvent.click(fields.getByRole("checkbox", { name: "Birra chiara" }));
+    expect(details).toHaveAttribute("open");
+    fireEvent.click(fields.getByRole("button", { name: "Sposta gruppo 2 su" }));
+    expect(region.querySelectorAll("details")[0]).toBe(details);
+    expect(details).toHaveAttribute("open");
+    expect(fields.getByRole("searchbox", { name: "Cerca prodotti" })).toHaveValue("chiara");
+    expect(product().meal?.steps[0].alternatives).toEqual([{ productId: "lager", priceCents: 0 }]);
+    const summary = details.querySelector("summary")!;
+    fireEvent.click(summary); expect(details).not.toHaveAttribute("open");
+    fireEvent.click(summary); expect(details).toHaveAttribute("open");
+    expect(fields.getByRole("searchbox", { name: "Cerca prodotti" })).toHaveValue("chiara");
   });
-
-  it("segnala limiti incoerenti e consente di correggerli dalla bozza locale", () => {
-    const initial = box();
-    initial.groups![0] = { ...initial.groups![0], min: 4, max: 2 };
-    const { product } = setup(initial);
-    const group = openGroup();
-    expect(group.getByText(/minim.*massim|massim.*minim|limiti.*incoerenti/i)).toBeVisible();
-    fireEvent.change(group.getByLabelText("Quantità minima"), { target: { value: "0" } });
-    expect(product().groups![0]).toMatchObject({ min: 0, max: 2 });
-    expect(group.queryByText(/minim.*massim|massim.*minim|limiti.*incoerenti/i)).toBeNull();
-  });
-
-  it("segnala quando le alternative non coprono il massimo richiesto senza ripetizioni", () => {
-    const initial = box();
-    initial.groups![0] = { ...initial.groups![0], min: 1, max: 3, allowRepeat: false };
-    setup(initial);
-    const group = openGroup();
-    expect(group.getByText(/alternative.*bastano|alternative.*sufficienti/i)).toBeVisible();
-    expect(screen.getByRole("region", { name: "Riepilogo box" })).toHaveTextContent(/alternative.*bastano|alternative.*sufficienti/i);
+  it("conserva la vecchia Box finché la riconfigurazione è confermata", () => {
+    const initial = { ...box(), meal: undefined, ingredients: { warehouse: 1 }, groups: [{ id: "old", name: "Vecchie scelte", kind: "selection" as const, min: 1, max: 1, optionIds: ["old"] }], options: [{ id: "old", name: "Alternativa precedente", ingredients: { warehouse: 1 }, priceCents: 50 }] };
+    const { changed, product } = setup(initial);
+    expect(screen.getByRole("region", { name: "Riepilogo box" })).toHaveTextContent("Alternativa precedente");
+    fireEvent.click(screen.getByRole("button", { name: "Riconfigura dai prodotti del catalogo" }));
+    expect(changed).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(product()).toEqual(initial);
+    fireEvent.click(screen.getByRole("button", { name: "Riconfigura dai prodotti del catalogo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma riconfigurazione" }));
+    expect(product()).toMatchObject({ name: initial.name, priceCents: initial.priceCents, meal: { steps: [], included: [] }, ingredients: {}, options: [] });
+    expect(screen.getByRole("button", { name: "Aggiungi gruppo di scelte" })).toBeVisible();
   });
 });

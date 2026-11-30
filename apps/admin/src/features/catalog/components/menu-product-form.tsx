@@ -1,5 +1,5 @@
 import { MenuOptionForm } from "./menu-option-form";
-import { BoxGroupForm } from "./menu-box-group";
+import { BoxCatalogFields } from "./menu-box-group";
 import { BoxSummary, boxGroupRules } from "./menu-box-summary";
 import { MenuPairingSelect } from "./menu-pairing-select";
 import { menuImagePath, productType, PIZZA_EXTRA_OFFERS } from "@pizzaos/domain";
@@ -95,17 +95,12 @@ export function MenuProductChoices({ product, ingredients, onChange }: {
   const assigned = new Set(groups.flatMap(group => group.optionIds));
   const previousOptions = product.options.filter(option => !product.groups || productType(product) === "box" && !assigned.has(option.id));
   return <>
-    {groups.filter(group => product.productType === "box" || !isPreviousMenuGroup(group)).map(group =>
-      productType(product) === "box" && group.kind === "selection"
-        ? <BoxGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />
-        : <MenuGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />)}
+    {groups.filter(group => !isPreviousMenuGroup(group)).map(group =>
+      <MenuGroupForm key={group.id} group={group} product={product} ingredients={ingredients} onChange={onChange} />)}
     {product.groups && previousOptions.length > 0 && <p className={styles.boxWarning}>Scelte precedenti da associare a un gruppo prima della pubblicazione. I dettagli restano modificabili.</p>}
     {previousOptions.map(option => <MenuOptionForm key={option.id} option={option} baseRecipe={product.ingredients} ingredients={ingredients}
       onChange={change => onChange({ options: product.options.map(item => item.id === option.id ? { ...item, ...change } : item) })}
       onRemove={() => onChange({ options: product.options.filter(item => item.id !== option.id) })} />)}
-    {productType(product) === "box" && <Button type="button" variant="secondary" onClick={() => onChange({ groups: [...groups, {
-      id: crypto.randomUUID(), name: "", kind: "selection", min: 1, max: 1, allowRepeat: false, optionIds: []
-    }] })}>Aggiungi gruppo di scelte</Button>}
   </>;
 }
 
@@ -189,31 +184,26 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       onChange={event => onChange({ description: event.target.value })} /></label>
     <label className={styles.check}><input type="checkbox" checked={product.available}
       onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
-    {type !== "meal" && <MenuRecipeFields label={type === "box" ? "Sempre incluso nella box" : "Ricetta base"}
-      help={type === "box" ? "Seleziona dal Magazzino ciò che è incluso in ogni box: una unità per voce." : undefined}
+    {type !== "meal" && type !== "box" && <MenuRecipeFields label="Ricetta base"
       recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit>
-      {type !== "box" && <label className={styles.check}><input type="checkbox" checked={product.showRecipeInMenu !== false}
-        onChange={event => onChange({ showRecipeInMenu: event.target.checked })} />visualizza ricetta nel menu</label>}
+      <label className={styles.check}><input type="checkbox" checked={product.showRecipeInMenu !== false}
+        onChange={event => onChange({ showRecipeInMenu: event.target.checked })} />visualizza ricetta nel menu</label>
     </MenuRecipeFields>}
-    {type === "box" && Object.keys(product.ingredients).length === 0 && <p className={styles.small}>Nessun contenuto fisso: il contenuto può dipendere interamente dalle scelte del cliente.</p>}
+    {type === "box" && <BoxCatalogFields product={product} products={products} sections={sections} onChange={onChange} />}
     {type === "meal" && <MenuMealFields product={product} products={products} sections={sections} onChange={onChange} />}
     {type === "sandwich" && <p className={styles.small}>Gli ingredienti inclusi sono rimovibili dal cliente. Gli extra comuni si gestiscono nel Magazzino.</p>}
     {product.allergens.length > 0 && <div className={styles.row}>
       <p className={styles.small}>Allergeni del catalogo precedente · {product.allergens.join(", ")}</p>
       <Button type="button" variant="ghost" onClick={() => onChange({ allergens: [] })}>Rimuovi diciture precedenti</Button>
     </div>}
-    {type === "box" ? <section className={styles.boxSection} aria-label="Scelte del cliente">
-      <h4>Scelte del cliente</h4>
-      <p className={styles.small}>Definisci cosa può scegliere il cliente e in quali quantità.</p>
-      <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />
-    </section> : type !== "meal" && type !== "sandwich" && <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />}
-    {type === "box" && <BoxSummary product={product} ingredients={ingredients} />}
+    {type !== "box" && type !== "meal" && type !== "sandwich" && <MenuProductChoices product={product} ingredients={ingredients} onChange={onChange} />}
+    {type === "box" && <BoxSummary product={product} ingredients={ingredients} products={products} />}
     {type === "box" && <details className={styles.boxSecondary}>
       <summary>Foto e abbinamenti</summary>
       <p className={styles.small}>Gli abbinamenti sono suggerimenti da acquistare separatamente, non contenuti della box.</p>
       {secondaryContent}
     </details>}
-    {type !== "meal" && type !== "sandwich" && (groups.some(group => group.kind === "extras") || currentOffer) && <label>Formula sconto extra
+    {type !== "meal" && type !== "box" && type !== "sandwich" && (groups.some(group => group.kind === "extras") || currentOffer) && <label>Formula sconto extra
       <select value={selectedOffer} onChange={event => onChange({ extraOffer: presets.find(([name]) => name === event.target.value)?.[1] })}>
         <option value="">Nessuna formula</option>
         {selectedOffer === "personalizzata" && <option value="personalizzata">{currentOffer?.quota} extra, {currentOffer?.percent}%</option>}

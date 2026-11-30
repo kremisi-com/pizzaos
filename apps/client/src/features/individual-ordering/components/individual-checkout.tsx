@@ -1,6 +1,6 @@
 "use client";
 
-import { productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualApi, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
 import type { IndividualCheckoutAttempt } from "../checkout-attempt";
@@ -57,7 +57,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const amounts = cart.lines.map(line => {
     const product = store?.products.find(item => item.id === line.productId);
     if (!product) return null;
-    const composition = productType(product) === "meal"
+    const composition = isCatalogBundle(product)
       ? resolveMealComposition(product, line.mealSelections ?? [], store?.products ?? [])
       : resolveMenuComposition(product, line.selections ?? line.optionIds.map(optionId => ({ optionId, quantity: 1 })));
     return composition.unitCents * line.quantity;

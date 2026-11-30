@@ -1,4 +1,12 @@
 /** Catalog behavior is independent of names and categories. */
 export type ProductType = "pizza" | "sandwich" | "product" | "box" | "meal";
-export interface MealStep { id: string; name: string; alternatives: { productId: string; priceCents: number }[] }
-export interface MealSelection { stepId: string; productId: string; removedIngredientIds: string[]; notes: string }
+/** A catalog group: Menu requires one choice, Box can specify quantities and repetitions. */
+export interface MealStep {
+  id: string; name: string; alternatives: { productId: string; priceCents: number }[];
+  min?: number; max?: number; allowRepeat?: boolean;
+}
+export interface MealSelection {
+  stepId: string; productId: string; removedIngredientIds: string[]; notes: string;
+  /** Absent means one unit. Repeated units share removals and kitchen notes in this group. */
+  quantity?: number;
+}

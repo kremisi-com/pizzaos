@@ -189,7 +189,7 @@ function draft(id: string, ...products: IndividualProduct[]): MenuDraft {
 }
 
 function product(id: string, details: Partial<IndividualProduct> = {}): IndividualProduct {
-  return { id, name: id, description: "", priceCents: 500, available: true, allergens: [], ingredients: {}, options: [], ...details };
+  return { id, productType: "product", name: id, description: "", priceCents: 500, available: true, allergens: [], ingredients: {}, options: [], ...details };
 }
 
 const pizza = product("crea-pizza", {
@@ -232,14 +232,17 @@ describe("Ricette importate da verificare", () => {
 });
 
 const box = product("box", {
-  name: "Box mista",
-  groups: [{ id: "porzioni", name: "Scegli tre porzioni", kind: "selection", min: 3, max: 3, allowRepeat: true, optionIds: ["olive", "patate", "pomodori"] }],
-  options: [
-    { id: "olive", name: "Olive", priceCents: 100, ingredients: { olive: 1 } },
-    { id: "patate", name: "Patate", priceCents: 150, ingredients: {} },
-    { id: "pomodori", name: "Pomodori", priceCents: 200, ingredients: {} },
-  ],
+  productType: "box", name: "Box mista",
+  meal: { steps: [{ id: "porzioni", name: "Scegli tre porzioni", min: 3, max: 3, allowRepeat: true, alternatives: [
+    { productId: "olive", priceCents: 100 }, { productId: "patate", priceCents: 150 }, { productId: "pomodori", priceCents: 200 }
+  ] }] },
 });
+const boxProducts = [product("olive", { name: "Olive", ingredients: { olive: 1 } }), product("patate", { name: "Patate" }), product("pomodori", { name: "Pomodori" })];
+function boxLine(productId: string, ...choices: [productId: string, quantity: number][]): IndividualLine {
+  return { productId, quantity: 1, optionIds: [], notes: "", mealSelections: choices.map(([childId, quantity]) => ({
+    stepId: "porzioni", productId: childId, quantity, removedIngredientIds: [], notes: ""
+  })) };
+}
 
 describe("menu publication and access", () => {
   it("keeps concurrent drafts private, rejects stale mutations, and restores the previous menu as a draft", async () => {
@@ -382,7 +385,7 @@ describe("menu publication and access", () => {
 describe("configured quotations and checkout", () => {
   it("prices mandatory scoped choices and rejects missing or foreign options", async () => {
     const f = fixture();
-    await f.deploy(draft("componibile", pizza, box));
+    await f.deploy(draft("componibile", pizza, ...boxProducts, box));
     const cart = orderCart(line(pizza.id, ["dough", 1], ["recipe", 1]));
     const quote = await f.quote(cart);
     expect(quote).toMatchObject({ totalCents: 1550, lines: [{ name: pizza.name, unitCents: 1550 }] });
@@ -410,22 +413,22 @@ describe("configured quotations and checkout", () => {
   it("validates box quantities and aggregates stock again when checkout reserves ingredients", async () => {
     const f = fixture();
     const singleEach: IndividualProduct = {
-      ...box, id: "box-distinta", groups: box.groups?.map((group) => ({ ...group, allowRepeat: false })),
+      ...box, id: "box-distinta", meal: { steps: box.meal!.steps.map(step => ({ ...step, allowRepeat: false })) },
     };
-    await f.deploy(draft("porzioni", box, singleEach));
+    await f.deploy(draft("porzioni", ...boxProducts, box, singleEach));
     for (const invalid of [
-      line(box.id, ["olive", 1], ["patate", 1]),
-      line(box.id, ["olive", 2], ["patate", 1], ["pomodori", 1]),
-      line(singleEach.id, ["olive", 2], ["patate", 1]),
+      boxLine(box.id, ["olive", 1], ["patate", 1]),
+      boxLine(box.id, ["olive", 2], ["patate", 1], ["pomodori", 1]),
+      boxLine(singleEach.id, ["olive", 2], ["patate", 1]),
     ]) {
       const response = await f.quoteRequest(orderCart(invalid));
       expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ code: "customization_changed" });
     }
-    const cart = orderCart(line(box.id, ["olive", 2], ["patate", 1]));
+    const cart = orderCart(boxLine(box.id, ["olive", 2], ["patate", 1]));
     const first = await f.quote(cart);
     expect(first.totalCents).toBe(850);
-    expect(first.lines[0]?.composition?.choices).toContainEqual({ optionId: "olive", name: "Olive", quantity: 2, subtotalCents: 200 });
+    expect(first.lines[0]?.composition?.mealSteps).toEqual(expect.arrayContaining([expect.objectContaining({ productId: "olive", productName: "Olive", quantity: 2, priceCents: 100 })]));
     const bought = json<IndividualCheckoutResult>(await f.checkout(payment(cart, first, "prima-box")));
     expect(bought.order.quote.totalCents).toBe(850);
     for (const result of [await f.quoteRequest(cart), await f.checkout(payment(cart, first, "seconda-box"))]) {

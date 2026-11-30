@@ -1,6 +1,6 @@
 "use client";
 
-import { productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
   IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi
@@ -62,7 +62,7 @@ function estimate(lines: IndividualLine[], store: IndividualStore | null): numbe
   for (const line of lines) {
     const product = store.products.find(item => item.id === line.productId);
     if (!product) return null;
-    const preview = productType(product) === "meal"
+    const preview = isCatalogBundle(product)
       ? resolveMealComposition(product, line.mealSelections ?? [], store.products)
       : resolveMenuComposition(product, line.selections ?? line.optionIds.map(optionId => ({ optionId, quantity: 1 })));
     total += preview.unitCents * line.quantity;

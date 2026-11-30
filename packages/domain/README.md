@@ -104,3 +104,7 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 
 
 `IndividualProduct.showRecipeInMenu` controlla la riga ingredienti delle card cliente: false la nasconde; true o campo assente la mostrano. È una scelta di presentazione salvata nella bozza e pubblicata col menu, senza modificare ricetta, consumi o allergeni.
+
+## Composizione condivisa Box e Menu
+
+`isCatalogBundle`, `isCatalogAlternative` e `catalogStepRules` espongono tipi ammessi e cardinalità. `resolveMealComposition` risolve entrambi dai prodotti di catalogo: `MealStep` aggiunge min/max/ripetizioni per Box, `MealSelection.quantity` conta le unità e `meal.included` referenzia i prodotti fissi. Menu mantiene una scelta per fase. Prezzo base più quantità × variazioni, ricette aggregate con null conservati e snapshot con quantità; nessuna nidificazione o somma dei listini. I nomi tecnici del contratto sono condivisi, senza un secondo motore Box. Test indipendenti `src/catalog-boxes.test.ts`; [flusso](../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).

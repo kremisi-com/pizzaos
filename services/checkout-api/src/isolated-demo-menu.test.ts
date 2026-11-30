@@ -53,6 +53,36 @@ describe("importazione isolata del menu dimostrativo", () => {
     expect(repeated.report.createdIngredients).toEqual([]);
   });
 
+  it.each(["prodotto senza sezione", "Menu senza fasi", "fase senza nome"] as const)("rifiuta %s anche quando la fonte contiene Box precedenti", scenario => {
+    const original = fixture();
+    const saved = structuredClone(original);
+    const candidate = source();
+    const ordinary: IndividualProduct = { id: "ordinario-incompleto", productType: "product", name: "Prodotto", description: "", priceCents: 500,
+      available: true, allergens: [], ingredients: {}, options: [] };
+    candidate.draft.products.push(ordinary);
+    if (scenario !== "prodotto senza sezione") {
+      const menu: IndividualProduct = { ...ordinary, id: "menu-incompleto", productType: "meal", name: "Menu",
+        meal: { steps: scenario === "Menu senza fasi" ? [] : [{ id: "fase", name: "", alternatives: [{ productId: ordinary.id, priceCents: 0 }] }] } };
+      candidate.draft.products.push(menu);
+      candidate.draft.sections[0].productIds.push(ordinary.id, menu.id);
+    }
+    expect(() => planIsolatedDemoMenu(original, candidate)).toThrow();
+    expect(original).toEqual(saved);
+  });
+
+  it("conserva una fonte composta soltanto da Box precedenti senza renderla pubblicabile", () => {
+    const candidate = source();
+    delete candidate.draft.pizzaCatalog;
+    candidate.draft.products = candidate.draft.products.filter(product => product.groups?.some(group => group.kind === "selection"));
+    const ids = new Set(candidate.draft.products.map(product => product.id));
+    candidate.draft.sections = candidate.draft.sections.map(section => ({ ...section, productIds: section.productIds.filter(id => ids.has(id)) }));
+    const result = planIsolatedDemoMenu(fixture(), candidate);
+    expect(result.report.published).toBe(false);
+    expect(result.state.menuDrafts![candidate.storeId].drafts.at(-1)?.products).toEqual(candidate.draft.products);
+    candidate.draft.sections = [];
+    expect(() => planIsolatedDemoMenu(fixture(), candidate)).toThrow("Assegna tutti i prodotti");
+  });
+
   it("rifiuta atomicamente sede errata, scorte condivise e collisioni con dati modificati", () => {
     const original = fixture();
     const wrong = source(); wrong.storeName = "Altra sede";

@@ -20,7 +20,8 @@ export interface IndividualOption extends MenuSpecificOption {
 export interface IndividualProduct {
   /** Explicit behavior; absent only in catalogs saved before product types. */
   productType?: import("./product-type-contracts").ProductType;
-  meal?: { steps: import("./product-type-contracts").MealStep[] };
+  /** Shared catalog composition for Menu and Box. Included products are fixed, one unit each. */
+  meal?: { steps: import("./product-type-contracts").MealStep[]; included?: { productId: string }[] };
   id: string; name: string; description: string; priceCents: number; available: boolean;
   /** null keeps the ingredient reference with untracked consumption; it does not block ordering. */
   allergens: string[]; ingredients: Record<string, number | null>; options: IndividualOption[];

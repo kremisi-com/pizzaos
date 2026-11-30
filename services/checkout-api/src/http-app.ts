@@ -37,8 +37,9 @@ const line = { type: "object", additionalProperties: false, required: ["productI
   optionIds: { type: "array", maxItems: 50, uniqueItems: true, items: text }, notes,
   selections: { type: "array", maxItems: 50, items: { type: "object", additionalProperties: false,
     required: ["optionId", "quantity"], properties: { optionId: text, quantity: { type: "integer", minimum: 1, maximum: 100 } } } },
-  mealSelections: { type: "array", maxItems: 30, items: { type: "object", additionalProperties: false,
+  mealSelections: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false,
     required: ["stepId", "productId", "removedIngredientIds", "notes"], properties: { stepId: text, productId: text,
+      quantity: { type: "integer", minimum: 1, maximum: 100 },
       removedIngredientIds: { type: "array", maxItems: 100, uniqueItems: true, items: text }, notes: { type: "string", maxLength: 1000 } } } }
 } };
 const cart = { type: "object", additionalProperties: false, required: ["storeId", "lines", "mode", "slotId", "notes"], properties: {

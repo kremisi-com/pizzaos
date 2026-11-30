@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { IndividualIngredient, MenuDraft } from "@pizzaos/domain";
+import { productType, type IndividualIngredient, type MenuDraft } from "@pizzaos/domain";
 import type { OrderingState } from "./ordering-contract";
 import { validateDraftHeader, validateMenuDraft } from "./menu-catalog";
 import { preparePizzaMenu } from "./pizza-catalog";
@@ -52,7 +52,19 @@ export function planIsolatedDemoMenu(input: OrderingState, source: IsolatedDemoM
     throw new Error("La bozza demo non può consumare scorte condivise.");
   }
   validateStoreConfiguration({ ...store, products: draft.products });
-  validateMenuDraft(draft, store, invalid, true);
+  // Legacy Box sources remain private drafts, without relaxing publication checks
+  // for the rest of the imported catalog or changing the source being preserved.
+  validateMenuDraft(draft, store, invalid, false, true);
+  const legacyBoxIds = new Set(draft.products.filter(product => productType(product) === "box" && product.meal === undefined).map(product => product.id));
+  const listed = new Set(draft.sections.flatMap(section => section.productIds));
+  if (!draft.products.length || [...legacyBoxIds].some(id => !listed.has(id))) {
+    invalid("Assegna tutti i prodotti ad almeno una sezione prima di pubblicare.");
+  }
+  const currentCatalog: MenuDraft = { ...draft,
+    products: draft.products.filter(product => !legacyBoxIds.has(product.id)),
+    sections: draft.sections.map(section => ({ ...section, productIds: section.productIds.filter(id => !legacyBoxIds.has(id)) }))
+  };
+  if (currentCatalog.products.length) validateMenuDraft(currentCatalog, store, invalid, true);
   const old = existingWorkspace?.drafts.find(item => item.id === draft.id || item.name === draft.name);
   if (old && !isDeepStrictEqual(old, draft)) throw new Error("Bozza già presente o modificata: non verrà sovrascritta.");
   if (!old) {

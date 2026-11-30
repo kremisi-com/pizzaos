@@ -461,7 +461,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     candidate.id = "rimozioni-ordinario";
     candidate.pizzaCatalog!.defaults = { doughId: "classico", baseId: "rossa", formatId: "tonda" };
     const generic: IndividualProduct = {
-      id: "specialita-rimozioni", name: "Specialità senza pomodoro", description: "", priceCents: 800, available: true,
+      id: "specialita-rimozioni", productType: "product", name: "Specialità senza pomodoro", description: "", priceCents: 800, available: true,
       allergens: [], ingredients: { farina: 2, pomodoro: 1, latte: 1 },
       options: [{ id: "salsa-rimozioni", name: "Salsa", priceCents: 70, ingredients: { latte: 1 }, removesIngredientIds: ["pomodoro"] }],
       groups: [{ id: "salse-rimozioni", name: "Salse", kind: "selection", min: 1, max: 1, optionIds: ["salsa-rimozioni"] }]

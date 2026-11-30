@@ -81,8 +81,7 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
       if (product.id === sandwich.id) return { ...product, ingredients: { "product-types-cheese": 1 } };
       if (product.id === drink.id) return { ...product, priceCents: 9999 };
       if (product.id === box.id) return { ...product,
-        groups: [{ id: "tre", name: "Tre scelte", kind: "selection", min: 3, max: 3, allowRepeat: true, optionIds: ["formaggio"] }],
-        options: [{ id: "formaggio", name: "Formaggio prova", priceCents: 0, ingredients: { "product-types-cheese": 1 } }] };
+        meal: { included: [], steps: [{ id: "tre", name: "Tre scelte", min: 3, max: 3, allowRepeat: true, alternatives: [{ productId: sandwich.id, priceCents: 0 }] }] } };
       if (product.id === parent.id) return { ...product, meal: { steps: [
         { id: "portata", name: "Portata", alternatives: [{ productId: sandwich.id, priceCents: 0 }] },
         { id: "bibita", name: "Bibita", alternatives: [{ productId: drink.id, priceCents: -50 }] }
@@ -111,7 +110,7 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     await admin.getByRole("heading", { name: "Il tuo menu", exact: true }).click();
     await expect.poll(async () => {
       const current = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
-      const group = current.drafts.find(entry => entry.id === seed.id)?.products.find(product => product.id === box.id)?.groups?.[0];
+      const group = current.drafts.find(entry => entry.id === seed.id)?.products.find(product => product.id === box.id)?.meal?.steps?.[0];
       return group ? { min: group.min, max: group.max, allowRepeat: group.allowRepeat } : null;
     }).toEqual({ min: 2, max: 4, allowRepeat: false });
     await boxChoices.getByRole("combobox", { name: "Quantità richieste", exact: true }).selectOption({ label: "Quantità esatta" });
@@ -121,7 +120,7 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     await admin.getByRole("heading", { name: "Il tuo menu", exact: true }).click();
     await expect.poll(async () => {
       const current = await (await operator.request.get(`${adminOrigin}${menuPath}`)).json() as MenuWorkspace;
-      const group = current.drafts.find(entry => entry.id === seed.id)?.products.find(product => product.id === box.id)?.groups?.[0];
+      const group = current.drafts.find(entry => entry.id === seed.id)?.products.find(product => product.id === box.id)?.meal?.steps?.[0];
       return group ? { min: group.min, max: group.max, allowRepeat: group.allowRepeat } : null;
     }).toEqual({ min: 3, max: 3, allowRepeat: true });
     await admin.getByRole("button", { name: "Modifica Menu prova", exact: true }).click();

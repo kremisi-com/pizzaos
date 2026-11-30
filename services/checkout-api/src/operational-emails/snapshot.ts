@@ -16,7 +16,7 @@ export function emailText(order: IndividualOrder, title: string, date: string, t
         `${line.quantity} × ${line.name} — ${money(line.unitCents * line.quantity)}`,
         choices?.length ? choices.join(" · ") : "",
         ...(line.composition?.mealSteps?.map(step => [
-          `${step.name}: ${step.productName}${step.priceCents ? ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents)})` : ""}`,
+          `${step.name}: ${(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}${step.productName}${step.priceCents ? ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents * (step.quantity ?? 1))})` : ""}`,
           step.composition.ingredients.length ? `Ingredienti: ${step.composition.ingredients.join(", ")}` : "",
           ...step.composition.choices.map(choice => choice.name),
           step.notes ? `Note cucina: ${step.notes}` : ""
@@ -48,7 +48,7 @@ export function groupPaymentEmailText(notification: GroupPaymentNotification, ti
     ...notification.lines.map(line => [
       `${line.quantity} × ${line.name}`,
       ...(line.composition?.choices.map(choice => `${choice.quantity} × ${choice.name}`) ?? []),
-      ...(line.composition?.mealSteps?.map(step => `${step.name}: ${step.productName}${step.notes ? ` · ${step.notes}` : ""}`) ?? []),
+      ...(line.composition?.mealSteps?.map(step => `${step.name}: ${(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}${step.productName}${step.notes ? ` · ${step.notes}` : ""}`) ?? []),
       line.notes ? `Note: ${line.notes}` : ""
     ].filter(Boolean).join("\n")),
     notification.status === "paid" ? "La quota è pagata. Il creatore conferma l'ordine completo." : "Consulta PizzaOS per lo stato del rimborso. I tempi di accredito dipendono dal gestore del pagamento."

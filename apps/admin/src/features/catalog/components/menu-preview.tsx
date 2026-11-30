@@ -1,4 +1,4 @@
-import { menuImagePath, resolveMenuComposition } from "@pizzaos/domain";
+import { catalogStepRules, isCatalogBundle, menuImagePath, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualIngredient, MenuDraft } from "@pizzaos/domain";
 import Image from "next/image";
 import styles from "./operational-catalog.module.css";
@@ -10,8 +10,14 @@ export function MenuPreview({ menu, storeId, ingredients }: {
   storeId: string;
   ingredients: readonly IndividualIngredient[];
 }) {
-  const products = new Map(menu.products.map(product => [product.id, product]));
   const ingredientsById = new Map(ingredients.map(ingredient => [ingredient.id, ingredient]));
+  const describedProducts = menu.products.map(product => ({ ...product,
+    foodIngredients: [...new Set([Object.keys(product.ingredients), ...product.options.map(option => Object.keys(option.ingredients))].flat())].flatMap(id => {
+      const ingredient = ingredientsById.get(id);
+      return ingredient ? [{ id, name: ingredient.name, food: ingredient.food }] : [];
+    })
+  }));
+  const products = new Map(describedProducts.map(product => [product.id, product]));
   return <section className={styles.preview} aria-label="Anteprima menu">
     <h3>{menu.name}</h3>
     {menu.kitchenNotice && <p>{menu.kitchenNotice}</p>}
@@ -24,11 +30,9 @@ export function MenuPreview({ menu, storeId, ingredients }: {
         const product = products.get(id);
         if (!product) return null;
         const options = new Map(product.options.map(option => [option.id, option]));
-        const foodIngredients = [...new Set([Object.keys(product.ingredients), ...product.options.map(option => Object.keys(option.ingredients))].flat())].flatMap(id => {
-          const ingredient = ingredientsById.get(id);
-          return ingredient ? [{ id, name: ingredient.name, food: ingredient.food }] : [];
-        });
-        const { composition } = resolveMenuComposition({ ...product, foodIngredients }, product.pizza?.defaultSelections ?? []);
+        const { composition } = isCatalogBundle(product)
+          ? resolveMealComposition(product, [], describedProducts)
+          : resolveMenuComposition(product, product.pizza?.defaultSelections ?? []);
         return <article key={id} className={styles.productPreview}>
           {product.imageId && <Image src={menuImagePath(storeId, product.imageId)} alt="" width={96} height={96} unoptimized />}
           <div className={styles.productPreviewBody}>
@@ -48,10 +52,14 @@ export function MenuPreview({ menu, storeId, ingredients }: {
                 })}</ul>
               </div>) : <ul>{product.options.map(option => <li key={option.id}>{option.name} · {money.format(option.priceCents / 100)}</li>)}</ul>}
             </details>}
-            {product.meal && <details><summary>Mostra fasi</summary>
-              {product.meal.steps.map(step => <div key={step.id}><p><strong>{step.name}</strong></p>
-                <ul>{step.alternatives.map(alternative => <li key={alternative.productId}>{products.get(alternative.productId)?.name ?? "Prodotto non disponibile"} · {alternative.priceCents > 0 ? "+" : ""}{money.format(alternative.priceCents / 100)}</li>)}</ul>
-              </div>)}
+            {product.meal && <details><summary>{productType(product) === "box" ? "Mostra contenuto box" : "Mostra fasi"}</summary>
+              {Boolean(product.meal.included?.length) && <p>Sempre incluso nella box: {product.meal.included?.map(item => products.get(item.productId)?.name ?? "Prodotto non disponibile").join(", ")}</p>}
+              {product.meal.steps.map(step => {
+                const rules = catalogStepRules(product, step);
+                return <div key={step.id}><p><strong>{step.name}</strong>{productType(product) === "box" && <span className={styles.small}> · {rules.min === rules.max ? `${rules.min} richieste` : `${rules.min}–${rules.max} scelte`} · {rules.allowRepeat ? "Ripetizioni consentite" : "Senza ripetizioni"}</span>}</p>
+                  <ul>{step.alternatives.map(alternative => <li key={alternative.productId}>{products.get(alternative.productId)?.name ?? "Prodotto non disponibile"} · {alternative.priceCents > 0 ? "+" : ""}{money.format(alternative.priceCents / 100)}{productType(product) === "box" && " per unità"}</li>)}</ul>
+                </div>;
+              })}
             </details>}
           </div>
           <strong>{!product.pizza && product.groups?.some(group => group.min > 0) && "Base "}{money.format(product.priceCents / 100)}</strong>

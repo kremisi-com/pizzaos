@@ -80,7 +80,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
     const id = crypto.randomUUID();
     const product: IndividualProduct = source
       ? { ...structuredClone(source), productType: productType(source), id, name: `Copia di ${source.name}` }
-      : { id, productType: type, name: "", description: "", priceCents: 0, available: true, allergens: [], ingredients: {}, options: [], ...(type === "box" ? { groups: [] } : {}), ...(type === "meal" ? { meal: { steps: [] } } : {}) };
+      : { id, productType: type, name: "", description: "", priceCents: 0, available: true, allergens: [], ingredients: {}, options: [], ...(type === "box" ? { meal: { steps: [], included: [] } } : {}), ...(type === "meal" ? { meal: { steps: [] } } : {}) };
     onChange({
       ...draft,
       products: [...draft.products, product],
@@ -105,12 +105,17 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
     if (kind === "taste") { setEditingId(id); setSettings(false); }
   }
 
+  function productReferenced(id: string) {
+    return draft.products.some(product => product.meal?.steps.some(step => step.alternatives.some(alternative => alternative.productId === id))
+      || product.meal?.included?.some(item => item.productId === id));
+  }
+
   function removeProduct(id: string) {
     setRemovingId(id);
   }
 
   function confirmRemoveProduct(id: string) {
-    if (draft.products.some(product => product.meal?.steps.some(step => step.alternatives.some(alternative => alternative.productId === id)))) return;
+    if (productReferenced(id)) return;
     onChange({
       ...draft,
       ...(draft.pizzaCatalog ? { pizzaCatalog: { ...draft.pizzaCatalog,
@@ -189,9 +194,9 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
             {removingId === id && <fieldset className={styles.confirm}>
               <legend>Eliminare {product.name || "questo prodotto"} dal menu?</legend>
               <p>Il prodotto e i suoi abbinamenti saranno rimossi dalla bozza. Pubblica il menu per aggiornare quello visibile ai clienti.</p>
-              {draft.products.some(item => item.meal?.steps.some(step => step.alternatives.some(alternative => alternative.productId === id))) && <p role="alert">Rimuovi prima questo prodotto dalle fasi dei Menu che lo utilizzano.</p>}
+              {productReferenced(id) && <p role="alert">Rimuovi prima questo prodotto dai Menu e dalle Box che lo utilizzano.</p>}
               <div className={styles.actions}>
-                <Button type="button" variant="secondary" disabled={draft.products.some(item => item.meal?.steps.some(step => step.alternatives.some(alternative => alternative.productId === id)))} onClick={() => confirmRemoveProduct(id)}>Conferma eliminazione prodotto</Button>
+                <Button type="button" variant="secondary" disabled={productReferenced(id)} onClick={() => confirmRemoveProduct(id)}>Conferma eliminazione prodotto</Button>
                 <Button type="button" variant="ghost" onClick={() => setRemovingId("")}>Annulla</Button>
               </div>
             </fieldset>}

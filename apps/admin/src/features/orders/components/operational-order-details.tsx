@@ -68,8 +68,8 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
     <ul>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
       <strong>{line.quantity} × {line.name}</strong>
       {line.composition && <>
-        {line.composition.mealSteps?.map(step => <div key={step.stepId} className={styles.small}>
-          <strong>{step.name}: {step.productName}</strong>{step.priceCents !== 0 && ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents)})`}
+        {line.composition.mealSteps?.map(step => <div key={`${step.stepId}:${step.productId}`} className={styles.small}>
+          <strong>{step.name}: {(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}{step.productName}</strong>{step.priceCents !== 0 && ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents * (step.quantity ?? 1))})`}
           {step.composition.choices.length > 0 && <p>{step.composition.choices.map(choice => choice.name).join(" · ")}</p>}
           {step.composition.ingredients.length > 0 && <p>Ingredienti · {step.composition.ingredients.join(", ")}</p>}
           {step.notes && <p>Note cucina: {step.notes}</p>}

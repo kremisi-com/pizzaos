@@ -1,9 +1,10 @@
 import { preparePizzaMenu } from "./pizza-catalog";
 import { inventoryExtraProducts } from "./inventory-extras";
+import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, isOrderingSubdomain, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
@@ -170,8 +171,9 @@ function cleanCart(cart: IndividualCart): IndividualCart {
     lines: cart.lines.map(line => ({ ...(line.kind ? { kind: line.kind } : {}), productId: line.productId, quantity: line.quantity, notes: line.notes, optionIds: [...line.optionIds].sort(),
       ...(line.selections !== undefined ? { selections: [...line.selections].sort((left, right) => left.optionId.localeCompare(right.optionId))
         .map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
-      ...(line.mealSelections !== undefined ? { mealSelections: [...line.mealSelections].sort((left, right) => left.stepId.localeCompare(right.stepId))
-        .map(({ stepId, productId, removedIngredientIds, notes }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds].sort(), notes })) } : {}) })),
+      ...(line.mealSelections !== undefined ? { mealSelections: [...line.mealSelections].sort((left, right) => left.stepId.localeCompare(right.stepId) || left.productId.localeCompare(right.productId))
+        .map(({ stepId, productId, removedIngredientIds, notes, quantity }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds].sort(), notes,
+          ...(quantity !== undefined ? { quantity } : {}) })) } : {}) })),
     ...(cart.benefits && (cart.benefits.couponCodes.length || cart.benefits.redeemReward) ? { benefits: normalizePromotionSelection(cart.benefits) } : {}),
     ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
   };
@@ -323,16 +325,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       };
       const optionIds = [...line.optionIds].sort();
       const result = { productId: product.id, name: product.name, quantity: line.quantity, unitCents: product.priceCents, optionIds, notes: line.notes };
-      if (productType(product) === "meal") {
-        if (line.optionIds.length || line.selections?.length) invalid("Il Menu ammette solo le scelte delle proprie fasi.");
+      if (isCatalogBundle(product)) {
+        if (line.optionIds.length || line.selections?.length) invalid("Menu e Box ammettono solo le scelte dei propri prodotti del catalogo.");
         const resolved = resolveMealComposition(describeFood(product, store), line.mealSelections ?? [], products.map(item => describeFood(item, store)));
-        if (!resolved.valid) fail("customization_changed", "Controlla le fasi e le personalizzazioni del Menu.");
+        if (!resolved.valid) fail("customization_changed", "Controlla prodotti, quantità e personalizzazioni di Menu e Box.");
         addRecipe(resolved.recipe);
         subtotalCents += resolved.unitCents * line.quantity;
         if (!Number.isSafeInteger(subtotalCents)) invalid("Totale non valido.");
         return { ...result, unitCents: resolved.unitCents, composition: resolved.composition };
       }
-      if (line.mealSelections !== undefined) invalid("Le fasi sono disponibili soltanto per un Menu.");
+      if (line.mealSelections !== undefined) invalid("Le scelte di catalogo sono disponibili soltanto per Menu e Box.");
       if (store.menu || product.groups) {
         const selections = line.selections ?? optionIds.map(optionId => ({ optionId, quantity: 1 }));
         const ordered = [...selections].sort((left, right) => left.optionId.localeCompare(right.optionId));
@@ -682,23 +684,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       .filter(product => !hiddenProductIds.has(product.id))
       .map(product => publicProduct(product, store, reserved));
     const described = products.map(product => describeFood(product, store));
-    for (const meal of publicStore.products.filter(product => productType(product) === "meal")) {
+    for (const meal of publicStore.products.filter(isCatalogBundle)) {
       const source = products.find(product => product.id === meal.id)!;
-      const steps = source.meal?.steps ?? [];
-      const available = steps.length > 0 && steps.every(step => step.alternatives.some(alternative => {
-        if (hiddenProductIds.has(alternative.productId)) return false;
-        const resolved = resolveMealComposition({ ...source, priceCents: 0, meal: { steps: [{ ...step,
-          alternatives: [{ ...alternative, priceCents: 0 }] }] } }, [{ stepId: step.id, productId: alternative.productId, removedIngredientIds: [], notes: "" }], described);
-        return resolved.valid && Object.entries(resolved.recipe).every(([id, units]) => {
-          const ingredient = store.ingredients.find(item => item.id === id);
-          return ingredient && (bypassStock(ingredient, store) || ingredient.stock !== 0
-            && (units === null || (ingredient.stock ?? 0) - (reserved[id] ?? 0) >= units));
-        });
-      }));
+      const available = catalogBundleAvailable(source, described, store, reserved, hiddenProductIds);
       meal.available = meal.available && available;
       meal.soldOut = source.available && !available;
       if (store.outOfStockBehavior === "hide" && meal.soldOut) hiddenProductIds.add(meal.id);
-      if (meal.meal) meal.meal = { steps: meal.meal.steps.map(step => ({ ...step,
+      if (meal.meal) meal.meal = { ...meal.meal, steps: meal.meal.steps.map(step => ({ ...step,
         alternatives: step.alternatives.filter(alternative => !hiddenProductIds.has(alternative.productId)) })) };
     }
     publicStore.products = publicStore.products.filter(product => !hiddenProductIds.has(product.id));

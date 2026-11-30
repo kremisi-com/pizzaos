@@ -7,7 +7,7 @@ import { IndividualCartScreen } from "../features/cart";
 import { readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
 
 const extra = { id: "olive", name: "Olive", priceCents: 100, available: true, ingredients: {} };
-const generic: IndividualProduct = { id: "prodotto", name: "Prodotto", description: "", priceCents: 700, available: true, allergens: [], ingredients: {}, options: [] };
+const generic: IndividualProduct = { id: "prodotto", productType: "product", name: "Prodotto", description: "", priceCents: 700, available: true, allergens: [], ingredients: {}, options: [] };
 const oldLine = (): IndividualLine => ({ productId: generic.id, quantity: 2, optionIds: [extra.id], notes: "Ben cotta" });
 function storeFor(products: IndividualProduct[]): IndividualStore {
   return { id: "sede", name: "Sede", latitude: 0, longitude: 0, acceptingOrders: true, ingredients: [], deliveryBands: [], slots: [], products };

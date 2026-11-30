@@ -26,6 +26,7 @@ function isMealSelection(value: unknown): value is MealSelection {
   return typeof selection.stepId === "string" && selection.stepId.length > 0
     && typeof selection.productId === "string" && selection.productId.length > 0
     && typeof selection.notes === "string" && selection.notes.length <= 1000
+    && (selection.quantity === undefined || Number.isSafeInteger(selection.quantity) && selection.quantity >= 1 && selection.quantity <= 100)
     && Array.isArray(selection.removedIngredientIds) && selection.removedIngredientIds.every(id => typeof id === "string")
     && new Set(selection.removedIngredientIds).size === selection.removedIngredientIds.length;
 }
@@ -43,8 +44,8 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
       && Array.isArray(line.optionIds) && line.optionIds.every((id: unknown) => typeof id === "string")
       && (line.selections === undefined || (Array.isArray(line.selections) && line.selections.every(isMenuSelection)
         && new Set(line.selections.map(selection => selection.optionId)).size === line.selections.length))
-      && (line.mealSelections === undefined || (Array.isArray(line.mealSelections) && line.mealSelections.every(isMealSelection)
-        && new Set(line.mealSelections.map(selection => selection.stepId)).size === line.mealSelections.length)))
+      && (line.mealSelections === undefined || (Array.isArray(line.mealSelections) && line.mealSelections.length <= 100 && line.mealSelections.every(isMealSelection)
+        && new Set(line.mealSelections.map(selection => JSON.stringify([selection.stepId, selection.productId]))).size === line.mealSelections.length)))
     && (cart.address === undefined || (typeof cart.address.text === "string"
       && Number.isFinite(cart.address.latitude) && Number.isFinite(cart.address.longitude)));
 }
@@ -88,7 +89,8 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
       ...(line.kind ? { kind: line.kind } : {}),
       productId: line.productId, quantity: line.quantity, optionIds: [...line.optionIds], notes: line.notes,
       ...(line.selections ? { selections: line.selections.map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
-      ...(line.mealSelections ? { mealSelections: line.mealSelections.map(({ stepId, productId, removedIngredientIds, notes }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds], notes })) } : {})
+      ...(line.mealSelections ? { mealSelections: line.mealSelections.map(({ stepId, productId, removedIngredientIds, notes, quantity }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds], notes,
+        ...(quantity !== undefined ? { quantity } : {}) })) } : {})
     })),
     mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),

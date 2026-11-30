@@ -10,7 +10,7 @@ afterEach(cleanup);
 it("conserva prezzo e riepilogo locali dopo un errore e riprova senza pubblicare", async () => {
   const draft: MenuDraft = { id: "draft", name: "Bozza Box", sections: [{ id: "box", name: "Box", productIds: ["box"] }], products: [
     { id: "box", productType: "box", name: "Box birre", description: "", priceCents: 1650, available: true,
-      ingredients: {}, allergens: [], groups: [], options: [] }
+      ingredients: {}, allergens: [], meal: { steps: [], included: [] }, options: [] }
   ] };
   const workspace: MenuWorkspace = { revision: 1, published: { ...draft, id: "published" }, drafts: [draft] };
   const saveDraft = vi.fn<MenuAdminApi["saveDraft"]>()

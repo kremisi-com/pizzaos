@@ -1,3 +1,4 @@
+import { catalogStepRules, isCatalogAlternative } from "@pizzaos/domain";
 import type { IndividualIngredient, IndividualProduct, MenuOptionGroup } from "@pizzaos/domain";
 import styles from "./operational-catalog.module.css";
 
@@ -27,9 +28,10 @@ export function boxGroupIssues(group: MenuOptionGroup, options: IndividualProduc
   return issues;
 }
 
-export function BoxSummary({ product, ingredients }: {
+export function BoxSummary({ product, ingredients, products = [] }: {
   product: IndividualProduct;
   ingredients: readonly IndividualIngredient[];
+  products?: readonly IndividualProduct[];
 }) {
   const names = new Map(ingredients.map(item => [item.id, item.name]));
   const options = new Map(product.options.map(option => [option.id, option]));
@@ -38,6 +40,37 @@ export function BoxSummary({ product, ingredients }: {
   function recipeSummary(recipe: IndividualProduct["ingredients"]) {
     return Object.entries(recipe).map(([id, units]) =>
       `${units === null ? "Quantità da verificare" : units} × ${names.get(id) || "Voce del Magazzino da verificare"}`).join(", ");
+  }
+  if (product.meal) {
+    const catalog = new Map(products.map(item => [item.id, item]));
+    const productName = (id: string) => {
+      const item = catalog.get(id);
+      return item && item.id !== product.id && isCatalogAlternative(item) ? item.name || "Prodotto senza nome" : "Prodotto non disponibile da verificare";
+    };
+    return <section className={styles.boxSummary} aria-label="Riepilogo box">
+      <h4>Riepilogo box</h4>
+      <p className={styles.small}>Configurazione della bozza locale. Il cliente vedrà le modifiche dopo la pubblicazione del menu.</p>
+      <p><strong>Prezzo base: {Number.isFinite(product.priceCents) ? money.format(product.priceCents / 100) : "Da verificare"}</strong></p>
+      <p>Sempre incluso: {(product.meal.included ?? []).map(item => `1 × ${productName(item.productId)}`).join(", ") || "Nessun contenuto fisso"}</p>
+      {!product.meal.steps.length && !product.meal.included?.length && <p className={styles.boxWarning}>Aggiungi almeno un prodotto incluso o un gruppo di scelte.</p>}
+      {product.meal.steps.map(step => {
+        const rules = catalogStepRules(product, step);
+        const resolved = step.alternatives.filter(alternative => {
+          const child = catalog.get(alternative.productId);
+          return child && child.id !== product.id && isCatalogAlternative(child);
+        });
+        return <div key={step.id} className={styles.stack}>
+          <strong>{step.name || "Gruppo da completare"}</strong>
+          <p>{rules.min === rules.max ? `${rules.min} scelte obbligatorie` : rules.min === 0 ? `Da 0 a ${rules.max} scelte facoltative` : `Da ${rules.min} a ${rules.max} scelte`} · {rules.allowRepeat ? "Ripetizioni consentite" : "Senza ripetizioni"} · {step.alternatives.length} alternative · {step.alternatives.some(item => item.priceCents !== 0) ? "Con supplementi" : "Senza supplementi"}</p>
+          {!Number.isInteger(rules.min) || !Number.isInteger(rules.max) || rules.min < 0 || rules.max < 1 || rules.max > 100 || rules.min > rules.max
+            ? <p className={styles.boxWarning}>Quantità non valide: indica un minimo non superiore al massimo, tra 1 e 100 per il massimo.</p> : null}
+          {!step.alternatives.length && <p className={styles.boxWarning}>Aggiungi almeno un’alternativa.</p>}
+          {!rules.allowRepeat && rules.max > resolved.length && <p className={styles.boxWarning}>Le alternative non bastano per il massimo richiesto senza ripetizioni.</p>}
+          <ul>{step.alternatives.map(alternative => <li key={alternative.productId}>{productName(alternative.productId)} · {boxSupplement(alternative.priceCents)}</li>)}</ul>
+        </div>;
+      })}
+      <p className={styles.small}>Gli eventuali supplementi si applicano a ogni unità scelta. Il totale dipende dalle scelte del cliente.</p>
+    </section>;
   }
   return <section className={styles.boxSummary} aria-label="Riepilogo box">
     <h4>Riepilogo box</h4>
@@ -58,7 +91,7 @@ export function BoxSummary({ product, ingredients }: {
       })}</ul>
     </div>)}
     {previousOptions.length > 0 && <div>
-      {product.groups && <p className={styles.boxWarning}>Scelte precedenti da associare a un gruppo prima della pubblicazione.</p>}
+      {product.groups && <p className={styles.boxWarning}>Scelte precedenti dal Magazzino: riconfigura la box dai prodotti del catalogo prima di pubblicare.</p>}
       <strong>Scelte precedenti</strong>
       <ul>{previousOptions.map(option => <li key={option.id}>{option.name || "Nome scelta da completare"} · {boxSupplement(option.priceCents)} — {recipeSummary(option.ingredients)}</li>)}</ul>
     </div>}

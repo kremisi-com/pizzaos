@@ -1,4 +1,4 @@
-import { materializeSandwich, productType, type IndividualIngredient, type IndividualProduct, type MealSelection, type MenuDraft, type MenuWorkspace } from "@pizzaos/domain";
+import { catalogStepRules, isCatalogAlternative, isCatalogBundle, materializeSandwich, productType, type IndividualIngredient, type IndividualProduct, type MealSelection, type MealStep, type MenuDraft, type MenuWorkspace } from "@pizzaos/domain";
 
 type Invalid = (message: string) => never;
 function isMenuRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
@@ -7,16 +7,17 @@ const id = (value: unknown): value is string => typeof value === "string" && val
 const only = (value: Record<string, unknown>, fields: string[]) => Object.keys(value).every(key => fields.includes(key));
 
 export function validateMealSelections(value: unknown, invalid: Invalid): asserts value is MealSelection[] {
-  if (!Array.isArray(value) || value.length > 30) invalid("Scelte del Menu non valide.");
+  if (!Array.isArray(value) || value.length > 100) invalid("Scelte della composizione non valide.");
   const seen = new Set<string>();
   for (const item of value) {
-    if (!isMenuRecord(item) || !only(item, ["stepId", "productId", "removedIngredientIds", "notes"])
-      || !id(item.stepId) || seen.has(item.stepId) || !id(item.productId)
+    if (!isMenuRecord(item) || !only(item, ["stepId", "productId", "removedIngredientIds", "notes", "quantity"])
+      || !id(item.stepId) || !id(item.productId) || seen.has(JSON.stringify([item.stepId, item.productId]))
+      || item.quantity !== undefined && (typeof item.quantity !== "number" || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)
       || !Array.isArray(item.removedIngredientIds) || item.removedIngredientIds.length > 100
       || item.removedIngredientIds.some(entry => !id(entry))
       || new Set(item.removedIngredientIds).size !== item.removedIngredientIds.length
-      || typeof item.notes !== "string" || item.notes.length > 1000) invalid("Controlla le scelte e le note delle fasi del Menu.");
-    seen.add(item.stepId);
+      || typeof item.notes !== "string" || item.notes.length > 1000) invalid("Controlla prodotti, quantità e note della composizione.");
+    seen.add(JSON.stringify([item.stepId, item.productId]));
   }
 }
 
@@ -47,9 +48,11 @@ export function validateImmutableProductTypes(draft: MenuDraft, current: MenuWor
   }
   if (previous) {
     const present = new Set([...draft.products.map(product => product.id), ...pizzaIds]);
-    for (const product of previous.products) if (!present.has(product.id) && draft.products.some(item => isMenuRecord(item.meal) && Array.isArray(item.meal.steps)
-      && item.meal.steps.some(step => isMenuRecord(step) && Array.isArray(step.alternatives) && step.alternatives.some(alternative => isMenuRecord(alternative) && alternative.productId === product.id)))) {
-      invalid("Rimuovi prima il prodotto dalle fasi del Menu che lo utilizzano.");
+    for (const product of previous.products) if (!present.has(product.id) && draft.products.some(item => isMenuRecord(item.meal)
+      && (Array.isArray(item.meal.steps) && item.meal.steps.some(step => isMenuRecord(step) && Array.isArray(step.alternatives)
+        && step.alternatives.some(alternative => isMenuRecord(alternative) && alternative.productId === product.id))
+        || Array.isArray(item.meal.included) && item.meal.included.some(included => isMenuRecord(included) && included.productId === product.id)))) {
+      invalid("Rimuovi prima il prodotto dalle fasi del Menu e dai contenuti delle Box che lo utilizzano.");
     }
   }
 }
@@ -65,34 +68,69 @@ export function validateProductType(product: IndividualProduct, products: readon
   const type = productType(product);
   if (type === "pizza" && !product.pizza) invalid("Una pizza deve appartenere al catalogo pizza.");
   if (type !== "pizza" && product.pizza) invalid("Il tipo prodotto non corrisponde alla sua configurazione.");
-  if (type !== "meal") {
-    if (product.meal !== undefined) invalid("Le fasi sono disponibili soltanto per il tipo Menu.");
+  if (!isCatalogBundle(product)) {
+    if (product.meal !== undefined) invalid("La composizione di catalogo è disponibile soltanto per Menu e Box.");
     return;
   }
-  if (Object.keys(product.ingredients).length || product.options.length || product.groups?.length || product.extraOffer) invalid("Il Menu contiene prodotti nelle fasi: non aggiungere ricette o gruppi propri.");
-  if (product.meal === undefined && !publishing) return;
-  if (!isMenuRecord(product.meal) || !only(product.meal, ["steps"]) || !Array.isArray(product.meal.steps) || product.meal.steps.length > 30) invalid("Fasi del Menu non valide.");
-  if (publishing && !product.meal.steps.length) invalid("Aggiungi almeno una fase al Menu prima di pubblicare.");
+  if (product.meal === undefined) {
+    if (!publishing) return;
+    invalid(type === "box" ? "Riconfigura la Box dai prodotti del catalogo prima di pubblicare." : "Aggiungi almeno una fase al Menu prima di pubblicare.");
+  }
+  if (Object.keys(product.ingredients).length || product.options.length || product.groups?.length || product.extraOffer) invalid("Menu e Box contengono prodotti del catalogo: non aggiungere ricette o opzioni proprie.");
+  if (!isMenuRecord(product.meal) || !only(product.meal, ["steps", "included"]) || !Array.isArray(product.meal.steps) || product.meal.steps.length > 30) invalid("Gruppi della composizione non validi.");
+  if (product.meal.included !== undefined && !Array.isArray(product.meal.included)) invalid("Contenuto fisso della Box non valido.");
+  const included = product.meal.included ?? [];
+  if (!Array.isArray(included) || included.length > 100 || type !== "box" && included.length > 0) invalid("Contenuto fisso della Box non valido.");
+  const fixed = new Set<string>();
+  for (const item of included) {
+    if (!isMenuRecord(item) || !only(item, ["productId"]) || !id(item.productId) || fixed.has(item.productId)) invalid("Controlla i prodotti sempre inclusi nella Box.");
+    fixed.add(item.productId);
+    const child = products.find(candidate => candidate.id === item.productId);
+    if (publishing && (!child || child.id === product.id || !isCatalogAlternative(child))) invalid("La Box deve includere prodotti presenti nel menu: Pizza con ricetta, Panino o Prodotto.");
+  }
+  if (publishing && !product.meal.steps.length && !included.length) invalid(type === "box" ? "Aggiungi almeno un prodotto incluso o un gruppo alla Box prima di pubblicare." : "Aggiungi almeno una fase al Menu prima di pubblicare.");
   const seen = new Set<string>();
-  let minimum = product.priceCents;
-  let maximum = product.priceCents;
+  let minimum = BigInt(product.priceCents);
+  let maximum = BigInt(product.priceCents);
   for (const step of product.meal.steps) {
-    if (!isMenuRecord(step) || !only(step, ["id", "name", "alternatives"]) || !id(step.id) || seen.has(step.id)
+    if (!isMenuRecord(step) || !only(step, ["id", "name", "alternatives", "min", "max", "allowRepeat"]) || !id(step.id) || step.id.startsWith("included:") || seen.has(step.id)
       || typeof step.name !== "string" || step.name.length > 200 || publishing && !step.name.trim()
-      || !Array.isArray(step.alternatives) || step.alternatives.length > 100) invalid("Controlla nome e alternative di ogni fase del Menu.");
+      || !Array.isArray(step.alternatives) || step.alternatives.length > 100) invalid("Controlla nome e alternative di ogni gruppo.");
     seen.add(step.id);
+    const rules = catalogStepRules(product, step);
+    if (step.min !== undefined && (typeof step.min !== "number" || !Number.isSafeInteger(step.min))
+      || step.max !== undefined && (typeof step.max !== "number" || !Number.isSafeInteger(step.max))
+      || step.allowRepeat !== undefined && typeof step.allowRepeat !== "boolean"
+      || rules.min < 0 || rules.max < 1 || rules.min > rules.max || rules.max > 100
+      || type === "meal" && (step.min !== undefined && step.min !== 1 || step.max !== undefined && step.max !== 1 || step.allowRepeat === true)) invalid(`«${step.name}»: controlla quantità e ripetizioni del gruppo.`);
     if (publishing && !step.alternatives.length) invalid(`«${step.name}»: scegli almeno un prodotto prima di pubblicare.`);
+    if (publishing && !rules.allowRepeat && rules.max > step.alternatives.length) invalid(`«${step.name}»: le alternative non bastano per la quantità massima senza ripetizioni.`);
     const references = new Set<string>();
     for (const alternative of step.alternatives) {
       if (!isMenuRecord(alternative) || !only(alternative, ["productId", "priceCents"]) || !id(alternative.productId) || references.has(alternative.productId) || !Number.isSafeInteger(alternative.priceCents)) invalid("Alternative o variazioni prezzo del Menu non valide.");
       references.add(alternative.productId);
       const child = products.find(item => item.id === alternative.productId);
-      if (publishing && (!child || !["pizza", "sandwich", "product"].includes(productType(child)) || child.pizza?.kind === "formula")) invalid(`«${step.name}»: scegli Pizza con ricetta, Panino o Prodotto presenti nel menu.`);
+      if (publishing && (!child || child.id === product.id || !isCatalogAlternative(child))) invalid(`«${step.name}»: scegli Pizza con ricetta, Panino o Prodotto presenti nel menu.`);
     }
     if (step.alternatives.length) {
-      minimum += Math.min(...step.alternatives.map(item => item.priceCents));
-      maximum += Math.max(...step.alternatives.map(item => item.priceCents));
+      const bounds = adjustmentBounds(step, rules);
+      minimum += bounds.minimum;
+      maximum += bounds.maximum;
     }
   }
-  if (publishing && (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || minimum < 0)) invalid("Le variazioni del Menu producono un totale negativo o non valido.");
+  if (publishing && (minimum < 0n || maximum > BigInt(Number.MAX_SAFE_INTEGER))) invalid("Le variazioni della composizione producono un totale negativo o non valido.");
+}
+
+/** Evaluate every allowed cardinality; optional choices and repeats can change the extreme price. */
+function adjustmentBounds(step: MealStep, rules: { min: number; max: number; allowRepeat: boolean }) {
+  const prices = step.alternatives.map(item => item.priceCents).sort((left, right) => left - right);
+  let minimum: bigint | undefined;
+  let maximum: bigint | undefined;
+  for (let count = rules.min; count <= rules.max; count += 1) {
+    const low = rules.allowRepeat ? BigInt(count) * BigInt(prices[0]!) : prices.slice(0, count).reduce((total, cents) => total + BigInt(cents), 0n);
+    const high = rules.allowRepeat ? BigInt(count) * BigInt(prices[prices.length - 1]!) : prices.slice(Math.max(0, prices.length - count)).reduce((total, cents) => total + BigInt(cents), 0n);
+    minimum = minimum === undefined || low < minimum ? low : minimum;
+    maximum = maximum === undefined || high > maximum ? high : maximum;
+  }
+  return { minimum: minimum ?? 0n, maximum: maximum ?? 0n };
 }

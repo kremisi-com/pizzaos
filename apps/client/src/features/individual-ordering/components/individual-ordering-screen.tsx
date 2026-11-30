@@ -303,7 +303,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
         <div className={styles.headingRow}><h2 id="cart-title">Il tuo ordine</h2>{cartCount > 0 && <span className={styles.cartCount}>{cartCount}</span>}</div>
         {cart.lines.length === 0 ? <p>Il carrello è vuoto. Scegli dal menu.</p> : <ul className={styles.cartLines}>{cart.lines.map((line, index) => {
           const product = store?.products.find(item => item.id === line.productId);
-          const issue = store ? lineIssue(product, line) : undefined;
+          const issue = store ? lineIssue(product, line, store.products) : undefined;
           const name = product?.name ?? line.productId;
           const adjust = (quantity: number) => {
             if (Number.isInteger(quantity) && quantity > 0 && quantity <= 100) replaceLine(index, { ...line, quantity });

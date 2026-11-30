@@ -16,13 +16,27 @@ const initial: MenuDraft = {
   ]
 };
 
-function Editor() {
-  const [draft, setDraft] = useState(initial);
+function Editor({ source = initial }: { source?: MenuDraft }) {
+  const [draft, setDraft] = useState(source);
   return <><MenuDraftEditor draft={draft} storeId="store" ingredients={[]} onChange={setDraft} onUpload={() => {}} />
     <output aria-label="Bozza">{JSON.stringify(draft)}</output></>;
 }
 
 describe("Eliminazione prodotto dal menu", () => {
+  it.each(["included", "group"])("impedisce di eliminare un prodotto referenziato dalla Box (%s)", source => {
+    const draft: MenuDraft = { ...initial, products: [...initial.products, {
+      id: "box", name: "Box", productType: "box", description: "", priceCents: 1000, available: true,
+      ingredients: {}, allergens: [], options: [], meal: {
+        steps: source === "group" ? [{ id: "scelte", name: "Scelte", alternatives: [{ productId: "margherita", priceCents: 0 }], min: 1, max: 1 }] : [],
+        included: source === "included" ? [{ productId: "margherita" }] : []
+      }
+    }] };
+    render(<Editor source={draft} />);
+    fireEvent.click(screen.getByRole("button", { name: "Elimina Margherita dal menu" }));
+    expect(screen.getByRole("button", { name: "Conferma eliminazione prodotto" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Menu e dalle Box");
+    expect(screen.getByLabelText("Bozza")).toHaveTextContent(JSON.stringify(draft));
+  });
   it("richiede conferma dall'elenco e consente di annullare senza modificare la bozza", () => {
     render(<Editor />);
     fireEvent.click(screen.getByRole("button", { name: "Elimina Margherita dal menu" }));
