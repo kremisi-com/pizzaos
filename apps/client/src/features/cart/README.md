@@ -6,6 +6,8 @@ Group orders keep separate state. Checkout owns slot selection, payment, and ord
 
 The screen resolves product names from the catalog port when hydrating or updating API cart lines. Reordered products retain their readable names instead of displaying transport identifiers.
 
+Il carrello POC usa lo stesso stato iniziale vuoto sul server e nel primo render del browser. Dopo il montaggio carica righe e catalogo tramite il port esistente, conservando quantità, note e contenuto persistito. Il render non legge o riscrive lo storage e l'idratazione non richiede di rigenerare un HTML diverso da quello del server.
+
 Run `pnpm --filter @pizzaos/client test` for cart model, screen, and local API coverage.
 
 Il public entry `index.ts` espone `IndividualCartScreen`, presentazione del carrello operativo su `/ordina/carrello`. Riceve composizione, catalogo e callback dal flusso individuale, senza usare il repository POC. Riusa gli stili del POC, con quantità a passi, rimozione, svuotamento, note e modifica delle scelte. La stima dei prodotti usa i resolver pubblici del dominio, comprese Pizza e Menu; consegna, benefici e totale definitivo restano nel preventivo server. Il pulsante checkout rimane sopra la navigazione mobile. Test dedicati: `src/test/individual-cart.test.tsx` e `pnpm exec playwright test --config playwright.individual-cart.config.ts` dalla root.

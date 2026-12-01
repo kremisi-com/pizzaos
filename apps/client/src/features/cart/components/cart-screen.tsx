@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { ClientCart, Product } from "@pizzaos/domain";
 import { useClientApi } from "../../../composition/api/client-api-provider";
-import { loadCartState, type CartItem, type CartState } from "../cart-model";
+import { createInitialCartState, type CartItem, type CartState } from "../cart-model";
 import { DELIVERY_FEE_CENTS, deriveCheckoutTotals } from "../../checkout/checkout-model";
 import styles from "./cart-screen.module.css";
 
@@ -14,15 +14,10 @@ const MONEY_FORMATTER = new Intl.NumberFormat("it-IT", {
 
 const CLIENT_CONTEXT = { customerId: "customer-client-demo", storeId: "store-roma-centro" };
 
-function resolveStorage(): Storage | undefined
-{
-  return typeof window === "undefined" ? undefined : window.localStorage;
-}
-
 export function CartScreen(): ReactElement
 {
   const api = useClientApi();
-  const [cartState, setCartState] = useState<CartState>(() => loadCartState(resolveStorage()));
+  const [cartState, setCartState] = useState<CartState>(createInitialCartState);
   const [products, setProducts] = useState<readonly Product[]>([]);
 
   useEffect(() =>

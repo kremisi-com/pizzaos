@@ -19,6 +19,7 @@
     ".next-box-layout-e2e/types/**/*.ts",
     ".next-checkout-click-e2e/types/**/*.ts",
     ".next-client-cart-regression/types/**/*.ts",
+    ".next-connection-e2e/types/**/*.ts",
     ".next-group-e2e/types/**/*.ts",
     ".next-ingredients-e2e/types/**/*.ts",
     ".next-menu-accordion-e2e/types/**/*.ts",
@@ -29,6 +30,7 @@
     ".next-pairings-check/types/**/*.ts",
     ".next-pilot-build/types/**/*.ts",
     ".next-pilot-extensions/types/**/*.ts",
+    ".next-poc-e2e/types/**/*.ts",
     ".next-profile-autosave-build/types/**/*.ts",
     ".next-rounded-panel-e2e/types/**/*.ts",
     ".next-session-demo/types/**/*.ts",
@@ -37,8 +39,7 @@
     ".next-single-extra-e2e/types/**/*.ts",
     ".next-stock-policy-e2e/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-connection-e2e/types/**/*.ts"
+    "next-env.d.ts"
   ],
   "exclude": [
     "node_modules"

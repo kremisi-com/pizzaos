@@ -45,6 +45,8 @@ Per maturità, perimetro e prove partire dallo [stato corrente e punto zero](.ag
 - `pnpm test`: run Vitest suites
 - `pnpm test:workspaces`: run package and app test scripts through Turbo
 - `pnpm e2e`: run Playwright tests
+
+`pnpm e2e` esegue gli otto scenari POC con tre app Next locali e il servizio di test. Ogni app usa `.next-poc-e2e`, separata dagli artefatti di `pnpm build`; le altre configurazioni Playwright mantengono le proprie directory. I retry restano disabilitati e il primo fallimento conserva la traccia in `test-results`, senza richiedere una riesecuzione per raccoglierla.
 - `pnpm architecture:check`: check workspace import boundaries and circular dependencies
 - `pnpm exec playwright test --config playwright.individual.config.ts`: verify the durable individual ordering flow across client and admin with an isolated test service
 

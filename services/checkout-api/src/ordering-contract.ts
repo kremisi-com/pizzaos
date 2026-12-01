@@ -6,6 +6,8 @@ import type { MenuImages } from "./menu-images";
 import type { JobOutcome } from "./jobs/contract";
 
 export interface OrderingState {
+  /** Private durable evidence from an authoritative provider cancellation, keyed by intent ID. */
+  providerCancellationConfirmations?: Record<string, true>;
   orderPush?: import("./order-push/contract").OrderPushState;
   groupPaymentNotifications?: GroupPaymentNotification[];
   stores: Record<string, IndividualStore>;

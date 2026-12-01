@@ -29,13 +29,18 @@ export function planRuntimeJobs(snapshot: Row, now: Date): RuntimeJobSpec[] {
     jobs.push({ key: hash([kind, entityId, relatedId ?? null]), kind, entityId, ...(relatedId ? { relatedId } : {}), dueAt, fingerprint: hash([kind, entityId, relatedId ?? null, semantic]) });
   };
   const orders = record(snapshot.orders);
+  const cancellations = record(snapshot.providerCancellationConfirmations);
+  const unconfirmedFailedPayment = (payment: Row): boolean => {
+    const intentId = text(payment.providerIntentId);
+    return payment.payment === "failed" && intentId !== undefined && cancellations[intentId] !== true;
+  };
   for (const order of rows(orders)) {
     const id = text(order.id);
     if (!id) continue;
     const additions = rows(order.additions);
     const uncertain = order.status === "pending_payment" || order.payment === "refund_pending"
-      || (order.status === "cancelled" && order.payment === "failed" && Boolean(order.providerIntentId))
-      || additions.some(addition => pending(addition) || order.status === "cancelled" && addition.payment === "failed" && Boolean(addition.providerIntentId));
+      || (order.status === "cancelled" && unconfirmedFailedPayment(order))
+      || additions.some(addition => pending(addition) || order.status === "cancelled" && unconfirmedFailedPayment(addition));
     const acceptance = order.status === "awaiting_acceptance" ? text(order.acceptanceDeadline) : undefined;
     if (!uncertain && !acceptance) continue;
     const dates = [order.reservationExpiresAt, acceptance, ...additions.map(item => item.reservationExpiresAt)];

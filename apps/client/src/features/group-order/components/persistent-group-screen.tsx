@@ -146,7 +146,8 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   const [targetId, setTargetId] = useState<string | null>(null);
   const [result, setResult] = useState<IndividualCheckoutResult | null>(null);
   const [showSharePayment, setShowSharePayment] = useState(false);
-  const [changedSharePayment, setChangedSharePayment] = useState<GroupPaymentResult | null>(null);
+  const [sharePriceChange, setChangedSharePayment] = useState<GroupPaymentResult | null>(null);
+  const [sharePaymentInFlight, setSharePaymentInFlight] = useState<"pay" | "changed" | "recover" | null>(null);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const groupRef = useRef<GroupSnapshot | null>(initialGroup ?? null);
   const storeRef = useRef<IndividualStore | null>(null);
@@ -229,6 +230,13 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
     catch (failure) { if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") transitionAttempt.current = null; setError(errorText(failure)); invalidateQuote(); if (activeId) await refresh().catch(() => {}); }
     finally { busyRef.current = false; setBusy(false); }
   }
+  async function runSharePayment(phase: "pay" | "changed" | "recover", work: () => Promise<void>) {
+    await run(async () => {
+      setSharePaymentInFlight(phase);
+      try { await work(); }
+      finally { setSharePaymentInFlight(null); }
+    });
+  }
   async function replace(participantId: string, lines: IndividualLine[]) {
     const current = groupRef.current;
     if (!current) return;
@@ -307,6 +315,9 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   const own = group?.participants.find(person => person.id === group.participantId);
   const ownPayment = own?.payment ?? group?.payments?.find(payment => payment.participantId === own?.id && payment.status !== "refunded" && payment.status !== "failed");
   const ownLocked = lockedPayment(ownPayment);
+  const shareNeedsRecovery = Boolean(ownPayment && ["requires_action", "processing"].includes(ownPayment.status));
+  const changedSharePayment = sharePriceChange && (!ownPayment || ownPayment.id === sharePriceChange.payment.id && shareNeedsRecovery) ? sharePriceChange : null;
+  const sharePaymentAction = sharePaymentInFlight ?? (changedSharePayment ? "changed" : shareNeedsRecovery ? "recover" : !ownLocked ? "pay" : null);
   const open = group?.status === "open";
   const editable = (person: GroupParticipant) => Boolean(!(group?.exitStatus && person.id === own?.id) && (open || host && group?.status === "closed") && !pending && !lockedPayment(person.payment) && (host || person.id === own?.id));
   const target = host && targetId ? group?.participants.find(person => person.id === targetId) ?? own : own;
@@ -321,6 +332,8 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   const groupEstimate = participantAmounts.every(value => value !== null) ? participantAmounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
   const prepaidCents = group?.participants.reduce((sum, person) => sum + (person.payment?.status === "paid" ? person.payment.amountCents : 0), 0) ?? 0;
   const ownCount = own?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
+  const showShareFields = Boolean(session?.actor && (sharePaymentInFlight || changedSharePayment || shareNeedsRecovery
+    || showSharePayment && open && ownCount > 0 && !ownLocked && amount !== null && amount >= 50));
   const hasLines = Boolean(group?.participants.some(person => person.lines.length));
   const active = group && !["submitted", "cancelled"].includes(group.status);
   const leaveGroup = () => void run(async () => {
@@ -429,16 +442,18 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
           <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} onReplace={lines => void run(() => replace(own.id, lines))} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
-          {changedSharePayment && <div className={styles.notice} role="status"><p>Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>. Conferma questo importo per pagare.</p><IndividualStripeFields onReady={onCardReady} />{host && <button type="button" disabled={busy || !cardReady} onClick={() => void run(confirmChangedShare)}>Conferma pagamento quota · {money(changedSharePayment.payment.amountCents)}</button>}</div>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run(async () => applyGroup(await api.refundShare(group.id, { paymentId: ownPayment.id, idempotencyKey: crypto.randomUUID() })))}>Rimborsa la mia quota</button>}
           {open && own.lines.length > 0 && !ownLocked && <>
             {amount !== null && amount < 50 ? <p className={styles.small}>La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €.</p>
-              : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy} onClick={beginSharePayment}>Paga la mia quota</button>}
-                {showSharePayment && !changedSharePayment && <div ref={sharePaymentRef} tabIndex={-1} className={styles.stripe}><IndividualStripeFields onReady={onCardReady} />{host && <button type="button" disabled={busy || !cardReady} onClick={() => void run(payShare)}>Conferma pagamento quota</button>}</div>}</>
+              : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy} onClick={beginSharePayment}>Paga la mia quota</button>}</>
                 : session && host ? <a href={signIn}>Accedi per pagare la tua quota</a> : null}
           </>}
-          {ownPayment && !changedSharePayment && ["requires_action", "processing"].includes(ownPayment.status) && session?.actor && <div className={styles.stripe}>
-            <IndividualStripeFields onReady={onCardReady} />{host && <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void run(() => reconcileShare(ownPayment))}>Recupera pagamento quota</button>}
+          {showShareFields && <div ref={sharePaymentRef} tabIndex={-1} className={changedSharePayment ? styles.notice : styles.stripe}>
+            {changedSharePayment && <p role="status">Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>. Conferma questo importo per pagare.</p>}
+            <IndividualStripeFields onReady={onCardReady} />
+            {host && (sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
+              : sharePaymentAction === "recover" && ownPayment ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
+                : sharePaymentAction === "pay" && <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>)}
           </div>}
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
@@ -457,14 +472,14 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
             : ownPayment && ownLocked ? paymentLabels[ownPayment.status]
               : amount !== null && amount < 50 ? "La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €."
                 : "L’organizzatore conferma un solo ordine e copre il residuo."}>
-          {changedSharePayment ? <button type="button" disabled={busy || !cardReady} onClick={() => void run(confirmChangedShare)}>Conferma pagamento quota · {money(changedSharePayment.payment.amountCents)}</button>
-            : ownPayment && ["requires_action", "processing"].includes(ownPayment.status) ? session?.actor
-              ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void run(() => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
+          {sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
+            : sharePaymentAction === "recover" && ownPayment ? session?.actor
+              ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
               : session ? <a href={signIn}>Accedi per pagare la tua quota</a> : <button type="button" disabled>Paga la mia quota</button>
-            : ownLocked ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
+            : ownLocked && !sharePaymentInFlight ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
               : !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
                 : !session.actor ? <a href={signIn}>Accedi per pagare la tua quota</a>
-                  : showSharePayment ? <button type="button" disabled={busy || pending || !cardReady} onClick={() => void run(payShare)}>Conferma pagamento quota</button>
+                  : showSharePayment ? <button type="button" disabled={busy || pending || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>
                   : <button type="button" disabled={busy || pending || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
         </OrderActionDock>}
       </>}

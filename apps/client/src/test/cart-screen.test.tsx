@@ -29,14 +29,14 @@ describe("cart screen", () =>
     window.localStorage.clear();
   });
 
-  it("renders the cart summary and checkout action for populated carts", () =>
+  it("renders the cart summary and checkout action for populated carts", async () =>
   {
     window.localStorage.setItem(CLIENT_CART_STORAGE_KEY, CART_STATE_PAYLOAD);
 
     renderDom(<CartScreen />);
 
     expect(domScreen.getByRole("heading", { name: "Carrello" })).toBeDefined();
-    expect(domScreen.getByRole("heading", { name: "Riepilogo ordine" })).toBeDefined();
+    expect(await domScreen.findByRole("heading", { name: "Riepilogo ordine" })).toBeDefined();
     expect(domScreen.queryByText("Roma Centro")).toBeNull();
     expect(
       domScreen.getByText((content) => content.includes("22,40"))
@@ -50,7 +50,7 @@ describe("cart screen", () =>
 
     renderDom(<CartScreen />);
 
-    domFireEvent.click(domScreen.getByRole("button", { name: "Svuota carrello" }));
+    domFireEvent.click(await domScreen.findByRole("button", { name: "Svuota carrello" }));
 
     expect(await domScreen.findByText("Carrello vuoto")).toBeDefined();
     expect(domScreen.queryByRole("heading", { name: "Riepilogo ordine" })).toBeNull();

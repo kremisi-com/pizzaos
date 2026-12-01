@@ -32,6 +32,17 @@ interface State extends OrderingState {
   additionIdempotency?: Record<string, { hash: string; orderId: string; additionId: string }>;
 }
 
+function providerCancellationConfirmed(state: Pick<OrderingState, "providerCancellationConfirmations">, intentId: string | null | undefined): boolean {
+  return typeof intentId === "string" && state.providerCancellationConfirmations?.[intentId] === true;
+}
+function failedPaymentNeedsReconciliation(state: Pick<OrderingState, "providerCancellationConfirmations">, payment: Pick<IndividualOrder, "payment" | "providerIntentId">, forceRead = false): boolean {
+  return payment.payment === "failed" && Boolean(payment.providerIntentId) && (forceRead || !providerCancellationConfirmed(state, payment.providerIntentId));
+}
+function observeProviderCancellation(state: OrderingState, payment: ProviderPayment): void {
+  if (payment.status === "cancelled") (state.providerCancellationConfirmations ??= {})[payment.id] = true;
+  else if (state.providerCancellationConfirmations) delete state.providerCancellationConfirmations[payment.id];
+}
+
 export class OrderingError extends Error {
   readonly statusCode: number;
   constructor(readonly code: IndividualErrorCode, message: string, options?: ErrorOptions) {
@@ -532,23 +543,21 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     additionRefundInFlight.set(additionId, task);
     try { await task; } finally { if (additionRefundInFlight.get(additionId) === task) additionRefundInFlight.delete(additionId); }
   }
-  async function additionPayment(orderId: string, additionId: string): Promise<IndividualCheckoutResult> {
+  async function additionPayment(orderId: string, additionId: string, forceRead = false): Promise<IndividualCheckoutResult> {
     const existing = additionInFlight.get(additionId); if (existing) return existing;
     const task = (async () => {
-      const original = await transact(state => ({ order: copy(getOrder(state, orderId)), addition: copy(getAddition(getOrder(state, orderId), additionId)) }));
+      const original = await transact(state => {
+        const order = getOrder(state, orderId); const addition = getAddition(order, additionId);
+        return { order: copy(order), addition: copy(addition), cancellationConfirmed: providerCancellationConfirmed(state, addition.providerIntentId) };
+      });
       const addition = original.addition;
       if (addition.payment === "refund_pending") {
         await refundAddition(orderId, additionId); return { order: await transact(state => copy(getOrder(state, orderId))) };
       }
       if (addition.method === "cash" || ["refunded", "refund_failed"].includes(addition.payment)
-        || (addition.payment === "failed" && !addition.providerIntentId)
+        || (addition.payment === "failed" && (!addition.providerIntentId || original.cancellationConfirmed && !forceRead))
         || (addition.applied && original.order.status !== "cancelled")) return { order: original.order };
-      let remote: ProviderPayment;
-      try {
-        remote = addition.providerIntentId ? await options.payments.read(addition.providerIntentId)
-          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}` });
-        if ((original.order.status === "cancelled" || (addition.reservationExpiresAt && Date.parse(addition.reservationExpiresAt) <= now().getTime())) && ["processing", "requires_action"].includes(remote.status)) remote = await options.payments.cancel(remote.id);
-      } catch (error) {
+      const handleProviderFailure = async (error: unknown): Promise<IndividualCheckoutResult> => {
         options.diagnostics?.report(error, { operation: "addition_payment", orderId, additionId, storeId: original.order.storeId, provider: "stripe", code: record(error) && error.definitive === true ? "payment_declined" : "payment_uncertain", category: record(error) && error.definitive === true ? "expected" : "dependency" });
         if (!addition.providerIntentId && record(error) && error.definitive === true) {
           await transact(state => {
@@ -557,11 +566,29 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           });
         }
         return { order: await transact(state => copy(getOrder(state, orderId))) };
+      };
+      let remote: ProviderPayment;
+      try {
+        remote = addition.providerIntentId ? await options.payments.read(addition.providerIntentId)
+          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}` });
+      } catch (error) { return handleProviderFailure(error); }
+      if ((original.order.status === "cancelled" || (addition.reservationExpiresAt && Date.parse(addition.reservationExpiresAt) <= now().getTime())) && ["processing", "requires_action"].includes(remote.status)) {
+        if (forceRead && original.cancellationConfirmed) {
+          const observed = remote;
+          await transact(state => {
+            const current = getAddition(getOrder(state, orderId), additionId);
+            if (current.providerIntentId !== observed.id) fail("service_unavailable", "Tentativo aggiunta incoerente.");
+            observeProviderCancellation(state, observed);
+          });
+        }
+        try { remote = await options.payments.cancel(remote.id); }
+        catch (error) { return handleProviderFailure(error); }
       }
       const result = await transact(state => {
         const order = getOrder(state, orderId); const current = getAddition(order, additionId); const before = JSON.stringify(order);
         if (current.providerIntentId && current.providerIntentId !== remote.id) fail("service_unavailable", "Tentativo aggiunta incoerente.");
         current.providerIntentId = remote.id;
+        observeProviderCancellation(state, remote);
         if (deadlineExpired(order)) cancelOrder(state, order);
         if (remote.status === "paid") {
           if (order.status === "cancelled") {
@@ -585,13 +612,15 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     additionInFlight.set(additionId, task);
     try { return await task; } finally { if (additionInFlight.get(additionId) === task) additionInFlight.delete(additionId); }
   }
-  async function settleAdditions(orderId: string): Promise<IndividualCheckoutResult> {
-    const order = await transact(state => copy(getOrder(state, orderId)));
+  async function settleAdditions(orderId: string, forceRead = false): Promise<IndividualCheckoutResult> {
+    const additionIds = await transact(state => {
+      const order = getOrder(state, orderId);
+      return (order.additions ?? []).filter(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
+        || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition, forceRead))).map(addition => addition.id);
+    });
     let clientSecret: string | undefined;
-    for (const addition of order.additions ?? []) {
-      if (unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && addition.payment === "failed" && addition.providerIntentId)) {
-        const result = await additionPayment(orderId, addition.id); clientSecret ??= result.clientSecret;
-      }
+    for (const additionId of additionIds) {
+      const result = await additionPayment(orderId, additionId, forceRead); clientSecret ??= result.clientSecret;
     }
     const settled = await transact(state => copy(getOrder(state, orderId)));
     if (settled.settlement && settled.status === "cancelled") await groupCallbacks.refundOrder?.(orderId);
@@ -602,6 +631,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const order = getOrder(state, orderId); const before = JSON.stringify(order);
       if (order.providerIntentId && order.providerIntentId !== payment.id) fail("service_unavailable", "Tentativo pagamento incoerente.");
       order.providerIntentId = payment.id;
+      observeProviderCancellation(state, payment);
       if (payment.status === "paid") {
         if (order.status === "cancelled") {
           if (!["refund_pending", "refunded", "refund_failed"].includes(order.payment)) {
@@ -650,11 +680,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     refundInFlight.set(orderId, task);
     try { await task; } finally { if (refundInFlight.get(orderId) === task) refundInFlight.delete(orderId); }
   }
-  async function paymentOrder(orderId: string): Promise<IndividualCheckoutResult> {
+  async function paymentOrder(orderId: string, forceRead = false): Promise<IndividualCheckoutResult> {
     const existing = inFlight.get(orderId); if (existing) return existing;
     const task = (async () => {
-      const original = await transact(state => copy(getOrder(state, orderId)));
+      const snapshot = await transact(state => {
+        const order = getOrder(state, orderId);
+        return { order: copy(order), cancellationConfirmed: providerCancellationConfirmed(state, order.providerIntentId) };
+      });
+      const original = snapshot.order;
       if (original.method === "cash" || (original.payment === "paid" && !original.providerIntentId) || ((original.settlement?.remainingCents ?? original.quote.totalCents) === 0 && !original.providerIntentId) || ["refunded", "refund_failed"].includes(original.payment)) return { order: original };
+      if (original.payment === "failed" && snapshot.cancellationConfirmed && !forceRead) return { order: original };
       if (original.payment === "refund_pending") {
         await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId))) };
       }
@@ -1049,8 +1084,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     async reconcile(actor, orderId) {
       await transact(state => viewer(state, actor, getOrder(state, orderId)));
       await expireOrder(orderId);
-      const original = await paymentOrder(orderId);
-      const additions = await settleAdditions(orderId);
+      const original = await paymentOrder(orderId, true);
+      const additions = await settleAdditions(orderId, true);
       return { order: additions.order, ...(original.clientSecret || additions.clientSecret ? { clientSecret: original.clientSecret ?? additions.clientSecret } : {}) };
     },
     action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined); },
@@ -1308,9 +1343,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return transact(state => {
         const order = getOrder(state, orderId);
         const uncertain = order.status === "pending_payment" || order.payment === "refund_pending"
-          || (order.status === "cancelled" && order.payment === "failed" && order.providerIntentId !== null)
+          || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, order))
           || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
-            || (order.status === "cancelled" && addition.payment === "failed" && addition.providerIntentId !== null));
+            || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition)));
         if (uncertain) {
           const deadlines = [order.reservationExpiresAt, ...order.additions?.map(addition => addition.reservationExpiresAt) ?? []]
             .filter((value): value is string => value !== null && value !== undefined && Date.parse(value) > now().getTime());
@@ -1322,8 +1357,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     async tick() {
       const ids = await transact(state => Object.values(state.orders).filter(order => order.status === "pending_payment" || deadlineExpired(order) || order.payment === "refund_pending"
-        || (order.status === "cancelled" && order.method === "card" && order.payment === "failed" && order.providerIntentId !== null)
-        || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && addition.payment === "failed" && addition.providerIntentId !== null))).map(order => order.id));
+        || (order.status === "cancelled" && order.method === "card" && failedPaymentNeedsReconciliation(state, order))
+        || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition)))).map(order => order.id));
       for (const orderId of ids) {
         try { await paymentOrder(orderId); await expireOrder(orderId); await settleAdditions(orderId); }
         catch (error) { options.diagnostics?.report(error, { operation: "order_tick", orderId }); }

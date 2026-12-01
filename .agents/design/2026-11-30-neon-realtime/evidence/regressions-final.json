@@ -1,0 +1,467 @@
+{
+  "result": "PASS",
+  "baselineHead": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+  "scope": "Group-card continuity, terminal cancellation, cart hydration and POC artifact isolation; exact verified source blobs below, prior to commit.",
+  "independentContracts": {
+    "sharePayment": {
+      "red": {
+        "passed": 1,
+        "failed": 2,
+        "skipped": 0,
+        "todo": 0
+      },
+      "green": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "frozenSourceSha256": "c6b8830992bde57cf0c3f2000ed475fb385b236083442e679d2573188578f5a5"
+    },
+    "terminalCancellationOriginalSeven": {
+      "red": {
+        "passed": 3,
+        "failed": 4,
+        "skipped": 0,
+        "todo": 0
+      },
+      "green": {
+        "passed": 7,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "frozenSourceSha256": "558a7b23e2ac43c103a85da882fd58026ff969e295e7d996fe9f574aebd64203"
+    },
+    "terminalCancellationExtendedEight": {
+      "additionalCaseRed": {
+        "passed": 7,
+        "failed": 1,
+        "skipped": 0,
+        "todo": 0
+      },
+      "green": {
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "frozenSourceSha256": "f3be87df29519f9808a1f8ed6d55d8fc817540ec04cad028187f9dc260b7308d"
+    }
+  },
+  "cartHydrationContract": {
+    "red": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "todo": 0
+    },
+    "green": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "frozenSourceSha256": "6ec68650b1891095fd3c37bd1b33ddad31d1908f8d1eabc9e80ff5423070edc0"
+  },
+  "focusedRegressions": {
+    "clientShare": {
+      "passed": 67,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "backend": {
+      "passed": 138,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "cart": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  },
+  "integratedGate": {
+    "command": "pnpm verify:web",
+    "nodeVersion": "v24.22.3",
+    "postgresTarget": "dedicated local PostgreSQL 18, loopback:55438/pizzaos_individual_test",
+    "startedAt": "2026-12-01T11:51:25.273667+00:00",
+    "finishedAt": "2026-12-01T12:18:21.715222+00:00",
+    "unit": {
+      "numTotalTests": 2141,
+      "numPassedTests": 2141,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "numTotalTestSuites": 485,
+      "success": true,
+      "fileCount": 225
+    },
+    "browser": {
+      "configurations": 24,
+      "passedExecutions": 102,
+      "uniqueScenarios": 92,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "lintTypecheckArchitectureFixtureTypesAndBuild": "PASS; verify:web fails at first non-zero step",
+    "sourceUnchangedDuringGate": true
+  },
+  "verifiedSourceWorktreeSha256": {
+    "apps/client/src/features/group-order/components/persistent-group-screen.tsx": "4adc7be835334a4a39e8f94b5a06cafe59160821c56452dc534faec4955ea03a",
+    "apps/client/src/test/share-payment-live-update.test.tsx": "c6b8830992bde57cf0c3f2000ed475fb385b236083442e679d2573188578f5a5",
+    "services/checkout-api/src/ordering-contract.ts": "7386a23f7e0bb7cfbc5b47ddb5094c16440130f517ba373d8b80f41b822d9d39",
+    "services/checkout-api/src/ordering-service.ts": "fff5ebca15873189df6115e9719e7749b14520c3d13b429a2122c26a13437dda",
+    "services/checkout-api/src/jobs/planner.ts": "d67b6151f5e9dbecc4619ed7308d49b13de7ce30237e1b5b7abaff21df7b81e6",
+    "services/checkout-api/src/terminal-cancellation.contract.test.ts": "f3be87df29519f9808a1f8ed6d55d8fc817540ec04cad028187f9dc260b7308d",
+    "apps/client/src/features/cart/components/cart-screen.tsx": "3aef47efcde3f8996ae42f97ce3af3af35e43a57e9834e50a7d1dbb15bd16631",
+    "apps/client/src/test/cart-hydration.contract.test.tsx": "6ec68650b1891095fd3c37bd1b33ddad31d1908f8d1eabc9e80ff5423070edc0",
+    "apps/client/src/test/cart-screen.test.tsx": "396f2408b81276751974c833397b0851d1c04cda346e3b72f42bf5bc6983d46e",
+    "apps/landing/next.config.ts": "5db80d199183cd3630c1468b0abf075027869d2ed331f03862dae2a94342ace8",
+    "playwright.config.ts": "9bf7d04a74690a061dd51063d4a95523da3431697d7efe83bfc8f690d13da316"
+  },
+  "verifiedGitBlobIds": {
+    "apps/client/src/features/group-order/components/persistent-group-screen.tsx": "e1d53dda6619436243beadd9dbbbf4b5ed9b284e",
+    "apps/client/src/test/share-payment-live-update.test.tsx": "efc8643d548c20875631a7cabbe09c4d6f4c0b28",
+    "services/checkout-api/src/ordering-contract.ts": "3b35dc41215dbd6ca8535db869bb8ecff59c47ee",
+    "services/checkout-api/src/ordering-service.ts": "fb05407241984da5dbd402ba39f6b27bc41fba79",
+    "services/checkout-api/src/jobs/planner.ts": "8b2f259f286f8d285abd2e41c9412247b885504a",
+    "services/checkout-api/src/terminal-cancellation.contract.test.ts": "6401b5b03c4f21f38b836cdb3e66f107fb01ef2f",
+    "apps/client/src/features/cart/components/cart-screen.tsx": "3bad9361146d18842beaafc6d154005568c7732d",
+    "apps/client/src/test/cart-hydration.contract.test.tsx": "8aa17d6520d949d7a34230ef47c56080e7e790ea",
+    "apps/client/src/test/cart-screen.test.tsx": "95233b594fa6479316705432db7075e9f8700782",
+    "apps/landing/next.config.ts": "1a45c0bfc5ce643bfea7b11570e3dd53d2f79283",
+    "playwright.config.ts": "5dd8b4776fb277600f8bfc20cdceb2be121160b7"
+  },
+  "limits": [
+    "Local provider fakes do not certify new hosted deployments, live Stripe/SMTP or the following continuous SDK/UI run.",
+    "Earlier native initial-share failure and interrupted local gate remain preserved; they are not relabeled PASS.",
+    "The first POC gate timed out once; the original cause was not established. Separate diagnostic replays passed; artifact isolation and trace retention were hardened. The independently reproduced cart hydration defect is distinct."
+  ],
+  "sourceSha256": {
+    "share-payment-live-update-red.json": "441361f21015a46befb2be015dc6a319e3f4f30b2b3d95e193495c7282062a1a",
+    "share-payment-live-update-green-independent.json": "fa6c500b06aaa2c671575ddaa6161350c089f8bd4fb6aefaf82ad129ba504c57",
+    "terminal-cancellation-red.json": "e4e095d40b13f0661bb980dd7237506b0ea44f72bfe240fb10b39c16ec661c00",
+    "terminal-cancellation-green-independent.json": "382e307ce4339bd4d529819a7a52f09fa68a098e191698bfa63a68e8bf222374",
+    "terminal-cancellation-newer-uncertainty-red.json": "cde7689634045fb0073ec660ef45ac15eeaf027cc0473885f0fc0eeb290409c9",
+    "terminal-cancellation-eight-green-independent.json": "3119ba95d80e129da91828088f99b1de922af29eda813a28f83d046e0e502fe4",
+    "share-payment-regressions-green-final.json": "bf8e062c89e6755902233d06998e3f51306bffa3b0e52b77f93ee158f944ac2d",
+    "terminal-cancellation-eight-focused-green.json": "9b79ce4fe5a50deaf978ba2b63205560bfb9c5812b3222a9321cf8948f894a40",
+    "cart-hydration-red.json": "981a437ee9e0942a82f53c1d56cb4af866feb4ad890d5a3ca41343c09a66f57c",
+    "cart-hydration-green-independent.json": "085528dd48ebf658b1ce6d93e0ea2dbdf02f4bbc5cb5860afe2fe256f1ead9a1",
+    "cart-hydration-regressions-green.json": "9adff9cf79c219e0682e34ad1ac4a70600bb7f0edb6bb163d01baa954d8085a2",
+    "poc-gate-diagnosis-20261201.json": "746949bc05bd217d0a16a73ee998a053c6ac2c4fede85c0c9ff1fe816f134370",
+    "final-web-gate-20261201.json": "badbaade542b0c153cc7cb22860d7feffb40a0441b6c2dca6b31ef3e54955eb2",
+    "final-web-gate-20261201.log": "b71552adc5b042d855952154730a37c44967ae784c2b7dd0b8e4708ff53b3418",
+    "web-gate-ui-only-stop-20261201.json": "c58de9e291e53e9ac6229557622be46ddab960344699397ea266de8d0ee3c4ac",
+    "web-gate-ui-only-interrupted-20261201.log": "52654d6813fa2f2385a93fa95044b958a1aed86b5db17b07c3b909b9feaedeb9"
+  },
+  "rawGateArtifacts": [
+    {
+      "path": ".codex/evidence/browser-brand-alignment-1796127240994.json",
+      "sha256": "17a2b00ea25c12acfdea6810b8d02ccf6e37cac6aeef33bbea571bc3aee1fbed",
+      "summary": {
+        "startTime": "2026-12-01T12:14:02.708Z",
+        "duration": 68937.722,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-checkout-alignment-1796126544557.json",
+      "sha256": "0148aa40c7532a9a34ac02368bcaea3730dbebef2c7638515f7f75ea14e9d489",
+      "summary": {
+        "startTime": "2026-12-01T12:02:26.268Z",
+        "duration": 52626.711,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-customer-orders-1796126598937.json",
+      "sha256": "850cc66b5a4775e26cf5acd819de2267a369c97fa7c1b14249488c58dbfaf0f0",
+      "summary": {
+        "startTime": "2026-12-01T12:03:20.622Z",
+        "duration": 23795.528000000002,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-group-ordering-1796126624459.json",
+      "sha256": "cc646ec7d4a33fdf05f9a6aca5fb86ec7951cefe2fb6f5b81ca324776ae4f6ee",
+      "summary": {
+        "startTime": "2026-12-01T12:03:46.184Z",
+        "duration": 84383.50799999999,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-individual-1796126477953.json",
+      "sha256": "cf211c812538a87bcbfcc0a5c090ee192ba81ee83bf364c3593ab59c69b085da",
+      "summary": {
+        "startTime": "2026-12-01T12:01:19.605Z",
+        "duration": 64912.761999999995,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-inventory-extras-1796126910619.json",
+      "sha256": "a1bf75119ff8b4cb3d07cc8f28ce582a2153e29fd55e05c0f567aa6841af84b5",
+      "summary": {
+        "startTime": "2026-12-01T12:08:32.365Z",
+        "duration": 26333.067,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-landing-poc-1796127472469.json",
+      "sha256": "fb16bec24e734b5c3ba5f77c285399838104583b06622ede29298b804b050830",
+      "summary": {
+        "startTime": "2026-12-01T12:17:54.128Z",
+        "duration": 27388.548000000003,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-menu-ordering-1796126758786.json",
+      "sha256": "c70058598b7b06952002eb3e185353a7bedd2be3c70a601d8383c09b8d653d70",
+      "summary": {
+        "startTime": "2026-12-01T12:06:00.447Z",
+        "duration": 150132.88199999998,
+        "expected": 23,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-menu-publication-1796126938737.json",
+      "sha256": "aa6d02fcd80bf3e64990eab7f200307872e42745a16cf25fd523c144398d419d",
+      "summary": {
+        "startTime": "2026-12-01T12:09:00.455Z",
+        "duration": 13606.437,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-operational-domains-1796127119128.json",
+      "sha256": "99a1d45cac3da65e5ad394805408110a23bdfbdc14095a85413cee835153a4d3",
+      "summary": {
+        "startTime": "2026-12-01T12:12:00.760Z",
+        "duration": 19099.313000000002,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-operational-emails-1796127060178.json",
+      "sha256": "307c49f9166bd0195aad4df29a845e7727259ae652040930b652c16af6d0a38e",
+      "summary": {
+        "startTime": "2026-12-01T12:11:01.868Z",
+        "duration": 35792.44,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-order-calendar-1796126710623.json",
+      "sha256": "11efc3d297c9848c881476d3cb59006040d2d29b7efc457590c9baab54f0d9e6",
+      "summary": {
+        "startTime": "2026-12-01T12:05:12.381Z",
+        "duration": 46367.952,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-order-push-1796127443707.json",
+      "sha256": "a018fc979c368f5ebce6e7f31033a674f06c6133686b1001a272a0360198e502",
+      "summary": {
+        "startTime": "2026-12-01T12:17:25.357Z",
+        "duration": 27073.287,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-pilot-extensions-1796127097699.json",
+      "sha256": "6c4312e0602f6656cc5661571bb8c95a84b86698797c73d0f3430b87fe002d2a",
+      "summary": {
+        "startTime": "2026-12-01T12:11:39.364Z",
+        "duration": 19726.239,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-poc-1796126402146.json",
+      "sha256": "7ffbd5453c9141354d3093a04e5696b2760533620dfdcf9a540fc3cab0edbe27",
+      "summary": {
+        "startTime": "2026-12-01T12:00:03.768Z",
+        "duration": 47062.334,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-promotions-loyalty-1796126994766.json",
+      "sha256": "2b161c84863a11b9198fe9aeb2c2cf4b78b8e5046b08e145dd35e8b87624e73d",
+      "summary": {
+        "startTime": "2026-12-01T12:09:56.469Z",
+        "duration": 63672.272999999994,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-realtime-1796126451307.json",
+      "sha256": "9878612904e1a04b79ec817b501546f8c117b13ba688dc1b542174f6232c2efe",
+      "summary": {
+        "startTime": "2026-12-01T12:00:52.961Z",
+        "duration": 24951.639,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-session-demo-1796127177956.json",
+      "sha256": "afde5baec7dd0b3969d674c8ca4623d687d098e33318ea5c059cd55e206d8b71",
+      "summary": {
+        "startTime": "2026-12-01T12:12:59.636Z",
+        "duration": 61310.193999999996,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-stock-policy-1796126954101.json",
+      "sha256": "e436c8614295b160d48048d4b1fd272237117bcf56d24613998036acccabce5b",
+      "summary": {
+        "startTime": "2026-12-01T12:09:15.739Z",
+        "duration": 38987.776,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-store-header-1796127384370.json",
+      "sha256": "f0a1ce8bf0e6e1d825bda5de3f5fc7084f46129b184dff8904828f02285eb647",
+      "summary": {
+        "startTime": "2026-12-01T12:16:26.037Z",
+        "duration": 25148.134000000002,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-store-information-1796127411223.json",
+      "sha256": "c140daf588a0e4bf5c85c0152a6a5eb433a9765ad6d22e5e0092d69bac8b2228",
+      "summary": {
+        "startTime": "2026-12-01T12:16:52.921Z",
+        "duration": 30746.254999999997,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-store-logo-1796127311683.json",
+      "sha256": "7f6442c386fa8cb695e2ca92ea2cf972c4a8f052418e93dd39e837b4a28e6177",
+      "summary": {
+        "startTime": "2026-12-01T12:15:13.316Z",
+        "duration": 42949.303,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-store-logo-presentation-1796127356302.json",
+      "sha256": "bb11c1a44d8e48d20ff00ebada2e26d2f153ceccae403b7bc0fba763dbbdcee6",
+      "summary": {
+        "startTime": "2026-12-01T12:15:57.993Z",
+        "duration": 26333.742,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/browser-store-subdomains-1796127139897.json",
+      "sha256": "c83cd9e37658379c67a9d0b2e996bfa58bac2d895ddbfef174e9db8e325a042b",
+      "summary": {
+        "startTime": "2026-12-01T12:12:21.570Z",
+        "duration": 36346.239,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "path": ".codex/evidence/web-unit-1796125908520.json",
+      "sha256": "61889129ae149bb41d1a56f2af9db3d91df3bd1540c09c8d7a15c3005c71cc34",
+      "summary": {
+        "numTotalTests": 2141,
+        "numPassedTests": 2141,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 485,
+        "success": true,
+        "fileCount": 225
+      }
+    }
+  ]
+}

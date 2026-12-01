@@ -7,6 +7,6 @@
     "types": ["node", "vitest/globals"],
     "jsx": "preserve"
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next-landing-poc/types/**/*.ts", ".next-poc-e2e/types/**/*.ts"],
   "exclude": ["node_modules"]
 }

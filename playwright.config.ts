@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3114", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters" };
+const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3114", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters", PIZZAOS_BUILD_DIRECTORY: ".next-poc-e2e" };
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -24,6 +24,7 @@ export default defineConfig({
     {
       command: "pnpm --filter @pizzaos/landing exec next dev --hostname 127.0.0.1 --port 3010",
       url: "http://127.0.0.1:3010",
+      env: { PIZZAOS_BUILD_DIRECTORY: ".next-poc-e2e" },
       reuseExistingServer: false,
       timeout: 120000
     },
@@ -43,6 +44,6 @@ export default defineConfig({
     }
   ],
   use: {
-    trace: "on-first-retry"
+    trace: "retain-on-failure"
   }
 });

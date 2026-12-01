@@ -12,6 +12,8 @@ Un form rifiutato non emette pass. Se manca la configurazione per i pass il form
 
 Le verifiche comprendono [accesso manuale in Playwright](../../../tests/e2e/session-demo.spec.ts), [test del servizio](../../../services/checkout-api/src/demo-landing-handoff.test.ts) e [riscontri online per l'accesso dalla landing](../../../services/checkout-api/online-deployment.md#accesso-dalla-landing-del-23-novembre-2026). Il POC usa il checkout simulato. Catalogo, ordini, pagamenti e stati operativi delle viste ordinarie provengono dai contratti persistenti.
 
+Il carrello demo carica dal proprio port le righe conservate nel browser dopo il caricamento iniziale della pagina, mantenendo coerenti markup server e prima resa client. Quantità, note e contenuto persistito restano conservati; il server non accede allo storage del browser. [Regressione di idratazione](../../../apps/client/src/test/cart-hydration.contract.test.tsx). Il carrello operativo persistente resta un flusso separato.
+
 ## Interfaccia operativa
 
 Le superfici di ordinazione e il pannello Menu seguono [il flusso D79](menu-ordering.md). Foto statiche, sezioni, menu pubblicati, personalizzazioni e sconti per gli extra provengono dal catalogo persistente. La timeline e lo storico usano gli ordini reali e l'ordine con amici usa la raccolta persistente. La demo autenticata rimane disponibile con il proprio catalogo e pagamenti simulati.
