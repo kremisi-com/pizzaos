@@ -85,3 +85,11 @@ const draft: MenuDraft = {
 
 La pura materializzazione restituisce un prodotto pizza con `inventoryMode: 'dough-format'` nella propria identità; le sue `defaultSelections` sono accettate dal risolutore. La ricetta risultante ha panetto 3 e pomodoro 1, senza mutare `draft`. Questa fixture non richiede un servizio o un operatore.
 
+
+## Conferma carta individuale con rilettura concorrente
+
+La superficie pubblica `IndividualOrderingScreen` dell'entry `features/individual-ordering` riceve `api: IndividualApi`, `view: 'checkout'` e `refreshVersion?: number`. I contratti di `IndividualApi`, `IndividualCart`, `IndividualOrder`, quote e draft appartengono a `@pizzaos/domain` e all'entry pubblico della feature. La schermata usa lo stesso draft operativo persistito ed espone i comandi italiani esistenti per verifica e conferma; nessuna etichetta nuova.
+
+Caso: utente autenticato, carrello verificato e carta compilata. L'utente conferma; mentre `checkout` è differito, una nuova lettura `orders` restituisce lo stesso ordine pending_payment/processing; poi checkout risponde con ordine requires_action e clientSecret. I campi compilati devono essere ancora quelli usati dalla callback di conferma. Una successiva lettura requires_action durante il 3DS non li sostituisce; un esito paid permette poi la normale conferma finale. Verificare anche la variante requires_action già presente prima della risposta checkout e il recupero esplicito dello stesso pagamento. Una sola creazione ordine; niente omissione silenziosa della conferma e niente dati carta/clientSecret nello storage.
+
+Sono ammessi port differiti e un sostituto della capability sicura che renda osservabili identità, montaggio/smontaggio e testo compilato dall'utente, come nei test indipendenti delle quote. Il test usa soltanto entry e contratti pubblici; nessun accesso allo stato React interno, implementazione o INTERNAL_DESIGN. Fixture e test precedenti indipendenti possono fornire soltanto forme pubbliche dei dati.

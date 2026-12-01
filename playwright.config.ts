@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3114", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters", PIZZAOS_BUILD_DIRECTORY: ".next-poc-e2e" };
+const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3114", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters", PIZZAOS_BUILD_DIRECTORY: ".next-poc-e2e", PIZZAOS_E2E_POC_HTTPS: "1" };
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -22,28 +22,32 @@ export default defineConfig({
       timeout: 60_000
     },
     {
-      command: "pnpm --filter @pizzaos/landing exec next dev --hostname 127.0.0.1 --port 3010",
-      url: "http://127.0.0.1:3010",
-      env: { PIZZAOS_BUILD_DIRECTORY: ".next-poc-e2e" },
+      command: "node scripts/poc-https-server.mjs landing",
+      url: "https://127.0.0.1:3010",
+      env: { ...common, PIZZAOS_APP_ORIGIN: "https://127.0.0.1:3010" },
+      ignoreHTTPSErrors: true,
       reuseExistingServer: false,
       timeout: 120000
     },
     {
-      command: "pnpm --filter @pizzaos/client dev",
-      url: "http://127.0.0.1:3001",
-      env: { ...common, PIZZAOS_APP_ORIGIN: "http://127.0.0.1:3001" },
+      command: "node scripts/poc-https-server.mjs client",
+      url: "https://127.0.0.1:3001",
+      env: { ...common, PIZZAOS_APP_ORIGIN: "https://127.0.0.1:3001" },
+      ignoreHTTPSErrors: true,
       reuseExistingServer: false,
       timeout: 120000
     },
     {
-      command: "pnpm --filter @pizzaos/admin dev",
-      url: "http://127.0.0.1:3002",
-      env: { ...common, PIZZAOS_APP_ORIGIN: "http://127.0.0.1:3002" },
+      command: "node scripts/poc-https-server.mjs admin",
+      url: "https://127.0.0.1:3002",
+      env: { ...common, PIZZAOS_APP_ORIGIN: "https://127.0.0.1:3002" },
+      ignoreHTTPSErrors: true,
       reuseExistingServer: false,
       timeout: 120000
     }
   ],
   use: {
+    ignoreHTTPSErrors: true,
     trace: "retain-on-failure"
   }
 });

@@ -1,0 +1,74 @@
+{
+  "recordedAtUTC": "2026-12-01T12:48:23.291304+00:00",
+  "mode": "Offline inspection only; no source changes, tests, builds, browser or cloud calls.",
+  "originalStats": {
+    "passed": 7,
+    "failed": 1,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0
+  },
+  "archiveManifest": "manifest.json",
+  "traceSha256": "a3ae29a055c57b8dea4f77912a77af83675d4c0dad1fbc807022e7239f580d36",
+  "sequenceUTC": [
+    {
+      "at": "2026-12-01T12:43:38.572Z",
+      "event": "Click contribution link; navigation to menu."
+    },
+    {
+      "at": "2026-12-01T12:43:38.783Z",
+      "event": "Browser console: [Fast Refresh] rebuilding."
+    },
+    {
+      "at": "2026-12-01T12:43:39.366Z",
+      "event": "First webpack hot-update manifest fetched; second follows."
+    },
+    {
+      "at": "2026-12-01T12:43:39.557Z",
+      "event": "Second hot-update JavaScript request recorded aborted."
+    },
+    {
+      "at": "2026-12-01T12:43:39.740Z",
+      "event": "Product anchor receives click while menu main-app JavaScript request is still in flight."
+    },
+    {
+      "at": "2026-12-01T12:43:39.748Z",
+      "event": "Product document request begins; HAR retains no completed response/status."
+    },
+    {
+      "at": "2026-12-01T12:43:41.021Z",
+      "event": "pageError: Connection closed; RSC decoder close/progress stack. Primary test error."
+    }
+  ],
+  "testSemantics": {
+    "source": "tests/e2e/client-group-order-flow.spec.ts",
+    "pageErrorHandlerLine": 10,
+    "pageErrorHandler": "Throws every pageerror, causing teardown immediately.",
+    "productLink": "pw:api@40 remains in progress when primary error occurs; ends during teardown.",
+    "cta": "pw:api@44 begins after After Hooks; secondary error is locator.click: Test ended. It is not a30-second disabled-CTA timeout."
+  },
+  "established": [
+    "The failure occurs on the Next development/HMR execution path during navigation.",
+    "Primary error is an RSC stream closure, not an asserted product/checkout state failure.",
+    "All relevant recorded script responses were200; no script404 or server500 established."
+  ],
+  "notEstablished": [
+    "Why the RSC stream closed.",
+    "That HMR alone caused the closure.",
+    "That the incomplete product HAR request represents a server crash or HTTP failure.",
+    "Any common cause with the earlier disabled-CTA failure without trace."
+  ],
+  "recommendation": "Parent-owned change to default POC harness: isolated production build plus start, preserving tests, workers, retries, timeouts and trace retention. Next execution should be the full integrated gate. This aligns execution with deployed production and removes HMR/lazy compilation, without claiming a retroactive causal fix.",
+  "noFurtherRuns": true,
+  "result": "FAIL_RETAINED_DEVELOPMENT_RSC_STREAM",
+  "sources": [
+    {
+      "path": ".codex/evidence/poc-connection-closed-20261201/20261201T124519Z/diagnosis.json",
+      "sha256": "ae93e7f510400600421c48a43417bac75bcb32b4d561a71463246b1db0902214"
+    },
+    {
+      "path": ".codex/evidence/poc-connection-closed-20261201/20261201T124519Z/manifest.json",
+      "sha256": "e35739c8f5049c682a039820552b7c45957ba78ae33bc9165aa439b49f1b4223"
+    }
+  ]
+}

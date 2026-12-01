@@ -171,3 +171,5 @@ Le righe singole di prodotti presenti soltanto in categorie nascoste richiedono 
 ## Invito alle notifiche dopo l’invio
 
 Dopo submission autorevole, il cliente può attivare gli aggiornamenti push dal banner con Ok/Non ora. Pagamenti pending e tentativi incerti completano prima il flusso esistente. Le regole di consenso, destinatari, logout, iOS e gestione errori sono nella [fonte F15](order-push.md). La verifica locale non attesta la disponibilità delle push sul deploy.
+
+Durante la conferma carta individuale, inclusi primo invio e recupero dello stesso pagamento, una lettura remota processing/requires_action non sostituisce i campi sicuri compilati mentre Stripe/3DS li sta ancora usando. L'operazione conserva un solo ordine/tentativo e continua a ricevere lo stato canonico; dopo la conferma torna a presentare il relativo esito o recupero. Nessun dato carta o clientSecret nello storage. [Contratto indipendente](../../../apps/client/src/test/individual-payment-live-update.contract.test.tsx).

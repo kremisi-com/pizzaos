@@ -106,6 +106,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const cartGeneration = useRef<string | null>(null);
   const quoteRequest = useRef(0);
   const confirmPayment = useRef<ConfirmIndividualPayment | null>(null);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const onCardReady = useCallback((confirm: ConfirmIndividualPayment | null) => { confirmPayment.current = confirm; setCardReady(Boolean(confirm)); }, []);
   const invalidatePromotionQuote = useCallback(() => { quoteRequest.current++; setQuote(null); }, []);
 
@@ -238,13 +239,17 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   async function submitAttempt(submitted: IndividualCheckoutAttempt, completePayment: boolean) {
     if (!submitted.input || submitted.actorId !== session?.actor?.id || busy) return;
     setBusy(true); setError(""); setNotice("");
+    setConfirmingPayment(completePayment && submitted.input.method === "card" && quote?.totalCents !== 0);
     let receivedOrder = false;
     try {
       const result = await api.checkout(submitted.input);
       receivedOrder = true;
       const known = { ...submitted, orderId: result.order.id }; rememberAttempt(known);
       if (completePayment && result.clientSecret && submitted.input.method === "card") {
-        try { await confirmPayment.current?.(result.clientSecret); }
+        try {
+          if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
+          await confirmPayment.current(result.clientSecret);
+        }
         catch (failure) { setError(errorText(failure)); }
       }
       const settled = result.order.method === "card" && result.order.status === "pending_payment" ? await api.reconcile(result.order.id) : result;
@@ -257,10 +262,11 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       await reloadOrders().catch(() => undefined);
-    } finally { setBusy(false); }
+    } finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
     setBusy(true); setError("");
+    setConfirmingPayment(completePayment);
     try {
       let result = await api.reconcile(order.id);
       if (completePayment && result.clientSecret) {
@@ -273,7 +279,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) { setConfirmationStoreId(result.order.storeId); setConfirmation(result.order.id); }
       await reloadOrders();
     } catch (failure) { setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
-    finally { setBusy(false); }
+    finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function orderAction(order: IndividualOrder, action: "cancel" | "notes") {
     setBusy(true); setError("");
@@ -318,7 +324,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "cart" && loaded && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
-        phone={phone} method={method} busy={busy} verifying={verifying} cardReady={cardReady} error={error} unresolved={unresolved}
+        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
         onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={() => void verifyQuote()} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}

@@ -1,0 +1,87 @@
+{
+  "result": "INITIAL_PAYMENT_FAIL_NATURAL_EXPIRY_PASS",
+  "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+  "apiDeploymentId": "dpl_4YWa4nPcFmGgXorfCbxS5dRkXTr3",
+  "cash": {
+    "id": "6da6b78b-c162-431e-b5d3-735404b2feba",
+    "status": "completed",
+    "payment": "cash_paid"
+  },
+  "cashRealtimeDom": true,
+  "initialCard": {
+    "id": "77a7eba2-63f2-41dd-9291-d119f480ebc0",
+    "result": "FAIL",
+    "phase": "card UI3DS",
+    "threeDsObserved": false,
+    "stripeConfirmObserved": false,
+    "fullOriginalCheckoutBodyRecorded": false,
+    "cause": "Not established for the hosted attempt; a distinct independent contract reproduced field destruction during concurrent processing/3DS."
+  },
+  "naturalExpiry": {
+    "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+    "kind": "Single canonical readonly observation after natural expiry; no providerSDK/reconcile/manual cancellation",
+    "originalDeadline": "2026-12-01T12:35:03.979Z",
+    "observed_at": "2026-12-01T12:35:31.540Z",
+    "canonical": {
+      "id": "77a7eba2-63f2-41dd-9291-d119f480ebc0",
+      "method": "card",
+      "status": "cancelled",
+      "payment": "failed",
+      "revision": 3,
+      "createdAt": "2026-12-01T12:25:03.979Z",
+      "totalCents": 150,
+      "providerIntentId": "pi_3Uhq7JAPiFV6wt8h2O4x0NMT",
+      "acceptanceDeadline": null,
+      "reservationReleased": true,
+      "reservationExpiresAt": null
+    },
+    "cancellation_confirmed": true,
+    "jobs": [
+      {
+        "kind": "order",
+        "dueAt": "2026-12-01T12:35:03.979+00:00",
+        "runId": "wrun_41M8RS25BK50MCAJ9R5NE2NPBN",
+        "status": "obsolete",
+        "attempts": 4,
+        "updatedAt": "2026-12-01T12:35:05.613759+00:00",
+        "generation": 2,
+        "lastErrorCode": null
+      },
+      {
+        "kind": "email",
+        "dueAt": "2026-12-01T12:35:05.655+00:00",
+        "runId": "wrun_41M8RSM0FA50P71XHFR2FDAHZ8",
+        "status": "obsolete",
+        "attempts": 0,
+        "updatedAt": "2026-12-01T12:35:08.900479+00:00",
+        "generation": 1,
+        "lastErrorCode": null
+      }
+    ],
+    "emails": [
+      {
+        "id": "email-160bdbd912d83473334b77784f76e849430692f91a118d233725d195a632376f",
+        "event": "cancelled",
+        "status": "sent",
+        "errorCode": null
+      }
+    ],
+    "queryCount": 1,
+    "businessWrites": 0,
+    "directProviderCalls": 0,
+    "paymentRetries": 0
+  },
+  "sessionsRemoved": true,
+  "economicRecordsRetained": true,
+  "sources": {
+    ".codex/evidence/cloud-commerce-1107bf44321f.json": "799b1e9ec7a0f0f316bd645774e19f2bf776fd912917fd4b7b2aa8042b26a3a4",
+    ".codex/evidence/native-card-1107bf44321f-natural-expiry.json": "566dd4b408b8ce0ba376817f1b3aebf11fa4e237497ca820f876de4b488c1a85",
+    ".codex/evidence/cloud-commerce-1107bf44321f-run.log": "1f5ba9ea8739984a95fa027f93204372cfd42d537cde4fe04ec6a98ef33dd628",
+    ".codex/neon-migration/native-1107bf44321f-initial-failure-20261201/manifest.json": "696b2fd5f38e7ae86d2ba27f0eb62c4e80fc8271698e03adfb218c945d8efaa1"
+  },
+  "limits": [
+    "No blind replay or recovery was used to reclassify the failed initial payment.",
+    "The verifier made no direct provider calls; canonical job behavior is observed separately.",
+    "Natural cancellation does not certify 3DS/payment success."
+  ]
+}

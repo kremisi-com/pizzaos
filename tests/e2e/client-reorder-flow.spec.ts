@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { pocOrigin } from "./poc-origins";
 import { loginDemo } from "./demo-login";
 
-test.beforeEach(async ({ context }) => { await loginDemo(context.request, "http://127.0.0.1:3001"); });
+test.beforeEach(async ({ context }) => { await loginDemo(context.request, pocOrigin("client")); });
 
 test.describe("client reorder flow", () =>
 {
   test("orders like last time and completes checkout from quick reorder", async ({ page }) =>
   {
-    await page.goto("http://127.0.0.1:3001");
+    await page.goto(pocOrigin("client"));
 
     await expect(page.getByText("Ordina come l'ultima volta")).toBeVisible();
 

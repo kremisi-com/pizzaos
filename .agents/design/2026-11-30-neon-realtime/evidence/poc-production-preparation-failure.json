@@ -1,0 +1,24 @@
+{
+  "result": "FAIL_RETAINED_PREPARATION_TIMEOUT",
+  "testsExecuted": 0,
+  "unitPassed": 2144,
+  "unitFiles": 226,
+  "workspaceBuildsPassed": 12,
+  "serverReadinessTimeoutMs": 120000,
+  "observedFailure": "Production server readiness deadline elapsed before any browser case ran. Initial suppressed stdout did not isolate the cause.",
+  "correction": "Sequential prebuild before Playwright and coherent loopback HTTPS test origins; preserve product host policy, tests, workers, retries and all existing timeouts.",
+  "archiveManifest": {
+    "path": ".codex/evidence/poc-startup-timeout-20261201/20261201T130217Z/manifest.json",
+    "sha256": "9972ee87a7d34dccc27d6671446b501194158c825846d8c0fbe5b9cb5e15a52c"
+  },
+  "laterDiagnosis": "A later prebuilt startup with DEBUG and HTTP probes proved admin HTTP loopback origin rejected with404 by the intentional production host policy; other three servers200.",
+  "initialAttributionCorrection": {
+    "priorMetadataArtifact": ".codex/evidence/poc-production-preparation-first-attribution.json",
+    "sha256": "89c670cf1b83b1332e0e37ed4f5acfb4f3e4a4fc295614df4bf3a8efbb8a514c",
+    "reason": "The first build-time attribution was an unproven hypothesis, corrected after actual startup HTTP diagnostics; FAIL and zero test count unchanged."
+  },
+  "startupDiagnosisManifest": {
+    "path": ".codex/evidence/poc-startup-debug-20261201-final/manifest.json",
+    "sha256": "7a69c5bb167cbb640c50af4b0ea15ce983329d517e4cf8654f8f27754d9da6a3"
+  }
+}

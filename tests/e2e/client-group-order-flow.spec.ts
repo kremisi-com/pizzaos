@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { pocOrigin } from "./poc-origins";
 import { loginDemo } from "./demo-login";
 
-test.beforeEach(async ({ context }) => { await loginDemo(context.request, "http://127.0.0.1:3001"); });
+test.beforeEach(async ({ context }) => { await loginDemo(context.request, pocOrigin("client")); });
 
 test.describe("client group order flow", () =>
 {
   test("adds a personal contribution and places one shared mock order", async ({ page }) =>
   {
     page.on("pageerror", error => { throw error; });
-    await page.goto("http://127.0.0.1:3001/group-order");
+    await page.goto(`${pocOrigin("client")}/group-order`);
     await expect(page.getByText("Nessuna scelta ancora")).toBeVisible();
     await page.getByRole("link", { name: "Aggiungi al tuo contributo" }).click();
     await page.locator('a[href="/product/product-margherita?order=group"]').click();

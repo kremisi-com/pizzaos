@@ -1,20 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { pocOrigin } from "./poc-origins";
 import { loginDemo } from "./demo-login";
 
 const APP_ROUTES = [
   {
     name: "landing",
-    url: "http://127.0.0.1:3010",
+    url: pocOrigin("landing"),
     title: /PizzaOS/
   },
   {
     name: "client",
-    url: "http://127.0.0.1:3001",
+    url: pocOrigin("client"),
     title: "PizzaOS Client"
   },
   {
     name: "admin",
-    url: "http://127.0.0.1:3002",
+    url: pocOrigin("admin"),
     title: "PizzaOS Admin"
   }
 ] as const;

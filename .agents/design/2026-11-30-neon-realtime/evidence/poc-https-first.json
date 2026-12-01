@@ -1,0 +1,36 @@
+{
+  "assessedAtUTC": "2026-12-01T13:25:14.159723+00:00",
+  "command": "pnpm e2e --reporter=line,json",
+  "node": "v24.22.3",
+  "exitCode": 0,
+  "builds": "landing/client/admin production sequential PASS",
+  "stats": {
+    "startTime": "2026-12-01T13:24:36.290Z",
+    "duration": 16071.285,
+    "expected": 8,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "sourceUnchangedDuringRun": true,
+  "workerCount": 3,
+  "retries": 0,
+  "cleanup": {
+    "CapturedAtUTC": "2026-12-01T13:25:14.0123334Z",
+    "Listeners": []
+  },
+  "artifacts": {
+    "poc-https-first-20261201-cleanup.json": "98e2c96a5f711b4e8ba77d1c18ad748ad2e064b925c829f966a6300acac04aea",
+    "poc-https-first-20261201-source-manifest.json": "b43691c18795e333404c157b845966f63a5b0537d0ef3350e4c24cfd4420844f",
+    "poc-https-first-20261201.json": "274b60d07fdbe6ea34be0bebdd144810f72827e11bf8242b93f230c16a4490ff",
+    "poc-https-first-20261201.log": "fc126fb35cc4dc516a56245e8701533e320afb8f310249285a02e2ae225a9f8f"
+  },
+  "priorFailures": "Preserved separately; new PASS does not rewrite previous failures.",
+  "result": "PASS_PRELIMINARY_HTTPS_POC",
+  "productHostPolicyChanged": false,
+  "operatingSystemTrustStoreChanged": false,
+  "sourceAssessment": {
+    "path": ".codex/evidence/poc-https-first-20261201-assessment.json",
+    "sha256": "f60dfb67cee33bea9eea206d9a7d266a2c150ddfb1d363b5ff78b2a47ed3ba06"
+  }
+}

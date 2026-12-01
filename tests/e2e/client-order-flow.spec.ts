@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { pocOrigin } from "./poc-origins";
 import { loginDemo } from "./demo-login";
 
-test.beforeEach(async ({ context }) => { await loginDemo(context.request, "http://127.0.0.1:3001"); });
+test.beforeEach(async ({ context }) => { await loginDemo(context.request, pocOrigin("client")); });
 
 test.describe("client order flow", () =>
 {
   test("places a full mock order through cart and checkout confirmation", async ({ page }) =>
   {
-    await page.goto("http://127.0.0.1:3001/product/product-margherita");
+    await page.goto(`${pocOrigin("client")}/product/product-margherita`);
 
     await page.getByRole("button", { name: "Aggiungi al carrello" }).click();
     await page.getByRole("link", { name: "Vai al carrello" }).click();
@@ -84,7 +85,7 @@ test.describe("client order flow", () =>
 
   test("supports pickup without delivery instructions or a delivery fee", async ({ page }) =>
   {
-    await page.goto("http://127.0.0.1:3001");
+    await page.goto(pocOrigin("client"));
     await page.getByTestId("client-quick-reorder-button").click();
     await page.getByRole("link", { name: "Vai al carrello" }).first().click();
     await page.getByTestId("cart-checkout-link").click();
@@ -100,7 +101,7 @@ test.describe("client order flow", () =>
 
   test("shows selected edge states for sold-out slot and invalid coupon", async ({ page }) =>
   {
-    await page.goto("http://127.0.0.1:3001");
+    await page.goto(pocOrigin("client"));
 
     await page.getByTestId("client-quick-reorder-button").click();
     await page.getByRole("link", { name: "Vai al carrello" }).first().click();

@@ -22,6 +22,7 @@ interface IndividualCheckoutProps {
   phone: string;
   method: "cash" | "card";
   busy: boolean;
+  confirmingPayment: boolean;
   verifying: boolean;
   cardReady: boolean;
   error: string;
@@ -43,7 +44,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, verifying, cardReady, error,
+export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onPhone, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
@@ -65,7 +66,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const estimate = amounts.every(amount => amount !== null) ? amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : null;
   const hasLines = cart.lines.length > 0;
   const recovering = Boolean(attempt || pendingOrder);
-  const needsCard = pendingOrder ? pendingOrder.payment === "requires_action" : method === "card" && quote?.totalCents !== 0;
+  const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action" : method === "card" && quote?.totalCents !== 0);
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const verifyBlocked = busy || !hasLines || !store?.acceptingOrders || unresolved || !!attempt ||
@@ -128,7 +129,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
       </div>}
     </>}
 
-    {session?.actor && (hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
+    {session?.actor && (confirmingPayment || hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
       {!recovering && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
         options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta" }]}
         onChange={onMethod} />}
