@@ -128,7 +128,7 @@ Il proxy `/api/pilot/*` raggiunge `services/checkout-api` tramite `PIZZAOS_SERVI
 
 La [feature catalogo](src/features/catalog/README.md) espone menu, ricette, gruppi di scelta, foto e formule per gli extra. La feature `src/features/individual-ordering` gestisce ingredienti, scorte, fasce, capacità e bande di consegna. Il superadmin crea sedi e autorizza email operatori; gli operatori agiscono solo sulla propria sede. La coda gestisce accettazione, attesa cliente, annullamento, preparazione, ritiro/consegna, incasso contanti e ritentativo rimborsi. I contatti per concordare alternative via email/WhatsApp sono manuali; le email del lifecycle sono automatiche come descritto sopra.
 
-La composizione riceve eventi SSE con cursore e usa polling di recupero; i messaggi heartbeat non ricaricano dati né modificano i form. Configurazione completa, migrazioni e dipendenze esterne sono documentate nel README del servizio.
+La composizione riceve revisioni Neon Realtime e rilegge soltanto i dati invalidati. Rinnova le autorizzazioni brevi e recupera su rete/focus, senza polling dati o SSE. Gli aggiornamenti remoti conservano i form in modifica e i normali controlli di revisione. [Lifecycle condiviso](../../packages/realtime/README.md); configurazione, migrazioni e dipendenze esterne nel README del servizio.
 
 ## Demo autenticata
 

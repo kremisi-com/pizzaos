@@ -1,21 +1,42 @@
 # Backend pilota online
 
+## Blocco operativo corrente — 1 dicembre 2026
+
+Il codice corretto `716dc4e5df21ace577f833948220bb7158b8be05` è committato e il push su `origin/main` è verificato. Il deploy è rifiutato con `402 resource_creation_blocked`: il team Hobby ha `softBlock` per `FAIR_USE_LIMITS_EXCEEDED`, metrica `fluidDuration`, dal 1 dicembre alle 12:52:04 UTC. Il provider indica sblocco automatico il 31 dicembre alle 12:52:04 UTC (13:52 italiane). Nessuna modifica di piano, fatturazione, limiti o team è stata applicata; Andrea deve scegliere come sbloccare.
+
+Alle 14:19 UTC API, client, admin e landing rispondono tutti `402 DEPLOYMENT_DISABLED`. Il control plane conserva quattro deploy Ready e alias corrispondenti sulla precedente `1107bf4`: Ready non equivale a disponibilità HTTP. La nuova candidata non è online. Nuovi acquisti/3DS/rimborsi, riconciliazione legacy e nuova ora SDK/UI non sono avviati. Migrazione PG18 e misure dei consumi già concluse restano valide per le versioni registrate; la riduzione del traffico non azzera quota o blocco accumulati.
+
+Localmente la candidata corretta supera 2144 test/226 file, lint/tipi/fixture/architettura/build di 12 workspace e 24 configurazioni browser: 102 esecuzioni/92 scenari unici, zero skip/flaky nella matrice completata. L'assessment combina le fasi già concluse e una nuova esecuzione integrale dei 23 comandi operativi sullo stesso sorgente congelato: il precedente `verify:web` rimane FAIL per una navigazione locale senza risposta HTTP, di causa non accertata. Non è stato riclassificato. PostgreSQL locale dedicato fermato preservando i dati; nessun processo di collaudo necessario durante il blocco.
+
+[Versioni, stato HTTP e prove del blocco](../../.agents/design/2026-11-30-neon-realtime/evidence/deployment-block-716dc4e.json). Le sezioni successive conservano le precedenti fotografie; non attestano disponibilità attuale o collaudi della nuova candidata.
+
 ## Ultimo stato registrato
 
-Rilascio automatico backend del 26 novembre 2026 da `d6c80d8`; verifiche delle altre superfici del 25 novembre 2026 dal candidato `9784e70`, che integra la stabilizzazione `5bb1174` e `main` a `5f72b69`. Ambiente pubblico: **test**, con dati fittizi e Stripe sandbox. Rider appartiene ad admin; API e worker sono il backend condiviso.
+Rilascio coordinato del 30 novembre2026 da `0cfb9546f037c96c4e4f4146ac4203fd6131c76b`, con prove SDK/UI e lettura finale consumi completate il 1 dicembre. Ambiente pubblico: **test**, con dati fittizi e Stripe sandbox. Rider appartiene ad admin; API e Workflow condividono lo stesso backend. I quattro progetti pubblicati sono API, client, admin/rider e landing. Il nuovo commerce individuale e del gruppo misto è in corso: Ready, health200 e prove realtime non ne attestano l'esito finale.
 
 | Risorsa | Ultima evidenza disponibile | Stato registrato |
 |---|---|---|
-| API `api.pizzaos.app` | 26 novembre, `d6c80d8`, `dpl_Dto6uaztTQiB9RfNEHNuFpzbnEGH` | Deploy Git da main Ready, alias assegnato automaticamente; health e sessione anonima via proxy admin/client 200. Creazione prodotto verificata localmente, senza nuove scritture online |
-| Admin/rider | 25 novembre, `9784e70`, `dpl_4Sr4aXjd5rx4NufyC6Wi88YqUkHR` | Ready e promossa; menu autenticato e proxy sessione verificati |
-| Client | 25 novembre, `9784e70`, `dpl_2uf3tbA3ctytvqETnLjGhHVxRSwj` | Ready e promossa; proxy sessione anonima 200 |
-| Landing | 23 novembre, accesso automatico ai POC D74 | Pass verificati; ID non rideterminato nel verbale D74 |
-| Worker `reconciliation` | 25 novembre, lettura Vercel e runtime log | Stopped, zero istanze totali/pronte; quota mensile Hobby Daemons esaurita |
-| Neon test | Ripristino del 23 novembre | Piano Launch, branch `br-tiny-art-baqa23dy`, database `pizzaos_test` |
-| Produzione distinta | Ultima configurazione registrata | `pizzaos_production` separato, vuoto/non migrato; nessuna credenziale applicativa pubblicata |
-| Email operative | 23 novembre | `test_open` sul pilota; non l'allowlist iniziale del 5 novembre |
+| API `api.pizzaos.app` | 30 novembre, `0cfb954`, `dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE` | Ready, alias corrispondente; Node 24/fra1, health200 e Workflow cloud verificato |
+| Admin/rider | 30 novembre, `0cfb954`, `dpl_FGum7vkCd429xJSnRmKr98sHZsRj` | Ready, alias corrispondente; appartenenze e sessioni rider sul proprio host |
+| Client | 30 novembre, `0cfb954`, `dpl_6KvQPt3ZavR1dx6N5padBv1fK7qm` | Ready, alias corrispondente; consumer Neon diretti verificati nelle app |
+| Landing | 30 novembre, `0cfb954`, `dpl_8RhV9n1asg7SHg1FUMzPM9FgoYth` | Pubblicata nella candidata integrata; il verbale D74 del 23 novembre resta storico. Raccolta/report GA4 online distinti dal deploy |
+| Workflow | 30 novembre, smoke e bootstrap cloud | Dispatcher orfano/committato e child conclusi; 8 job di bootstrap ammessi, 3 scadenze ordini ed email avanzate con browser chiusi. Daemon rimosso dalla candidata |
+| Neon test | Cutover19:38–19:40 UTC del 30 novembre | Progetto `calm-glitter-31577798`, PG 18.7/Francoforte, branch `br-rough-butterfly-bgla1pdz`, database `pizzaos_test`, ruolo limitato pooled/TLS completo |
+| Fonte precedente | Verifica privilegi dopo cutover | Progetto `dawn-base-64314765`, branch `br-tiny-art-baqa23dy`, ruolo app in sola lettura; conteggi/hash9 tabelle uguali prima delle migrazioni successive |
+| Produzione distinta | Nuovo progetto30 novembre | Branch `br-little-moon-bglobwsq`, database `pizzaos_production`, separato e non usato dagli alias pilota |
+| Email operative / Web Push | 30 novembre | `test_open` conservato; 21 email sent e nessuna pending dopo bootstrap. VAPID configurato; ricezione push su dispositivi fisici da verificare |
 
-La stabilizzazione del 25 novembre è inclusa in questi deploy. Menu compilato in bozza, menu pubblicato dal gestore e versione del codice sono tre stati distinti. [Punto zero e limiti](../../.agents/product-definition/current-state.md), [runbook corrente](pilot-operations.md).
+Le modifiche delle altre chat sono integrate come autorizzato da Andrea. Menu compilato in bozza, menu pubblicato dal gestore e versione del codice restano stati distinti. La bonifica rimuove soltanto strutture obsolete non correggibili dal pannello e conserva gli acquisti storici; seconda applicazione senza modifiche. Il primo preflight commerce si era fermato per un gruppo preesistente aperto. Il 1 dicembre, dopo autorizzazione esplicita e verifica degli invarianti, il gruppo è stato annullato tramite API: risposta200, stato cancelled, nessun pagamento/ordine, storia economica conservata e sessione temporanea rimossa. Il nuovo commerce individuale e di gruppo misto è in corso, senza esiti ancora attestati. [Evidenze e limiti della candidata](../../.agents/design/2026-11-30-neon-realtime/REVIEW.md), [punto zero](../../.agents/product-definition/current-state.md), [runbook corrente](pilot-operations.md).
+
+## Verifiche della candidata del 1 dicembre 2026
+
+La nuova ora SDK è stata eseguita dall'inizio sulla candidata `0cfb954`, con dataset sintetico di 1000 ordini terminali, 100 gruppi, 5000 email, due sedi e 20 identità. Durata 3.600.013 ms, 240 campioni, zero campioni falliti; segnale p95 1639 ms, rilettura autorevole p95 2325 ms e recupero massimo 3355 ms. L'ora interrotta su richiesta di Andrea il 30 novembre resta una prova incompleta e non è stata sommata a questa.
+
+La fase UI è una prova distinta e completa con 20 nuovi contesti sulle app reali, 36 mutazioni e 72 riscontri DOM cliente/operatore: p95 2028 ms, massimo 2127 ms, zero errori. Il primo tentativo UI aveva fallito per un helper `tsx` non disponibile nel callback DOM serializzato; è conservato come fallimento della procedura di prova, senza riclassificarlo o eliminare campioni lenti. Il recupero UI non ripete né estende artificialmente l'ora SDK già completa. Cleanup selettivo concluso con zero residui del namespace e delle sessioni sintetiche; dati economici reali del sandbox conservati. [Riesame ed evidenze](../../.agents/design/2026-11-30-neon-realtime/REVIEW.md).
+
+Le finestre comparabili del 30 novembre 18:00–19:00 UTC e 21:00–22:00 UTC usano 20 contesti su due sedi, con la stessa pausa/riapertura. La lettura finale del 1 dicembre conferma per API/client/admin **19,4→0,23 GB-ore visualizzate** di Fluid Provisioned Memory, circa **−98,8%**; Neon registra 1114→909 CU-secondi e 83.784.867→24.153.408 byte di egress. Le tre letture Vercel conservano gli stessi GB-ore arrotondati; le percentuali finali coincidono con la seconda. Sono aggregati per progetto con attività di sfondo, non importi di fattura né consumi totali del team; landing è esclusa da entrambe le somme. Il primo segmento AFTER comprende riletture compatibili con il confine calendario; nei circa 52 minuti finali non si osservano GET periodiche dei dati. [Contatori, finestre e limiti della misura](../../.agents/design/2026-11-30-neon-realtime/evidence/cost-comparison.json).
+
+Commerce individuale e gruppo misto, verifica fisica Web Push e scelta dello SHA diagnostico restano separati da questi PASS. La rimozione dell'override `PIZZAOS_RELEASE` e la verifica del relativo nuovo rilascio non sono ancora attestate da questo registro.
 
 ## Backend e preparazione deploy Git del 26 novembre 2026
 
@@ -147,7 +168,7 @@ Playwright ha verificato l'invio con il servizio email simulato e l'apertura di 
 
 Prima di qualsiasi deploy dell'osservabilità, `/health` ha risposto HTTP 500 con `FUNCTION_INVOCATION_FAILED`. Dopo il login corretto, i log del deployment `dpl_74ZKgDk81HKFv7oUtnggxiTdiWQP` hanno mostrato PostgreSQL 53000: quota superata. Neon conferma 5.533.768.020 byte di egress nel periodo novembre, oltre i 5 GB Free, ed endpoint test sospeso dal 9 novembre. Il nuovo periodo inizia il 1 dicembre alle 01:00 italiane. Le prove del 5 novembre sopra restano evidenze per quella versione/data e non attestano disponibilità corrente.
 
-L'utente ha scelto di restare sul gratuito: worker `reconciliation` sospeso con override fra1=0, verificati desired/total/ready=0. Nessun nuovo deploy. Sul progetto corretto sono predisposti SENTRY_DSN Secret, PIZZAOS_RELEASE/NODE_OPTIONS Config e Node24.x; nessuna altra credenziale modificata. Sentry è collegato, alert dedicato attivo e prova risolta; il vero errore quota è registrato in PIZZAOS-BACKEND-2. [Verbale Sentry](../../.agents/design/2026-11-20-backend-observability/SENTRY_VERIFICATION.md), [pacchetto e procedura di ripristino](../../.agents/archive/2026-11-20-restore-test-after-quota.md). Il reset e la riduzione/verifica del traffico sono precondizioni del ripristino; nessun upgrade o riavvio automatico eseguito.
+L'utente ha scelto di restare sul gratuito: worker `reconciliation` sospeso con override fra1=0, verificati desired/total/ready=0. Nessun nuovo deploy. Sul progetto corretto sono predisposti SENTRY_DSN Secret, PIZZAOS_RELEASE/NODE_OPTIONS Config e Node 24.x; nessuna altra credenziale modificata. Sentry è collegato, alert dedicato attivo e prova risolta; il vero errore quota è registrato in PIZZAOS-BACKEND-2. [Verbale Sentry](../../.agents/design/2026-11-20-backend-observability/SENTRY_VERIFICATION.md), [pacchetto e procedura di ripristino](../../.agents/archive/2026-11-20-restore-test-after-quota.md). Il reset e la riduzione/verifica del traffico sono precondizioni del ripristino; nessun upgrade o riavvio automatico eseguito.
 
 ### Limiti registrati nel pilota del 5 novembre
 

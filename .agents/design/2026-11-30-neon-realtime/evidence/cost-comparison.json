@@ -1,0 +1,178 @@
+{
+  "candidateSha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+  "scope": "20 browser contexts on two pilot stores, same paths and controlled restart/pause; operational project aggregates",
+  "beforeWindowUTC": {
+    "from": "2026-11-30T18:00:00Z",
+    "to": "2026-11-30T19:00:00Z",
+    "fromEpochMs": 1796061600000,
+    "toEpochMs": 1796065200000
+  },
+  "afterWindowUTC": {
+    "from": "2026-11-30T21:00:00Z",
+    "to": "2026-11-30T22:00:00Z",
+    "fromEpochMs": 1796072400000,
+    "toEpochMs": 1796076000000
+  },
+  "vercel": {
+    "metric": "Fluid Provisioned Memory",
+    "finalObservedAt": "2026-12-01T08:49:51.017Z",
+    "sourceBefore": "https://vercel.com/kremisis-projects/~/usage/vercel-functions-fluid-duration?view=Projects&from=1796061600000&to=1796065200000",
+    "sourceAfter": "https://vercel.com/kremisis-projects/~/usage/vercel-functions-fluid-duration?view=Projects&from=1796072400000&to=1796076000000",
+    "projects": [
+      "pizzaos-api",
+      "pizzaos-client",
+      "pizzaos-admin"
+    ],
+    "displayedBeforeGbHours": {
+      "pizzaos-api": 7.6,
+      "pizzaos-client": 6.7,
+      "pizzaos-admin": 5.1
+    },
+    "displayedAfterGbHours": {
+      "pizzaos-api": 0.05,
+      "pizzaos-client": 0.09,
+      "pizzaos-admin": 0.09
+    },
+    "sumBefore": 19.4,
+    "sumAfter": 0.23,
+    "displayedReductionPercent": 98.81443298969073,
+    "targetReductionPercent": 90,
+    "targetPassed": true,
+    "precision": "Literal rounded dashboard values, not exact billing or invoice amounts. No inference from invocation counts. Project totals include background activity.",
+    "roundingAlgorithm": "Not established; literals and separate decimal precisions preserved",
+    "sensitivity": {
+      "assumption": "Allow one last displayed unit in either direction per project; sensitivity only, not a documented billing error bound",
+      "beforeMin": 19.099999999999998,
+      "afterMax": 0.26,
+      "reductionPercent": 98.63874345549738
+    },
+    "stability": "GB-hour project labels unchanged across three reads; final percentage shares match second read",
+    "landing": "Excluded from both operational sums; absent after row does not establish zero billable usage"
+  },
+  "neon": {
+    "finalObservedAt": "2026-12-01 08:54:44 UTC",
+    "before": {
+      "compute_unit_seconds": 1114,
+      "public_network_transfer_bytes": 83784867
+    },
+    "after": {
+      "compute_unit_seconds": 909,
+      "public_network_transfer_bytes": 24153408
+    },
+    "computeReductionPercent": 18.40215439856373,
+    "egressReductionPercent": 71.17211154611012,
+    "sourceProjectId": "dawn-base-64314765",
+    "targetProjectId": "calm-glitter-31577798",
+    "precision": "Provider-reported hourly CU-seconds and bytes; separate from Vercel GB-hours and invoice totals"
+  },
+  "networkSegments": {
+    "beforeTail": {
+      "startedAt": "2026-11-30T18:07:58.659Z",
+      "finishedAt": "2026-11-30T19:00:01.391Z",
+      "pages": 20,
+      "stores": 2,
+      "windowRequests": {
+        "GET /api/pilot/v1/pilot/stores": 5191,
+        "GET /api/pilot/v1/pilot/session": 0,
+        "GET /api/pilot/v1/pilot/events": 9495,
+        "GET /api/pilot/v1/pilot/stream": 150,
+        "GET /api/pilot/v1/pilot/groups/context": 5189,
+        "GET /api/pilot/v1/pilot/orders": 80,
+        "GET /api/pilot/v1/pilot/food-preferences": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO": 50,
+        "GET /api/pilot/v1/pilot/groups/1a1b1058-8fd2-4018-bbff-372ad9823936": 6240,
+        "GET /api/pilot/v1/pilot/stores/verifica-online": 6239,
+        "GET /api/pilot/v1/pilot/stores/NAPO/groups": 5251,
+        "GET /api/pilot/v1/pilot/stores/NAPO/analytics": 50,
+        "GET /api/pilot/v1/pilot/stores/NAPO/riders": 50,
+        "GET /api/pilot/v1/pilot/rider/session": 3122,
+        "GET /api/pilot/v1/pilot/rider/deliveries": 3122
+      },
+      "sseRequests": 165,
+      "realtimeSockets": 0,
+      "responses500": 0,
+      "authFailures": 0,
+      "pageErrors": [],
+      "temporarySessionsRemoved": true,
+      "result": "PASS"
+    },
+    "afterHead": {
+      "startedAt": "2026-11-30T20:48:38.685Z",
+      "finishedAt": "2026-11-30T21:03:38.779Z",
+      "pages": 20,
+      "stores": 2,
+      "windowRequests": {
+        "GET /api/pilot/v1/pilot/stores": 10,
+        "GET /api/pilot/v1/pilot/groups/context": 5,
+        "GET /api/pilot/v1/pilot/session": 5,
+        "POST /api/pilot/v1/pilot/realtime/subscriptions": 285,
+        "GET /api/pilot/v1/pilot/groups/1a1b1058-8fd2-4018-bbff-372ad9823936": 4,
+        "GET /api/pilot/v1/pilot/orders": 8,
+        "GET /api/pilot/v1/pilot/food-preferences": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO": 8,
+        "GET /api/pilot/v1/pilot/stores/verifica-online": 4,
+        "GET /api/pilot/v1/pilot/stores/NAPO/groups": 5,
+        "GET /api/pilot/v1/pilot/stores/NAPO/analytics": 5,
+        "GET /api/pilot/v1/pilot/stores/NAPO/riders": 5,
+        "GET /api/pilot/v1/pilot/rider/session": 0,
+        "GET /api/pilot/v1/pilot/rider/deliveries": 0,
+        "POST /api/pilot/v1/pilot/rider/realtime/subscriptions": 90
+      },
+      "sseRequests": 0,
+      "realtimeSockets": 20,
+      "responses500": 0,
+      "authFailures": 0,
+      "pageErrors": [],
+      "temporarySessionsRemoved": true,
+      "result": "PASS"
+    },
+    "afterTail": {
+      "startedAt": "2026-11-30T21:08:02.292Z",
+      "finishedAt": "2026-11-30T22:00:01.482Z",
+      "pages": 20,
+      "stores": 2,
+      "windowRequests": {
+        "GET /api/pilot/v1/pilot/stores": 0,
+        "GET /api/pilot/v1/pilot/groups/context": 0,
+        "GET /api/pilot/v1/pilot/session": 0,
+        "POST /api/pilot/v1/pilot/realtime/subscriptions": 960,
+        "GET /api/pilot/v1/pilot/orders": 0,
+        "GET /api/pilot/v1/pilot/food-preferences": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO": 0,
+        "GET /api/pilot/v1/pilot/groups/1a1b1058-8fd2-4018-bbff-372ad9823936": 0,
+        "GET /api/pilot/v1/pilot/stores/verifica-online": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO/groups": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO/analytics": 0,
+        "GET /api/pilot/v1/pilot/stores/NAPO/riders": 0,
+        "GET /api/pilot/v1/pilot/rider/session": 0,
+        "GET /api/pilot/v1/pilot/rider/deliveries": 0,
+        "POST /api/pilot/v1/pilot/rider/realtime/subscriptions": 320
+      },
+      "sseRequests": 0,
+      "realtimeSockets": 20,
+      "responses500": 0,
+      "authFailures": 0,
+      "pageErrors": [],
+      "temporarySessionsRemoved": true,
+      "result": "PASS"
+    }
+  },
+  "evidenceSha256": {
+    "vercel-usage-comparison-read1-2205.json": "c5c5a43a8c6508b570fdf0d6018491a565df1ac4f1dd6ede6fb70cb47217cca7",
+    "vercel-usage-comparison-read2-2220.json": "af3a4318bd1a5e75202876abe3974f29e5ea500aeccd917e68bab9b838131880",
+    "vercel-usage-comparison-read3-final-20261201T0849Z.json": "1c4acc4385ee3d3f36142fd8842bbbe1701bd595d6fd99be42cf00e9b55bba2f",
+    "neon-consumption-comparison-final-20261201.json": "cc4c01bdc2c163b85badfeae2c4b31c353b3dae0a554be21903c88292d3d0e79",
+    "after-window-schedule.json": "4499afc66cc289c5b997e3174238ceea247f4f57f053b4536b755e986a29ebc9",
+    "hosted-idle-before-hour-tail.json": "9ed08ef9213b57c48c198ea84ace3d50fb479083920e7dbe343866f4f2977093",
+    "hosted-idle-after-hour-head.json": "2d8c4f34583174111cbea070485c36ea6092178e647c6bf649d5de39f5a06746",
+    "hosted-idle-after-hour-tail.json": "9bd9ce30b07431d5bb23aba4821b520b91fa07cf788b3ad19829d0d99b3b8367"
+  },
+  "limits": [
+    "Project aggregates include background activity; not isolated billing for one UI component",
+    "Counters are usage, not final monetary invoice amounts or total team cost",
+    "Head network segment includes warmup outside the billing hour; tail comparison has slightly different startup time",
+    "After head includes data rereads compatible with the calendar boundary; no periodic data GET observed in the52-minute after tail",
+    "Neon autosuspend0 uses default300s; no saving is attributed to changing0 to300",
+    "No commercial-production or physical Web Push delivery certification"
+  ]
+}

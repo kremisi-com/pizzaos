@@ -1,0 +1,116 @@
+{
+  "result": "BLOCKED_EXTERNAL_QUOTA",
+  "candidateSha": "716dc4e5df21ace577f833948220bb7158b8be05",
+  "candidatePushed": true,
+  "observedAt": "2026-12-01T14:19:28.854Z",
+  "deployCreation": {
+    "status": 402,
+    "code": "resource_creation_blocked",
+    "newDeploymentCreated": false
+  },
+  "team": {
+    "plan": "hobby",
+    "billingStatus": "active",
+    "reason": "FAIR_USE_LIMITS_EXCEEDED",
+    "metric": "fluidDuration",
+    "blockedAt": "2026-12-01T12:52:04.818000+00:00",
+    "scheduledUnpauseAt": "2026-12-31T12:52:04.818000+00:00"
+  },
+  "existingAliases": [
+    {
+      "surface": "api",
+      "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+      "deploymentId": "dpl_4YWa4nPcFmGgXorfCbxS5dRkXTr3",
+      "controlPlaneState": "READY",
+      "aliasMatches": true
+    },
+    {
+      "surface": "client",
+      "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+      "deploymentId": "dpl_Bwfer2YquB9VChmA2RqcRgezwKSM",
+      "controlPlaneState": "READY",
+      "aliasMatches": true
+    },
+    {
+      "surface": "admin",
+      "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+      "deploymentId": "dpl_5zQrat8iDbezXvokMUcznA13zyGj",
+      "controlPlaneState": "READY",
+      "aliasMatches": true
+    },
+    {
+      "surface": "landing",
+      "sha": "1107bf44321f2474bc390a866861e7da112d6a3c",
+      "deploymentId": "dpl_DUWqT18LqDbousfRkuRUHsAgRcnn",
+      "controlPlaneState": "READY",
+      "aliasMatches": true
+    }
+  ],
+  "httpAvailability": [
+    {
+      "name": "api",
+      "status": 402,
+      "vercelError": "DEPLOYMENT_DISABLED",
+      "contentType": "text/plain; charset=utf-8",
+      "deploymentDisabled": true
+    },
+    {
+      "name": "client",
+      "status": 402,
+      "vercelError": "DEPLOYMENT_DISABLED",
+      "contentType": "text/plain; charset=utf-8",
+      "deploymentDisabled": true
+    },
+    {
+      "name": "admin",
+      "status": 402,
+      "vercelError": "DEPLOYMENT_DISABLED",
+      "contentType": "text/plain; charset=utf-8",
+      "deploymentDisabled": true
+    },
+    {
+      "name": "landing",
+      "status": 402,
+      "vercelError": "DEPLOYMENT_DISABLED",
+      "contentType": "text/plain; charset=utf-8",
+      "deploymentDisabled": true
+    }
+  ],
+  "newCandidateCloudAcceptance": "NOT_STARTED",
+  "pending": [
+    "publish exact corrected runtime and verify four actual aliases",
+    "fresh cash and initial individual card/3DS/refund",
+    "fresh initial group share/3DS and mixed refund",
+    "authorized exact legacy cancellation reconcile and retirement observation",
+    "new continuous one-hour SDK and UI on same20contexts",
+    "final documentation commit/push and postdeploy readonly acceptance"
+  ],
+  "changesToBillingOrLimits": 0,
+  "workaroundOrAlternateTeamCreated": false,
+  "sources": [
+    {
+      "path": ".codex/evidence/deployment-block-716dc4e5df21.json",
+      "sha256": "5342f8c33bcc9e9910f7c0abbf1391e8c6f0ecb2ca1b321ade51a0f791d263df"
+    },
+    {
+      "path": ".codex/evidence/deployment-block-http-716dc4e5df21.json",
+      "sha256": "ab474cea60b4bf39e07cab337e745fed2b1d6671a687ae01d79e291ec6b7f729"
+    },
+    {
+      "path": ".codex/evidence/deploy-ensure-716dc4e5df21.json",
+      "sha256": "ae32eff7dd82922fcf8318853c255c488b3239036495d80be90ee3386fa7fd31"
+    },
+    {
+      "path": ".codex/evidence/deployment-block-status-716dc4e5df21.json",
+      "sha256": "5bcaa10ea355eee8fe782a3df616115fff63eab5463198c0c10ab16ce695d440"
+    },
+    {
+      "path": ".codex/evidence/code-candidate-push-716dc4e5df21.json",
+      "sha256": "c7ac9fe88383c0b22f8a7fcac28930d9d8cfb8b64fa7552b1c21dbeee9a52548"
+    }
+  ],
+  "providerDocumentation": [
+    "https://vercel.com/docs/plans/hobby",
+    "https://vercel.com/docs/errors/deployment_disabled"
+  ]
+}

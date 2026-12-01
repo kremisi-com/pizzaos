@@ -25,8 +25,8 @@ Il POC autenticato usa separatamente `ClientApiContract`: `src/composition/api/l
 
 Nel POC la schermata ordini avanza con timer locali deterministici: è intenzionale e rende la demo ripetibile. Il
 confine `ClientApiContract` espone comunque `getLiveUpdates`, con cursore riprendibile ed eventi versionati per stato
-ordine, disponibilità prodotto, slot e tracking. In produzione il repository HTTP potrà usare polling, SSE o WebSocket
-senza cambiare le feature UI. La timeline, le revisioni e i conflitti di disponibilità sono server-authoritative:
+ordine, disponibilità prodotto, slot e tracking. Il flusso operativo usa invece revisioni Neon Realtime dirette
+dal browser e contratti pubblici del dominio, senza polling dati o SSE. La timeline, le revisioni e i conflitti di disponibilità sono server-authoritative:
 un checkout che trova uno slot o un prodotto non più disponibile riceve un conflitto tipizzato (`slot_unavailable`,
 `product_unavailable` o `inventory_changed`) e deve ricaricare il catalogo prima di un nuovo tentativo.
 
@@ -112,7 +112,7 @@ Il proxy `/api/pilot/*` raggiunge `services/checkout-api` tramite `PIZZAOS_SERVI
 
 La feature `src/features/individual-ordering` gestisce composizione guest, preventivo server, conferma ordine carta/contanti, aggiornamento note, annullamento e riordino, aggiunte con conferma del delta e recupero pagamento. Il draft locale scade sette giorni dopo l'ultima modifica; non conserva contatti o dati pagamento. Per la carta occorre `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Le conferme e il 3DS usano Stripe Elements; stato ordine e pagamento provengono dal servizio. La navigazione live rimanda esclusivamente al flusso persistente.
 
-La composizione riceve eventi SSE con cursore e usa polling di recupero; i messaggi heartbeat non ricaricano dati né modificano i form. Configurazione completa, migrazioni e dipendenze esterne sono documentate nel README del servizio.
+La composizione riceve revisioni Neon Realtime e rilegge soltanto i dati invalidati. Rinnova le autorizzazioni brevi e recupera su rete/focus, senza polling dati o SSE. Draft e note in modifica sono conservati durante gli aggiornamenti remoti. [Lifecycle condiviso](../../packages/realtime/README.md); configurazione, migrazioni e dipendenze esterne nel README del servizio.
 
 ## Ordine di gruppo persistente
 
@@ -120,7 +120,7 @@ Da `/ordina` si accede a `/ordina/gruppo`: il carrello corrente diventa automati
 
 Ogni partecipante autenticato può pagare anticipatamente la propria quota con carta; prezzo e scelte pagate restano bloccati, con ingredienti riservati dal servizio. Al primo incasso la pizzeria vede **Ordine di gruppo ancora in corso**, senza poter avviare la preparazione. Il creatore modifica le scelte non pagate, accede alla conferma finale e copre il residuo con carta o contanti, con un indirizzo e slot unici. I rimborsi sono richiesti dal pagante o dalla pizzeria: prima dell’invio eliminano quelle scelte e richiedono all’invitato un nuovo ingresso dal link; dopo l’invio sono monetari e conservano la comanda. `GroupOrderingApi` è fornito da `src/composition/api/group-ordering-api.ts`; nessun fallback locale o saldo fidato nel browser. Le richieste di trasferimento originali sono conservate come composizione browser finché il servizio le conferma, senza cancellare successive modifiche locali.
 
-Verifica browser: `pnpm exec playwright test --config playwright.group-ordering.config.ts tests/e2e/persistent-group.spec.ts` (porte 3501/3502/3504, build directory `.next-group-e2e`, output `test-results/group-ordering`). Google/Stripe esterni richiedono le configurazioni descritte sopra; il fixture test non è importato dal runtime produzione. La regressione del checkout individuale corrente usa `playwright.checkout-alignment.config.ts` e `tests/e2e/operational-checkout.spec.ts`; le vecchie asserzioni della suite individuale combinata richiedono l’allineamento al checkout e allo storico dedicati.
+Verifica browser: `pnpm exec playwright test --config playwright.group-ordering.config.ts tests/e2e/persistent-group.spec.ts` (porte 3501/3502/3504, build directory `.next-group-e2e`, output `test-results/group-ordering`). Google/Stripe esterni richiedono le configurazioni descritte sopra; il fixture test non è importato dal runtime produzione. La regressione del checkout individuale corrente usa `playwright.checkout-alignment.config.ts` e `tests/e2e/operational-checkout.spec.ts`; la suite individuale combinata è allineata al checkout e allo storico dedicati nel gate `pnpm verify:web`. [Evidenze e limiti della candidata](../../.agents/design/2026-11-30-neon-realtime/REVIEW.md).
 
 `PIZZAOS_BUILD_DIRECTORY` consente una directory Next isolata per verifiche locali; in assenza usa `.next`. Usare directory diverse tra dev server e build contemporanei. Le directory `.next-*` e i risultati dei test sono artefatti locali ignorati da Git.
 

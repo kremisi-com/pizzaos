@@ -14,7 +14,7 @@ Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per 
 
 ## Job durevoli e apertura controllata
 
-Verificare URL e secret Realtime abbinati al database18, origini esatte e capability rinnovate. Il bootstrap parte in dry-run; `--apply` richiede un World Workflow attivo per il deployment esplicito. Nessun pending job deve essere lasciato senza dispatcher ammesso. Durante il collaudo verificare stato delle operazioni pendenti, modalità email/destinatari e costo/quote disponibili sull'account attuale. Non riattivare vecchi ordini o invii senza riesaminarli.
+Verificare URL e secret Realtime abbinati al database18, origini esatte e capability rinnovate. Prima di attivare un nuovo sottodominio della sede, verificare la sua origine nella allowlist Realtime dell'ambiente oltre al mapping del dominio nelle app: il collaudo a due sedi non certifica automaticamente nuove origini. Registrare la configurazione e provare la sottoscrizione dal nuovo host. Il bootstrap parte in dry-run; `--apply` richiede un World Workflow attivo per il deployment esplicito. Nessun pending job deve essere lasciato senza dispatcher ammesso. Durante il collaudo verificare stato delle operazioni pendenti, modalità email/destinatari e costo/quote disponibili sull'account attuale. Non riattivare vecchi ordini o invii senza riesaminarli.
 
 Aprire solo la sede di prova con capacità controllata e dati validati. Provare ordine contanti e carta/3DS, coda, ritiro/consegna, email e scadenza con viste chiuse; controllare ordini, scorte, riserve, punti e rimborsi dopo riavvio. Provare revoche, logout e recupero rete nelle sottoscrizioni private. Registrare data, commit di ogni superficie, ID ordine/pagamento/invio, dispositivi e limiti. Lasciare espliciti lo stato finale di sede e job.
 
@@ -26,6 +26,6 @@ Il vecchio piano di attesa del reset Free è [archiviato](../../.agents/archive/
 
 ## Guasti e limiti
 
-Correlare errori con la [diagnostica](observability.md). Un pagamento incerto si recupera sullo stesso tentativo; un rimborso fallito si ritenta dalla gestione ordine; email e worker non autorizzano duplicazioni manuali. Un conflitto configurazione richiede rilettura e revisione della bozza.
+Correlare errori con la [diagnostica](observability.md). Un pagamento incerto si recupera sullo stesso tentativo; un rimborso fallito si ritenta dalla gestione ordine; email e job automatici non autorizzano duplicazioni manuali. Un conflitto configurazione richiede rilettura e revisione della bozza.
 
 Backup con ripristino provato, retention, alert recapitati, supporto e D16/D31 restano criteri aperti prima dell'uso commerciale. Il ripristino della connessione dopo una quota non è una prova di ripristino da backup.

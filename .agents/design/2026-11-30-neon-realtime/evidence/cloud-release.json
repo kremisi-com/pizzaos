@@ -1,0 +1,480 @@
+{
+  "sha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+  "environment": "sandbox test served by Vercel Production aliases",
+  "migration": {
+    "verifiedAt": "2026-11-30T19:40:28.073Z",
+    "tableCount": 9,
+    "rowCounts": {
+      "accounts": 2,
+      "checkout_idempotency": 0,
+      "checkout_orders": 0,
+      "individual_ordering_state": 1,
+      "ordering_menu_images": 3,
+      "payment_attempts": 0,
+      "sessions": 8,
+      "users": 2,
+      "verification_token": 1
+    },
+    "allTableDigestsEqual": true,
+    "sourceProject": "dawn-base-64314765",
+    "sourceBranch": "br-tiny-art-baqa23dy",
+    "targetProject": "calm-glitter-31577798",
+    "targetBranch": "br-rough-butterfly-bgla1pdz",
+    "privileges": [
+      {
+        "kind": "source",
+        "roles": [],
+        "permissions": [
+          {
+            "table_name": "accounts",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "checkout_idempotency",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "checkout_orders",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "individual_ordering_state",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "ordering_menu_images",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "payment_attempts",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "sessions",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "users",
+            "can_select": true,
+            "can_update": false
+          },
+          {
+            "table_name": "verification_token",
+            "can_select": true,
+            "can_update": false
+          }
+        ],
+        "sequences": [
+          {
+            "sequence_name": "accounts_id_seq",
+            "can_use": false,
+            "can_select": true
+          },
+          {
+            "sequence_name": "sessions_id_seq",
+            "can_use": false,
+            "can_select": true
+          },
+          {
+            "sequence_name": "users_id_seq",
+            "can_use": false,
+            "can_select": true
+          }
+        ]
+      },
+      {
+        "kind": "target",
+        "roles": [],
+        "permissions": [
+          {
+            "table_name": "accounts",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "checkout_idempotency",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "checkout_orders",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "individual_ordering_state",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "ordering_menu_images",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "payment_attempts",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "realtime_grants",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "realtime_revisions",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "runtime_job_dispatches",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "runtime_jobs",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "runtime_stripe_events",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "sessions",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "users",
+            "can_select": true,
+            "can_update": true
+          },
+          {
+            "table_name": "verification_token",
+            "can_select": true,
+            "can_update": true
+          }
+        ],
+        "sequences": [
+          {
+            "sequence_name": "accounts_id_seq",
+            "can_use": true,
+            "can_select": true
+          },
+          {
+            "sequence_name": "sessions_id_seq",
+            "can_use": true,
+            "can_select": true
+          },
+          {
+            "sequence_name": "users_id_seq",
+            "can_use": true,
+            "can_select": true
+          }
+        ]
+      }
+    ]
+  },
+  "workflow": {
+    "result": "PASS",
+    "verifiedAt": "2026-11-30T19:46:25.885Z",
+    "deployment": "dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE",
+    "deploymentId": "dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE",
+    "sha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+    "targetProjectId": "calm-glitter-31577798",
+    "targetBranchId": "br-rough-butterfly-bgla1pdz",
+    "orphanRunId": "wrun_41M8PZWE180GT6D9J9PANVFJFF",
+    "dispatcherRunId": "wrun_41M8PZWV3A0GR64KMVMGZJGR7R",
+    "child": {
+      "status": "done",
+      "run_id": "wrun_41M8PZWXTE50WC2F71TFY5BFKK",
+      "attempts": 1,
+      "last_error_code": null
+    },
+    "externalProviderCallsExpected": 0
+  },
+  "bootstrap": {
+    "applied": true,
+    "revisions": 45,
+    "grants": 58,
+    "jobs": 8,
+    "admissions": 1,
+    "kinds": {
+      "group-settlement": 2,
+      "email": 3,
+      "order": 3
+    }
+  },
+  "runtimeAfterBootstrap": {
+    "observedAt": "2026-11-30T19:47:29.703Z",
+    "orders": [
+      {
+        "id": "30d3f817-4f14-44fb-82ac-d0b67a67530d",
+        "status": "completed",
+        "payment": "paid"
+      },
+      {
+        "id": "38cb5c48-8cf7-495d-8bb5-0a991051ba64",
+        "status": "cancelled",
+        "payment": "cash_due"
+      },
+      {
+        "id": "5766a339-916f-4156-abe2-f5ec7cc203db",
+        "status": "completed",
+        "payment": "cash_paid"
+      },
+      {
+        "id": "7b318760-0c08-4324-baa0-c70e23118f2a",
+        "status": "cancelled",
+        "payment": "cash_due"
+      },
+      {
+        "id": "8948014a-c682-480a-9c10-ba66f77e89a1",
+        "status": "completed",
+        "payment": "paid"
+      },
+      {
+        "id": "b8d18990-f4e1-4b93-8773-3e5b91dd20ec",
+        "status": "cancelled",
+        "payment": "refunded"
+      },
+      {
+        "id": "d19533cd-1e58-4154-85e2-48b420152021",
+        "status": "completed",
+        "payment": "cash_paid"
+      },
+      {
+        "id": "fe40029c-cfba-43be-a3eb-b222ee9fa0ed",
+        "status": "cancelled",
+        "payment": "cash_due"
+      }
+    ],
+    "emailStatuses": [
+      {
+        "status": "sent",
+        "count": 21
+      }
+    ],
+    "jobs": [
+      {
+        "kind": "email",
+        "entity_id": "38cb5c48-8cf7-495d-8bb5-0a991051ba64",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXT2Q50PXBZV4YQ362CC8",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "7b318760-0c08-4324-baa0-c70e23118f2a",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXRSW50M92RE4J8DMAS8Z",
+        "attempts": 1,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "fe40029c-cfba-43be-a3eb-b222ee9fa0ed",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXQK950QZYVD8NXSADWAB",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "group-settlement",
+        "entity_id": "84a5a39e-8f67-4edd-9112-8616da7ccea0",
+        "status": "done",
+        "run_id": "wrun_41M8PZXSQW50GN6FAABGM02NHK",
+        "attempts": 1,
+        "last_error_code": null
+      },
+      {
+        "kind": "group-settlement",
+        "entity_id": "f7a5e122-a744-4d66-9b50-350248bcfa79",
+        "status": "done",
+        "run_id": "wrun_41M8PZXQ4W50Y1ZEB2QN63SVP9",
+        "attempts": 1,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "38cb5c48-8cf7-495d-8bb5-0a991051ba64",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXQD050GDA3WS1PSSG3F9",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "7b318760-0c08-4324-baa0-c70e23118f2a",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXKQ550TQBFT2NYFH4PTJ",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "fe40029c-cfba-43be-a3eb-b222ee9fa0ed",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXN4K50HRP4P9R03MNVF6",
+        "attempts": 0,
+        "last_error_code": null
+      }
+    ]
+  },
+  "idempotentCleanup": {
+    "applied": true,
+    "changes": []
+  },
+  "hostedIdleProbe": {
+    "createdAt": "2026-11-30T19:51:25.730Z",
+    "startedAt": "2026-11-30T19:52:12.266Z",
+    "finishedAt": "2026-11-30T19:55:12.294Z",
+    "pages": 20,
+    "stores": 2,
+    "realtimeSockets": 20,
+    "sseRequests": 0,
+    "responses500": 0,
+    "authFailures": 0,
+    "pageErrors": [],
+    "windowRequests": {
+      "GET /api/pilot/v1/pilot/stores": 0,
+      "GET /api/pilot/v1/pilot/groups/context": 0,
+      "GET /api/pilot/v1/pilot/session": 0,
+      "POST /api/pilot/v1/pilot/realtime/subscriptions": 60,
+      "GET /api/pilot/v1/pilot/groups/1a1b1058-8fd2-4018-bbff-372ad9823936": 0,
+      "GET /api/pilot/v1/pilot/orders": 0,
+      "GET /api/pilot/v1/pilot/food-preferences": 0,
+      "GET /api/pilot/v1/pilot/stores/NAPO": 0,
+      "GET /api/pilot/v1/pilot/stores/verifica-online": 0,
+      "GET /api/pilot/v1/pilot/stores/NAPO/groups": 0,
+      "GET /api/pilot/v1/pilot/stores/NAPO/analytics": 0,
+      "GET /api/pilot/v1/pilot/stores/NAPO/riders": 0,
+      "GET /api/pilot/v1/pilot/rider/session": 0,
+      "GET /api/pilot/v1/pilot/rider/deliveries": 0,
+      "POST /api/pilot/v1/pilot/rider/realtime/subscriptions": 20
+    },
+    "temporarySessionsRemoved": true,
+    "result": "PASS"
+  },
+  "localGate": {
+    "unit": {
+      "runtime": "Node24",
+      "tests": 2129,
+      "passed": 2129,
+      "failed": 0,
+      "pending": 0,
+      "todo": 0,
+      "files": 222,
+      "nonPassedAssertions": 0,
+      "success": true
+    },
+    "browser": {
+      "configurationCount": 24,
+      "passedExecutions": 102,
+      "uniqueScenarios": 92,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "evidenceSha256": {
+    "migration-integrity.json": "598bbc53128416914a46d67ec089e2b892479bd4f6d755df62513b44b00b13a3",
+    "migration-privileges-final.jsonl": "247f5da422368e5709984c0a238e4a6801ab0fccc297beb7e7140f30031a04d0",
+    "hosted-idle-after-probe.json": "fa1a103670b5b1a8a4fcaad42a455af636dd81354850965dc80e0ca2ea3475d9",
+    "browser-candidate-summary.json": "5bdf5e5e468de9c9484026654d5df9e7a23270e31b7c51666abbde0a16e404ea",
+    "web-unit-node24-summary.json": "31694ccd325b7e535c52fd06d8532952e541ecccac763b67ad103fa926550df9",
+    "cloud-bootstrap-apply.log": "2ad8676a3379a2bf2a200771da85782c6c52d4a87bd70d40700120f49b40aee2",
+    "migration-cleanup-idempotence.log": "212f880a6de31d0dda3ad3f022abef143dc8d3b30b65b2f573ef1b8d9882911d",
+    "cloud-runtime-state-bootstrap-20261130.json": "d6c00728974e01f218123f7c131f37a8917793859820db9c8c5dade4e6054897",
+    "cloud-workflow-smoke-before-resume.json": "2c67752f22d5d80813751e22c318b7af78cd9369fa084abf0a310651c54b740a",
+    "approved-group-cancellation-20261201.json": "f35230ecbd5d9c7b71bdeee824d72b9db6febd4d5d8009b820382064fdd260b6",
+    "cloud-workflow-smoke-resume-20261201.json": "3b9ce0eef43819278584ff60c40f0050fb5aae48ebea1edc163c4273e99cbe53"
+  },
+  "limits": [
+    "Native cash purchase passed; card/3DS and mixed-group refund verification in progress.",
+    "No physical-device Web Push delivery proof",
+    "SMTP sent is acceptance, not inbox delivery",
+    "No commercial-production certification",
+    "Global mutation lock, whole-snapshot serialization and unpaginated domain history remain pilot limits."
+  ],
+  "workflowResumeCheck": {
+    "result": "PASS",
+    "verifiedAt": "2026-12-01T08:48:30.368Z",
+    "deployment": "dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE",
+    "deploymentId": "dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE",
+    "sha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+    "targetProjectId": "calm-glitter-31577798",
+    "targetBranchId": "br-rough-butterfly-bgla1pdz",
+    "orphanRunId": "wrun_41M8RCMAZ00GXSFQGEMR5VPF31",
+    "dispatcherRunId": "wrun_41M8RCMVW50GKXC79V1VGN1M3W",
+    "child": {
+      "status": "done",
+      "run_id": "wrun_41M8RCN09850S6MACSX76VM2S8",
+      "attempts": 1,
+      "last_error_code": null
+    },
+    "externalProviderCallsExpected": 0
+  },
+  "costComparisonFile": "cost-comparison.json",
+  "approvedSandboxGroupCancellation": {
+    "result": "PASS",
+    "groupId": "1a1b1058-8fd2-4018-bbff-372ad9823936",
+    "sha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+    "apiMutationAttempted": true,
+    "sessionRemoved": true,
+    "economicHistoryRetained": true,
+    "before": {
+      "id": "1a1b1058-8fd2-4018-bbff-372ad9823936",
+      "storeId": "verifica-online",
+      "status": "open",
+      "participants": 1,
+      "lineCount": 1,
+      "payments": 0,
+      "hasOrder": false,
+      "hasFrozen": false,
+      "revision": 3
+    },
+    "httpStatus": 200,
+    "after": {
+      "id": "1a1b1058-8fd2-4018-bbff-372ad9823936",
+      "storeId": "verifica-online",
+      "status": "cancelled",
+      "participants": 1,
+      "lineCount": 0,
+      "payments": 0,
+      "hasOrder": false,
+      "hasFrozen": false,
+      "revision": 4
+    },
+    "finishedAt": "2026-12-01T10:04:18.705Z"
+  },
+  "baselineHostedAcceptanceFile": "hosted-acceptance-0cfb954.json",
+  "releaseShaConfiguration": {
+    "observedAt": "2026-12-01T11:07:01.845Z",
+    "authorization": "Andrea: Usa lo SHA automatico",
+    "projectId": "prj_01XINfSPgNT78cwfwq34z62SyDbg",
+    "environmentTarget": "production (sandbox aliases)",
+    "removedHistoricalOverride": true,
+    "alreadyAbsent": false,
+    "productionOverrideAbsent": true,
+    "systemEnvironmentAutoExposure": true,
+    "otherVariablesUnchanged": true,
+    "otherVariablesFingerprint": "12cf49ce82724564cb331234ca65463cb6aa74355fd5eec5abea351d8b632830",
+    "noCodeOrDsnChanges": true,
+    "requiresNewDeployment": true,
+    "verifiedCandidateSha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+    "result": "PASS"
+  },
+  "recordScope": "Historical migration/bootstrap and first candidate 0cf. Does not certify the followup runtime or current HTTP availability.",
+  "currentCandidateStatusFile": "deployment-block-716dc4e.json"
+}

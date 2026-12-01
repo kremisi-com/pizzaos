@@ -1,0 +1,82 @@
+{
+  "result": "PASS",
+  "sha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+  "apiDeploymentId": "dpl_CMJMTmgHqXoRTBJn2McZ8u24fbsE",
+  "targetFingerprint": "1492f54157c528eb2174036452f69f8b5df7112412c2e1a2326cb3ca7359857f",
+  "selectiveCleanup": true,
+  "sdkArtifact": {
+    "path": ".codex/neon-migration/hosted-20261201-sdkcomplete-uiharnessfail/hosted-sdk-checkpoint-20261201.json",
+    "sha256": "3e1fbb80a6e90a7762a025df5843d386e001fb94cbfe79ed99ac53914297f398",
+    "elapsedMs": 3600013,
+    "samples": 240,
+    "failedSamples": 0,
+    "signalUpperBound": {
+      "count": 240,
+      "p50Ms": 1259,
+      "p95Ms": 1639,
+      "maxMs": 3301
+    },
+    "authoritativeRefreshUpperBound": {
+      "count": 240,
+      "p50Ms": 1740,
+      "p95Ms": 2325,
+      "maxMs": 3748
+    },
+    "maxRecoveryMs": 3355
+  },
+  "uiArtifact": {
+    "path": ".codex/neon-migration/baseline-0cfb954-20261201/hosted-ui-20261201.json",
+    "sha256": "ca585734ef6d521d765224509f637f9c40d2c49501e130e2ad7f0d9a89846089"
+  },
+  "originalUiAttempt": {
+    "result": "FAIL",
+    "reason": "tsx __name helper unavailable in serialized DOM callback; preserved without reclassification",
+    "path": ".codex/neon-migration/hosted-20261201-sdkcomplete-uiharnessfail/hosted-acceptance.json"
+  },
+  "composition": "One complete SDK hour plus a distinct complete UI-only run on the identical candidate, fresh full synthetic dataset and selective cleanup. No failed samples removed.",
+  "assessedAt": "2026-12-01T10:03:09.089Z",
+  "metadataCorrection": {
+    "reason": "Reusable UI helper originally retained its same-context label; recovery actually uses fresh 20 contexts as outer report already states. No metric, result or error changed.",
+    "originalArtifact": ".codex/neon-migration/baseline-0cfb954-20261201/hosted-ui-20261201-original-label.json"
+  },
+  "environment": "sandbox test served by Vercel Production aliases",
+  "uiMeasurement": {
+    "contexts": 20,
+    "terminalOrders": 1000,
+    "notesProbeOrders": 12,
+    "groups": 100,
+    "emails": 5000,
+    "stores": 2,
+    "productUi": {
+      "kind": "20 fresh contexts; real apps only, separate from the complete SDK hour",
+      "mountedApps": 20,
+      "mutations": 36,
+      "customerAndOperatorDomUpperBound": {
+        "count": 72,
+        "p50Ms": 1786,
+        "p95Ms": 2028,
+        "maxMs": 2127
+      },
+      "actualAppOrdersResponseUpperBound": {
+        "count": 72,
+        "p50Ms": 1790,
+        "p95Ms": 2034,
+        "maxMs": 2134
+      },
+      "result": "PASS"
+    },
+    "errors": [],
+    "sockets": 20,
+    "peakSockets": 20
+  },
+  "assessmentSource": {
+    "path": ".codex/neon-migration/baseline-0cfb954-20261201/hosted-acceptance-assessment-20261201.json",
+    "sha256": "d26e661317cfa7b3789478724c6c5395476d4d46412dde61eaf699401b6652c9"
+  },
+  "limits": [
+    "One full SDK hour and a separate complete real-app UI run; different fresh contexts and datasets, identical application candidate and hosted target.",
+    "Initial provider soak p95 3090 ms failed its 3000 ms threshold; retained as historical evidence.",
+    "Interrupted 58-minute run from 30 November does not contribute to this result.",
+    "Terminal synthetic history and notes mutations do not certify active payment/email throughput, physical devices or commercial readiness."
+  ]
+}

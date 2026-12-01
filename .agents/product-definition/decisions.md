@@ -1,6 +1,6 @@
 # Decisioni di prodotto
 
-Questo è il registro canonico delle decisioni di alto livello. Aggiornarlo quando il proprietario del prodotto decide o modifica un punto; collegare ogni requisito e task dipendente all'ID di decisione. Non dedurre una decisione da mock, copy marketing o mera esistenza di un contratto.
+Questo è il registro canonico delle decisioni di alto livello. Aggiornarlo quando il proprietario del prodotto decide o modifica un punto; collegare ogni requisito e task dipendente all'ID di decisione. Non dedurre una decisione da mock, copy marketing o mera esistenza di un contratto. Le note di mancata pubblicazione nelle conferme datate descrivono il momento della decisione; per versione e prove correnti usare lo [stato corrente](current-state.md) e il [registro online](../../services/checkout-api/online-deployment.md). Una decisione non certifica un rilascio.
 
 ## Regola di blocco per progressive disclosure
 
