@@ -1,0 +1,46 @@
+{
+  "result": "FAIL_RETAINED_NO_ECONOMIC_WRITES",
+  "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+  "phase": "Quote UI before order confirmation",
+  "error": "Unhandled waitForResponse timeout; canonical runner report was not written",
+  "economicVerification": {
+    "recordedOrders": 0,
+    "actualNewOrdersInAttemptInterval": 0,
+    "remainingTemporarySessions": 0,
+    "remainingBrowserProcesses": 0,
+    "economicHistoryUntouched": true
+  },
+  "harnessDiagnosis": {
+    "invalidUtf8Files": 1,
+    "auditedPrivateScripts": 27,
+    "invalidByte": "0xe0",
+    "labelCharacter": "U+00E0",
+    "correctUtf8Bytes": "c3a0",
+    "correction": "Deterministic private-script encoding repair and immediately handled response/action promises; product source, selectors, scenarios and timeout thresholds unchanged",
+    "originalPrimaryClickErrorWasRecorded": false
+  },
+  "historicalResultReclassified": false,
+  "laterAttemptMustUseDistinctLogAndRetainedArchive": true,
+  "sources": [
+    {
+      "path": ".codex/evidence/cloud-commerce-f4faf8a3da99-quote-harness-failure.json",
+      "sha256": "b54a0b3d934153c079626d3a40a3d432db5b52503fc6d17678c213be53f9246a"
+    },
+    {
+      "path": ".codex/evidence/native-f4faf8a3da99-quote-interval-readonly.json",
+      "sha256": "7b3c27fb93c5ae4473097705f36beac368c8bbad2e398abb3ef8a25fa464b2ed"
+    },
+    {
+      "path": ".codex/neon-migration/native-f4faf8a3da99-quote-harness-failure-20261201/manifest.json",
+      "sha256": "7293fe60e92f3aff8baab8b6a2edd0c658c41f8094fe78fc85106ed5ff69f2ff"
+    },
+    {
+      "path": ".codex/neon-migration/private-encoding-audit-f4faf8a3da99-20261201/manifest-before.json",
+      "sha256": "8f7d6c21e5ebc102009d10d7b2127acdbef3010d358b8f45b2a5e37324805eb2"
+    },
+    {
+      "path": ".codex/neon-migration/private-encoding-audit-f4faf8a3da99-20261201/repair-after.json",
+      "sha256": "2e1d7507c4ac7a6af877d3ddc6e9852fda2ef318956a892ac5ad68428771334b"
+    }
+  ]
+}

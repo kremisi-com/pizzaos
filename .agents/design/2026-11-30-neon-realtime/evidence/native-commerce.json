@@ -1,0 +1,539 @@
+{
+  "result": "PASS",
+  "candidateSha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+  "apiDeploymentId": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+  "environment": "sandbox test served by Vercel Production aliases",
+  "individual": {
+    "result": "PASS",
+    "cash": {
+      "id": "a5affd64-a281-40e7-8771-842a60e93ce4",
+      "status": "completed",
+      "payment": "cash_paid"
+    },
+    "cashCustomerRealtimeDom": true,
+    "cashEmails": [
+      {
+        "event": "received",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "accepted",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "ready",
+        "status": "sent",
+        "errorCode": null
+      }
+    ],
+    "cardPaid": {
+      "id": "6e609480-95fb-48ad-a8d4-06c4ea6ecc28",
+      "status": "awaiting_acceptance",
+      "payment": "paid",
+      "providerIntentId": "pi_3UhsFDAPiFV6wt8h2EdumPZn",
+      "transitionObservedAfterClose": false,
+      "browserPostReconcileAborted": 0
+    },
+    "cardRefund": {
+      "id": "6e609480-95fb-48ad-a8d4-06c4ea6ecc28",
+      "status": "cancelled",
+      "payment": "refunded",
+      "providerIntentId": "pi_3UhsFDAPiFV6wt8h2EdumPZn",
+      "refundId": "re_3UhsFDAPiFV6wt8h2ulcBnJQ"
+    },
+    "cardEmails": [
+      {
+        "event": "received",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "cancelled",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "refund_succeeded",
+        "status": "sent",
+        "errorCode": null
+      }
+    ],
+    "stripeInitialization": {
+      "frameHost": "js.stripe.com",
+      "publicKeyMode": "test",
+      "source": "Actual CardElement iframe apiKey before PAN entry"
+    },
+    "threeDsActivation": "Focused standard submit button + native Enter",
+    "threeDsControlFocused": true,
+    "acsPostAfterClick": {
+      "status": 200,
+      "at": "2026-12-01T14:41:25.816Z"
+    },
+    "cardBrowserClosed": {
+      "status": "awaiting_acceptance",
+      "payment": "paid",
+      "reconciliationAborted": 0,
+      "threeDsAuthorizeControlClicked": true,
+      "observedAt": "2026-12-01T14:41:28.606Z"
+    },
+    "stripeObservedResponses": [
+      {
+        "id": "pi_3UhsFDAPiFV6wt8h2EdumPZn",
+        "status": "requires_action",
+        "livemode": false,
+        "requestId": "req_EWRlEBMnx3v8WT"
+      },
+      {
+        "id": "pi_3UhsFDAPiFV6wt8h2EdumPZn",
+        "status": "succeeded",
+        "livemode": false,
+        "requestId": "req_5fxQFFAVVjqRxH"
+      }
+    ],
+    "jobs": [
+      {
+        "kind": "order",
+        "entity_id": "7b318760-0c08-4324-baa0-c70e23118f2a",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXKQ550TQBFT2NYFH4PTJ",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "fe40029c-cfba-43be-a3eb-b222ee9fa0ed",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXN4K50HRP4P9R03MNVF6",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "38cb5c48-8cf7-495d-8bb5-0a991051ba64",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXQD050GDA3WS1PSSG3F9",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "a5affd64-a281-40e7-8771-842a60e93ce4",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0TPM750HYRM5JBQZXAMA6",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "7b318760-0c08-4324-baa0-c70e23118f2a",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXRSW50M92RE4J8DMAS8Z",
+        "attempts": 1,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "fe40029c-cfba-43be-a3eb-b222ee9fa0ed",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXQK950QZYVD8NXSADWAB",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "38cb5c48-8cf7-495d-8bb5-0a991051ba64",
+        "status": "obsolete",
+        "run_id": "wrun_41M8PZXT2Q50PXBZV4YQ362CC8",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "a5affd64-a281-40e7-8771-842a60e93ce4",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0TZJJ50W2F3D3W6X0JJ97",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "6e609480-95fb-48ad-a8d4-06c4ea6ecc28",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0VHTW50PC3D468YGXP3AS",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "6e609480-95fb-48ad-a8d4-06c4ea6ecc28",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0VP6150T6FQ2B2152ZNKZ",
+        "attempts": 0,
+        "last_error_code": null
+      }
+    ],
+    "sessionsRemoved": true,
+    "economicRecordsRetained": true
+  },
+  "mixedGroup": {
+    "result": "PASS",
+    "initialShareVerified": true,
+    "recoveryOfSameShare": false,
+    "groupId": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+    "orderId": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+    "maximumConcurrentContexts": 2,
+    "providerPrivateKeyRequests": 0,
+    "economicHistoryRetained": true,
+    "quote": {
+      "totalCents": 300,
+      "prepaidCents": 150,
+      "remainingCents": 150
+    },
+    "stripeInitialization": {
+      "frameHost": "js.stripe.com",
+      "publicKeyMode": "test",
+      "apiKeyObservedBeforeEntry": false,
+      "source": "Actual CardElement iframe apiKey before PAN entry"
+    },
+    "shareBeforeBrowserClose": {
+      "status": "paid",
+      "abortedShareReconcile": 1,
+      "threeDsAuthorizeControlClicked": true,
+      "observedAt": "2026-12-01T14:42:13.365Z"
+    },
+    "sharePaid": {
+      "id": "bcf243ca-b564-40fd-bd19-b1ae9be567c0",
+      "status": "paid",
+      "providerIntentId": "pi_3UhsFxAPiFV6wt8h3M3SzwBi",
+      "amountCents": 150,
+      "observedAfterClose": false
+    },
+    "providerSandboxEvidence": {
+      "id": "pi_3UhsFxAPiFV6wt8h3M3SzwBi",
+      "status": "requires_action",
+      "livemode": false,
+      "amount": 150,
+      "requestId": "req_uXL6oStbrI9a9V"
+    },
+    "completed": {
+      "id": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+      "status": "completed",
+      "payment": "cash_paid",
+      "settlement": {
+        "groupId": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "prepaidCents": 150,
+        "remainingCents": 150,
+        "paidCents": 300,
+        "cashDueCents": 0,
+        "refundedProductCents": 0,
+        "refundedCents": 0,
+        "refundPendingCents": 0,
+        "refundFailedCents": 0
+      }
+    },
+    "refund": {
+      "orderId": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+      "status": "completed",
+      "settlement": {
+        "groupId": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "prepaidCents": 150,
+        "remainingCents": 150,
+        "paidCents": 300,
+        "cashDueCents": 0,
+        "refundedProductCents": 300,
+        "refundedCents": 300,
+        "refundPendingCents": 0,
+        "refundFailedCents": 0
+      },
+      "card": {
+        "amountCents": 150,
+        "providerIntentId": "pi_3UhsFxAPiFV6wt8h3M3SzwBi",
+        "refundId": "re_3UhsFxAPiFV6wt8h33kXaAAp",
+        "status": "refunded"
+      },
+      "cash": {
+        "amountCents": 150,
+        "status": "refunded"
+      },
+      "compositionPreserved": true,
+      "alreadyTerminalBeforeBrowserClose": true
+    },
+    "groupEmails": [
+      {
+        "event": "share_paid",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "refund_succeeded",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "refund_succeeded",
+        "status": "sent",
+        "errorCode": null
+      }
+    ],
+    "orderEmails": [
+      {
+        "event": "received",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "accepted",
+        "status": "sent",
+        "errorCode": null
+      },
+      {
+        "event": "ready",
+        "status": "sent",
+        "errorCode": null
+      }
+    ],
+    "jobs": [
+      {
+        "kind": "group-payment",
+        "entity_id": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "related_id": "bcf243ca-b564-40fd-bd19-b1ae9be567c0",
+        "status": "obsolete",
+        "run_id": null,
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+        "related_id": "fa1c5ae4c5aa1661170d645773da480296735fe56d7bf9b24f6df4d09206d484",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0XA0Y50GSFCZEFT44C3MJ",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "group-settlement",
+        "entity_id": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "related_id": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+        "status": "done",
+        "run_id": "wrun_41M8S0XGJE50VZCE6XHS4PMBH4",
+        "attempts": 1,
+        "last_error_code": null
+      },
+      {
+        "kind": "group-checkout",
+        "entity_id": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "related_id": null,
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0X10M50J6NPGH3CTH24AV",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "order",
+        "entity_id": "cc32316b-b55a-4a59-aca1-ac1e5a857fdd",
+        "related_id": null,
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0X1J250GT1ZGM8424T2VB",
+        "attempts": 0,
+        "last_error_code": null
+      },
+      {
+        "kind": "email",
+        "entity_id": "b0996c1f-8c99-4a17-aa81-d342a31d8092",
+        "related_id": "fa1c5ae4c5aa1661170d645773da480296735fe56d7bf9b24f6df4d09206d484",
+        "status": "obsolete",
+        "run_id": "wrun_41M8S0XKM850VEMZN23E6XSK1Z",
+        "attempts": 0,
+        "last_error_code": null
+      }
+    ],
+    "sessionsRemoved": true
+  },
+  "legacyCancellation": {
+    "result": "PASS",
+    "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+    "apiDeploymentId": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+    "orderId": "4b330a85-7923-4fa9-a0b6-5928bc9bf423",
+    "providerIntentId": "pi_3Uho1yAPiFV6wt8h3KYHeJVD",
+    "startedAt": "2026-12-01T14:43:00.859Z",
+    "providerOperations": "No direct Stripe SDK call; one authenticated canonical POST intentionally reads the existing provider intent",
+    "manualEvidenceImported": false,
+    "newOrders": 0,
+    "newPayments": 0,
+    "before": {
+      "status": "cancelled",
+      "payment": "failed",
+      "confirmation": false,
+      "jobs": [
+        {
+          "kind": "email",
+          "status": "obsolete",
+          "generation": 1,
+          "run_id": "wrun_41M8RHZAHZ50XD8RGPCRNNB6FG",
+          "attempts": 0,
+          "due_at": "2026-12-01T10:21:27.376Z",
+          "updated_at": "2026-12-01T10:21:30.837Z",
+          "last_error_code": null
+        },
+        {
+          "kind": "order",
+          "status": "running",
+          "generation": 3,
+          "run_id": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+          "attempts": 14,
+          "due_at": "2026-12-01T14:49:10.135Z",
+          "updated_at": "2026-12-01T14:34:10.143Z",
+          "last_error_code": null
+        }
+      ]
+    },
+    "httpStatus": 200,
+    "after": {
+      "status": "cancelled",
+      "payment": "failed",
+      "confirmation": true,
+      "jobs": [
+        {
+          "kind": "order",
+          "status": "obsolete",
+          "generation": 3,
+          "run_id": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+          "attempts": 14,
+          "due_at": "2026-12-01T14:49:10.135Z",
+          "updated_at": "2026-12-01T14:43:03.163Z",
+          "last_error_code": null
+        },
+        {
+          "kind": "email",
+          "status": "obsolete",
+          "generation": 1,
+          "run_id": "wrun_41M8RHZAHZ50XD8RGPCRNNB6FG",
+          "attempts": 0,
+          "due_at": "2026-12-01T10:21:27.376Z",
+          "updated_at": "2026-12-01T10:21:30.837Z",
+          "last_error_code": null
+        }
+      ]
+    },
+    "economicOrderUnchanged": true,
+    "markerSource": "Authoritative provider response observed by the newly deployed service",
+    "oldWorldRunId": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+    "oldWorldRetirement": "Observe readonly during the new hour; no claim of global provider call counts",
+    "sessionsRemoved": true,
+    "finishedAt": "2026-12-01T14:43:02.316Z"
+  },
+  "legacyWorkflowRetirement": {
+    "afterWake": {
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "label": "after-wake",
+      "checkedAt": "2026-12-01T14:49:55.458Z",
+      "oldRunId": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+      "worldStatus": "completed",
+      "canonical": {
+        "id": "4b330a85-7923-4fa9-a0b6-5928bc9bf423",
+        "status": "cancelled",
+        "payment": "failed",
+        "providerIntentId": "pi_3Uho1yAPiFV6wt8h3KYHeJVD",
+        "reservationReleased": true
+      },
+      "cancellationConfirmed": true,
+      "canonicalDigest": "f19b26616774fa40880ee87088f55df448a3b6173335ffc45d227daa6623cbc1",
+      "jobs": [
+        {
+          "kind": "order",
+          "status": "obsolete",
+          "generation": 3,
+          "run_id": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+          "attempts": 14,
+          "due_at": "2026-12-01T14:49:10.135Z",
+          "updated_at": "2026-12-01T14:43:03.163Z",
+          "last_error_code": null
+        }
+      ],
+      "readOnly": true,
+      "workflowsStarted": 0,
+      "reconciliations": 0,
+      "directProviderCalls": 0,
+      "expectedAfterCanonicalReconcile": {
+        "generation": 3,
+        "attempts": 14,
+        "status": "obsolete"
+      },
+      "stableJob": true
+    },
+    "afterHour": {
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "label": "after-hour",
+      "checkedAt": "2026-12-01T15:47:50.437Z",
+      "oldRunId": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+      "worldStatus": "completed",
+      "canonical": {
+        "id": "4b330a85-7923-4fa9-a0b6-5928bc9bf423",
+        "status": "cancelled",
+        "payment": "failed",
+        "providerIntentId": "pi_3Uho1yAPiFV6wt8h3KYHeJVD",
+        "reservationReleased": true
+      },
+      "cancellationConfirmed": true,
+      "canonicalDigest": "f19b26616774fa40880ee87088f55df448a3b6173335ffc45d227daa6623cbc1",
+      "jobs": [
+        {
+          "kind": "order",
+          "status": "obsolete",
+          "generation": 3,
+          "run_id": "wrun_41M8RHZA6850N1M5VAM8R8AMNW",
+          "attempts": 14,
+          "due_at": "2026-12-01T14:49:10.135Z",
+          "updated_at": "2026-12-01T14:43:03.163Z",
+          "last_error_code": null
+        }
+      ],
+      "readOnly": true,
+      "workflowsStarted": 0,
+      "reconciliations": 0,
+      "directProviderCalls": 0,
+      "expectedAfterCanonicalReconcile": {
+        "generation": 3,
+        "attempts": 14,
+        "status": "obsolete"
+      },
+      "stableJob": true
+    }
+  },
+  "sourceArtifacts": [
+    {
+      "path": ".codex/evidence/cloud-commerce-f4faf8a3da99.json",
+      "sha256": "0a3bf801568ad7814be00b00cf48a53b92102c6012b05a70d44cb87b4076f281"
+    },
+    {
+      "path": ".codex/evidence/cloud-group-commerce-f4faf8a3da99.json",
+      "sha256": "1a92356f52b257f0ee59647c8864f1795d6edc60a927a7484aa97877ab117ece"
+    },
+    {
+      "path": ".codex/evidence/legacy-cancellation-f4faf8a3da99.json",
+      "sha256": "225bcb24cf316db3e193a1c02fb6ff089d26650931d623243b149c4f5255cef0"
+    },
+    {
+      "path": ".codex/evidence/legacy-retirement-f4faf8a3da99-after-wake.json",
+      "sha256": "4ff8d08991d319b152a86fa605bb83ff45c220ebcd48c8c015c59b6ba6c0bb31"
+    },
+    {
+      "path": ".codex/evidence/legacy-retirement-f4faf8a3da99-after-hour.json",
+      "sha256": "36ef25f7327fd78883169b8058f3c80e0fd4979c451e0a7b3af6102529838f36"
+    }
+  ],
+  "precedingHarnessAttemptFile": "native-harness-attempt-f4faf8a.json",
+  "limits": [
+    "SMTP sent attests provider acceptance, not inbox delivery.",
+    "Paid/refunded before browser close is not relabeled as an autonomous transition after close.",
+    "Cash restitution is canonical sandbox bookkeeping, not a physical exchange.",
+    "Earlier 0cf initial-share failure and failed/interrupted harness attempts remain historical evidence."
+  ],
+  "frozenPrivateHarnessSourceManifest": {
+    "path": ".codex/neon-migration/verified-harness-f4faf8a3da99-20261201/manifest.json",
+    "sha256": "d838acbe278a01014212071d59643adf1cae9f6a1969883314fbc3ff0c8a1529"
+  }
+}

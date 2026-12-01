@@ -1,0 +1,319 @@
+{
+  "result": "PASS",
+  "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+  "recordedAt": "2026-12-01T15:48:28.841220+00:00",
+  "scope": "Verified runtime candidate; subsequent evidence/documentation-only commit is checked again on actual aliases after its push.",
+  "environment": "sandbox test served by Vercel Production aliases",
+  "remotePush": {
+    "observedAt": "2026-12-01T14:25:13.856331+00:00",
+    "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+    "branch": "main",
+    "remote": "origin/main",
+    "remoteVerified": true,
+    "runtimeSourceCommit": "716dc4e5df21ace577f833948220bb7158b8be05",
+    "runtimeUnchangedFromVerifiedSource": true,
+    "documentationEvidenceOnlyPaths": [
+      ".agents/design/2026-11-30-neon-realtime/RESUME.md",
+      ".agents/design/2026-11-30-neon-realtime/REVIEW.md",
+      ".agents/design/2026-11-30-neon-realtime/audit.md",
+      ".agents/design/2026-11-30-neon-realtime/evidence/README.md",
+      ".agents/design/2026-11-30-neon-realtime/evidence/cloud-release.json",
+      ".agents/design/2026-11-30-neon-realtime/evidence/cost-comparison.json",
+      ".agents/design/2026-11-30-neon-realtime/evidence/deployment-block-716dc4e.json",
+      ".agents/design/2026-11-30-neon-realtime/evidence/hosted-acceptance-0cfb954.json",
+      ".agents/product-definition/architecture/pilot-deployment.md",
+      ".agents/product-definition/current-state.md",
+      ".agents/product-definition/decisions.md",
+      ".agents/product-definition/flow-inventory.md",
+      ".agents/product-definition/flows/backend-observability.md",
+      ".agents/product-definition/roadmap.md",
+      "apps/admin/README.md",
+      "apps/client/README.md",
+      "services/checkout-api/observability.md",
+      "services/checkout-api/online-deployment.md",
+      "services/checkout-api/pilot-operations.md"
+    ],
+    "localGate": "PASS_ASSESSMENT_OF_COMPLETED_PHASES_ON_IDENTICAL_RUNTIME_SOURCE",
+    "originalVerifyWebFailureRetained": true,
+    "canonicalNextTypesAndWorkspaceTypecheck": "PASS",
+    "repositoryClean": true,
+    "cloudAcceptance": "BLOCKED_EXTERNAL_QUOTA_NOT_STARTED",
+    "noPaymentPlanOrLimitChanges": true
+  },
+  "deployments": [
+    {
+      "surface": "api",
+      "id": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "readyState": "READY",
+      "alias": "api.pizzaos.app",
+      "aliasMatches": true,
+      "nodeVersion": "24.x",
+      "regions": [
+        "fra1"
+      ]
+    },
+    {
+      "surface": "client",
+      "id": "dpl_8VCw5TqvwuqdkBVWpMgUaVs6nuSU",
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "readyState": "READY",
+      "alias": "client.pizzaos.app",
+      "aliasMatches": true,
+      "nodeVersion": "24.x",
+      "regions": [
+        "iad1"
+      ]
+    },
+    {
+      "surface": "admin",
+      "id": "dpl_CrbgLj6ULdr6kb3G1sdJ4hqCuGNM",
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "readyState": "READY",
+      "alias": "admin.pizzaos.app",
+      "aliasMatches": true,
+      "nodeVersion": "24.x",
+      "regions": [
+        "iad1"
+      ]
+    },
+    {
+      "surface": "landing",
+      "id": "dpl_APQCudyvGs9DyGaKFyM9gA1Q6YGH",
+      "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+      "readyState": "READY",
+      "alias": "www.pizzaos.app",
+      "aliasMatches": true,
+      "nodeVersion": "24.x",
+      "regions": [
+        "iad1"
+      ]
+    }
+  ],
+  "riderAlias": {
+    "deploymentId": "dpl_CrbgLj6ULdr6kb3G1sdJ4hqCuGNM",
+    "matchesAdmin": true
+  },
+  "readOnlyHttpChecks": [
+    {
+      "name": "api-health",
+      "url": "https://api.pizzaos.app/health",
+      "status": 200,
+      "finalUrl": "https://api.pizzaos.app/health",
+      "requestIdPresent": true,
+      "requestId": "6577eeb8-357f-4053-8270-9a328f31b34c",
+      "contentType": "application/json; charset=utf-8",
+      "htmlTitle": null,
+      "passed": true
+    },
+    {
+      "name": "landing",
+      "url": "https://www.pizzaos.app/",
+      "status": 200,
+      "finalUrl": "https://www.pizzaos.app/",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS | Gestionale per pizzerie: ordini, marketing e analytics",
+      "passed": true
+    },
+    {
+      "name": "client",
+      "url": "https://client.pizzaos.app/",
+      "status": 200,
+      "finalUrl": "https://client.pizzaos.app/",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS Client",
+      "passed": true
+    },
+    {
+      "name": "store-one",
+      "url": "https://napopizza.pizzaos.app/ordina",
+      "status": 200,
+      "finalUrl": "https://napopizza.pizzaos.app/ordina",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS Client",
+      "passed": true
+    },
+    {
+      "name": "store-two",
+      "url": "https://lapizzaspeciale.pizzaos.app/ordina",
+      "status": 200,
+      "finalUrl": "https://lapizzaspeciale.pizzaos.app/ordina",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS Client",
+      "passed": true
+    },
+    {
+      "name": "admin",
+      "url": "https://admin.pizzaos.app/",
+      "status": 200,
+      "finalUrl": "https://admin.pizzaos.app/",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS Admin",
+      "passed": true
+    },
+    {
+      "name": "rider",
+      "url": "https://rider.pizzaos.app/",
+      "status": 200,
+      "finalUrl": "https://rider.pizzaos.app/",
+      "requestIdPresent": false,
+      "requestId": null,
+      "contentType": "text/html; charset=utf-8",
+      "htmlTitle": "PizzaOS Rider",
+      "passed": true
+    },
+    {
+      "name": "client-proxy-session",
+      "url": "https://client.pizzaos.app/api/pilot/v1/pilot/session",
+      "status": 200,
+      "finalUrl": "https://client.pizzaos.app/api/pilot/v1/pilot/session",
+      "requestIdPresent": true,
+      "requestId": "5799e064-9311-4ec5-9a31-9276a3788067",
+      "contentType": "application/json; charset=utf-8",
+      "htmlTitle": null,
+      "passed": true
+    },
+    {
+      "name": "admin-proxy-session",
+      "url": "https://admin.pizzaos.app/api/pilot/v1/pilot/session",
+      "status": 200,
+      "finalUrl": "https://admin.pizzaos.app/api/pilot/v1/pilot/session",
+      "requestIdPresent": true,
+      "requestId": "5677d3d0-4716-4334-b1d6-6751b66f46f4",
+      "contentType": "application/json; charset=utf-8",
+      "htmlTitle": null,
+      "passed": true
+    },
+    {
+      "name": "rider-proxy-session",
+      "url": "https://rider.pizzaos.app/api/pilot/v1/pilot/rider/session",
+      "status": 200,
+      "finalUrl": "https://rider.pizzaos.app/api/pilot/v1/pilot/rider/session",
+      "requestIdPresent": true,
+      "requestId": "45f32ccd-b1a1-4926-a132-cd783fa66245",
+      "contentType": "application/json; charset=utf-8",
+      "htmlTitle": null,
+      "passed": true
+    }
+  ],
+  "workflow": {
+    "result": "PASS",
+    "verifiedAt": "2026-12-01T14:34:01.633Z",
+    "deployment": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+    "deploymentId": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+    "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+    "targetProjectId": "calm-glitter-31577798",
+    "targetBranchId": "br-rough-butterfly-bgla1pdz",
+    "orphanRunId": "wrun_41M8S0D95P0GZ84WB9J6QVM915",
+    "dispatcherRunId": "wrun_41M8S0DH5T0GWSA3QBXXD04S82",
+    "child": {
+      "status": "done",
+      "run_id": "wrun_41M8S0DNCE50WS3GAXWZ77TG14",
+      "attempts": 1,
+      "last_error_code": null
+    },
+    "externalProviderCallsExpected": 0
+  },
+  "releaseShaConfiguration": {
+    "observedAt": "2026-12-01T14:34:22.297Z",
+    "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+    "apiDeploymentId": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+    "productionOverrideAbsent": true,
+    "systemEnvironmentAutoExposure": true,
+    "otherVariablesUnchangedSinceApprovedCutover": true,
+    "newDeploymentAfterCutover": true,
+    "gitMetadataMatches": true,
+    "method": "Read-only Vercel configuration/deployment evidence and existing reporter Git SHA fallback; no synthetic Sentry event or claim of current alert delivery",
+    "environmentWrites": 0,
+    "result": "PASS"
+  },
+  "teamPlanAfterUserUpgrade": {
+    "observedAt": "2026-12-01T14:32:30.068Z",
+    "candidateSha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+    "method": "Read-only verification after Andrea confirmed plan upgrade; no billing or configuration changes",
+    "plan": "pro",
+    "billingStatus": "active",
+    "softBlock": null,
+    "blocked": null,
+    "health": {
+      "status": 200,
+      "vercelError": null
+    },
+    "result": "PASS"
+  },
+  "versionContinuityCheckpoints": {
+    "beforeHosted": "2026-12-01T14:34:15.180Z",
+    "duringHosted": "2026-12-01T15:00:19.659Z",
+    "afterHosted": "2026-12-01T15:47:29.042Z",
+    "sameFourReadyAliases": true,
+    "method": "Read-only control-plane checkpoints before/during/after the hosted run; no intervening deployment initiated by this task."
+  },
+  "migration": {
+    "historicalEvidenceFile": "cloud-release.json",
+    "authoritativeProject": "calm-glitter-31577798",
+    "authoritativeBranch": "br-rough-butterfly-bgla1pdz",
+    "database": "pizzaos_test",
+    "postgresMajor": 18,
+    "region": "Frankfurt",
+    "sourceFrozen": true,
+    "commercialProductionSeparate": true,
+    "additionalDdlForFollowupFixes": false,
+    "cutoverRepeated": false
+  },
+  "localGateFile": "regressions-individual-continuity.json",
+  "nativeCommerceFile": "native-commerce.json",
+  "hostedAcceptanceFile": "hosted-acceptance.json",
+  "costComparisonFile": "cost-comparison.json",
+  "costMeasurementSha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
+  "previousCandidateInitialCardFile": "native-attempt-1107bf4.json",
+  "limits": [
+    "Two stores and twenty browser contexts delimit the measured pilot.",
+    "Global mutation lock, whole-snapshot serialization and unpaginated history remain.",
+    "SMTP acceptance is not inbox delivery; physical-device Web Push reception is unverified.",
+    "No commercial readiness, current Sentry alert delivery, retention, support or tested backup/restore is implied."
+  ],
+  "sources": [
+    {
+      "path": ".codex/evidence/vercel-status-f4faf8a3da99.json",
+      "sha256": "1f24d1f09ef0691b42f696e7cf7791d52bc8ad53d5f1cd11def8772a87db1207"
+    },
+    {
+      "path": ".codex/evidence/vercel-during-hosted-f4faf8a3da99-15min.json",
+      "sha256": "09f4f28e083684ddd5b75ce2ee51b719708c2898803e08fbc1eb09fee517f727"
+    },
+    {
+      "path": ".codex/evidence/vercel-after-hosted-f4faf8a3da99.json",
+      "sha256": "c874afa26aef85b5e49f5e3bca82df9fbd45faee6b7519b00ceb555319c3b107"
+    },
+    {
+      "path": ".codex/evidence/cloud-workflow-smoke-f4faf8a3da99.json",
+      "sha256": "4f2410cd0e462d12410ef5465a7033534386501542184f453992e1193dbef99d"
+    },
+    {
+      "path": ".codex/evidence/readonly-smoke-f4faf8a3da99.json",
+      "sha256": "6e02ae2c6c8cd35b901790d420cc983066ed1de853d2f0b78b942298b9bf0044"
+    },
+    {
+      "path": ".codex/evidence/release-sha-verification-f4faf8a3da99.json",
+      "sha256": "1acb69f3f56e9c8d0c2b2a07354e7b6c9c45f423f43659c4da822ea5d80b981b"
+    },
+    {
+      "path": ".codex/evidence/code-candidate-push-f4faf8a3da99.json",
+      "sha256": "8077e40877eca8ee8a52dcac0b69cf4e85e33a0461bebfcf26944fb4f2654671"
+    },
+    {
+      "path": ".codex/evidence/team-unblocked-f4faf8a3da99.json",
+      "sha256": "fbd1f8ec949f0c641a8d6fced95045f6867d150ebe47a4058831df6038aa2141"
+    }
+  ]
+}

@@ -1,18 +1,24 @@
-# Evidenze benchmark PostgreSQL locale
+# Evidenze della stabilizzazione Realtime
 
-## Versione corretta e blocco attuale
+## Candidata corretta
 
-[`regressions-individual-continuity.json`](regressions-individual-continuity.json) registra il gate locale della correzione pubblicata nel commit `716dc4e`. [`deployment-block-716dc4e.json`](deployment-block-716dc4e.json) distingue push verificato, deploy rifiutato per quota Fluid, vecchi alias Ready e HTTP402 su tutte le superfici. Nessuna prova cloud della nuova candidata è stata avviata. I risultati storici sotto non ne certificano il comportamento.
+[`candidate-release.json`](candidate-release.json) identifica il runtime `f4faf8a3da9940a19c8d5461a63cf549abd78c5d`, distribuzioni/alias, smoke Workflow e HTTP, configurazione SHA diagnostico e target della migrazione. Il commit successivo di sola documentazione mantiene identici i sorgenti e viene verificato separatamente dopo il push.
 
-## Misura dei consumi
+[`hosted-acceptance.json`](hosted-acceptance.json): 3600009 ms continui, 240 campioni, zero errori: segnale p95 1547 ms, rilettura autorevole p95 2188 ms, recupero massimo 3507 ms. Dopo l'ora, le stesse 20 sessioni montano le app reali: 36 mutazioni e 72 osservazioni DOM, p95 1965 ms, massimo 2075 ms. Dataset1000/100/5000,20contesti su2sedi, nuova ora e UI negli stessi contesti. Nessun minuto riusato. Cleanup selettivo0 residui e conferme provider preservate. Non certifica carico attivo di5000email/pagamenti, dispositivi fisici o capacità commerciali.
 
-[`cost-comparison.json`](cost-comparison.json) conserva le due finestre UTC complete del 30 novembre e la lettura finale dopo ingestione del 1 dicembre. Sui tre progetti operativi, Fluid Memory visualizzata 19,4→0,23 GB-ore (circa −98,8%); Neon 1114→909 CU-secondi e 83.784.867→24.153.408 byte. Contatori, arrotondamenti e sensibilità sono distinti dai costi monetari o dal totale del team. I report di rete restano separati: il segmento iniziale contiene il warmup, mentre il tail AFTER di circa 52 minuti ha zero GET dati. Non è il certificato del successivo soak, delle prove economiche o dei dispositivi fisici.
+[`native-commerce.json`](native-commerce.json): primo pagamento individuale/gruppo con Elements e3DS, contanti e rimborsi canonici PASS. History conservata, sessioni rimosse; SMTP sent è accettazione. [`regressions-individual-continuity.json`](regressions-individual-continuity.json): gate 2144test/24configurazioni, fonte congelata e RED/GREEN indipendenti. [`regressions-final.json`](regressions-final.json) resta il gate precedente della1107bf4.
 
-## Prove cloud della candidata
+## Misura dei consumi e prove storiche
 
-[`cloud-release.json`](cloud-release.json) registra la candidata `0cfb9546f037c96c4e4f4146ac4203fd6131c76b`: confronto delle 9 tabelle nel cutover, privilegi fonte/destinazione, run Workflow reali e avanzamento delle scadenze arretrate, probe delle 20 app pubblicate e riepilogo del gate locale. I file grezzi privati sono identificati da SHA256; snapshot, credenziali, indirizzi e token non sono inclusi. Le prove economiche e il rilascio documentale finale sono distinti; ricezione Web Push fisica non attestata.
+[`cost-comparison.json`](cost-comparison.json) conserva due ore UTC complete del30novembre e tre letture Vercel, ultima dopo ingestione il 1 dicembre. API/client/admin19,4→0,23GB-ore visualizzate, circa−98,8%; Neon 1114→909 CU-secondi ed egress83.784.867→24.153.408 byte. Aggregati arrotondati con attività di sfondo, non importi di fattura/totale del team. Attribuiti a0cf, non alla nuova SHA. Tail AFTER52minuti senza GET dati; warmup/confine calendario separati.
 
-[`hosted-acceptance-0cfb954.json`](hosted-acceptance-0cfb954.json) riassume la nuova ora continua SDK del 1 dicembre: 240 campioni, zero errori, rilettura p95 2325 ms e recupero massimo 3355 ms. La prova distinta delle 20 app reali completa 36 mutazioni e 72 osservazioni DOM, p95 2028 ms, zero errori. Il primo tentativo UI fallito per una callback dello strumento resta conservato con la correzione di sola strumentazione; non sono rimossi campioni né uniti minuti di run interrotti. Entrambe le prove usano il dataset completo 1000/100/5000 e concludono con cleanup selettivo. Il report espone hash delle prove grezze e limiti del carico.
+[`cloud-release.json`](cloud-release.json) conserva cutover/bootstrap della0cf:9digest uguali, fonte in sola lettura, nuovo target e job reali. [`hosted-acceptance-0cfb954.json`](hosted-acceptance-0cfb954.json) conserva la precedente ora SDK e la sua UI distinta. Il run interrotto58minuti e il primo soak3090ms restano rispettivamente incompleto e fallito.
+
+[`native-attempt-1107bf4.json`](native-attempt-1107bf4.json) conserva primo pagamento FAIL e distinta scadenza naturale PASS, senza replay. [`poc-development-failure.json`](poc-development-failure.json) conserva la trace RSC: errore primario, HMR concomitante, CTA secondario nel teardown; nessuna causa retroattiva inventata per il precedente timeout. POC finale su build/start di produzione, stessi casi/worker/retry/soglie.
+
+[`native-harness-attempt-f4faf8a.json`](native-harness-attempt-f4faf8a.json) conserva il primo tentativo nativo f4 interrotto sul preventivo, nessun ordine creato e correzione deterministica dell'encoding del solo strumento. Il tentativo successivo usa log e provenienza distinti; il FAIL rimane nella cronologia.
+
+I report pubblici omettono snapshot, contatti e credenziali; i grezzi privati sono identificati da hash. SHA256 dei test indica i byte locali congelati; i blob Git identificano il sorgente normalizzato tra sistemi con fine riga diversi.
 
 ## Prove locali
 

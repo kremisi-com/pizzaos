@@ -1,4 +1,47 @@
+# Punto di consegna — collaudi conclusi, verifica finale del rilascio
+
+Andrea ha aggiornato Vercel a Pro e autorizzato la ripresa. Tutti i collaudi richiesti del runtime `f4faf8a3da9940a19c8d5461a63cf549abd78c5d` sono PASS. Questo commit contiene solo documentazione/evidenze rispetto a quella versione: il suo SHA effettivo è ricavabile da Git e viene verificato sul remoto e sugli alias dopo il push. I riscontri post-push sono salvati privatamente e riportati nella risposta finale della chat. Non spegnere il computer: se ne occupa esclusivamente la chat di coordinamento.
+
+## Prove concluse
+
+- Locale: 2144 test/226 file, Node24.22.3 e PG18; statica, build12, POC8 e nuova matrice operativa23 complete sul medesimo sorgente congelato. Assessment24configurazioni/102esecuzioni/92scenari, senza riclassificare il precedente verify:web FAIL di trasporto locale. Prove e limiti in `evidence/regressions-individual-continuity.json`.
+- Individuale nuovo: contanti completati e aggiornamento DOM; prima carta con Elements/3DS reale, quindi annullamento/rimborso. Gruppo iniziale nuovo: anticipo carta150centesimi e saldo contanti150, completamento e rimborso misto300, comanda e totale conservati. Email native sent (accettazione), sessioni finanziarie rimosse e storia economica conservata.
+- Legacy autorizzato4b330: normale POST200, conferma privata acquisita dal servizio e ordine invariato. Vecchio World completed dopo la sveglia e ancora dopo l'ora, jobgen3/attempts14obsolete e digest economico invariati. Nessun providerSDK dal verificatore per questi controlli.
+- Nuova ora continua:3600009ms/240campioni/zero errori, segnale p951547ms, rilettura p952188ms, recupero massimo3507ms. Poi gli STESSI20contesti nelle app reali:36mutazioni/72DOM, p951965ms/max2075ms. Namespace, sessioni, utenti e job sintetici residui0; conferme provider preservate. `evidence/hosted-acceptance.json`, `native-commerce.json` e `candidate-release.json`.
+- Tutti4alias Ready sulla stessa candidata prima/durante/dopo l'ora; smoke Workflow reale e10checkHTTP/proxy PASS. SHA diagnostico automatico verificato, DSN/altreenv invariati. FontePG17 sola lettura, targetPG18 test autorevole e produzione distinta; nessuna migrazione ripetuta o nuovaDDL per i fix.
+- Due oreUTC di consumi già concluse e attribuite0cf:19,4→0,23GBore visualizzate sui3progetti operativi≈−98,8%; non fattura/teamtotal. Neon1114→909CUsecondi, egress83.784.867→24.153.408byte. Non ripeterle né attribuirle retroattivamente alla nuovaSHA.
+- Test intermedi FAIL/interrotti conservati con hash, compreso il primo tentativo f4 bloccato sul preventivo per encoding dello strumento, senza nuovi ordini. Harness PASS congelato in `.codex/neon-migration/verified-harness-f4faf8a3da99-20261201/manifest.json`.
+- Agentbackend conferma processi4436/14500 e ChromiumPlaywright terminati. Container locale dedicato PG18 fermato con dati preservati. Nessun processo locale necessario a tenere online il sistema; Workflow è serverless nello stesso servizio.
+
+## Verifica successiva al push di questo documento
+
+Questi passaggi sono eseguiti nella stessa attività, senza una nuova ora né nuovi pagamenti: remoto==HEAD, diff da f4 limitato a Markdown/evidenzeJSON, quattro aliasReady sullaSHAfinale, smokeWorkflow, configurazioneSHA e HTTP/proxy in sola lettura. Rigenerare gateprivato, poi `postdeploy-economic-readonly.mts` con SHAfinale e financeEvidenceSHA=f4: soliGET autenticati dei due ordini individuali nuovi, ordine gruppo e legacy4b330; massimo2sessioni temporanee e cleanup esatto. Non eseguire un nuovo checkout o restore globale. Report finali `.codex/evidence/postdeploy-economic-readonly-<SHA12finale>.json` e report di consegna, senza autoriferimento del commit.
+
+## Limiti mantenuti
+
+Audit87decisioni storiche/15rilievi della base, non87debiti aperti. Restano snapshot/lock globale sulle mutazioni e storico senza paginazione/retention. Due sedi/venti sessioni delimitano il carico provato. WebPush su dispositivi fisici, validazione commerciale menu, D16/D31, backup/ripristino operativo, alert/retention e supporto restano distinti dall'esito del pilota web sandbox. Andrea intende gestire manualmente il downgrade il31dicembre controllando prima il rinnovo; nessuna modifica automatica di fatturazione o promemoria impostati.
+
+## Cronologia operativa precedente
+
+Le sezioni seguenti conservano lo stato osservato prima della conclusione dei collaudi; non prevalgono sul punto di consegna sopra.
+
 # Punto di ripresa — implementazione attiva, cloud bloccato per quota
+
+## Aggiornamento dopo lo sblocco — 1 dicembre, 14:34 UTC
+
+Andrea ha aggiornato il piano e autorizzato esplicitamente la ripresa del collaudo. GET del team alle14:32UTC: Pro attivo, nessun softBlock e health200. La fotografia del blocco sotto è storica. Andrea intende occuparsi manualmente del downgrade il31dicembre, verificando prima la data del rinnovo; nessuna modifica automatica di fatturazione o promemoria è stata impostata.
+
+HEAD e remoto ora `f4faf8a3da9940a19c8d5461a63cf549abd78c5d`, repository pulito alla ripresa; rispetto al runtime `716dc4e` cambia solo documentazione/evidenze (19file). Tutti quattro deploy Ready e alias uguali alla SHA, verificati14:34UTC: API `dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz`, client `dpl_8VCw5TqvwuqdkBVWpMgUaVs6nuSU`, admin/rider `dpl_CrbgLj6ULdr6kb3G1sdJ4hqCuGNM`, landing `dpl_APQCudyvGs9DyGaKFyM9gA1Q6YGH`.
+
+Workflow realePASS14:34:01UTC; childdone/un tentativo/nessun errore. ReadonlyHTTP10checkPASS, rideralias corrispondente e x-request-id dei tre proxy verificati. SHAautomatico/altreenvimmutatePASS. Archivi perSHA12 e gateprivato aggiornati. GO a backend_audit per individuale→gruppo iniziale→legacyesatto→nuovaoraSDK240+UI36 stessi20contesti. Nessuna nuova migrazione o bootstrap.
+
+Il primo tentativo individuale si ferma prima della conferma d'ordine: timeout dello strumento in attesa quote. Il sorgente privato `cloud-commerce.mts` non è UTF8 valido (bytecp1252 nell'etichetta disponibilità), mentre il testo prodotto è corretto. Il waiter non gestito termina il processo prima del report canonico. Preservazione del tentativo e verifica economica/cleanup in corso a cura dell'agente; nessun rerun prima di quei riscontri e revisione del coordinatore. Gruppo/legacy/oraSDK non avviati. I template documentali privati sono preparati per i risultati finali, ma non sono stati eseguiti né dichiarati PASS.
+
+Aggiornamento14:44UTC: tentativo fallito conservato, zero nuovi ordini nell'intervallo e zero sessioni/browser; encoding del solo script corretto, handler delle promesse verificato offline. Secondo tentativo distinto autorizzato: individualePASS14:41:39, cash `a5affd64-a281-40e7-8771-842a60e93ce4`, carta `6e609480-95fb-48ad-a8d4-06c4ea6ecc28`, 3DS reale e rimborso `re_3UhsFDAPiFV6wt8h2ulcBnJQ`. Pagamento già concluso prima della chiusura del browser. Gruppo inizialePASS14:42:42, gruppo `b0996c1f-8c99-4a17-aa81-d342a31d8092`, ordine `cc32316b-b55a-4a59-aca1-ac1e5a857fdd`, carta/contanti150centesimi ciascuno, rimborso totale300. LegacyPOST200PASS14:43:02, ordine economico invariato e conferma privata acquisita; jobobsolete, vecchio runWorld da osservare dopo14:49UTC. Tutte le sessioni finanziarie rimosse.
+
+Nuova ora SDK/UI avviata da backend_audit, exec55413, NodePID4436/supervisor14500; log `.codex/evidence/hosted-f4faf8a3da99-run.log`, progress JSON omonimo con suffisso-progress, checkpoint-sdk-checkpoint. Campionamento inizia circa14:44UTC con20live, 240tentativi/15s e durata minima3600000ms, poi36mutazioni DOM negli stessi20contesti. Non avviare altre prove/deploy/env durante l'ora. Alla fine verificare reportPASS, tutte le latenze/recuperi/soglie, cleanup selettivo e assenza processi/sessioni/namespace. Non pubblicare un esito sulla base dei soli progressi. Nuova evidenza pubblica del primo tentativo: `evidence/native-harness-attempt-f4faf8a.json` (FAILconservato/nessunaeconomia).
+
+## Fotografia precedente allo sblocco
 
 La pausa notturna è revocata per esplicita autorizzazione di Andrea. Nessuna nuova pausa richiesta. Stato del 1 dicembre 2026, 14:19 UTC / 15:19 italiane. Non spegnere il computer: se ne occupa esclusivamente la chat di coordinamento a conclusione del lavoro.
 

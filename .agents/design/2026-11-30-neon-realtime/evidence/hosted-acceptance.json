@@ -1,0 +1,438 @@
+{
+  "result": "PASS",
+  "sha": "f4faf8a3da9940a19c8d5461a63cf549abd78c5d",
+  "apiDeploymentId": "dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz",
+  "environment": "sandbox test served by Vercel Production aliases",
+  "kind": "New continuous SDK hour then UI on the SAME20contexts and SAME current candidate; no historical SDK proof reused",
+  "startedAt": "2026-12-01T14:43:28.182Z",
+  "finishedAt": "2026-12-01T15:47:03.834Z",
+  "contexts": 20,
+  "stores": 2,
+  "terminalOrders": 1000,
+  "notesProbeOrders": 12,
+  "groups": 100,
+  "emails": 5000,
+  "initialSockets": 20,
+  "peakSockets": 20,
+  "newSdkHourExecuted": true,
+  "historicalSdkProofReused": false,
+  "sdkMeasurement": {
+    "startedAt": "2026-12-01T14:43:59.830Z",
+    "finishedAt": "2026-12-01T15:43:59.839Z",
+    "elapsedMs": 3600009,
+    "minimumDurationMs": 3600000,
+    "plannedAttempts": 240,
+    "cadenceMs": 15000,
+    "failedSamples": 0,
+    "maxRecoveryMs": 3507,
+    "authorizationLatency": {
+      "count": 1428,
+      "p50Ms": 437,
+      "p95Ms": 791,
+      "maxMs": 2552
+    },
+    "renewalLatency": {
+      "count": 1408,
+      "p50Ms": 22,
+      "p95Ms": 25,
+      "maxMs": 2373
+    },
+    "datasetCounts": {
+      "operatorOrders": [
+        506,
+        523
+      ],
+      "operatorEmails": [
+        2500,
+        2550
+      ],
+      "scopedRowsAtStart": [
+        10,
+        10,
+        2,
+        2,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        2,
+        2,
+        2,
+        2
+      ],
+      "scopedRowsAtEnd": [
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "harnessDirectSqlUploadsDuringSampling": 0,
+    "writes": "hosted notes PATCH only; application persistence still executes its normal transaction",
+    "failedLatencyConvention": "Failed attempts remain in the sample list and latency arrays using elapsed time until failure; any failed attempt makes the gate FAIL.",
+    "samples": 240,
+    "forcedRecoveries": [
+      {
+        "identity": 0,
+        "elapsedMs": 2917,
+        "ok": true
+      },
+      {
+        "identity": 1,
+        "elapsedMs": 3507,
+        "ok": true
+      },
+      {
+        "identity": 2,
+        "elapsedMs": 3276,
+        "ok": true
+      },
+      {
+        "identity": 3,
+        "elapsedMs": 2966,
+        "ok": true
+      },
+      {
+        "identity": 4,
+        "elapsedMs": 2927,
+        "ok": true
+      },
+      {
+        "identity": 5,
+        "elapsedMs": 2906,
+        "ok": true
+      },
+      {
+        "identity": 6,
+        "elapsedMs": 3226,
+        "ok": true
+      },
+      {
+        "identity": 7,
+        "elapsedMs": 2942,
+        "ok": true
+      },
+      {
+        "identity": 8,
+        "elapsedMs": 3209,
+        "ok": true
+      },
+      {
+        "identity": 9,
+        "elapsedMs": 3123,
+        "ok": true
+      },
+      {
+        "identity": 10,
+        "elapsedMs": 3206,
+        "ok": true
+      },
+      {
+        "identity": 11,
+        "elapsedMs": 3291,
+        "ok": true
+      },
+      {
+        "identity": 12,
+        "elapsedMs": 3099,
+        "ok": true
+      },
+      {
+        "identity": 13,
+        "elapsedMs": 3227,
+        "ok": true
+      },
+      {
+        "identity": 14,
+        "elapsedMs": 2993,
+        "ok": true
+      },
+      {
+        "identity": 15,
+        "elapsedMs": 3086,
+        "ok": true
+      },
+      {
+        "identity": 16,
+        "elapsedMs": 3379,
+        "ok": true
+      },
+      {
+        "identity": 17,
+        "elapsedMs": 2863,
+        "ok": true
+      },
+      {
+        "identity": 18,
+        "elapsedMs": 3417,
+        "ok": true
+      },
+      {
+        "identity": 19,
+        "elapsedMs": 3059,
+        "ok": true
+      }
+    ],
+    "allReconnectIntervals": [
+      {
+        "identity": 0,
+        "from": 1796136331875,
+        "to": 1796136332765,
+        "elapsedMs": 890,
+        "completed": true
+      },
+      {
+        "identity": 1,
+        "from": 1796136511875,
+        "to": 1796136513352,
+        "elapsedMs": 1477,
+        "completed": true
+      },
+      {
+        "identity": 2,
+        "from": 1796136691874,
+        "to": 1796136693115,
+        "elapsedMs": 1241,
+        "completed": true
+      },
+      {
+        "identity": 3,
+        "from": 1796136871862,
+        "to": 1796136872806,
+        "elapsedMs": 944,
+        "completed": true
+      },
+      {
+        "identity": 4,
+        "from": 1796137051860,
+        "to": 1796137052760,
+        "elapsedMs": 900,
+        "completed": true
+      },
+      {
+        "identity": 5,
+        "from": 1796137231858,
+        "to": 1796137232743,
+        "elapsedMs": 885,
+        "completed": true
+      },
+      {
+        "identity": 6,
+        "from": 1796137411858,
+        "to": 1796137413058,
+        "elapsedMs": 1200,
+        "completed": true
+      },
+      {
+        "identity": 7,
+        "from": 1796137591882,
+        "to": 1796137592794,
+        "elapsedMs": 912,
+        "completed": true
+      },
+      {
+        "identity": 8,
+        "from": 1796137771873,
+        "to": 1796137773051,
+        "elapsedMs": 1178,
+        "completed": true
+      },
+      {
+        "identity": 9,
+        "from": 1796137951874,
+        "to": 1796137952965,
+        "elapsedMs": 1091,
+        "completed": true
+      },
+      {
+        "identity": 10,
+        "from": 1796138131867,
+        "to": 1796138133043,
+        "elapsedMs": 1176,
+        "completed": true
+      },
+      {
+        "identity": 11,
+        "from": 1796138311873,
+        "to": 1796138313132,
+        "elapsedMs": 1259,
+        "completed": true
+      },
+      {
+        "identity": 12,
+        "from": 1796138491871,
+        "to": 1796138492942,
+        "elapsedMs": 1071,
+        "completed": true
+      },
+      {
+        "identity": 13,
+        "from": 1796138671874,
+        "to": 1796138673070,
+        "elapsedMs": 1196,
+        "completed": true
+      },
+      {
+        "identity": 14,
+        "from": 1796138851882,
+        "to": 1796138852842,
+        "elapsedMs": 960,
+        "completed": true
+      },
+      {
+        "identity": 15,
+        "from": 1796139031873,
+        "to": 1796139032934,
+        "elapsedMs": 1061,
+        "completed": true
+      },
+      {
+        "identity": 16,
+        "from": 1796139211875,
+        "to": 1796139213226,
+        "elapsedMs": 1351,
+        "completed": true
+      },
+      {
+        "identity": 17,
+        "from": 1796139391871,
+        "to": 1796139392701,
+        "elapsedMs": 830,
+        "completed": true
+      },
+      {
+        "identity": 18,
+        "from": 1796139571867,
+        "to": 1796139573257,
+        "elapsedMs": 1390,
+        "completed": true
+      },
+      {
+        "identity": 19,
+        "from": 1796139751874,
+        "to": 1796139752908,
+        "elapsedMs": 1034,
+        "completed": true
+      }
+    ]
+  },
+  "signalUpperBound": {
+    "count": 240,
+    "p50Ms": 1235,
+    "p95Ms": 1547,
+    "maxMs": 3202
+  },
+  "authoritativeRefreshUpperBound": {
+    "count": 240,
+    "p50Ms": 1742,
+    "p95Ms": 2188,
+    "maxMs": 3709
+  },
+  "apiResponse": {
+    "count": 240,
+    "p50Ms": 1338,
+    "p95Ms": 1639,
+    "maxMs": 2104
+  },
+  "recovery": {
+    "count": 20,
+    "p50Ms": 3099,
+    "p95Ms": 3417,
+    "maxMs": 3507
+  },
+  "productUi": {
+    "kind": "Same20contexts after one complete SDK hour; custom SDK sockets closed before real apps mount",
+    "mountedApps": 20,
+    "mutations": 36,
+    "customerAndOperatorDomUpperBound": {
+      "count": 72,
+      "p50Ms": 1786,
+      "p95Ms": 1965,
+      "maxMs": 2075
+    },
+    "actualAppOrdersResponseUpperBound": {
+      "count": 72,
+      "p50Ms": 1788,
+      "p95Ms": 1973,
+      "maxMs": 2071
+    },
+    "result": "PASS"
+  },
+  "errors": [],
+  "selectiveCleanup": true,
+  "cleanupOwnership": {
+    "namespaceReferences": 0,
+    "sessions": 0,
+    "users": 0,
+    "syntheticJobs": 0
+  },
+  "providerCancellationConfirmations": {
+    "preserved": true,
+    "hashes": {
+      "seedBefore": "f72dfd647165ee47302d797f05beddabc7e2cdde93f01ff4de3f184145d1aadf",
+      "seedAfter": "f72dfd647165ee47302d797f05beddabc7e2cdde93f01ff4de3f184145d1aadf",
+      "cleanupBefore": "f72dfd647165ee47302d797f05beddabc7e2cdde93f01ff4de3f184145d1aadf",
+      "cleanupAfter": "f72dfd647165ee47302d797f05beddabc7e2cdde93f01ff4de3f184145d1aadf"
+    },
+    "semantics": "Seed preserves initial map; cleanup preserves the then-current map including real concurrent advances. No provider IDs printed.",
+    "concurrentMapAdvanceObservedDuringThisRun": false
+  },
+  "nativeProofArtifacts": [
+    {
+      "path": ".codex/evidence/cloud-commerce-f4faf8a3da99.json",
+      "sha256": "0a3bf801568ad7814be00b00cf48a53b92102c6012b05a70d44cb87b4076f281"
+    },
+    {
+      "path": ".codex/evidence/cloud-group-commerce-f4faf8a3da99.json",
+      "sha256": "1a92356f52b257f0ee59647c8864f1795d6edc60a927a7484aa97877ab117ece"
+    },
+    {
+      "path": ".codex/evidence/legacy-cancellation-f4faf8a3da99.json",
+      "sha256": "225bcb24cf316db3e193a1c02fb6ff089d26650931d623243b149c4f5255cef0"
+    }
+  ],
+  "limits": [
+    "API-write start includes network and handler time; it is a conservative upper bound, not an instrumented commit timestamp.",
+    "Browser runs in Rome; backend deployment is configured fra1. No new cloud runner.",
+    "UI phase reuses the same20contexts after the custom SDK phase has closed. No40-context parallel workload.",
+    "No Vercel GB-hour reduction is inferred."
+  ],
+  "sourceArtifacts": [
+    {
+      "path": ".codex/evidence/hosted-f4faf8a3da99.json",
+      "sha256": "37e3cf9e2856e432b141e80022f3dce0415fa8eafc24e9ea3eb03e117143feaf"
+    },
+    {
+      "path": ".codex/evidence/hosted-f4faf8a3da99-sdk-checkpoint.json",
+      "sha256": "a229ade279d60afd162cff1b75589cbb69aeea6444961150eaef8e32dbcbeade"
+    }
+  ],
+  "frozenPrivateHarnessSourceManifest": {
+    "path": ".codex/neon-migration/verified-harness-f4faf8a3da99-20261201/manifest.json",
+    "sha256": "d838acbe278a01014212071d59643adf1cae9f6a1969883314fbc3ff0c8a1529"
+  }
+}

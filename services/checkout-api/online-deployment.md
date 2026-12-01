@@ -1,16 +1,23 @@
 # Backend pilota online
 
-## Blocco operativo corrente — 1 dicembre 2026
-
-Il codice corretto `716dc4e5df21ace577f833948220bb7158b8be05` è committato e il push su `origin/main` è verificato. Il deploy è rifiutato con `402 resource_creation_blocked`: il team Hobby ha `softBlock` per `FAIR_USE_LIMITS_EXCEEDED`, metrica `fluidDuration`, dal 1 dicembre alle 12:52:04 UTC. Il provider indica sblocco automatico il 31 dicembre alle 12:52:04 UTC (13:52 italiane). Nessuna modifica di piano, fatturazione, limiti o team è stata applicata; Andrea deve scegliere come sbloccare.
-
-Alle 14:19 UTC API, client, admin e landing rispondono tutti `402 DEPLOYMENT_DISABLED`. Il control plane conserva quattro deploy Ready e alias corrispondenti sulla precedente `1107bf4`: Ready non equivale a disponibilità HTTP. La nuova candidata non è online. Nuovi acquisti/3DS/rimborsi, riconciliazione legacy e nuova ora SDK/UI non sono avviati. Migrazione PG18 e misure dei consumi già concluse restano valide per le versioni registrate; la riduzione del traffico non azzera quota o blocco accumulati.
-
-Localmente la candidata corretta supera 2144 test/226 file, lint/tipi/fixture/architettura/build di 12 workspace e 24 configurazioni browser: 102 esecuzioni/92 scenari unici, zero skip/flaky nella matrice completata. L'assessment combina le fasi già concluse e una nuova esecuzione integrale dei 23 comandi operativi sullo stesso sorgente congelato: il precedente `verify:web` rimane FAIL per una navigazione locale senza risposta HTTP, di causa non accertata. Non è stato riclassificato. PostgreSQL locale dedicato fermato preservando i dati; nessun processo di collaudo necessario durante il blocco.
-
-[Versioni, stato HTTP e prove del blocco](../../.agents/design/2026-11-30-neon-realtime/evidence/deployment-block-716dc4e.json). Le sezioni successive conservano le precedenti fotografie; non attestano disponibilità attuale o collaudi della nuova candidata.
-
 ## Ultimo stato registrato
+
+Runtime `f4faf8a3da9940a19c8d5461a63cf549abd78c5d`, verificato il 1 dicembre2026 nel sandbox pubblico con Stripe test. Il successivo commit di sola documentazione/evidenze mantiene identici i sorgenti del runtime; gli alias vengono ricontrollati sul commit finale dopo il suo push. Ready o health da soli non sostituiscono le prove operative sotto.
+
+| Superficie | Deployment del runtime verificato | Riscontro |
+|---|---|---|
+| api | `dpl_HKmY9tSzh4h2CCiqmxSiAUVHs3Kz` | Ready e alias `api.pizzaos.app` corrispondente |
+| client | `dpl_8VCw5TqvwuqdkBVWpMgUaVs6nuSU` | Ready e alias `client.pizzaos.app` corrispondente |
+| admin | `dpl_CrbgLj6ULdr6kb3G1sdJ4hqCuGNM` | Ready e alias `admin.pizzaos.app` corrispondente |
+| landing | `dpl_APQCudyvGs9DyGaKFyM9gA1Q6YGH` | Ready e alias `www.pizzaos.app` corrispondente |
+
+Rider coincide con admin. HTTP e Workflow nello stesso servizio Node24/fra1. Target autorevole Neon `calm-glitter-31577798`/`br-rough-butterfly-bgla1pdz`, PG18.7/Francoforte, database pizzaos_test, ruolo applicativo pooled/TLS completo. Fonte PG17 congelata e produzione separata. Il cutover già applicato non è ripetuto e le correzioni non richiedono DDL.
+
+Gate locale 2144 test/226 file e 24 configurazioni/102 esecuzioni browser, zero skip/flaky. 3600009 ms continui, 240 campioni, zero errori: segnale p95 1547 ms, rilettura autorevole p95 2188 ms, recupero massimo 3507 ms. Dopo l'ora, le stesse 20 sessioni montano le app reali: 36 mutazioni e 72 osservazioni DOM, p95 1965 ms, massimo 2075 ms. Cleanup sintetico0; nessun riuso dell'ora0cf. Contanti `a5affd64-a281-40e7-8771-842a60e93ce4` completed/cash_paid, aggiornamento DOM remoto e tre email sent. Carta `6e609480-95fb-48ad-a8d4-06c4ea6ecc28` con primo invio Elements/3DS reale, quindi cancelled/refunded, rimborso `re_3UhsFDAPiFV6wt8h2ulcBnJQ`. Gruppo `b0996c1f-8c99-4a17-aa81-d342a31d8092`, ordine `cc32316b-b55a-4a59-aca1-ac1e5a857fdd`: primo anticipo carta 150 centesimi, residuo contanti 150, totale 300 centesimi; completamento e rimborso misto Stripe/contanti di 150 centesimi ciascuno, comanda e totale conservati, nessun importo pending/failed o contante dovuto. Tutte le sessioni tecniche sono rimosse e la storia economica rimane. SMTP sent attesta accettazione del provider, non recapito inbox. Le transizioni già concluse prima di chiudere il browser non vengono descritte come avvenute dopo.
+
+Workflow cloud PASS, API/pagine/proxy PASS e x-request-id sulle sessioni client/admin/rider. SHA diagnostico automatico verificato per configurazione e deploy, altre variabili/DSN invariati; nuovo recapito alert non attestato. [Evidenze del runtime](../../.agents/design/2026-11-30-neon-realtime/evidence/candidate-release.json), [riesame completo](../../.agents/design/2026-11-30-neon-realtime/REVIEW.md), [limiti e residui](../../.agents/product-definition/roadmap.md). VAPID configurato; ricezione Web Push fisica distinta e non verificata.
+
+## Fotografia storica della prima candidata 0cf
 
 Rilascio coordinato del 30 novembre2026 da `0cfb9546f037c96c4e4f4146ac4203fd6131c76b`, con prove SDK/UI e lettura finale consumi completate il 1 dicembre. Ambiente pubblico: **test**, con dati fittizi e Stripe sandbox. Rider appartiene ad admin; API e Workflow condividono lo stesso backend. I quattro progetti pubblicati sono API, client, admin/rider e landing. Il nuovo commerce individuale e del gruppo misto è in corso: Ready, health200 e prove realtime non ne attestano l'esito finale.
 
@@ -37,6 +44,7 @@ La fase UI è una prova distinta e completa con 20 nuovi contesti sulle app real
 Le finestre comparabili del 30 novembre 18:00–19:00 UTC e 21:00–22:00 UTC usano 20 contesti su due sedi, con la stessa pausa/riapertura. La lettura finale del 1 dicembre conferma per API/client/admin **19,4→0,23 GB-ore visualizzate** di Fluid Provisioned Memory, circa **−98,8%**; Neon registra 1114→909 CU-secondi e 83.784.867→24.153.408 byte di egress. Le tre letture Vercel conservano gli stessi GB-ore arrotondati; le percentuali finali coincidono con la seconda. Sono aggregati per progetto con attività di sfondo, non importi di fattura né consumi totali del team; landing è esclusa da entrambe le somme. Il primo segmento AFTER comprende riletture compatibili con il confine calendario; nei circa 52 minuti finali non si osservano GET periodiche dei dati. [Contatori, finestre e limiti della misura](../../.agents/design/2026-11-30-neon-realtime/evidence/cost-comparison.json).
 
 Commerce individuale e gruppo misto, verifica fisica Web Push e scelta dello SHA diagnostico restano separati da questi PASS. La rimozione dell'override `PIZZAOS_RELEASE` e la verifica del relativo nuovo rilascio non sono ancora attestate da questo registro.
+
 
 ## Backend e preparazione deploy Git del 26 novembre 2026
 

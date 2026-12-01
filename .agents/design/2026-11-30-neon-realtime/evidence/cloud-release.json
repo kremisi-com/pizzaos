@@ -401,11 +401,9 @@
     "cloud-workflow-smoke-resume-20261201.json": "3b9ce0eef43819278584ff60c40f0050fb5aae48ebea1edc163c4273e99cbe53"
   },
   "limits": [
-    "Native cash purchase passed; card/3DS and mixed-group refund verification in progress.",
-    "No physical-device Web Push delivery proof",
-    "SMTP sent is acceptance, not inbox delivery",
-    "No commercial-production certification",
-    "Global mutation lock, whole-snapshot serialization and unpaginated domain history remain pilot limits."
+    "Original 0cf initial personal-share payment failed; its later recovery/mixed refund is historical evidence, not an initial-payment PASS.",
+    "The corrected candidate native proofs and new SDK/UI hour are referenced separately, not relabeled onto 0cf.",
+    "No physical-device Web Push or commercial readiness certification."
   ],
   "workflowResumeCheck": {
     "result": "PASS",
@@ -475,6 +473,8 @@
     "verifiedCandidateSha": "0cfb9546f037c96c4e4f4146ac4203fd6131c76b",
     "result": "PASS"
   },
-  "recordScope": "Historical migration/bootstrap and first candidate 0cf. Does not certify the followup runtime or current HTTP availability.",
-  "currentCandidateStatusFile": "deployment-block-716dc4e.json"
+  "recordScope": "Historical migration/bootstrap and first candidate; followup runtime evidence is separate.",
+  "currentCandidateEvidenceFile": "candidate-release.json",
+  "historicalQuotaBlockFile": "deployment-block-716dc4e.json",
+  "nativeCommerceFile": "native-commerce.json"
 }

@@ -1,6 +1,6 @@
 # Deploy del pilota: domini operativi e ambienti
 
-Architettura consolidata il 25 novembre 2026; nessuna nuova verifica cloud implicita. Client, admin/rider e backend condividono il database di test all'interno dell'ambiente. `admin.pizzaos.app` e `rider.pizzaos.app` servono lo stesso deploy di `apps/admin`; il client usa `api.pizzaos.app`. Produzione separata e non attivata secondo l'ultima evidenza. Versioni, istanze worker e prove effettive sono nell'[ultimo stato registrato](../../../services/checkout-api/online-deployment.md), senza estenderle a HEAD. [Criteri residui](../roadmap.md).
+Architettura consolidata il 25 novembre 2026; nessuna nuova verifica cloud implicita. Client, admin/rider e backend condividono il database di test all'interno dell'ambiente. `admin.pizzaos.app` e `rider.pizzaos.app` servono lo stesso deploy di `apps/admin`; il client usa `api.pizzaos.app`. Produzione separata e non attivata secondo l'ultima evidenza. Versioni, runtime automatico e prove effettive sono nell'[ultimo stato registrato](../../../services/checkout-api/online-deployment.md), senza estenderle a HEAD. [Criteri residui](../roadmap.md).
 
 ## Applicazioni e indirizzi
 
