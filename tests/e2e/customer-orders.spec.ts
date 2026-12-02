@@ -4,6 +4,26 @@ import type { IndividualCheckoutResult } from "@pizzaos/domain";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3761";
 const serviceOrigin = "http://127.0.0.1:3764";
 
+test("la persona in copertina apre il login ospite e il profilo autenticato", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${clientOrigin}/ordina`);
+  const access = page.getByRole("link", { name: "Accedi", exact: true });
+  await expect(access).toBeVisible({ timeout: 45_000 });
+  await expect(access).toHaveAttribute("href", "/accesso");
+  await expect(access.locator("svg")).toHaveCount(1);
+  await expect(page.getByText("Accedi", { exact: true })).toHaveCount(0);
+  await access.click();
+  await expect(page).toHaveURL(`${clientOrigin}/accesso`);
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto(`${clientOrigin}/ordina`);
+  const profile = page.getByRole("link", { name: "Apri profilo", exact: true });
+  await expect(profile).toHaveAttribute("href", "/ordina/profilo");
+  await expect(profile.locator("svg")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Accedi", exact: true })).toHaveCount(0);
+  await profile.click();
+  await expect(page).toHaveURL(`${clientOrigin}/ordina/profilo`);
+});
+
 test("Ordini ospite è una pagina dedicata, con accesso e navigazione persistente", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina/ordini`);

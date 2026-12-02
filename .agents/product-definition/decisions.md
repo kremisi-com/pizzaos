@@ -419,3 +419,7 @@ Andrea approva **Visualizza utilizzi** accanto a **Possibile extra**: tabella ri
 ## Pannello allergeni compatto nel Magazzino — 2 dicembre 2026
 
 Andrea approva la proposta grafica con **Contiene** e **Può contenere** affiancati e pulsanti selezionabili su più righe, evidenziati in terracotta con spunta. Si rimuovono filtro, menu a tendina e lista verticale con scorrimento, mantenendo tutti gli allergeni previsti e le eventuali voci già salvate. Questa scelta aggiorna la presentazione del 25 novembre collegata a D85; autosalvataggio ed esclusività tra le due liste restano invariati. [Flusso corrente](flows/store-configuration.md).
+
+## Accesso dalla copertina client — 2 dicembre 2026
+
+Andrea approva la rimozione del link testuale «Accedi» dalla home operativa: l’icona persona resta visibile e apre il login per l’ospite, il profilo per l’account autenticato. [Flusso proprietario](flows/identity-and-access.md).

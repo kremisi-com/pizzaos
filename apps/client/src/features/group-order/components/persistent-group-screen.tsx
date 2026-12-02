@@ -364,14 +364,14 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
 
   if (leftGroup) return <main className={styles.page}><h1>Hai lasciato il gruppo</h1><p>Il tuo carrello è vuoto.</p><a className={styles.primaryLink} href="/ordina">Sfoglia il menu</a></main>;
   return <>
-    {view === "menu" && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
+    {view === "menu" && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : signIn} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}
     <main className={view === "share" ? `${styles.page} ${styles.sharePage}` : `${styles.orderingPage} ${view === "menu" ? styles.menuPage : view === "cart" ? styles.cartPage : styles.checkoutPage}`}>
     {view === "share" && <header className={styles.header}><span className={styles.eyebrow}>PizzaOS · Insieme a tavola</span>
       <h1>Ordine di gruppo</h1>
       {group && <div className={styles.groupIdentity}><span>Gruppo</span><strong>{group.name}</strong></div>}
       {view === "share" && <p className={styles.lead}>Pensa solo a cosa vuoi mangiare, mentre i tuoi amici scelgono.</p>}
     </header>}
-    {view === "menu" && <OrderingMenuHeader store={store} signedIn={Boolean(session?.actor)} showActions={false} signInHref={signIn} />}
+    {view === "menu" && <OrderingMenuHeader store={store} showActions={false} />}
     {view === "cart" && <header className={styles.cartHeader}>
       <a className={styles.backButton} href="/ordina#il-menu">← Menu</a><h1>Carrello condiviso</h1>
       <p>Rivedi prodotti, quantità e totale prima del checkout.</p>

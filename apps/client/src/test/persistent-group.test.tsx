@@ -72,6 +72,17 @@ describe("carrello condiviso persistente", () => {
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
+  it.each([false, true])("il menu gruppo mostra la persona anche con account autenticato %s", async signedIn => {
+    const { api, individualApi } = ports();
+    if (!signedIn) vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
+    await waitFor(() => expect(individualApi.catalog).toHaveBeenCalled());
+    const link = await screen.findByRole("link", { name: signedIn ? "Apri profilo" : "Accedi" });
+    expect(link.getAttribute("href")).toBe(signedIn ? "/ordina/profilo" : "/accesso?ritorno=%2Fordina%2Fcarrello");
+    expect(link.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByText("Accedi", { exact: true })).toBeNull();
+  });
+
   it("il recupero della connessione non cancella l'errore di un salvataggio fallito", async () => {
     const { api, individualApi } = ports();
     vi.mocked(api.replaceLines).mockRejectedValue(Object.assign(new Error("Forbidden"), { code: "forbidden" }));

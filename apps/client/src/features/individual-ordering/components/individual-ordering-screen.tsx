@@ -305,9 +305,9 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     && (!attempt || attempt.orderId === order.id));
 
   return <>
-    {(view === "all" || view === "menu") && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : undefined} />}
+    {(view === "all" || view === "menu") && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : "/accesso"} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}
     <div className={view === "cart" ? styles.cartPage : view === "checkout" ? checkoutStyles.page : styles.page}>
-    {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} signedIn={Boolean(session?.actor)} hasStores={stores.length > 0} />}
+    {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} hasStores={stores.length > 0} />}
     {connection && <p className={styles.connection} role="status">{connection}</p>}
     {error && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => void load()}>Riprova caricamento</button></div>}</div>}
     {confirmation && <section ref={confirmationRef} tabIndex={-1} className={styles.confirmation} aria-labelledby="conferma-ordine">
