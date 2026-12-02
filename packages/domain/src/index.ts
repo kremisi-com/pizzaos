@@ -1,6 +1,7 @@
 export * from "./model";
 export * from "./client-api-contracts";
 export * from "./individual-ordering";
+export * from "./ingredient-removal";
 export * from "./ordering-site";
 export * from "./store-logo";
 export * from "./order-window-label";

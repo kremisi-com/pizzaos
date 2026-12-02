@@ -339,7 +339,13 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
           sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
         })}`}
-        onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader} />}
+        onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
+        ingredientRemovalApi={api} onIngredientRemoved={saved => {
+          setCatalog(saved);
+          setStores(previous => previous.map(item => item.id === saved.id ? saved : item));
+          setNotice("Ingrediente eliminato.");
+          refresh();
+        }} />}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
       {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (confirmNavigation()) setCreating(false); }}>Annulla creazione</Button>}
       {tab === "profile" && session.superadmin && storeId && !creating &&

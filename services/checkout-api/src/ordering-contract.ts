@@ -68,6 +68,10 @@ export interface GroupOrderingCapability {
   attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
 }
 export interface OrderingService {
+  ingredients?: {
+    preview(actor: IndividualActor | null, storeId: string, ingredientId: string): Promise<import("@pizzaos/domain").IngredientRemovalPlan>;
+    remove(actor: IndividualActor | null, storeId: string, ingredientId: string, request: import("@pizzaos/domain").IngredientRemovalRequest): Promise<IndividualStore>;
+  };
   group?: GroupOrderingCapability;
   menu?: MenuOperations;
   session(actor: IndividualActor | null): Promise<IndividualSession>;

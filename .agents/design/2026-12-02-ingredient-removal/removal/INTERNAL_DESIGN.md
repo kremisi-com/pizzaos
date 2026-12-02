@@ -1,0 +1,7 @@
+# Implementazione
+
+Il servizio enumera ricette per prodotto ordinario/opzioni, personalizzazioni specifiche e componenti pizza del pubblicato e di ciascuna bozza. ID target derivato da scope, tipo e identità; proiezioni pizza rigenerate dalle sorgenti, senza doppie righe. Hash canonico di configurazione e workspace per prevenire scritture obsolete. Le ricette sostituite conservano il valore del sostituto se già presente. Componenti comuni preservano identità, nomi e metadati commerciali; i collegamenti a extra generati vengono staccati quando diventano ricette conservate. Gli extra offerti derivano dalle voci residue di magazzino.
+
+Conferma: autorizzazione, confronto revisione, controllo riserve, verifica esaustiva scelte, copia dei menu, trasformazione e rimaterializzazione pizza, validazione, commit unico, revisione menu ed evento catalogo. I componenti generati dal Magazzino usati soltanto come extra opzionali vengono esclusi dalle scelte e ripuliti prima di validare le nuove ricette; quelli anche inclusi conservano la decisione sulla ricetta. Il form apre il modal solo se privo di modifiche o richieste pendenti. Il modal è fuori dal form per evitare autosalvataggi per i suoi select. Successo ribasa stato e baseline prima di aggiornare la composizione.
+
+Checklist: tutti i menu e componenti; opzioni; quantità/null; riserve individuali/gruppo; revisione; permessi; errori/riprova; annullamento; nessun salvataggio stale; verifiche e commit/push.

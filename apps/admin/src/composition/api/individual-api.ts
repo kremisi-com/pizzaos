@@ -1,4 +1,4 @@
-import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi } from "@pizzaos/domain";
+import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
 import { STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
 import { optimizeStoreLogo } from "./optimize-store-logo";
 
@@ -6,7 +6,7 @@ export class IndividualApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "IndividualApiError"; }
 }
 
-export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi {
+export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi {
   const base = "/api/pilot/v1/pilot";
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const upload = body instanceof File;
@@ -26,7 +26,10 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
   }
   const id = encodeURIComponent;
   const menu = (storeId: string) => `/stores/${id(storeId)}/menu-admin`;
+  const removal = (storeId: string, ingredientId: string) => `/stores/${id(storeId)}/ingredients/${id(ingredientId)}/removal`;
   return {
+    previewIngredientRemoval: (storeId, ingredientId) => request(removal(storeId, ingredientId)),
+    removeIngredient: (storeId, ingredientId, input) => request(removal(storeId, ingredientId), "POST", input),
     session: () => request("/session"),
     stores: () => request("/stores"),
     catalog: storeId => request(`/stores/${id(storeId)}`),

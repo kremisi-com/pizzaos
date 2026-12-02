@@ -1,0 +1,1 @@
+- [x] **removal**: piano revisionato, eliminazione atomica e modal nel Magazzino, con test e documentazione. [Verifiche e limiti](verification.md).

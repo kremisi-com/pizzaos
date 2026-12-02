@@ -1,4 +1,5 @@
 import { isStoreClientPalette } from "./store-client-palette";
+import { ingredientRemovalPlan, ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
 import { validStoredHeader } from "./store-header-image";
 import { preparePizzaMenu } from "./pizza-catalog";
 import { assertIndividualCartState } from "./group/group-service";
@@ -976,6 +977,72 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
 
   const service: RiderOrderingService = {
+    ingredients: {
+      preview(actor, storeId, ingredientId) {
+        return read(state => {
+          operator(state, actor, storeId);
+          identifier(ingredientId);
+          const store = getStore(state, storeId);
+          const plan = ingredientRemovalPlan(store, workspace(state, store), ingredientId);
+          if (!plan) fail("not_found", "Ingrediente non trovato.");
+          return plan;
+        });
+      },
+      remove(actor, storeId, ingredientId, request) {
+        return transact(state => {
+          operator(state, actor, storeId);
+          identifier(ingredientId);
+          const store = getStore(state, storeId);
+          const current = workspace(state, store);
+          const plan = ingredientRemovalPlan(store, current, ingredientId);
+          if (!plan) fail("not_found", "Ingrediente non trovato.");
+          if (!record(request) || Object.keys(request).some(key => !["revision", "choices"].includes(key))
+            || typeof request.revision !== "string" || !Array.isArray(request.choices)) invalid("Scelte di eliminazione non valide.");
+          if (request.revision !== plan.revision) fail("revision_conflict", "Menu o magazzino modificati. Ricarica il piano di eliminazione.");
+          if ((ingredientsReserved(state, storeId)[ingredientId] ?? 0) > 0) {
+            fail("inventory_changed", "L’ingrediente è impegnato in ordini in corso. Completa o annulla gli ordini prima di eliminarlo.");
+          }
+          const sources = ingredientRemovalSources(current, ingredientId);
+          const choices = new Map<string, string | null>();
+          const replacements = new Set(plan.replacements.map(item => item.id));
+          for (const choice of request.choices) {
+            if (!record(choice) || Object.keys(choice).some(key => !["targetId", "replacementId"].includes(key))
+              || typeof choice.targetId !== "string" || choices.has(choice.targetId)
+              || choice.replacementId !== null && (typeof choice.replacementId !== "string" || !replacements.has(choice.replacementId))) {
+              invalid("Scegli una rimozione o un ingrediente sostitutivo valido per ogni voce.");
+            }
+            choices.set(choice.targetId, choice.replacementId);
+          }
+          if (choices.size !== sources.targets.length || sources.targets.some(target => !choices.has(target.view.id))) {
+            invalid("Completa le scelte per tutti i prodotti e componenti coinvolti.");
+          }
+          for (const target of sources.targets) {
+            const replacementId = choices.get(target.view.id)!;
+            if (replacementId === null && target.view.replacementOnly) invalid("Gli impasti richiedono un ingrediente sostitutivo.");
+            target.apply(replacementId);
+          }
+          const ingredients = store.ingredients.filter(item => item.id !== ingredientId);
+          const ids = new Set(ingredients.map(item => item.id));
+          const next = { ...store, ingredients };
+          const menus = sources.menus.map((menu, index) => {
+            removeIngredientOffers(menu, ingredientId);
+            let prepared = preparePizzaMenu(menu, ids, invalid, false, ingredients);
+            if (index === 0) prepared = preparePizzaMenu(prepared, ids, invalid, true);
+            prepared = normalizeProductTypes(prepared, ingredients);
+            validateStoreConfiguration({ ...next, products: prepared.products }, index !== 0);
+            if (index !== 0 || store.menu) validateMenuDraft(prepared, next, invalid, index === 0, false);
+            return prepared;
+          });
+          const { products, ...published } = menus[0];
+          next.products = products;
+          if (store.menu) next.menu = published;
+          state.stores[storeId] = next;
+          saveMenuWorkspace(state, storeId, current, menus.slice(1));
+          catalogChanged(state, storeId);
+          return visibleStore(state, next, actor);
+        });
+      }
+    },
     group: groupCapability,
     menu: {
       workspace(actor, storeId) {

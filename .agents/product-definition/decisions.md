@@ -408,6 +408,10 @@ Andrea approva l'implementazione della proposta grafica con ricerca e filtri com
 
 Andrea approva le icone degli allergeni presenti e delle possibili tracce affiancate, senza la dicitura «Può contenere:», con il piccolo comando sottolineato **Allergeni** sotto e senza eccessivo spazio bianco. Il comando apre una schermata dedicata con icone e testi uno sotto l'altro, esplicitando **Contiene** e **Può contenere** per la composizione selezionata. Il ritorno alla scheda conserva le personalizzazioni. [Flusso proprietario](flows/menu-ordering.md).
 
+## Eliminazione guidata degli ingredienti — 2 dicembre 2026
+
+Andrea richiede un modal per risolvere ogni riferimento prima di eliminare una voce dal Magazzino: rimuovere l'ingrediente dalla ricetta oppure sostituirlo tramite select che esclude la voce eliminata. Conferma l'applicazione al menu pubblicato e a tutte le bozze salvate, con menu di appartenenza visibile; scelta unica per ogni componente condiviso con elenco dei prodotti coinvolti; quantità del sostituto già presente conservata; sostituzione obbligatoria per gli impasti collegati. Conferma inoltre che l'extra generato automaticamente dalla spunta Possibile extra scompare dall'offerta: le sostituzioni del modal riguardano le ricette incluse. [Flusso e casi limite](flows/store-configuration.md#eliminazione-guidata-di-un-ingrediente), [SDD](../design/2026-12-02-ingredient-removal/design.md).
+
 ## Utilizzi ingredienti dal Magazzino — 2 dicembre 2026
 
 Andrea approva **Visualizza utilizzi** accanto a **Possibile extra**: tabella richiudibile **Menu / Prodotto** con pubblicato e tutte le bozze. Ogni prodotto apre una nuova scheda: modifica sulla bozza corretta, sola consultazione sul pubblicato. I menu con nome uguale mostrano anche l'identificativo; nessuna rinomina automatica. Supera il riepilogo testuale mostrato soltanto con il filtro duplicati. [Regole e casi limite](flows/store-configuration.md#ricerca-e-filtri-del-magazzino).

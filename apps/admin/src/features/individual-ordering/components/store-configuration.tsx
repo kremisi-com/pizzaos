@@ -1,12 +1,13 @@
 "use client";
 
 import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
-import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi } from "@pizzaos/domain";
+import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../inventory-filters";
 import { InventoryFilterToolbar } from "./inventory-filter-toolbar";
 import { IngredientUsage } from "./ingredient-usage";
 import type { MenuAdminApi } from "@pizzaos/domain";
+import { IngredientRemovalDialog } from "./ingredient-removal-dialog";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
@@ -51,6 +52,8 @@ interface StoreConfigurationProps {
   onSearchAddress: StoreAddressApi["searchStoreAddresses"];
   onUploadHeader?: StoreHeaderApi["uploadHeader"];
   onUploadLogo?: StoreLogoApi["uploadLogo"];
+  ingredientRemovalApi?: IngredientRemovalApi;
+  onIngredientRemoved?: (store: IndividualStore) => void;
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) => Promise<IndividualStore | boolean | void>;
 }
 
@@ -58,7 +61,7 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onUploadLogo, onUploadHeader }: StoreConfigurationProps) {
+function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
   const [draft, setDraft] = useState(() => isNew || section === "inventory" ? withIngredientFood(store) : store);
   const draftRef = useRef(draft);
@@ -76,6 +79,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const [failed, setFailed] = useState(false);
   const [inventoryFilters, setInventoryFilters] = useState(initialInventoryFilters);
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
+  const [removingIngredientId, setRemovingIngredientId] = useState<string | null>(null);
   const usedIngredients = useMemo(() => inventoryUsage(draft), [draft]);
   const loadWorkspace = useMemo(() => {
     if (!loadMenuWorkspace) return undefined;
@@ -124,7 +128,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const comparableBaseline = isNew || section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
   const unsaved = saving || failed || busy || storeSnapshot(draft) !== storeSnapshot(comparableBaseline)
     || address.trim() !== (baseline.current.address ?? "").trim();
-  useUnsavedChanges(unsaved);
+  useUnsavedChanges(unsaved || removingIngredientId !== null);
   useEffect(() => {
     if (isNew || unsaved || inFlight.current || observedStore.current === store) return;
     observedStore.current = store;
@@ -142,7 +146,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     if (automatic && (immediate || key === "headerImageId" || key === "logoImageId" || key === "logoCrop" || !editingText.current)) queueSave(next);
   };
   function productChange(index: number, change: Partial<IndividualProduct>) { update("products", draft.products.map((product, i) => i === index ? { ...product, ...change } : product)); }
-  return <form ref={form} className={`${styles.page} ${styles.configuration}`}
+  return <><form ref={form} className={`${styles.page} ${styles.configuration}`}
     onChangeCapture={event => {
       const target = event.target;
       if (target instanceof Element && target.closest('[role="search"]')) return;
@@ -252,7 +256,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         <div className={`${styles.repeatRow} ${styles.ingredientRow}`}>
           <label>Nome ingrediente {index + 1}<input required value={ingredient.name} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
           <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="1" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
-          <button className={styles.secondary} type="button" onClick={() => update("ingredients", draft.ingredients.filter((_, i) => i !== index))}>Rimuovi ingrediente</button>
+          <button className={styles.secondary} type="button" disabled={automatic && Boolean(ingredientRemovalApi) && (unsaved || queued !== null)}
+            onClick={() => {
+              if (automatic && ingredientRemovalApi) setRemovingIngredientId(ingredient.id);
+              else update("ingredients", draft.ingredients.filter((_, i) => i !== index));
+            }}>Rimuovi ingrediente</button>
         </div>
         <div className={styles.ingredientTools}>
         <label className={styles.check}><input type="checkbox" aria-label={`Possibile extra ${ingredient.name || index + 1}`} checked={ingredient.extra?.enabled ?? false}
@@ -315,5 +323,18 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     </fieldset>}
     {automatic ? failed && <button type="button" onClick={() => queueSave(draft)}>Riprova salvataggio</button>
       : <button type="submit" disabled={busy || needsConfirmation}>{busy ? "Salvataggio…" : isNew ? "Crea sede" : "Salva configurazione"}</button>}
-  </form>;
+  </form>
+    {removingIngredientId && ingredientRemovalApi && <IngredientRemovalDialog api={ingredientRemovalApi} storeId={draft.id} ingredientId={removingIngredientId}
+      onClose={() => setRemovingIngredientId(null)} onRemoved={saved => {
+        const next = withIngredientFood(saved);
+        baseline.current = saved;
+        observedStore.current = store;
+        draftRef.current = next;
+        setQueued(null);
+        setFailed(false);
+        setDraft(next);
+        setRemovingIngredientId(null);
+        onIngredientRemoved?.(saved);
+      }} />}
+  </>;
 }

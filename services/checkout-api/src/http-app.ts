@@ -9,6 +9,7 @@ import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { registerMenuRoutes } from "./menu-http";
+import { registerIngredientRemovalRoutes } from "./ingredient-removal-http";
 import { validateMenuSelections } from "./menu-catalog";
 import { validateMealSelections } from "./product-types";
 import type { MenuImages } from "./menu-images";
@@ -162,6 +163,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
   });
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
+  registerIngredientRemovalRoutes(app, { ...options, authenticate });
   registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerStoreHeaderRoutes(app, { service, authenticate, menuImages: options.menuImages });
   app.get("/health", async () => ({ status: "ok" }));

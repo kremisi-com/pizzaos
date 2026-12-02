@@ -1,5 +1,7 @@
 # @pizzaos/domain
 
+`IngredientRemovalApi` espone anteprima e conferma dell'eliminazione di una voce del Magazzino. `IngredientRemovalPlan` contiene revisione opaca, ingrediente, sostituti ammessi e target distinti per menu/prodotto o componente condiviso; `replacementOnly` impone la sostituzione di un collegamento impasto. `IngredientRemovalRequest` riporta la revisione e una scelta esplicita per ogni target (`null` rimuove il riferimento). La trasformazione e la persistenza appartengono al servizio checkout.
+
 ## Purpose
 
 Owns shared domain types and constants used across all PizzaOS surfaces.
