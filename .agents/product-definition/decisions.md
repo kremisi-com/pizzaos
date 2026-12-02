@@ -376,3 +376,7 @@ Andrea approva link del footer con provenienza della sede, conservazione del ref
 ## Copertina delle schede prodotto — 2 dicembre 2026
 
 Andrea approva la foto pubblicata dell’articolo in alto, come fascia a tutta larghezza con ritaglio centrale e contenuto bianco arrotondato sovrapposto, coerente con la copertina del menu. Vale per tutte le schede operative, comprese scelte interne e modifica dal carrello, individuale e gruppo. Senza foto resta il layout attuale. La copertina usa la foto associata, senza anteprime dinamiche della composizione. [Comportamento corrente](flows/menu-ordering.md#copertina-delle-schede-prodotto).
+
+## Selezione diretta delle scelte Menu — 2 dicembre 2026
+
+Andrea richiede di aprire la personalizzazione dei prodotti di tipo Menu soltanto da **personalizza scelta**, sotto il nome della scelta effettuata. La selezione dell’alternativa aggiorna direttamente la bozza; il nome non apre la scheda. Solo pizze e panini mostrano impasto quando previsto e ingredienti sotto il nome. Supera l’apertura automatica e il nome cliccabile approvati il 30 novembre; le altre regole restano invariate. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).

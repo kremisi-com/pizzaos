@@ -38,3 +38,11 @@
 }
 
 .name:disabled, .edit:disabled { opacity: .55; cursor: default; }
+
+.summary:has(.selectedName) {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.selectedName { font-weight: 600; overflow-wrap: anywhere; }
+.details { display: flex; flex-direction: column; gap: 4px; font-size: .875rem; font-weight: 400; }

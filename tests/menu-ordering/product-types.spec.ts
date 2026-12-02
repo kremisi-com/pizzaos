@@ -151,6 +151,8 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     await expect(editor.getByRole("radio", { name: /Panino prova/ })).not.toHaveAccessibleName(/Incluso/i);
     await editor.getByRole("radiogroup", { name: "Portata" }).getByText("Panino prova", { exact: true }).click();
     const sandwichDetail = page.getByRole("dialog", { name: "Panino prova", exact: true });
+    await expect(sandwichDetail).toHaveCount(0);
+    await editor.getByRole("button", { name: /personalizza scelta.*Portata/i }).click();
     await expect(sandwichDetail).toBeVisible();
     await expect(sandwichDetail).toHaveCSS("height", "844px");
     await sandwichDetail.getByRole("button", { name: /^Ingredienti/ }).click();
@@ -165,9 +167,10 @@ test("cinque tipi espliciti in bozza e Menu pubblicato con sole rimozioni e note
     await expect(portataHeader).toHaveAttribute("aria-expanded", "false");
     await expect(beverageHeader).toHaveAttribute("aria-expanded", "true");
     await expect(add).toBeDisabled();
-    await expect(editor.getByRole("button", { name: "Panino prova", exact: true })).toBeVisible();
+    await expect(editor.getByText("Panino prova", { exact: true }).first()).toBeVisible();
     await editor.getByRole("radiogroup", { name: "Bibita" }).getByText("Acqua prova", { exact: true }).click();
     const drinkDetail = page.getByRole("dialog", { name: "Acqua prova", exact: true });
+    await editor.getByRole("button", { name: /personalizza scelta.*Bibita/i }).click();
     await expect(drinkDetail.getByText(/[-−].*0,50/)).toBeVisible();
     await expect(drinkDetail.getByRole("button", { name: /incluso|escluso/ })).toHaveCount(0);
     await drinkDetail.getByRole("button", { name: /Aggiungi al menu/i }).click();

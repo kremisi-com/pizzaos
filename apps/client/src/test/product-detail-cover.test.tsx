@@ -45,7 +45,7 @@ it.each(["box", "meal"])("la scelta interna di %s usa la foto del prodotto scelt
   renderDom(<MenuLineEditor store={{ ...store, products: store.products.map(item => item.id === product.id ? { ...item, imageId: undefined } : item) }} product={{ ...product, imageId: undefined }} avoid={[]} onSave={vi.fn()} />);
   domFireEvent.click(domScreen.getByRole("button", { name: `Personalizza ${product.name}` }));
   domFireEvent.click(domWithin(domScreen.getByRole("dialog", { name: product.name })).getByRole(id === "box" ? "checkbox" : "radio", { name: /Bibita/ }));
-  if (id === "box") domFireEvent.click(domScreen.getByRole("button", { name: /Personalizza Scelta/ }));
+  domFireEvent.click(domScreen.getByRole("button", { name: /Personalizza Scelta/i }));
   const nested = domScreen.getByRole("dialog", { name: "Bibita" });
   expect(nested.querySelector("img")?.getAttribute("src")).toContain("/menu-images/foto-bibita");
   expect(domWithin(nested).getByRole("button", { name: id === "box" ? "Aggiungi alla box" : "Aggiungi al menu" })).toBeTruthy();

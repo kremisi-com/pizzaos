@@ -1,6 +1,6 @@
 "use client";
 
-import { mealRemovableIngredientIds, menuAllergenKey, resolveMealComposition } from "@pizzaos/domain";
+import { mealRemovableIngredientIds, menuAllergenKey, productType, resolveMealComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -42,7 +42,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     return product.meal?.steps[Math.max(0, invalid)]?.id ?? null;
   });
   const [notes, setNotes] = useState(line?.notes ?? "");
-  const [pending, setPending] = useState<{ selection: MealSelection; hadSelection: boolean } | null>(null);
+  const [pending, setPending] = useState<{ selection: MealSelection } | null>(null);
   const steps = product.meal?.steps ?? [];
   const selections = draft.selections.flatMap(choice => {
     const source = store.products.find(item => item.id === choice.productId);
@@ -88,19 +88,33 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     header?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [openStepId, pending]);
 
-  function choose(index: number, productId: string) {
+  function choose(index: number, productId: string, customize = false) {
     const step = steps[index];
     if (!step || orderingDisabled || !product.available) return;
     const previous = selections.find(item => item.stepId === step.id);
-    setPending({ selection: structuredClone(previous?.productId === productId ? previous
-      : { stepId: step.id, productId, removedIngredientIds: [], notes: "" }), hadSelection: Boolean(previous) });
+    const selection = structuredClone(previous?.productId === productId ? previous
+      : { stepId: step.id, productId, removedIngredientIds: [], notes: "" });
+    if (!mealChoicePreview(product, selection, store.products).valid) return;
+    if (customize) setPending({ selection });
+    else {
+      setDraft(current => ({ ...current, selections: [...current.selections.filter(item => item.stepId !== step.id), selection] }));
+      setOpenStepId(previous ? step.id : steps[index + 1]?.id ?? step.id);
+    }
   }
   function confirmChoice(selection: MealSelection) {
     if (!pending || orderingDisabled || !mealChoicePreview(product, selection, store.products).valid) return;
-    const index = steps.findIndex(item => item.id === selection.stepId);
     setDraft(current => ({ ...current, selections: [...current.selections.filter(item => item.stepId !== selection.stepId), selection] }));
-    setOpenStepId(pending.hadSelection ? selection.stepId : steps[index + 1]?.id ?? selection.stepId);
     setPending(null);
+  }
+  function choiceDetails(child: IndividualProduct, selection: MealSelection) {
+    if (!["pizza", "sandwich"].includes(productType(child))) return null;
+    const composition = mealChoicePreview(product, selection, store.products).composition.mealSteps?.[0]?.composition;
+    if (!composition) return null;
+    const dough = composition.choices.find(choice => child.options.find(option => option.id === choice.optionId)?.pizza?.kind === "dough");
+    return <span className={choiceStyles.details}>
+      {dough && <span>Impasto: {dough.name}</span>}
+      {composition.ingredients.length > 0 && <span>{composition.ingredients.join(", ")}</span>}
+    </span>;
   }
   function save() {
     if (!canSave) return;
@@ -135,14 +149,10 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
             <CollapsibleSection icon="🍽️" title={step.name} currentValue={child?.name ?? "Scegli una voce"}
               delta={adjustment} isOpen={openStepId === step.id}
               summary={child && selection ? <div className={choiceStyles.summary}>
-                <button type="button" className={choiceStyles.name} disabled={orderingDisabled || !product.available} onClick={() => choose(index, child.id)}>
-                  <span>{child.name}</span>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
-                  </svg>
-                </button>
-                <button type="button" className={choiceStyles.edit} disabled={orderingDisabled || !product.available} onClick={() => choose(index, child.id)}
-                  aria-label={`Personalizza Scelta: ${step.name} — ${child.name}`}>Personalizza Scelta</button>
+                <span className={choiceStyles.selectedName}>{child.name}</span>
+                <button type="button" className={choiceStyles.edit} disabled={orderingDisabled || !product.available} onClick={() => choose(index, child.id, true)}
+                  aria-label={`personalizza scelta: ${step.name} — ${child.name}`}>personalizza scelta</button>
+                {choiceDetails(child, selection)}
               </div> : undefined}
               onToggle={() => setOpenStepId(current => current === step.id ? null : step.id)}>
               <div className={styles.optionList} role="radiogroup" aria-label={step.name}>
@@ -154,8 +164,9 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
                   return <label key={item.id} className={`${live.optionControl} ${styles.optionRow} ${chosen ? styles.optionRowActive : ""}`}>
                     <input className={styles.hiddenInput} type="radio" name={`${title}-${step.id}`} checked={chosen}
                       disabled={orderingDisabled || !product.available || !available}
-                      onClick={() => { if (chosen) choose(index, item.id); }} onChange={() => { if (!chosen) choose(index, item.id); }} />
+                      onChange={() => choose(index, item.id)} />
                     <span className={styles.optionInfo}><span className={styles.optionTitle}>{item.name}</span>
+                      {choiceDetails(item, chosen ? selection : { stepId: step.id, productId: item.id, removedIngredientIds: [], notes: "" })}
                       {!available && <span className={styles.optionDescription}>Non disponibile</span>}</span>
                     <span className={styles.optionRight}><span className={styles.optionDelta}>{delta(alternative.priceCents)}</span>
                       <span className={`${styles.radioCircle} ${chosen ? styles.radioCircleActive : ""}`} aria-hidden="true" /></span>

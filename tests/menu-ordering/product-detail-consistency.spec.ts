@@ -79,6 +79,8 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     await expect(pizzaChoice).not.toHaveAccessibleName(/Incluso/i);
     await meal.getByRole("radiogroup", { name: "Portata" }).getByText("Pizza", { exact: true }).click();
     const pizzaDetail = page.getByRole("dialog", { name: "Pizza", exact: true });
+    await expect(pizzaDetail).toHaveCount(0);
+    await meal.getByRole("button", { name: /personalizza scelta.*Portata/i }).click();
     await expect(pizzaDetail).toBeVisible();
     await expect(pizzaDetail).toHaveCSS("height", "844px");
     for (const name of ["Impasto", "Formato", "Extra", "Abbinamenti consigliati", "Quantità"]) {
@@ -91,23 +93,24 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     await page.keyboard.press("Escape");
     await expect(pizzaDetail).toHaveCount(0);
     await expect(meal).toBeVisible();
-    await expect(main).toHaveAttribute("aria-expanded", "true");
-    await expect(beverage).toHaveAttribute("aria-expanded", "false");
-    await expect(pizzaChoice).not.toBeChecked();
-    expect(await pizzaChoice.evaluate(element => element === document.activeElement) || await main.evaluate(element => element === document.activeElement)).toBe(true);
+    await expect(main).toHaveAttribute("aria-expanded", "false");
+    await expect(beverage).toHaveAttribute("aria-expanded", "true");
     await expect(add).toBeDisabled();
-    await meal.getByRole("radiogroup", { name: "Portata" }).getByText("Pizza", { exact: true }).click();
+    await meal.getByRole("button", { name: /personalizza scelta.*Portata/i }).click();
     await expect(pizzaDetail.getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ })).toHaveValue("");
     await pizzaDetail.getByRole("button", { name: /Aggiungi al menu/i }).click();
     await expect(pizzaDetail).toHaveCount(0);
     await expect(main).toHaveAttribute("aria-expanded", "false");
     await expect(main).toHaveAccessibleName(/Pizza/);
-    await expect(meal.getByRole("button", { name: "Pizza", exact: true })).toBeVisible();
+    await expect(meal.getByText("Pizza", { exact: true }).first()).toBeVisible();
     await expect(meal.getByRole("button", { name: /Personalizza Scelta.*Portata/i })).toBeVisible();
     await expect(beverage).toHaveAttribute("aria-expanded", "true");
     await expect(add).toBeDisabled();
     await meal.getByRole("radiogroup", { name: "Bibita" }).getByText("Bibita", { exact: true }).click();
     const drinkDetail = page.getByRole("dialog", { name: "Bibita", exact: true });
+    await expect(drinkDetail).toHaveCount(0);
+    await expect(add).toBeEnabled();
+    await meal.getByRole("button", { name: /personalizza scelta.*Bibita/i }).click();
     await expect(drinkDetail).toHaveCSS("height", "844px");
     await expect(drinkDetail.getByRole("button", { name: /incluso|escluso/ })).toHaveCount(0);
     const drinkNotes = drinkDetail.getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ });
@@ -122,7 +125,7 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     await childCta.click();
     await expect(drinkDetail).toHaveCount(0);
     await expect(add).toBeEnabled();
-    await meal.getByRole("button", { name: "Bibita", exact: true }).click();
+    await meal.getByRole("button", { name: /personalizza scelta.*Bibita/i }).click();
     await expect(drinkNotes).toHaveValue("Fredda");
     await drinkNotes.fill("Da scartare");
     await drinkDetail.getByRole("button", { name: /Chiudi/ }).click();

@@ -69,6 +69,8 @@ function show(name: string) { const button = header(name); if (button.getAttribu
 function choose(step: string, name: string) {
   show(step);
   domFireEvent.click(domWithin(parent().getByRole("radiogroup", { name: step })).getByRole("radio", { name: new RegExp(`^${name}`) }));
+  expect(domScreen.queryByRole("dialog", { name })).toBeNull();
+  domFireEvent.click(parent().getByRole("button", { name: new RegExp(`^personalizza scelta: ${step} — ${name}$`, "i") }));
   return child(name);
 }
 function notes(name: string) { return child(name).getByRole("textbox", { name: /Note per la cucina|Messaggio opzionale/ }); }
@@ -89,15 +91,15 @@ function savedLine(): IndividualLine { return { productId: meal.id, quantity: 2,
   { stepId: "bibita", productId: water.id, removedIngredientIds: [], notes: "Fredda" }
 ] }; }
 
-it("apre la scheda prima di avanzare e conferma le scelte solo nella bozza Menu", () => {
+it("seleziona direttamente e personalizza solo dal comando esplicito", () => {
   const { onSave } = menuView();
   const outer = domScreen.getByRole("dialog", { name: meal.name });
   const mainHeader = header("Portata"); const drinkHeader = header("Bibita");
   domFireEvent.change(parent().getByLabelText("Messaggio opzionale"), { target: { value: "Da dividere" } });
   choose("Portata", "Panino");
   expect(outer.isConnected).toBe(true);
-  expect(mainHeader.getAttribute("aria-expanded")).toBe("true");
-  expect(drinkHeader.getAttribute("aria-expanded")).toBe("false");
+  expect(mainHeader.getAttribute("aria-expanded")).toBe("false");
+  expect(drinkHeader.getAttribute("aria-expanded")).toBe("true");
   expect(onSave).not.toHaveBeenCalled();
   removeTomato("Panino");
   domFireEvent.change(notes("Panino"), { target: { value: "Ben caldo" } });
@@ -122,7 +124,7 @@ it("apre la scheda prima di avanzare e conferma le scelte solo nella bozza Menu"
   ] }));
 });
 
-it.each(["chiusura", "Escape"])("annulla la prima scelta con %s senza salvare la bozza", method => {
+it.each(["chiusura", "Escape"])("annulla la personalizzazione con %s conservando la scelta", method => {
   const { onSave } = menuView(); choose("Portata", "Panino"); removeTomato("Panino");
   domFireEvent.change(notes("Panino"), { target: { value: "Da scartare" } });
   if (method === "Escape") {
@@ -131,19 +133,20 @@ it.each(["chiusura", "Escape"])("annulla la prima scelta con %s senza salvare la
     domFireEvent(dialog, new Event("cancel", { cancelable: true }));
   } else closeChild("Panino");
   expect(domScreen.queryByRole("dialog", { name: "Panino" })).toBeNull();
-  expect((parent().getByRole("radio", { name: /^Panino/ }) as HTMLInputElement).checked).toBe(false);
+  show("Portata");
+  expect((parent().getByRole("radio", { name: /^Panino/ }) as HTMLInputElement).checked).toBe(true);
   expect((parent().getByRole("button", { name: /Aggiungi al carrello/ }) as HTMLButtonElement).disabled).toBe(true);
   choose("Portata", "Panino"); expect((notes("Panino") as HTMLTextAreaElement).value).toBe("");
   removeTomato("Panino"); closeChild("Panino"); expect(onSave).not.toHaveBeenCalled();
 });
 
-it("nome e Personalizza Scelta riaprono anche una fase chiusa e annulla conserva i valori", () => {
+it("personalizza scelta riapre anche una fase chiusa e annulla conserva i valori", () => {
   const line = savedLine(); const original = structuredClone(line);
   const { onSave } = menuView(store.products, meal, line);
   if (header("Portata").getAttribute("aria-expanded") === "true") domFireEvent.click(header("Portata"));
   const mainHeader = header("Portata");
   expect(parent().getAllByRole("button").every(button => !button.parentElement?.closest("button"))).toBe(true);
-  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.click(parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i }));
   expect((notes("Panino") as HTMLTextAreaElement).value).toBe("Ben caldo");
   expect(mainHeader.getAttribute("aria-expanded")).toBe("false");
   domFireEvent.change(notes("Panino"), { target: { value: "Da scartare" } }); closeChild("Panino");
@@ -158,15 +161,14 @@ it("nome e Personalizza Scelta riaprono anche una fase chiusa e annulla conserva
   expect(line).toEqual(original);
 });
 
-it("annulla una sostituzione e azzera note e rimozioni solo dopo la conferma", () => {
+it("sostituisce direttamente azzerando note e rimozioni della sola fase", () => {
   const alternate = { ...base, id: "altro", name: "Altro panino" };
   const configured = { ...meal, meal: { steps: meal.meal!.steps.map((step, index) => index === 0 ? { ...step, alternatives: [...step.alternatives, { productId: alternate.id, priceCents: 50 }] } : step) } };
   const line = savedLine(); const { onSave } = menuView([base, water, alternate, configured], configured, line);
-  choose("Portata", "Altro panino"); expect((notes("Altro panino") as HTMLTextAreaElement).value).toBe(""); closeChild("Altro panino");
-  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
-  expect((notes("Panino") as HTMLTextAreaElement).value).toBe("Ben caldo"); closeChild("Panino");
-  choose("Portata", "Altro panino"); confirmChild("Altro panino");
-  expect(header("Portata").getAttribute("aria-expanded")).toBe("true"); expect(onSave).not.toHaveBeenCalled();
+  show("Portata");
+  domFireEvent.click(parent().getByRole("radio", { name: /^Altro panino/ }));
+  expect(domScreen.queryByRole("dialog", { name: "Altro panino" })).toBeNull();
+  expect(header("Portata").getAttribute("aria-expanded")).toBe("true");
   domFireEvent.click(parent().getByRole("button", { name: /Aggiorna scelta/ }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2, notes: "Nota finale", mealSelections: [
     { stepId: "portata", productId: "altro", removedIngredientIds: [], notes: "" }, line.mealSelections![1]
@@ -233,7 +235,7 @@ it("conserva le fasi quando aggiunge un abbinamento del Menu completo", () => {
 
 it("chiudere il Menu dopo una conferma figlia non salva note o selezioni", () => {
   const line = savedLine(); const original = structuredClone(line); const { onSave } = menuView(store.products, meal, line);
-  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.click(parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i }));
   domFireEvent.change(notes("Panino"), { target: { value: "Nuova nota figlia" } }); confirmChild("Panino");
   domFireEvent.change(parent().getByLabelText("Messaggio opzionale"), { target: { value: "Nuova nota" } });
   domFireEvent.click(parent().getByRole("button", { name: "Chiudi personalizzazione" }));
@@ -243,7 +245,7 @@ it("chiudere il Menu dopo una conferma figlia non salva note o selezioni", () =>
 
 it.each(["prodotto rimosso", "prodotto indisponibile", "alternativa rimossa", "fase rimossa"])("impedisce una conferma obsoleta con figlio aperto: %s", change => {
   const line = savedLine(); const original = structuredClone(line); const { onSave, view } = menuView(store.products, meal, line);
-  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.click(parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i }));
   domFireEvent.change(notes("Panino"), { target: { value: "Bozza da non confermare" } });
   const current: IndividualProduct = change === "fase rimossa" ? { ...meal, meal: { steps: [meal.meal!.steps[1]] } }
     : change === "alternativa rimossa" ? { ...meal, meal: { steps: [{ ...meal.meal!.steps[0], alternatives: [] }, meal.meal!.steps[1]] } } : meal;
@@ -257,7 +259,7 @@ it.each(["prodotto rimosso", "prodotto indisponibile", "alternativa rimossa", "f
   }
   expect(onSave).not.toHaveBeenCalled();
   expect(line).toEqual(original);
-  expect(parent().getByRole("button", { name: "Acqua" })).toBeTruthy();
+  expect(parent().getByRole("button", { name: /^personalizza scelta: Bibita — Acqua$/i })).toBeTruthy();
   const notices = [...parent().queryAllByRole("alert"), ...parent().queryAllByRole("status")];
   expect(notices.some(node => /rimo|eliminat|cambiat|disponibil|scelte/i.test(node.textContent ?? ""))).toBe(true);
   const save = parent().getByRole("button", { name: /Conferma modifica|Aggiorna scelta/ }) as HTMLButtonElement;
@@ -269,7 +271,7 @@ it.each(["prodotto rimosso", "prodotto indisponibile", "alternativa rimossa", "f
 
 it("richiede correzione esplicita quando un ingrediente rimosso non è più ammesso con figlio aperto", () => {
   const line = savedLine(); const { onSave, view } = menuView(store.products, meal, line);
-  domFireEvent.click(parent().getByRole("button", { name: "Panino" }));
+  domFireEvent.click(parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i }));
   const current = { ...base, ingredients: { pane: 1 }, baseIngredientIds: ["pane"], foodIngredients: [{ id: "pane", name: "Pane" }] };
   view.rerender(<MenuLineEditor store={{ ...store, products: [current, water, meal] }} product={meal} line={line} avoid={[]} onSave={onSave} />);
   const notices = [...domScreen.queryAllByRole("alert"), ...domScreen.queryAllByRole("status")];
@@ -307,17 +309,15 @@ it("porta il focus alla fase successiva dopo conferma e al nome dopo annulla", a
   const choice = parent().getByRole("radio", { name: /^Panino/ });
   choice.focus();
   domFireEvent.click(choice);
-  const confirm = child("Panino").getByRole("button", { name: /Aggiungi al menu/i });
-  confirm.focus();
-  domFireEvent.click(confirm);
+  expect(domScreen.queryByRole("dialog", { name: "Panino" })).toBeNull();
   await domWaitFor(() => expect(document.activeElement).toBe(header("Bibita")));
-  const name = parent().getByRole("button", { name: "Panino" });
+  const name = parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i });
   name.focus();
   domFireEvent.click(name);
   const close = child("Panino").getByRole("button", { name: /Chiudi/ });
   close.focus();
   domFireEvent.click(close);
-  await domWaitFor(() => expect(document.activeElement).toBe(parent().getByRole("button", { name: "Panino" })));
+  await domWaitFor(() => expect(document.activeElement).toBe(parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i })));
   expect(outer.isConnected).toBe(true);
   expect(domScreen.getByRole("dialog", { name: meal.name })).toBe(outer);
   expect(domScreen.queryByRole("dialog", { name: "Panino" })).toBeNull();
@@ -327,7 +327,7 @@ it("porta il focus alla fase successiva dopo conferma e al nome dopo annulla", a
 it("restituisce il focus a una fase corrente se il catalogo elimina quella della scheda aperta", async () => {
   const line = savedLine();
   const { onSave, view } = menuView(store.products, meal, line);
-  const name = parent().getByRole("button", { name: "Panino" });
+  const name = parent().getByRole("button", { name: /^personalizza scelta: Portata — Panino$/i });
   name.focus();
   domFireEvent.click(name);
   const current = { ...meal, meal: { steps: [meal.meal!.steps[1]] } };
@@ -342,4 +342,32 @@ it("restituisce il focus a una fase corrente se il catalogo elimina quella della
   expect(document.activeElement?.isConnected).toBe(true);
   expect(domScreen.getByRole("dialog", { name: meal.name }).contains(document.activeElement)).toBe(true);
   expect(onSave).not.toHaveBeenCalled();
+});
+
+it("mostra ingredienti soltanto per pizze e panini e aggiorna le rimozioni nel riepilogo", () => {
+  const ordinary = { ...water, ingredients: { acqua: 1 }, baseIngredientIds: ["acqua"], foodIngredients: [{ id: "acqua", name: "Acqua naturale" }] };
+  menuView([base, ordinary, meal]);
+  const alternatives = domWithin(parent().getByRole("radiogroup", { name: "Portata" }));
+  expect(alternatives.getByText("Pane, Pomodoro")).toBeTruthy();
+  choose("Portata", "Panino"); removeTomato("Panino"); confirmChild("Panino");
+  const summary = parent().getByRole("button", { name: /personalizza scelta: Portata/i }).parentElement!;
+  expect(domWithin(summary).getByText("Pane", { exact: true })).toBeTruthy();
+  expect(domWithin(summary).queryByText(/Pomodoro/)).toBeNull();
+  expect(parent().queryByText("Acqua naturale")).toBeNull();
+  expect(parent().queryByRole("button", { name: "Panino" })).toBeNull();
+});
+
+it("mostra l'impasto consigliato effettivo della pizza e non inventa un impasto per il panino", () => {
+  const pizza: IndividualProduct = { ...base, id: "pizza", name: "Pizza", productType: "pizza",
+    pizza: { kind: "taste", sourceId: "pizza", recommendedDoughOptionId: "integrale", defaultSelections: [{ optionId: "classico", quantity: 1 }] },
+    options: ["classico", "integrale"].map(id => ({ id, name: id === "integrale" ? "Integrale" : "Classico", priceCents: 0, ingredients: {}, pizza: { kind: "dough", sourceId: id } })),
+    groups: [{ id: "impasto", name: "Impasto", kind: "dough", min: 1, max: 1, optionIds: ["classico", "integrale"] }] };
+  const configured = { ...meal, meal: { steps: [{ ...meal.meal!.steps[0], alternatives: [{ productId: pizza.id, priceCents: 0 }, { productId: base.id, priceCents: 0 }] }] } };
+  menuView([pizza, base, configured], configured);
+  expect(parent().getByText("Impasto: Integrale")).toBeTruthy();
+  expect(parent().queryByText("Impasto: Classico")).toBeNull();
+  domFireEvent.click(parent().getByRole("radio", { name: /^Pizza/ }));
+  const summary = parent().getByRole("button", { name: /personalizza scelta: Portata/i }).parentElement!;
+  expect(domWithin(summary).getByText("Impasto: Integrale")).toBeTruthy();
+  expect(domScreen.queryByRole("dialog", { name: "Pizza" })).toBeNull();
 });
