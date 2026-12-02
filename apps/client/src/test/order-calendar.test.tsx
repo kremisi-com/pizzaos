@@ -35,7 +35,6 @@ function calendarApi(capacity: number) {
     session: async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] }),
     stores: async () => [copyStore()], catalog: async () => copyStore(), quote, checkout, orders: async () => [],
     reconcile: unavailable, action: unavailable, notes: unavailable, saveStore: unavailable, invite: unavailable,
-    events: async (cursor) => ({ cursor, events: [] }),
   };
   return { api, quote, checkout };
 }

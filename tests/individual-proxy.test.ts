@@ -49,9 +49,9 @@ describe.each(contexts)("$name same-origin ordering proxy", ({ handlers }) => {
       forwarded = new Request(input, init); options = init;
       return new Response('{"code":"inventory_changed","message":"Scorte cambiate"}', { status: 409, headers: { "content-type": "application/json", "set-cookie": "session=renewed; HttpOnly; Path=/; SameSite=Lax", "cache-control": "public, max-age=600" } });
     }));
-    const request = new Request(`${appOrigin}/api/pilot/v1/pilot/events?cursor=42&storeId=roma`, { headers: { cookie: "session=current", "last-event-id": "41" } });
-    const response = await call("GET", ["v1", "pilot", "events"], request);
-    expect(forwarded?.url).toBe(`${upstreamOrigin}/v1/pilot/events?cursor=42&storeId=roma`);
+    const request = new Request(`${appOrigin}/api/pilot/v1/pilot/orders?storeId=roma`, { headers: { cookie: "session=current", "last-event-id": "41" } });
+    const response = await call("GET", ["v1", "pilot", "orders"], request);
+    expect(forwarded?.url).toBe(`${upstreamOrigin}/v1/pilot/orders?storeId=roma`);
     expect(forwarded?.headers.get("cookie")).toBe("session=current");
     expect(forwarded?.headers.get("last-event-id")).toBe("41");
     expect(options?.cache).toBe("no-store");

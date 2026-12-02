@@ -439,3 +439,9 @@ Andrea richiede la stessa coerenza nel riepilogo del checkout dopo la verifica d
 ## Indirizzo fuori zona nel checkout — 2 dicembre 2026
 
 Andrea richiede il messaggio di indirizzo fuori dal raggio di consegna in rosso e lo scorrimento automatico alla scelta «Ritiro in pizzeria», così da rendere evidente dove cambiare modalità. [Flusso proprietario](flows/customer-ordering-and-payment.md#indirizzo-di-consegna).
+
+## Persistenza per entità e concorrenza — 2 dicembre 2026
+
+Andrea richiede l'implementazione del piano per eliminare snapshot JSON globale e lock globale delle mutazioni. Approva il ritiro del contratto eventi residuo se privo di consumer runtime, delega il dimensionamento di un punto uno con100sedi e autorizza una breve sospensione delle mutazioni sandbox, inclusi job/webhook, con recupero verificato per il cambio del writer. Nessuna cancellazione dello storico, nuova policy di retention, modifica commerciale o apertura live è implicita. [SDD e stato dell'implementazione](../design/2026-12-02-entity-persistence/design.md).
+
+Il target tecnico scelto nella delega è100sedi/1000sessioni/20mutazioni al secondo aggregate con picco5/s sulla medesima sede, oltre alla baseline due sedi/20sessioni. È un obiettivo di prova, non capacità certificata né autorizzazione a nuovi piani a pagamento. Implementazione, verifiche locali e attivazione/collaudo cloud rimangono distinti.

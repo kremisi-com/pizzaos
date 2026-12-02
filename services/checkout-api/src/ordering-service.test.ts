@@ -182,7 +182,7 @@ describe("authoritative catalog and quotation", () => {
   });
 });
 
-describe("authorization and durable events", () => {
+describe("authorization and durable order revisions", () => {
   it("derives identity from the actor, isolates customers and enforces current store membership", async () => {
     const f = await fixture();
     await expect(f.service.checkout(null, await f.input())).rejects.toMatchObject({ code: "unauthorized", statusCode: 401 });
@@ -207,21 +207,22 @@ describe("authorization and durable events", () => {
     expect((await f.service.catalog("roma", operator)).ingredients[0]?.stock).toBe(20);
   });
 
-  it("survives recreation, monotonically revises events and filters every replay", async () => {
+  it("survives recreation, preserves order revisions and filters customer history", async () => {
     const f = await fixture();
     const a = (await f.submit()).order;
-    await f.submit(bob, cart(), "bob");
+    const b = (await f.submit(bob, cart(), "bob")).order;
+    expect(await f.repository.transact(state => ({ cursor: state.cursor, events: state.events }))).toEqual({ cursor: 0, events: [] });
+    const frozen = { cursor: 50, events: [{ cursor: 50, storeId: "roma", orderId: a.id, revision: a.revision }] };
+    await f.repository.transact(state => { Object.assign(state, structuredClone(frozen)); });
     await f.service.notes(alice, a.id, "Nuova nota");
     const restarted = createOrderingService(f.options);
-    expect((await restarted.orders(alice))[0]?.notes).toBe("Nuova nota");
-    const initial = await restarted.events(alice, 0);
-    expect(initial.events.length).toBeGreaterThanOrEqual(2);
-    expect(initial.events.every((event) => event.orderId === a.id && event.storeId === "roma")).toBe(true);
-    expect(initial.events.map((event) => event.cursor)).toEqual([...initial.events.map((event) => event.cursor)].sort((x, y) => x - y));
-    expect(new Set(initial.events.map((event) => event.revision)).size).toBe(initial.events.length);
-    expect((await restarted.events(alice, initial.cursor)).events).toEqual([]);
-    expect((await restarted.events(alice, 0)).events).toEqual(initial.events);
-    await expect(restarted.events(bob, 0, "roma")).rejects.toMatchObject({ code: "forbidden" });
+    const own = await restarted.orders(alice);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({ id: a.id, notes: "Nuova nota", revision: a.revision + 1 });
+    expect((await restarted.orders(bob)).map(order => order.id)).toEqual([b.id]);
+    expect(await restarted.orders(alice)).toEqual(own);
+    await expect(restarted.orders(bob, "roma")).rejects.toMatchObject({ code: "forbidden" });
+    expect(await f.repository.transact(state => ({ cursor: state.cursor, events: state.events }))).toEqual(frozen);
   });
 });
 

@@ -79,7 +79,7 @@ function ports(group: GroupSnapshot = initial) {
     session: vi.fn(async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] })),
     stores: vi.fn(async () => [store]), catalog: vi.fn(async () => store), orders: vi.fn(async () => []),
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
-    saveStore: unexpected, invite: unexpected, events: vi.fn(async () => ({ cursor: 0, events: [] }))
+    saveStore: unexpected, invite: unexpected
   };
   const paid = { ...payment, status: "paid" as const };
   const api: GroupOrderingApi = {

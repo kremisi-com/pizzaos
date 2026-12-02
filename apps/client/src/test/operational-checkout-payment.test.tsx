@@ -87,7 +87,7 @@ function paymentFixture(recoverExisting: boolean)
     action: async () => { throw new Error("Azione non prevista"); },
     notes: async () => { throw new Error("Modifica non prevista"); },
     saveStore: async () => { throw new Error("Modifica non prevista"); },
-    invite: async () => undefined, events: async (cursor) => ({ cursor, events: [] })
+    invite: async () => undefined
   };
   return { api, checkout, reconcile, orders };
 }

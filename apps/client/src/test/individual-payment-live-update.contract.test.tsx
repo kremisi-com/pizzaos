@@ -105,7 +105,6 @@ function fixture(existing = false) {
     orders: vi.fn(async () => structuredClone(state.orders)),
     reconcile: vi.fn(async () => ({ order: order("paid", 5) })),
     action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected,
-    events: vi.fn(async cursor => ({ cursor, events: [] }))
   };
   return { api, state };
 }

@@ -192,10 +192,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   }
   async function work<T>(groupId: string, action: (group: RecordGroup, state: GroupState) => T | Promise<T>) {
     return options.repository.transact(async (state: GroupState) => {
-      const group = get(state, groupId); const previousRevision = group.revision;
-      const result = await action(group, state);
-      if (group.revision !== previousRevision) { state.cursor++; state.events.push({ cursor: state.cursor, orderId: group.orderId ?? group.id, storeId: group.storeId, revision: group.revision }); }
-      return result;
+      const group = get(state, groupId);
+      return action(group, state);
     });
   }
   function cart(group: RecordGroup, details: GroupFulfillment): IndividualCart {
@@ -218,7 +216,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     const charges = (group.payments ?? []).filter(payment => payment.orderId === order.id); const additions = (order.additions ?? []).filter(addition => addition.applied); const sum = (statuses: string[]) => charges.filter(payment => statuses.includes(payment.status)).reduce((value, payment) => value + payment.amountCents, 0);
     order.settlement.refundedCents = sum(["refunded"]) + additions.filter(addition => addition.payment === "refunded").reduce((total, addition) => total + addition.deltaCents, 0); order.settlement.refundedProductCents = charges.filter(payment => payment.status === "refunded").reduce((total, payment) => total + (payment.productCents ?? payment.amountCents), 0) + additions.filter(addition => addition.payment === "refunded").reduce((total, addition) => total + addition.deltaCents, 0); order.settlement.refundPendingCents = sum(["refund_pending"]) + additions.filter(addition => addition.payment === "refund_pending").reduce((total, addition) => total + addition.deltaCents, 0); order.settlement.refundFailedCents = sum(["refund_failed"]) + additions.filter(addition => addition.payment === "refund_failed").reduce((total, addition) => total + addition.deltaCents, 0); order.settlement.paidCents = sum(["paid", "refund_pending", "refund_failed", "refunded"]) + additions.filter(addition => ["paid", "cash_paid", "refunded", "refund_pending", "refund_failed"].includes(addition.payment)).reduce((total, addition) => total + addition.deltaCents, 0);
     if (order.status === "cancelled") order.payment = order.settlement.refundFailedCents ? "refund_failed" : order.settlement.refundPendingCents ? "refund_pending" : order.settlement.refundedCents ? "refunded" : order.payment;
-      if (before !== stable([order.settlement, order.payment])) { order.revision++; state.cursor++; state.events.push({ cursor: state.cursor, orderId: order.id, storeId: order.storeId, revision: order.revision }); }
+      if (before !== stable([order.settlement, order.payment])) order.revision++;
     }
   }
   function notify(group: RecordGroup, state: GroupState, payment: Charge) {

@@ -41,7 +41,7 @@ function ports(orders: IndividualOrder[] = []) {
     session: vi.fn(async () => authenticated), orders: vi.fn(async () => orders),
     stores: vi.fn(async () => []), catalog: vi.fn(unexpected), quote: vi.fn(unexpected), checkout: vi.fn(unexpected),
     reconcile: vi.fn(unexpected), action: vi.fn(unexpected), notes: vi.fn(unexpected),
-    saveStore: vi.fn(unexpected), invite: vi.fn(unexpected), events: vi.fn(async cursor => ({ cursor, events: [] }))
+    saveStore: vi.fn(unexpected), invite: vi.fn(unexpected)
   };
   const onReorder = vi.fn<(order: IndividualOrder) => Promise<void>>(async () => undefined);
   return { api, onReorder };

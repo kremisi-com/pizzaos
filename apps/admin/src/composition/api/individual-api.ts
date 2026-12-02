@@ -52,7 +52,6 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     saveStore: (store, addressConfirmation) => request(`/stores/${id(store.id)}`, "PUT", {
       ...store, addressConfirmation, menu: undefined, protectedOrderDates: undefined, slots: store.orderSchedule ? [] : store.slots
     }),
-    invite: (storeId, email) => request(`/stores/${id(storeId)}/invitations`, "POST", { email }),
-    events: (cursor, storeId) => request(`/events?cursor=${cursor}${storeId ? `&storeId=${id(storeId)}` : ""}`)
+    invite: (storeId, email) => request(`/stores/${id(storeId)}/invitations`, "POST", { email })
   };
 }

@@ -132,7 +132,7 @@ describe("operational pilot integration", () => {
     const spoof = await f.app.inject({ method: "GET", url: "/v1/pilot/rider/deliveries", headers: { "x-user-id": rider.id, "x-user-email": rider.email, "x-superadmin": "true" } });
     expect(spoof.statusCode).toBe(401); expect(spoof.json()).toMatchObject({ code: "unauthorized", message: expect.any(String) });
     expect((await f.app.inject({ method: "GET", url: "/v1/pilot/rider/session", headers: headers("rider") })).json()).toMatchObject({ actor: rider, storeIds: ["roma"] });
-    for (const url of ["/v1/pilot/orders?storeId=roma", "/v1/pilot/events?cursor=0&storeId=roma", "/v1/pilot/stores/roma/riders", "/v1/pilot/stores/roma/deliveries", "/v1/pilot/stores/roma/analytics?period=today"]) {
+    for (const url of ["/v1/pilot/orders?storeId=roma", "/v1/pilot/stores/roma/riders", "/v1/pilot/stores/roma/deliveries", "/v1/pilot/stores/roma/analytics?period=today"]) {
       const response = await f.app.inject({ method: "GET", url, headers: headers("rider") });
       expect(response.statusCode, url).toBe(403);
       expect(response.body).not.toContain("private-customer@example.test");

@@ -28,7 +28,7 @@ function ports(group: GroupSnapshot = initial) {
   const unexpected = async (): Promise<never> => { throw new Error("Unexpected public port call"); };
   const individualApi: IndividualApi = { session: vi.fn(async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] })),
     stores: vi.fn(async () => [store]), catalog: vi.fn(async () => store), quote: unexpected, checkout: unexpected, orders: vi.fn(async () => []), reconcile: unexpected,
-    action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected, events: vi.fn(async () => ({ cursor: 0, events: [] })) };
+    action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected };
   const api: GroupOrderingApi = {
     context: vi.fn(async () => ({ activeId: current.id, groups: [current] })), transfer: vi.fn(async () => current), leave: vi.fn(async () => ({ activeId: null, groups: [] })), cancel: vi.fn(async () => ({ ...current, status: "cancelled" as const })),
     create: vi.fn(async () => current), read: vi.fn(async () => current), join: vi.fn(async () => current),

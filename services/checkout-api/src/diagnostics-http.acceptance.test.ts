@@ -16,7 +16,7 @@ function fakeService(overrides: Partial<OrderingService> = {}): OrderingService 
     session: unused, stores: async () => [], catalog: unused, quote: unused,
     checkout: unused, orders: unused, reconcile: unused, action: unused, notes: unused,
     additionQuote: unused, additions: unused, searchStoreAddresses: unused,
-    saveStore: unused, invite: unused, events: unused, tick: unused, reconcileJob: unused,
+    saveStore: unused, invite: unused, tick: unused, reconcileJob: unused,
     ...overrides,
   };
 }

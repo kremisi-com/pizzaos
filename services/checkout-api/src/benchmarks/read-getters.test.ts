@@ -43,7 +43,6 @@ it("pure authenticated getters preserve the exact committed version and never en
   const api = setup(); const sessions = createAcceptanceSessions(); const initial = await version();
   await api.service.session(sessions[0].actor);
   expect(await api.service.orders(sessions[4].actor)).toHaveLength(1);
-  await api.service.events(sessions[4].actor, 0);
   await api.service.menu?.workspace(sessions[0].actor, "benchmark-store-a");
   await api.service.menu?.preferences(sessions[4].actor);
   expect((await api.emails.list(sessions[0].actor, "benchmark-store-a")).messages).toHaveLength(5);

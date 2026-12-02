@@ -180,7 +180,6 @@ export interface IndividualCheckoutResult { order: IndividualOrder; clientSecret
 export type IndividualOrderAction = "accept" | "wait_for_customer" | "cancel" | "prepare" | "ready" | "dispatch" | "complete" | "retry_refund";
 export interface IndividualAction { action: IndividualOrderAction; unavailableProductIds?: string[]; }
 export interface IndividualSession { actor: IndividualActor | null; superadmin: boolean; storeIds: string[]; }
-export interface IndividualEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 export interface StoreAddressCandidate { address: string; confirmation: string; }
 export interface StoreAddressApi {
   searchStoreAddresses(storeId: string, query: string): Promise<StoreAddressCandidate[]>;
@@ -202,5 +201,4 @@ export interface IndividualApi {
   additions?(orderId: string, input: IndividualAdditionRequest): Promise<IndividualCheckoutResult>;
   saveStore(store: IndividualStore, addressConfirmation?: string): Promise<IndividualStore>;
   invite(storeId: string, email: string): Promise<void>;
-  events(cursor: number, storeId?: string): Promise<{ cursor: number; events: IndividualEvent[] }>;
 }

@@ -20,7 +20,6 @@ function fixture(products: IndividualProduct[] = [pizza]) {
     orders: async () => [], quote: vi.fn(unexpected), checkout: vi.fn(unexpected),
     reconcile: unexpected, action: unexpected, notes: unexpected,
     saveStore: async next => next, invite: async () => undefined,
-    events: async cursor => ({ cursor, events: [] })
   };
   return { store, api };
 }

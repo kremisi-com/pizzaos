@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GroupContext, GroupSnapshot, IndividualCart, IndividualCheckoutResult, IndividualEvent, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
+import type { GroupContext, GroupSnapshot, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingRuntime } from "./runtime";
 
@@ -182,7 +182,7 @@ describe("sottodomini di ordinazione per sede", () => {
     }
   });
 
-  it("isola raccolte, storico ed eventi anche per la stessa identità su due sedi", async () => {
+  it("isola gruppi e storico e nega gli eventi ritirati sulla stessa identità su due sedi", async () => {
     const { app, save } = await fixture();
     expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
     const own = headers(siteOrigin, operator);
@@ -218,10 +218,7 @@ describe("sottodomini di ordinazione per sede", () => {
     expect(history.statusCode).toBe(200);
     expect(history.json<IndividualOrder[]>().map(order => order.id)).toEqual([ownOrder.id]);
     const eventResponse = await app.inject({ url: `${base}/events?cursor=0`, headers: own });
-    expect(eventResponse.statusCode).toBe(200);
-    const events = eventResponse.json<{ events: IndividualEvent[] }>().events;
-    expect(events.map(event => event.orderId)).toContain(ownOrder.id);
-    expect(events.every(event => event.storeId === roma.id)).toBe(true);
+    expect(eventResponse.statusCode).toBe(404);
     const foreignNotes = await app.inject({ method: "PATCH", url: `${base}/orders/${offsiteOrder.id}/notes`, headers: own, payload: { notes: "Altra sede" } });
     expect(foreignNotes.statusCode).toBe(404);
   });

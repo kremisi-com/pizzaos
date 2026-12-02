@@ -29,7 +29,7 @@ function api(catalog: IndividualStore): IndividualApi {
   const unexpected = async (): Promise<never> => { throw new Error("Operazione non prevista"); };
   return { session: async () => ({ actor: { id: "cliente", name: "Cliente", email: "cliente@example.test" }, superadmin: false, storeIds: [] }),
     stores: async () => [catalog], catalog: async () => catalog, orders: async () => [], quote: vi.fn(unexpected), checkout: vi.fn(unexpected),
-    reconcile: unexpected, action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected, events: async cursor => ({ cursor, events: [] }),
+    reconcile: unexpected, action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected,
     additionQuote: vi.fn(unexpected), additions: vi.fn(unexpected) };
 }
 function order(): IndividualOrder {

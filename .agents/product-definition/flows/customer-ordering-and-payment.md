@@ -141,6 +141,8 @@ La [configurazione sede](store-configuration.md) descrive il salvataggio concorr
 
 ## Casi limite e verifiche
 
+Gli aggiornamenti operativi usano le revisioni Neon e la rilettura delle API canoniche. La route residua `GET /v1/pilot/events`, priva di consumer runtime, è ritirata e restituisce404; il metodo `events` non fa più parte dei port individuali. Il recupero del pagamento e dello stato ordine mantiene le API canoniche. Le revisioni ordine continuano ad avanzare; gli eventuali eventi/cursori storici restano congelati fino alla migrazione verificata. [Test pubblico del ritiro](../../../services/checkout-api/src/events-retirement.contract.test.ts).
+
 La [diagnostica backend D73](backend-observability.md) aggiunge correlazione `requestId`, 500 `internal_error` e 503 per dipendenze temporanee. Un errore tecnico durante checkout non autorizza un nuovo tentativo di pagamento: recuperare sempre l'ordine/idempotency key esistente. Le verifiche HTTP distinguono firma webhook errata da guasto dopo verifica; la diagnostica dei pagamenti incerti conserva stato pending e unicità dell'ordine. [Test operativi indipendenti](../../../services/checkout-api/src/diagnostics-operational.acceptance.test.ts).
 
 Questi scenari restano requisiti di regressione; l'elenco non certifica che ogni variante sia verificata online.

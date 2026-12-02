@@ -21,7 +21,7 @@ function fixture() {
   const api: IndividualApi = {
     session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma"] }),
     stores: async () => [structuredClone(current)], catalog: async () => structuredClone(current),
-    orders: async () => [], events: async () => ({ cursor: 0, events: [] }), saveStore,
+    orders: async () => [], saveStore,
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);

@@ -291,8 +291,6 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     await service.invite(await options.authenticate(request), request.params.id, request.body.email);
     return reply.code(204).send();
   });
-  const eventsQuery = { type: "object", properties: { cursor: { type: "integer", minimum: 0 }, storeId: text } };
-  app.get<{ Querystring: { cursor?: number; storeId?: string } }>("/v1/pilot/events", { schema: { querystring: eventsQuery } }, async request => service.events(await authenticate(request), request.query.cursor ?? 0, request.query.storeId, requestSites.get(request)?.storeId));
   app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, body, done) => done(null, body));
   app.route({ method: ["GET", "POST"], url: "/api/pilot/auth/*", handler: async (request, reply) => {
     if (!options.authHandler) return reply.code(503).send({ code: "service_unavailable", message: "Accesso non configurato." });

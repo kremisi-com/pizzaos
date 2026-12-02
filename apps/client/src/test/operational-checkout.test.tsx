@@ -77,7 +77,7 @@ function checkoutFixture(guest = false)
     action: async () => { throw new Error("Azione non prevista"); },
     notes: async () => { throw new Error("Modifica non prevista"); },
     saveStore: async () => { throw new Error("Modifica non prevista"); },
-    invite: async () => undefined, events: async (cursor) => ({ cursor, events: [] })
+    invite: async () => undefined
   };
   return { api, state, quote, checkout, completed };
 }

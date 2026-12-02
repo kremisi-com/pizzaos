@@ -25,7 +25,6 @@ function fakeService(): OrderingService {
     searchStoreAddresses: unavailable,
     saveStore: unavailable,
     invite: unavailable,
-    events: vi.fn(async (actor) => { if (!actor) throw unauthorized(); return { cursor: 0, events: [] }; }),
     tick: vi.fn(async () => undefined),
     reconcileJob: unavailable,
   };
@@ -68,14 +67,9 @@ describe("individual ordering HTTP boundary", () => {
     expect(quote).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid cursor and JSON mutations without the required content type", async () => {
+  it("rejects JSON mutations without the required content type", async () => {
     const service = fakeService();
     const app = buildOrderingApp({ service, authenticate: async () => customer }); openApps.push(app);
-    for (const cursor of ["-1", "NaN", "1.5"]) {
-      const response = await app.inject({ method: "GET", url: `/v1/pilot/events?cursor=${cursor}` });
-      expect(response.statusCode).toBe(400);
-      expect(response.json()).toMatchObject({ code: "invalid_input" });
-    }
     const response = await app.inject({ method: "POST", url: "/v1/pilot/quote", headers: { "content-type": "text/plain" }, payload: "{}" });
     expect(response.statusCode).toBeGreaterThanOrEqual(400);
     expect(response.statusCode).toBeLessThan(500);

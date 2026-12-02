@@ -152,12 +152,13 @@ describe("delivery public service", () => {
     expect(await h.service.deliveries(rider)).toHaveLength(2);
   });
 
-  it("makes assignment idempotent and records canonical order revisions and events for changes", async () => {
+  it("makes assignment idempotent and records canonical order revisions without new legacy events", async () => {
     const h = harness();
     await h.service.assign(operator, "ready", "r2");
     const after = h.snapshot();
     expect(after.orders.ready?.revision).toBe(2);
-    expect(after.events).toContainEqual(expect.objectContaining({ orderId: "ready", storeId: "a", revision: 2 }));
+    expect(after.events).toEqual([]);
+    expect(after.cursor).toBe(0);
     await h.service.assign(operator, "ready", "r2");
     expect(h.snapshot()).toEqual(after);
     expect((await h.service.deliveries(rider)).map(item => item.orderId)).not.toContain("ready");

@@ -112,10 +112,8 @@ function ensureData(state: DeliveryOrderingState): DeliveryData {
   return state.delivery;
 }
 
-function changed(state: DeliveryOrderingState, order: IndividualOrder): void {
+function changed(order: IndividualOrder): void {
   order.revision += 1;
-  state.cursor += 1;
-  state.events.push({ cursor: state.cursor, storeId: order.storeId, orderId: order.id, revision: order.revision });
 }
 
 function getOrder(state: DeliveryOrderingState, orderId: string): IndividualOrder {
@@ -259,7 +257,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         if (lookup(data.assignments, orderId)?.riderId === riderId && !lookup(data.issues, orderId)) return;
         data.assignments[orderId] = { orderId, riderId, assignedAt: now().toISOString() };
         delete data.issues[orderId];
-        changed(state, order);
+        changed(order);
       });
     },
 
@@ -276,7 +274,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         const data = ensureData(state);
         if (lookup(data.issues, orderId)?.note === note) return;
         data.issues[orderId] = { note, reportedAt: now().toISOString() };
-        changed(state, order);
+        changed(order);
       });
     }
   };

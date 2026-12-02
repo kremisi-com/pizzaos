@@ -38,7 +38,7 @@ Entry point: `@pizzaos/domain`
 
 Current exports from `src/index.ts`:
 
-- durable pilot boundary: `IndividualApi` and `Individual*` shapes for store configuration, recipes, cart/quote, checkout, order lifecycle, additional-payment/refund ledger, session, and resumable events. This narrower live contract deliberately excludes unresolved demo capabilities from `ClientApiContract`; apps inject its HTTP implementation through their own composition. It contains no database/provider implementation and no persisted payment secrets.
+- durable pilot boundary: `IndividualApi` and `Individual*` shapes for store configuration, recipes, cart/quote, checkout, order lifecycle, additional-payment/refund ledger, and session. The former `events` method and `IndividualEvent` shape are retired; operational updates use the separate Neon revision contracts. This narrower live contract deliberately excludes unresolved demo capabilities from `ClientApiContract`; apps inject its HTTP implementation through their own composition. It contains no database/provider implementation and no persisted payment secrets.
 - `StoreAddressApi` offre la ricerca di indirizzi della sede nel pannello operativo. `IndividualApi.saveStore` accetta la conferma del risultato scelto e il catalogo operatore restituisce l'indirizzo salvato.
 - `IndividualStore.orderingSubdomain` indica l'etichetta pubblica opzionale della sede. `isOrderingSubdomain` e `orderingSubdomainForHost` condividono le regole di sintassi e i nomi riservati.
 - `IndividualApi.searchDeliveryAddresses` cerca suggerimenti per il checkout cliente. `DeliveryAddressSuggestion` distingue le vie dai civici con un punto di consegna. `IndividualDeliveryAddress` rappresenta l’indirizzo scelto nel carrello individuale e di gruppo.

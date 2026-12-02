@@ -100,7 +100,6 @@ function recoveryApi()
     notes: async () => { throw new Error("Note non previste in questa prova"); },
     saveStore: async (next) => { store = copy(next); return copy(store); },
     invite: async () => undefined,
-    events: async (cursor) => ({ cursor, events: [] })
   };
   return {
     api, accepted, checkoutInputs, quoteInputs, catalogRequests,

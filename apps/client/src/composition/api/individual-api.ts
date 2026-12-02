@@ -36,7 +36,6 @@ export function createIndividualApi(): IndividualApi {
     additionQuote: (orderId, lines) => request(`/orders/${id(orderId)}/additions/quote`, "POST", { lines }),
     additions: (orderId, input) => request(`/orders/${id(orderId)}/additions`, "POST", input),
     saveStore: store => request(`/stores/${id(store.id)}`, "PUT", store),
-    invite: (storeId, email) => request(`/stores/${id(storeId)}/invitations`, "POST", { email }),
-    events: (cursor, storeId) => request(`/events?cursor=${cursor}${storeId ? `&storeId=${id(storeId)}` : ""}`)
+    invite: (storeId, email) => request(`/stores/${id(storeId)}/invitations`, "POST", { email })
   };
 }

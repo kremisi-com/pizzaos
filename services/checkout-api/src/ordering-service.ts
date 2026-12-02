@@ -230,11 +230,6 @@ function cleanCart(cart: IndividualCart): IndividualCart {
     ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
   };
 }
-function catalogChanged(state: State, storeId: string) {
-  state.cursor += 1;
-  state.events.push({ cursor: state.cursor, storeId, orderId: "", revision: state.cursor });
-}
-
 function describeFood(product: IndividualProduct, store: IndividualStore): IndividualProduct {
   const used = new Set([...Object.keys(product.ingredients), ...product.options.flatMap(option => Object.keys(option.ingredients))]);
   return { ...product, foodIngredients: store.ingredients.filter(item => used.has(item.id))
@@ -307,10 +302,7 @@ function ingredientsReserved(state: State, storeId: string, excluded: string[] =
 function slotCount(state: State, storeId: string, slotId: string): number {
   return Object.values(state.orders).filter(order => order.storeId === storeId && order.quote.slotId === slotId && slotOccupied(order)).length;
 }
-function changed(state: OrderingState, order: IndividualOrder): void {
-  order.revision += 1; state.cursor += 1;
-  state.events.push({ cursor: state.cursor, orderId: order.id, storeId: order.storeId, revision: order.revision });
-}
+function changed(order: IndividualOrder): void { order.revision += 1; }
 function release(order: IndividualOrder): void { order.reservationReleased = true; order.reservationExpiresAt = null; order.acceptanceDeadline = null; }
 
 export function createOrderingService(options: OrderingServiceOptions): RiderOrderingService {
@@ -493,7 +485,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     for (const addition of order.additions ?? []) {
       if (addition.method === "card" && addition.payment === "paid") { addition.payment = "refund_pending"; addition.refundAttempt = Math.max(1, addition.refundAttempt); }
     }
-    changed(state, order);
+    changed(order);
   }
   function deadlineExpired(order: IndividualOrder) {
     return order.status === "awaiting_acceptance" && order.acceptanceDeadline !== null && Date.parse(order.acceptanceDeadline) <= now().getTime();
@@ -555,7 +547,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           await transact(state => {
             const order = getOrder(state, orderId); const addition = getAddition(order, additionId);
             if (addition.payment === "refund_pending" && addition.refundAttempt === original.refundAttempt && addition.refundId === null) {
-              addition.payment = "refund_failed"; changed(state, order);
+              addition.payment = "refund_failed"; changed(order);
             }
           });
         }
@@ -565,7 +557,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const order = getOrder(state, orderId); const addition = getAddition(order, additionId);
         if (addition.payment !== "refund_pending" || addition.refundAttempt !== original.refundAttempt) return;
         const status = remote.status === "succeeded" ? "refunded" : remote.status === "failed" ? "refund_failed" : "refund_pending";
-        if (addition.refundId !== remote.id || addition.payment !== status) { addition.refundId = remote.id; addition.payment = status; changed(state, order); }
+        if (addition.refundId !== remote.id || addition.payment !== status) { addition.refundId = remote.id; addition.payment = status; changed(order); }
       });
       if (remote.status === "failed") options.diagnostics?.report(new Error(), { operation: "addition_refund", orderId, additionId, provider: "stripe", code: "refund_failed", category: "operational" });
     })();
@@ -591,7 +583,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (!addition.providerIntentId && record(error) && error.definitive === true) {
           await transact(state => {
             const order = getOrder(state, orderId); const current = getAddition(order, additionId);
-            if (!current.providerIntentId && unresolvedAddition(current)) { current.payment = "failed"; current.reservationReleased = true; current.reservationExpiresAt = null; changed(state, order); }
+            if (!current.providerIntentId && unresolvedAddition(current)) { current.payment = "failed"; current.reservationReleased = true; current.reservationExpiresAt = null; changed(order); }
           });
         }
         return { order: await transact(state => copy(getOrder(state, orderId))) };
@@ -631,7 +623,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             current.payment = "failed"; current.reservationReleased = true; current.reservationExpiresAt = null;
           } else current.payment = remote.status;
         }
-        if (JSON.stringify(order) !== before) changed(state, order);
+        if (JSON.stringify(order) !== before) changed(order);
         return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret } : {}) };
       });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
@@ -672,7 +664,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           order.payment = "failed"; order.status = "cancelled"; if (order.settlement) restorePrepaid(state, order); release(order);
         } else { order.payment = payment.status; }
       }
-      if (JSON.stringify(order) !== before) changed(state, order);
+      if (JSON.stringify(order) !== before) changed(order);
       return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret } : {}) };
     });
   }
@@ -692,7 +684,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           await transact(state => {
             const order = getOrder(state, orderId);
             if (order.payment === "refund_pending" && order.refundAttempt === original.refundAttempt && order.refundId === null) {
-              order.payment = "refund_failed"; changed(state, order);
+              order.payment = "refund_failed"; changed(order);
             }
           });
         }
@@ -702,7 +694,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const order = getOrder(state, orderId);
         if (order.payment !== "refund_pending" || order.refundAttempt !== original.refundAttempt) return;
         const payment = result.status === "succeeded" ? "refunded" : result.status === "failed" ? "refund_failed" : "refund_pending";
-        if (order.refundId !== result.id || order.payment !== payment) { order.refundId = result.id; order.payment = payment; changed(state, order); }
+        if (order.refundId !== result.id || order.payment !== payment) { order.refundId = result.id; order.payment = payment; changed(order); }
       });
       if (result.status === "failed") options.diagnostics?.report(new Error(), { operation: "refund", orderId, provider: "stripe", code: "refund_failed", category: "operational" });
     })();
@@ -732,7 +724,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           return transact(state => {
             const order = getOrder(state, orderId);
             if (order.status === "pending_payment" && order.providerIntentId === null) {
-              order.status = "cancelled"; order.payment = "failed"; if (order.settlement) restorePrepaid(state, order); release(order); changed(state, order);
+              order.status = "cancelled"; order.payment = "failed"; if (order.settlement) restorePrepaid(state, order); release(order); changed(order);
             }
             return { order: copy(order) };
           });
@@ -851,14 +843,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           }
           if (order.payment === "refund_failed") { order.refundAttempt += 1; order.refundId = null; order.payment = "refund_pending"; }
           for (const addition of failedAdditions) { addition.refundAttempt += 1; addition.refundId = null; addition.payment = "refund_pending"; }
-          changed(state, order);
+          changed(order);
         } else if (input.action === "wait_for_customer") {
           if (!Array.isArray(input.unavailableProductIds) || input.unavailableProductIds.length === 0 || input.unavailableProductIds.some(productId => !order.cart.lines.some(line => line.productId === productId))) fail("invalid_input", "Seleziona un prodotto dell'ordine non disponibile.");
           unique(input.unavailableProductIds);
           if (!["awaiting_acceptance", "awaiting_customer"].includes(order.status)) fail("invalid_transition", "Non puoi sospendere questo ordine.");
           const ids = [...input.unavailableProductIds].sort();
           if (order.status !== "awaiting_customer" || JSON.stringify(ids) !== JSON.stringify(order.unavailableProductIds)) {
-            order.status = "awaiting_customer"; order.unavailableProductIds = ids; order.acceptanceDeadline = null; order.reservationExpiresAt = null; changed(state, order);
+            order.status = "awaiting_customer"; order.unavailableProductIds = ids; order.acceptanceDeadline = null; order.reservationExpiresAt = null; changed(order);
           }
         } else {
           if (input.action === "accept" && order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "L'aggiunta del cliente ha un pagamento in verifica: attendi l'esito prima di accettare.");
@@ -883,7 +875,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             release(order);
             if (order.method === "cash") { if (order.settlement) { order.settlement.paidCents += order.settlement.cashDueCents; order.settlement.cashDueCents = 0; } order.payment = "cash_paid"; for (const addition of order.additions ?? []) if (addition.applied) addition.payment = "cash_paid"; }
           }
-          changed(state, order);
+          changed(order);
         }
         return { expired: false, order: copy(order) };
       });
@@ -957,7 +949,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         state.idempotency[key] = { hash: requestHash, orderId: created.id };
         if (context) { state.groupCheckouts ??= {}; state.groupCheckouts[created.id] = copy(context); for (const reservationId of context.reservationIds) delete state.groupReservations?.[reservationId]; }
         if (input.method === "cash" || remainingCents === 0) { if (remainingCents === 0 || input.method === "card") created.payment = "paid"; if (created.settlement && input.method === "card") created.settlement.paidCents += remainingCents; submitted(created); }
-        changed(state, created);
+        changed(created);
         return copy(created);
       });
       return order.method === "card" && order.status === "pending_payment" ? paymentOrder(order.id) : { order };
@@ -979,7 +971,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           addition.refundAttempt = Math.max(1, addition.refundAttempt + 1); addition.refundId = null;
           addition.payment = addition.method === "cash" ? "refunded" : "refund_pending";
         }
-        if (additions.length) changed(state, order); const additionIds = additions.map(addition => addition.id); requests[key] = { fingerprint, additionIds }; return additionIds;
+        if (additions.length) changed(order); const additionIds = additions.map(addition => addition.id); requests[key] = { fingerprint, additionIds }; return additionIds;
       });
       for (const additionId of ids) await refundAddition(orderId, additionId);
     },
@@ -1061,7 +1053,6 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (store.menu) next.menu = published;
           state.stores[storeId] = next;
           saveMenuWorkspace(state, storeId, current, menus.slice(1));
-          catalogChanged(state, storeId);
           return visibleStore(state, next, actor);
         });
       }
@@ -1128,7 +1119,6 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const drafts = current.drafts.filter(item => item.id !== draftId);
           if (current.published.products.length) drafts.push(current.published);
           saveMenuWorkspace(state, storeId, current, drafts);
-          catalogChanged(state, storeId);
           return copy(workspace(state, store));
         });
       },
@@ -1193,7 +1183,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const order = getOrder(state, orderId);
         if (order.customerId !== user.id) fail("forbidden", "Solo il cliente può modificare le note.");
         if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)) fail("invalid_transition", "La preparazione è iniziata: le note non sono più modificabili.");
-        if (order.notes !== notes) { order.notes = notes; changed(state, order); }
+        if (order.notes !== notes) { order.notes = notes; changed(order); }
         return copy(order);
       });
     },
@@ -1240,7 +1230,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         reservations(state)[addition.id] = { ingredients: recipe, slotId: order.quote.slotId };
         state.additionIdempotency[key] = { hash: requestHash, orderId: order.id, additionId: addition.id };
         if (order.method === "cash") mergeAddition(state, order, addition);
-        changed(state, order); return addition.id;
+        changed(order); return addition.id;
       });
       if (additionId === null) { await expireOrder(orderId); fail("invalid_transition", "L'ordine è scaduto ed è stato annullato."); }
       return additionPayment(orderId, additionId);
@@ -1412,7 +1402,6 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const current = workspace(state, existing);
           saveMenuWorkspace(state, input.id, current, current.drafts);
         }
-        catalogChanged(state, input.id);
         return visibleStore(state, saved, user);
       });
     },
@@ -1422,16 +1411,6 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await transact(state => {
         getStore(state, storeId);
         if (!state.memberships.some(item => item.storeId === storeId && item.email === normalized)) state.memberships.push({ storeId, email: normalized });
-      });
-    },
-    async events(actor, cursor, storeId, customerStoreId) {
-      const user = authenticated(actor); integer(cursor);
-      return read(state => {
-        if (storeId !== undefined) operator(state, user, storeId);
-        const events = state.events.filter(event => event.cursor > cursor && (customerStoreId === undefined || event.storeId === customerStoreId)
-          && (storeId !== undefined ? event.storeId === storeId
-          : (event.orderId ? state.orders[event.orderId]?.customerId === user.id : false)));
-        return { cursor: state.cursor, events: copy(events) };
       });
     },
     async reconcileJob(orderId, attempt = 0): Promise<JobOutcome> {

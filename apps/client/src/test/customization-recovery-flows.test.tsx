@@ -16,7 +16,7 @@ function individualPorts(orders: IndividualOrder[] = []): IndividualApi {
   return { session: vi.fn(async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] })),
     stores: vi.fn(async () => [structuredClone(store)]), catalog: vi.fn(async () => structuredClone(store)), orders: vi.fn(async () => structuredClone(orders)),
     quote: vi.fn(unexpected), checkout: vi.fn(unexpected), reconcile: unexpected, action: unexpected, notes: unexpected, saveStore: unexpected,
-    invite: unexpected, events: vi.fn(async cursor => ({ cursor, events: [] })) };
+    invite: unexpected };
 }
 beforeEach(() => {
   cleanupDom(); window.localStorage.clear();

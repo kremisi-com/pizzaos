@@ -1,9 +1,12 @@
-import type { IndividualActor, IndividualApi, IndividualCart, IndividualCheckout, IndividualCheckoutResult, IndividualOrder, IndividualSlot, IndividualStore, IndividualSession, IndividualAction, IndividualQuote, IndividualEvent, IndividualAdditionQuote, IndividualAdditionRequest, IndividualLine, StoreAddressCandidate } from "@pizzaos/domain";
+import type { IndividualActor, IndividualApi, IndividualCart, IndividualCheckout, IndividualCheckoutResult, IndividualOrder, IndividualSlot, IndividualStore, IndividualSession, IndividualAction, IndividualQuote, IndividualAdditionQuote, IndividualAdditionRequest, IndividualLine, StoreAddressCandidate } from "@pizzaos/domain";
 import type { FoodPreferences, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 import type { StoreAddressGeocoder } from "./store-address";
 import type { Diagnostics } from "./diagnostics";
 import type { MenuImages } from "./menu-images";
 import type { JobOutcome } from "./jobs/contract";
+
+/** Frozen legacy evidence retained for the entity-storage migration; no runtime producer. */
+export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
 export interface OrderingState {
   /** Private durable evidence from an authoritative provider cancellation, keyed by intent ID. */
@@ -14,7 +17,8 @@ export interface OrderingState {
   memberships: { storeId: string; email: string }[];
   orders: Record<string, IndividualOrder>;
   idempotency: Record<string, { hash: string; orderId: string }>;
-  events: IndividualEvent[];
+  /** Frozen legacy fields; canonical transitions no longer append or increment them. */
+  events: LegacyOrderingEvent[];
   cursor: number;
   menuDrafts?: Record<string, { revision: number; drafts: MenuDraft[] }>;
   foodPreferences?: Record<string, FoodPreferences>;
@@ -88,7 +92,6 @@ export interface OrderingService {
   searchStoreAddresses(actor: IndividualActor | null, storeId: string, query: string): Promise<StoreAddressCandidate[]>;
   saveStore(actor: IndividualActor | null, store: IndividualStore, addressConfirmation?: string): Promise<IndividualStore>;
   invite(actor: IndividualActor | null, storeId: string, email: string): Promise<void>;
-  events(actor: IndividualActor | null, cursor: number, storeId?: string, customerStoreId?: string): Promise<{ cursor: number; events: IndividualEvent[] }>;
   /** Reconcile remote operations and acceptance/reservation deadlines, safe across restarts. */
   tick(): Promise<void>;
   /** Trusted durable execution for one order; never accepts a browser identity. */

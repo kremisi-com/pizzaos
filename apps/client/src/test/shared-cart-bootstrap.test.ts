@@ -10,7 +10,7 @@ const group: GroupSnapshot = { id: "group", name: "Basilico Vivace", storeId: "s
 const unexpected = async (): Promise<never> => { throw new Error("Unexpected call"); };
 function ports() {
   const individualApi: IndividualApi = { stores: vi.fn(async () => [store]), session: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, orders: unexpected,
-    reconcile: unexpected, action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected, events: unexpected };
+    reconcile: unexpected, action: unexpected, notes: unexpected, saveStore: unexpected, invite: unexpected };
   const api: GroupOrderingApi = { context: vi.fn(async () => ({ activeId: null, groups: [] })), transfer: vi.fn(async () => group), leave: vi.fn(async () => ({ activeId: null, groups: [] })), cancel: vi.fn(async () => ({ ...group, status: "cancelled" as const })),
     create: vi.fn(async () => group), read: vi.fn(async () => group), join: vi.fn(async groupId => ({ ...group, id: groupId, role: "participant" as const, participantId: "guest" })),
     rename: unexpected, replaceLines: unexpected, removeParticipant: unexpected, close: unexpected, quote: unexpected, checkout: unexpected, recover: unexpected,
