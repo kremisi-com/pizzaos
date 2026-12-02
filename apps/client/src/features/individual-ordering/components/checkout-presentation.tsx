@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderWindow, type IndividualQuote } from "@pizzaos/domain";
+import { formatOrderWindow, productType, type IndividualProduct, type IndividualQuote } from "@pizzaos/domain";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
@@ -47,7 +47,7 @@ export function CheckoutChoices<Value extends string>({ label, value, options, d
 }
 
 /** A newly verified quote receives focus; children contain flow-specific amounts. */
-export function CheckoutSummary({ quote, children }: { quote: IndividualQuote; children?: ReactNode }) {
+export function CheckoutSummary({ quote, products, children }: { quote: IndividualQuote; products: readonly IndividualProduct[]; children?: ReactNode }) {
   const id = useId();
   const summary = useRef<HTMLElement>(null);
   useEffect(() => { summary.current?.focus(); }, [quote]);
@@ -55,7 +55,7 @@ export function CheckoutSummary({ quote, children }: { quote: IndividualQuote; c
     <h2 id={id}>Riepilogo da confermare</h2>
     <ul className={styles.lines}>{quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
       <div><strong>{line.quantity} × {line.name}</strong>
-        <MealCompositionDetails composition={line.composition} />
+        <MealCompositionDetails composition={line.composition} compactBox={products.some(product => product.id === line.productId && productType(product) === "box")} />
         {Boolean(line.composition?.choices.length) && <small>{line.composition?.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</small>}
         {Boolean(line.composition?.extraDiscountCents) && <small>Sconto extra {money((line.composition?.extraDiscountCents ?? 0) * line.quantity)}</small>}
         {line.notes && <small>{line.notes}</small>}

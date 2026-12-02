@@ -122,6 +122,15 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;
     expect(quote.lines.find(line => line.productId === box.id)?.unitCents).toBe(1850);
+    const summary = page.getByRole("region", { name: "Riepilogo da confermare", exact: true });
+    await expect(summary).toContainText("1 × Box birre browser");
+    await expect(summary).toContainText("2 × Chiara browser (+2,00");
+    await expect(summary).toContainText("Ambrata browser");
+    await expect(summary).toContainText("Apribottiglie Box");
+    await expect(summary).not.toContainText("Birre:");
+    await expect(summary).not.toContainText("Sempre incluso nella box:");
+    await expect(summary.getByText("Chiara browser", { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("box-checkout-compact.png"), fullPage: true });
   } finally {
     await operator.close();
   }

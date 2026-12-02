@@ -142,7 +142,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
       <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
     </section>}
 
-    {quote && <CheckoutSummary quote={quote} />}
+    {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} />}
 
     {!session?.actor && hasLines && <section className={styles.section} aria-label="Accesso">
       <h2>Accedi quando sei pronto</h2>

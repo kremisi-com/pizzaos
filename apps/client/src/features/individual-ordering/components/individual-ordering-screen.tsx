@@ -2,7 +2,7 @@
 
 import { useStoreClientTheme } from "../../identity";
 
-import { formatOrderWindow } from "@pizzaos/domain";
+import { formatOrderWindow, productType } from "@pizzaos/domain";
 import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
@@ -372,7 +372,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
         <button type="button" disabled={busy || !cart.lines.length || !store?.acceptingOrders || unresolved || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))} onClick={() => void verifyQuote()}>Verifica disponibilità e totale</button>
         {quote && <div className={styles.summary}><h3>Riepilogo da confermare</h3>{quote.lines.map((line, index) => <div className={styles.quoteLine} key={`${line.productId}-${index}`}>
           <span>{line.quantity} × {line.name}
-            <MealCompositionDetails composition={line.composition} />
+            <MealCompositionDetails composition={line.composition} compactBox={store?.products.some(product => product.id === line.productId && productType(product) === "box")} />
             {Boolean(line.composition?.choices.length) && <small>{line.composition?.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</small>}
             {Boolean(line.composition?.extraDiscountCents) && <small>Sconto extra {money((line.composition?.extraDiscountCents ?? 0) * line.quantity)}</small>}
           </span><strong>{money(line.unitCents * line.quantity)}</strong>

@@ -66,6 +66,8 @@ Il checkout operativo è la pagina `/ordina/checkout`, raggiunta dal carrello de
 
 ### Presentazione del checkout operativo
 
+Il riepilogo verificato mantiene per le Box la stessa presentazione compatta del carrello, anche nel checkout del gruppo: titolo della Box una volta, prodotti senza ripetere i titoli dei gruppi e gli ingredienti omonimi, quantità, personalizzazioni, supplementi e note cucina conservati. La verifica non reintroduce le ripetizioni. I dati restano quelli del preventivo autorevole; le fasi Menu mantengono le etichette. [Regole e copertura](menu-ordering.md#configurazione-box).
+
 Il checkout individuale `/ordina/checkout` riprende l'intestazione, le superfici e la gerarchia del carrello. Modalità, contatti, pagamento e riepilogo sono distinguibili. Ritiro/consegna e contanti/carta sono alternative visibili e utilizzabili da tastiera. L'indirizzo compare per la consegna; il telefono resta necessario per confermare. I contenuti commerciali continuano a provenire dal catalogo pubblicato.
 
 Il blocco fisso mostra la stima dei prodotti prima della verifica e il totale autorevole dopo la risposta del servizio. La stima include le composizioni e non inventa consegna o benefici. Il prossimo passo è accesso, verifica o conferma; il motivo di un blocco è leggibile vicino all'azione. L'ospite può verificare il totale prima di accedere. Lo spazio finale permette di leggere e raggiungere l'intero form sopra blocco e navbar, anche su mobile.

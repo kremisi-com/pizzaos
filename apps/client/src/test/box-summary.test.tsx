@@ -1,8 +1,9 @@
 import { afterEach, expect, it } from "vitest";
-import type { MenuComposition } from "@pizzaos/domain";
+import type { IndividualProduct, IndividualQuote, MenuComposition } from "@pizzaos/domain";
 import { cleanupDom, renderDom } from "@pizzaos/testing";
 import { MealCompositionDetails } from "../features/menu";
 import { MenuLineDetails } from "../features/menu/components/operational-menu";
+import { CheckoutSummary } from "../features/individual-ordering";
 
 afterEach(cleanupDom);
 const empty: MenuComposition = { choices: [], ingredients: [], contains: [], mayContain: [], foodComplete: true, extraDiscountCents: 0 };
@@ -14,6 +15,28 @@ const composition: MenuComposition = { ...empty, mealSteps: [
       choices: [{ optionId: "dough", name: "Integrale", quantity: 1, subtotalCents: 150 },
         { optionId: "remove:basilico", name: "Senza Basilico", quantity: 1, subtotalCents: 0 }] } }
 ] };
+
+it.each(["box", "meal"] as const)("il checkout verificato usa la stessa presentazione del carrello per %s", type => {
+  const product: IndividualProduct = { id: "bundle", name: "Titolo nel catalogo", productType: type, description: "", priceCents: 9999,
+    available: true, ingredients: {}, allergens: [], options: [] };
+  const quote: IndividualQuote = { fingerprint: "verified", subtotalCents: 3000, deliveryCents: 0, totalCents: 3000,
+    slotId: "sera", slotStartsAt: "2030-11-27T18:00:00Z", slotTimeZone: "Europe/Rome", lines: [
+      { productId: product.id, name: "Titolo verificato", quantity: 1, unitCents: 3000, optionIds: [], notes: "Per cena", composition }
+    ] };
+  const { container } = renderDom(<CheckoutSummary quote={quote} products={[product]} />);
+  const text = container.textContent!;
+  expect(text.match(/Titolo verificato/g)).toHaveLength(1);
+  expect(text).not.toContain("Titolo nel catalogo");
+  expect(text).toContain("30,00");
+  expect(text).toContain("2 × CACTUS (+1,00");
+  expect(text).toContain("Integrale (+1,50");
+  expect(text).toContain("Senza Basilico");
+  expect(text).toContain("Note cucina: Fresche");
+  expect(text).toContain("Note cucina: Ben cotta");
+  expect(text).toContain("Per cena");
+  expect(text.includes("Scegli 6 Birre")).toBe(type === "meal");
+  expect(text.match(/cactus/gi)).toHaveLength(type === "box" ? 1 : 2);
+});
 
 it("mostra prodotti una sola volta nella box conservando quantità, variazioni, personalizzazioni, ingredienti e note", () => {
   const { container } = renderDom(<MealCompositionDetails composition={composition} compactBox />);

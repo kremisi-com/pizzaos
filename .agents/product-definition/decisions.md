@@ -432,6 +432,8 @@ Andrea approva la rimozione del link testuale «Accedi» dalla home operativa: l
 
 Andrea approva il titolo della Box una sola volta e, sotto, i prodotti senza ripetizioni, mantenendo quantità, personalizzazioni, supplementi e note cucina. Il client omette i titoli dei gruppi sulle singole righe e il dettaglio ingrediente che ripete il nome del prodotto; nessuna rinomina nel pannello admin. [Flusso proprietario](flows/menu-ordering.md#configurazione-box).
 
+Andrea richiede la stessa coerenza nel riepilogo del checkout dopo la verifica disponibilità: la conferma del preventivo deve conservare la presentazione compatta delle Box già applicata al carrello, anche nel riepilogo condiviso dal checkout gruppo.
+
 ## Indirizzo fuori zona nel checkout — 2 dicembre 2026
 
 Andrea richiede il messaggio di indirizzo fuori dal raggio di consegna in rosso e lo scorrimento automatico alla scelta «Ritiro in pizzeria», così da rendere evidente dove cambiare modalità. [Flusso proprietario](flows/customer-ordering-and-payment.md#indirizzo-di-consegna).

@@ -120,7 +120,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         </section>
       </>}
     </>}
-    {quote && <CheckoutSummary quote={quote.quote}>
+    {quote && <CheckoutSummary quote={quote.quote} products={store?.products ?? []}>
       <dl className={styles.amounts}>
         <div><dt>Quote già pagate:</dt><dd>{money(quote.prepaidCents ?? 0)}</dd></div>
         <div className={styles.total}><dt>Da pagare</dt><dd>{money(remaining ?? 0)}</dd></div>
