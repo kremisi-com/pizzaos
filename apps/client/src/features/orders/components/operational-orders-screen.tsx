@@ -180,7 +180,8 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
             const next = { ...current }; delete next[order.id]; return next;
           }); });
         }}>Aggiorna note</Button></div> : order.notes && <p>Note: {order.notes}</p>}
-      {["awaiting_acceptance", "awaiting_customer"].includes(order.status) && renderAdditions?.(order, readOrders)}
+      {(["awaiting_acceptance", "awaiting_customer"].includes(order.status)
+        || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment))) && renderAdditions?.(order, readOrders)}
       <div className={styles.actions}>
         {order.status === "pending_payment" && order.payment !== "failed" && <>
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => api.reconcile(order.id))}>Verifica pagamento</Button>

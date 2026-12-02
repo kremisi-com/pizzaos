@@ -1,0 +1,1 @@
+- [x] **cart-mode**: Modifica ordine nelle route operative con conservazione del carrello standard, conferma delta e verifiche indipendenti.

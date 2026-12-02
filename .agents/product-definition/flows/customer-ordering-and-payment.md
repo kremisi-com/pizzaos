@@ -62,6 +62,18 @@ Il checkout operativo è la pagina `/ordina/checkout`, raggiunta dal carrello de
 - Dopo l'accettazione non si modificano più gli articoli. Le note possono essere aggiornate solo fino all'inizio della preparazione.
 - In caso di accordo via email o WhatsApp su un'alternativa, usare il percorso di annullamento e nuovo ordine; non alterare silenziosamente ordine e pagamento originali.
 
+## Modifica ordine nel carrello
+
+Da Ordini, **Aggiungi prodotti a questo ordine** apre `/ordina/carrello` in modalità **Modifica ordine**, dopo la rilettura di sessione, ordine e contesto gruppo. Il carrello standard resta conservato integralmente nel suo draft: le sue righe non diventano aggiunte. Le righe già inviate sono mostrate dagli snapshot autorevoli, con quantità, prezzi, personalizzazioni e note, senza controlli di modifica o rimozione. Il menu e le schede prodotto normali compongono solo le nuove righe; il carrello permette di cambiarne quantità, personalizzazioni e note o rimuoverle.
+
+Menu, carrello e checkout mantengono il contesto esplicito e **Annulla modifica ordine**. Il pulsante elimina soltanto la composizione delle aggiunte e ripristina il carrello standard; non annulla l'ordine né un eventuale pagamento pendente. Dopo la conferma riuscita delle aggiunte il contesto termina e il carrello standard resta disponibile. Il gruppo non si apre/trasferisce durante questa modalità; una scheda con il carrello standard superato non può sovrascrivere quello conservato.
+
+Il checkout chiama i port esistenti `additionQuote` e `additions` con le sole nuove righe: mostra il riepilogo canonico, **Da aggiungere** e **Nuovo totale ordine**, senza creare un altro ordine o cambiare consegna, fascia e benefici originali. Modificare le nuove scelte o ricevere una revisione invalida la verifica precedente. Il pagamento usa Stripe già previsto; in caso di esito incerto conserva composizione originale e chiave idempotente, senza credenziali o clientSecret. **Recupera pagamento aggiunta** riprende lo stesso tentativo. Uscire dalla composizione lascia il recupero disponibile nell'ordine.
+
+Se l'ordine viene accettato, annullato o completato, non sono più consentite nuove aggiunte; resta l'uscita verso il carrello standard e, se presente, il recupero del pagamento pendente. Sessione diversa, ordine assente o errore di rilettura impediscono nuovi invii senza cancellare le scelte. La composizione browser delle nuove righe scade dopo sette giorni come il draft individuale; gli snapshot ordine e lo stato economico restano nel servizio.
+
+Conferma di Andrea in chat il 2 dicembre 2026. Contratti indipendenti: `apps/client/src/test/order-modification.contract.test.tsx`; percorso browser isolato: `pnpm exec playwright test --config playwright.order-modification.config.ts`. Le prove locali non attestano un nuovo rilascio online.
+
 ## Persistenza e autorità dei dati
 
 ### Presentazione del checkout operativo

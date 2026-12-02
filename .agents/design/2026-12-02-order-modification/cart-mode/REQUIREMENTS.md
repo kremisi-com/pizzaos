@@ -1,0 +1,11 @@
+# Requisiti osservabili
+
+1. «Aggiungi prodotti a questo ordine» entra nella modalità modifica da Ordini per un ordine proprio awaiting_acceptance/awaiting_customer, previa rilettura autorevole. Prodotti del carrello standard non sono aggiunti né cancellati. Nessun checkout normale può partire in questa modalità.
+2. Il menu operativo permette le stesse scelte/personalizzazioni, esclusi i prodotti standaloneAvailable:false. Le nuove scelte persistono navigando tra menu, carrello e checkout e al reload.
+3. Il carrello presenta gli snapshot comprati con nome, quantità e prezzo, senza controlli di modifica/rimozione/note. Le nuove righe hanno quantità, rimozione, note e personalizzazione come il carrello normale. Il contesto Modifica ordine e «Annulla modifica ordine» sono sempre espliciti.
+4. Annullare la modifica elimina soltanto la composizione delle aggiunte e ripristina il carrello standard originale, anche se conteneva prodotti/note/personalizzazioni. Non annulla l’ordine e non chiama API di pagamento.
+5. Il checkout delle aggiunte chiama additionQuote(orderId, nuoveRighe) e additions(orderId, request) con solo le nuove righe, fingerprint e chiave idempotente. Il riepilogo distingue delta da nuovo totale. Ogni modifica delle nuove righe invalida il preventivo. Il checkout standard api.checkout non viene chiamato.
+6. Carta usa Stripe esistente, pending recupera con reconcile senza duplicare aggiunte. Il successo autorevole esce dalla modalità e conserva il carrello standard. Errori conservano le scelte. Annullamento della composizione non cancella pagamenti pendenti: il recupero resta nell’ordine.
+7. Se l’ordine non appartiene alla sessione, manca, è accettato/annullato/completato o il contesto gruppo impedisce la modifica, non è consentito inviare nuove righe. È possibile uscire e ripristinare il carrello standard. Un ordine aggiornato via refreshVersion invalida i preventivi precedenti.
+8. Nessuno snapshot ordine, credenziale, clientSecret o carta è persistito. La composizione scade dopo sette giorni come il draft standard. Una scheda superata non ricrea una modifica cancellata e una scheda con carrello standard non sovrascrive durante la modifica.
+9. Verifica responsive 375/390/1280: nessuna eccedenza orizzontale, azioni leggibili sopra navbar. Non modificare titoli/etichette estranei al flusso.

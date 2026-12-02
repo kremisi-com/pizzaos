@@ -1,5 +1,7 @@
 # Customer orders
 
+Nel percorso operativo l'aggiunta non usa più il selettore inline: la composizione apre il carrello in modalità modifica dell'ordine, conservando quello standard. Il recupero di un'aggiunta in verifica resta raggiungibile anche se l'ordine non ammette più nuove righe. [Flusso e casi limite](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello).
+
 Owns customer order presentation. `OperationalOrdersScreen`, exported from `index.ts`, renders the authenticated customer's persistent history and active orders from `IndividualApi`: purchased snapshots, delivery/pickup timeline, payment/refund states, notes, cancellation and payment reconciliation. It never advances an order locally. Composition supplies draft reorder and the existing additions capability; features do not import composition internals.
 
 `/ordina/ordini` reuses the POC header and compact history styles, without GPS tracking, estimated arrival, feedback or a notification centre. Guest, loading, empty, transient failure and expired-session states are explicit. Refresh preserves note drafts and the last successful read; request generations discard stale results.

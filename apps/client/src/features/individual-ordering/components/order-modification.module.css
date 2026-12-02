@@ -1,0 +1,22 @@
+.page { background: var(--pizzaos-color-background); color: var(--pizzaos-color-foreground); --order-dock-width: 520px; }
+.content { max-width: 520px; margin: 0 auto; padding: 24px 20px; min-width: 0; }
+.context { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--pizzaos-color-primary); border-radius: 16px; background: var(--pizzaos-color-primary-soft); overflow-wrap: anywhere; }
+.context p { margin: 0; line-height: 1.5; }
+.context strong { color: var(--pizzaos-color-primary-text); }
+.context button, .payment button, .link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 16px; border: 1px solid transparent; border-radius: 12px; font: inherit; font-weight: 650; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); text-decoration: none; cursor: pointer; white-space: normal; }
+.page label { display: grid; gap: 7px; margin-top: 12px; font-size: .9rem; }
+.page input { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 10px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); }
+.page button:disabled, .payment button:disabled { opacity: .48; cursor: not-allowed; }
+.context button { background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); border-color: var(--pizzaos-color-border); }
+.page button:focus-visible, .page a:focus-visible, .page input:focus-visible, .payment button:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.purchased { padding: 0; border-top: 1px solid var(--pizzaos-color-border); }
+.purchased > h2, .purchased > p { padding-inline: 20px; }
+.purchased h2 { font-size: 1.05rem; }
+.purchased p { line-height: 1.5; }
+.purchased article { background: var(--pizzaos-color-surface-muted); }
+.payment { display: grid; gap: 16px; min-width: 0; }
+.totals { border-top: 1px solid var(--pizzaos-color-border); }
+.totals p { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.error, .notice { padding: 16px; border-radius: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.error { background: var(--pizzaos-color-critical-soft); color: var(--pizzaos-color-critical-foreground); }
+.notice { background: var(--pizzaos-color-warning-soft); color: var(--pizzaos-color-warning-foreground); }

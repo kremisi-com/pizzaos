@@ -1,6 +1,7 @@
 "use client";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import type { ReactNode } from "react";
 import type { IndividualCart, IndividualStore } from "@pizzaos/domain";
 import { MenuLineDetails, MenuLineEditor } from "../../menu";
 import { CartProductRow } from "./cart-product-row";
@@ -11,9 +12,10 @@ import liveStyles from "./operational-cart.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 
-export function IndividualCartScreen({ cart, store, avoid, disabled, onChange }: {
+export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification }: {
   cart: IndividualCart; store: IndividualStore | null; avoid: string[]; disabled: boolean;
   onChange: (cart: IndividualCart) => void;
+  modification?: { header: ReactNode; purchased: ReactNode; purchasedCount: number };
 }) {
   const rows = cart.lines.map((line, index) => {
     const product = store?.products.find(item => item.id === line.productId);
@@ -24,6 +26,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange }:
   });
   const subtotal = rows.every(row => row.amount !== null) ? rows.reduce((sum, row) => sum + (row.amount ?? 0), 0) : null;
   const count = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const visibleCount = count + (modification?.purchasedCount ?? 0);
   function remove(index: number) { onChange({ ...cart, lines: cart.lines.filter((_, i) => i !== index) }); }
   function quantity(index: number, next: number) {
     if (next === 0) remove(index);
@@ -33,12 +36,13 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange }:
   return <div className={`${styles.screen} ${liveStyles.screen}`}>
     <header className={styles.hero}>
       <div className={styles.heroTopRow}><a className={styles.backButton} href="/ordina#il-menu">← Menu</a></div>
-      <h1 className={styles.heroTitle}>Carrello</h1>
-      <p className={styles.heroCopy}>Rivedi prodotti, quantità e totale prima del checkout.</p>
-      {count > 0 && <div className={styles.itemCount}>{count} {count === 1 ? "prodotto" : "prodotti"}</div>}
+      <h1 className={styles.heroTitle}>{modification ? "Modifica ordine" : "Carrello"}</h1>
+      {modification ? modification.header : <p className={styles.heroCopy}>Rivedi prodotti, quantità e totale prima del checkout.</p>}
+      {visibleCount > 0 && <div className={styles.itemCount}>{visibleCount} {visibleCount === 1 ? "prodotto" : "prodotti"}</div>}
     </header>
+    {modification?.purchased}
     {!count ? <div className={styles.emptyState}>
-      <p className={styles.emptyLead}>Carrello vuoto</p><p className={styles.emptyCopy}>Apri il menu e personalizza una pizza per iniziare il checkout.</p>
+      {!modification && <p className={styles.emptyLead}>Carrello vuoto</p>}<p className={styles.emptyCopy}>{modification ? "Puoi aggiungere prodotti prima dell'accettazione." : "Apri il menu e personalizza una pizza per iniziare il checkout."}</p>
       <a className={styles.menuLink} href="/ordina#il-menu">Sfoglia il menu →</a>
     </div> : <>
       <section className={styles.itemsSection} aria-label="Prodotti nel carrello">
@@ -57,13 +61,13 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange }:
       </section>
       <section className={styles.summarySection} aria-labelledby="cart-summary-title">
         <h2 id="cart-summary-title" className={styles.summaryTitle}>Riepilogo ordine</h2>
-        <div className={styles.summaryGrid}><p>Subtotale</p><p>{subtotal === null ? "—" : money(subtotal)}</p></div>
-        <p className={styles.heroCopy}>Consegna, disponibilità e totale saranno verificati al checkout.</p>
-        <div className={styles.summaryActions}>
+        <div className={styles.summaryGrid}><p>{modification ? "Da aggiungere" : "Subtotale"}</p><p>{subtotal === null ? "—" : money(subtotal)}</p></div>
+        <p className={styles.heroCopy}>{modification ? "L'ordine originale resta invariato finché l'eventuale pagamento aggiuntivo non è confermato." : "Consegna, disponibilità e totale saranno verificati al checkout."}</p>
+        {!modification && <div className={styles.summaryActions}>
           <button className={styles.clearCartButton} type="button" disabled={disabled} onClick={() => onChange({ ...cart, lines: [], notes: "", benefits: undefined })}>Svuota carrello</button>
-        </div>
+        </div>}
       </section>
-      <OrderActionDock label="Totale stimato" amount={subtotal}>
+      <OrderActionDock label={modification ? "Da aggiungere" : "Totale stimato"} amount={subtotal}>
         <a href="/ordina/checkout" data-testid="cart-checkout-link">Vai al checkout →</a>
       </OrderActionDock>
     </>}

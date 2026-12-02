@@ -1,0 +1,115 @@
+"use client";
+
+import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualOrder, IndividualStore } from "@pizzaos/domain";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CartProductRow, IndividualCartScreen } from "../../cart";
+import { appendMenuLine, MealCompositionDetails, MenuCartEntry, OperationalMenu, useMenuPreferences } from "../../menu";
+import { useStoreClientTheme } from "../../identity";
+import { endOrderModification, readOrderModification, writeOrderModification, type OrderModificationDraft } from "../order-modification";
+import { OrderAdditionPayment } from "./order-addition-payment";
+import styles from "./order-modification.module.css";
+
+export function OrderModificationScreen({ api, draft, view, preferencesApi, refreshVersion = 0, blocked = false, onExit }: {
+  api: IndividualApi; draft: OrderModificationDraft; view: "menu" | "cart" | "checkout" | "all";
+  preferencesApi?: FoodPreferencesApi; refreshVersion?: number; blocked?: boolean; onExit: (orderId?: string) => void;
+}) {
+  const [cart, setCart] = useState(draft.cart);
+  const [order, setOrder] = useState<IndividualOrder | null>(null);
+  const [store, setStore] = useState<IndividualStore | null>(null);
+  const [error, setError] = useState("");
+  const [valid, setValid] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [locked, setLocked] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [savedAttempt, setSavedAttempt] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const generation = useRef(0);
+  const cartRef = useRef(cart);
+  const preferences = useMenuPreferences(preferencesApi, valid ? draft.customerId : undefined);
+  useStoreClientTheme(store);
+  useEffect(() => {
+    try { setSavedAttempt(Boolean(localStorage.getItem(`pizzaos.individual-addition-request.${draft.orderId}`))); } catch { /* Payment retains the in-memory attempt. */ }
+  }, [draft.orderId, reload, refreshVersion]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void Promise.all([api.session(), api.orders(), api.catalog(draft.cart.storeId)]).then(([session, orders, catalog]) => {
+      if (!active) return;
+      const current = orders.find(item => item.id === draft.orderId && item.customerId === draft.customerId && item.storeId === draft.cart.storeId);
+      if (session.actor?.id !== draft.customerId || !current) {
+        setValid(false); setOrder(null); setStore(null); setError("Accedi con lo stesso account per riprendere la modifica ordine."); return;
+      }
+      setOrder(current); setStore(catalog); setValid(true); setError("");
+    }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare l'ordine."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [api, draft.orderId, draft.customerId, draft.cart.storeId, refreshVersion, reload]);
+  useEffect(() => {
+    function sync() {
+      try {
+        const current = readOrderModification(localStorage);
+        if (!current || current.id !== draft.id) { setValid(false); setError("La modifica ordine è terminata. Riapri il carrello."); return; }
+        cartRef.current = current.cart; setCart(current.cart);
+      } catch { setValid(false); setError("Non è stato possibile recuperare la modifica ordine."); }
+    }
+    const storage = (event: StorageEvent) => {
+      if (event.key === null || event.key === "pizzaos.order-modification.v1") sync();
+      if (event.key === `pizzaos.individual-addition-request.${draft.orderId}`) setReload(value => value + 1);
+    };
+    window.addEventListener("storage", storage); window.addEventListener("focus", sync);
+    return () => { window.removeEventListener("storage", storage); window.removeEventListener("focus", sync); };
+  }, [draft.id, draft.orderId]);
+  const refresh = useCallback(async () => { setReload(value => value + 1); }, []);
+  const recovering = savedAttempt || Boolean(order?.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
+  const editable = valid && !loading && !error && !blocked && !recovering && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+  function change(next: IndividualCart) {
+    if (!editable || locked) return;
+    try { writeOrderModification(localStorage, { ...draft, cart: next }); cartRef.current = next; setCart(next); generation.current++; }
+    catch (failure) { setValid(false); setError(failure instanceof Error ? failure.message : "Non è stato possibile salvare le scelte."); }
+  }
+  function exit(applied = false) {
+    try { endOrderModification(localStorage, draft.id); setExiting(true); if (applied) onExit(draft.orderId); else onExit(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Non è stato possibile uscire dalla modifica ordine."); }
+  }
+  function currentModification(): boolean {
+    try {
+      const current = readOrderModification(localStorage);
+      if (current?.id === draft.id && current.customerId === draft.customerId && JSON.stringify(current.cart.lines) === JSON.stringify(cartRef.current.lines)) return true;
+    } catch { /* An unverifiable composition must be reopened before sending. */ }
+    setValid(false); setError("La modifica ordine è cambiata. Riapri il carrello prima di continuare."); return false;
+  }
+  const context = <div className={styles.context}>
+    {view !== "cart" && view !== "all" && <strong>Modifica ordine</strong>}
+    <p>I prodotti già inviati restano invariati. Puoi aggiungere prodotti prima dell&apos;accettazione; l&apos;eventuale pagamento aggiuntivo deve essere confermato.</p>
+    <button type="button" disabled={exiting || paying} onClick={() => exit()}>Annulla modifica ordine</button>
+  </div>;
+  const purchased = order && valid ? <section className={styles.purchased} aria-label="Prodotti già inviati">
+    <h2>Riepilogo ordine</h2><p>I prodotti già inviati non possono essere modificati.</p>
+    {order.quote.lines.map((line, index) => <CartProductRow key={`${line.productId}-${index}`} name={line.name}
+      title={`${line.quantity} × ${line.name}`} quantity={line.quantity} amount={line.quantity * line.unitCents}
+      details={<>{line.notes && <p>{line.notes}</p>}<MealCompositionDetails composition={line.composition} />
+        {Boolean(line.composition?.choices.length) && <p>{line.composition?.choices.map(choice => `${choice.quantity} × ${choice.name}`).join(", ")}</p>}</>} />)}
+  </section> : null;
+
+  return <main className={styles.page}>
+    {view !== "cart" && view !== "all" && <div className={styles.content}>{context}</div>}
+    {loading && <p className={styles.content} role="status">Caricamento dell&apos;ordine…</p>}
+    {error && <div className={styles.content}><p className={styles.error} role="alert">{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Riprova</button></div>}
+    {blocked && <p className={styles.content} role="alert">Concludi il flusso del gruppo prima di modificare l&apos;ordine.</p>}
+    {order && valid && !["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <p className={styles.content} role="status">L&apos;ordine non consente più aggiunte. Puoi tornare al carrello standard.</p>}
+    {recovering && view !== "checkout" && <div className={styles.content}><p className={styles.notice}>Pagamento dell&apos;aggiunta in verifica. Non inviare un&apos;altra aggiunta.</p><a className={styles.link} href="/ordina/checkout">Recupera pagamento aggiunta</a></div>}
+    {(view === "cart" || view === "all") && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={!editable || locked}
+      onChange={change} modification={{ header: context, purchased, purchasedCount: order?.quote.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0 }} />}
+    {(view === "menu" || view === "all") && <div className={styles.content} id="il-menu"><h1>Il menu</h1>
+      {store && valid && <OperationalMenu store={store} preferences={preferences} disabled={!editable || locked}
+        onAdd={line => change({ ...cartRef.current, lines: appendMenuLine(cartRef.current.lines, line) })} />}
+      <MenuCartEntry count={cart.lines.reduce((sum, line) => sum + line.quantity, 0) + (order?.quote.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0)} />
+    </div>}
+    {(view === "checkout" || view === "all") && <div className={styles.content}>{view === "checkout" && <h1>Modifica ordine</h1>}
+      <a className={styles.link} href="/ordina/carrello">Carrello</a>
+      {order && valid && <OrderAdditionPayment api={api} order={order} lines={cart.lines} products={store?.products} disabled={!editable}
+        revision={JSON.stringify([refreshVersion, generation.current, store?.products, store?.menu])} onChanged={refresh} onLocked={setLocked} onBusyChange={setPaying} beforeSubmit={currentModification} onApplied={() => exit(true)} />}
+    </div>}
+  </main>;
+}

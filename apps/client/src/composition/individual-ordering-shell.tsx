@@ -13,6 +13,7 @@ import groupStyles from "../features/group-order/components/persistent-group-scr
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
 import { readSharedCartDraft, readSharedCartStoreId, rememberActiveGroup, resetIndividualCart, openSharedCart } from "./shared-cart-bootstrap";
+import { OrderModificationScreen, readOrderModification, type OrderModificationDraft } from "../features/individual-ordering";
 
 export function IndividualOrderingShell({ storefront, view = "menu" }: { storefront?: boolean; view?: IndividualOrderingView }) {
   const api = useMemo(() => createIndividualApi(), []);
@@ -31,6 +32,18 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const [hash, setHash] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [selectedStoreId, setSelectedStoreId] = useState("");
+  const [modification, setModification] = useState<OrderModificationDraft | null>(null);
+  const [modificationLoaded, setModificationLoaded] = useState(false);
+  const [modificationError, setModificationError] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      try { setModification(readOrderModification(localStorage)); setModificationError(""); }
+      catch { setModificationError("Non è stato possibile recuperare il carrello. Riprova."); }
+      setModificationLoaded(true);
+    };
+    sync(); window.addEventListener("storage", sync); window.addEventListener("focus", sync);
+    return () => { window.removeEventListener("storage", sync); window.removeEventListener("focus", sync); };
+  }, []);
   const storeChanged = useCallback((id: string) => {
     if (!id || id === selectedStoreId) return;
     setSelectedStoreId(id); setContextVersion(value => value + 1);
@@ -82,7 +95,11 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const connection = updatesMessage(updateState);
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
   if (contextError) return <div role="alert"><p>{contextError}</p><button type="button" onClick={() => setContextVersion(value => value + 1)}>Riprova</button></div>;
-  if (!sharedContext) return <p role="status">Caricamento del carrello…</p>;
+  if (!sharedContext || !modificationLoaded) return <p role="status">Caricamento del carrello…</p>;
+  if (modificationError) return <p role="alert">{modificationError}</p>;
+  if (modification && !history) return <OrderModificationScreen key={`${modification.id}-${view}`} api={api} draft={modification} view={view}
+    preferencesApi={preferencesApi} refreshVersion={refreshVersion} blocked={Boolean(activeGroup || sharedContext.conflicts?.length)}
+    onExit={orderId => { window.location.assign(orderId ? `/ordina/ordini#ordine-${encodeURIComponent(orderId)}` : "/ordina/carrello"); }} />;
   if (sharedContext.conflicts?.length) return <main className={groupStyles.page}><h1>Hai già un gruppo</h1><p>Lascia o annulla uno dei gruppi prima di continuare. Le partecipazioni non verranno unite automaticamente.</p>{[...(activeGroup ? [activeGroup] : []), ...sharedContext.conflicts].map(group => <p key={group.id}><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Gruppo {group.name}</a></p>)}</main>;
   const retainedDraft = readSharedCartDraft();
   if (activeGroup && retainedDraft?.storeId === activeGroup.storeId && retainedDraft.lines.length && !history) return <main className={groupStyles.page}>

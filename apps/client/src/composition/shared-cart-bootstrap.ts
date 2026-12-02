@@ -1,5 +1,5 @@
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine } from "@pizzaos/domain";
-import { acknowledgeIndividualDraft, readCheckoutAttempt, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering";
+import { acknowledgeIndividualDraft, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
 
 interface PendingTransfer {
   kind: "create" | "join" | "transfer";
@@ -145,6 +145,7 @@ export async function recoverSharedCartAppend(api: Pick<GroupOrderingApi, "trans
 
 /** Departures create a new cart generation, retiring all old transfer attempts for this store. */
 export function resetIndividualCart(storeId: string): void {
+  if (readOrderModification(localStorage)) return;
   rememberSharedCartStore(storeId);
   try { localStorage.setItem(transitionKey(storeId), "reset"); } catch { /* Continue resetting the authoritative context in memory. */ }
   rememberActiveGroup(storeId, null);
@@ -163,6 +164,7 @@ export function resetIndividualCart(storeId: string): void {
 
 /** Reading an invitation is non-mutating until a populated source cart is explicitly confirmed. */
 export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualApi, groupId?: string, inviteToken?: string, confirmedTransfer = false): Promise<GroupSnapshot> {
+  if (readOrderModification(localStorage)) return Promise.reject(new Error("Annulla la modifica ordine prima di aprire il gruppo."));
   const scope = groupId ?? "create";
   const pending = inFlight.get(scope);
   if (pending) return pending;

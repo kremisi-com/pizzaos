@@ -173,6 +173,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
 
   function currentCart(): boolean {
     try {
+      if (localStorage.getItem("pizzaos.order-modification.v1")) {
+        setError("È in corso una modifica ordine. Riapri il carrello prima di continuare."); return false;
+      }
       if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(`pizzaos.group-active.${cartRef.current.storeId}`) || localStorage.getItem(`pizzaos.cart-transition.${cartRef.current.storeId}`)) {
         setError(new CartContextChangedError().message); return false;
       }

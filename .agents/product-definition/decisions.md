@@ -36,6 +36,10 @@ Le righe storiche conservano la scelta registrata all'epoca. Per i punti sotto s
 
 Perimetro della stabilizzazione: pilota sandbox a due sedi e venti sessioni. Non approva l'apertura commerciale e non risolve D16/D31. La conferma di uscita protegge modifiche admin non salvate, in corso o fallite; confermare l'uscita non promette un salvataggio riuscito. Il [riesame](../design/2026-11-30-neon-realtime/REVIEW.md) distingue implementazione e prove locali, provider e cloud.
 
+## Modifica ordine nel carrello — 2 dicembre 2026
+
+Andrea approva in chat che l'aggiunta prodotti apra il carrello nel contesto dell'ordine esistente: le righe già inviate sono visibili e non modificabili; soltanto le nuove aggiunte si compongono dal menu. **Annulla modifica ordine** esce dalla modalità e ripristina i prodotti del carrello standard conservati all'ingresso, senza mescolarli alle aggiunte né annullare l'ordine. Restano le regole economiche e temporali delle aggiunte già approvate: preventivo canonico, consenso e pagamento del delta, nessuna modifica alle righe acquistate. Il ripristino vale anche dopo la conferma riuscita delle aggiunte. [Flusso corrente](flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello), [SDD](../design/2026-12-02-order-modification/design.md). La conferma non attesta un rilascio online.
+
 ## Sfondi del carrello
 
 Andrea richiede un fondo del carrello a tutta larghezza, la rimozione del rettangolo decorativo vuoto in fondo alla pagina e delle sfumature superflue. La pulizia visiva conserva il checkout fisso e lo spazio necessario a leggere i contenuti senza sovrapposizioni. [Flusso corrente](flows/customer-ordering-and-payment.md#persistenza-e-autorità-dei-dati).

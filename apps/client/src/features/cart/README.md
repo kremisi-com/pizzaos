@@ -1,5 +1,7 @@
 # Cart
 
+`IndividualCartScreen` riceve opzionalmente la presentazione `modification`: intestazione del contesto e righe già inviate in sola lettura. Le sue callback continuano a modificare soltanto la composizione delle nuove righe fornita dal chiamante; gestione e conservazione del carrello standard appartengono alla feature `individual-ordering`. Il dock distingue l'importo **Da aggiungere**. [Flusso corrente](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello).
+
 Owns the individual customer's persisted cart lines and cart review screen. `cart-model` exposes load, save, add, quantity, remove, and clear operations; the screen also consumes the client API port.
 
 Group orders keep separate state. Checkout owns slot selection, payment, and order confirmation. This cart's storage key and line shape are part of the current demo-state contract, so changes need persistence and reorder coverage.

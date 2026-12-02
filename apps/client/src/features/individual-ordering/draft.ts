@@ -2,7 +2,7 @@ import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, Pro
 
 const KEY = "pizzaos.individual-cart.v1";
 export class CartContextChangedError extends Error {
-  constructor() { super("Il carrello è condiviso o ha un trasferimento in corso. Riapri il carrello prima di continuare."); }
+  constructor(message = "Il carrello è condiviso o ha un trasferimento in corso. Riapri il carrello prima di continuare.") { super(message); }
 }
 
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -77,6 +77,7 @@ export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeIt
 
 /** Persist browser-owned composition only, never contact or payment credentials. */
 export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>, cart: IndividualCart, now = new Date()): void {
+  if (storage.getItem?.("pizzaos.order-modification.v1")) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
   if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
   const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
   storage.setItem(KEY, JSON.stringify(draft));
