@@ -379,7 +379,7 @@ Andrea approva la foto pubblicata dell’articolo in alto, come fascia a tutta l
 
 ## Selezione diretta delle scelte Menu — 2 dicembre 2026
 
-Andrea richiede di aprire la personalizzazione dei prodotti di tipo Menu soltanto da **personalizza scelta**, sotto il nome della scelta effettuata. La selezione dell’alternativa aggiorna direttamente la bozza; il nome non apre la scheda. Solo pizze e panini mostrano impasto quando previsto e ingredienti sotto il nome. Supera l’apertura automatica e il nome cliccabile approvati il 30 novembre; le altre regole restano invariate. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
+Andrea richiede di aprire la personalizzazione dei prodotti di tipo Menu soltanto da **personalizza scelta**, sotto il nome della scelta effettuata. La selezione dell’alternativa aggiorna direttamente la bozza; il nome non apre la scheda. Solo pizze e panini mostrano impasto quando previsto e ingredienti sotto il nome. Andrea richiede inoltre che la prima selezione dell’ultima fase richiuda anche quella tendina, lasciando visibile la scelta confermata. Supera l’apertura automatica e il nome cliccabile approvati il 30 novembre; le altre regole restano invariate. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
 
 
 ## Impasto delle pizze nei Menu e nelle Box — 2 dicembre 2026

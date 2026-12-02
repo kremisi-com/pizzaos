@@ -100,7 +100,9 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     if (customize) setPending({ selection });
     else {
       setDraft(current => ({ ...current, selections: [...current.selections.filter(item => item.stepId !== step.id), selection] }));
-      setOpenStepId(previous ? step.id : steps[index + 1]?.id ?? step.id);
+      const nextStepId = previous ? step.id : steps[index + 1]?.id ?? null;
+      if (nextStepId === null) openPhase.current?.querySelector("button")?.focus({ preventScroll: true });
+      setOpenStepId(nextStepId);
     }
   }
   function confirmChoice(selection: MealSelection) {

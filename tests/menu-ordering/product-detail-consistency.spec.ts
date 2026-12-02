@@ -109,6 +109,12 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     await meal.getByRole("radiogroup", { name: "Bibita" }).getByText("Bibita", { exact: true }).click();
     const drinkDetail = page.getByRole("dialog", { name: "Bibita", exact: true });
     await expect(drinkDetail).toHaveCount(0);
+    await expect(beverage).toHaveAttribute("aria-expanded", "false");
+    await expect(beverage).toBeFocused();
+    await expect(beverage).toHaveAccessibleName("Bibita Bibita");
+    await beverage.click();
+    await expect(meal.getByRole("radio", { name: /^Bibita/ })).toBeChecked();
+    await beverage.click();
     await expect(add).toBeEnabled();
     await meal.getByRole("button", { name: /personalizza scelta.*Bibita/i }).click();
     await expect(drinkDetail).toHaveCSS("height", "844px");

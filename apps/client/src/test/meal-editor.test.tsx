@@ -111,6 +111,7 @@ it("seleziona direttamente e personalizza solo dal comando esplicito", () => {
   expect(header("Portata").getAttribute("aria-expanded")).toBe("false");
   expect(header("Bibita").getAttribute("aria-expanded")).toBe("true");
   choose("Bibita", "Acqua");
+  expect(drinkHeader.getAttribute("aria-expanded")).toBe("false");
   expect(child("Acqua").queryByRole("button", { name: /incluso|escluso/ })).toBeNull();
   domFireEvent.change(notes("Acqua"), { target: { value: "Fredda" } }); confirmChild("Acqua");
   expect(onSave).not.toHaveBeenCalled();
@@ -122,6 +123,21 @@ it("seleziona direttamente e personalizza solo dal comando esplicito", () => {
     { stepId: "portata", productId: "panino", removedIngredientIds: ["pomodoro"], notes: "Ben caldo" },
     { stepId: "bibita", productId: "acqua", removedIngredientIds: [], notes: "Fredda" }
   ] }));
+});
+
+it("richiude l'ultima fase dopo la scelta mantenendo riepilogo, focus e possibilità di riaprirla", () => {
+  const { onSave } = menuView();
+  domFireEvent.click(parent().getByRole("radio", { name: /^Panino/ }));
+  const lastHeader = header("Bibita");
+  domFireEvent.click(parent().getByRole("radio", { name: /^Acqua/ }));
+  expect(lastHeader.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(lastHeader);
+  expect(parent().getByRole("button", { name: /personalizza scelta: Bibita — Acqua/i })).toBeTruthy();
+  expect((parent().getByRole("button", { name: /Aggiungi al carrello/ }) as HTMLButtonElement).disabled).toBe(false);
+  expect(onSave).not.toHaveBeenCalled();
+  domFireEvent.click(lastHeader);
+  expect(lastHeader.getAttribute("aria-expanded")).toBe("true");
+  expect((parent().getByRole("radio", { name: /^Acqua/ }) as HTMLInputElement).checked).toBe(true);
 });
 
 it.each(["chiusura", "Escape"])("annulla la personalizzazione con %s conservando la scelta", method => {
