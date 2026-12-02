@@ -1,10 +1,10 @@
 "use client";
 
-import { catalogStepRules, isCatalogAlternative, mealRemovableIngredientIds, menuAllergenKey, resolveMealComposition } from "@pizzaos/domain";
+import { catalogStepRules, isCatalogAlternative, mealChoiceAvailable, mealRemovableIngredientIds, menuAllergenKey, resolveMealComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { mealChoicePreview } from "../meal-choice-model";
+import { mealChoicePreview, newMealSelection } from "../meal-choice-model";
 import { CollapsibleSection } from "./collapsible-section";
 import { MealChoiceDialog } from "./meal-choice-dialog";
 import { PizzaFoodDetails } from "./pizza-food-details";
@@ -39,7 +39,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
       removedIngredientIds: choice.removedIngredientIds.filter(id => mealRemovableIngredientIds(child).includes(id)) }];
   });
   const identity = (items: MealSelection[]) => JSON.stringify(items.map(choice =>
-    [choice.stepId, choice.productId, choice.quantity ?? 1, choice.removedIngredientIds, choice.notes]));
+    [choice.stepId, choice.productId, choice.quantity ?? 1, choice.removedIngredientIds, choice.notes, choice.doughOptionId]));
   const recoveryNeeded = identity(choices) !== identity(draft.selections);
   if (recoveryNeeded) setDraft({ selections: choices, recovered: true });
   const recovered = draft.recovered || recoveryNeeded;
@@ -63,7 +63,9 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
 
   function changeQuantity(stepId: string, productId: string, units: number) {
     if (orderingDisabled) return;
-    const key = { stepId, productId, removedIngredientIds: [], notes: "" };
+    const child = store.products.find(item => item.id === productId);
+    if (!child) return;
+    const key = newMealSelection(stepId, child);
     setDraft(current => {
       const previous = current.selections.find(item => sameChoice(item, key));
       const remaining = current.selections.filter(item => !sameChoice(item, key));
@@ -108,7 +110,8 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
           const selected = choices.filter(choice => choice.stepId === step.id);
           const units = selected.reduce((sum, choice) => sum + (choice.quantity ?? 1), 0);
           const rule = rules.min === rules.max ? `Scegli ${rules.min}` : rules.min === 0 ? `Fino a ${rules.max}` : `Da ${rules.min} a ${rules.max}`;
-          const adjustment = selected.reduce((sum, choice) => sum + (choice.quantity ?? 1) * (step.alternatives.find(item => item.productId === choice.productId)?.priceCents ?? 0), 0);
+          const adjustment = selected.reduce((sum, choice) => sum + (choice.quantity ?? 1)
+            * ((step.alternatives.find(item => item.productId === choice.productId)?.priceCents ?? 0) + mealChoicePreview(product, choice, store.products).unitCents), 0);
           return <CollapsibleSection key={step.id} icon="📦" title={step.name} currentValue={`${units} / ${rules.max} · ${rule}`}
             delta={adjustment} isOpen={openStepId === step.id} onToggle={() => setOpenStepId(current => current === step.id ? null : step.id)}>
             <fieldset className={box.group} aria-label={step.name}>
@@ -118,7 +121,9 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
                 if (!child) return null;
                 const choice = selected.find(item => item.productId === child.id);
                 const amount = choice?.quantity ?? (choice ? 1 : 0);
-                const available = mealChoicePreview(product, { stepId: step.id, productId: child.id, removedIngredientIds: [], notes: "" }, store.products).valid;
+                const available = mealChoiceAvailable(product, { stepId: step.id, productId: child.id, removedIngredientIds: [], notes: "" }, store.products);
+                const childPreview = choice ? mealChoicePreview(product, choice, store.products) : undefined;
+                const dough = childPreview?.composition.mealSteps?.[0]?.composition.choices.find(item => child.options.find(option => option.id === item.optionId)?.pizza?.kind === "dough");
                 return <div className={box.alternative} key={child.id}>
                   <div className={box.row}>
                     <div className={box.name}><strong>{child.name}</strong>{delta(alternative.priceCents) && <span>{delta(alternative.priceCents)} per unità</span>}
@@ -136,6 +141,8 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
                   {choice && <>
                     <button type="button" className={box.personalize} disabled={orderingDisabled}
                       aria-label={`Personalizza Scelta: ${step.name} — ${child.name}`} onClick={() => setPending(structuredClone(choice))}>Personalizza Scelta</button>
+                    {dough && <p className={box.detail}>Impasto: {dough.name}{dough.subtotalCents > 0 ? ` (${delta(dough.subtotalCents)} per unità)` : ""}</p>}
+                    {!childPreview?.valid && <p className={live.status}>Controlla l’impasto e le scelte del prodotto.</p>}
                     {choice.removedIngredientIds.length > 0 && <p className={box.detail}>{choice.removedIngredientIds.map(id => `Senza ${child.foodIngredients?.find(item => item.id === id)?.name ?? id}`).join(", ")}</p>}
                     {choice.notes && <p className={box.detail}>Note cucina: {choice.notes}</p>}
                   </>}

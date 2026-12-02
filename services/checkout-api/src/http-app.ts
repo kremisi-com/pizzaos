@@ -42,7 +42,7 @@ const line = { type: "object", additionalProperties: false, required: ["productI
     required: ["optionId", "quantity"], properties: { optionId: text, quantity: { type: "integer", minimum: 1, maximum: 100 } } } },
   mealSelections: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false,
     required: ["stepId", "productId", "removedIngredientIds", "notes"], properties: { stepId: text, productId: text,
-      quantity: { type: "integer", minimum: 1, maximum: 100 },
+      quantity: { type: "integer", minimum: 1, maximum: 100 }, doughOptionId: text,
       removedIngredientIds: { type: "array", maxItems: 100, uniqueItems: true, items: text }, notes: { type: "string", maxLength: 1000 } } } }
 } };
 const cart = { type: "object", additionalProperties: false, required: ["storeId", "lines", "mode", "slotId", "notes"], properties: {

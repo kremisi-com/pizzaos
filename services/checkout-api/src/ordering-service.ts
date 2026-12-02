@@ -6,7 +6,7 @@ import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, isStoreLogoCrop, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
@@ -157,6 +157,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   for (const product of store.products) {
     if (!record(product)) fail("invalid_input", "Prodotto non valido.");
     if (Object.hasOwn(product, "standaloneAvailable")) invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
+    if (product.pizza?.mealIncludedDough !== undefined) invalid("Il prezzo dell'impasto incluso è calcolato dal catalogo pizza.");
     identifier(product.id); text(product.name, 200, allowIncompleteProductNames); text(product.description, 2000, true); integer(product.priceCents);
     if (typeof product.available !== "boolean" || !Array.isArray(product.options) || !Array.isArray(product.allergens)) fail("invalid_input", "Prodotto incompleto.");
     product.allergens.forEach(allergen => text(allergen)); recipeValid(product.ingredients, ids);
@@ -213,7 +214,8 @@ function cleanCart(cart: IndividualCart): IndividualCart {
       ...(line.selections !== undefined ? { selections: [...line.selections].sort((left, right) => left.optionId.localeCompare(right.optionId))
         .map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
       ...(line.mealSelections !== undefined ? { mealSelections: [...line.mealSelections].sort((left, right) => left.stepId.localeCompare(right.stepId) || left.productId.localeCompare(right.productId))
-        .map(({ stepId, productId, removedIngredientIds, notes, quantity }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds].sort(), notes,
+        .map(({ stepId, productId, removedIngredientIds, notes, quantity, doughOptionId }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds].sort(), notes,
+          ...(doughOptionId !== undefined ? { doughOptionId } : {}),
           ...(quantity !== undefined ? { quantity } : {}) })) } : {}) })),
     ...(cart.benefits && (cart.benefits.couponCodes.length || cart.benefits.redeemReward) ? { benefits: normalizePromotionSelection(cart.benefits) } : {}),
     ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
@@ -254,7 +256,10 @@ function publicProduct(product: IndividualProduct, store: IndividualStore, reser
   const soldOut = product.available && (zeroBlocked || base.some(([id, units]) => units !== null && (remaining.get(id) ?? 0) < units));
   const hiddenOptions = new Set(store.outOfStockBehavior === "hide"
     ? product.options.filter(option => hasZeroStock(option.ingredients, store)).map(option => option.id) : []);
+  const includedDough = product.options.find(option => option.id === mealIncludedDoughOptionId(product));
   return { ...(managed ? describeFood(product, store) : product), available: product.available && !zeroBlocked && possible(product.ingredients, true),
+    ...(product.pizza && includedDough && hiddenOptions.has(includedDough.id) ? { pizza: { ...product.pizza,
+      mealIncludedDough: { optionId: includedDough.id, priceCents: includedDough.priceCents } } } : {}),
     soldOut,
     ...(managed ? { baseIngredientIds: Object.keys(product.ingredients), ...(maxAvailable !== undefined && Number.isFinite(maxAvailable) ? { maxAvailable } : {}) } : {}),
     ...(product.groups ? { groups: product.groups.map(group => ({ ...group, optionIds: group.optionIds.filter(id => !hiddenOptions.has(id)) })) } : {}),

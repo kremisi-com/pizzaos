@@ -7,6 +7,8 @@ export interface MealStep {
 }
 export interface MealSelection {
   stepId: string; productId: string; removedIngredientIds: string[]; notes: string;
+  /** Explicit dough option of a pizza child; absent preserves the included recipe. */
+  doughOptionId?: string;
   /** Absent means one unit. Repeated units share removals and kitchen notes in this group. */
   quantity?: number;
 }

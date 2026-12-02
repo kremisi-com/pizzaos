@@ -73,6 +73,43 @@ export function mealDefaultSelections(product: IndividualProduct): MenuSelection
   return choices;
 }
 
+/** Included recommendation or standard, even when it is currently unavailable. */
+export function mealIncludedDoughOptionId(product: IndividualProduct): string | undefined {
+  if (productType(product) !== "pizza") return undefined;
+  if (product.pizza?.mealIncludedDough) return product.pizza.mealIncludedDough.optionId;
+  return mealDefaultSelections(product).find(choice =>
+    choice.optionId === product.pizza?.recommendedDoughOptionId
+    || product.options.find(option => option.id === choice.optionId)?.pizza?.kind === "dough")?.optionId;
+}
+
+/** Allowed pizza doughs, priced relative to the included dough, without discounts. */
+export function mealDoughOptions(product: IndividualProduct): { optionId: string; name: string; priceCents: number; available: boolean }[] {
+  if (productType(product) !== "pizza") return [];
+  const allowed = new Set(product.groups?.filter(group => group.kind === "dough").flatMap(group => group.optionIds));
+  const included = product.options.find(option => option.id === mealIncludedDoughOptionId(product)
+    && option.pizza?.kind === "dough" && allowed.has(option.id));
+  const includedPrice = product.pizza?.mealIncludedDough?.priceCents ?? included?.priceCents;
+  if (includedPrice === undefined || !Number.isSafeInteger(includedPrice)) return [];
+  return product.options.filter(option => option.pizza?.kind === "dough" && allowed.has(option.id)).map(option => {
+    const priceCents = Math.max(0, option.priceCents - includedPrice);
+    return { optionId: option.id, name: option.name, priceCents,
+      available: option.available !== false && Number.isSafeInteger(option.priceCents) && Number.isSafeInteger(priceCents) };
+  });
+}
+
+/** Test potential dough choices without replacing the customer's saved selection. */
+export function mealChoiceAvailable(product: IndividualProduct, selection: MealSelection, products: readonly IndividualProduct[]): boolean {
+  const step = product.meal?.steps.find(item => item.id === selection.stepId);
+  if (!step) return false;
+  const single = { ...product, priceCents: 0, meal: { steps: [{ ...step, min: 1, max: 1, allowRepeat: false,
+    alternatives: step.alternatives.map(item => ({ ...item, priceCents: 0 })) }] } };
+  const choice = { ...selection, quantity: 1 };
+  if (resolveMealComposition(single, [choice], products).valid) return true;
+  const child = products.find(item => item.id === selection.productId);
+  return Boolean(child && mealDoughOptions(child).some(option => option.available
+    && resolveMealComposition(single, [{ ...choice, doughOptionId: option.optionId }], products).valid));
+}
+
 /** Ingredients the customer may remove; dough and format components are not included. */
 export function mealRemovableIngredientIds(product: IndividualProduct): string[] {
   if (!["pizza", "sandwich"].includes(productType(product))) return [];
@@ -94,7 +131,8 @@ function mealChild(product: IndividualProduct, removed: Set<string>): Individual
       // An entirely removed topping does not prevent the remaining recipe from being ordered.
       available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available
     })) } } : {}),
-    options: product.options.filter(option => option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option, priceCents: 0 })),
+    options: product.options.filter(option => option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option,
+      priceCents: option.pizza?.kind === "dough" ? mealDoughOptions(product).find(dough => dough.optionId === option.id)?.priceCents ?? 0 : 0 })),
     groups: ordinary ? undefined : (product.groups ?? []).filter(group => dimensions.has(group.kind)) };
 }
 
@@ -134,7 +172,16 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
     const removed = new Set(choice.removedIngredientIds);
     if (removed.size !== choice.removedIngredientIds.length || [...removed].some(id => !removable.has(id))
       || choice.notes.length > 1000) valid = false;
-    const resolved = resolveMenuComposition(mealChild(child, removed), mealDefaultSelections(child));
+    const dough = choice.doughOptionId;
+    const doughOptions = mealDoughOptions(child);
+    if (dough !== undefined && (!doughOptions.some(option => option.optionId === dough && option.available)
+      || stepId.startsWith("included:"))) valid = false;
+    const defaults = mealDefaultSelections(child);
+    const selected = dough === undefined ? defaults : [...defaults.filter(item =>
+      child.options.find(option => option.id === item.optionId)?.pizza?.kind !== "dough"
+      && item.optionId !== mealIncludedDoughOptionId(child)), { optionId: dough, quantity: 1 }];
+    const resolved = resolveMenuComposition(mealChild(child, removed), selected);
+    const adjustmentCents = priceCents + resolved.unitCents;
     const removedIngredientIds = [...choice.removedIngredientIds].sort();
     const removedIngredientNames = removedIngredientIds.map(id => child.foodIngredients?.find(item => item.id === id)?.name ?? id);
     resolved.composition.choices.push(...removedIngredientIds.map((id, index) => ({
@@ -142,8 +189,8 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
     })));
     valid = valid && resolved.valid;
     foodComplete = foodComplete && resolved.composition.foodComplete;
-    if (!Number.isSafeInteger(priceCents)) valid = false;
-    else exactCents += BigInt(priceCents) * BigInt(quantity);
+    if (!Number.isSafeInteger(priceCents) || !Number.isSafeInteger(adjustmentCents)) valid = false;
+    else exactCents += BigInt(adjustmentCents) * BigInt(quantity);
     for (const [id, units] of Object.entries(resolved.recipe)) {
       const previous = recipe[id];
       recipe[id] = previous === null || units === null ? null : (previous ?? 0) + units * quantity;
@@ -153,7 +200,7 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
     for (const name of resolved.composition.ingredients) names.add(name);
     mealSteps.push({ stepId, name, productId: child.id, productName: child.name,
       ...(box || choice.quantity !== undefined ? { quantity } : {}),
-      priceCents, removedIngredientIds, removedIngredientNames, notes: choice.notes,
+      priceCents: adjustmentCents, removedIngredientIds, removedIngredientNames, notes: choice.notes,
       composition: resolved.composition });
   }
 

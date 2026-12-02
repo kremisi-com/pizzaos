@@ -260,7 +260,11 @@ describe("Tipi prodotto e Menu autorevole HTTP", () => {
     store.ingredients.find(item => item.id === "birra")!.stock = 0;
     expect((await f.request("PUT", `${base}/stores/roma`, store, true)).statusCode).toBe(200);
     const publicStore = (await f.request("GET", `${base}/stores/roma`)).json<IndividualStore>();
-    expect(publicStore.products.find(item => item.id === "menu")!.available).toBe(false);
+    expect(publicStore.products.find(item => item.id === "menu")!.available).toBe(true);
     expect((await f.request("POST", `${base}/quote`, { cart: value })).statusCode).toBe(409);
+    value.lines[0].mealSelections![0].doughOptionId = "dough:classico";
+    const changed = await f.request("POST", `${base}/quote`, { cart: value });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect(changed.json<IndividualQuote>().totalCents).toBe(1150);
   });
 });

@@ -10,8 +10,9 @@ export function validateMealSelections(value: unknown, invalid: Invalid): assert
   if (!Array.isArray(value) || value.length > 100) invalid("Scelte della composizione non valide.");
   const seen = new Set<string>();
   for (const item of value) {
-    if (!isMenuRecord(item) || !only(item, ["stepId", "productId", "removedIngredientIds", "notes", "quantity"])
+    if (!isMenuRecord(item) || !only(item, ["stepId", "productId", "removedIngredientIds", "notes", "quantity", "doughOptionId"])
       || !id(item.stepId) || !id(item.productId) || seen.has(JSON.stringify([item.stepId, item.productId]))
+      || item.doughOptionId !== undefined && !id(item.doughOptionId)
       || item.quantity !== undefined && (typeof item.quantity !== "number" || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)
       || !Array.isArray(item.removedIngredientIds) || item.removedIngredientIds.length > 100
       || item.removedIngredientIds.some(entry => !id(entry))

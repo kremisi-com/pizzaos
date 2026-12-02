@@ -40,7 +40,7 @@ export function appendMenuLine(lines: IndividualLine[], added: IndividualLine): 
   const key = (line: IndividualLine) => JSON.stringify([
     line.productId, line.notes, [...line.optionIds].sort(),
     line.selections?.map(({ optionId, quantity }) => [optionId, quantity]).sort(),
-    line.mealSelections?.map(choice => [choice.stepId, choice.productId, choice.quantity ?? 1, [...choice.removedIngredientIds].sort(), choice.notes]).sort()
+    line.mealSelections?.map(choice => [choice.stepId, choice.productId, choice.quantity ?? 1, [...choice.removedIngredientIds].sort(), choice.notes, choice.doughOptionId]).sort()
   ]);
   const addedKey = key(added);
   const index = lines.findIndex(line => key(line) === addedKey && line.quantity + added.quantity <= 100);

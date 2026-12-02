@@ -382,6 +382,11 @@ Andrea approva la foto pubblicata dell’articolo in alto, come fascia a tutta l
 Andrea richiede di aprire la personalizzazione dei prodotti di tipo Menu soltanto da **personalizza scelta**, sotto il nome della scelta effettuata. La selezione dell’alternativa aggiorna direttamente la bozza; il nome non apre la scheda. Solo pizze e panini mostrano impasto quando previsto e ingredienti sotto il nome. Supera l’apertura automatica e il nome cliccabile approvati il 30 novembre; le altre regole restano invariate. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
 
 
+## Impasto delle pizze nei Menu e nelle Box — 2 dicembre 2026
+
+Andrea approva la scelta impasto nella scheda della pizza nelle fasi Menu e nelle Scelte del cliente Box. Consigliato, oppure standard, incluso; listino esistente e supplemento pari alla sola differenza positiva rispetto all'incluso, senza riduzione per impasti più economici. Le pizze sempre incluse nella Box conservano la ricetta automatica. Se l'incluso è esaurito ma esiste un'alternativa, richiedere scelta esplicita e mostrare l'eventuale supplemento prima di confermare. Supera il divieto di cambio impasto delle precedenti decisioni Menu/Box; formato ed extra mantengono le regole precedenti. [Flusso corrente](flows/menu-ordering.md#impasto-delle-pizze-nei-menu-e-nelle-box), [SDD](../design/2026-12-02-meal-dough/design.md).
+
+
 ## Quantità e dettaglio dei prodotti semplici — 2 dicembre 2026
 
 Andrea richiede la rimozione della dicitura «Quantità max disponibile: X» dalle card del client. Conferma che rimozione delle note cucina e contatore accanto al prezzo valgono soltanto per i prodotti semplici, come acqua e patatine. La scheda mostra gli ingredienti sotto la descrizione e omette la fascia centrale giallina. Le schede Pizza, Panino, Menu e Box mantengono i controlli previsti. [Comportamento e casi limite](flows/menu-ordering.md).

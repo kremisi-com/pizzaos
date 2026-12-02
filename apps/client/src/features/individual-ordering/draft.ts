@@ -30,6 +30,7 @@ function isMealSelection(value: unknown): value is MealSelection {
   return typeof selection.stepId === "string" && selection.stepId.length > 0
     && typeof selection.productId === "string" && selection.productId.length > 0
     && typeof selection.notes === "string" && selection.notes.length <= 1000
+    && (selection.doughOptionId === undefined || typeof selection.doughOptionId === "string" && selection.doughOptionId.trim().length > 0 && selection.doughOptionId.length <= 200)
     && (selection.quantity === undefined || Number.isSafeInteger(selection.quantity) && selection.quantity >= 1 && selection.quantity <= 100)
     && Array.isArray(selection.removedIngredientIds) && selection.removedIngredientIds.every(id => typeof id === "string")
     && new Set(selection.removedIngredientIds).size === selection.removedIngredientIds.length;
@@ -94,7 +95,8 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
       ...(line.kind ? { kind: line.kind } : {}),
       productId: line.productId, quantity: line.quantity, optionIds: [...line.optionIds], notes: line.notes,
       ...(line.selections ? { selections: line.selections.map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
-      ...(line.mealSelections ? { mealSelections: line.mealSelections.map(({ stepId, productId, removedIngredientIds, notes, quantity }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds], notes,
+      ...(line.mealSelections ? { mealSelections: line.mealSelections.map(({ stepId, productId, removedIngredientIds, notes, quantity, doughOptionId }) => ({ stepId, productId, removedIngredientIds: [...removedIngredientIds], notes,
+        ...(doughOptionId !== undefined ? { doughOptionId } : {}),
         ...(quantity !== undefined ? { quantity } : {}) })) } : {})
     })),
     mode: cart.mode, slotId: cart.slotId, notes: cart.notes,

@@ -1,6 +1,6 @@
 "use client";
 
-import { mealRemovableIngredientIds, menuAllergenKey, productType } from "@pizzaos/domain";
+import { mealDoughOptions, mealIncludedDoughOptionId, mealRemovableIngredientIds, menuAllergenKey, productType } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -21,6 +21,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
   const title = useId();
   const [draft, setDraft] = useState(() => ({ selection: structuredClone(initialSelection), recovered: false }));
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
+  const [doughOpen, setDoughOpen] = useState<boolean | null>(null);
   const product = store.products.find(item => item.id === initialSelection.productId);
   // Preserve the title if the product disappears while its sheet is open.
   const [initialName] = useState(() => product?.name ?? "");
@@ -31,10 +32,15 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
     ? draft.selection.removedIngredientIds.filter(id => removable.includes(id)) : draft.selection.removedIngredientIds };
   const corrected = selection.removedIngredientIds.length !== draft.selection.removedIngredientIds.length;
   if (corrected) setDraft({ selection, recovered: true });
+  const doughs = product ? mealDoughOptions(product) : [];
+  const selectedDoughId = selection.doughOptionId ?? (product ? mealIncludedDoughOptionId(product) : undefined);
+  const selectedDough = doughs.find(option => option.optionId === selectedDoughId);
+  const needsDough = Boolean(product && productType(product) === "pizza" && (!selectedDough || !selectedDough.available));
+  const showDough = doughs.filter(option => option.available).length > 1 || needsDough;
   const preview = mealChoicePreview(menu, selection, store.products);
   const orderingDisabled = disabled || !store.acceptingOrders;
   const canSave = !orderingDisabled && Boolean(product && alternative) && preview.valid;
-  const adjustment = alternative?.priceCents ?? 0;
+  const adjustment = (alternative?.priceCents ?? 0) + preview.unitCents;
   const variation = adjustment === 0 ? "" : `${adjustment > 0 ? "+" : "−"}${euro.format(Math.abs(adjustment) / 100)}`;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]
     .filter(label => avoid.some(value => menuAllergenKey(label) === menuAllergenKey(value)));
@@ -66,8 +72,29 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
         </section>
       </ProductDetailCover>
       {(draft.recovered || corrected) && <p className={`${live.feedback} ${live.status}`} role="status">Alcune scelte del Menu non sono più disponibili e sono state rimosse. Controlla le fasi e il prezzo prima di confermare la modifica.</p>}
-      {!preview.valid && <p className={`${live.feedback} ${live.status}`} role="status">Questa scelta non è più disponibile. Controlla il prodotto selezionato.</p>}
+      {!preview.valid && <p className={`${live.feedback} ${live.status}`} role="status">{needsDough
+        ? "Scegli un impasto disponibile e controlla il supplemento prima di confermare."
+        : "Questa scelta non è più disponibile. Controlla il prodotto selezionato."}</p>}
       {relevant.length > 0 && <p className={`${live.feedback} ${live.status}`} role="status">Da verificare per le tue preferenze: {relevant.join(", ")}.</p>}
+      {showDough && <div className={styles.customizationArea}>
+        <CollapsibleSection icon="🫓" title="Impasto" currentValue={selectedDough?.name ?? "Scegli una voce"}
+          delta={selectedDough?.priceCents ?? 0} isOpen={doughOpen ?? needsDough} onToggle={() => setDoughOpen(current => !(current ?? needsDough))}>
+          <div className={styles.optionList} role="radiogroup" aria-label="Scelta impasto">
+            {doughs.map(option => {
+              const chosen = selectedDoughId === option.optionId;
+              return <label key={option.optionId} className={`${live.optionControl} ${styles.optionRow} ${chosen ? styles.optionRowActive : ""}`}>
+                <input className={styles.hiddenInput} type="radio" name={`${title}-dough`} checked={chosen}
+                  disabled={orderingDisabled || !menu.available || !product?.available || !alternative || !option.available}
+                  onChange={() => setDraft(current => ({ ...current, selection: { ...current.selection, doughOptionId: option.optionId } }))} />
+                <span className={styles.optionInfo}><span className={styles.optionTitle}>{option.name}</span>
+                  {!option.available && <span className={styles.optionDescription}>Non disponibile</span>}</span>
+                <span className={styles.optionRight}><span className={styles.optionDelta}>{option.priceCents > 0 ? `+${euro.format(option.priceCents / 100)}` : ""}</span>
+                  <span className={`${styles.radioCircle} ${chosen ? styles.radioCircleActive : ""}`} aria-hidden="true" /></span>
+              </label>;
+            })}
+          </div>
+        </CollapsibleSection>
+      </div>}
       {removable.length > 0 && <div className={styles.customizationArea}>
         <CollapsibleSection icon="🧀" title="Ingredienti" currentValue={selection.removedIngredientIds.length
           ? selection.removedIngredientIds.map(id => `Senza ${product?.foodIngredients?.find(item => item.id === id)?.name ?? id}`).join(", ")

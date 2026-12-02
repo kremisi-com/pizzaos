@@ -1,10 +1,10 @@
-import { catalogStepRules, resolveMealComposition, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
+import { catalogStepRules, mealDoughOptions, resolveMealComposition, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
 import { bypassStock } from "./stock-availability";
 
 type Recipe = Record<string, number | null>;
 type Demand = (bigint | null)[];
-interface Group { min: number; repeat: boolean; recipes: Recipe[]; }
-interface StockGroup { min: number; repeat: boolean; alternatives: Demand[]; }
+interface Group { min: number; repeat: boolean; recipes: Recipe[][]; }
+interface StockGroup { min: number; repeat: boolean; alternatives: Demand[][]; }
 
 /** Find an actual minimum composition: alternatives must share the same remaining inventory. */
 export function catalogBundleAvailable(product: IndividualProduct, products: IndividualProduct[], store: IndividualStore,
@@ -26,22 +26,30 @@ export function catalogBundleAvailable(product: IndividualProduct, products: Ind
   for (const step of steps) {
     const rules = catalogStepRules(product, step);
     if (rules.min === 0) continue;
-    const recipes: Recipe[] = [];
+    const recipes: Recipe[][] = [];
     for (const alternative of step.alternatives) {
       if (hidden.has(alternative.productId)) continue;
-      const resolved = resolveMealComposition({ ...product, priceCents: 0, meal: { steps: [{ ...step, min: 1, max: 1,
-        allowRepeat: false, alternatives: [{ ...alternative, priceCents: 0 }] }] } }, [{ stepId: step.id,
-        productId: alternative.productId, removedIngredientIds: [], notes: "" }], products);
-      if (resolved.valid && usable(resolved.recipe)) recipes.push(resolved.recipe);
+      const child = products.find(item => item.id === alternative.productId);
+      const doughs = child ? mealDoughOptions(child) : [];
+      const variants = doughs.length ? doughs.filter(item => item.available).map(item => ({ doughOptionId: item.optionId })) : [{}];
+      const childRecipes: Recipe[] = [];
+      for (const variant of variants) {
+        const resolved = resolveMealComposition({ ...product, priceCents: 0, meal: { steps: [{ ...step, min: 1, max: 1,
+          allowRepeat: false, alternatives: [{ ...alternative, priceCents: 0 }] }] } }, [{ stepId: step.id,
+          productId: alternative.productId, removedIngredientIds: [], notes: "", ...variant }], products);
+        if (resolved.valid && usable(resolved.recipe)) childRecipes.push(resolved.recipe);
+      }
+      // Variants of one pizza are one product for cardinality and share one recipe when repeated.
+      if (childRecipes.length) recipes.push(childRecipes);
     }
     if (!recipes.length || !rules.allowRepeat && recipes.length < rules.min) return false;
     groups.push({ min: rules.min, repeat: rules.allowRepeat, recipes });
   }
-  const used = new Set([fixedRecipe, ...groups.flatMap(group => group.recipes)].flatMap(recipe => Object.keys(recipe)));
+  const used = new Set([fixedRecipe, ...groups.flatMap(group => group.recipes.flat())].flatMap(recipe => Object.keys(recipe)));
   const resources = store.ingredients.filter(item => used.has(item.id) && !bypassStock(item, store));
   const stock = resources.map(item => BigInt(Math.max(0, (item.stock ?? 0) - (reserved[item.id] ?? 0))));
   const demand = (recipe: Recipe): Demand => resources.map(item => recipe[item.id] === null ? null : BigInt(recipe[item.id] ?? 0));
-  const required: StockGroup[] = groups.map(group => ({ min: group.min, repeat: group.repeat, alternatives: group.recipes.map(demand) }))
+  const required: StockGroup[] = groups.map(group => ({ min: group.min, repeat: group.repeat, alternatives: group.recipes.map(variants => variants.map(demand)) }))
     .sort((left, right) => left.alternatives.length / left.min - right.alternatives.length / right.min);
   return hasStockComposition(required, stock, demand(fixedRecipe));
 }
@@ -60,10 +68,11 @@ function hasStockComposition(groups: StockGroup[], stock: bigint[], included: De
     for (let resource = 0; resource < stock.length; resource += 1) {
       const consumed = current[resource];
       // A null consumption makes the combined requirement untracked, as in the canonical resolver.
-      if (consumed === null || pending.some(group => group.alternatives.some(option => option[resource] === null))) continue;
+      if (consumed === null || pending.some(group => group.alternatives.some(variants => variants.some(option => option[resource] === null)))) continue;
       let minimum = consumed!;
       for (const group of pending) {
-        const doses = group.alternatives.map(option => option[resource]!).sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+        const doses = group.alternatives.map(variants => variants.reduce((minimum, option) => option[resource]! < minimum ? option[resource]! : minimum,
+          variants[0]![resource]!)).sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
         minimum += group.repeat ? doses[0]! * BigInt(group.min) : doses.slice(0, group.min).reduce((total, units) => total + units, 0n);
       }
       if (minimum > stock[resource]!) return false;
@@ -78,12 +87,14 @@ function hasStockComposition(groups: StockGroup[], stock: bigint[], included: De
     if (!possible(groupIndex, alternativeIndex, needed, current)) return false;
     const key = `${groupIndex}:${alternativeIndex}:${needed}:${current.map(units => units === null ? "?" : units.toString()).join(",")}`;
     if (failed.has(key)) return false;
-    const option = group.alternatives[alternativeIndex]!;
+    const variants = group.alternatives[alternativeIndex]!;
     const maximum = group.repeat ? needed : 1;
-    for (let quantity = maximum; quantity >= 0; quantity -= 1) {
-      const next = quantity > 0 ? merge(current, option, quantity) : current;
-      if (choose(groupIndex, alternativeIndex + 1, needed - quantity, next)) return true;
+    for (let quantity = maximum; quantity > 0; quantity -= 1) {
+      for (const option of variants) {
+        if (choose(groupIndex, alternativeIndex + 1, needed - quantity, merge(current, option, quantity))) return true;
+      }
     }
+    if (choose(groupIndex, alternativeIndex + 1, needed, current)) return true;
     failed.add(key);
     return false;
   }

@@ -1,0 +1,1 @@
+- [x] **meal-dough**: Contratto, scelta cliente, supplementi autorevoli e disponibilità degli impasti nei Menu/Box; verifiche dominio, servizio e browser. Limiti delle suite database registrati in REVIEW.md.
