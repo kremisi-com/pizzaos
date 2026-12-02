@@ -8,7 +8,7 @@ import styles from "../features/catalog/components/operational-catalog.module.cs
 
 afterEach(cleanup);
 
-function setup() {
+function setup(initialProduct?: { menuId: string; productId: string; published?: boolean }) {
   const draft: MenuDraft = { id: "draft", name: "Bozza", sections: [{ id: "section", name: "Piatti", productIds: ["product"] }],
     products: [{ id: "product", name: "Bibita", description: "", priceCents: 300, available: true, allergens: [], ingredients: {}, options: [] }] };
   const workspace: MenuWorkspace = { revision: 1, published: { ...draft, id: "published", name: "Pubblicato" }, drafts: [draft] };
@@ -16,7 +16,7 @@ function setup() {
   const api: MenuAdminApi = { workspace: vi.fn().mockResolvedValue(workspace), saveDraft,
     publish: vi.fn().mockResolvedValue(workspace), removeDraft: vi.fn().mockResolvedValue(workspace), uploadImage: vi.fn() };
   const showToast = vi.fn();
-  render(<AdminToastContext.Provider value={{ showToast }}><OperationalCatalog api={api} storeId="store" ingredients={[]} onPublished={vi.fn()} /></AdminToastContext.Provider>);
+  render(<AdminToastContext.Provider value={{ showToast }}><OperationalCatalog api={api} storeId="store" ingredients={[]} onPublished={vi.fn()} initialProduct={initialProduct} /></AdminToastContext.Provider>);
   return { api, saveDraft, workspace, showToast };
 }
 
@@ -25,6 +25,20 @@ async function openDraft() {
 }
 
 describe("salvataggio automatico menu", () => {
+  it("apre la bozza e la scheda prodotto richieste senza salvare", async () => {
+    const { saveDraft } = setup({ menuId: "draft", productId: "product" });
+    expect(await screen.findByLabelText("Nome prodotto 1")).toHaveValue("Bibita");
+    expect(screen.getByRole("combobox", { name: "Menu da modificare" })).toHaveValue("draft");
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+  it("porta il focus sul prodotto pubblicato mantenendo la sola consultazione", async () => {
+    const { saveDraft } = setup({ menuId: "published", productId: "product", published: true });
+    await screen.findByRole("region", { name: "Anteprima menu" });
+    expect(screen.getByText("Bibita").closest("article")).toHaveFocus();
+    expect(screen.getByRole("combobox", { name: "Menu da modificare" })).toHaveValue("");
+    expect(screen.queryByLabelText("Nome prodotto 1")).not.toBeInTheDocument();
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
   it.each(["Invio", "uscita dal campo"])("salva il nome della sezione con %s e conferma solo dopo la risposta", async completion => {
     const { saveDraft, workspace, showToast } = setup();
     let resolveSave!: (value: MenuWorkspace) => void;

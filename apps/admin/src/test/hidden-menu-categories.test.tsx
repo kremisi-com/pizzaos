@@ -28,6 +28,14 @@ function setup(initial = draft()) {
 }
 
 describe("categorie nascoste: confini pubblici admin", () => {
+  it.each([true, false])("mostra il prodotto richiesto dagli utilizzi anche fuori dalle categorie visibili (categoria presente: %s)", categoryPresent => {
+    const menu = draft();
+    if (categoryPresent) menu.sections[0].hidden = true;
+    else menu.sections = menu.sections.slice(1);
+    render(<MenuPreview storeId="roma" menu={menu} ingredients={[]} focusedProductId="Componente" />);
+    expect(screen.getByText("Componente").closest("article")).toHaveFocus();
+    expect(screen.queryByLabelText("Nome prodotto 1")).not.toBeInTheDocument();
+  });
   it("parte visibile e cambia solo la categoria selezionata tramite onChange", () => {
     const initial = draft(); const original = structuredClone(initial); const { current, changed } = setup(initial);
     expect(screen.getByRole("switch", { name: "Nascondi categoria Componenti" })).toHaveAttribute("aria-checked", "false");

@@ -11,6 +11,12 @@ function currentTab(): AdminTab {
   return getAdminTab(window.location.pathname.split("/").filter(Boolean).at(-1) ?? "") ?? "dashboard";
 }
 function serverTab(): AdminTab { return "dashboard"; }
+function currentSearch() { return window.location.search; }
+function serverSearch() { return ""; }
+
+export function useAdminSearch() {
+  return useSyncExternalStore(subscribe, currentSearch, serverSearch);
+}
 
 export function useAdminNavigation(demo = false) {
   const tab = useSyncExternalStore(subscribe, currentTab, serverTab);

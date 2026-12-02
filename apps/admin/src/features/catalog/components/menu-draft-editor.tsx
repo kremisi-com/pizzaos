@@ -73,20 +73,27 @@ function AddProductSelect({ onAdd }: { onAdd: (type: ProductType) => void }) {
   </div>;
 }
 
-export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange, onUpload, onInventory }: {
+export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange, onUpload, onInventory, initialProductId = "" }: {
   draft: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
   onChange: (draft: MenuDraft) => void;
   onUpload: (productId: string, file: File) => void;
   onInventory?: () => void;
+  initialProductId?: string;
 }) {
   const draft = simplifyPizzaInventory(sourceDraft, ingredients);
-  const [editingId, setEditingId] = useState("");
+  const detail = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!initialProductId) return;
+    detail.current?.focus();
+    detail.current?.scrollIntoView?.({ block: "start" });
+  }, [initialProductId]);
+  const [editingId, setEditingId] = useState(initialProductId);
   const [removingId, setRemovingId] = useState("");
   const [editingSectionId, setEditingSectionId] = useState("");
   const [settings, setSettings] = useState(false);
-  const [activeSectionId, setActiveSectionId] = useState("");
+  const [activeSectionId, setActiveSectionId] = useState(() => draft.sections.find(section => section.productIds.includes(initialProductId))?.id ?? "");
   const productIndex = draft.products.findIndex(product => product.id === editingId);
   const editing = draft.products[productIndex];
   const editingSection = draft.sections.find(section => section.productIds.includes(editingId));
@@ -262,7 +269,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
       <Button type="button" variant="ghost" onClick={() => setRemovingId("")}>Annulla</Button>
     </fieldset>}
     </div>
-    <aside className={styles.menuDetail} aria-label="Scheda di modifica">
+    <aside ref={detail} tabIndex={initialProductId ? -1 : undefined} className={styles.menuDetail} aria-label="Scheda di modifica">
       {settings ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(false)} /> : taste ? <PizzaTastePanel key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
         headerActions={<span>Pizza</span>} onClose={() => setEditingId("")} onRemove={() => removeProduct(taste.id)} onUpload={file => onUpload(taste.id, file)} />
       : editing && !editing.pizza ? <MenuProductForm key={editing.id} storeId={storeId} product={editing} index={productIndex}

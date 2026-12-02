@@ -18,6 +18,8 @@ Il salvataggio sede confronta la bozza con la lettura corrente e conserva i camp
 
 La sidebar e le scorciatoie aggiornano il percorso `/operazioni/<sezione>` nel pilota e `/poc/<sezione>` nella demo. Le sezioni sono `dashboard`, `ordini`, `menu`, `magazzino`, `marketing`, `analytics`, `consegne`, `integrazioni` e `profilo`. `admin-navigation.ts` possiede la mappa; `use-admin-navigation.ts` sincronizza la vista con URL e cronologia. Le pagine dinamiche verificano la sezione e riusano gli ingressi con le protezioni esistenti. Percorsi sconosciuti restituiscono 404.
 
+I link **Visualizza utilizzi** del Magazzino aprono `/operazioni/menu` in una nuova scheda con parametri `sede`, `menu`, `prodotto` e `pubblicato=1` per il pubblicato. La composizione seleziona solo sedi autorizzate e passa il riferimento al catalogo: le bozze aprono la scheda prodotto e la categoria corretta, il pubblicato resta in anteprima e porta il focus sul prodotto. Il ricaricamento conserva il riferimento; la normale navigazione dalla sidebar rimuove i parametri.
+
 La composizione operativa salva soltanto l'ID della sede attiva nella chiave localStorage `pizzaos:admin:active-store:v1`. Al caricamento verifica l'ID contro le sedi autorizzate restituite dal servizio; se non è più disponibile usa la prima sede, oppure nessuna se l'elenco è vuoto. Lo storage non concede permessi. Se il browser lo blocca, la selezione resta utilizzabile nella sessione corrente. La demo mantiene la propria persistenza separata.
 
 Verifica: `src/test/admin-navigation.test.tsx` copre tutte le sezioni, riapertura, cronologia, scorciatoie, selezione salvata, revoca e storage bloccato.

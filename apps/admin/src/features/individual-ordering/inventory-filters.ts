@@ -18,10 +18,10 @@ function normalizedName(value: string) {
 }
 
 /** Use published recipes, including permitted choices and products nested in Menu/Box. */
-export function inventoryUsage(store: IndividualStore): Map<string, Set<string>> {
+export function inventoryUsage(store: IndividualStore): Map<string, Map<string, string>> {
   const products = store.menu ? materializePizzaMenu({ ...store.menu, products: store.products }).products : store.products;
   const byId = new Map(products.map(product => [product.id, product]));
-  const usage = new Map<string, Set<string>>();
+  const usage = new Map<string, Map<string, string>>();
   const visited = new Set<string>();
   function visit(id: string) {
     if (visited.has(id)) return;
@@ -35,8 +35,8 @@ export function inventoryUsage(store: IndividualStore): Map<string, Set<string>>
       ...(product.pizza?.includedToppings ?? []).flatMap(source => source.ingredientIds)
     ]);
     for (const ingredientId of ids) {
-      const names = usage.get(ingredientId) ?? new Set<string>();
-      names.add(product.name);
+      const names = usage.get(ingredientId) ?? new Map<string, string>();
+      names.set(product.id, product.name);
       usage.set(ingredientId, names);
     }
     for (const included of product.meal?.included ?? []) visit(included.productId);
@@ -57,7 +57,7 @@ export function duplicateIngredientIds(ingredients: readonly IndividualIngredien
 }
 
 export function matchesInventoryFilters(ingredient: IndividualIngredient, filters: InventoryFilters,
-  usage: Map<string, Set<string>>, duplicates: Set<string>): boolean {
+  usage: Map<string, Map<string, string>>, duplicates: Set<string>): boolean {
   if (!normalizedName(ingredient.name).includes(normalizedName(filters.query))) return false;
   if (filters.usage === "used" && !usage.has(ingredient.id) || filters.usage === "unused" && usage.has(ingredient.id)) return false;
   const contains = ingredient.food?.contains ?? [];

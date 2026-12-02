@@ -36,6 +36,20 @@
 .page .logoInput { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .repeatRow { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--pizzaos-color-border); margin-bottom: 14px; }
 .repeatRow label { flex: 1; min-width: 170px; }
+.ingredientRow { align-items: flex-end; }
+.ingredientRow > button { margin-bottom: 12px; }
+.ingredientTools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 24px; }
+.ingredientUsage { min-width: 0; max-width: 100%; margin: 12px 0; font-size: .86rem; }
+.ingredientUsage summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ingredientUsage[open] { flex: 1 1 320px; }
+.usageTableScroll { max-height: 260px; overflow: auto; margin-top: 12px; }
+.ingredientUsage table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ingredientUsage th, .ingredientUsage td { padding: 8px 12px; border-bottom: 1px solid var(--pizzaos-color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.ingredientUsage th { font-weight: 600; }
+.ingredientUsage a { color: var(--pizzaos-color-foreground); text-underline-offset: 3px; }
+.usageMeta { display: block; font-size: .75rem; color: var(--pizzaos-color-info-foreground); margin-top: 3px; }
+.ingredientUsage p { margin: 12px 0 0; }
+.page .usageLink { display: inline; padding: 4px 0; min-height: 32px; border: 0; border-radius: 0; background: transparent; color: var(--pizzaos-color-foreground); font-weight: 400; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .productEditor { border: 1px solid var(--pizzaos-color-border); border-radius: 8px; padding: 20px; margin: 18px 0; background: var(--pizzaos-color-background); }
 .productEditor h3 { margin-top: 0; }
 .page .check { display: flex; align-items: center; font-weight: 400; }

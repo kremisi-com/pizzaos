@@ -5,6 +5,8 @@ import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressC
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../inventory-filters";
 import { InventoryFilterToolbar } from "./inventory-filter-toolbar";
+import { IngredientUsage } from "./ingredient-usage";
+import type { MenuAdminApi } from "@pizzaos/domain";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
@@ -44,6 +46,8 @@ interface StoreConfigurationProps {
   busy: boolean;
   orderingDomain?: string;
   canPublish?: boolean;
+  loadMenuWorkspace?: MenuAdminApi["workspace"];
+  productHref?: (menuId: string, productId: string, published: boolean) => string;
   onSearchAddress: StoreAddressApi["searchStoreAddresses"];
   onUploadHeader?: StoreHeaderApi["uploadHeader"];
   onUploadLogo?: StoreLogoApi["uploadLogo"];
@@ -54,7 +58,7 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, onSearchAddress, onSave, onUploadLogo, onUploadHeader }: StoreConfigurationProps) {
+function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onUploadLogo, onUploadHeader }: StoreConfigurationProps) {
   const [original] = useState(store);
   const [draft, setDraft] = useState(() => isNew || section === "inventory" ? withIngredientFood(store) : store);
   const draftRef = useRef(draft);
@@ -73,6 +77,14 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const [inventoryFilters, setInventoryFilters] = useState(initialInventoryFilters);
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
   const usedIngredients = useMemo(() => inventoryUsage(draft), [draft]);
+  const loadWorkspace = useMemo(() => {
+    if (!loadMenuWorkspace) return undefined;
+    let request: ReturnType<MenuAdminApi["workspace"]> | undefined;
+    return () => {
+      request ??= loadMenuWorkspace(store.id).catch((error: unknown) => { request = undefined; throw error; });
+      return request;
+    };
+  }, [loadMenuWorkspace, store]);
   const duplicateIds = useMemo(() => duplicateIngredientIds(draft.ingredients), [draft.ingredients]);
   const visibleIngredientIds = new Set(draft.ingredients.filter(ingredient =>
     ingredient.id === editingIngredientId || matchesInventoryFilters(ingredient, inventoryFilters, usedIngredients, duplicateIds)).map(ingredient => ingredient.id));
@@ -237,16 +249,18 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         onFocusCapture={() => setEditingIngredientId(ingredient.id)}
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setEditingIngredientId(null); }}
         hidden={!visibleIngredientIds.has(ingredient.id)} style={!visibleIngredientIds.has(ingredient.id) ? { display: "none" } : undefined}>
-        {inventoryFilters.duplicates && <p>Usato in: {[...(usedIngredients.get(ingredient.id) ?? [])].join(", ") || "Non usato nel menu"}</p>}
-        <div className={styles.repeatRow}>
+        <div className={`${styles.repeatRow} ${styles.ingredientRow}`}>
           <label>Nome ingrediente {index + 1}<input required value={ingredient.name} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
           <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="1" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
           <button className={styles.secondary} type="button" onClick={() => update("ingredients", draft.ingredients.filter((_, i) => i !== index))}>Rimuovi ingrediente</button>
         </div>
+        <div className={styles.ingredientTools}>
         <label className={styles.check}><input type="checkbox" aria-label={`Possibile extra ${ingredient.name || index + 1}`} checked={ingredient.extra?.enabled ?? false}
           onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? {
             ...item, extra: { enabled: event.target.checked, priceCents: item.extra?.priceCents ?? null, dose: item.extra?.dose ?? null }
           } : item))} />Possibile extra</label>
+        <IngredientUsage ingredientId={ingredient.id} store={draft} loadWorkspace={loadWorkspace} productHref={productHref} />
+        </div>
         {ingredient.extra?.enabled && <div className={styles.formGrid}>
           <label>Prezzo extra {ingredient.name || index + 1} in euro<input type="number" min="0" step="0.01" placeholder="Da verificare"
             value={ingredient.extra.priceCents === null ? "" : ingredient.extra.priceCents / 100}
@@ -257,7 +271,6 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
             value={ingredient.extra.dose ?? ""} onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
               extra: { enabled: true, priceCents: item.extra?.priceCents ?? null, dose: event.target.value === "" ? null : Number(event.target.value) }
             } : item))} /></label>
-          <p>La dose usa le unità delle ricette. Prezzi e scelte degli extra si aggiornano nel menu cliente dopo il salvataggio.</p>
         </div>}
         <MenuFoodFields food={ingredient.food} onChange={food => update("ingredients", draft.ingredients.map(item =>
           item.id === ingredient.id ? { ...item, food } : item))} />

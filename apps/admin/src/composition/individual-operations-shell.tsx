@@ -3,7 +3,7 @@
 import type { GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualSession, IndividualStore, UpdateTopic } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAdminNavigation } from "./use-admin-navigation";
+import { useAdminNavigation, useAdminSearch } from "./use-admin-navigation";
 import { rememberActiveStore, resolveActiveStore } from "./active-store";
 import { useAdminToast } from "./admin-toast";
 import { OperationalCatalog } from "../features/catalog";
@@ -64,6 +64,13 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const refundBusy = useRef(false);
   const refundKeys = useRef(new Map<string, string>());
   const [tab, setTab] = useAdminNavigation();
+  const search = useAdminSearch();
+  const parameters = new URLSearchParams(search);
+  const requestedStoreId = parameters.get("sede") ?? "";
+  const requestedMenuId = parameters.get("menu");
+  const requestedProductId = parameters.get("prodotto");
+  const initialProduct = requestedMenuId && requestedProductId
+    ? { menuId: requestedMenuId, productId: requestedProductId, published: parameters.get("pubblicato") === "1" } : undefined;
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [storeId, setStoreId] = useState("");
@@ -98,7 +105,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         ? (await api.stores()).filter(item => current.superadmin || current.storeIds.includes(item.id))
         : [];
       setStores(available);
-      setStoreId(previous => resolveActiveStore(available, previous));
+      setStoreId(previous => resolveActiveStore(available, requestedStoreId || previous));
       setCatalog(null);
       setCatalogError("");
       refresh();
@@ -107,7 +114,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
     } finally {
       setLoading(false);
     }
-  }, [api, refresh]);
+  }, [api, refresh, requestedStoreId]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -322,12 +329,16 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       {tab === "profile" && session.superadmin && !creating &&
         <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (!confirmNavigation()) return; setCreating(true); setError(""); setNotice(""); }}>Nuova sede</Button>}
       {tab === "catalog" && store && <OperationalCatalog key={storeId} api={api} storeId={storeId}
+        initialProduct={storeId === requestedStoreId ? initialProduct : undefined}
         outOfStockBehavior={store.outOfStockBehavior} refreshVersion={catalogUpdates}
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
       {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
         store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
         orderingDomain={orderingDomain} canPublish={session.superadmin}
+        loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
+          sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
+        })}`}
         onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader} />}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
       {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (confirmNavigation()) setCreating(false); }}>Annulla creazione</Button>}

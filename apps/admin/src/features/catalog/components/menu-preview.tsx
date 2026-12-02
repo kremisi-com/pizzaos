@@ -1,15 +1,22 @@
 import { catalogStepRules, isCatalogBundle, menuImagePath, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualIngredient, MenuDraft } from "@pizzaos/domain";
 import Image from "next/image";
+import { useEffect, useRef } from "react";
 import styles from "./operational-catalog.module.css";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function MenuPreview({ menu, storeId, ingredients }: {
+export function MenuPreview({ menu, storeId, ingredients, focusedProductId }: {
   menu: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
+  focusedProductId?: string;
 }) {
+  const focusedProduct = useRef<HTMLElement>(null);
+  useEffect(() => {
+    focusedProduct.current?.focus();
+    focusedProduct.current?.scrollIntoView?.({ block: "center" });
+  }, [focusedProductId, menu]);
   const ingredientsById = new Map(ingredients.map(ingredient => [ingredient.id, ingredient]));
   const describedProducts = menu.products.map(product => ({ ...product,
     foodIngredients: [...new Set([Object.keys(product.ingredients), ...product.options.map(option => Object.keys(option.ingredients))].flat())].flatMap(id => {
@@ -18,7 +25,10 @@ export function MenuPreview({ menu, storeId, ingredients }: {
     })
   }));
   const products = new Map(describedProducts.map(product => [product.id, product]));
-  const sections = menu.sections.filter(section => section.hidden !== true);
+  const sections = menu.sections.filter(section => section.hidden !== true || Boolean(focusedProductId && section.productIds.includes(focusedProductId)));
+  if (focusedProductId && products.has(focusedProductId) && !sections.some(section => section.productIds.includes(focusedProductId))) {
+    sections.push({ id: "ingredient-usage-target", name: menu.name, productIds: [focusedProductId] });
+  }
   return <section className={styles.preview} aria-label="Anteprima menu">
     <h3>{menu.name}</h3>
     {menu.kitchenNotice && <p>{menu.kitchenNotice}</p>}
@@ -34,7 +44,8 @@ export function MenuPreview({ menu, storeId, ingredients }: {
         const { composition } = isCatalogBundle(product)
           ? resolveMealComposition(product, [], describedProducts)
           : resolveMenuComposition(product, product.pizza?.defaultSelections ?? []);
-        return <article key={id} className={styles.productPreview}>
+        return <article key={id} className={styles.productPreview} tabIndex={focusedProductId === id ? -1 : undefined}
+          ref={focusedProductId === id ? focusedProduct : undefined}>
           {product.imageId && <Image src={menuImagePath(storeId, product.imageId)} alt="" width={96} height={96} unoptimized />}
           <div className={styles.productPreviewBody}>
             <strong>{product.name || "Prodotto senza nome"}</strong>

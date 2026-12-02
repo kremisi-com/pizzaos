@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndividualStore } from "@pizzaos/domain";
 import { StoreConfiguration } from "../features/individual-ordering/components/store-configuration";
@@ -48,16 +48,75 @@ describe("filtri magazzino", () => {
     expect(onSave.mock.lastCall?.[0].ingredients.map(item => item.stock)).toEqual([0, 20, null]);
   });
 
-  it("distingue duplicati e mostra dove sono usati, preservando schede e selezioni", () => {
+  it("distingue duplicati e mostra dove sono usati, preservando schede e selezioni", async () => {
     const { onSave } = setup();
     fireEvent.click(screen.getByRole("switch", { name: "Possibili duplicati" }));
     expect(screen.getByRole("status")).toHaveTextContent("2 di 3 ingredienti");
-    expect(screen.getAllByText("Usato in: Pizza").filter(element => !element.closest("[hidden]"))).toHaveLength(1);
-    expect(screen.getByText("Usato in: Non usato nel menu")).toBeVisible();
+    const usages = screen.getAllByText("Visualizza utilizzi").filter(element => !element.closest("[hidden]"));
+    for (const summary of usages) {
+      const details = summary.closest("details")!;
+      details.open = true;
+      fireEvent(details, new Event("toggle"));
+    }
+    expect(await screen.findByRole("cell", { name: "Pizza" })).toBeVisible();
+    expect(screen.getByText("Non usato nel menu")).toBeVisible();
     expect(screen.getByLabelText("Nome ingrediente 3")).not.toBeVisible();
     fireEvent.change(screen.getByLabelText("Disponibilità"), { target: { value: "out" } });
     expect(screen.getByRole("status")).toHaveTextContent("1 di 3 ingredienti");
     expect(screen.getByLabelText("Nome ingrediente 1")).toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("carica gli utilizzi solo su richiesta, distingue menu omonimi e apre i prodotti in nuove schede", async () => {
+    const store = fixture();
+    const menu = { ...store.menu!, products: store.products };
+    const loadMenuWorkspace = vi.fn().mockResolvedValue({ revision: 1, published: { ...menu, id: "published" },
+      drafts: [{ ...menu, id: "draft-a" }, { ...menu, id: "draft-b" }] });
+    const onSave = vi.fn();
+    render(<StoreConfiguration store={store} isNew={false} section="inventory" busy={false} onSave={onSave}
+      onSearchAddress={vi.fn()} loadMenuWorkspace={loadMenuWorkspace}
+      productHref={(menuId, productId, published) => `/menu?menu=${menuId}&prodotto=${productId}&pubblicato=${published}`} />);
+    expect(loadMenuWorkspace).not.toHaveBeenCalled();
+    const summary = screen.getAllByText("Visualizza utilizzi")[1];
+    const details = summary.closest("details")!;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    const table = await within(details).findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).getByText("draft-a")).toBeVisible();
+    expect(within(table).getByText("draft-b")).toBeVisible();
+    for (const link of within(table).getAllByRole("link", { name: "Pizza" })) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(within(table).getAllByRole("link")[1]).toHaveAttribute("href", "/menu?menu=draft-a&prodotto=pizza&pubblicato=false");
+    expect(loadMenuWorkspace).toHaveBeenCalledTimes(1);
+    const unusedDetails = screen.getAllByText("Visualizza utilizzi")[0].closest("details")!;
+    unusedDetails.open = true;
+    fireEvent(unusedDetails, new Event("toggle"));
+    expect(await within(unusedDetails).findByText("Non usato nel menu")).toBeVisible();
+    expect(loadMenuWorkspace).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByText(/La dose usa le unità/)).not.toBeInTheDocument();
+  });
+
+  it("permette di ritentare la lettura degli utilizzi senza salvare", async () => {
+    const store = fixture();
+    const loadMenuWorkspace = vi.fn().mockRejectedValueOnce(new Error("Offline")).mockResolvedValue({
+      revision: 1, published: { ...store.menu!, products: store.products }, drafts: []
+    });
+    const onSave = vi.fn();
+    render(<StoreConfiguration store={store} isNew={false} section="inventory" busy={false} onSave={onSave}
+      onSearchAddress={vi.fn()} loadMenuWorkspace={loadMenuWorkspace} />);
+    const details = screen.getAllByText("Visualizza utilizzi")[1].closest("details")!;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    expect(await within(details).findByRole("alert")).toHaveTextContent("Impossibile caricare gli utilizzi.");
+    fireEvent.click(within(details).getByRole("button", { name: "Riprova" }));
+    const table = await within(details).findByRole("table");
+    expect(within(table).getByRole("cell", { name: "Pizza" })).toBeVisible();
+    expect(within(table).queryByText(store.menu!.id)).not.toBeInTheDocument();
+    expect(loadMenuWorkspace).toHaveBeenCalledTimes(2);
     expect(onSave).not.toHaveBeenCalled();
   });
 

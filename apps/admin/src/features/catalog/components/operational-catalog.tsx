@@ -21,7 +21,7 @@ function isTextEdit(event: SyntheticEvent) {
     && !["checkbox", "radio", "file", "button", "submit"].includes(target.type);
 }
 
-export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior, refreshVersion = 0 }: {
+export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior, refreshVersion = 0, initialProduct }: {
   api: MenuAdminApi;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -30,13 +30,14 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   loadIngredients?: (storeId: string) => Promise<readonly IndividualIngredient[]>;
   outOfStockBehavior?: OutOfStockBehavior;
   refreshVersion?: number;
+  initialProduct?: { menuId: string; productId: string; published?: boolean };
 }) {
   const showToast = useAdminToast();
   const [workspace, setWorkspace] = useState<MenuWorkspace | null>(null);
   const [edits, setEdits] = useState<Record<string, MenuDraft>>({});
   const [queued, setQueued] = useState<Record<string, MenuDraft>>({});
   const editingText = useRef(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialProduct?.published ? null : initialProduct?.menuId ?? null);
   const [viewPreview, setViewPreview] = useState(false);
   const [confirmation, setConfirmation] = useState<"publish" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -272,6 +273,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
           {viewPreview ? <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients} /> : <fieldset className={styles.editor} disabled={busy}>
             <legend className={styles.screenReaderOnly}>Impostazioni della bozza</legend>
             <MenuDraftEditor key={selectedDraft.id} draft={selectedDraft} storeId={storeId} ingredients={ingredients}
+              initialProductId={selectedDraft.id === initialProduct?.menuId ? initialProduct.productId : undefined}
               onChange={change} onUpload={(id, file) => void uploadPhoto(id, file)} onInventory={onInventory ? () => {
                 if (Object.keys(edits).length) { showToast("Attendi il salvataggio automatico delle bozze prima di aprire il Magazzino.", "info"); return; }
                 onInventory();
@@ -285,7 +287,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
               <Button type="button" variant="ghost" onClick={() => setConfirmation(null)}>Annulla</Button>
             </div>
           </fieldset>}
-        </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients} />}
+        </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
+          focusedProductId={initialProduct?.published ? initialProduct.productId : undefined} />}
       </section>
     </div>}
     {confirmation === "publish" && selectedDraft && <dialog ref={publishDialog} className={styles.publishDialog}
