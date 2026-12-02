@@ -195,7 +195,7 @@ export function MenuLineDetails({ product, line, products = [], avoid = [], show
     : resolveMenuComposition(product, menuSelections(line)));
   return <>
     {names.length > 0 && <p className={styles.ingredients}>{names.join(", ")}</p>}
-    {preview && <MealCompositionDetails composition={preview.composition} />}
+    {preview && <MealCompositionDetails composition={preview.composition} compactBox={product && productType(product) === "box"} />}
     {issue && <p className={styles.warning}>{issue}</p>}
     {preview && <MenuFoodSummary food={preview.composition} avoid={avoid} showUnknown={showUnknown} />}
   </>;

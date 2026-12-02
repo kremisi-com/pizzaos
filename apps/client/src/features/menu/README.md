@@ -54,6 +54,10 @@ Le card rispettano `showRecipeInMenu`: false nasconde la riga ingredienti, true 
 
 ## Composizione Box e Menu
 
+Nel riepilogo dei carrelli individuale e gruppo le Box mostrano il titolo della riga una sola volta e i prodotti senza ripetere i nomi dei gruppi. Un ingrediente che coincide con il nome del prodotto viene omesso dal dettaglio; ingredienti distinti, quantità, personalizzazioni, variazioni di prezzo e note cucina restano visibili. Le fasi Menu conservano le proprie etichette. Copertura: `src/test/box-summary.test.tsx` e `tests/menu-ordering/box-editor.spec.ts`.
+
+Verifica locale del riepilogo compatto: lint, typecheck, build isolata e browser `box-editor.spec.ts` superati. I tre test dedicati passano anche nella suite completa; cinque altri test falliti nella prima esecuzione passano nella riesecuzione dei sei file coinvolti (40 test). Nessuna nuova verifica online.
+
 Entrambi referenziano prodotti pubblicati del catalogo e usano `resolveMealComposition` per stime e dettagli. `MenuLineEditor` instrada Box al configuratore pubblico della customization; `MealCompositionDetails` mostra quantità e variazioni complessive per prodotto. L’identità della riga include quantità delle scelte, rimozioni e note. Il Menu conserva il percorso a fasi; la Box conserva gruppi multipli/ripetibili e inclusi fissi. Le vecchie Box dal Magazzino richiedono riconfigurazione del ristorante. Test `catalog-boxes.test.tsx` e browser `box-editor.spec.ts` / `product-types.spec.ts`. [Flusso](../../../../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).
 
 Le categorie `hidden` e le card `standaloneAvailable: false` non entrano nella navigazione pubblica. Un menu gestito senza categorie visibili resta vuoto, senza fallback a `products`. `MenuLineEditor` blocca la conferma singola anche dopo aggiornamento del catalogo; `lineIssue` segnala la riga nel carrello senza rimuoverla. I componenti nascosti rimangono risolvibili e selezionabili nei Box/Menu. Test `hidden-menu-categories.test.tsx` e browser `hidden-menu-categories.spec.ts`; [regole](../../../../../.agents/product-definition/flows/menu-ordering.md#categorie-non-visibili).

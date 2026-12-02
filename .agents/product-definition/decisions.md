@@ -423,3 +423,7 @@ Andrea approva la proposta grafica con **Contiene** e **Può contenere** affianc
 ## Accesso dalla copertina client — 2 dicembre 2026
 
 Andrea approva la rimozione del link testuale «Accedi» dalla home operativa: l’icona persona resta visibile e apre il login per l’ospite, il profilo per l’account autenticato. [Flusso proprietario](flows/identity-and-access.md).
+
+## Riepilogo Box nel carrello — 2 dicembre 2026
+
+Andrea approva il titolo della Box una sola volta e, sotto, i prodotti senza ripetizioni, mantenendo quantità, personalizzazioni, supplementi e note cucina. Il client omette i titoli dei gruppi sulle singole righe e il dettaglio ingrediente che ripete il nome del prodotto; nessuna rinomina nel pannello admin. [Flusso proprietario](flows/menu-ordering.md#configurazione-box).

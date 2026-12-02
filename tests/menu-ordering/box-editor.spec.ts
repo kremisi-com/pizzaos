@@ -107,6 +107,14 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     }
     await dialog.getByRole("button", { name: /Aggiungi al carrello/ }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
+    const cartRow = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Box birre browser", exact: true }) });
+    await expect(cartRow).toContainText("2 × Chiara browser (+2,00");
+    await expect(cartRow).toContainText("Ambrata browser");
+    await expect(cartRow).toContainText("Apribottiglie Box");
+    await expect(cartRow).not.toContainText("Birre:");
+    await expect(cartRow).not.toContainText("Sempre incluso nella box:");
+    await expect(cartRow.getByText("Chiara browser", { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("box-cart-compact.png"), fullPage: true });
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
