@@ -17,6 +17,7 @@ import { appendMenuLine, lineIssue, MealCompositionDetails, MenuLineDetails, Men
 import { OrderTimeline } from "../../orders/components/operational-order-timeline";
 import { IndividualCartScreen } from "../../cart";
 import { OrderPushPrompt } from "../../order-push";
+import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./individual-ordering.module.css";
 import checkoutStyles from "./individual-checkout.module.css";
 
@@ -72,6 +73,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   useEffect(() => { if (cart.storeId) onStoreChanged?.(cart.storeId); }, [cart.storeId, onStoreChanged]);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmationOrder, setConfirmationOrder] = useState<IndividualOrder | null>(null);
   const [confirmationStoreId, setConfirmationStoreId] = useState("");
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
@@ -225,7 +227,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   function clearSubmittedCart(order: IndividualOrder, submitted: IndividualCheckoutAttempt | null) {
     if (!submitted || attemptRef.current?.key !== submitted.key) return;
     if (order.status !== "pending_payment" && order.payment !== "failed") {
-      if (order.submittedAt && order.status !== "cancelled") { setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
+      if (order.submittedAt && order.status !== "cancelled") { setConfirmationOrder(order); setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
       setResumeOrderId(null);
       if (submitted.input && JSON.stringify(copyIndividualCart(cartRef.current)) === JSON.stringify(submitted.input.cart)) {
         changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined });
@@ -283,7 +285,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       }
       const submitted = attemptRef.current?.orderId === result.order.id ? attemptRef.current : null;
       clearSubmittedCart(result.order, submitted);
-      if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) { setConfirmationStoreId(result.order.storeId); setConfirmation(result.order.id); }
+      if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) { setConfirmationOrder(result.order); setConfirmationStoreId(result.order.storeId); setConfirmation(result.order.id); }
       await reloadOrders();
     } catch (failure) { setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
     finally { setConfirmingPayment(false); setBusy(false); }
@@ -307,6 +309,13 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const unresolved = orders.some(order => (order.status === "pending_payment" && (order.payment === "requires_action" || order.payment === "processing")) || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const pendingOrder = orders.find(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)
     && (!attempt || attempt.orderId === order.id));
+
+  if (confirmation && view !== "all") {
+    const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
+    return <OrderConfirmation orderId={confirmation} storeId={confirmationStoreId} accountId={session?.actor?.id}
+      pushApi={confirmedOrder?.status === "cancelled" ? undefined : pushApi}
+      awaitingAcceptance={confirmedOrder?.status === "awaiting_acceptance"} />;
+  }
 
   return <>
     {(view === "all" || view === "menu") && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : "/accesso"} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}

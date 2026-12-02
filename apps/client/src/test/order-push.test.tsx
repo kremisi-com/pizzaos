@@ -46,6 +46,9 @@ describe("invito notifiche ordine", () => {
     service.subscribe.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
     renderDom(<OrderPushPrompt {...props} api={service} />);
     expect(await screen.findByText(invitation)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Notifiche ordine" }).getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ok" }));
+    expect(document.body.style.overflow).toBe("hidden");
     expect(native.requestPermission).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Ok" }));
     expect(native.requestPermission).toHaveBeenCalledTimes(1);
@@ -53,6 +56,7 @@ describe("invito notifiche ordine", () => {
     expect(document.body.textContent).not.toMatch(/notifiche attivate/i);
     complete();
     await waitFor(() => expect(screen.queryByText(invitation)).toBeNull());
+    expect(document.body.style.overflow).not.toBe("hidden");
     expect(JSON.stringify(localStorage)).not.toContain(data.endpoint);
     for (let index = 0; index < localStorage.length; index++) {
       const value = localStorage.getItem(localStorage.key(index)!);

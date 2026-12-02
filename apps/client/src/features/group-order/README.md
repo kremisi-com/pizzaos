@@ -1,5 +1,7 @@
 # Ordine di gruppo
 
+Dopo l'invio finale riuscito, l'organizzatore vede la [pagina di conferma condivisa](../order-confirmation/README.md) al posto del checkout. Anticipi, pagamenti pendenti e recuperi mantengono la presentazione esistente. L'eventuale richiesta notifiche è un modale sopra pagina e navigazione.
+
 La feature possiede due esperienze separate. Il POC autenticato `/group-order` conserva roster e contributi locali tramite `group-order-model.ts`; link e QR rimangono dimostrativi.
 
 Il flusso operativo `/ordina/gruppo` converte automaticamente il carrello corrente in un **Carrello condiviso** senza nome o scadenza da compilare. Il gruppo riceve un nome alimentare stabile sostantivo–aggettivo, distinto dalle persone. Il nome account è informativo; soltanto gli ospiti possono modificare il proprio nome alimentare nel carrello. Roster, identità e contesto attivo appartengono al servizio; capability solo in cookie HttpOnly.

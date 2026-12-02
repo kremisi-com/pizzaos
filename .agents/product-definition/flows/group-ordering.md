@@ -74,4 +74,6 @@ Test indipendenti: [servizio](../../../services/checkout-api/src/group/shared-ca
 
 ## Notifiche push dopo l’invio finale
 
+Dopo l'invio finale riuscito l'organizzatore vede la stessa [pagina di conferma dell'individuale](customer-ordering-and-payment.md#invito-alle-notifiche-dopo-linvio), al posto del checkout e degli avvisi inline. **Segui l'ordine** raggiunge l'ordine canonico e **Menu** torna al menu; l'invito notifiche è modale sopra pagina e navigazione. Anticipi, pagamenti pendenti e recuperi non attivano questa conferma. La suite browser `order-push.spec.ts` copre anche il passaggio dal checkout gruppo al consenso.
+
 Il banner di attivazione compare soltanto all’organizzatore dopo l’invio finale riuscito dell’ordine canonico, mai dopo un anticipo personale. Gli aggiornamenti push dell’ordine spettano all’organizzatore; iscrizione, stati comunicati e casi limite seguono la [fonte F15](order-push.md). Nessun nuovo permesso o dato viene assegnato ai partecipanti.

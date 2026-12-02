@@ -55,6 +55,12 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await expect(summary).toBeFocused();
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   await expect(page.getByRole("link", { name: "Segui l'ordine", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Il ristorante deve ancora accettarlo.", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Il carrello è vuoto. Scegli dal menu.", { exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: ".codex/evidence/order-confirmation-mobile.png", fullPage: true });
   await expect(dock).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "I tuoi ordini", exact: true })).toHaveCount(0);
 });

@@ -4,6 +4,8 @@ Fonte corrente F15. La decisione approvata il 30 novembre 2026 supera il rinvio 
 
 ## Attivazione
 
+L'invito appare come banner modale centrato sopra tutta l'interfaccia, inclusa la navigazione inferiore, con fondo oscurato. Focus iniziale sul primo comando, navigazione da tastiera confinata al dialogo, scorrimento della pagina bloccato e ripristino del focus alla chiusura. Escape equivale a **Non ora**. Durante la registrazione dell'iscrizione non si chiude il pannello: l'utente ne vede l'esito oppure l'errore ritentabile. La pagina di conferma resta sotto il modale; un errore push non cambia l'ordine inviato. Su schermi bassi scorre il contenuto del pannello. Questa presentazione è stata approvata il 2 dicembre 2026; consenso e regole iOS restano quelli seguenti.
+
 L'acquirente autenticato vede, dopo l'invio riuscito individuale o l'invio finale del gruppo, «Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine», con «Ok» e «Non ora». Il banner è facoltativo e non interrompe pagamento, 3DS o recupero del tentativo. Anticipi dei partecipanti, ordini pending e invii falliti non lo attivano.
 
 «Ok» invoca la richiesta nativa dal gesto dell'utente. Dopo consenso positivo, il client registra l'iscrizione nel servizio; soltanto la registrazione riuscita completa l'attivazione. Una richiesta chiusa permette un nuovo tentativo. Un errore di registrazione permette il retry senza ripetere il prompt se il permesso è già concesso. «Non ora» chiude per account e ordine, anche al reload; un ordine nuovo ripropone l'invito.

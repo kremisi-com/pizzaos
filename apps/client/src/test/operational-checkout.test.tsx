@@ -280,6 +280,12 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     }));
     await domScreen.findByRole("link", { name: "Segui l'ordine" });
     expect(loadStripe).not.toHaveBeenCalled();
+    expect(domScreen.getByRole("heading", { name: "Ordine inviato", level: 1 })).toBeTruthy();
+    expect(domScreen.queryByRole("heading", { name: "Consegna e pagamento" })).toBeNull();
+    expect(domScreen.queryByText("Il carrello è vuoto. Scegli dal menu.")).toBeNull();
+    expect(domScreen.getAllByText("Il ristorante deve ancora accettarlo.")).toHaveLength(1);
+    expect(domScreen.queryByText("Ordine inviato. Il ristorante deve ancora accettarlo.")).toBeNull();
+    expect(domScreen.getByRole("link", { name: "Menu" }).getAttribute("href")).toBe("/ordina#il-menu");
     expect(domScreen.queryByRole("button", { name: "Aggiorna ordini" })).toBeNull();
     expect(domScreen.queryByRole("heading", { name: "I tuoi ordini" })).toBeNull();
   });

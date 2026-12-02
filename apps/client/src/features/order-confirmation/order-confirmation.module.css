@@ -1,0 +1,30 @@
+.page {
+  min-height: calc(100svh - 180px);
+  display: grid;
+  place-items: center;
+  padding: clamp(40px, 9svh, 90px) 24px 48px;
+  color: var(--pizzaos-color-foreground);
+  background: var(--pizzaos-color-background);
+}
+.content { width: min(100%, 460px); text-align: center; }
+.check {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 28px;
+  border-radius: 50%;
+  background: var(--pizzaos-color-surface-muted);
+  color: var(--pizzaos-color-primary);
+}
+.check svg { width: 48px; height: 48px; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.content h1 { margin: 0 0 16px; font-size: clamp(32px, 8.5vw, 42px); font-weight: 800; line-height: 1.15; letter-spacing: -.04em; }
+.content h1:focus { outline: none; }
+.status { margin: 0; font-size: 17px; line-height: 1.6; font-weight: 500; }
+.description { margin: 24px 0 32px; color: var(--pizzaos-color-foreground-muted); font-size: 16px; line-height: 1.65; }
+.actions { display: grid; gap: 14px; }
+.actions a { display: grid; place-items: center; min-height: 56px; padding: 14px 20px; border-radius: 18px; font-size: 17px; font-weight: 700; text-decoration: none; line-height: 1.5; }
+.primary { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); border: 1px solid var(--pizzaos-color-primary); }
+.primary:hover { background: var(--pizzaos-color-primary-hover); }
+.secondary { color: var(--pizzaos-color-foreground); background: transparent; border: 1px solid var(--pizzaos-color-border); }
+.actions a:focus-visible { outline: 3px solid var(--pizzaos-color-primary); outline-offset: 4px; }

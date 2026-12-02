@@ -13,7 +13,7 @@ import { IndividualStripeFields, type ConfirmIndividualPayment } from "../../ind
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
-import { OrderPushPrompt } from "../../order-push";
+import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./persistent-group-screen.module.css";
 
 export type SharedCartView = "share" | "menu" | "cart" | "checkout";
@@ -364,6 +364,10 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
     requestAnimationFrame(() => { sharePaymentRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" }); sharePaymentRef.current?.focus({ preventScroll: true }); });
   };
 
+  if (host && result?.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status) && group?.status !== "cancelled") {
+    return <OrderConfirmation orderId={result.order.id} storeId={result.order.storeId} accountId={session?.actor?.id}
+      pushApi={pushApi} awaitingAcceptance={result.order.status === "awaiting_acceptance"} />;
+  }
   if (leftGroup) return <main className={styles.page}><h1>Hai lasciato il gruppo</h1><p>Il tuo carrello è vuoto.</p><a className={styles.primaryLink} href="/ordina">Sfoglia il menu</a></main>;
   return <>
     {view === "menu" && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : signIn} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}
@@ -496,7 +500,6 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
         onFulfillment={changeFulfillment} onPhone={setPhone} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => void run(verify)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
       {view === "checkout" && !host && <p>Solo l’organizzatore può confermare l’ordine e il residuo.</p>}
-      {host && group.status !== "cancelled" && pushApi && session?.actor && result?.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status) && <OrderPushPrompt key={`${session.actor.id}-${result.order.id}`} api={pushApi} accountId={session.actor.id} storeId={group.storeId} orderId={result.order.id} />}
       {group.status === "submitted" && <section className={styles.notice}><p>{result?.order.payment === "requires_action" ? "Pagamento carta da completare nei tuoi ordini." : "Ordine di gruppo inviato."}</p>{host && <a href="/ordina/ordini">Apri i tuoi ordini</a>}</section>}
       {group.status === "cancelled" && <p role="status">Ordine di gruppo annullato. I rimborsi restano consultabili.</p>}
       {view === "share" && <a className={styles.backLink} href="/ordina#il-menu">Sfoglia il menu →</a>}

@@ -8,6 +8,7 @@ const draft: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, n
 ] };
 
 async function prepareBrowser(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
   let subscribed = false;
   let registrations = 0;
   await page.context().addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
@@ -76,8 +77,21 @@ test("l'invio individuale propone le notifiche e solo Ok richiede il consenso", 
     await expect(page.getByText(banner, { exact: true })).toHaveCount(0);
     await sendIndividual(page);
     await expect(page.getByText(banner, { exact: true })).toBeVisible();
+    const modal = page.getByRole("dialog", { name: "Notifiche ordine" });
+    await expect(modal).toBeVisible();
+    expect(await modal.evaluate(element => element.matches(":modal"))).toBe(true);
+    await expect(modal.getByRole("button", { name: "Ok", exact: true })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(modal.getByRole("button", { name: "Non ora", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(modal.getByRole("button", { name: "Ok", exact: true })).toBeFocused();
     expect(await page.locator("html").getAttribute("data-native-requests")).toBeNull();
     await page.screenshot({ path: "test-results/order-push/individual-banner.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 360 });
+    await expect(modal).toBeInViewport({ ratio: 1 });
+    await modal.getByRole("button", { name: "Non ora", exact: true }).scrollIntoViewIfNeeded();
+    await expect(modal.getByRole("button", { name: "Non ora", exact: true })).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Ok", exact: true }).click();
     await expect.poll(() => probe.registrations()).toBe(1);
     await expect(page.locator("html")).toHaveAttribute("data-native-requests", "1");
@@ -119,6 +133,17 @@ test("Non ora non apre il consenso e l'invito torna al prossimo ordine", async (
   await openCheckout(page);
   await sendIndividual(page);
   await expect(page.getByText(banner, { exact: true })).toBeVisible();
+});
+
+test("Escape chiude il modale senza consenso e ripristina il focus sulla conferma", async ({ page }) => {
+  await prepareBrowser(page);
+  await openCheckout(page);
+  await sendIndividual(page);
+  await expect(page.getByRole("dialog", { name: "Notifiche ordine" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Notifiche ordine" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Ordine inviato", level: 1 })).toBeFocused();
+  expect(await page.locator("html").getAttribute("data-native-requests")).toBeNull();
 });
 
 test("l'organizzatore vede l'invito soltanto dopo l'invio finale del gruppo", async ({ page }) => {

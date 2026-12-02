@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { OrderPushApi, OrderPushConfiguration, PushSubscriptionData } from "@pizzaos/domain";
 import styles from "./order-push-prompt.module.css";
 
@@ -44,7 +45,25 @@ export function OrderPushPrompt({ api, accountId, storeId, orderId, recovery = f
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const current = useRef(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const visible = Boolean(prepared && !hidden);
   const key = marker(accountId, orderId);
+  useEffect(() => {
+    if (!visible || !dialog.current) return;
+    const panel = dialog.current;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (panel.showModal) panel.showModal();
+    else panel.setAttribute("open", "");
+    panel.querySelector<HTMLButtonElement>("button")?.focus();
+    return () => {
+      if (panel.open && panel.close) panel.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [visible]);
   useEffect(() => {
     const generation = ++current.current;
     setPrepared(null); setHidden(false); setBusy(false); setError("");
@@ -95,15 +114,30 @@ export function OrderPushPrompt({ api, accountId, storeId, orderId, recovery = f
   }
 
   if (!prepared || hidden) return null;
-  return <aside className={styles.banner} aria-label="Notifiche ordine">
-    <p>Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine</p>
+  function decline(): void {
+    if (busy) return;
+    dismiss(prepared?.home ? `${key}.home` : key);
+    setHidden(true);
+  }
+
+  return createPortal(<dialog ref={dialog} className={styles.banner} aria-label="Notifiche ordine" aria-describedby={titleId} aria-modal="true"
+    onCancel={event => { event.preventDefault(); decline(); }}
+    onKeyDown={event => {
+      if (event.key !== "Tab") return;
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+      const first = buttons[0]; const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first && last) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last && first) { event.preventDefault(); first.focus(); }
+    }}>
+    <span className={styles.icon} aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M34 19c0-7-4-11-10-11s-10 4-10 11c0 11-5 10-5 14 0 2 3 2 15 2s15 0 15-2c0-4-5-3-5-14ZM19 36c0 7 10 7 10 0M24 5v3" /></svg></span>
+    <p id={titleId} className={styles.title}>Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine</p>
     {prepared.home ? <>
       <p>Su iPhone e iPad apri il sito in Safari, tocca Condividi e scegli Aggiungi alla schermata Home. Apri il sito dalla Home e vai in Ordini per attivare le notifiche.</p>
-      <div className={styles.actions}><button type="button" className={styles.secondary} onClick={() => { dismiss(`${key}.home`); setHidden(true); }}>Non ora</button></div>
+      <div className={styles.actions}><button type="button" className={styles.secondary} onClick={decline}>Non ora</button></div>
     </> : <div className={styles.actions}>
       <button type="button" className={styles.primary} disabled={busy} onClick={activate}>Ok</button>
-      <button type="button" className={styles.secondary} disabled={busy} onClick={() => { dismiss(key); setHidden(true); }}>Non ora</button>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={decline}>Non ora</button>
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-  </aside>;
+  </dialog>, document.body);
 }

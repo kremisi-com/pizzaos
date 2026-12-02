@@ -1,5 +1,7 @@
 # Ordine individuale persistente
 
+Dopo l'invio autorevole, le viste operative sostituiscono il checkout con la [pagina di conferma](../order-confirmation/README.md): un solo esito, **Segui l'ordine** e **Menu**, senza form o messaggio di carrello vuoto. Il consenso push usa un modale sopra l'interfaccia. Pending, 3DS e recupero non diventano conferme di invio. La vista inline `all` conserva il contratto di composizione preesistente.
+
 Il checkout operativo `/ordina/checkout` riprende intestazione, sezioni e azione fissa del carrello. Il blocco mostra stima prodotti oppure totale verificato e il passo corrente (accesso, verifica, conferma o recupero), con spiegazione dei dati mancanti e delle invalidazioni. Le scelte modalità/pagamento sono radio visibili. Dopo la verifica il focus passa al riepilogo; contatti e pagamento restano separati. Nessun prezzo, beneficio o costo consegna è reso autorevole dal client.
 
 Il riepilogo verificato delle Box conserva la presentazione compatta del carrello: titolo della Box una sola volta, prodotti senza titoli dei gruppi o ingredienti che ripetono il nome, quantità, personalizzazioni, variazioni e note cucina conservate. `CheckoutSummary` riceve il catalogo per riconoscere il tipo Box; nomi, composizioni e importi visualizzati rimangono quelli del preventivo. Il checkout gruppo riusa lo stesso componente; anche il riepilogo inline applica la regola. Test `box-summary.test.tsx` e browser `tests/menu-ordering/box-editor.spec.ts` dopo la verifica disponibilità.

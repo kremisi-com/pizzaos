@@ -370,6 +370,8 @@ Andrea richiede una pagina informazioni del locale nel client, accessibile da un
 
 ## Notifiche push ordine — 30 novembre 2026
 
+Il 2 dicembre 2026 Andrea approva la presentazione dell'invito come modale sopra tutta l'interfaccia, con fondo oscurato, e una pagina di conferma dell'invio al posto delle due schede di esito e del checkout vuoto. Si mantengono testi e colori del client, **Segui l'ordine** e **Menu**; nessun logo o nome aggiuntivo. La conferma non anticipa l'accettazione del ristorante e non interrompe i pagamenti ancora da completare. [Flusso di conferma](flows/customer-ordering-and-payment.md#invito-alle-notifiche-dopo-linvio), [consenso push](flows/order-push.md).
+
 Andrea approva banner facoltativo dopo l’invio riuscito individuale e finale gruppo: «Attiva le notifiche per restare aggiornato in tempo reale sul tuo ordine», Ok e Non ora. Ok apre il consenso nativo; Non ora chiude per ordine e ripropone al successivo. Include invio push effettivo per stati principali all’acquirente/organizzatore (accettazione, preparazione, pronto/in consegna, completamento, annullamento, attesa contatto ed esito rimborso). Su iPhone/iPad non installati mostrare istruzioni Home, con recupero attivazione dalla pagina Ordini. Iscrizione valida anche per ordini futuri fino al logout su quel browser. Supera il rinvio delle push operative D68; SMS, marketing e WhatsApp automatico restano esclusi. [Flusso corrente](flows/order-push.md), [SDD](../design/2026-11-30-order-push/design.md). Rilascio e prova push su dispositivi fisici non attestati da questa decisione.
 
 

@@ -1,9 +1,16 @@
-.banner { margin: 16px 0; padding: 18px; border: 1px solid var(--pizzaos-color-border); border-radius: 17px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); }
-.banner p { margin: 0 0 12px; line-height: 1.55; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.actions button { min-height: 44px; padding: 10px 20px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+.banner { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); box-sizing: border-box; padding: 28px 24px; overflow: auto; border: 0; border-radius: 24px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); box-shadow: 0 24px 80px rgb(10 56 79 / 24%); font: inherit; text-align: center; }
+.banner { height: fit-content; }
+.banner::backdrop { background: rgb(10 30 49 / 65%); }
+.icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 50%; background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-primary); }
+.icon svg { width: 42px; height: 42px; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.banner p { margin: 0 0 24px; line-height: 1.55; }
+.banner .title { color: var(--pizzaos-color-foreground); font-size: clamp(20px, 5.2vw, 25px); font-weight: 700; line-height: 1.4; letter-spacing: -.025em; }
+.actions { display: grid; gap: 12px; }
+.actions button { width: 100%; min-height: 52px; padding: 12px 20px; border-radius: 16px; font: inherit; font-weight: 700; cursor: pointer; }
 .banner .primary { border: 1px solid var(--pizzaos-color-primary); background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); }
-.banner .secondary { border: 1px solid var(--pizzaos-color-border); background: transparent; color: var(--pizzaos-color-foreground) !important; }
+.banner .primary:hover { background: var(--pizzaos-color-primary-hover); }
+.banner .secondary { border: 1px solid var(--pizzaos-color-border); background: transparent; color: var(--pizzaos-color-foreground); }
 .actions button:focus-visible { outline: 3px solid var(--pizzaos-color-foreground); outline-offset: 3px; }
 .actions button:disabled { opacity: .65; cursor: wait; }
-.banner .error { margin-top: 12px; color: var(--pizzaos-color-error); }
+.banner .error { margin: 16px 0 0; color: var(--pizzaos-color-error); }
+@media (max-height: 500px) { .banner { padding: 20px; } .icon { width: 48px; height: 48px; margin-bottom: 12px; } }
