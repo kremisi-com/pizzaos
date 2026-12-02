@@ -390,3 +390,7 @@ Andrea approva la scelta impasto nella scheda della pizza nelle fasi Menu e nell
 ## Quantità e dettaglio dei prodotti semplici — 2 dicembre 2026
 
 Andrea richiede la rimozione della dicitura «Quantità max disponibile: X» dalle card del client. Conferma che rimozione delle note cucina e contatore accanto al prezzo valgono soltanto per i prodotti semplici, come acqua e patatine. La scheda mostra gli ingredienti sotto la descrizione e omette la fascia centrale giallina. Le schede Pizza, Panino, Menu e Box mantengono i controlli previsti. [Comportamento e casi limite](flows/menu-ordering.md).
+
+## Logo nelle informazioni del locale
+
+Il 2 dicembre 2026 Andrea conferma l’allineamento del riquadro del logo nella pagina informazioni al menu: stesso riempimento cover, sfondo e ritaglio configurati nel Profilo admin. [Flusso proprietario](flows/store-configuration.md#informazioni-pubbliche-del-locale).

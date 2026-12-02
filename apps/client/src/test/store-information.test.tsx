@@ -19,12 +19,39 @@ const store: IndividualStore = {
 afterEach(cleanupDom);
 
 describe("informazioni pubbliche della sede", () => {
+  it.each([null, { x: 0, y: 1, zoom: 2 }])("mantiene il logo associato al menu con riempimento, sfondo e ritaglio condivisi (%j)", logoCrop => {
+    const identity = { ...store, logoImageId: "logo-roma", logoBackgroundColor: "#112233", logoCrop };
+    const view = renderDom(<OrderingCover store={identity} />);
+    const menuLogo = domScreen.getByRole<HTMLImageElement>("img", { name: store.name });
+    const source = menuLogo.getAttribute("src");
+    const presentation = menuLogo.getAttribute("style");
+    view.rerender(<StoreInformationScreen store={identity} />);
+    const informationLogo = domScreen.getByRole<HTMLImageElement>("img", { name: store.name });
+    expect(informationLogo.getAttribute("src")).toBe(source);
+    expect(informationLogo.getAttribute("style")).toBe(presentation);
+    expect(informationLogo.style.objectFit).toBe("cover");
+    expect(informationLogo.parentElement?.style.backgroundColor).toBe("rgb(17, 34, 51)");
+    expect(informationLogo.parentElement?.parentElement?.style.backgroundColor).toBe("rgb(17, 34, 51)");
+  });
+
   it.each(["/accesso", "/ordina/profilo"])("offre informazioni dalla copertina con profilo %s", profileHref => {
     renderDom(<OrderingCover store={store} profileHref={profileHref} />);
     const information = domScreen.getByRole("link", { name: "Informazioni sul locale" });
     expect(information.getAttribute("href")).toBe("/ordina/informazioni?sede=roma");
     const profile = domScreen.getByRole("link", { name: "Apri profilo" });
     expect(information.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("mostra il fallback PizzaOS completo se il logo manca o non si carica", () => {
+    const view = renderDom(<StoreInformationScreen store={store} />);
+    const fallback = domScreen.getByRole<HTMLImageElement>("img", { name: "PizzaOS" });
+    const source = fallback.getAttribute("src");
+    expect(fallback.style.objectFit).not.toBe("cover");
+    view.rerender(<StoreInformationScreen store={{ ...store, logoImageId: "logo-roma" }} />);
+    domFireEvent.error(domScreen.getByRole("img", { name: store.name }));
+    const failedFallback = domScreen.getByRole<HTMLImageElement>("img", { name: "PizzaOS" });
+    expect(failedFallback.getAttribute("src")).toBe(source);
+    expect(failedFallback.style.objectFit).not.toBe("cover");
   });
 
   it("non espone informazioni reali dalla copertina demo senza sede", () => {

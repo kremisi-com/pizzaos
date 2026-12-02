@@ -58,7 +58,7 @@ export function StoreInformationScreen({ store }: { store: IndividualStore }) {
     <header className={styles.header}>
       <span className={styles.eyebrow}>Informazioni sul locale</span>
       <div className={styles.identity}>
-        <div className={styles.logo}><StoreLogo store={store} width={112} height={36} /></div>
+        <div className={styles.logo} style={{ backgroundColor: store.logoBackgroundColor ?? undefined }}><StoreLogo store={store} width={112} height={36} fit="cover" /></div>
         <h1>{store.name}</h1>
       </div>
       {information?.notice?.trim() && <p className={styles.notice}>{information.notice}</p>}
