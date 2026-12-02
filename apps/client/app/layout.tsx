@@ -40,7 +40,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         className={getThemeClass(surface)}
         style={{
           ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
-          minHeight: "100vh",
+          minHeight: "var(--client-page-min-height, 100vh)",
           display: "flex",
           flexDirection: "column"
         }}

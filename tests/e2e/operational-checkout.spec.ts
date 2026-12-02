@@ -59,8 +59,21 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
   await expect(page.getByText("Il ristorante deve ancora accettarlo.", { exact: true })).toHaveCount(1);
   await expect(page.getByText("Il carrello è vuoto. Scegli dal menu.", { exact: true })).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: ".codex/evidence/order-confirmation-mobile.png", fullPage: true });
+  for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 740 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    const confirmation = page.getByRole("main", { name: "Ordine inviato", exact: true });
+    const footer = page.getByRole("contentinfo");
+    await expect(confirmation).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(footer).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "Menu", exact: true })).toBeInViewport({ ratio: 1 });
+    const footerLink = await footer.getByRole("link", { name: "PizzaOS", exact: true }).boundingBox();
+    const navigation = await page.getByRole("navigation").boundingBox();
+    if (!footerLink || !navigation) throw new Error("Footer o navbar senza dimensioni");
+    expect(footerLink.y + footerLink.height).toBeLessThan(navigation.y - 16);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+    await page.screenshot({ path: `.codex/evidence/order-confirmation-${viewport.width}x${viewport.height}.png`, fullPage: true });
+  }
   await expect(dock).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "I tuoi ordini", exact: true })).toHaveCount(0);
 });

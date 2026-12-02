@@ -1,10 +1,14 @@
+:global(body):has(.page) {
+  --client-page-min-height: 100dvh;
+  background: #fff;
+}
+:global(body) > :global(main):has(.page) { display: grid; }
 .page {
-  min-height: calc(100svh - 180px);
   display: grid;
   place-items: center;
-  padding: clamp(40px, 9svh, 90px) 24px 48px;
+  padding: clamp(16px, 4svh, 32px) 24px;
   color: var(--pizzaos-color-foreground);
-  background: var(--pizzaos-color-background);
+  background: #fff;
 }
 .content { width: min(100%, 460px); text-align: center; }
 .check {
