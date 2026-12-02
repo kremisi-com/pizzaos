@@ -110,11 +110,32 @@ describe("persistent pizza editor using the PoC presentation", () => {
     domFireEvent.click(domScreen.getByRole("button", { name: "Può Contenere Sesamo" }));
     expect(domScreen.getByText("🌱 Può Contenere Sesamo")).toBeTruthy();
     expect(domScreen.queryByText("🌾 Contiene Glutine")).toBeNull();
-    expect(domScreen.getByRole("group", { name: "Può contenere" })).toBeTruthy();
+    expect(domScreen.getByRole("group", { name: "Allergeni della composizione" }).querySelectorAll("button")).toHaveLength(3);
+    expect(domScreen.queryByText("Può contenere:")).toBeNull();
     expect(domScreen.getByText(/Da verificare per le tue preferenze: Latte/)).toBeTruthy();
+    const allergenLink = domScreen.getByRole("button", { name: "Allergeni" });
+    allergenLink.focus();
+    domFireEvent.click(allergenLink);
+    const details = domScreen.getByRole("dialog", { name: "Allergeni" });
+    expect(details.textContent).toContain("Margherita");
+    expect(Array.from(details.querySelectorAll("li"), row => row.textContent)).toEqual([
+      "🌾GlutineContiene", "🥛LatteContiene", "🌱SesamoPuò contenere"
+    ]);
+    expect(domScreen.queryByText("🌱 Può Contenere Sesamo")).toBeNull();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Indietro" }));
+    expect(domScreen.queryByRole("dialog", { name: "Allergeni" })).toBeNull();
+    expect(document.activeElement).toBe(allergenLink);
     domFireEvent.click(domScreen.getByRole("button", { name: /^Ingredienti/ }));
     domFireEvent.click(domScreen.getByRole("button", { name: "Mozzarella incluso" }));
     expect(domScreen.queryByRole("button", { name: "Contiene Latte" })).toBeNull();
+    domFireEvent.click(allergenLink);
+    const updated = domScreen.getByRole("dialog", { name: "Allergeni" });
+    expect(Array.from(updated.querySelectorAll("h2"), heading => heading.textContent)).toEqual(["Glutine", "Sesamo"]);
+    const cancel = new Event("cancel", { bubbles: false, cancelable: true });
+    domFireEvent(updated, cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(domScreen.queryByRole("dialog", { name: "Allergeni" })).toBeNull();
+    expect(domScreen.getByRole("dialog", { name: "Margherita" })).toBeTruthy();
   });
 
   it.each([true, false])("keeps menu navigation without the preview or incomplete-food notice (assets: %s)", withAssets => {

@@ -12,7 +12,8 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
   const headers = { origin: adminOrigin };
   try {
     const store = await (await operator.request.get(path)).json() as IndividualStore;
-    store.ingredients.push({ id: "detail-cheese", name: "Formaggio", stock: 100, food: { contains: ["Latte"], mayContain: [] } });
+    store.ingredients.push({ id: "detail-cheese", name: "Formaggio", stock: 100,
+      food: { contains: ["Latte"], mayContain: ["Glutine", "Uova", "Sesamo", "Arachidi", "Soia", "Crostacei"] } });
     expect((await operator.request.put(path, { headers, data: store })).ok()).toBe(true);
     const drink: IndividualProduct = { id: "detail-drink", name: "Bibita", description: "Fresca", productType: "product",
       priceCents: 200, available: true, ingredients: { "detail-cheese": 1 }, allergens: [], options: [] };
@@ -60,6 +61,44 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
       expect(headings.indexOf("Abbinamenti consigliati")).toBeLessThan(headings.indexOf("Note per la cucina"));
       const notes = dialog.getByLabel("Messaggio opzionale");
       await notes.fill("Da dividere");
+      const allergens = dialog.getByRole("button", { name: "Allergeni", exact: true });
+      await allergens.scrollIntoViewIfNeeded();
+      const iconRow = dialog.getByRole("group", { name: "Allergeni della composizione" });
+      const positions = await iconRow.getByRole("button").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+      expect(positions).toHaveLength(7);
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
+      const linkBounds = await allergens.boundingBox();
+      const firstSectionBounds = await dialog.getByRole("button", { name: /^(Impasto|Base|Formato|Ingredienti)/ }).first().boundingBox();
+      expect(firstSectionBounds!.y - (linkBounds!.y + linkBounds!.height)).toBeLessThan(40);
+      await dialog.evaluate(element => { element.scrollTop = 0; });
+      await dialog.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-icone-allergeni.png`) });
+      await allergens.click();
+      const allergenPage = page.getByRole("dialog", { name: "Allergeni", exact: true });
+      await expect(allergenPage).toBeVisible();
+      await expect(allergenPage).toHaveCSS("height", "844px");
+      await expect(allergenPage.getByRole("heading", { name: "Latte", exact: true })).toBeVisible();
+      await expect(allergenPage.getByText("Contiene", { exact: true }).first()).toBeVisible();
+      await expect(allergenPage.getByText("Può contenere", { exact: true })).toHaveCount(6);
+      await expect(allergenPage.getByRole("listitem")).toHaveCount(7);
+      const rows = await allergenPage.getByRole("listitem").evaluateAll(items => items.map(item => {
+        const bounds = item.getBoundingClientRect();
+        return { x: bounds.x, y: bounds.y, bottom: bounds.bottom, right: bounds.right };
+      }));
+      for (let index = 1; index < rows.length; index++) {
+        expect(rows[index].x).toBe(rows[0].x);
+        expect(rows[index].y).toBeGreaterThanOrEqual(rows[index - 1].bottom);
+        expect(rows[index].right).toBeLessThanOrEqual(390);
+      }
+      await allergenPage.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-allergeni.png`) });
+      await allergenPage.getByRole("button", { name: "Indietro" }).click();
+      await expect(allergenPage).toHaveCount(0);
+      await expect(allergens).toBeFocused();
+      await expect(notes).toHaveValue("Da dividere");
+      await expect(extraPanel.getByRole("button", { name: "Formaggio incluso", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await allergens.click();
+      await page.keyboard.press("Escape");
+      await expect(allergenPage).toHaveCount(0);
+      await expect(dialog).toBeVisible();
       await pairing.getByRole("button", { name: "Aggiungi Bibita al carrello" }).click();
       await expect(notes).toHaveValue("Da dividere");
       await pairing.scrollIntoViewIfNeeded();

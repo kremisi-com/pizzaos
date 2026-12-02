@@ -61,14 +61,14 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
       <ProductDetailCover storeId={store.id} imageId={product?.imageId}>
-        <section className={styles.hero}>
+        <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}>
             <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
           </div>
           <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product?.name ?? initialName}</h1></div>
           <p className={styles.heroDescription}>{product?.description}</p>
           {variation && <div className={styles.heroMeta}><span className={styles.heroPrice}>{variation}</span></div>}
-          <PizzaFoodDetails composition={preview.composition} emptyMessage="" />
+          <PizzaFoodDetails productName={product?.name ?? initialName} composition={preview.composition} emptyMessage="" />
         </section>
       </ProductDetailCover>
       {(draft.recovered || corrected) && <p className={`${live.feedback} ${live.status}`} role="status">Alcune scelte del Menu non sono più disponibili e sono state rimosse. Controlla le fasi e il prezzo prima di confermare la modifica.</p>}
@@ -76,7 +76,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
         ? "Scegli un impasto disponibile e controlla il supplemento prima di confermare."
         : "Questa scelta non è più disponibile. Controlla il prodotto selezionato."}</p>}
       {relevant.length > 0 && <p className={`${live.feedback} ${live.status}`} role="status">Da verificare per le tue preferenze: {relevant.join(", ")}.</p>}
-      {showDough && <div className={styles.customizationArea}>
+      {showDough && <div className={`${styles.customizationArea} ${live.compactSections}`}>
         <CollapsibleSection icon="🫓" title="Impasto" currentValue={selectedDough?.name ?? "Scegli una voce"}
           delta={selectedDough?.priceCents ?? 0} isOpen={doughOpen ?? needsDough} onToggle={() => setDoughOpen(current => !(current ?? needsDough))}>
           <div className={styles.optionList} role="radiogroup" aria-label="Scelta impasto">

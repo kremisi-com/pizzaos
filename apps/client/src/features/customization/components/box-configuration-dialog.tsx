@@ -86,13 +86,13 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
       <ProductDetailCover storeId={store.id} imageId={product.imageId}>
-        <section className={styles.hero}>
+        <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}><button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose}
             aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button></div>
           <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product.name}</h1></div>
           <p className={styles.heroDescription}>{product.description}</p>
           <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
-          <PizzaFoodDetails composition={preview.composition} emptyMessage="" />
+          <PizzaFoodDetails productName={product.name} composition={preview.composition} emptyMessage="" />
         </section>
       </ProductDetailCover>
       {recovered && <p className={`${live.feedback} ${live.status}`} role="status">Alcune scelte della box non sono più disponibili e sono state rimosse. Controlla le quantità e il prezzo prima di confermare la modifica.</p>}

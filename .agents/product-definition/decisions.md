@@ -403,3 +403,7 @@ Andrea approva due colori nel Profilo admin accanto al logo: primario per azioni
 ## Filtri del Magazzino — 2 dicembre 2026
 
 Andrea approva l'implementazione della proposta grafica con ricerca e filtri combinabili per utilizzo nel menu, allergeni, disponibilità, possibile extra e possibili duplicati. Si conservano schede e autosalvataggio; liste allergeni vuote sono presentate come **Allergeni non dichiarati**. [Regole e casi limite](flows/store-configuration.md#ricerca-e-filtri-del-magazzino).
+
+## Dettaglio allergeni nel client — 2 dicembre 2026
+
+Andrea approva le icone degli allergeni presenti e delle possibili tracce affiancate, senza la dicitura «Può contenere:», con il piccolo comando sottolineato **Allergeni** sotto e senza eccessivo spazio bianco. Il comando apre una schermata dedicata con icone e testi uno sotto l'altro, esplicitando **Contiene** e **Può contenere** per la composizione selezionata. Il ritorno alla scheda conserva le personalizzazioni. [Flusso proprietario](flows/menu-ordering.md).

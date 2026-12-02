@@ -166,7 +166,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
       <ProductDetailCover storeId={store.id} imageId={product.imageId}>
-        <section className={styles.hero}>
+        <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}>
             <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
           </div>
@@ -175,7 +175,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
           </div>
           <p className={styles.heroDescription}>{product.description}</p>
           <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
-          <PizzaFoodDetails composition={preview.composition}
+          <PizzaFoodDetails productName={product.name} composition={preview.composition}
             emptyMessage={sandwich ? "Componi il tuo panino" : undefined} />
         </section>
       </ProductDetailCover>
@@ -183,7 +183,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
         <p className={live.status} role="status">{recoveryMessage}</p>
       </div>}
       {relevant.length > 0 && <p className={`${live.feedback} ${live.status}`} role="status">Da verificare per le tue preferenze: {relevant.join(", ")}.</p>}
-      <div className={styles.customizationArea}>
+      <div className={`${styles.customizationArea} ${live.compactSections}`}>
         {sections.filter(section => {
           if (sandwich) return groups.some(group => group.kind === section.kind);
           if (section.kind === "base") return groups.some(group => group.kind === "base");
