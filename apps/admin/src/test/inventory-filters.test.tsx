@@ -1,0 +1,125 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { IndividualStore } from "@pizzaos/domain";
+import { StoreConfiguration } from "../features/individual-ordering/components/store-configuration";
+import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../features/individual-ordering/inventory-filters";
+
+afterEach(cleanup);
+
+function fixture(): IndividualStore {
+  return {
+    id: "roma", name: "Roma", latitude: 41.9, longitude: 12.5, acceptingOrders: true, slots: [], deliveryBands: [],
+    ingredients: [
+      { id: "old", name: "Pomodoro", stock: 0, food: { contains: ["Senape"], mayContain: ["Latte"] } },
+      { id: "used", name: "POMODORO", stock: 12, food: { contains: [], mayContain: [] }, extra: { enabled: true, priceCents: null, dose: null } },
+      { id: "flour", name: "Farina", stock: null, food: { contains: ["Glutine"], mayContain: [] } }
+    ],
+    menu: { id: "menu", name: "Menu", sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza"] }] },
+    products: [{ id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true, allergens: [], ingredients: { used: 1 },
+      options: [{ id: "dough", name: "Impasto", priceCents: 0, ingredients: { flour: 1 } }] }]
+  };
+}
+
+function setup(store = fixture()) {
+  const onSave = vi.fn<(draft: IndividualStore) => Promise<IndividualStore>>().mockImplementation(async draft => draft);
+  const props = { store, isNew: false, section: "inventory" as const, busy: false, onSearchAddress: vi.fn(), onSave };
+  const view = render(<StoreConfiguration {...props} />);
+  return { ...view, onSave, props };
+}
+
+describe("filtri magazzino", () => {
+  it("combina utilizzo e allergeni vuoti senza salvare, e modifica l'ingrediente corretto", async () => {
+    const { onSave } = setup();
+    fireEvent.change(screen.getByLabelText("Utilizzo nel menu"), { target: { value: "used" } });
+    fireEvent.change(screen.getByLabelText("Allergeni", { selector: "select" }), { target: { value: "empty" } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 di 3 ingredienti");
+    expect(screen.getByLabelText("Nome ingrediente 1")).not.toBeVisible();
+    expect(screen.getByLabelText("Nome ingrediente 2")).toBeVisible();
+    expect(screen.getByLabelText("Nome ingrediente 3")).not.toBeVisible();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "  pomòdoro " } });
+    fireEvent.blur(search);
+    expect(screen.getByRole("status")).toHaveTextContent("1 di 3 ingredienti");
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Scorta POMODORO"), { target: { value: "20" } });
+    fireEvent.blur(screen.getByLabelText("Scorta POMODORO"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.lastCall?.[0].ingredients.map(item => item.stock)).toEqual([0, 20, null]);
+  });
+
+  it("distingue duplicati e mostra dove sono usati, preservando schede e selezioni", () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getByRole("switch", { name: "Possibili duplicati" }));
+    expect(screen.getByRole("status")).toHaveTextContent("2 di 3 ingredienti");
+    expect(screen.getAllByText("Usato in: Pizza").filter(element => !element.closest("[hidden]"))).toHaveLength(1);
+    expect(screen.getByText("Usato in: Non usato nel menu")).toBeVisible();
+    expect(screen.getByLabelText("Nome ingrediente 3")).not.toBeVisible();
+    fireEvent.change(screen.getByLabelText("Disponibilità"), { target: { value: "out" } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 di 3 ingredienti");
+    expect(screen.getByLabelText("Nome ingrediente 1")).toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("gestisce zero risultati, Enter nella ricerca e aggiunta con filtri attivi", () => {
+    const { onSave } = setup();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "inesistente" } });
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+    expect(screen.getByText("Nessun ingrediente corrisponde ai filtri selezionati.")).toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi ingrediente" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByLabelText("Nome ingrediente 4")).toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("mantiene visibile la scheda in modifica fino al blur e salva prima di rifiltrare", async () => {
+    const { onSave } = setup();
+    fireEvent.change(screen.getByLabelText("Disponibilità"), { target: { value: "available" } });
+    const stock = screen.getByLabelText("Scorta POMODORO");
+    fireEvent.focus(stock);
+    fireEvent.change(stock, { target: { value: "0" } });
+    expect(stock).toBeVisible();
+    fireEvent.blur(stock);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(stock).not.toBeVisible();
+    expect(onSave.mock.lastCall?.[0].ingredients[1].stock).toBe(0);
+  });
+
+  it("distingue tracce, scorta non monitorata ed extra incompleti", () => {
+    const store = fixture();
+    const usage = inventoryUsage(store);
+    const duplicates = duplicateIngredientIds(store.ingredients);
+    const ids = (change: Partial<typeof initialInventoryFilters>) => store.ingredients.filter(item =>
+      matchesInventoryFilters(item, { ...initialInventoryFilters, ...change }, usage, duplicates)).map(item => item.id);
+    expect(ids({ allergen: "contains:latte" })).toEqual([]);
+    expect(ids({ allergen: "may:latte" })).toEqual(["old"]);
+    expect(ids({ stock: "untracked" })).toEqual(["flour"]);
+    expect(ids({ stock: "available" })).toEqual(["used"]);
+    expect(ids({ extra: "incomplete" })).toEqual(["used"]);
+    expect(ids({ extra: "disabled" })).toEqual(["old", "flour"]);
+    expect(ids({ usage: "unused" })).toEqual(["old"]);
+  });
+
+  it("segue alternative Menu/Box e ignora prodotti non collegati alle sezioni", () => {
+    const store = fixture();
+    const pizza = store.products[0];
+    store.products.push({ ...pizza, id: "box", name: "Box", ingredients: {}, options: [],
+      meal: { steps: [{ id: "choice", name: "Scelta", alternatives: [{ productId: "pizza", priceCents: 0 }] }] } },
+    { ...pizza, id: "unused", ingredients: { old: 1 }, options: [] });
+    store.menu!.sections[0].productIds = ["box"];
+    expect([...inventoryUsage(store).keys()].sort()).toEqual(["flour", "used"]);
+  });
+
+  it("conserva i filtri su aggiornamenti remoti e li azzera al cambio sede", () => {
+    const { props, rerender } = setup();
+    fireEvent.change(screen.getByLabelText("Disponibilità"), { target: { value: "out" } });
+    const updated = fixture();
+    updated.ingredients[0].stock = 3;
+    rerender(<StoreConfiguration {...props} store={updated} />);
+    expect(screen.getByLabelText("Disponibilità")).toHaveValue("out");
+    expect(screen.getByRole("status")).toHaveTextContent("0 di 3 ingredienti");
+    rerender(<StoreConfiguration {...props} store={{ ...updated, id: "milano" }} />);
+    expect(screen.getByLabelText("Disponibilità")).toHaveValue("all");
+  });
+});

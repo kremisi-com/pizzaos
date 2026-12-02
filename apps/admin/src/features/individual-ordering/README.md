@@ -32,3 +32,6 @@ Magazzino e Profilo salvano automaticamente testi e numeri all'uscita dal campo,
 Il Profilo include **Immagine header**: anteprima, upload/sostituzione tramite `StoreHeaderApi` e ripristino della foto predefinita, con lo stesso autosalvataggio revisionato. Test: `src/test/store-header.test.tsx`. [Regole e casi limite](../../../../../.agents/product-definition/flows/store-configuration.md#immagine-header-del-menu-cliente).
 
 Nel Profilo, `StoreClientPaletteField` modifica `clientPalette` con due codici/picker e anteprima locale derivata da `@pizzaos/brand`. Codice al blur, picker e ripristino immediati usano la coda revisionata esistente. Valori invalidi impediscono salvataggi; errori e conflitti conservano la bozza. Il tema admin resta invariato.
+
+
+Il Magazzino include ricerca per nome e filtri combinabili per utilizzo nel menu pubblicato, allergeni dichiarati/tracce o liste vuote, scorta registrata, configurazione extra e possibili duplicati. I filtri non salvano dati, conservano le schede e vengono azzerati al cambio sede o aggiunta ingrediente. Con i duplicati si mostrano i prodotti che usano ciascuna voce. [Semantica e casi limite](../../../../../.agents/product-definition/flows/store-configuration.md#ricerca-e-filtri-del-magazzino); copertura `src/test/inventory-filters.test.tsx`.

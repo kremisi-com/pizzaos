@@ -2,7 +2,9 @@
 
 import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi } from "@pizzaos/domain";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../inventory-filters";
+import { InventoryFilterToolbar } from "./inventory-filter-toolbar";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
@@ -68,6 +70,12 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const [queued, setQueued] = useState<{ draft: IndividualStore; addressConfirmation?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [inventoryFilters, setInventoryFilters] = useState(initialInventoryFilters);
+  const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
+  const usedIngredients = useMemo(() => inventoryUsage(draft), [draft]);
+  const duplicateIds = useMemo(() => duplicateIngredientIds(draft.ingredients), [draft.ingredients]);
+  const visibleIngredientIds = new Set(draft.ingredients.filter(ingredient =>
+    ingredient.id === editingIngredientId || matchesInventoryFilters(ingredient, inventoryFilters, usedIngredients, duplicateIds)).map(ingredient => ingredient.id));
 
   useEffect(() => {
     if (!automatic || !queued || failed || inFlight.current || !form.current?.checkValidity()) return;
@@ -125,6 +133,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   return <form ref={form} className={`${styles.page} ${styles.configuration}`}
     onChangeCapture={event => {
       const target = event.target;
+      if (target instanceof Element && target.closest('[role="search"]')) return;
       editingText.current = target instanceof HTMLTextAreaElement && target.hasAttribute("data-public-information")
         || target instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(target.type);
     }}
@@ -132,6 +141,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       if (event.target instanceof Element && event.target.closest("button")) editingText.current = false;
     }}
     onBlur={event => {
+      if (event.target instanceof Element && event.target.closest('[role="search"]')) return;
       if (!automatic || !(event.target instanceof HTMLInputElement
         || event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-public-information"))
         || event.target instanceof HTMLInputElement && ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
@@ -219,8 +229,15 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       {draft.outOfStockBehavior === "allow" && <p>I prodotti restano ordinabili anche con ingredienti esauriti. Gli avvisi sono visibili soltanto nell’admin.</p>}
     </fieldset>}
 
-    {(isNew || section === "inventory") && <fieldset disabled={busy && !automatic}><legend>Magazzino ingredienti</legend><p>Le quantità sono espresse nelle stesse unità delle ricette. La disponibilità per nuovi ordini tiene conto delle riserve. Una scorta vuota non è tracciata; inserisci zero solo se l’ingrediente è esaurito. Il comportamento dei prodotti esauriti si sceglie in Profilo.</p>
-      {draft.ingredients.map((ingredient, index) => <div className={styles.productEditor} key={ingredient.id}>
+    {(isNew || section === "inventory") && <>
+      <InventoryFilterToolbar filters={inventoryFilters} onChange={setInventoryFilters} count={visibleIngredientIds.size}
+        total={draft.ingredients.length} allergens={draft.ingredients.flatMap(ingredient => [...(ingredient.food?.contains ?? []), ...(ingredient.food?.mayContain ?? [])])} />
+      <fieldset disabled={busy && !automatic}><legend>Magazzino ingredienti</legend><p>Le quantità sono espresse nelle stesse unità delle ricette. La disponibilità per nuovi ordini tiene conto delle riserve. Una scorta vuota non è tracciata; inserisci zero solo se l’ingrediente è esaurito. Il comportamento dei prodotti esauriti si sceglie in Profilo.</p>
+      {draft.ingredients.map((ingredient, index) => <div className={styles.productEditor} key={ingredient.id}
+        onFocusCapture={() => setEditingIngredientId(ingredient.id)}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setEditingIngredientId(null); }}
+        hidden={!visibleIngredientIds.has(ingredient.id)} style={!visibleIngredientIds.has(ingredient.id) ? { display: "none" } : undefined}>
+        {inventoryFilters.duplicates && <p>Usato in: {[...(usedIngredients.get(ingredient.id) ?? [])].join(", ") || "Non usato nel menu"}</p>}
         <div className={styles.repeatRow}>
           <label>Nome ingrediente {index + 1}<input required value={ingredient.name} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
           <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="1" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
@@ -244,8 +261,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         </div>}
         <MenuFoodFields food={ingredient.food} onChange={food => update("ingredients", draft.ingredients.map(item =>
           item.id === ingredient.id ? { ...item, food } : item))} />
-      </div>)}<button className={styles.secondary} type="button" onClick={() => update("ingredients", [...draft.ingredients, { id: crypto.randomUUID(), name: "", stock: 0, food: { contains: [], mayContain: [] } }])}>Aggiungi ingrediente</button>
-    </fieldset>}
+      </div>)}<button className={styles.secondary} type="button" onClick={() => {
+        setInventoryFilters(initialInventoryFilters);
+        update("ingredients", [...draft.ingredients, { id: crypto.randomUUID(), name: "", stock: 0, food: { contains: [], mayContain: [] } }]);
+      }}>Aggiungi ingrediente</button>
+    </fieldset></>}
 
     {isNew && <fieldset disabled={busy && !automatic}><legend>Menu e prodotti</legend>
       {draft.products.map((product, index) => <article className={styles.productEditor} key={product.id}><h3>{product.name || `Nuovo prodotto ${index + 1}`}</h3><div className={styles.formGrid}>

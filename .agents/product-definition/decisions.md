@@ -398,3 +398,8 @@ Il 2 dicembre 2026 Andrea conferma l’allineamento del riquadro del logo nella 
 ## Palette del client configurabile per sede — 2 dicembre 2026
 
 Andrea approva due colori nel Profilo admin accanto al logo: primario per azioni/link/selezioni, secondario per accenti e Carrello flottante. Sfumature, hover, sfondi tenui, ombre, bordi, focus e testo contrastante sono derivati automaticamente, senza campi separati. Anteprima nel pannello e ripristino PizzaOS; admin e colori semantici conservano il proprio tema. [Flusso](flows/store-configuration.md#palette-del-client), [SDD](../design/2026-12-02-store-palette/design.md).
+
+
+## Filtri del Magazzino — 2 dicembre 2026
+
+Andrea approva l'implementazione della proposta grafica con ricerca e filtri combinabili per utilizzo nel menu, allergeni, disponibilità, possibile extra e possibili duplicati. Si conservano schede e autosalvataggio; liste allergeni vuote sono presentate come **Allergeni non dichiarati**. [Regole e casi limite](flows/store-configuration.md#ricerca-e-filtri-del-magazzino).
