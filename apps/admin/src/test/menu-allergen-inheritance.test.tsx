@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveMenuComposition, type IndividualIngredient, type IndividualProduct } from "@pizzaos/domain";
 import { MenuProductForm } from "../features/catalog/components/menu-product-form";
@@ -41,8 +41,7 @@ describe("Allergeni dal Magazzino", () => {
     render(<MenuFoodFields onChange={onChange} />);
     fireEvent.click(screen.getByText("Allergeni", { selector: "summary" }));
     screen.getByText("Allergeni", { selector: "summary" }).parentElement!.setAttribute("open", "");
-    fireEvent.click(screen.getByRole("button", { name: "Seleziona allergeni: Contiene" }));
-    fireEvent.click(screen.getByLabelText("Glutine"));
+    fireEvent.click(within(screen.getByRole("group", { name: "Contiene" })).getByRole("button", { name: "Glutine" }));
     expect(onChange).toHaveBeenCalledWith({ contains: ["Glutine"], mayContain: [] });
   });
 });

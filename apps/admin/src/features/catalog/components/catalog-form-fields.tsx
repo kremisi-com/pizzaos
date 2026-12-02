@@ -94,39 +94,20 @@ function AllergenSelect({ title, allergens, selected, onChange }: {
   selected: readonly string[];
   onChange: (values: string[]) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const optionsId = useId();
   const labelId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const matching = allergens.filter(value => value.toLocaleLowerCase("it-IT").includes(search.trim().toLocaleLowerCase("it-IT")));
   const has = (value: string) => selected.some(item => menuAllergenKey(item) === menuAllergenKey(value));
-  function toggle(value: string, checked: boolean) {
+  function toggle(value: string) {
     const remaining = selected.filter(item => menuAllergenKey(item) !== menuAllergenKey(value));
-    onChange(checked ? [...remaining, value] : remaining);
+    onChange(has(value) ? remaining : [...remaining, value]);
   }
-  function close() {
-    setOpen(false);
-    trigger.current?.focus();
-  }
-  return <div className={styles.ingredientSelect} role="group" aria-labelledby={labelId} onKeyDown={event => {
-    if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(); }
-  }}>
+  return <div className={styles.allergenGroup} role="group" aria-labelledby={labelId}>
     <span id={labelId} className={styles.fieldLabel}>{title}</span>
-    <button type="button" ref={trigger} className={styles.selectTrigger} aria-label={`Seleziona allergeni: ${title}`}
-      aria-expanded={open} aria-controls={open ? optionsId : undefined} onClick={() => setOpen(value => !value)}>
-      <span>{selected.length ? selected.join(", ") : "Scegli gli allergeni"}</span><span aria-hidden="true">⌄</span>
-    </button>
-    {selected.length > 0 && <div className={styles.chips}>{selected.map(value => <button type="button" key={menuAllergenKey(value)}
-      aria-label={`Rimuovi ${value} da ${title}`} onClick={() => toggle(value, false)}>{value} ×</button>)}</div>}
-    {open && <div id={optionsId} className={styles.ingredientOptions}>
-      <label>Filtra allergeni: {title}<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
-      {matching.map(value => <label key={menuAllergenKey(value)} className={styles.check}>
-        <input type="checkbox" checked={has(value)} onChange={event => toggle(value, event.target.checked)} />{value}
-      </label>)}
-      {!matching.length && <p>Nessun allergene corrisponde alla ricerca.</p>}
-      <Button type="button" variant="ghost" onClick={close}>Chiudi allergeni: {title}</Button>
-    </div>}
+    <div className={styles.allergenOptions}>
+      {allergens.map(value => <button type="button" key={menuAllergenKey(value)}
+        className={styles.allergenToggle} aria-pressed={has(value)} onClick={() => toggle(value)}>
+        {has(value) && <span aria-hidden="true">✓</span>}{value}
+      </button>)}
+    </div>
   </div>;
 }
 

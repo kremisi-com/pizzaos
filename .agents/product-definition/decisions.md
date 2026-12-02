@@ -407,3 +407,7 @@ Andrea approva l'implementazione della proposta grafica con ricerca e filtri com
 ## Dettaglio allergeni nel client — 2 dicembre 2026
 
 Andrea approva le icone degli allergeni presenti e delle possibili tracce affiancate, senza la dicitura «Può contenere:», con il piccolo comando sottolineato **Allergeni** sotto e senza eccessivo spazio bianco. Il comando apre una schermata dedicata con icone e testi uno sotto l'altro, esplicitando **Contiene** e **Può contenere** per la composizione selezionata. Il ritorno alla scheda conserva le personalizzazioni. [Flusso proprietario](flows/menu-ordering.md).
+
+## Pannello allergeni compatto nel Magazzino — 2 dicembre 2026
+
+Andrea approva la proposta grafica con **Contiene** e **Può contenere** affiancati e pulsanti selezionabili su più righe, evidenziati in terracotta con spunta. Si rimuovono filtro, menu a tendina e lista verticale con scorrimento, mantenendo tutti gli allergeni previsti e le eventuali voci già salvate. Questa scelta aggiorna la presentazione del 25 novembre collegata a D85; autosalvataggio ed esclusività tra le due liste restano invariati. [Flusso corrente](flows/store-configuration.md).

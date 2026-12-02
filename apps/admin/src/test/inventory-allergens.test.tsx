@@ -26,11 +26,10 @@ function openIngredient(index: number) {
 }
 
 function openSelect(ingredient: ReturnType<typeof openIngredient>, title: string) {
-  fireEvent.click(ingredient.getByRole("button", { name: `Seleziona allergeni: ${title}` }));
   return within(ingredient.getByRole("group", { name: title }));
 }
 
-describe("multiselect allergeni del Magazzino", () => {
+describe("pulsanti allergeni del Magazzino", () => {
   it("parte chiuso senza conferma e conserva selezioni e voci importate", () => {
     fixture();
     for (const summary of screen.getAllByText("Allergeni", { selector: "summary" })) {
@@ -39,42 +38,36 @@ describe("multiselect allergeni del Magazzino", () => {
     expect(screen.queryByLabelText("Informazioni allergeni verificate")).toBeNull();
     const ingredient = openIngredient(0);
     const contains = openSelect(ingredient, "Contiene");
-    for (const allergen of MENU_ALLERGENS) expect(contains.getByRole("checkbox", { name: allergen })).toBeTruthy();
-    expect((contains.getByLabelText("Glutine") as HTMLInputElement).checked).toBe(true);
+    for (const allergen of MENU_ALLERGENS) expect(contains.getByRole("button", { name: allergen })).toBeTruthy();
+    expect(contains.getByRole("button", { name: "Glutine" }).getAttribute("aria-pressed")).toBe("true");
     const traces = openSelect(ingredient, "Può contenere");
-    expect((traces.getByLabelText("Senape") as HTMLInputElement).checked).toBe(true);
-    expect((traces.getByLabelText("Voce importata") as HTMLInputElement).checked).toBe(true);
+    expect(traces.getByRole("button", { name: "Senape" }).getAttribute("aria-pressed")).toBe("true");
+    expect(traces.getByRole("button", { name: "Voce importata" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("filtra entrambe le liste senza salvare o perdere selezioni e ripristina il focus con Escape", () => {
+  it("mostra tutte le opzioni senza filtro o apertura aggiuntiva e senza salvare", () => {
     const { onSave } = fixture();
     const ingredient = openIngredient(0);
+    expect(ingredient.queryByRole("searchbox")).toBeNull();
     for (const title of ["Contiene", "Può contenere"]) {
       const select = openSelect(ingredient, title);
-      const search = select.getByRole("searchbox");
-      fireEvent.change(search, { target: { value: "inesistente" } });
-      expect(select.queryAllByRole("checkbox")).toHaveLength(0);
-      fireEvent.blur(search);
-      expect(onSave).not.toHaveBeenCalled();
-      fireEvent.change(search, { target: { value: " glut " } });
-      expect(select.getAllByRole("checkbox")).toHaveLength(1);
-      fireEvent.keyDown(search, { key: "Escape" });
-      expect(document.activeElement).toBe(select.getByRole("button", { name: `Seleziona allergeni: ${title}` }));
+      expect(select.getAllByRole("button")).toHaveLength(MENU_ALLERGENS.length + 1);
+      expect(select.getByRole("button", { name: "Voce importata" })).toBeTruthy();
     }
-    expect(ingredient.getByRole("button", { name: "Rimuovi Glutine da Contiene" })).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("salva più allergeni, sposta tra liste in entrambe le direzioni e rimuove tramite chip", async () => {
+  it("salva più allergeni, sposta tra liste in entrambe le direzioni e deseleziona con lo stesso pulsante", async () => {
     const { store, onSave } = fixture();
     const ingredient = openIngredient(0);
     const contains = openSelect(ingredient, "Contiene");
-    fireEvent.click(contains.getByLabelText("Senape"));
-    fireEvent.click(contains.getByLabelText("Uova"));
-    fireEvent.click(contains.getByRole("button", { name: "Rimuovi Glutine da Contiene" }));
+    fireEvent.click(contains.getByRole("button", { name: "Senape" }));
+    fireEvent.click(contains.getByRole("button", { name: "Uova" }));
+    fireEvent.click(contains.getByRole("button", { name: "Glutine" }));
     const traces = openSelect(ingredient, "Può contenere");
-    fireEvent.click(traces.getByLabelText("Uova"));
+    fireEvent.click(traces.getByRole("button", { name: "Uova" }));
     const second = openSelect(openIngredient(1), "Contiene");
-    fireEvent.click(second.getByLabelText("Latte"));
+    fireEvent.click(second.getByRole("button", { name: "Latte" }));
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ ingredients: [
       { ...store.ingredients[0], food: { contains: ["Senape"], mayContain: ["Voce importata", "Uova"] } },
       { ...store.ingredients[1], food: { contains: ["Latte"], mayContain: [] } }

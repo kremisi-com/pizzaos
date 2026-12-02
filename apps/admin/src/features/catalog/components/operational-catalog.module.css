@@ -502,10 +502,56 @@
   font-size: 0.85rem;
 }
 
-.food .selectTrigger { justify-content: space-between; border-color: var(--pizzaos-color-border); color: inherit; background: var(--pizzaos-color-background-accent); text-align: left; font: inherit; }
-.food .ingredientOptions .check { margin: 0; }
-.food .ingredientOptions .check input { width: 1.1rem; height: 1.1rem; padding: 0; flex: 0 0 auto; accent-color: var(--pizzaos-color-primary); }
-.food .chips button { min-height: 0; padding: .3rem .6rem; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; color: inherit; background: var(--pizzaos-color-background); font: inherit; font-size: .8rem; }
+.allergenGroup {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+}
+
+.allergenOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.food .allergenToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: .4rem .85rem;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 999px;
+  color: var(--pizzaos-color-foreground);
+  background: var(--pizzaos-color-background-accent);
+  font: inherit;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.food .allergenToggle:hover { border-color: var(--pizzaos-color-primary); }
+.food .allergenToggle[aria-pressed="true"] {
+  border-color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-primary);
+}
+.food .allergenToggle:focus-visible {
+  outline: 2px solid var(--pizzaos-color-primary);
+  outline-offset: 3px;
+}
+
+.food { container: allergens / inline-size; }
+.foodGrid { grid-template-columns: 1fr; gap: 1rem; }
+@container allergens (min-width: 37rem) {
+  .foodGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .allergenGroup + .allergenGroup {
+    padding-left: 1rem;
+    border-left: 1px solid var(--pizzaos-color-border);
+  }
+}
 
 .addProductSelect {
   padding: 10px 14px;
