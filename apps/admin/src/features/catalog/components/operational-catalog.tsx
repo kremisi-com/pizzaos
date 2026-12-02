@@ -49,11 +49,12 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const unsaved = useRef(false);
   unsaved.current = busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
   const publishDialog = useRef<HTMLDialogElement>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[] } | null>(null);
 
   useEffect(() => {
-    if (confirmation !== "publish") return;
-    const dialog = publishDialog.current;
+    if (!confirmation) return;
+    const dialog = confirmation === "publish" ? publishDialog.current : deleteDialog.current;
     const trigger = document.activeElement;
     dialog?.showModal();
     return () => {
@@ -198,7 +199,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
       setWorkspace(updated);
       select(null);
       showToast("Bozza eliminata.", "success");
-    });
+    }, "dialog");
   }
 
   async function uploadPhoto(productId: string, file: File) {
@@ -225,7 +226,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
     {outOfStockBehavior === "allow" && ingredients.some(item => item.stock === 0) && <p role="alert">
       Scorte esaurite: {ingredients.filter(item => item.stock === 0).map(item => item.name).join(", ")}. I prodotti restano visibili e ordinabili secondo la scelta in Profilo.
     </p>}
-    {error && confirmation !== "publish" && <div className={styles.actions}>
+    {error && !confirmation && <div className={styles.actions}>
       <p role="alert">{error}</p>
       {failedDraft && <Button type="button" variant="secondary" disabled={busy || saving} onClick={() => setFailedDraft(null)}>Riprova salvataggio</Button>}
       <Button type="button" variant="secondary" disabled={busy || saving} onClick={reloadWorkspace}>
@@ -259,7 +260,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
       <div className={styles.menuTools}>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => newDraft()}>Nuovo menu</Button>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => newDraft(menu)}>Duplica menu</Button>
-        {selectedDraft && <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmation(value => value === "delete" ? null : "delete")}>Elimina bozza</Button>}
+        {selectedDraft && <Button type="button" variant="ghost" disabled={pending} aria-haspopup="dialog" onClick={() => { setError(""); setConfirmation("delete"); }}>Elimina bozza</Button>}
         {!selectedDraft && <p className={styles.small}>Duplica il menu pubblicato per modificarlo.</p>}
       </div>
       <section>
@@ -279,18 +280,21 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
                 onInventory();
               } : undefined} />
           </fieldset>}
-          {confirmation === "delete" && <fieldset className={styles.confirm} disabled={pending}>
-            <legend>Eliminare {selectedDraft.name}?</legend>
-            <p>La bozza sarà rimossa dal pannello.</p>
-            <div className={styles.actions}>
-              <Button type="button" variant="secondary" onClick={() => void deleteDraft()}>Conferma eliminazione</Button>
-              <Button type="button" variant="ghost" onClick={() => setConfirmation(null)}>Annulla</Button>
-            </div>
-          </fieldset>}
         </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
           focusedProductId={initialProduct?.published ? initialProduct.productId : undefined} />}
       </section>
     </div>}
+    {confirmation === "delete" && selectedDraft && <dialog ref={deleteDialog} className={styles.publishDialog}
+      aria-labelledby="delete-menu-title" aria-describedby="delete-menu-description"
+      onCancel={event => { event.preventDefault(); if (!busy) setConfirmation(null); }}>
+      <h2 id="delete-menu-title">Eliminare {selectedDraft.name}?</h2>
+      <p id="delete-menu-description">La bozza sarà rimossa dal pannello.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className={styles.actions}>
+        <Button type="button" variant="secondary" disabled={pending} onClick={() => void deleteDraft()}>Conferma eliminazione</Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => setConfirmation(null)}>Annulla</Button>
+      </div>
+    </dialog>}
     {confirmation === "publish" && selectedDraft && <dialog ref={publishDialog} className={styles.publishDialog}
       aria-labelledby="publish-menu-title" aria-describedby="publish-menu-description"
       onCancel={event => { event.preventDefault(); if (!busy) setConfirmation(null); }}>
