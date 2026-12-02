@@ -1,5 +1,7 @@
 # Client composition
 
+`FoodProfileShell` conserva preferenze alimentari e logout, aggiungendo editor telefono account e wallet fedeltà della sede. `createCustomerContactApi` implementa il contratto pubblico del contatto; la composizione lo inietta nei checkout individuale e gruppo per precompilazione e salvataggio prima dell'invio. I dettagli fedeltà usano `PromotionWalletPanel`, con selezione sede sul pilota e aggiornamenti live/focus. Il link dal checkout conserva la sede tramite query `sede`.
+
 Il layout root monta una sola volta `PoweredBy`, con link alla landing e spazio per navbar/safe area. I dock del carrello/checkout pubblicano la propria altezza tramite `--client-action-dock-height` e la rimuovono allo smontaggio, per mantenere il footer raggiungibile. `ordering-host.ts` risolve anche l'identità pubblica della sede per l'accesso, deduplicando la lettura del dominio nella richiesta server; la copertina riceve invece la sede dal catalogo individuale/gruppo. La demo non eredita loghi delle sedi reali.
 
 This module owns the client home shell, app-wide demo state, and the local implementation of `ClientApiContract`. `client-shell.tsx` coordinates the home, reorder, and reset flow. `client-demo-state.ts` exposes load, save, reset, and storage-key helpers. `api/local-client-api.ts` exposes the deterministic adapter; `api/client-api-provider.tsx` mounts it for the customer UI.

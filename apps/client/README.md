@@ -127,7 +127,7 @@ Verifica browser: `pnpm exec playwright test --config playwright.group-ordering.
 
 ## Coupon e fedeltà persistenti
 
-Il checkout individuale e quello dell'organizzatore gruppo ricevono `PromotionsApi` dalla composizione e mostrano saldo, impegni e regole della sede. Il cliente inserisce codici coupon e può selezionare un premio; il servizio calcola percentuali in sequenza, importi fissi e premio sui prodotti. Il riepilogo distingue lordo, benefici, netto e consegna. Un coupon senza beneficio effettivo non consuma utilizzi; richiede correzione prima dell'invio.
+Il checkout individuale e quello dell'organizzatore gruppo ricevono `PromotionsApi` dalla composizione e presentano inserimento coupon e scelta compatta del premio. Saldo, impegni, regole e movimenti sono nel profilo. Il servizio calcola percentuali in sequenza, importi fissi e premio sui prodotti. Il riepilogo distingue lordo, benefici, netto e consegna. Un coupon senza beneficio effettivo non consuma utilizzi; richiede correzione prima dell'invio.
 
 Il browser conserva solo codici/riscatto nella composizione e nel tentativo originale, senza saldi o sconti fidati. Il server impegna coupon/punti con l'ordine, ripristina all'annullamento e accredita una volta al completamento. Il gruppo beneficia solo l'host. A totale zero, conferma esplicita carta senza raccolta dati Stripe; a importo positivo Elements resta obbligatorio.
 

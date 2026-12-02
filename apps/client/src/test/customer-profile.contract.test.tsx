@@ -1,0 +1,75 @@
+// Profile acceptance through public HTTP transports; no implementation details inspected.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
+import { FoodProfileShell } from "../composition/food-profile-shell";
+
+vi.mock("../features/menu", () => ({ useMenuPreferences: () => ({}), FoodPreferenceEditor: () => <div>Preferenze alimentari</div> }));
+const base = "/api/pilot/v1/pilot";
+const program = { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 };
+function response(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status }); }
+function fixture() {
+  const state = { phone: "3331111111", failSave: false };
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path === `${base}/session`) return response({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] });
+    if (path === `${base}/stores`) return response([{ id: "store-a", name: "Sede Centro" }, { id: "store-b", name: "Sede Nord" }]);
+    if (path === `${base}/customer-contact`) {
+      if (init?.method === "PUT") {
+        if (state.failSave) return response({ code: "service_unavailable", message: "Salvataggio telefono non disponibile. Riprova." }, 503);
+        const body: unknown = JSON.parse(String(init.body));
+        if (!body || typeof body !== "object" || !("phone" in body) || typeof body.phone !== "string") throw new Error("Invalid contact request");
+        state.phone = body.phone;
+      }
+      return response({ phone: state.phone });
+    }
+    if (/\/stores\/store-[ab]\/loyalty$/.test(path)) return response({ storeId: path.includes("store-b") ? "store-b" : "store-a", program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return { state, fetcher };
+}
+afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
+
+describe("profilo contatto e fedeltà: contratto indipendente", () => {
+  it("conserva preferenze e logout, legge il telefono salvato e il wallet della sede richiesta", async () => {
+    const f = fixture();
+    window.history.replaceState(null, "", "/ordina/profilo?sede=store-b");
+    renderDom(<FoodProfileShell />);
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
+    expect(screen.getByText("Preferenze alimentari")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
+    await screen.findByText("Saldo punti");
+    expect(screen.getByText("Punti impegnati")).toBeTruthy();
+    expect(screen.getByText("Punti disponibili")).toBeTruthy();
+    expect(f.fetcher.mock.calls.some(([path]) => String(path) === `${base}/stores/store-b/loyalty`)).toBe(true);
+    expect(screen.queryByLabelText("Codici coupon")).toBeNull();
+  });
+
+  it("salva esplicitamente il telefono modificato nell'account", async () => {
+    const f = fixture();
+    renderDom(<FoodProfileShell />);
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
+    fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
+    fireEvent.click(screen.getByRole("button", { name: /salva.*telefono/i }));
+    await waitFor(() => expect(f.state.phone).toBe("3332222222"));
+    const save = f.fetcher.mock.calls.find(([path, init]) => String(path) === `${base}/customer-contact` && init?.method === "PUT");
+    expect(save?.[1]?.body).toBe(JSON.stringify({ phone: "3332222222" }));
+    expect(await screen.findByText(/telefono.*salvat|salvat.*telefono/i)).toBeTruthy();
+  });
+
+  it("il fallimento del salvataggio conserva la modifica e consente di riprovare", async () => {
+    const f = fixture(); f.state.failSave = true;
+    renderDom(<FoodProfileShell />);
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
+    fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: /salva.*telefono/i });
+    fireEvent.click(save);
+    await screen.findByRole("alert");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3332222222");
+    await waitFor(() => expect(save.disabled).toBe(false));
+    expect(f.state.phone).toBe("3331111111");
+    f.state.failSave = false;
+    fireEvent.click(save);
+    await waitFor(() => expect(f.state.phone).toBe("3332222222"));
+  });
+});

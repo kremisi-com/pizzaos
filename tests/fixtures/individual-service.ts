@@ -94,7 +94,12 @@ const authenticate: OrderingHttpOptions["authenticate"] = async request => {
   const match = request.headers.cookie?.match(/(?:^|;\s*)pizzaos-e2e-actor=([^;]+)/);
   return match ? actors[match[1]] ?? null : null;
 };
+const customerPhones = new Map<string, { phone: string }>();
 const app = buildOrderingApp({ service,
+  customerContacts: {
+    async get(customerId) { return customerPhones.get(customerId) ?? null; },
+    async save(customerId, contact) { customerPhones.set(customerId, { ...contact }); return { ...contact }; }
+  },
   menuImages: storeImages,
   ...(orderingDomain ? { orderingSites: { domain: orderingDomain,
     origins: [process.env.PIZZAOS_E2E_CLIENT_URL ?? "", process.env.PIZZAOS_E2E_ADMIN_URL ?? ""], repository: operational.repository } } : {}),
@@ -119,7 +124,7 @@ app.post("/_test/reset-menu-state", async (request, reply) => {
     for (const key of Reflect.ownKeys(value)) Reflect.deleteProperty(value, key);
     Object.assign(value, structuredClone(initialState));
   });
-  intents.clear(); media.clear(); emailFailures.clear();
+  intents.clear(); media.clear(); emailFailures.clear(); customerPhones.clear();
   return { reset: true };
 });
 if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request, reply) => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndividualQuote, PromotionsApi } from "@pizzaos/domain";
 import { cleanupDom, renderDom, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor } from "@pizzaos/testing";
-import { PromotionSelectionPanel, PromotionSummary } from "../features/promotions";
+import { PromotionSelectionPanel, PromotionSummary, PromotionWalletPanel } from "../features/promotions";
 
 const program = { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 };
 function api(): PromotionsApi {
@@ -16,8 +16,8 @@ afterEach(cleanupDom);
 describe("selezione promozioni cliente", () => {
   it("mostra saldo e punti disponibili forniti dal server", async () => {
     const service = api();
-    renderDom(<PromotionSelectionPanel api={service} storeId="store-a" onChange={vi.fn()} />);
-    await screen.findByText(/Saldo punti/);
+    renderDom(<PromotionWalletPanel api={service} storeId="store-a" />);
+    await waitFor(() => expect(service.wallet).toHaveBeenCalledTimes(1));
     expect(screen.getByText(/Punti disponibili/)).toBeTruthy();
     expect(document.body.textContent).toContain("150");
     expect(document.body.textContent).toContain("50");
@@ -37,7 +37,7 @@ describe("selezione promozioni cliente", () => {
     const service = api();
     const terms = vi.fn();
     const mounted = renderDom(<PromotionSelectionPanel api={service} storeId="store-a" refreshVersion={0} onChange={vi.fn()} onTermsChange={terms} />);
-    await screen.findByText(/Saldo punti/);
+    await waitFor(() => expect(service.wallet).toHaveBeenCalledTimes(1));
     vi.mocked(service.wallet).mockResolvedValue({ storeId: "store-a", program, balancePoints: 200, heldPoints: 0, availablePoints: 200, movements: [] });
     mounted.rerender(<PromotionSelectionPanel api={service} storeId="store-a" refreshVersion={1} onChange={vi.fn()} onTermsChange={terms} />);
     await waitFor(() => expect(service.wallet).toHaveBeenCalledTimes(2));
@@ -57,6 +57,6 @@ describe("selezione promozioni cliente", () => {
     vi.mocked(service.wallet).mockResolvedValue({ storeId: "store-a", program, balancePoints: 150, heldPoints: 0, availablePoints: 150, movements: [] });
     const changed = vi.fn();
     renderDom(<PromotionSelectionPanel api={service} storeId="store-a" selection={{ couponCodes: ["PIZZA"], redeemReward: false }} onChange={changed} />);
-    fireEvent.click(await screen.findByLabelText("Usa premio fedeltà"));
+    fireEvent.click(await screen.findByLabelText(/Usa premio fedeltà/));
     expect(changed).toHaveBeenLastCalledWith({ couponCodes: ["PIZZA"], redeemReward: true });
   });

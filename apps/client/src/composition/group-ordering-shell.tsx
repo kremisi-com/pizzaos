@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createIndividualApi } from "./api/individual-api";
+import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPromotionsApi } from "./api/promotions-api";
@@ -16,6 +17,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   const api = useMemo(() => createGroupOrderingApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const individualApi = useMemo(() => createIndividualApi(), []);
+  const contactApi = useMemo(() => createCustomerContactApi(), []);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
   const [invitation, setInvitation] = useState<{ token?: string; group: GroupSnapshot } | null>(null);
@@ -69,7 +71,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
   if (!invitation) return <p role="status">Caricamento del gruppo…</p>;
-  return <PersistentGroupScreen api={api} individualApi={individualApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
+  return <PersistentGroupScreen api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
     refreshVersion={refreshVersion} connection={updatesMessage(updateState)} onSnapshot={snapshotChanged}
     storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;
 }

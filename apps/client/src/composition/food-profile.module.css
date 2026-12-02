@@ -40,6 +40,11 @@
 }
 
 .logout { margin-top: 24px; }
+.contact { padding: 16px 0 24px; }
+.page .contact label, .page .store { display: grid; align-items: start; gap: 8px; font-weight: 650; }
+.contact input, .store select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); border: 1px solid var(--pizzaos-color-border); border-radius: 12px; }
+.contact p { color: var(--pizzaos-color-foreground-muted); font-size: .85rem; }
+.store { margin-top: 24px; }
 .logoutButton { width: 100%; font-weight: 650; }
 
 .page button:focus-visible {

@@ -56,6 +56,12 @@ create table if not exists checkout_idempotency (
   created_at timestamptz not null default now(), primary key (customer_id, idempotency_key)
 );
 
+-- Account contacts are separate from immutable order snapshots.
+create table if not exists customer_ordering_contacts (
+  customer_id text primary key,
+  phone text not null check (length(btrim(phone)) between 1 and 100)
+);
+
 -- Static catalog photo bytes stay outside the frequently read ordering snapshot.
 create table if not exists ordering_menu_images (
   store_id text not null,

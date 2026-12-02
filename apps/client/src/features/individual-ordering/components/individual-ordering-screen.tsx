@@ -1,9 +1,9 @@
 "use client";
 
-import { useStoreClientTheme } from "../../identity";
+import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { formatOrderWindow, productType } from "@pizzaos/domain";
-import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
+import type { CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
@@ -64,7 +64,7 @@ function readGeneration(storeId: string): string | null {
 
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
 
-export function IndividualOrderingScreen({ view = "all", api, promotionsApi, preferencesApi, pushApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged }: { view?: IndividualOrderingView; api: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void }) {
+export function IndividualOrderingScreen({ view = "all", api, contactApi, promotionsApi, preferencesApi, pushApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged }: { view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void }) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [store, setStore] = useState<IndividualStore | null>(null);
@@ -77,7 +77,8 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const [confirmationStoreId, setConfirmationStoreId] = useState("");
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
-  const [phone, setPhone] = useState("");
+  const contact = useCustomerContact(contactApi, session?.actor?.id);
+  const { phone, setPhone } = contact;
   const [method, setMethod] = useState<"card" | "cash">("cash");
   const [error, setError] = useState("");
   const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
@@ -239,6 +240,10 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     if (!currentCart()) return;
     if (!quote || !session?.actor || busy || attemptRef.current) return;
     if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
+    setBusy(true);
+    try { await contact.save(); }
+    catch { setError("Non è stato possibile salvare il telefono. Riprova prima di confermare l'ordine."); setBusy(false); return; }
+    setBusy(false);
     const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
     const submitted = createCheckoutAttempt(session.actor.id, input);
     rememberAttempt(submitted);
@@ -340,7 +345,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "cart" && loaded && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
-        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
+        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
         onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={() => void verifyQuote()} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}

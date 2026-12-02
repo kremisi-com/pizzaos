@@ -22,3 +22,4 @@ export * from "./product-types";
 export type { UpdateScopeKind, UpdateTopic, UpdateScope, UpdateSignal, UpdatesState } from "./updates";
 
 export * from "./store-header";
+export * from "./customer-contact";

@@ -13,6 +13,7 @@ import { registerRealtimeRoutes } from "./realtime/http";
 import { registerRuntimeJobExecutor } from "./jobs/runtime";
 import { createTargetedStripeWebhook } from "./jobs/webhook";
 import { createExecutionRuntime } from "./execution-runtime";
+import { createPostgresCustomerContacts } from "./customer-contact";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -21,7 +22,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
   try {
     registerRuntimeJobExecutor(context);
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
-    const app = buildOrderingApp({ service, ...auth, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+    const app = buildOrderingApp({ service, ...auth, customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.geoapifyApiKey ? createGeoapifyAddressAutocomplete(config.geoapifyApiKey) : undefined,
       async webhook(body, signature) {

@@ -14,6 +14,10 @@ Il servizio promozioni possiede programma, coupon e movimenti, integrati con le 
 
 ## Casi limite e verifiche
 
+Il checkout individuale e quello dell'organizzatore presentano soltanto inserimento codici, applicazione e scelta compatta del premio disponibile. Un premio già selezionato resta rimovibile anche se i punti diventano insufficienti. Saldo, punti impegnati/disponibili, regole e movimenti sono nel profilo, raggiungibile mantenendo la sede. Sul pilota multisede si può cambiare sede; sul dominio del locale viene restituita solo quella consentita. Le revisioni continuano a ricaricare il wallet e invalidare il preventivo senza cancellare codici in digitazione. Un errore di lettura non produce saldi fittizi; il profilo lo segnala e permette di ricaricare. Nessuna regola economica cambia.
+
+Copertura dell'incremento: `checkout-profile-promotions.contract.test.tsx`, `customer-profile.contract.test.tsx` e `tests/e2e/checkout-profile.spec.ts`; il monitor della suite promozioni usa il profilo per verificare gli aggiornamenti del saldo. Queste prove sono locali, distinte dal rilascio online.
+
 - Due checkout competono per punti o ultimo utilizzo coupon: il controllo server concorrente impedisce il superamento dei limiti.
 - Pagamento incerto: gli impegni restano attivi; un retry non duplica utilizzi o movimenti.
 - Annullamento o fallimento definitivo: punti e utilizzi sono restituiti una sola volta. Un ordine annullato non matura punti.

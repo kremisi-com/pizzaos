@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IndividualOrderingScreen, type IndividualOrderingView } from "../features/individual-ordering/components/individual-ordering-screen";
 import { createIndividualApi } from "./api/individual-api";
+import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPromotionsApi } from "./api/promotions-api";
@@ -15,6 +16,7 @@ import { readSharedCartDraft, readSharedCartStoreId, rememberActiveGroup, resetI
 
 export function IndividualOrderingShell({ storefront, view = "menu" }: { storefront?: boolean; view?: IndividualOrderingView }) {
   const api = useMemo(() => createIndividualApi(), []);
+  const contactApi = useMemo(() => createCustomerContactApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const [checkoutGroup, setCheckoutGroup] = useState<GroupSnapshot | null>(null);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
@@ -96,6 +98,6 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     <a href={`/ordina/gruppo/${encodeURIComponent(activeGroup.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>
   </main>;
   if (activeGroup && !history && view !== "all") return <PersistentGroupScreen key={`${activeGroup.id}-${view}`} view={view} api={groupsApi} individualApi={api}
-    promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={activeGroup.id} initialGroup={activeGroup} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onGroupEnded={group => { setCheckoutGroup(null); resetIndividualCart(group.storeId); setContextVersion(value => value + 1); }} />;
-  return <IndividualOrderingScreen key={`${view}-${cartGeneration}`} view={view} api={api} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} />;
+    contactApi={contactApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={activeGroup.id} initialGroup={activeGroup} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onGroupEnded={group => { setCheckoutGroup(null); resetIndividualCart(group.storeId); setContextVersion(value => value + 1); }} />;
+  return <IndividualOrderingScreen key={`${view}-${cartGeneration}`} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} />;
 }

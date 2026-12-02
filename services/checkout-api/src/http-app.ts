@@ -9,6 +9,7 @@ import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { registerMenuRoutes } from "./menu-http";
+import { registerCustomerContactRoutes, type CustomerContactRepository } from "./customer-contact";
 import { registerIngredientRemovalRoutes } from "./ingredient-removal-http";
 import { validateMenuSelections } from "./menu-catalog";
 import { validateMealSelections } from "./product-types";
@@ -30,6 +31,7 @@ export interface OrderingHttpOptions {
   deliveryAddressAutocomplete?: DeliveryAddressAutocomplete;
   beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
   menuImages?: MenuImages;
+  customerContacts?: CustomerContactRepository;
 }
 
 const deliveryAddressSearch = "/v1/pilot/stores/:id/delivery-address-search";
@@ -105,6 +107,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   const diagnostics = options.diagnostics ?? createDiagnostics();
   const app = Fastify({ loggerInstance: diagnostics.logger as FastifyBaseLogger, logController: new LogController({ disableRequestLogging: true }), requestIdHeader: false, genReqId: () => randomUUID(), bodyLimit: 1024 * 1024 });
   const service = options.service;
+  registerCustomerContactRoutes(app, options);
   const starts = new WeakMap<FastifyRequest, number>();
   const sites = options.orderingSites;
   const requestSites = new WeakMap<FastifyRequest, OrderingSite>();

@@ -17,7 +17,7 @@ describe("logout dalla pagina profilo", () => {
     renderDom(<FoodProfileShell />);
     const logout = await domScreen.findByRole<HTMLButtonElement>("button", { name: "Effettua il log out" });
     domFireEvent.click(logout);
-    expect(await domScreen.findByRole("alert")).toHaveProperty("textContent", "Impossibile uscire. Riprova.");
+    expect(await domScreen.findByText("Impossibile uscire. Riprova.")).toHaveProperty("role", "alert");
     await domWaitFor(() => expect(logout.disabled).toBe(false));
     expect(fetcher).toHaveBeenLastCalledWith("/api/pilot/auth/demo", { cache: "no-store" });
   });

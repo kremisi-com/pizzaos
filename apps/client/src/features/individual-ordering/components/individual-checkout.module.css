@@ -27,13 +27,13 @@
 .choice:has(input:checked) { border-color: var(--pizzaos-color-primary-text); background: var(--pizzaos-color-primary-soft); box-shadow: inset 0 0 0 1px var(--pizzaos-color-primary); }
 .choice:has(input:disabled) { cursor: default; opacity: .65; }
 .choice input { flex: 0 0 auto; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--pizzaos-color-primary-text); }
-.fields > label, .field, .address label, .promotions label { display: grid; gap: 8px; margin: 20px 0 0; font-size: .9rem; font-weight: 600; }
+.fields > label, .field, .address label { display: grid; gap: 8px; margin: 20px 0 0; font-size: .9rem; font-weight: 600; }
 .page input:not([type="radio"]):not([type="checkbox"]), .page select, .page textarea { width: 100%; min-height: 46px; box-sizing: border-box; padding: 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); }
 .page textarea { min-height: 82px; resize: vertical; }
 .page :is(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .summary:focus { outline: none; }
 .summary:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: -3px; }
-.promotions { padding: 0 20px; }
+.promotions { padding: 20px; border-top: 1px solid var(--pizzaos-color-border); }
 .stripe { margin-top: 20px; padding: 18px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; background: var(--pizzaos-color-background-accent); }
 .summary { scroll-margin-top: 16px; }
 .lines { padding: 0; margin: 0; list-style: none; }

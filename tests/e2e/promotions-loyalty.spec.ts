@@ -91,7 +91,7 @@ test("programma e coupon configurati nel browser, credito al completamento e rip
     expect((await couponSaved).ok()).toBe(true);
     await expect(admin.getByRole("button", { name: `Modifica ${code}` })).toBeVisible();
     const before = await wallet(client);
-    await openIndividualCheckout(monitor);
+    await monitor.goto(`${clientOrigin}/ordina/profilo`);
     const first = await createIndividual(client, `${marker} primo`);
     expect((await wallet(client)).balancePoints).toBe(before.balancePoints);
     await completeOrder(admin, client, `${marker} primo`, first.order.id);
@@ -200,7 +200,7 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
     expect(result.order.cart.lines.some(line => line.notes.includes(marker))).toBe(true);
     expect(result.order.cart.lines.some(line => line.notes.includes("Invitato fedeltà"))).toBe(true);
     expect((await wallet(host)).availablePoints).toBe(before.availablePoints - 1);
-    await openIndividualCheckout(monitor);
+    await monitor.goto(`${clientOrigin}/ordina/profilo`);
     await guest.reload();
     await expect(guest.getByText(/Saldo punti/)).toHaveCount(0);
     await expect(guest.getByLabel("Usa premio fedeltà")).toHaveCount(0);

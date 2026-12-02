@@ -1,0 +1,2 @@
+- [x] **customer-contact**: contatto account persistente e precompilazione checkout individuale/gruppo.
+- [x] **checkout-profile**: coupon compatto e wallet nel profilo, mantenendo premio e invalidazioni nel checkout.

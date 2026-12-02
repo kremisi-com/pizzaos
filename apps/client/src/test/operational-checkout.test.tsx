@@ -203,6 +203,10 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
   {
     const fake = checkoutFixture();
     await openCheckout(fake);
+    const phone = domScreen.getByLabelText<HTMLInputElement>(/Telefono/);
+    const help = domScreen.getByText("Il telefono è obbligatorio per confermare l'ordine e procedere al pagamento.");
+    expect(phone.getAttribute("aria-describedby")).toBe(help.id);
+    expect(domScreen.getByTestId("checkout-dock").textContent).toContain("Inserisci il telefono");
     await verify();
     expect(confirmButton().disabled).toBe(true);
     expect(domScreen.getAllByText(/telefono/i).some((node) =>
@@ -210,6 +214,7 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     domFireEvent.click(confirmButton());
     expect(fake.checkout).not.toHaveBeenCalled();
     fillPhone();
+    expect(domScreen.queryByText("Il telefono è obbligatorio per confermare l'ordine e procedere al pagamento.")).toBeNull();
     expect(confirmButton().disabled).toBe(false);
   });
 

@@ -18,6 +18,8 @@ This package does not own app-specific rendering concerns.
 
 ## Public API
 
+`CustomerContactApi` legge e salva `CustomerContact.phone` dell'account autenticato; è distinto dallo snapshot contatto di `IndividualOrder`. Il servizio valida il numero e possiede la persistenza. Il client precompila checkout individuale/gruppo e permette la modifica nel profilo.
+
 `IndividualCart.flexibleSlotId` e `GroupFulfillment.flexibleSlotId` conservano la seconda finestra della coppia flessibile, con la prima in `slotId`. Il servizio valida adiacenza e capacità e restituisce lo slot assegnato e `IndividualQuote.flexibleDiscountCents`; nessun importo è accettato come scelta del cliente. [Regole](../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
 
 `OrderPushApi` espone configurazione pubblica e iscrizione/disattivazione Web Push per sede e browser. `PushSubscriptionData` contiene soltanto endpoint e chiavi pubbliche del browser; identità, sessione, origine e destinatari sono verificati dal servizio. `OrderPushConfiguration.subscribed` riguarda l'endpoint passato e la sessione corrente, non altri dispositivi dell'account. La capability non modifica checkout, pagamenti o stati ordine.

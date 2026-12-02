@@ -48,6 +48,7 @@ const customerRoutes = new Set([
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/stores`,
   `GET ${pilot}/orders`,
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`
+  , `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`
   , `POST ${pilot}/realtime/subscriptions`
 ]);
 const orderRoutes = new Set([

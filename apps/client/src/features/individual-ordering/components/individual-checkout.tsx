@@ -91,8 +91,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
   else if (!quote && hadQuote.current) reason = "L'ordine è cambiato. Verifica nuovamente disponibilità e totale prima di confermare.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
-  else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
   else if (!phone.trim()) reason = "Inserisci il telefono per l'ordine prima di confermare.";
+  else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
@@ -123,7 +123,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         <h2 id={`${id}-contact`}>Ordine di {session.actor.name}</h2>
         <p className={styles.muted}>{session.actor.email}</p>
         <label className={styles.field}>Telefono per l&apos;ordine<input type="tel" required autoComplete="tel" disabled={frozen}
-          value={phone} onChange={event => onPhone(event.target.value)} /></label>
+          maxLength={100} aria-describedby={!phone.trim() ? `${id}-phone-help` : undefined} value={phone} onChange={event => onPhone(event.target.value)} /></label>
+        {!phone.trim() && <p id={`${id}-phone-help`} className={styles.errorMessage}>Il telefono è obbligatorio per confermare l&apos;ordine e procedere al pagamento.</p>}
       </section>}
 
       {promotionsApi && session?.actor && <div className={styles.promotions}>

@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Telefono account e dettagli fedeltà nel profilo — 2 dicembre 2026
+
+Andrea richiede che il telefono già inserito sia precompilato dopo l'accesso e che il requisito per confermare/pagare sia evidente quando manca. Conferma il salvataggio nell'account al checkout e la modifica dal profilo, estendendo il contatto per ordine D27/D50 senza cambiare gli snapshot storici. Richiede un checkout compatto per i coupon: saldo, regole e movimenti nel profilo; conferma che la scelta del premio resta nel checkout. [Contatti e casi limite](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo), [fedeltà](flows/promotions-and-loyalty.md), [SDD](../design/2026-12-02-checkout-profile/design.md). La conferma non attesta un rilascio online.
+
 Questo è il registro canonico delle decisioni di alto livello. Aggiornarlo quando il proprietario del prodotto decide o modifica un punto; collegare ogni requisito e task dipendente all'ID di decisione. Non dedurre una decisione da mock, copy marketing o mera esistenza di un contratto. Le note di mancata pubblicazione nelle conferme datate descrivono il momento della decisione; per versione e prove correnti usare lo [stato corrente](current-state.md) e il [registro online](../../services/checkout-api/online-deployment.md). Una decisione non certifica un rilascio.
 
 ## Regola di blocco per progressive disclosure

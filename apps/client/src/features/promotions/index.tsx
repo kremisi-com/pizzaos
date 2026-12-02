@@ -9,15 +9,12 @@ const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "curren
 const walletTerms = (wallet: LoyaltyWallet) => JSON.stringify({ storeId: wallet.storeId, program: wallet.program,
   availablePoints: wallet.availablePoints, heldPoints: wallet.heldPoints, balancePoints: wallet.balancePoints });
 
-export function PromotionSelectionPanel({ api, storeId, selection, disabled = false, refreshVersion = 0, onChange, onTermsChange }: PromotionSelectionProps) {
+function useWallet(api: PromotionsApi, storeId: string, refreshVersion = 0, onTermsChange?: () => void) {
   const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
   const [error, setError] = useState("");
-  const [codes, setCodes] = useState(selection?.couponCodes.join(", ") ?? "");
   const previous = useRef<LoyaltyWallet | null>(null);
   const termsChanged = useRef(onTermsChange);
   useEffect(() => { termsChanged.current = onTermsChange; }, [onTermsChange]);
-  const selectedCodes = JSON.stringify(selection?.couponCodes ?? []);
-  useEffect(() => { setCodes((JSON.parse(selectedCodes) as string[]).join(", ")); }, [selectedCodes, storeId]);
   useEffect(() => {
     if (previous.current?.storeId !== storeId) { previous.current = null; setWallet(null); }
     let active = true;
@@ -37,18 +34,34 @@ export function PromotionSelectionPanel({ api, storeId, selection, disabled = fa
     return () => { active = false; };
   }, [api, storeId, refreshVersion]);
   const current = wallet?.storeId === storeId ? wallet : null;
+  return { current, error };
+}
+
+export function PromotionSelectionPanel({ api, storeId, selection, disabled = false, refreshVersion = 0, onChange, onTermsChange }: PromotionSelectionProps) {
+  const { current, error } = useWallet(api, storeId, refreshVersion, onTermsChange);
+  const [codes, setCodes] = useState(selection?.couponCodes.join(", ") ?? "");
+  const selectedCodes = JSON.stringify(selection?.couponCodes ?? []);
+  useEffect(() => { setCodes((JSON.parse(selectedCodes) as string[]).join(", ")); }, [selectedCodes, storeId]);
   const canRedeem = Boolean(current?.program.enabled && current.availablePoints >= current.program.rewardPoints);
-  return <section className={styles.selection} aria-label="Coupon e fedeltà"><h3>Coupon e fedeltà</h3>
+  return <section className={styles.selection} aria-label="Coupon e fedeltà">
+    {error && <p role="alert">{error}</p>}
+    <div className={styles.couponRow}>
+      <label>Codici coupon<input value={codes} maxLength={600} disabled={disabled} placeholder="Es. BENVENUTO, PIZZA10" onChange={event => setCodes(event.target.value)} /></label>
+      <button type="button" disabled={disabled} onClick={() => onChange({ couponCodes: codes.split(",").map(code => code.trim().toUpperCase()).filter(Boolean), redeemReward: selection?.redeemReward ?? false })}>Applica coupon</button>
+    </div>
+    {(canRedeem || selection?.redeemReward) && <label className={styles.reward}><input type="checkbox" checked={selection?.redeemReward ?? false} disabled={disabled} onChange={event => onChange({ couponCodes: selection?.couponCodes ?? [], redeemReward: event.target.checked })} />Usa premio fedeltà</label>}
+    <a className={styles.profileLink} href={`/ordina/profilo?sede=${encodeURIComponent(storeId)}`}>Saldo e dettagli nel profilo</a>
+  </section>;
+}
+
+export function PromotionWalletPanel({ api, storeId, refreshVersion = 0 }: { api: PromotionsApi; storeId: string; refreshVersion?: number }) {
+  const { current, error } = useWallet(api, storeId, refreshVersion);
+  return <section className={styles.details} aria-label="Coupon e fedeltà"><h3>Coupon e fedeltà</h3>
     {error && <p role="alert">{error}</p>}
     {current ? <><dl className={styles.wallet}><div><dt>Saldo punti</dt><dd>{current.balancePoints}</dd></div><div><dt>Punti impegnati</dt><dd>{current.heldPoints}</dd></div><div><dt>Punti disponibili</dt><dd>{current.availablePoints}</dd></div></dl>
       <p className={styles.small}>{current.program.enabled ? `${current.program.pointsPerEuro} ${current.program.pointsPerEuro === 1 ? "punto" : "punti"} per ogni euro netto sui prodotti, a ordine completato.` : "Il programma fedeltà è sospeso per i nuovi ordini."} Nessuna scadenza punti.</p>
       <p className={styles.small}>Un premio: {current.program.rewardPoints} {current.program.rewardPoints === 1 ? "punto" : "punti"} per {money(current.program.rewardCents)} sui prodotti.</p>
-    </> : <p role="status">Caricamento saldo punti…</p>}
-    <label>Codici coupon<input value={codes} maxLength={600} disabled={disabled} placeholder="Es. BENVENUTO, PIZZA10" onChange={event => setCodes(event.target.value)} /></label>
-    <p className={styles.small}>Separa i codici con una virgola. Le percentuali si applicano nell&apos;ordine indicato, poi gli importi fissi.</p>
-    <button type="button" disabled={disabled} onClick={() => onChange({ couponCodes: codes.split(",").map(code => code.trim().toUpperCase()).filter(Boolean), redeemReward: selection?.redeemReward ?? false })}>Applica coupon</button>
-    <label className={styles.reward}><input type="checkbox" checked={selection?.redeemReward ?? false} disabled={disabled || (!canRedeem && !selection?.redeemReward)} onChange={event => onChange({ couponCodes: selection?.couponCodes ?? [], redeemReward: event.target.checked })} />Usa premio fedeltà</label>
-    {current && !canRedeem && !selection?.redeemReward && <p className={styles.small}>Il premio sarà selezionabile con punti sufficienti e programma attivo.</p>}
+    </> : !error && <p role="status">Caricamento saldo punti…</p>}
     {current && current.movements.length > 0 && <details><summary>Movimenti punti</summary><ul className={styles.movements}>{current.movements.map(movement => <li key={movement.id}>
       {movement.kind === "earn" ? "Accredito" : movement.status === "released" ? "Premio restituito" : movement.status === "reserved" ? "Premio impegnato" : "Premio riscattato"}: {movement.points} punti · {new Date(movement.createdAt).toLocaleDateString("it-IT")}
     </li>)}</ul></details>}

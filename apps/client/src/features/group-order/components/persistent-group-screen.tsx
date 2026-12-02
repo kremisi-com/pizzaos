@@ -1,10 +1,10 @@
 "use client";
 
-import { useStoreClientTheme } from "../../identity";
+import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
-  FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
+  CustomerContactApi, FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
   IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi
 } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -120,9 +120,9 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
   </section>;
 }
 
-export function PersistentGroupScreen({ api, individualApi, promotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
+export function PersistentGroupScreen({ api, individualApi, contactApi, promotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
   storefront?: boolean; view?: SharedCartView; initialGroup?: GroupSnapshot;
-  api: GroupOrderingApi; individualApi: IndividualApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; groupId?: string; inviteToken?: string; refreshVersion?: number; connection?: string;
+  api: GroupOrderingApi; individualApi: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; groupId?: string; inviteToken?: string; refreshVersion?: number; connection?: string;
   onGroupEnded?: (group: GroupSnapshot) => void;
   onSnapshot?: (group: GroupSnapshot) => void;
 }) {
@@ -136,7 +136,8 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   useStoreClientTheme(store);
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [quote, setQuote] = useState<GroupQuote | null>(null);
-  const [phone, setPhone] = useState("");
+  const contact = useCustomerContact(contactApi, session?.actor?.id);
+  const { phone, setPhone } = contact;
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [busy, setBusy] = useState(false);
   const [localPending, setLocalPending] = useState(false);
@@ -269,6 +270,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   async function submit() {
     const current = groupRef.current;
     if (!current || !quote) return;
+    await contact.save();
     const input: GroupCheckoutInput = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment: fulfillmentRef.current,
       phone, method, idempotencyKey: crypto.randomUUID() };
     setLocalPending(true);
@@ -495,7 +497,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
       {view === "checkout" && host && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
-        phone={phone} method={method} busy={busy} pending={pending} error={error} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
+        phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onPhone={setPhone} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => void run(verify)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
