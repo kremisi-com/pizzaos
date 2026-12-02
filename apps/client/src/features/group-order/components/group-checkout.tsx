@@ -26,6 +26,7 @@ interface GroupCheckoutProps {
   busy: boolean;
   pending: boolean;
   error: string;
+  outsideDeliveryArea?: boolean;
   cardReady: boolean;
   canConfirm: boolean;
   signIn: string;
@@ -44,7 +45,7 @@ interface GroupCheckoutProps {
 
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
-  phone, method, busy, pending, error, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
+  phone, method, busy, pending, error, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onPhone, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
   const id = useId();
   const hadQuote = useRef(false);
@@ -84,7 +85,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
     <CheckoutHeader storeName={store?.name} />
     {hasLines && <>
       <section className={styles.section} aria-label="Consegna e ritiro">
-        <CheckoutChoices label="Modalità" value={fulfillment.mode} disabled={frozen}
+        <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={fulfillment.mode} disabled={frozen}
           options={[{ value: "pickup", label: "Ritiro in pizzeria" }, { value: "delivery", label: "Consegna a domicilio" }]}
           onChange={mode => onFulfillment({ ...fulfillment, mode, address: undefined })} />
         {fulfillment.mode === "delivery" && <div className={styles.address}>
@@ -131,7 +132,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
     </section>}
     {(hasLines || pending) && <OrderActionDock label="Da pagare"
       amount={pending ? null : remaining ?? estimatedRemaining} testId="checkout-dock"
-      message={<span id={`${id}-next-step`}>{busy ? "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}
+      message={<span id={`${id}-next-step`} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy ? "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}
       breakdown={<><div><span>{quote ? "Totale" : "Totale stimato"}</span><strong>{quote ? money(quote.quote.totalCents) : estimate === null ? "—" : money(estimate)}</strong></div>
         <div><span>Quote già pagate:</span><strong>{money(quote?.prepaidCents ?? prepaidCents)}</strong></div></>}>
       {!session || sessionLoading || sessionError ? <button type="button" disabled>Verifica totale gruppo</button>

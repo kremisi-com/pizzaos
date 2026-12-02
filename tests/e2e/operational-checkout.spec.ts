@@ -7,11 +7,11 @@ const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, no
   { productId: "pizza", quantity: 2, optionIds: [], notes: "Ben cotta" },
 ] };
 
-async function openCheckout(page: Page) {
+async function openCheckout(page: Page, draft = cart) {
   await page.goto(`${origin}/ordina`);
-  await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), cart);
+  await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), draft);
   await page.goto(`${origin}/ordina/checkout`);
-  await expect(page.getByRole("radio", { name: "Ritiro in pizzeria" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: draft.mode === "pickup" ? "Ritiro in pizzeria" : "Consegna a domicilio" })).toBeChecked();
 }
 
 test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibile", async ({ page, context }) => {
@@ -74,4 +74,27 @@ test("l'ospite verifica il totale e la consegna richiede un indirizzo selezionat
   await expect(dock.getByText("Totale", { exact: true })).toBeVisible();
   await expect(dock.getByRole("link", { name: "Accedi per completare l'ordine", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Conferma e/ })).toHaveCount(0);
+});
+
+
+test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCheckout(page, { ...cart, mode: "delivery", address: { text: "Via Roma 10, Milano", latitude: 45.46, longitude: 9.19 } });
+  const choices = page.getByRole("group", { name: "Modalità", exact: true });
+  const dock = page.getByTestId("checkout-dock");
+  await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3331234567");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(choices).not.toBeInViewport();
+  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(choices).toBeFocused();
+  await expect(choices).toBeInViewport({ ratio: 1 });
+  const error = dock.getByText(/fuori dalla zona di consegna/);
+  await expect(error).toBeVisible();
+  await expect(error).toHaveCSS("color", "rgb(185, 28, 28)");
+  await expect(page.getByRole("radio", { name: "Consegna a domicilio", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
+  await expect(dock.getByText(/fuori dalla zona/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
 });

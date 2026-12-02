@@ -78,6 +78,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const [phone, setPhone] = useState("");
   const [method, setMethod] = useState<"card" | "cash">("cash");
   const [error, setError] = useState("");
+  const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -115,7 +116,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
 
   const reloadOrders = useCallback(async () => { setOrders(await api.orders()); setBenefitsRefresh(value => value + 1); }, [api]);
   const load = useCallback(async () => {
-    setError("");
+    setError(""); setOutsideDeliveryArea(false);
     try {
       const [nextSession, nextStores] = await Promise.all([api.session(), api.stores()]);
       setSession(nextSession); setStores(nextStores);
@@ -183,6 +184,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       if (failure instanceof CartContextChangedError) { setError(failure.message); return; }
       storageUnavailable = true;
     }
+    if (outsideDeliveryArea) { setError(""); setOutsideDeliveryArea(false); }
     cartGeneration.current = readGeneration(next.storeId);
     cartRef.current = next; quoteRequest.current++; setCart(next); setQuote(null);
     setNotice(storageUnavailable ? "Il browser non consente il salvataggio locale: mantieni aperta questa pagina fino all'invio." : "");
@@ -199,11 +201,12 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
 
   async function verifyQuote() {
     if (!currentCart()) return;
-    setBusy(true); setVerifying(true); setError(""); setQuote(null);
+    setBusy(true); setVerifying(true); setError(""); setOutsideDeliveryArea(false); setQuote(null);
     const request = ++quoteRequest.current;
     try { const next = await api.quote(cart); if (request === quoteRequest.current) setQuote(next); }
     catch (failure) {
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+      setOutsideDeliveryArea(code === "outside_delivery_area");
       setError(view === "checkout" && ["service_unavailable", "internal_error", ""].includes(code)
         ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure));
       setCatalogReload(current => current + 1);
@@ -241,7 +244,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   }
   async function submitAttempt(submitted: IndividualCheckoutAttempt, completePayment: boolean) {
     if (!submitted.input || submitted.actorId !== session?.actor?.id || busy) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setOutsideDeliveryArea(false); setNotice("");
     setConfirmingPayment(completePayment && submitted.input.method === "card" && quote?.totalCents !== 0);
     let receivedOrder = false;
     try {
@@ -263,12 +266,13 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     } catch (failure) {
       setError(errorText(failure));
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+      setOutsideDeliveryArea(code === "outside_delivery_area");
       if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       await reloadOrders().catch(() => undefined);
     } finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setOutsideDeliveryArea(false);
     setConfirmingPayment(completePayment);
     try {
       let result = await api.reconcile(order.id);
@@ -285,7 +289,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
     finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function orderAction(order: IndividualOrder, action: "cancel" | "notes") {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setOutsideDeliveryArea(false);
     try {
       if (action === "cancel") await api.action(order.id, { action });
       else await api.notes(order.id, editedNotes[order.id] ?? order.notes);
@@ -327,7 +331,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "cart" && loaded && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
-        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error} unresolved={unresolved}
+        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
         onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={() => void verifyQuote()} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}

@@ -25,12 +25,19 @@ export function CheckoutHeader({ storeName }: { storeName?: string }) {
 }
 
 /** Accessible visible choices shared by individual and group checkout. */
-export function CheckoutChoices<Value extends string>({ label, value, options, disabled, onChange }: {
+export function CheckoutChoices<Value extends string>({ label, value, options, disabled, onChange, focusOnError = false }: {
   label: string; value: Value; options: readonly { value: Value; label: string; disabled?: boolean }[];
+  focusOnError?: boolean;
   disabled: boolean; onChange: (value: Value) => void;
 }) {
   const name = useId();
-  return <fieldset className={styles.choices} aria-label={label} disabled={disabled}>
+  const choices = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (!focusOnError) return;
+    choices.current?.focus({ preventScroll: true });
+    choices.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+  }, [focusOnError]);
+  return <fieldset ref={choices} tabIndex={-1} className={styles.choices} aria-label={label} disabled={disabled}>
     <legend>{label}</legend>
     <div className={styles.choiceGrid}>{options.map(option => <label className={styles.choice} key={option.value}>
       <input type="radio" name={name} value={option.value} checked={value === option.value} disabled={option.disabled}

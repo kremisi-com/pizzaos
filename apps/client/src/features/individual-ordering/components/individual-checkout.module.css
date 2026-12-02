@@ -19,6 +19,8 @@
 .section { padding: 24px 20px; border-top: 1px solid var(--pizzaos-color-border); }
 .section h2 { margin: 0 0 16px; font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; }
 .page fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.choices { scroll-margin-top: 16px; }
+.page .errorMessage { color: var(--pizzaos-color-critical); font-weight: 700; }
 .choices legend { padding: 0; margin-bottom: 12px; font-size: 1.05rem; font-weight: 800; }
 .choiceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .choice { display: flex; align-items: flex-start; gap: 8px; min-height: 68px; box-sizing: border-box; padding: 14px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 14px; background: var(--pizzaos-color-background-accent); cursor: pointer; font-size: .86rem; font-weight: 650; line-height: 1.45; }

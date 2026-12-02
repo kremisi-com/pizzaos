@@ -26,6 +26,7 @@ interface IndividualCheckoutProps {
   verifying: boolean;
   cardReady: boolean;
   error: string;
+  outsideDeliveryArea?: boolean;
   unresolved: boolean;
   attempt: IndividualCheckoutAttempt | null;
   pendingOrder: IndividualOrder | undefined;
@@ -44,7 +45,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error,
+export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onPhone, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
@@ -104,7 +105,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
     {hasLines && !recovering && <>
       <section className={styles.section} aria-label="Consegna e ritiro">
-        <CheckoutChoices label="Modalità" value={cart.mode} disabled={frozen}
+        <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={cart.mode} disabled={frozen}
           options={[{ value: "pickup", label: "Ritiro in pizzeria" }, { value: "delivery", label: "Consegna a domicilio" }]}
           onChange={mode => onChange({ ...cart, mode, address: undefined })} />
         {cart.mode === "delivery" && <div className={styles.address}>
@@ -158,7 +159,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
     {(hasLines || recovering || unresolved) && <OrderActionDock label={quote || recovering ? "Totale" : "Totale stimato"}
       amount={amount} testId="checkout-dock"
-      message={<span id={helpId}>{busy ? verifying ? "Verifica in corso…" : "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}>
+      message={<span id={helpId} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy ? verifying ? "Verifica in corso…" : "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}>
       {pendingOrder ? <button type="button" className={styles.primary} disabled={busy || (pendingOrder.payment === "requires_action" && !cardReady)}
         aria-describedby={helpId} onClick={() => onRecoverPayment(pendingOrder.payment === "requires_action")}>
         {busy ? "Verifica in corso…" : pendingOrder.payment === "requires_action" ? "Riprendi pagamento esistente" : "Verifica pagamento"}

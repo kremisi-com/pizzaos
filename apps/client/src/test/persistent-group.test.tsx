@@ -72,6 +72,31 @@ describe("carrello condiviso persistente", () => {
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
+  it("riporta alla modalità anche il checkout gruppo fuori zona e rispetta movimento ridotto", async () => {
+    const group: GroupSnapshot = { ...initial, fulfillment: { mode: "delivery", slotId: null, notes: "",
+      address: { text: "Via Roma 10", latitude: 46, longitude: 10 } } };
+    const { api, individualApi } = ports(group);
+    vi.mocked(api.quote).mockRejectedValueOnce({ code: "outside_delivery_area" });
+    const previous = HTMLElement.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    try {
+      render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+      const verify = await screen.findByRole("button", { name: "Verifica totale gruppo" });
+      await waitFor(() => expect((verify as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(verify);
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("group", { name: "Modalità" })));
+      expect(scroll).toHaveBeenCalledWith({ behavior: "instant", block: "start" });
+      expect((screen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
+      fireEvent.click(screen.getByRole("radio", { name: "Ritiro in pizzeria" }));
+      expect(screen.queryByText(/fuori dalla zona/)).toBeNull();
+      fireEvent.click(verify);
+      await screen.findByRole("region", { name: "Riepilogo da confermare" });
+      expect(vi.mocked(api.quote).mock.lastCall?.[1].fulfillment.mode).toBe("pickup");
+    } finally { HTMLElement.prototype.scrollIntoView = previous; }
+  });
+
   it.each([false, true])("il menu gruppo mostra la persona anche con account autenticato %s", async signedIn => {
     const { api, individualApi } = ports();
     if (!signedIn) vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });

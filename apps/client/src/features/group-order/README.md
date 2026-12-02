@@ -48,3 +48,5 @@ Contratti e requisiti del 30 novembre: [SDD carrello unico](../../../../../.agen
 Quando un dispositivo conserva un draft ma l’account ha già un gruppo, compare una conferma prima della riconciliazione. Il trasferimento al contributo personale è revisionato e idempotente; nessuna copia locale è eliminata prima della risposta autorevole. È possibile aprire la gestione senza trasferire per lasciare o annullare il gruppo secondo le regole precedenti.
 
 Dopo invio finale confermato l’organizzatore riceve lo stesso [invito push](../order-push/README.md) dell’ordine individuale. Quote anticipate, partecipanti e pagamenti finali ancora pendenti non lo mostrano. Il checkout resta montato mentre il contesto attivo viene chiuso dal servizio, conservando la conferma finale.
+
+Nel checkout operativo, un indirizzo fuori zona evidenzia in rosso il messaggio nel riepilogo fisso e riporta automaticamente alla scelta Modalità, con «Ritiro in pizzeria» visibile e focus sulle opzioni. [Comportamento e verifiche](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#indirizzo-di-consegna).

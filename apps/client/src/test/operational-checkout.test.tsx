@@ -82,10 +82,10 @@ function checkoutFixture(guest = false)
   return { api, state, quote, checkout, completed };
 }
 
-async function openCheckout(fake: ReturnType<typeof checkoutFixture>)
+async function openCheckout(fake: ReturnType<typeof checkoutFixture>, draft = cart)
 {
   window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
-    version: 1, updatedAt: new Date().toISOString(), cart
+    version: 1, updatedAt: new Date().toISOString(), cart: draft
   }));
   const result = renderDom(<IndividualOrderingScreen api={fake.api} view="checkout" />);
   await domScreen.findByRole("heading", { name: "Consegna e pagamento" });
@@ -164,6 +164,26 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     expect(domScreen.getAllByText(/indirizzo/i).length).toBeGreaterThan(0);
     domFireEvent.click(button);
     expect(fake.quote).not.toHaveBeenCalled();
+  });
+
+  it("riporta alla modalità senza cambiarla quando la consegna è fuori zona", async () =>
+  {
+    const fake = checkoutFixture();
+    const scroll = vi.fn();
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      fake.quote.mockRejectedValueOnce({ code: "outside_delivery_area" });
+      await openCheckout(fake, { ...cart, mode: "delivery", address: { text: "Via Roma 10", latitude: 46, longitude: 10 } });
+      domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
+      await domWaitFor(() => expect(document.activeElement).toBe(domScreen.getByRole("group", { name: "Modalità" })));
+      expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "start" }));
+      expect((domScreen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
+      domFireEvent.click(domScreen.getByRole("radio", { name: "Ritiro in pizzeria" }));
+      expect(domScreen.queryByText(/fuori dalla zona/)).toBeNull();
+      await verify();
+      expect(fake.quote.mock.lastCall?.[0].mode).toBe("pickup");
+    } finally { HTMLElement.prototype.scrollIntoView = previous; }
   });
 
   it("consente al guest di verificare ma gli propone accesso per completare l'ordine", async () =>
