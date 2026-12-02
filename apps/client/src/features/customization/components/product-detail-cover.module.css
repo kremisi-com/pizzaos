@@ -1,0 +1,14 @@
+.header { min-width: 0; }
+.cover {
+  position: relative;
+  height: clamp(180px, 34vw, 240px);
+  background: var(--pizzaos-color-surface-muted);
+}
+.cover img { object-fit: cover; object-position: center; }
+.content {
+  position: relative;
+  margin-top: -32px;
+  border-radius: 32px 32px 0 0;
+  background: var(--pizzaos-color-background-accent);
+  overflow: hidden;
+}

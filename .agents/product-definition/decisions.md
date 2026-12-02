@@ -372,3 +372,7 @@ Andrea approva banner facoltativo dopo l’invio riuscito individuale e finale g
 ## Attribuzione del traffico alla landing dalle sedi — 30 novembre 2026
 
 Andrea approva link del footer con provenienza della sede, conservazione del referrer tramite `noopener`, misura della visita, dell'apertura del modulo e della richiesta demo riuscita nella proprietà Analytics della landing. Testo e aspetto del footer rimangono invariati; nessuna modifica alla strategia commerciale D15 o all'accesso demo D74. Il tracciamento non usa i dati compilati del lead e non modifica i consensi esistenti. [Comportamento e casi limite F21](flows/poc-and-interface.md#acquisizione-della-landing-dalle-sedi-f21).
+
+## Copertina delle schede prodotto — 2 dicembre 2026
+
+Andrea approva la foto pubblicata dell’articolo in alto, come fascia a tutta larghezza con ritaglio centrale e contenuto bianco arrotondato sovrapposto, coerente con la copertina del menu. Vale per tutte le schede operative, comprese scelte interne e modifica dal carrello, individuale e gruppo. Senza foto resta il layout attuale. La copertina usa la foto associata, senza anteprime dinamiche della composizione. [Comportamento corrente](flows/menu-ordering.md#copertina-delle-schede-prodotto).

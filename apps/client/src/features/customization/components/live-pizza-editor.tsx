@@ -5,6 +5,7 @@ import type { IndividualLine, IndividualOption, IndividualProduct, IndividualSto
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CollapsibleSection } from "./collapsible-section";
+import { ProductDetailCover } from "./product-detail-cover";
 import styles from "./product-detail-screen.module.css";
 import live from "./live-pizza-editor.module.css";
 import { PizzaFoodDetails } from "./pizza-food-details";
@@ -164,18 +165,20 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
   return createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
-      <section className={styles.hero}>
-        <div className={styles.heroTopRow}>
-          <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
-        </div>
-        <div className={styles.titleWrapper}>
-          <h1 id={titleId} className={styles.heroTitle}>{product.name}</h1>
-        </div>
-        <p className={styles.heroDescription}>{product.description}</p>
-        <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
-        <PizzaFoodDetails composition={preview.composition}
-          emptyMessage={sandwich ? "Componi il tuo panino" : undefined} />
-      </section>
+      <ProductDetailCover storeId={store.id} imageId={product.imageId}>
+        <section className={styles.hero}>
+          <div className={styles.heroTopRow}>
+            <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
+          </div>
+          <div className={styles.titleWrapper}>
+            <h1 id={titleId} className={styles.heroTitle}>{product.name}</h1>
+          </div>
+          <p className={styles.heroDescription}>{product.description}</p>
+          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
+          <PizzaFoodDetails composition={preview.composition}
+            emptyMessage={sandwich ? "Componi il tuo panino" : undefined} />
+        </section>
+      </ProductDetailCover>
       {recovered && <div className={live.feedback}>
         <p className={live.status} role="status">{recoveryMessage}</p>
       </div>}

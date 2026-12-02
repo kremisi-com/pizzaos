@@ -61,3 +61,5 @@ Le categorie `hidden` e le card `standaloneAvailable: false` non entrano nella n
 `OrderingCover` presenta **Informazioni sul locale** prima del profilo quando riceve una sede. Il collegamento conserva l'identificativo in `/ordina/informazioni?sede=<id>` ed è disponibile anche agli ospiti. La pagina appartiene a `store-information`; la demo senza sede non mostra il link.
 
 `OrderingCover` usa `IndividualStore.headerImageId` per la copertina personalizzata della sede, ricevuta dal catalogo pubblico. Campo assente/null conserva la foto predefinita esistente. La copertina è condivisa dai menu individuale e gruppo. Test: `src/test/store-header.test.tsx`.
+
+Le schede operative mostrano in alto la foto pubblicata dell’articolo, se presente, tramite `ProductDetailCover` della customization. Il contenuto bianco con angoli arrotondati si sovrappone alla foto; senza foto o in caso di errore il layout resta privo di copertina. Il comportamento comprende modifica dal carrello e scelte interne di Box/Menu, nei flussi individuale e gruppo.

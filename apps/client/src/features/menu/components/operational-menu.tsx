@@ -4,7 +4,7 @@ import { isCatalogBundle, productType, resolveMealComposition, resolveMenuCompos
 import type { IndividualLine, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
-import { BoxConfigurationDialog, LivePizzaEditor, MealConfigurationDialog, ProductPairings, pizzaInitialSelections, pizzaPreview, useSelectionRecovery } from "../../customization";
+import { BoxConfigurationDialog, LivePizzaEditor, MealConfigurationDialog, ProductDetailCover, ProductPairings, pizzaInitialSelections, pizzaPreview, useSelectionRecovery } from "../../customization";
 import { lineChoiceLabels, lineIssue, menuMoney, menuSelections } from "../live-menu-model";
 import { MenuFoodSummary, type MenuPreferences } from "./operational-food";
 import { MealCompositionDetails } from "./meal-composition-details";
@@ -92,10 +92,12 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
 
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby={title} onCancel={event => { event.preventDefault(); onClose(); }}>
     <form onSubmit={event => { event.preventDefault(); submit(); }}>
-      <header className={styles.dialogHead}>
-        <div><h2 id={title}>{product.name}</h2>{product.description && <p>{product.description}</p>}</div>
-        <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Chiudi personalizzazione">×</button>
-      </header>
+      <ProductDetailCover storeId={store.id} imageId={product.imageId}>
+        <header className={styles.dialogHead}>
+          <div><h2 id={title}>{product.name}</h2>{product.description && <p>{product.description}</p>}</div>
+          <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Chiudi personalizzazione">×</button>
+        </header>
+      </ProductDetailCover>
       <div className={styles.dialogBody}>
         {product.standaloneAvailable === false && <p className={styles.warning} role="status">Questo prodotto non è acquistabile singolarmente.</p>}
         {recovered && <p className={styles.warning} role="status">{recoveryMessage}</p>}

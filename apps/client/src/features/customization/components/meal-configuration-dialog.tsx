@@ -10,6 +10,7 @@ import { ProductPairings } from "./product-pairings";
 import { MealChoiceDialog } from "./meal-choice-dialog";
 import { mealChoicePreview } from "../meal-choice-model";
 import choiceStyles from "./meal-choice-dialog.module.css";
+import { ProductDetailCover } from "./product-detail-cover";
 import styles from "./product-detail-screen.module.css";
 import live from "./live-pizza-editor.module.css";
 
@@ -112,15 +113,17 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
   return <>{createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className={styles.screen}>
-      <section className={styles.hero}>
-        <div className={styles.heroTopRow}>
-          <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
-        </div>
-        <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product.name}</h1></div>
-        <p className={styles.heroDescription}>{product.description}</p>
-        <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
-        <PizzaFoodDetails composition={preview.composition} emptyMessage="" />
-      </section>
+      <ProductDetailCover storeId={store.id} imageId={product.imageId}>
+        <section className={styles.hero}>
+          <div className={styles.heroTopRow}>
+            <button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose} aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button>
+          </div>
+          <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product.name}</h1></div>
+          <p className={styles.heroDescription}>{product.description}</p>
+          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
+          <PizzaFoodDetails composition={preview.composition} emptyMessage="" />
+        </section>
+      </ProductDetailCover>
       {recovered && <p className={`${live.feedback} ${live.status}`} role="status">Alcune scelte del Menu non sono più disponibili e sono state rimosse. Controlla le fasi e il prezzo prima di confermare la modifica.</p>}
       {relevant.length > 0 && <p className={`${live.feedback} ${live.status}`} role="status">Da verificare per le tue preferenze: {relevant.join(", ")}.</p>}
       <div className={styles.customizationArea}>
