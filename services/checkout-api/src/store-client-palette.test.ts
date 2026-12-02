@@ -62,7 +62,7 @@ function fixture() {
     return response.json<IndividualStore>();
   };
   const save = async (change: Record<string, unknown>, account: Account = "operator") => request("PUT", path, account, { ...await read(), ...change });
-  return { app, request, read, save, projection: () => deriveRealtimeProjection(state) };
+  return { app, request, read, save, projection: () => deriveRealtimeProjection({ ...state }) };
 }
 
 describe("palette client: contratto HTTP e isolamento sede", () => {
