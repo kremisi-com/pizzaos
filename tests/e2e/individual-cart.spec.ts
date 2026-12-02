@@ -29,6 +29,7 @@ test("il testo del carrello flottante resta leggibile con gli stili pagina caric
     await page.setViewportSize(viewport);
     await entry.scrollIntoViewIfNeeded();
     await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(entry).toHaveCSS("background-color", "rgb(10, 56, 79)");
     const colors = await entry.evaluate(link => ({ color: getComputedStyle(link).color, background: getComputedStyle(link).backgroundColor }));
     expect(colors.color).not.toBe(colors.background);
   }
@@ -37,8 +38,10 @@ test("il testo del carrello flottante resta leggibile con gli stili pagina caric
   await page.getByRole("link", { name: /Menu$/ }).click();
   await expect(entry).toBeVisible();
   await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(entry).toHaveCSS("background-color", "rgb(10, 56, 79)");
   await page.reload();
   await expect(entry).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(entry).toHaveCSS("background-color", "rgb(10, 56, 79)");
 });
 
 async function expectMobileCheckoutAboveNavigation(page: Page) {

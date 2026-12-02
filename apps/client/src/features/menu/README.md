@@ -45,7 +45,7 @@ L'entry pubblico espone `OrderingCover`, `OrderingMenuHeader` e `MenuCartEntry`:
 
 Nella copertina il logo caricato riempie l'intero riquadro con `object-fit: cover`, centrato di default e ritagliato ai bordi arrotondati. Il Profilo admin configura sfondo, posizione e zoom della finestra 184:63; preview e client mostrano lo stesso ritaglio senza alterare il file. Il riquadro conserva le dimensioni precedenti. Accesso mostra l'intero ritaglio configurato nel proprio spazio; senza crop esplicito conserva l'immagine completa. PizzaOS di fallback mantiene le proporzioni complete. Verifica browser: `pnpm exec playwright test --config playwright.store-logo-presentation.config.ts`.
 
-Il testo di `MenuCartEntry` mantiene il colore di contrasto anche quando gli stili dei link della pagina vengono caricati dopo quelli del componente. La regressione browser in `tests/e2e/individual-cart.spec.ts` riordina il foglio reale della pagina e verifica il colore su mobile e desktop, il ritorno dal carrello e il reload.
+`MenuCartEntry` usa lo sfondo blu del logo tramite `--pizzaos-brand-navy` e testo bianco, condivisi dal menu individuale e di gruppo. Il testo mantiene il colore di contrasto anche quando gli stili dei link della pagina vengono caricati dopo quelli del componente. La regressione browser in `tests/e2e/individual-cart.spec.ts` riordina il foglio reale della pagina e verifica il colore su mobile e desktop, il ritorno dal carrello e il reload.
 
 `OrderingMenuHeader` permette di omettere le azioni iniziali con `showActions={false}`. Il menu del gruppo attivo usa questa opzione e presenta il contesto e il cambio modalità nella feature gruppo; il menu individuale mantiene **Sfoglia il menu** e **Ordine di gruppo**.
 
