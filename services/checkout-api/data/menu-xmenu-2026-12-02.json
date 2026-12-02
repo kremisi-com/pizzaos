@@ -1,0 +1,668 @@
+{
+  "source": "https://lapizzaspeciale.order.xmenu.it/order",
+  "capturedAt": "2026-12-02",
+  "environment": "pizzaos_test",
+  "storeId": "verifica-online",
+  "publishedMenuId": "xmenu-20261202-speciale",
+  "name": "La Pizza Speciale",
+  "notes": [
+    "Fotografia dei contenuti pubblicati, non un manifest di importazione automatica.",
+    "XMenu aggrega birre e bibite in selettori; PizzaOS espone le stesse referenze come prodotti singoli.",
+    "Le giacenze precedenti e le schede allergeni del Magazzino sono conservate. Nuove giacenze e dosi sconosciute restano null.",
+    "Arcobaleno e Tre Formaggi conservano la variabilità dichiarata dalla fonte, senza inventare la composizione.",
+    "Omaggi delle box descritti nel contenuto commerciale; non sono gestiti come scorte aggiuntive.",
+    "Le immagini non sono state importate né generate."
+  ],
+  "doughs": [
+    {
+      "name": "Fichi e noci - impasto del mese",
+      "description": "Dicembre è il mese della frutta secca, soprattutto fichi e noci! Impasto con fichi secchi tagliati al coltello, noci tritate e farina integrale. Consigliato in abbinamento con la pizza Biancaneve.",
+      "surchargeCents": 250
+    },
+    {
+      "name": "Mais – special edition",
+      "description": "Impasto croccante e leggero, uno spettacolo!",
+      "surchargeCents": 100
+    },
+    {
+      "name": "Integrale",
+      "description": "Impasto con farina integrale. Morbido, leggero e dal sapore inconfondibile!",
+      "surchargeCents": 100
+    },
+    {
+      "name": "Tradizionale",
+      "description": "Impasto classico realizzato con il nostro mix segreto di farine!",
+      "surchargeCents": 0
+    }
+  ],
+  "categories": [
+    {
+      "name": "Crea la tua pizza",
+      "description": "Scegli l’impasto e crea la tua pizza aggiungendo gli ingredienti che preferisci!",
+      "products": [
+        {
+          "id": "demo-menu-20261125-speciale",
+          "name": "La Pizza Speciale",
+          "description": "Best seller",
+          "priceCents": 1300,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Datterini gialli",
+            "Datterini rossi",
+            "Mozzarella di bufala D.O.P.",
+            "Pesto di Pra’ senza aglio"
+          ]
+        },
+        {
+          "id": "xmenu-20261202-biancaneve",
+          "name": "Biancaneve",
+          "description": "Pizza del mese. Miele di fiori servito in apposito contenitore.",
+          "priceCents": 1390,
+          "productType": "pizza",
+          "ingredients": [
+            "Mozzarella",
+            "Lardo di Pata Negra",
+            "Miele di fiori"
+          ]
+        },
+        {
+          "id": "xmenu-20261202-noel",
+          "name": "Noel",
+          "description": "Special edition. Melanzane fresche saltate in padella e spolverata di ricotta salata.",
+          "priceCents": 1080,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Melanzane",
+            "Ricotta salata"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-bufalina",
+          "name": "Bufalina",
+          "description": "Pipetta di olio EVO made in Puglia.",
+          "priceCents": 1000,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella di bufala campana D.O.P. in cottura",
+            "Olio EVO pugliese"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-blu-blu",
+          "name": "Blu Blu",
+          "description": "",
+          "priceCents": 1040,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Tonno al naturale",
+            "Cipolle fresche caramellate"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-arcobaleno",
+          "name": "Arcobaleno",
+          "description": "",
+          "priceCents": 1220,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Mix di verdure fresche in base a disponibilità"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-porciccia",
+          "name": "Porciccia",
+          "description": "",
+          "priceCents": 1340,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Funghi con porcini",
+            "Brie",
+            "Salsiccia fresca"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-marinara",
+          "name": "Marinara Sbagliata",
+          "description": "",
+          "priceCents": 1090,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Datterini gialli",
+            "Aglio bianco",
+            "Olio EVO all’aglio",
+            "Origano pugliese bio"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-happy-pork",
+          "name": "Happy Pork",
+          "description": "",
+          "priceCents": 1070,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Würstel giganti del Trentino",
+            "Patate fresche al forno in tripla cottura"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-diavolita",
+          "name": "Diavolita",
+          "description": "",
+          "priceCents": 940,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Salame piccante",
+            "Olio EVO al peperoncino"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-napoli",
+          "name": "Super Napoli",
+          "description": "",
+          "priceCents": 1280,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella di bufala D.O.P.",
+            "Acciughe del Mar Cantabrico",
+            "Origano di Sicilia bio"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-formaggi",
+          "name": "Tre Formaggi",
+          "description": "Marmellata artigianale di fico d’India servita in apposito contenitore.",
+          "priceCents": 1190,
+          "productType": "pizza",
+          "ingredients": [
+            "Marmellata artigianale di fico d’India",
+            "Tris di formaggi in base a disponibilità"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-monellona",
+          "name": "Monellona",
+          "description": "Suddivisa in quattro spicchi.",
+          "priceCents": 1390,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Funghi con porcini",
+            "Prosciutto cotto di Praga",
+            "Carciofi gourmet con gambo",
+            "Olive taggiasche"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-margherita",
+          "name": "Margherita Tristezza",
+          "description": "",
+          "priceCents": 700,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella"
+          ]
+        },
+        {
+          "id": "demo-menu-20261125-baby",
+          "name": "Baby",
+          "description": "Servita con un 8 di pane e Nutella.",
+          "priceCents": 700,
+          "productType": "pizza",
+          "ingredients": [
+            "Pomodoro",
+            "Mozzarella",
+            "Pane",
+            "Nutella"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Stuzzicherie",
+      "products": [
+        {
+          "id": "demo-menu-20261125-bocconcini",
+          "name": "Bocconcini di pane",
+          "description": "Gustosi bocconcini di pane (6 pz.) appena sfornati, uno tira l’altro!",
+          "priceCents": 450,
+          "productType": "product"
+        },
+        {
+          "id": "demo-menu-20261125-barchetta",
+          "name": "Barchetta",
+          "description": "Barchetta di pizza con pomodoro, mozzarella e origano, perfetta da condividere con gli amici.",
+          "priceCents": 650,
+          "productType": "product"
+        }
+      ]
+    },
+    {
+      "name": "Birre speciali",
+      "description": "Birre artigianali in bottiglia del birrificio agricolo Serra Storta di Buscate, nel Parco del Ticino, prodotte prevalentemente con materie prime coltivate dall’azienda.",
+      "products": [
+        {
+          "id": "xmenu-20261202-birra-erica",
+          "name": "ERICA gluten free",
+          "description": "Helles - chiara, 33 cl, 5,0% vol. Tipico stile tedesco.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-grass",
+          "name": "GRASS",
+          "description": "Bavarian Pils - chiara, 33 cl, 5,0% vol. Birra a bassa fermentazione, non filtrata e non pastorizzata.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-zante",
+          "name": "ZANTE",
+          "description": "Bock - ambrata, 33 cl, 6,4% vol. Ambrata e intensa, con note di caramello e liquirizia.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-bianca",
+          "name": "BIANCA",
+          "description": "Weizen - chiara, 50 cl, 5,3% vol. Morbida e cremosa, con note di banana e chiodo di garofano.",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-cactus",
+          "name": "CACTUS",
+          "description": "India Pale Ale - ambrata, 33 cl, 6,4% vol. Ambrata con profumi di frutta tropicale.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-cucumis",
+          "name": "CUCUMIS",
+          "description": "American Pale Ale - chiara, 33 cl, 5,2% vol. Dorata, fruttata e suadente.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-rosmary",
+          "name": "ROSMARY",
+          "description": "Blanche - chiara, 33 cl, 4,9% vol. Dissetante con sentori di rosmarino.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-piper",
+          "name": "PIPER",
+          "description": "Saison - chiara, 33 cl, 5,8% vol. Dorata e speziata, sorprendentemente beverina.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-pervinca",
+          "name": "PERVINCA",
+          "description": "Tripel - chiara, 33 cl, 8,5% vol. Doppio malto, dolce e raffinata. Frutta gialla ed eucalipto.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-alba",
+          "name": "ALBA",
+          "description": "Wee Heavy - ambrata scura, 33 cl, 8,2% vol. Affumicata, corposa, con note di caramello e torba (per intenditori).",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-stella",
+          "name": "STELLA",
+          "description": "Birra di Natale - ambrata, 33 cl, 9,0% vol. Rossa e speziata, con note di frutta rossa, miele e cannella.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-mengo",
+          "name": "MENGO",
+          "description": "Berliner Weisse - chiara, 33 cl, 4,2% vol. Acida, leggera, con polpa di mango.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-birra-yucca",
+          "name": "YUCCA",
+          "description": "Session IPA - chiara, 33 cl, 3,7% vol. Agrumata e fresca, tutta italiana.",
+          "priceCents": 500,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-box-3",
+          "name": "Componi la tua box (3 birre)",
+          "description": "Scegli 3 birre da 33 cl, anche ripetute. Portachiavi apribottiglie in omaggio.",
+          "priceCents": 1500,
+          "productType": "box",
+          "composition": [
+            {
+              "name": "Scegli 3 Birre (portachiavi apribottiglie in omaggio)",
+              "min": 3,
+              "max": 3,
+              "allowRepeat": true,
+              "alternatives": [
+                "ERICA gluten free",
+                "GRASS",
+                "ZANTE",
+                "CACTUS",
+                "CUCUMIS",
+                "ROSMARY",
+                "PIPER",
+                "PERVINCA",
+                "ALBA",
+                "STELLA",
+                "MENGO",
+                "YUCCA"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "xmenu-20261202-box-6",
+          "name": "Componi la tua box (6 birre)",
+          "description": "Scegli 6 birre da 33 cl, anche ripetute. Mini boccale di birra da 4 cl in omaggio.",
+          "priceCents": 3000,
+          "productType": "box",
+          "composition": [
+            {
+              "name": "Scegli 6 Birre (mini boccale di birra da 4 cl in omaggio)",
+              "min": 6,
+              "max": 6,
+              "allowRepeat": true,
+              "alternatives": [
+                "ERICA gluten free",
+                "GRASS",
+                "ZANTE",
+                "CACTUS",
+                "CUCUMIS",
+                "ROSMARY",
+                "PIPER",
+                "PERVINCA",
+                "ALBA",
+                "STELLA",
+                "MENGO",
+                "YUCCA"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bibite",
+      "description": "Bibite e acqua",
+      "products": [
+        {
+          "id": "demo-menu-20261125-coca-cola",
+          "name": "Coca-Cola",
+          "description": "Bottiglia in vetro da 33 cl.",
+          "priceCents": 300,
+          "productType": "product",
+          "packaging": "Bottiglia in vetro",
+          "volumeCl": 33
+        },
+        {
+          "id": "demo-menu-20261125-coca-zero",
+          "name": "Coca-Cola Zero",
+          "description": "Bottiglia in vetro da 33 cl.",
+          "priceCents": 300,
+          "productType": "product",
+          "packaging": "Bottiglia in vetro",
+          "volumeCl": 33
+        },
+        {
+          "id": "xmenu-20261202-coca-zero-dark",
+          "name": "Coca-Cola Zero Dark - zero caffeina",
+          "description": "Bottiglia in vetro da 33 cl.",
+          "priceCents": 300,
+          "productType": "product",
+          "packaging": "Bottiglia in vetro",
+          "volumeCl": 33
+        },
+        {
+          "id": "demo-menu-20261125-acqua-naturale",
+          "name": "Acqua naturale San Benedetto Millennium",
+          "description": "50 cl",
+          "priceCents": 150,
+          "productType": "product"
+        },
+        {
+          "id": "demo-menu-20261125-acqua-frizzante",
+          "name": "Acqua frizzante San Benedetto Millennium",
+          "description": "50 cl",
+          "priceCents": 150,
+          "productType": "product"
+        }
+      ]
+    },
+    {
+      "name": "Peccati di gola",
+      "description": "Se nessuno ti vede mentre lo mangi, quel dolce non ha calorie!",
+      "products": [
+        {
+          "id": "demo-menu-20261125-bocconcini-nutella",
+          "name": "Bocconcini di pane alla Nutella (6 pz.)",
+          "description": "Gustosi bocconcini di pane appena sfornati, ripieni di Nutella!",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-bella-elena",
+          "name": "Bella Elena (pere e cioccolato)",
+          "description": "Pasticceria Monfrini",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "demo-menu-20261125-sacher",
+          "name": "Sacher",
+          "description": "Pasticceria Monfrini",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "demo-menu-20261125-cheesecake-rossi",
+          "name": "Cheesecake ai frutti rossi",
+          "description": "Pasticceria Monfrini",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "demo-menu-20261125-cheesecake-pistacchio",
+          "name": "Cheesecake al pistacchio",
+          "description": "Pasticceria Monfrini",
+          "priceCents": 600,
+          "productType": "product"
+        },
+        {
+          "id": "xmenu-20261202-crostatina-pistacchio",
+          "name": "Crostatina al pistacchio e cioccolato",
+          "description": "Pasticceria Monfrini",
+          "priceCents": 600,
+          "productType": "product"
+        }
+      ]
+    }
+  ],
+  "extras": [
+    {
+      "name": "Pomodoro",
+      "priceCents": 100
+    },
+    {
+      "name": "Mozzarella",
+      "priceCents": 180
+    },
+    {
+      "name": "Datterini gialli",
+      "priceCents": 190
+    },
+    {
+      "name": "Datterini rossi",
+      "priceCents": 190
+    },
+    {
+      "name": "Mozzarella di bufala D.O.P.",
+      "priceCents": 200
+    },
+    {
+      "name": "Pesto di Pra’ senza aglio",
+      "priceCents": 210
+    },
+    {
+      "name": "Gorgonzola D.O.P.",
+      "priceCents": 180
+    },
+    {
+      "name": "Tonno al naturale",
+      "priceCents": 190
+    },
+    {
+      "name": "Cipolle fresche caramellate",
+      "priceCents": 150
+    },
+    {
+      "name": "Zucchine",
+      "priceCents": 180
+    },
+    {
+      "name": "Peperoni",
+      "priceCents": 190
+    },
+    {
+      "name": "Funghi con porcini",
+      "priceCents": 270
+    },
+    {
+      "name": "Brie",
+      "priceCents": 180
+    },
+    {
+      "name": "Salsiccia fresca",
+      "priceCents": 190
+    },
+    {
+      "name": "Aglio bianco",
+      "priceCents": 70
+    },
+    {
+      "name": "Olio EVO all’aglio",
+      "priceCents": 60
+    },
+    {
+      "name": "Origano pugliese bio",
+      "priceCents": 70
+    },
+    {
+      "name": "Würstel giganti del Trentino",
+      "priceCents": 190
+    },
+    {
+      "name": "Patate fresche al forno in tripla cottura",
+      "priceCents": 180
+    },
+    {
+      "name": "Salame piccante",
+      "priceCents": 180
+    },
+    {
+      "name": "Olio EVO al peperoncino",
+      "priceCents": 60
+    },
+    {
+      "name": "Acciughe del Mar Cantabrico",
+      "priceCents": 310
+    },
+    {
+      "name": "Prosciutto cotto di Praga",
+      "priceCents": 210
+    },
+    {
+      "name": "Carciofi gourmet con gambo",
+      "priceCents": 310
+    },
+    {
+      "name": "Olive taggiasche",
+      "priceCents": 190
+    },
+    {
+      "name": "Ricotta salata",
+      "priceCents": 190
+    },
+    {
+      "name": "Scamorza affumicata",
+      "priceCents": 180
+    },
+    {
+      "name": "Parmigiano Reggiano 12 mesi",
+      "priceCents": 190
+    },
+    {
+      "name": "Speck stagionato",
+      "priceCents": 190
+    },
+    {
+      "name": "Olio EVO al rosmarino",
+      "priceCents": 70
+    },
+    {
+      "name": "Olio EVO alla cipolla",
+      "priceCents": 60
+    },
+    {
+      "name": "Olio EVO al limone",
+      "priceCents": 70
+    },
+    {
+      "name": "Pepe nero in grani macinato al momento",
+      "priceCents": 50
+    },
+    {
+      "name": "Peperoncino frantumato",
+      "priceCents": 70
+    }
+  ],
+  "variant": {
+    "name": "Mozzarella senza lattosio",
+    "priceCents": 130
+  },
+  "verification": {
+    "applied": true,
+    "published": "La Pizza Speciale",
+    "products": 43,
+    "pizzas": 15,
+    "beers": 13,
+    "boxes": 2,
+    "drinks": 5,
+    "desserts": 6,
+    "revision": 175,
+    "otherDraftsPreserved": true,
+    "previousPublishedPreservedAsDraft": true,
+    "existingStocksPreserved": true,
+    "inventoryAdded": 29,
+    "verifiedAt": "2026-12-02T11:40:37.743Z",
+    "rereadVerified": true
+  }
+}
