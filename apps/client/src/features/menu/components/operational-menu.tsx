@@ -52,12 +52,12 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const { selections: choices, setSelections, recovered, recoveryMessage } = useSelectionRecovery(product, () => line ? menuSelections(line) : []);
-  const [notes, setNotes] = useState(line?.notes ?? "");
+  const notes = line?.notes ?? "";
   const groups = product.groups ?? [];
   const requiredGroup = groups.find(group => optionCount(group, choices) < group.min)?.id;
   const requiredRef = useRef<HTMLFieldSetElement>(null);
   const configured = groups.length > 0;
-  const lineQuantity = line?.quantity ?? quantity;
+  const [lineQuantity, setLineQuantity] = useState(line?.quantity ?? quantity);
   const preview = resolveMenuComposition(product, choices);
   const canSave = !disabled && product.available && preview.valid;
 
@@ -94,7 +94,9 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
     <form onSubmit={event => { event.preventDefault(); submit(); }}>
       <ProductDetailCover storeId={store.id} imageId={product.imageId}>
         <header className={styles.dialogHead}>
-          <div><h2 id={title}>{product.name}</h2>{product.description && <p>{product.description}</p>}</div>
+          <div><h2 id={title}>{product.name}</h2>{product.description && <p>{product.description}</p>}
+            {preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>{preview.composition.ingredients.join(", ")}</p>}
+          </div>
           <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Chiudi personalizzazione">×</button>
         </header>
       </ProductDetailCover>
@@ -147,15 +149,22 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
             <span className={styles.optionName}>{option.name}</span><span>{option.priceCents ? `+${menuMoney(option.priceCents)}` : ""}</span>
           </label>)}
         </fieldset>}
-        {preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>Ingredienti: {preview.composition.ingredients.join(", ")}</p>}
         <MenuFoodSummary food={preview.composition} avoid={avoid} showUnknown={Boolean(store.menu)} announce />
         <ProductPairings store={store} product={product} disabled={disabled} onChoose={onChoosePairing} />
-        <label className={styles.lineNotes}>Note per la cucina<input maxLength={500} value={notes} onChange={event => setNotes(event.target.value)} /></label>
       </div>
       <footer className={styles.dialogFoot}>
-        <div aria-live="polite"><strong>{menuMoney(preview.unitCents * lineQuantity)}</strong>
+        <div className={styles.priceQuantity}>
+          <div aria-live="polite"><strong>{menuMoney(preview.unitCents * lineQuantity)}</strong>
           {lineQuantity > 1 && <small>{lineQuantity} × {menuMoney(preview.unitCents)}</small>}
           {preview.composition.extraDiscountCents > 0 && <small>Sconto extra {menuMoney(preview.composition.extraDiscountCents * lineQuantity)}</small>}
+          </div>
+          <div className={styles.stepper} role="group" aria-label={`Quantità ${product.name}`}>
+            <button type="button" aria-label={`Diminuisci quantità ${product.name}`} disabled={disabled || lineQuantity <= 1}
+              onClick={() => setLineQuantity(current => Math.max(1, current - 1))}>−</button>
+            <output aria-label={`Quantità ${product.name}`} aria-live="polite">{lineQuantity}</output>
+            <button type="button" aria-label={`Aumenta quantità ${product.name}`} disabled={disabled || lineQuantity >= 100}
+              onClick={() => setLineQuantity(current => Math.min(100, current + 1))}>+</button>
+          </div>
         </div>
         <button type="submit" disabled={!canSave}>{recovered ? "Conferma modifica" : edit ? "Aggiorna scelta" : "Aggiungi"}</button>
       </footer>
@@ -210,8 +219,7 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
       </h4>
       {product.description && <p>{product.description}</p>}
       {product.showRecipeInMenu !== false && preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>{preview.composition.ingredients.join(", ")}</p>}
-      {!product.available ? <p className={styles.unavailable}>{product.soldOut ? "Esaurito" : "Non disponibile"}</p>
-        : product.maxAvailable !== undefined && <p className={styles.stock}>Quantità max disponibile: {product.maxAvailable}</p>}
+      {!product.available && <p className={styles.unavailable}>{product.soldOut ? "Esaurito" : "Non disponibile"}</p>}
       {product.extraOffer && product.extraOffer.quota > 0 && product.extraOffer.percent > 0 && <p className={styles.offer}>
         −{product.extraOffer.percent}% sui {product.extraOffer.quota} extra più costosi
       </p>}

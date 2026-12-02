@@ -24,7 +24,8 @@ test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastie
   const dialog = page.getByRole("dialog", { name: "Pizza", exact: true });
   async function confirmProduct() {
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("Note per la cucina")).toBeVisible();
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await expect(dialog.getByRole("status", { name: "Quantità Pizza", exact: true })).toHaveText("1");
     await dialog.getByRole("button", { name: "Aggiungi", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   }
@@ -49,16 +50,19 @@ test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastie
   await confirmProduct();
   await page.keyboard.press("Space");
   await confirmProduct();
-  const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
   await page.getByRole("link", { name: /^Carrello/ }).click();
   await page.getByRole("link", { name: /Vai al checkout/ }).click();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
-  const response = await quoting;
+  const verify = page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true });
+  await expect(verify).toBeEnabled();
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST"),
+    verify.click()
+  ]);
   expect(response.ok(), await response.text()).toBe(true);
   expect((await response.json()).totalCents).toBe(4000);
 });
 
-test("il gruppo conferma il prodotto dalla scheda prima di aggiungerlo alle scelte", async ({ page, context }) => {
+test("il gruppo conferma più porzioni dalla scheda senza note cucina", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina/gruppo`);
@@ -67,10 +71,22 @@ test("il gruppo conferma il prodotto dalla scheda prima di aggiungerlo alle scel
   await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Pizza", exact: true });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Note per la cucina").fill("Da dividere");
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Aumenta quantità Pizza", exact: true }).click();
+  await dialog.getByRole("button", { name: "Aumenta quantità Pizza", exact: true }).click();
+  await dialog.getByRole("button", { name: "Diminuisci quantità Pizza", exact: true }).click();
+  await expect(dialog.getByRole("status", { name: "Quantità Pizza", exact: true })).toHaveText("2");
+  await expect(dialog.locator("footer strong")).toHaveText(/16,00/);
+  const price = await dialog.locator("footer strong").boundingBox();
+  const counter = await dialog.getByRole("group", { name: "Quantità Pizza", exact: true }).boundingBox();
+  expect(counter!.x).toBeGreaterThan(price!.x + price!.width);
+  expect(Math.abs(counter!.y - price!.y)).toBeLessThan(30);
+  expect(await dialog.evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 255, 255)");
+  await dialog.screenshot({ path: testInfo.outputPath("simple-product-quantity-mobile.png") });
   await dialog.getByRole("button", { name: "Aggiungi", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("link", { name: /^Carrello/ }).click();
   await expect(page.getByLabel("Le mie scelte").getByRole("button", { name: "Aumenta quantità Pizza di Alice", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Le mie scelte").getByRole("textbox", { name: "Note per Pizza di Alice", exact: true })).toHaveValue("Da dividere");
+  await expect(page.getByLabel("Le mie scelte").getByRole("textbox", { name: "Note per Pizza di Alice", exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Le mie scelte").getByRole("article").filter({ has: page.getByRole("button", { name: "Aumenta quantità Pizza di Alice", exact: true }) }).locator("span[aria-live=polite]")).toHaveText("2");
 });

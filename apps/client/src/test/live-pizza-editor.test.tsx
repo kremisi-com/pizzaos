@@ -393,8 +393,9 @@ describe("schede prodotto e abbinamenti", () => {
     expect(domScreen.queryByText("Abbinamenti consigliati")).toBeNull();
     domFireEvent.click(domScreen.getByRole("button", { name: `Aggiungi ${product.name}` }));
     const heading = domScreen.getByRole("heading", { name: "Abbinamenti consigliati" });
-    const notes = domScreen.getByLabelText(type === "product" ? "Note per la cucina" : "Messaggio opzionale");
-    expect(heading.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = type === "product" ? null : domScreen.getByLabelText("Messaggio opzionale");
+    if (notes) expect(heading.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    else expect(domScreen.queryByRole("textbox")).toBeNull();
     if (type !== "product") {
       domFireEvent.click(domScreen.getByRole("button", { name: /^Ingredienti/ }));
       expect(domScreen.queryByRole("button", { name: type === "sandwich" ? "Pomodoro extra" : "Mozzarella extra" })).toBeNull();
@@ -403,11 +404,11 @@ describe("schede prodotto e abbinamenti", () => {
       domFireEvent.click(extras);
       domFireEvent.click(domScreen.getByRole("button", { name: type === "sandwich" ? "Formaggio escluso" : "Basilico escluso" }));
     }
-    domFireEvent.change(notes, { target: { value: "Da dividere" } });
+    if (notes) domFireEvent.change(notes, { target: { value: "Da dividere" } });
     domFireEvent.click(domScreen.getByRole("button", { name: "Aggiungi Acqua al carrello" }));
     expect(save).toHaveBeenCalledWith({ productId: drink.id, quantity: 1, optionIds: [], notes: "" });
     expect(domScreen.getByRole("dialog", { name: product.name })).toBeTruthy();
-    expect((notes as HTMLInputElement).value).toBe("Da dividere");
+    if (notes) expect((notes as HTMLInputElement).value).toBe("Da dividere");
     domFireEvent.click(domScreen.getByRole("button", { name: "Chiudi personalizzazione" }));
     expect(domScreen.queryByText("Abbinamenti consigliati")).toBeNull();
     expect(save).toHaveBeenCalledTimes(1);

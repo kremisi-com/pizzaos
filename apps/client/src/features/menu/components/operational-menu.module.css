@@ -197,7 +197,7 @@
   accent-color: var(--pizzaos-color-primary);
 }
 
-.food p, .ingredients, .stock, .unavailable, .warning {
+.food p, .ingredients, .unavailable, .warning {
   font-size: .8rem;
   line-height: 1.4;
   margin: 5px 0 0;
@@ -219,7 +219,7 @@
   border: 1px solid var(--pizzaos-color-border);
   border-radius: 22px;
   color: var(--pizzaos-color-foreground);
-  background: var(--pizzaos-color-surface-muted);
+  background: var(--pizzaos-color-background-accent);
   box-shadow: 0 20px 68px color-mix(in srgb, var(--pizzaos-brand-navy) 27%, transparent);
 }
 
@@ -356,6 +356,10 @@
 .dialogFoot strong {
   font-size: 1.15rem;
 }
+
+.priceQuantity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.priceQuantity output { min-width: 2ch; text-align: center; }
+.dialogFoot { flex-wrap: wrap; }
 
 @media (max-width: 480px) {
   .item { padding: 11px; gap: 10px; }

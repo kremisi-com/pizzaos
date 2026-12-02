@@ -29,7 +29,8 @@ it.each(products)("mostra solo la foto pubblicata nel dettaglio $name, anche in 
   expect(image!.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   domFireEvent.error(image!);
   expect(dialog.querySelector("img")).toBeNull();
-  expect(domWithin(dialog).getByDisplayValue("Fresca")).toBeTruthy();
+  if (product.id === "bibita") expect(domWithin(dialog).queryByRole("textbox")).toBeNull();
+  else expect(domWithin(dialog).getByDisplayValue("Fresca")).toBeTruthy();
   domFireEvent.click(domWithin(dialog).getByRole("button", { name: "Chiudi personalizzazione" }));
   expect(domScreen.queryByRole("dialog")).toBeNull();
 });
