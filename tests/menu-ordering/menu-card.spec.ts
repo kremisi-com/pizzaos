@@ -1,9 +1,15 @@
 import { expect, test } from "./fixture";
+import type { IndividualStore } from "@pizzaos/domain";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3731";
 
 test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastiera", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+    const response = await route.fetch();
+    const store: IndividualStore = await response.json();
+    await route.fulfill({ response, json: { ...store, products: store.products.map(product => ({ ...product, allergens: [] })) } });
+  });
   await page.goto(`${clientOrigin}/ordina`);
   const trigger = page.getByRole("button", { name: "Aggiungi Pizza", exact: true });
   const card = page.getByRole("article").filter({ has: trigger });
@@ -31,6 +37,13 @@ test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastie
   }
   await trigger.click();
   await expect(dialog).toBeVisible();
+  const header = dialog.locator("header");
+  const footer = dialog.locator("footer");
+  await expect(header).toHaveCSS("border-bottom-width", "0px");
+  await expect(footer).toHaveCSS("border-top-width", "1px");
+  const headerBox = await header.boundingBox();
+  const footerBox = await footer.boundingBox();
+  expect(Math.abs(footerBox!.y - headerBox!.y - headerBox!.height)).toBeLessThan(1);
   await dialog.getByRole("button", { name: "Chiudi personalizzazione" }).click();
   await expect(page.getByRole("link", { name: /^Carrello/ })).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => {
