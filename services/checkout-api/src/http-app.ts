@@ -49,7 +49,7 @@ const line = { type: "object", additionalProperties: false, required: ["productI
 } };
 const cart = { type: "object", additionalProperties: false, required: ["storeId", "lines", "mode", "slotId", "notes"], properties: {
   storeId: text, lines: { type: "array", minItems: 1, maxItems: 100, items: line },
-  mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, notes,
+  mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, flexibleSlotId: text, notes,
   benefits: { type: "object", additionalProperties: false, required: ["couponCodes", "redeemReward"], properties: { couponCodes: { type: "array", maxItems: 10, items: { type: "string" } }, redeemReward: { type: "boolean" } } },
   address: { type: "object", additionalProperties: false, required: ["text", "latitude", "longitude"], properties: {
     text, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }
@@ -208,8 +208,9 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const rawCart = input.cart;
     if (!rawCart || typeof rawCart !== "object" || Array.isArray(rawCart)) return invalid();
     const cartInput = rawCart as Record<string, unknown>;
-    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "notes", "address", "benefits"].includes(key))) return invalid();
+    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "flexibleSlotId", "notes", "address", "benefits"].includes(key))) return invalid();
     if (typeof cartInput.storeId !== "string" || typeof cartInput.notes !== "string" || typeof cartInput.mode !== "string" || (cartInput.slotId !== null && typeof cartInput.slotId !== "string")) return invalid();
+    if (cartInput.flexibleSlotId !== undefined && (typeof cartInput.flexibleSlotId !== "string" || !cartInput.flexibleSlotId.trim() || cartInput.slotId === null)) return invalid();
     if (allowed.length > 1 && ["fingerprint", "phone", "method", "idempotencyKey"].some(key => typeof input[key] !== "string")) return invalid();
     if (cartInput.benefits !== undefined) { try { normalizePromotionSelection(cartInput.benefits); } catch { return invalid(); } }
     if (Array.isArray(cartInput.lines)) for (const entry of cartInput.lines) {

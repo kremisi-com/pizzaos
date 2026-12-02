@@ -119,6 +119,18 @@ D75 estende D24 con una settimana tipo per sede, nel fuso della sede. Da **Profi
 
 [Requisiti del calendario](../../design/2026-11-23-order-calendar/calendar/REQUIREMENTS.md) · [Prove del servizio](../../../services/checkout-api/src/order-calendar.test.ts) · [Percorso browser](../../../tests/e2e/order-calendar.spec.ts).
 
+### Scelta di data e orario
+
+Il checkout operativo individuale e del gruppo presenta **Appena possibile**, **Scegli orario** e **Orario flessibile - 3% sconto**. La prima opzione conserva il testo «Prima fascia disponibile: … L'orario sarà confermato nella verifica del totale.» e non richiede una data manuale. Le altre mostrano il giorno e gli slot canonici della sede: singoli su due colonne oppure coppie non sovrapposte di finestre consecutive a tutta larghezza, senza attraversare pause o giorni diversi. Le finestre complete rimangono riconoscibili e non selezionabili; una coppia è selezionabile se almeno una finestra ha posti.
+
+Il giorno corrente nel fuso sede è la scelta iniziale. **Cambia data** apre un pannello dal basso con i giorni del catalogo, data selezionata e chiusura senza modifiche. Scegliere una data chiude il pannello, aggiorna gli slot e richiede una nuova scelta dell'orario; una selezione incompleta non consente la verifica e non equivale ad Appena possibile. Il pannello supporta tastiera, Escape e ritorno del focus al comando di apertura.
+
+Per la fascia flessibile, la verifica server assegna la prima finestra disponibile della coppia e la mostra nel riepilogo. La prenotazione occupa un solo posto nella finestra assegnata. Se la coppia cambia, perde capacità o non è più valida, l'invio richiede correzione oppure nuova verifica del riepilogo: il client non può inventare disponibilità.
+
+Il servizio applica il **3% sui prodotti dopo coupon e premio**, cumulabile con questi, escludendo la consegna e arrotondando il beneficio ai centesimi per difetto come le percentuali esistenti. Nel gruppo i contributi già pagati rimangono invariati e il beneficio riguarda solo i prodotti ancora da pagare. Lo sconto effettivo è distinto nel riepilogo verificato, conservato nell'ordine e incluso nel netto usato per punti e rimborsi. Le aggiunte successive mantengono i benefici originali, senza ricevere nuovamente il 3%.
+
+Entrambi gli identificativi della coppia rimangono nel draft e nella richiesta originale per il retry; nessun importo fidato è salvato come scelta. L'admin continua a gestire calendario e capacità dal Profilo. La demo POC mantiene il proprio percorso separato. [Approvazione](../decisions.md#scelta-data-e-orario-nel-checkout--2-dicembre-2026), [requisiti e contratti](../../design/2026-12-02-checkout-timing/design.md). Test: `order-slot-timing.acceptance.test.tsx`, `individual-draft.test.ts`, `flexible-ordering.acceptance.test.ts` e percorso browser checkout. Le prove locali dell'incremento sono registrate nel riesame SDD; non attestano un deploy.
+
 ## Decisioni e fonti correnti
 
 Le regole del flusso sono approvate da D18/D49, D27/D42/D50, D24/D41/D51, D23/D52, D17/D30/D40/D54 e D28/D29/D55, integrate da gruppo/promozioni/email D61–D69 e dalle successive decisioni menu/calendario. L'esclusione iniziale di queste estensioni dal primo incremento non è più un limite del flusso corrente. Gli abbonamenti restano esclusi. D16/D31 continuano a riguardare l'avvio in esercizio.

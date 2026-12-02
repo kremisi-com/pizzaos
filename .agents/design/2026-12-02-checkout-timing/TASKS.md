@@ -1,0 +1,2 @@
+- [x] **timing-ui**: Modalità, slot e pannello data accessibile con verifica indipendente.
+- [x] **flexible-ordering**: Contratti, calcolo canonico, persistenza e verifica ordine flessibile dopo conferma delle regole economiche.

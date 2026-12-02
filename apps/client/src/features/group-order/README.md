@@ -37,6 +37,8 @@ Il carrello tiene aperte le scelte personali e rende espandibili le altre person
 
 `GroupCheckout` compone la stessa presentazione del checkout individuale con fasce dettagliate e focus sul riepilogo verificato. La schermata proprietaria conserva port, revisioni, tentativi e callback economiche. Il dock riserva dinamicamente spazio nel documento e resta sopra la navbar. Copertura aggiuntiva: `persistent-group.test.tsx`, `promotions-zero-total.test.tsx`, geometria e navigazione mobile/desktop in `tests/e2e/persistent-group.spec.ts`. [Allineamento approvato](../../../../../.agents/design/2026-11-27-group-ui-alignment/design.md).
 
+La presentazione dettagliata include le tre opzioni Quando?, coppie di slot flessibili e pannello Cambia data. Il servizio conferma una finestra della coppia nella verifica e applica il 3% dopo gli altri benefici ai soli prodotti ancora da pagare; le quote pagate restano bloccate. [Regole e casi limite](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
+
 Le Box usano i prodotti del catalogo e lo stesso risolutore dei Menu anche nel gruppo. Quantità delle scelte e della riga restano distinte; snapshot pagati continuano a prevalere sul catalogo corrente. Il servizio conserva quantità, prezzi e ricette nelle quote e nell’ordine canonico. Copertura HTTP `catalog-boxes.acceptance.test.ts` e client `catalog-boxes.test.tsx`.
 
 ## Carrello unico: verifiche dell’incremento

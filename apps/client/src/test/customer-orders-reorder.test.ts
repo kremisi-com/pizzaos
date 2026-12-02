@@ -19,6 +19,14 @@ const draftKey = "pizzaos.individual-cart.v1";
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 describe("riordino nel carrello operativo", () => {
+  it("elimina entrambe le finestre flessibili quando ricrea un ordine storico", async () => {
+    const order = purchased();
+    order.cart.flexibleSlotId = "seconda-vecchia-fascia";
+    await reorderCustomerOrder({ orders: async () => [order] }, window.localStorage, order);
+    const stored = JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as { cart: IndividualOrder["cart"] };
+    expect(stored.cart.slotId).toBeNull();
+    expect(stored.cart.flexibleSlotId).toBeUndefined();
+  });
   it("ricrea soltanto composizione acquistata, senza fascia e benefici precedenti", async () => {
     const order = purchased();
     const before = structuredClone(order);

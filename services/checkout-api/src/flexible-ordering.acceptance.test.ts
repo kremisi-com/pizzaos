@@ -1,0 +1,94 @@
+// @vitest-environment node
+// Independent acceptance tests derived from REQUIREMENTS.md and CONTRACT_DESIGN.md.
+import { describe, expect, it, vi } from "vitest";
+import type { IndividualActor, IndividualCart, IndividualStore } from "@pizzaos/domain";
+import type { OrderingPayments, OrderingRepository, OrderingState } from "./ordering-contract";
+import { createOrderingService } from "./ordering-service";
+
+const owner: IndividualActor = { id: "owner", name: "Responsabile", email: "owner@example.it" };
+const customer: IndividualActor = { id: "buyer", name: "Cliente", email: "buyer@example.it" };
+const at = (hours: string) => `2026-12-02T${hours}:00Z`;
+const configuration = (): IndividualStore => ({
+  id: "roma", name: "Roma", acceptingOrders: true, latitude: 41, longitude: 12, timeZone: "Europe/Rome",
+  ingredients: [], products: [{ id: "pizza", name: "Pizza", description: "", priceCents: 800, available: true, allergens: [], ingredients: {}, options: [] }],
+  deliveryBands: [{ upToKm: 10, minimumCents: 0, feeCents: 300 }],
+  slots: [
+    { id: "first", startsAt: at("11:00"), endsAt: at("11:30"), capacity: 1 },
+    { id: "second", startsAt: at("11:30"), endsAt: at("12:00"), capacity: 1 },
+    { id: "gap", startsAt: at("17:00"), endsAt: at("17:30"), capacity: 1 },
+    { id: "tomorrow", startsAt: "2026-12-03T11:00:00Z", endsAt: "2026-12-03T11:30:00Z", capacity: 1 },
+  ],
+});
+function cart(overrides: Partial<IndividualCart> = {}): IndividualCart {
+  return { storeId: "roma", mode: "pickup", slotId: "first", flexibleSlotId: "second", notes: "", lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }], ...overrides };
+}
+async function fixture(store = configuration()) {
+  let state: OrderingState = { stores: {}, memberships: [], orders: {}, idempotency: {}, events: [], cursor: 0 };
+  let tail = Promise.resolve();
+  const repository: OrderingRepository = {
+    transact<T>(work: (candidate: OrderingState) => T | Promise<T>): Promise<T> {
+      const operation = tail.then(async () => { const candidate = structuredClone(state); const result = await work(candidate); state = candidate; return structuredClone(result); });
+      tail = operation.then(() => undefined, () => undefined); return operation;
+    },
+  };
+  const unexpected = async (): Promise<never> => { throw new Error("Nessun pagamento remoto previsto"); };
+  const payments: OrderingPayments = { create: vi.fn(unexpected), read: unexpected, cancel: unexpected, refund: unexpected, readRefund: unexpected };
+  let sequence = 0;
+  const service = createOrderingService({ repository, payments, superadminEmails: [owner.email], now: () => new Date("2026-12-02T09:00:00Z"), id: () => `order-${++sequence}` });
+  await service.saveStore(owner, store);
+  const input = async (value = cart(), key = "checkout") => ({ cart: value, fingerprint: (await service.quote(value)).fingerprint, method: "cash" as const, phone: "3331234567", idempotencyKey: key });
+  return { service, payments, input };
+}
+
+describe("preventivo flessibile autorevole", () => {
+  it("sconta solo i prodotti e conserva la finestra assegnata nell'ordine e nel retry", async () => {
+    const f = await fixture();
+    const value = cart({ mode: "delivery", address: { text: "Sede", latitude: 41, longitude: 12 } });
+    const quote = await f.service.quote(value);
+    expect(quote).toMatchObject({ subtotalCents: 1552, deliveryCents: 300, flexibleDiscountCents: 48, totalCents: 1852, slotId: "first", slotStartsAt: at("11:00"), slotEndsAt: at("11:30") });
+    const request = await f.input(value);
+    const result = await f.service.checkout(customer, request);
+    expect(result.order.cart).toMatchObject({ slotId: "first", flexibleSlotId: "second" });
+    expect(result.order.quote).toMatchObject({ flexibleDiscountCents: 48, totalCents: 1852 });
+    expect((await f.service.checkout(customer, request)).order.id).toBe(result.order.id);
+  });
+
+  it("sceglie la seconda finestra quando la prima è piena senza aggiungere capacità", async () => {
+    const store = configuration(); store.slots[0]!.capacity = 0;
+    const f = await fixture(store);
+    expect(await f.service.quote(cart())).toMatchObject({ slotId: "second", slotStartsAt: at("11:30"), slotEndsAt: at("12:00"), flexibleDiscountCents: 48 });
+    await f.service.checkout(customer, await f.input());
+    await expect(f.service.quote(cart())).rejects.toMatchObject({ code: "slot_unavailable" });
+  });
+
+  it.each(["gap", "tomorrow", "missing", "first"])("rifiuta la seconda finestra non valida %s", async second => {
+    const f = await fixture();
+    await expect(f.service.quote(cart({ flexibleSlotId: second }))).rejects.toMatchObject({ code: "slot_unavailable" });
+  });
+
+  it.each([{ slotId: null, flexibleSlotId: "second" }, { slotId: "", flexibleSlotId: "" }, { slotId: "first", flexibleSlotId: "" }])("rifiuta selezioni incomplete %j", async selection => {
+    const f = await fixture();
+    await expect(f.service.quote(cart(selection))).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("non applica lo sconto alla scelta singola o ASAP e arrotonda per difetto", async () => {
+    const store = configuration(); store.products[0]!.priceCents = 801;
+    const f = await fixture(store);
+    expect(await f.service.quote(cart({ lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] }))).toMatchObject({ subtotalCents: 777, flexibleDiscountCents: 24 });
+    for (const slotId of [null, "first"]) {
+      const quote = await f.service.quote(cart({ slotId, flexibleSlotId: undefined }));
+      expect(quote.totalCents).toBe(1602);
+      expect(quote.flexibleDiscountCents ?? 0).toBe(0);
+    }
+  });
+
+  it("richiede nuova conferma se un altro checkout consuma la prima finestra", async () => {
+    const f = await fixture(); const request = await f.input();
+    const single = cart({ flexibleSlotId: undefined });
+    await f.service.checkout(owner, await f.input(single, "occupy-first"));
+    expect((await f.service.quote(cart())).slotId).toBe("second");
+    await expect(f.service.checkout(customer, request)).rejects.toMatchObject({ code: "price_changed" });
+    expect(f.payments.create).not.toHaveBeenCalled();
+    expect(await f.service.orders(customer)).toEqual([]);
+  });
+});

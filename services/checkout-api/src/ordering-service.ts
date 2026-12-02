@@ -15,6 +15,7 @@ import type {
 } from "@pizzaos/domain";
 import type { RiderOrderingService, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund, GroupCanonicalContext, GroupOrderingCapability } from "./ordering-contract";
 import { normalizePromotionSelection } from "./promotions/selection";
+import { flexiblePricing } from "./flexible-pricing";
 import { addressConfirmation, readAddressConfirmation, storeAddressLimit, storeLocationKey } from "./store-address";
 import {
   initialMenuWorkspace, normalizeFoodPreferences, validateDraftHeader, validateMenuDraft, validateMenuFood, validateMenuSelections
@@ -182,11 +183,15 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
 }
 function validCart(value: IndividualCart): void {
   if (!record(value)) fail("invalid_input", "Carrello non valido.");
-  if (Object.keys(value).some(key => !["storeId", "notes", "mode", "slotId", "lines", "address", "benefits"].includes(key))) fail("invalid_input", "Campi carrello non validi.");
+  if (Object.keys(value).some(key => !["storeId", "notes", "mode", "slotId", "flexibleSlotId", "lines", "address", "benefits"].includes(key))) fail("invalid_input", "Campi carrello non validi.");
   if (value.benefits !== undefined) { try { normalizePromotionSelection(value.benefits); } catch { fail("invalid_input", "Selezione benefici non valida."); } }
   text(value.storeId); text(value.notes, 2000, true);
   if (value.mode !== "pickup" && value.mode !== "delivery") fail("invalid_input", "Modalità ordine non valida.");
   if (value.slotId !== null) text(value.slotId);
+  if (value.flexibleSlotId !== undefined) {
+    identifier(value.flexibleSlotId);
+    if (value.slotId === null) invalid("Seleziona entrambe le fasce flessibili.");
+  }
   if (!Array.isArray(value.lines) || value.lines.length === 0 || value.lines.length > 100) fail("invalid_input", "Inserisci almeno un prodotto.");
   for (const line of value.lines) {
     if (!record(line)) fail("invalid_input", "Riga carrello non valida.");
@@ -213,6 +218,7 @@ function validCart(value: IndividualCart): void {
 function cleanCart(cart: IndividualCart): IndividualCart {
   return {
     storeId: cart.storeId, mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
+    ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     lines: cart.lines.map(line => ({ ...(line.kind ? { kind: line.kind } : {}), productId: line.productId, quantity: line.quantity, notes: line.notes, optionIds: [...line.optionIds].sort(),
       ...(line.selections !== undefined ? { selections: [...line.selections].sort((left, right) => left.optionId.localeCompare(right.optionId))
         .map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
@@ -442,7 +448,22 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const { lines, subtotalCents, recipe } = priceLinesIn(state, cart.storeId, cart.lines, context);
     const instant = now().getTime();
     ensureCalendar(state, store, instant);
-    const slot = reservedSlot ?? remainingSlots(state, store, instant).find(item => item.capacity > 0 && (cart.slotId === null || item.id === cart.slotId));
+    const slots = reservedSlot ? [] : remainingSlots(state, store, instant);
+    let candidates = slots;
+    if (cart.flexibleSlotId !== undefined) {
+      const first = slots.find(item => item.id === cart.slotId);
+      const second = slots.find(item => item.id === cart.flexibleSlotId);
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: store.timeZone ?? "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
+      if (!first?.endsAt || !second?.endsAt || first.id === second.id
+        || !Number.isFinite(Date.parse(first.endsAt)) || !Number.isFinite(Date.parse(second.endsAt))
+        || Date.parse(first.startsAt) >= Date.parse(first.endsAt) || Date.parse(second.startsAt) >= Date.parse(second.endsAt)
+        || Date.parse(first.endsAt) !== Date.parse(second.startsAt)
+        || day.format(new Date(first.startsAt)) !== day.format(new Date(second.startsAt))) {
+        fail("slot_unavailable", "Le fasce flessibili non sono più disponibili: scegli un nuovo orario.");
+      }
+      candidates = [first, second];
+    }
+    const slot = reservedSlot ?? candidates.find(item => item.capacity > 0 && (cart.flexibleSlotId !== undefined || cart.slotId === null || item.id === cart.slotId));
     if (!slot) fail("slot_unavailable", "La fascia non è più disponibile: scegli un nuovo orario.");
     let deliveryCents = 0;
     if (cart.mode === "delivery" && cart.address) {
@@ -874,15 +895,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
   function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor) {
     const result = quoteIn(state, cart, undefined, context);
-    if (!options.priceQuote || cart.benefits === undefined) return result;
+    if ((!options.priceQuote || cart.benefits === undefined) && cart.flexibleSlotId === undefined) return result;
     const unpaidIndexes = result.quote.lines.flatMap((_, index) => context.lockedLines.some(item => item.index === index) ? [] : [index]);
     const unpaidLines = unpaidIndexes.map(index => result.quote.lines[index]);
     const subtotalCents = unpaidLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0);
-    const priced = options.priceQuote(state, { ...cart, lines: unpaidIndexes.map(index => cart.lines[index]) }, { ...result.quote, lines: unpaidLines, subtotalCents, totalCents: subtotalCents + result.quote.deliveryCents }, actor);
+    const unpaidCart = { ...cart, lines: unpaidIndexes.map(index => cart.lines[index]) };
+    const unpaidQuote = { ...result.quote, lines: unpaidLines, subtotalCents, totalCents: subtotalCents + result.quote.deliveryCents };
+    const priced = flexiblePricing(unpaidCart, options.priceQuote ? options.priceQuote(state, unpaidCart, unpaidQuote, actor) : unpaidQuote);
     const prepaidSubtotal = result.quote.subtotalCents - subtotalCents;
     const promotions = priced.promotions ? { ...priced.promotions, originalSubtotalCents: priced.promotions.originalSubtotalCents + prepaidSubtotal, netSubtotalCents: priced.promotions.netSubtotalCents + prepaidSubtotal,
       lines: result.quote.lines.map((line, index) => { const unpaid = unpaidIndexes.indexOf(index); return unpaid >= 0 ? priced.promotions!.lines[unpaid] : { productId: line.productId, grossCents: line.unitCents * line.quantity, discountCents: 0, netCents: line.unitCents * line.quantity }; }) } : undefined;
-    return { ...result, quote: { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) } };
+    return { ...result, quote: { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(priced.flexibleDiscountCents !== undefined ? { flexibleDiscountCents: priced.flexibleDiscountCents } : {}), ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) } };
   }
   function restorePrepaid(state: State, order: IndividualOrder) {
     const context = state.groupCheckouts?.[order.id];
@@ -913,7 +936,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         const canonical = context ? groupQuoteIn(state, input.cart, context, user) : quoteIn(state, input.cart);
         const recipe = canonical.recipe;
-        const quote = !context && options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote;
+        const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
         if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid("Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
         if (pending) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
@@ -1143,7 +1166,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
-    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote); }); },
+    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);

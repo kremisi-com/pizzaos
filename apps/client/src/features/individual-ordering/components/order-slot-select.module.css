@@ -1,0 +1,29 @@
+.root { color: var(--pizzaos-color-foreground); }
+.mode { display: grid; gap: 8px; margin-top: 20px; font-size: .9rem; font-weight: 650; }
+.root .mode select { width: 100%; min-height: 48px; box-sizing: border-box; padding: 12px; border: 1px solid var(--pizzaos-color-foreground); border-radius: 12px; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); font: inherit; }
+.preview { font-size: .82rem; line-height: 1.5; color: var(--pizzaos-color-foreground-muted); }
+.dateRow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 12px; font-size: .95rem; }
+.root .changeDate { min-height: 44px; margin: -8px 0; padding: 8px 0; border: 0; background: transparent; color: var(--pizzaos-color-primary-text); font: inherit; font-size: .85rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.flexible { grid-template-columns: minmax(0, 1fr); }
+.root .slot { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; box-sizing: border-box; margin: 0; padding: 12px 8px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; background: var(--pizzaos-color-background-accent); font-size: .95rem; font-weight: 750; cursor: pointer; }
+.slot input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.slot:has(input:checked) { border-color: var(--pizzaos-color-primary-text); background: var(--pizzaos-color-primary-soft); box-shadow: inset 0 0 0 1px var(--pizzaos-color-primary-text); }
+.slot:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.slot:has(input:focus-visible) { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.check { display: none; color: var(--pizzaos-color-primary-text); font-size: 1.15rem; line-height: 1; }
+.slot:has(input:checked) .check { display: inline; }
+.slot small { display: block; margin-top: 3px; font-size: .7rem; font-weight: 500; text-align: center; }
+.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 680px; max-height: min(80dvh, 720px); box-sizing: border-box; margin: 0 auto; padding: 0; border: 0; border-radius: 28px 28px 0 0; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background); font: inherit; overflow-y: auto; overscroll-behavior: contain; }
+.sheet::backdrop { background: color-mix(in srgb, var(--pizzaos-color-foreground) 58%, transparent); }
+.sheetContent { padding: 14px 20px calc(24px + env(safe-area-inset-bottom)); }
+.handle { width: 48px; height: 5px; margin: 0 auto 16px; border-radius: 10px; background: var(--pizzaos-color-border); }
+.sheetHeader { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+.sheetHeader h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+.sheetHeader button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; color: var(--pizzaos-color-foreground); background: transparent; font: inherit; font-size: 2rem; cursor: pointer; }
+.days { display: grid; gap: 12px; }
+.days button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 64px; box-sizing: border-box; padding: 16px; border: 1px solid var(--pizzaos-color-border); border-radius: 14px; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); font: inherit; font-weight: 750; text-align: left; cursor: pointer; }
+.days button[aria-pressed="true"] { border-color: var(--pizzaos-color-primary-text); background: var(--pizzaos-color-primary-soft); box-shadow: inset 0 0 0 1px var(--pizzaos-color-primary-text); }
+.dayIndicator { flex: 0 0 auto; width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--pizzaos-color-foreground-muted); border-radius: 50%; }
+[aria-pressed="true"] > .dayIndicator { border-color: var(--pizzaos-color-primary-text); background: var(--pizzaos-color-primary-text); box-shadow: inset 0 0 0 3px var(--pizzaos-color-primary-soft); }
+.root :is(select, button):focus-visible, .sheet button:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }

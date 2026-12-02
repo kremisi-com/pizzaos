@@ -45,7 +45,7 @@ describe("contratto della vista carrello individuale", () => {
     store.menu = { id: "menu", name: "Menu", kitchenNotice, sections: [] };
     seed();
     renderDom(<IndividualOrderingScreen api={api} view="checkout" />);
-    await domWaitFor(() => expect(domScreen.getByLabelText("Quando?").querySelector('option[value="sera"]')).not.toBeNull());
+    await domScreen.findByText(/Prima fascia disponibile:/);
     expect(domScreen.queryByText(kitchenNotice)).toBeNull();
   });
 

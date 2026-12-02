@@ -62,6 +62,7 @@ export function PromotionSummary({ quote }: { quote: IndividualQuote }) {
     <dl><div><dt>Prodotti prima degli sconti</dt><dd>{money(benefits.originalSubtotalCents)}</dd></div></dl>
     <p className={styles.small}>Sconti coupon</p><ul className={styles.movements}>{benefits.coupons.map(coupon => <li key={coupon.id}>{coupon.code}: −{money(coupon.discountCents)}</li>)}</ul>
     <dl><div><dt>Premio fedeltà</dt><dd>−{money(benefits.rewardDiscountCents)}{benefits.redeemedPoints > 0 ? ` (${benefits.redeemedPoints} ${benefits.redeemedPoints === 1 ? "punto" : "punti"})` : ""}</dd></div>
+      {quote.flexibleDiscountCents !== undefined && <div><dt>Orario flessibile - 3% sconto</dt><dd>−{money(quote.flexibleDiscountCents)}</dd></div>}
       <div><dt>Prodotti netti</dt><dd>{money(benefits.netSubtotalCents)}</dd></div><div><dt>Consegna</dt><dd>{money(quote.deliveryCents)}</dd></div>
       <div className={styles.total}><dt>Totale</dt><dd>{money(quote.totalCents)}</dd></div></dl>
     <p className={styles.small}>Il premio riduce solo i prodotti, fino al residuo disponibile. I punti maturano sul netto prodotti a ordine completato.</p>

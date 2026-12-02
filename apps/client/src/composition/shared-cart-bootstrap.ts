@@ -108,7 +108,7 @@ async function replayTransfer(api: ReplayApi, pending: { scope: string; transfer
       if (!api.create) throw new Error("Riapri il gruppo per recuperare il trasferimento originale.");
       const cart = transfer.cart;
       group = await api.create({ storeId: transfer.storeId, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey,
-        ...(cart ? { fulfillment: { mode: cart.mode, slotId: cart.slotId, notes: cart.notes, ...(cart.address ? { address: cart.address } : {}), ...(cart.benefits ? { benefits: cart.benefits } : {}) } } : {}) });
+        ...(cart ? { fulfillment: { mode: cart.mode, slotId: cart.slotId, ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}), notes: cart.notes, ...(cart.address ? { address: cart.address } : {}), ...(cart.benefits ? { benefits: cart.benefits } : {}) } } : {}) });
     } else if (transfer.kind === "transfer" && transfer.groupId && transfer.revision !== undefined) {
       group = await api.transfer(transfer.groupId, { revision: transfer.revision, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey });
     } else if (transfer.groupId) {

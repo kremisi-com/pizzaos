@@ -69,7 +69,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action" : method === "card" && quote?.totalCents !== 0);
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
-  const verifyBlocked = busy || !hasLines || !store?.acceptingOrders || unresolved || !!attempt ||
+  const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
+  const verifyBlocked = busy || !hasLines || !store?.acceptingOrders || unresolved || !!attempt || timingIncomplete ||
     (cart.mode === "delivery" && !hasDeliveryPoint(cart.address));
   const hasCardKey = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 
@@ -85,6 +86,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
+  else if (timingIncomplete) reason = "Scegli una fascia disponibile prima di verificare il totale.";
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
   else if (!quote && hadQuote.current) reason = "L'ordine è cambiato. Verifica nuovamente disponibilità e totale prima di confermare.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
@@ -110,7 +112,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
             disabled={frozen} onChange={address => onChange({ ...cart, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} value={cart.slotId} detailed onChange={slotId => onChange({ ...cart, slotId })} onFocus={onCatalogRefresh} />
+          <OrderSlotSelect store={store} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
+            onChange={(slotId, flexibleSlotId) => onChange({ ...cart, slotId, flexibleSlotId })} onFocus={onCatalogRefresh} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => onChange({ ...cart, notes: event.target.value })} /></label>
         </fieldset>
       </section>

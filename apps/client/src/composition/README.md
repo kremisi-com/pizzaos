@@ -14,6 +14,8 @@ Feature screens may use the provider and demo-state contract. The existing order
 
 Le shell live individuale e gruppo forniscono anche `PromotionsApi` tramite `api/promotions-api.ts`; il saldo proprio arriva dal servizio, la selezione commerciale passa nel carrello/fulfillment e il riepilogo usa il breakdown canonico. Il repository locale demo non viene montato nel percorso promozioni persistente.
 
+La conversione iniziale nel gruppo conserva entrambi gli ID della coppia flessibile. Il riordino azzera entrambe le finestre, come gli altri benefici precedenti; draft e tentativo originale mantengono invece la coppia durante login/reload/retry. [Regole orario](../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
+
 
 `CustomerOrdersShell` monta `/ordina/ordini` con `IndividualApi`. `useCustomerOrderUpdates` invalida le letture sui segnali push autorizzati e al recupero della connessione; non simula gli stati. La composizione fornisce alla feature Ordini le aggiunte con preferenze dell'account e `reorderCustomerOrder`: verifica tentativi/pagamenti incerti; senza gruppo scrive il draft azzerando fascia e benefici precedenti, mentre nel gruppo chiede conferma e aggiunge al contributo personale modificabile con revisione corrente. `LegacyOrdersRedirect` normalizza le vecchie ancore del menu. La demo `/orders` rimane distinta.
 

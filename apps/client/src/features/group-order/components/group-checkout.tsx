@@ -54,7 +54,8 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
   const belowCardMinimum = remaining !== null && remaining > 0 && remaining < 50;
   const estimatedRemaining = estimate === null ? null : Math.max(0, estimate - prepaidCents);
-  const verifyBlocked = frozen || !hasLines || !store?.acceptingOrders ||
+  const timingIncomplete = fulfillment.slotId === "" || fulfillment.flexibleSlotId === "";
+  const verifyBlocked = frozen || !hasLines || !store?.acceptingOrders || timingIncomplete ||
     (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address));
   // Retain only card fields already required by the verified amount, including while the quote is hidden for 3DS.
   const needsCard = remaining !== null && remaining >= 50;
@@ -71,6 +72,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
+  else if (timingIncomplete) reason = "Scegli una fascia disponibile prima di verificare il totale.";
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
   else if (!quote && hadQuote.current) reason = "Le scelte del gruppo sono cambiate. Verifica di nuovo il totale prima di confermare.";
   else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
@@ -90,7 +92,8 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
             disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} value={fulfillment.slotId} detailed onChange={slotId => onFulfillment({ ...fulfillment, slotId })} />
+          <OrderSlotSelect store={store} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
+            onChange={(slotId, flexibleSlotId) => onFulfillment({ ...fulfillment, slotId, flexibleSlotId })} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={fulfillment.notes}
             onChange={event => onFulfillment({ ...fulfillment, notes: event.target.value })} /></label>
         </fieldset>

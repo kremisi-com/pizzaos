@@ -295,7 +295,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   }
   function repeat(order: IndividualOrder) {
     setConfirmation(null);
-    changeCart({ ...order.cart, slotId: null, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)) });
+    changeCart({ ...order.cart, slotId: null, flexibleSlotId: undefined, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)) });
     setNotice("Carrello ricreato senza i prodotti segnalati indisponibili. Puoi modificarlo e verificare un nuovo totale.");
     document.getElementById("il-tuo-ordine")?.focus();
   }
@@ -361,7 +361,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
           <DeliveryAddressField key={cart.storeId} storeId={cart.storeId} address={cart.address} search={api.searchDeliveryAddresses}
             disabled={busy} onChange={address => changeCart({ ...cart, address })} />
         </fieldset>}
-        <OrderSlotSelect store={store} value={cart.slotId} onChange={slotId => changeCart({ ...cart, slotId })}
+        <OrderSlotSelect store={store} value={cart.slotId} onChange={slotId => changeCart({ ...cart, slotId, flexibleSlotId: undefined })}
           onFocus={() => setCatalogReload(current => current + 1)} />
         <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => changeCart({ ...cart, notes: event.target.value })} /></label>
         {promotionsApi && session?.actor && <PromotionSelectionPanel api={promotionsApi} storeId={cart.storeId} selection={cart.benefits} disabled={busy || unresolved || !!attempt} refreshVersion={refreshVersion + benefitsRefresh} onChange={benefits => changeCart({ ...cart, benefits })} onTermsChange={invalidatePromotionQuote} />}

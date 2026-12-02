@@ -42,6 +42,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
   return typeof cart.storeId === "string" && typeof cart.notes === "string"
     && (cart.mode === "pickup" || cart.mode === "delivery")
     && (cart.slotId === null || typeof cart.slotId === "string")
+    && (cart.flexibleSlotId === undefined || typeof cart.flexibleSlotId === "string" && typeof cart.slotId === "string")
     && (cart.benefits === undefined || isSelection(cart.benefits))
     && Array.isArray(cart.lines) && cart.lines.every(line => line && typeof line.productId === "string"
       && (line.kind === undefined || ["product", "pizza_taste", "pizza_formula"].includes(line.kind))
@@ -100,6 +101,7 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
         ...(quantity !== undefined ? { quantity } : {}) })) } : {})
     })),
     mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
+    ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),
     ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
   };

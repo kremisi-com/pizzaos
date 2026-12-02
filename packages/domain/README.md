@@ -18,6 +18,8 @@ This package does not own app-specific rendering concerns.
 
 ## Public API
 
+`IndividualCart.flexibleSlotId` e `GroupFulfillment.flexibleSlotId` conservano la seconda finestra della coppia flessibile, con la prima in `slotId`. Il servizio valida adiacenza e capacità e restituisce lo slot assegnato e `IndividualQuote.flexibleDiscountCents`; nessun importo è accettato come scelta del cliente. [Regole](../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
+
 `OrderPushApi` espone configurazione pubblica e iscrizione/disattivazione Web Push per sede e browser. `PushSubscriptionData` contiene soltanto endpoint e chiavi pubbliche del browser; identità, sessione, origine e destinatari sono verificati dal servizio. `OrderPushConfiguration.subscribed` riguarda l'endpoint passato e la sessione corrente, non altri dispositivi dell'account. La capability non modifica checkout, pagamenti o stati ordine.
 
 `IndividualStore.logoImageId` identifica il logo della sede: campo omesso nell'aggiornamento conserva il riferimento, `null` lo rimuove. `StoreLogoApi.uploadLogo` carica un'immagine privata senza attivarla; l'attivazione passa da `saveStore` e dalla sua revisione. `storeLogoImagePath` costruisce il percorso proxy same-origin delle immagini logo; limiti e formati pubblici sono esportati da `store-logo.ts`. [Comportamento](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).

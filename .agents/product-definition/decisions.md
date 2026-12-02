@@ -40,6 +40,10 @@ Andrea richiede un fondo del carrello a tutta larghezza, la rimozione del rettan
 
 Andrea approva il 27 novembre 2026 il riallineamento di `/ordina/checkout` al carrello: intestazione e sezioni coerenti, totale e prossimo passo persistenti, alternative ritiro/consegna e carta/contanti visibili, feedback di verifica, invalidazione e dati mancanti. Preventivi, fasce, benefici, Stripe e recupero dei tentativi conservano i contratti operativi esistenti. L'approvazione riguarda il checkout individuale operativo, con verifica locale distinta dalla pubblicazione. [Flusso corrente](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo), [SDD](../design/2026-11-27-checkout-alignment/design.md).
 
+## Scelta data e orario nel checkout — 2 dicembre 2026
+
+Andrea approva le tre opzioni **Appena possibile**, **Scegli orario**, **Orario flessibile - 3% sconto**, gli slot singoli e le coppie consecutive del calendario admin, e il pannello **Cambia data**. Il giorno corrente è la scelta iniziale; restano ordinabili le altre date del calendario. Appena possibile conserva il messaggio sulla prima fascia disponibile e conferma nella verifica del totale. Per la coppia flessibile il servizio assegna una delle finestre disponibili nella verifica, senza capacità aggiuntiva. Il 3% si applica ai soli prodotti, dopo coupon e premi ed è cumulabile; nel gruppo riguarda solo i prodotti ancora da pagare. Le risposte esplicite in chat risolvono base, cumulabilità e momento della conferma. [Flusso](flows/customer-ordering-and-payment.md#scelta-di-data-e-orario), [SDD](../design/2026-12-02-checkout-timing/design.md). La scelta non certifica un rilascio online.
+
 ## Decisioni confermate
 
 | ID | Decisione | Stato | Fonte |

@@ -135,12 +135,16 @@ export type DeliveryAddressSuggestion =
   | ({ kind: "address" } & IndividualDeliveryAddress);
 export interface IndividualCart {
   storeId: string; lines: IndividualLine[]; mode: "pickup" | "delivery"; slotId: string | null;
+  /** Second window of a flexible pair; slotId identifies the first window. */
+  flexibleSlotId?: string;
   notes: string; address?: IndividualDeliveryAddress;
   benefits?: PromotionSelection;
 }
 export interface IndividualDraft { version: 1; updatedAt: string; cart: IndividualCart; }
 export interface IndividualQuote {
   fingerprint: string; subtotalCents: number; deliveryCents: number; totalCents: number;
+  /** Server-calculated 3% benefit on unpaid products after coupons and rewards. */
+  flexibleDiscountCents?: number;
   slotId: string; slotStartsAt: string; slotEndsAt?: string; slotTimeZone?: string;
   lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition }[];
   promotions?: PromotionBreakdown;

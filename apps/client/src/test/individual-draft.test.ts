@@ -17,6 +17,15 @@ class StorageFake {
 }
 
 describe("individual draft persistence", () => {
+  it("preserves both flexible windows in the draft and the original checkout retry", () => {
+    const storage = new StorageFake();
+    const flexible: IndividualCart = { ...cart, slotId: "first", flexibleSlotId: "second" };
+    writeIndividualDraft(storage, flexible, created);
+    expect(readIndividualDraft(storage, created)).toEqual(flexible);
+    const input = { cart: flexible, fingerprint: "flexible-quote", method: "cash" as const, phone: "3331234567", idempotencyKey: "flexible-retry" };
+    writeCheckoutAttempt(storage, createCheckoutAttempt("cliente", input));
+    expect(readCheckoutAttempt(storage)?.input).toEqual(input);
+  });
   it.each(["pizza_taste", "pizza_formula"] as const)("preserves %s through draft recovery and the exact checkout retry payload", kind => {
     const storage = new StorageFake();
     const pizza: IndividualCart = { ...cart, lines: [{ productId: "wild", kind, quantity: 1, optionIds: [], notes: "",

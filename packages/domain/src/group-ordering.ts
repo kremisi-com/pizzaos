@@ -23,7 +23,7 @@ export interface GroupSnapshot {
 }
 export interface GroupContext { activeId: string | null; groups: GroupSnapshot[]; conflicts?: GroupSnapshot[]; }
 export interface GroupPaymentResult { group: GroupSnapshot; payment: GroupSharePayment; clientSecret?: string; }
-export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "notes" | "address" | "benefits">;
+export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
 export interface GroupCheckout {
   revision: number; fingerprint: string; fulfillment: GroupFulfillment;
