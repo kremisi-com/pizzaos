@@ -5,8 +5,8 @@
 .wallet dt { color: var(--pizzaos-color-foreground-muted); font-size: .78rem; }
 .wallet dd { font-size: 1.5rem; font-weight: 700; margin: 6px 0; }
 .selection .reward { display: flex; align-items: center; gap: 10px; font-weight: 500; }
-.reward input { width: 18px; height: 18px; accent-color: var(--pizzaos-color-primary); }
-.selection summary { cursor: pointer; font-size: .85rem; color: var(--pizzaos-color-primary); }
+.reward input { width: 18px; height: 18px; accent-color: var(--pizzaos-color-primary-text); }
+.selection summary { cursor: pointer; font-size: .85rem; color: var(--pizzaos-color-primary-text); }
 .movements { padding-left: 20px; font-size: .85rem; line-height: 1.7; }
 .summary { margin: 18px 0; }
 .summary dl { margin: 10px 0; }

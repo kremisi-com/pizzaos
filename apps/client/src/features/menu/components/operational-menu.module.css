@@ -20,9 +20,9 @@
   background: var(--pizzaos-color-background-accent);
   font-weight: 750;
 }
-.categoryCards a[aria-current] { color: var(--pizzaos-color-primary-foreground); border-color: var(--pizzaos-color-primary); background: var(--pizzaos-color-primary); }
+.categoryCards a[aria-current] { color: var(--pizzaos-color-primary-foreground); border-color: var(--pizzaos-color-primary-text); background: var(--pizzaos-color-primary); }
 .categoryCards small { display: block; margin-top: 4px; font-size: .75rem; font-weight: 400; }
-.menu :is(button, a):focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 3px; }
+.menu :is(button, a):focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 
 .menuName {
   color: var(--pizzaos-color-foreground);
@@ -62,7 +62,7 @@
 
 .categoryBar a[aria-current] {
   background: var(--pizzaos-color-primary);
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   color: var(--pizzaos-color-primary-foreground);
 }
 
@@ -98,7 +98,7 @@
   border: 1px solid var(--pizzaos-color-border);
   padding: 14px;
   border-radius: 22px;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
 }
 
 .itemUnavailable { background: var(--pizzaos-color-surface-muted); }
@@ -148,8 +148,8 @@
 .itemTrigger:enabled { cursor: pointer; }
 .menu .itemTrigger:disabled { opacity: 1; cursor: default; }
 .menu .itemTrigger:focus-visible { outline: none; }
-.itemTrigger:focus-visible::after { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 3px; }
-.itemPrice { color: var(--pizzaos-color-primary); white-space: nowrap; }
+.itemTrigger:focus-visible::after { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.itemPrice { color: var(--pizzaos-color-primary-text); white-space: nowrap; }
 .itemActions { position: relative; z-index: 1; }
 
 .itemActions, .foodActions {
@@ -194,7 +194,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--pizzaos-color-primary);
+  accent-color: var(--pizzaos-color-primary-text);
 }
 
 .food p, .ingredients, .unavailable, .warning {
@@ -220,11 +220,11 @@
   border-radius: 22px;
   color: var(--pizzaos-color-foreground);
   background: var(--pizzaos-color-background-accent);
-  box-shadow: 0 20px 68px color-mix(in srgb, var(--pizzaos-brand-navy) 27%, transparent);
+  box-shadow: 0 20px 68px color-mix(in srgb, var(--pizzaos-color-secondary) 27%, transparent);
 }
 
 .dialog::backdrop {
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 60%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 60%, transparent);
 }
 
 .dialog form {
@@ -303,7 +303,7 @@
 }
 
 .offer {
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   font-weight: 700;
 }
 
@@ -320,7 +320,7 @@
 }
 
 .option:has(input:checked) {
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   background: var(--pizzaos-color-primary-soft);
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useStoreClientTheme } from "../../identity";
+
 import { formatOrderWindow } from "@pizzaos/domain";
 import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -65,6 +67,7 @@ export function IndividualOrderingScreen({ view = "all", api, promotionsApi, pre
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [store, setStore] = useState<IndividualStore | null>(null);
+  useStoreClientTheme(store);
   const [cart, setCart] = useState<IndividualCart>(EMPTY_CART);
   useEffect(() => { if (cart.storeId) onStoreChanged?.(cart.storeId); }, [cart.storeId, onStoreChanged]);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);

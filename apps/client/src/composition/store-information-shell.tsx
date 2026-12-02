@@ -1,5 +1,6 @@
 "use client";
 
+import { useStoreClientTheme } from "../features/identity";
 import type { IndividualStore } from "@pizzaos/domain";
 import { useEffect, useMemo, useState } from "react";
 import { StoreInformationScreen } from "../features/store-information";
@@ -22,6 +23,7 @@ export function StoreInformationShell({ storeId }: { storeId?: string }) {
     }).catch(() => { if (alive) setState("error"); });
     return () => { alive = false; };
   }, [api, storeId, attempt]);
+  useStoreClientTheme(state === "ready" ? store : null);
   if (state === "ready" && store) return <StoreInformationScreen store={store} />;
   return <main className={styles.page}>
     <a className={styles.back} href="/ordina#il-menu">← Torna al menu</a>

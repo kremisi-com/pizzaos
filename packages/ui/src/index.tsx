@@ -693,7 +693,7 @@ export function BottomNavigation(props: BottomNavigationProps): ReactElement
             style={{
               ...baseStyle,
               gap: "4px",
-              color: isActive ? "var(--pizzaos-color-primary)" : "var(--pizzaos-color-foreground-muted)",
+              color: isActive ? "var(--pizzaos-color-primary-text, var(--pizzaos-color-primary))" : "var(--pizzaos-color-foreground-muted)",
               flex: 1,
               padding: "8px 0"
             }}

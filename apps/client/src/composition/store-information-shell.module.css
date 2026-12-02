@@ -2,5 +2,5 @@
 .back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: inherit; text-decoration: none; }
 .status { padding: 24px 0; }
 .status button { font: inherit; font-weight: 650; padding: 12px 18px; border: 0; border-radius: 12px; color: var(--pizzaos-color-primary-foreground); background: var(--pizzaos-color-primary); cursor: pointer; }
-.page :focus-visible { outline: 3px solid var(--pizzaos-color-primary); outline-offset: 3px; }
+.page :focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 @media (max-width: 480px) { .page { padding: 16px 16px 36px; } }

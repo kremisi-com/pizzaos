@@ -5,7 +5,7 @@
 .heroActions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .heroActions a { min-height: 44px; padding: 12px 17px; border-radius: 12px; text-align: center; text-decoration: none; }
 .heroActions .groupLink { border: 1px solid var(--pizzaos-color-border); background: var(--pizzaos-color-surface-muted); }
-.page a { color: var(--pizzaos-color-primary); font-weight: 650; }
+.page a { color: var(--pizzaos-color-primary-text); font-weight: 650; }
 .page label { display: grid; gap: 7px; font-size: .9rem; font-weight: 600; margin: 14px 0; }
 .page input, .page select, .page textarea { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 10px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); }
 .page input:focus-visible, .page select:focus-visible, .page textarea:focus-visible, .page button:focus-visible, .page a:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
@@ -16,7 +16,7 @@
 .page button:disabled { opacity: .48; cursor: not-allowed; }
 .page .secondary { color: var(--pizzaos-color-foreground) !important; background: var(--pizzaos-color-surface-muted); border-color: var(--pizzaos-color-border); }
 .page .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: start; gap: 32px; padding: 0; margin: 0; border: 0; min-width: 0; }
-.card, .order { background: var(--pizzaos-color-surface-muted); border: 1px solid var(--pizzaos-color-border); border-radius: 20px; padding: 24px; box-shadow: 0 8px 28px color-mix(in srgb, var(--pizzaos-brand-navy) 3%, transparent); }
+.card, .order { background: var(--pizzaos-color-surface-muted); border: 1px solid var(--pizzaos-color-border); border-radius: 20px; padding: 24px; box-shadow: 0 8px 28px color-mix(in srgb, var(--pizzaos-color-secondary) 3%, transparent); }
 .small { font-size: .8rem; line-height: 1.5; color: var(--pizzaos-color-foreground-muted); }
 .cartLines { padding: 0; list-style: none; margin: 0; }
 .cartLines li { border-bottom: 1px solid var(--pizzaos-color-border); padding: 16px 0; }
@@ -39,7 +39,7 @@
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .login { margin-top: 24px; }
 .additions { border: 1px solid var(--pizzaos-color-border); border-radius: 12px; margin: 20px 0; padding: 16px; }
-.additions summary { cursor: pointer; font-weight: 650; color: var(--pizzaos-color-primary); }
+.additions summary { cursor: pointer; font-weight: 650; color: var(--pizzaos-color-primary-text); }
 .additions li { margin: 12px 0; }
 .additions li button { margin-left: 12px; }
 @media (max-width: 850px) { .page .layout { grid-template-columns: minmax(0, 1fr); } .header { align-items: flex-start; } .card { padding: 20px; } }
@@ -64,8 +64,8 @@
 .page.dedicated { max-width: 620px; margin-top: 0; padding-top: 24px; }
 .page .singleColumn { grid-template-columns: minmax(0, 1fr); }
 .cartEntry { position: sticky; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 3; display: flex; justify-content: flex-end; pointer-events: none; margin-top: 24px; }
-.cartEntry a { pointer-events: auto; display: inline-flex; align-items: center; min-height: 48px; padding: 12px 20px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); border-radius: 24px; text-decoration: none; box-shadow: 0 4px 18px color-mix(in srgb, var(--pizzaos-brand-navy) 20%, transparent); }
+.cartEntry a { pointer-events: auto; display: inline-flex; align-items: center; min-height: 48px; padding: 12px 20px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); border-radius: 24px; text-decoration: none; box-shadow: 0 4px 18px color-mix(in srgb, var(--pizzaos-color-secondary) 20%, transparent); }
 @media (max-width: 850px) {
   .mobileCart { display: flex; position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); justify-content: flex-end; z-index: 3; pointer-events: none; }
-  .mobileCart a { display: inline-flex; align-items: center; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); min-height: 44px; border-radius: 22px; padding: 0 16px; text-decoration: none; box-shadow: 0 4px 18px color-mix(in srgb, var(--pizzaos-brand-navy) 20%, transparent); pointer-events: auto; }
+  .mobileCart a { display: inline-flex; align-items: center; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); min-height: 44px; border-radius: 22px; padding: 0 16px; text-decoration: none; box-shadow: 0 4px 18px color-mix(in srgb, var(--pizzaos-color-secondary) 20%, transparent); pointer-events: auto; }
 }

@@ -14,7 +14,7 @@
   overflow-y: auto;
 }
 
-.dialog::backdrop { background: color-mix(in srgb, var(--pizzaos-brand-navy) 45%, transparent); }
+.dialog::backdrop { background: color-mix(in srgb, var(--pizzaos-color-secondary) 45%, transparent); }
 .back { border: 0; background: transparent; cursor: pointer; }
 .feedback { padding: 0 20px; }
 .specificChoices { min-width: 0; margin: 0; padding: 20px; border: 0; border-bottom: 1px solid var(--pizzaos-color-border); }
@@ -26,9 +26,9 @@
 .ingredientRow > div:first-child { min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
 .ingredientRow > div:first-child > div { flex-wrap: wrap; gap: 4px; }
 .ingredientExtra { border: 1px solid var(--pizzaos-color-border); border-radius: 999px; padding: 8px; background: var(--pizzaos-color-background-accent); font: inherit; cursor: pointer; }
-.ingredientExtra[aria-pressed="true"] { border-color: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary); }
-.dialog :focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 3px; }
-.optionControl:has(input:focus-visible) { outline: 2px solid var(--pizzaos-color-primary); outline-offset: -3px; }
+.ingredientExtra[aria-pressed="true"] { border-color: var(--pizzaos-color-primary-text); color: var(--pizzaos-color-primary-text); }
+.dialog :focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.optionControl:has(input:focus-visible) { outline: 2px solid var(--pizzaos-color-focus); outline-offset: -3px; }
 .optionControl:has(input:disabled) { opacity: .55; }
 .stepper { display: flex; align-items: center; gap: 10px; }
 .stepper button { border: 1px solid var(--pizzaos-color-border); border-radius: 50%; width: 32px; height: 32px; background: var(--pizzaos-color-background-accent); font: inherit; cursor: pointer; }

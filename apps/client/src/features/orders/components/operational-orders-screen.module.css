@@ -4,7 +4,7 @@
 .message, .error { margin: 20px; padding: 16px; border-radius: 16px; background: var(--pizzaos-color-surface-muted); line-height: 1.5; }
 .error { background: var(--pizzaos-color-error-soft); color: var(--pizzaos-color-error-foreground); }
 .error p { margin-top: 0; }
-.message a, .actions a { color: var(--pizzaos-color-primary); font-weight: 700; text-underline-offset: 4px; }
+.message a, .actions a { color: var(--pizzaos-color-primary-text); font-weight: 700; text-underline-offset: 4px; }
 .active { margin: 20px; padding: 20px; border: 1px solid var(--pizzaos-color-border); border-radius: 20px; background: var(--pizzaos-color-surface); }
 .cardHeading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .reference { font-weight: 800; font-size: .8rem; overflow-wrap: anywhere; }
@@ -12,8 +12,8 @@
 .total { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; margin: 16px 0; }
 .total span { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .total strong { white-space: nowrap; font-size: 1.15rem; }
-.screen summary { padding: 12px 0; cursor: pointer; font-weight: 700; color: var(--pizzaos-color-primary); }
-.screen summary:focus-visible, .screen a:focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 4px; border-radius: 4px; }
+.screen summary { padding: 12px 0; cursor: pointer; font-weight: 700; color: var(--pizzaos-color-primary-text); }
+.screen summary:focus-visible, .screen a:focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 4px; border-radius: 4px; }
 .details { padding-bottom: 12px; font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
 .details p { margin: 8px 0; }
 .lines { list-style: none; padding: 0; margin: 16px 0; }

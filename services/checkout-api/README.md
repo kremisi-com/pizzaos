@@ -260,3 +260,7 @@ Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-
 ### Impasti nei Menu e nelle Box
 
 Le selezioni dei figli accettano `doughOptionId` solo per pizze e impasti ammessi. Preventivo e checkout calcolano supplementi, ricette, scorte e snapshot dal catalogo autorevole. La disponibilità combinata considera le varianti impasto senza moltiplicare il numero di prodotti distinti; le ripetizioni della stessa alternativa condividono impasto e personalizzazioni. Nessuna migrazione DDL: il campo opzionale è conservato negli snapshot JSONB esistenti. [Comportamento e recupero](../../.agents/product-definition/flows/menu-ordering.md#impasto-delle-pizze-nei-menu-e-nelle-box).
+
+## Palette del client
+
+`IndividualStore.clientPalette` è un oggetto `{ primary, secondary }` con codici #RRGGBB oppure null. PUT revisionato conserva il campo omesso e ripristina con null; validazione rigorosa prima della coercizione HTTP, permessi e conflitti standard. La palette appartiene alla sede, è pubblica in catalogo/ordering-site e partecipa alla proiezione realtime. Persistenza nello snapshot JSONB, senza DDL. Le varianti visuali sono derivate dal package brand e non salvate singolarmente. [Flusso](../../.agents/product-definition/flows/store-configuration.md#palette-del-client).

@@ -89,6 +89,11 @@ export interface StoreOpeningDay {
   windows: { startMinute: number; endMinute: number }[];
 }
 
+export interface StoreClientPalette {
+  primary: string;
+  secondary: string;
+}
+
 export interface IndividualStore {
   /** Omission on update preserves the saved information; {} clears it. */
   publicInformation?: StorePublicInformation;
@@ -98,6 +103,8 @@ export interface IndividualStore {
   headerImageId?: string | null;
   /** Omission preserves presentation; null restores the default. */
   logoBackgroundColor?: string | null;
+  /** Customer interface colors; omitted preserves, null restores PizzaOS. */
+  clientPalette?: StoreClientPalette | null;
   logoCrop?: import("./store-logo").StoreLogoCrop | null;
   /** Store policy for ingredients at zero; absent means disable. */
   outOfStockBehavior?: OutOfStockBehavior;

@@ -1,4 +1,4 @@
-import type { AppSurface } from "@pizzaos/domain";
+import type { AppSurface, StoreClientPalette } from "@pizzaos/domain";
 import { BRAND_ASSETS } from "./assets";
 export { BRAND_ASSETS } from "./assets";
 
@@ -186,6 +186,15 @@ export function getThemeStyleVariables(surface: AppSurface): SurfaceThemeStyleVa
     "--pizzaos-color-primary": surfaceThemeTokens.color.primary,
     "--pizzaos-color-primary-rgb": getHexColorRgb(surfaceThemeTokens.color.primary),
     "--pizzaos-color-primary-foreground": surfaceThemeTokens.color.primaryForeground,
+    "--pizzaos-color-primary-text": surfaceThemeTokens.color.primary,
+    "--pizzaos-color-secondary": BRAND_PALETTE.navy,
+    "--pizzaos-color-secondary-foreground": "#FFFFFF",
+    "--pizzaos-color-secondary-text": BRAND_PALETTE.navy,
+    "--pizzaos-color-secondary-rgb": getHexColorRgb(BRAND_PALETTE.navy),
+    "--pizzaos-color-secondary-hover": "#072B3D",
+    "--pizzaos-color-secondary-soft": "#EAF1F4",
+    "--pizzaos-color-primary-decoration": BRAND_PALETTE.orange,
+    "--pizzaos-color-accent-soft": BRAND_PALETTE.sand,
     "--pizzaos-brand-sand": BRAND_PALETTE.sand,
     "--pizzaos-brand-orange": BRAND_PALETTE.orange,
     "--pizzaos-brand-navy": BRAND_PALETTE.navy,
@@ -195,6 +204,7 @@ export function getThemeStyleVariables(surface: AppSurface): SurfaceThemeStyleVa
     "--pizzaos-color-surface-muted": "#F3E9DA",
     "--pizzaos-color-focus": "#0A384F",
     "--pizzaos-color-success": "#15803D",
+    "--pizzaos-color-success-on-solid": "#FFFFFF",
     "--pizzaos-color-success-soft": "#EDF7EF",
     "--pizzaos-color-success-foreground": "#166534",
     "--pizzaos-color-warning": surface === "landing" ? "#f59e0b" : "#A16207",
@@ -220,4 +230,59 @@ export function getThemeStyleVariables(surface: AppSurface): SurfaceThemeStyleVa
     "--pizzaos-elevation-card": surfaceThemeTokens.elevation.card,
     "--pizzaos-elevation-overlay": surfaceThemeTokens.elevation.overlay
   };
+}
+
+
+function mixColor(color: string, target: string, amount: number): string {
+  const source = getHexColorRgb(color).split(", ").map(Number);
+  const destination = getHexColorRgb(target).split(", ").map(Number);
+  return "#" + source.map((channel, index) => Math.round(channel + (destination[index] - channel) * amount).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function luminance(color: string): number {
+  const channels = getHexColorRgb(color).split(", ").map(Number).map(value => {
+    const channel = value / 255;
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+  });
+  return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+}
+
+function contrast(left: string, right: string): number {
+  const first = luminance(left), second = luminance(right);
+  return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
+}
+
+function readableOnLight(color: string): string {
+  let result = color;
+  // The client uses white and warm off-white surfaces, including subtle tints.
+  while (contrast(result, "#E5E5E5") < 4.5) result = mixColor(result, "#000000", .05);
+  return result;
+}
+
+/** Derive a complete, isolated client theme from the store's two brand colors. */
+export function getClientThemeStyleVariables(palette?: StoreClientPalette | null): SurfaceThemeStyleVariables {
+  const variables = getThemeStyleVariables("client");
+  if (!palette) return variables;
+  for (const role of ["primary", "secondary"] as const) {
+    const color = palette[role];
+    const foreground = contrast(color, "#FFFFFF") >= contrast(color, "#000000") ? "#FFFFFF" : "#000000";
+    // Move the fill slightly toward its foreground, limiting the change for contrast.
+    let amount = .12;
+    let hover = mixColor(color, foreground, amount);
+    while (contrast(hover, foreground) < 4.5 && amount > .001) {
+      amount /= 2; hover = mixColor(color, foreground, amount);
+    }
+    variables[`--pizzaos-color-${role}`] = color;
+    variables[`--pizzaos-color-${role}-rgb`] = getHexColorRgb(color);
+    variables[`--pizzaos-color-${role}-foreground`] = foreground;
+    variables[`--pizzaos-color-${role}-hover`] = hover;
+    variables[`--pizzaos-color-${role}-soft`] = mixColor(color, "#FFFFFF", .92);
+    variables[`--pizzaos-color-${role}-text`] = readableOnLight(color);
+  }
+  variables["--pizzaos-color-primary-decoration"] = variables["--pizzaos-color-primary-hover"];
+  variables["--pizzaos-color-accent-soft"] = mixColor(palette.secondary, "#FFFFFF", .75);
+  variables["--pizzaos-color-focus"] = readableOnLight(palette.primary);
+  // Brand artwork stays original; these tokens describe interface surfaces only.
+  variables["--pizzaos-color-surface-muted"] = mixColor(palette.secondary, "#FFFFFF", .96);
+  return variables;
 }

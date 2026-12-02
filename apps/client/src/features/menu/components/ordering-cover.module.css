@@ -16,7 +16,7 @@
   border-radius: 16px;
   overflow: hidden;
   background: var(--pizzaos-brand-navy);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--pizzaos-brand-navy) 18%, transparent);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--pizzaos-color-secondary) 18%, transparent);
 }
 
 .brand::before {
@@ -47,14 +47,14 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 2px solid var(--pizzaos-brand-navy);
+  border: 2px solid var(--pizzaos-color-secondary);
   border-radius: 50%;
   background: var(--pizzaos-color-background-accent);
-  color: var(--pizzaos-color-primary);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--pizzaos-brand-navy) 30%, transparent);
+  color: var(--pizzaos-color-primary-text);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--pizzaos-color-secondary) 30%, transparent);
 }
 
-.profileLink:focus-visible { outline: 3px solid var(--pizzaos-brand-navy); outline-offset: 3px; }
+.profileLink:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 
 @media (max-width: 360px) {
   .brand { width: 160px; }

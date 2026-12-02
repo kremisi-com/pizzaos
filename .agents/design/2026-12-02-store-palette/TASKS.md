@@ -1,0 +1,1 @@
+- [x] **palette**: Contratti, derivazione, configurazione revisionata, editor e tema client con verifiche complete.

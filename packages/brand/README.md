@@ -50,3 +50,7 @@ Current exports from `src/index.ts`:
 `getThemeStyleVariables` espone anche `--pizzaos-brand-{sand,orange,navy,pattern}`, colori primari hover/soft, focus, superficie attenuata e toni success/warning/critical/info con sfondo attenuato e foreground. Il pattern è decorativo. Logo colore su blu; su bianco preferire variante nera per piccolo testo o supporto blu. Non ridisegnare il wordmark con font.
 
 Admin/client distribuiscono localmente Poppins 400/500/600/700/800 con licenza OFL e l'icona originale del browser. Font indisponibile: fallback di sistema. [Requisiti e verifiche](../../.agents/design/2026-11-24-brand-alignment/design.md).
+
+## Palette del client per sede
+
+`getClientThemeStyleVariables(palette?: StoreClientPalette | null)` genera il tema completo dal primario e secondario configurati. Null/assenza conserva PizzaOS. I token `primary` e `secondary` conservano i colori scelti; `*-foreground` seleziona bianco/nero, `*-text` deriva un colore leggibile sulle superfici chiare. Hover mantiene contrasto con il foreground; soft e RGB generano sfondi e trasparenze. Focus deriva dal primario con contrasto sulle superfici chiare. Colori semantici e asset del marchio restano indipendenti. Nessuna mutazione dei temi condivisi.

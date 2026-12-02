@@ -131,3 +131,5 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 
 
 `MealSelection.doughOptionId` identifica esplicitamente l'impasto della pizza figlia nei Menu e nelle scelte cliente Box. `mealIncludedDoughOptionId`, `mealDoughOptions` e `mealChoiceAvailable` espongono riferimento incluso, supplementi non negativi e disponibilità della singola fase senza modificare la scelta. `resolveMealComposition` somma il supplemento alla variazione per unità dello snapshot e risolve ricetta/allergeni effettivi. `PizzaProductIdentity.mealIncludedDough` conserva il solo riferimento economico pubblico quando l'incluso esaurito viene nascosto. [Regole e compatibilità](../../.agents/product-definition/flows/menu-ordering.md#impasto-delle-pizze-nei-menu-e-nelle-box).
+
+`StoreClientPalette` descrive i due colori #RRGGBB del client per sede. `IndividualStore.clientPalette` opzionale/null segue la configurazione revisionata: omissione conserva, null ripristina PizzaOS; i colori derivati appartengono a brand.

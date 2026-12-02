@@ -36,7 +36,7 @@
   padding: 6px 12px 6px 8px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--pizzaos-color-background-accent) 60%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 6%, transparent);
   transition: background 0.2s ease;
 }
 
@@ -76,7 +76,7 @@
   padding: 5px 12px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   background: rgba(var(--pizzaos-color-primary-rgb), 0.08);
   border-radius: 999px;
   letter-spacing: 0.01em;
@@ -176,7 +176,7 @@
   align-items: center;
   gap: 0;
   background: color-mix(in srgb, var(--pizzaos-color-surface-muted) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 6%, transparent);
   border-radius: 12px;
   padding: 2px;
 }
@@ -201,13 +201,13 @@
 
 .quantityButton:hover
 {
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
 }
 
 .quantityButton:active
 {
   transform: scale(0.92);
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent);
 }
 
 .quantityValue
@@ -358,7 +358,7 @@
 
 .checkoutLink:hover
 {
-  filter: brightness(1.06);
+  background: var(--pizzaos-color-primary-hover);
 }
 
 .checkoutLink:active
@@ -383,7 +383,7 @@
   padding: 0 20px;
   background: transparent;
   color: var(--pizzaos-color-foreground-muted);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent);
   border-radius: 12px;
   font-family: inherit;
   font-size: 0.88rem;
@@ -395,8 +395,8 @@
 
 .clearCartButton:hover
 {
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 2%, transparent);
-  border-color: color-mix(in srgb, var(--pizzaos-brand-navy) 12%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 2%, transparent);
+  border-color: color-mix(in srgb, var(--pizzaos-color-secondary) 12%, transparent);
   color: var(--pizzaos-color-foreground);
 }
 
@@ -448,8 +448,8 @@
   gap: 6px;
   margin-top: 8px;
   padding: 10px 20px;
-  background: var(--pizzaos-color-foreground);
-  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-secondary);
+  color: var(--pizzaos-color-secondary-foreground);
   text-decoration: none;
   border-radius: 12px;
   font-weight: 700;

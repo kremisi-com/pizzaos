@@ -1,3 +1,4 @@
+import { isStoreClientPalette } from "./store-client-palette";
 import { validStoredHeader } from "./store-header-image";
 import { preparePizzaMenu } from "./pizza-catalog";
 import { assertIndividualCartState } from "./group/group-service";
@@ -107,6 +108,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   if (store.address !== undefined) text(store.address, storeAddressLimit);
   if (store.headerImageId !== undefined && store.headerImageId !== null) identifier(store.headerImageId);
   if (store.logoImageId !== undefined && store.logoImageId !== null) identifier(store.logoImageId);
+  if (store.clientPalette !== undefined && store.clientPalette !== null && !isStoreClientPalette(store.clientPalette)) invalid("Colori del client non validi.");
   if (store.logoBackgroundColor !== undefined && store.logoBackgroundColor !== null
     && (typeof store.logoBackgroundColor !== "string" || !/^#[a-f\d]{6}$/i.test(store.logoBackgroundColor))) invalid("Colore dello sfondo non valido.");
   if (store.logoCrop !== undefined && store.logoCrop !== null && !isStoreLogoCrop(store.logoCrop)) invalid("Ritaglio del logo non valido.");
@@ -1238,6 +1240,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
           next = { ...next, logoImageId: existing.logoImageId };
+        }
+        if (input.clientPalette === undefined && existing?.clientPalette !== undefined) {
+          next = { ...next, clientPalette: existing.clientPalette };
         }
         if (input.logoBackgroundColor === undefined && existing?.logoBackgroundColor !== undefined) {
           next = { ...next, logoBackgroundColor: existing.logoBackgroundColor };

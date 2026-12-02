@@ -1,4 +1,4 @@
-import { getThemeClass, getThemeStyleVariables } from "@pizzaos/brand";
+import { getThemeClass, getClientThemeStyleVariables } from "@pizzaos/brand";
 import { BottomNav } from "@/features/navigation/BottomNav";
 import { ClientApiProvider } from "@/composition/api/client-api-provider";
 import type { Metadata } from "next";
@@ -8,9 +8,10 @@ import { GoogleTag } from "./google-tag";
 import { MicrosoftClarity } from "./microsoft-clarity";
 import { cookies, headers } from "next/headers";
 import { getExperienceMode } from "@/composition/session-mode";
-import { checkOrderingSite, resolveClientHost } from "@/composition/ordering-host";
+import { checkOrderingSite, resolveClientHost, getOrderingSiteIdentity } from "@/composition/ordering-host";
 import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
+import { ClientThemeProvider } from "@/composition/client-theme-provider";
 import { PoweredBy } from "@/composition/powered-by";
 
 export const metadata: Metadata = {
@@ -31,17 +32,20 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
   const demo = site === "ready" && !host?.storefront && await getExperienceMode((await cookies()).toString()) === "demo";
 
+  const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin) : undefined;
+
   return (
     <html lang="it">
       <body
         className={getThemeClass(surface)}
         style={{
-          ...(getThemeStyleVariables(surface) as CSSProperties),
+          ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column"
         }}
       >
+        <ClientThemeProvider enabled={!demo && site === "ready"} initialStore={themeStore}>
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>
           {site === "ready" ? (demo ? <ClientApiProvider>{props.children}</ClientApiProvider> : props.children) :
@@ -52,6 +56,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         </main>
         <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} />
         {site === "ready" && <BottomNav live={!demo} />}
+        </ClientThemeProvider>
         <GoogleTag />
         <MicrosoftClarity />
       </body>

@@ -20,7 +20,7 @@ test("il testo del carrello flottante resta leggibile con gli stili pagina caric
   // Reproduce route-dependent CSS loading order with the actual page stylesheet.
   await entry.evaluate(link => {
     const sheet = Array.from(document.styleSheets).find(candidate => Array.from(candidate.cssRules).some(rule =>
-      rule instanceof CSSStyleRule && rule.style.color === "var(--pizzaos-color-primary)" && link.matches(rule.selectorText)
+      rule instanceof CSSStyleRule && rule.style.color === "var(--pizzaos-color-primary-text)" && link.matches(rule.selectorText)
     ));
     if (!sheet?.ownerNode) throw new Error("Foglio stili della pagina non trovato");
     document.head.appendChild(sheet.ownerNode);

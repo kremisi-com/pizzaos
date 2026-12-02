@@ -1,4 +1,4 @@
-import { orderingSubdomainForHost, type StoreLogoCrop } from "@pizzaos/domain";
+import { orderingSubdomainForHost, type StoreClientPalette, type StoreLogoCrop } from "@pizzaos/domain";
 import type { FastifyRequest } from "fastify";
 import { groupStoreId } from "./group/group-service";
 import type { OrderingRepository } from "./ordering-contract";
@@ -16,6 +16,7 @@ export interface OrderingSite {
   headerImageId?: string | null;
   logoImageId?: string | null;
   logoBackgroundColor?: string | null;
+  clientPalette?: StoreClientPalette | null;
   logoCrop?: StoreLogoCrop | null;
 }
 
@@ -36,6 +37,7 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
     return store ? { storeId: store.id, name: store.name,
       ...(store.headerImageId !== undefined ? { headerImageId: store.headerImageId } : {}),
       ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}),
+      ...(store.clientPalette !== undefined ? { clientPalette: store.clientPalette } : {}),
       ...(store.logoBackgroundColor !== undefined ? { logoBackgroundColor: store.logoBackgroundColor } : {}),
       ...(store.logoCrop !== undefined ? { logoCrop: store.logoCrop } : {}) } : null;
   });

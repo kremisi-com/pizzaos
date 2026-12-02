@@ -5,7 +5,7 @@
 }
 
 .page a {
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   font-weight: 650;
 }
 

@@ -30,7 +30,7 @@
 .name svg { flex-shrink: 0; }
 
 .edit {
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   font-size: .875rem;
   font-weight: 600;
   text-decoration: underline;

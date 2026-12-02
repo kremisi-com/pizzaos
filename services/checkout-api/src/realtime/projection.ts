@@ -57,7 +57,7 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     const ownGroups = groups.filter(group => group.storeId === storeId);
     const ownRiders = riders.filter(rider => rider.storeId === storeId);
     const ownAssignments = Object.entries(assignments).filter(([orderId]) => ownOrders.some(order => order.id === orderId));
-    const publicFields = ["id", "name", "logoImageId", "logoBackgroundColor", "logoCrop", "headerImageId", "publicInformation", "address", "contactPhone", "contactEmail", "acceptingOrders", "latitude", "longitude", "timeZone", "deliveryBands", "ingredients", "products", "slots", "menu", "orderSchedule", "outOfStockBehavior", "orderingSubdomain"];
+    const publicFields = ["id", "name", "logoImageId", "logoBackgroundColor", "clientPalette", "logoCrop", "headerImageId", "publicInformation", "address", "contactPhone", "contactEmail", "acceptingOrders", "latitude", "longitude", "timeZone", "deliveryBands", "ingredients", "products", "slots", "menu", "orderSchedule", "outOfStockBehavior", "orderingSubdomain"];
     const publicStore = Object.fromEntries(publicFields.map(key => [key, store[key]]));
     const reservations = document(snapshot.reservations);
     signal("public-store", storeId, "catalog", { store: publicStore, program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], couponUsage,

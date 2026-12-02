@@ -5,12 +5,12 @@
 .name { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .name span, .detail { font-size: 13px; }
 .counter { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.counter button { width: 40px; height: 40px; border: 1px solid currentColor; border-radius: 50%; background: white; color: var(--pizzaos-color-primary); font: inherit; font-size: 22px; cursor: pointer; }
+.counter button { width: 40px; height: 40px; border: 1px solid currentColor; border-radius: 50%; background: white; color: var(--pizzaos-color-primary-text); font: inherit; font-size: 22px; cursor: pointer; }
 .counter button:disabled { opacity: .4; cursor: default; }
 .counter output { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-shrink: 0; }
-.check input { width: 22px; height: 22px; accent-color: var(--pizzaos-color-primary); }
-.personalize { border: 0; background: transparent; color: var(--pizzaos-color-primary); text-decoration: underline; padding: 10px 0; font: inherit; font-size: 13px; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--pizzaos-color-primary-text); }
+.personalize { border: 0; background: transparent; color: var(--pizzaos-color-primary-text); text-decoration: underline; padding: 10px 0; font: inherit; font-size: 13px; cursor: pointer; }
 .detail { margin: 3px 0; }
 .included { padding: 0 24px 16px; }
 .included h2 { font-size: 16px; }

@@ -47,7 +47,7 @@ describe("bottom nav", () =>
 
     renderDom(<BottomNav />);
 
-    expect(domScreen.getByRole("button", { name: "Carrello" }).style.color).toBe("var(--pizzaos-color-primary)");
+    expect(domScreen.getByRole("button", { name: "Carrello" }).style.color).toBe("var(--pizzaos-color-primary-text, var(--pizzaos-color-primary))");
     expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-foreground-muted)");
   });
 
@@ -62,7 +62,7 @@ describe("bottom nav", () =>
     usePathnameMock.mockReturnValue(path);
     window.history.replaceState(null, "", path);
     renderDom(<BottomNav live />);
-    expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-primary)");
+    expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-primary-text, var(--pizzaos-color-primary))");
     expect(domScreen.getByRole("button", { name: "Carrello" }).style.color).toBe("var(--pizzaos-color-foreground-muted)");
   });
 
@@ -76,10 +76,10 @@ describe("bottom nav", () =>
   it("follows pathname changes between checkout, orders and menu", () => {
     usePathnameMock.mockReturnValue("/ordina/checkout");
     const view = renderDom(<BottomNav live />);
-    expect(domScreen.getByRole("button", { name: "Carrello" }).style.color).toBe("var(--pizzaos-color-primary)");
+    expect(domScreen.getByRole("button", { name: "Carrello" }).style.color).toBe("var(--pizzaos-color-primary-text, var(--pizzaos-color-primary))");
     usePathnameMock.mockReturnValue("/ordina/ordini");
     view.rerender(<BottomNav live />);
-    expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-primary)");
+    expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-primary-text, var(--pizzaos-color-primary))");
     usePathnameMock.mockReturnValue("/ordina");
     view.rerender(<BottomNav live />);
     expect(domScreen.getByRole("button", { name: "Ordini" }).style.color).toBe("var(--pizzaos-color-foreground-muted)");

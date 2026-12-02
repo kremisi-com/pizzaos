@@ -21,3 +21,7 @@ The official kit uses sand `#DDB785`, orange `#CF5430` and navy `#0A384F`. Actio
 Use `BRAND_ASSETS` from the public brand entry and `BrandLogo` from the public UI entry. Place the color wordmark on a navy support so the sand lettering remains readable; do not reconstruct it as text. The original repeating pattern is decorative and restrained. Client keeps restaurant data prominent, food photography and warm surfaces; admin keeps compact operational hierarchy and navy structure. Ordinary login, demo login and rider share the official identity. Real and demo workflows retain their existing behavior.
 
 The original kit and regeneration command belong to [brand](../../packages/brand/README.md); implementation requirements and local verification belong to the [SDD](../../.agents/design/2026-11-24-brand-alignment/design.md). Online evidence is recorded separately and does not follow from a local restyle.
+
+## Palette client della sede
+
+Il Profilo admin permette di configurare `IndividualStore.clientPalette` con primario e secondario. Il servizio conserva i colori con la revisione della sede e li espone nel catalogo e nell’identità storefront. Il package brand deriva le varianti; il client usa primario per azioni/selezioni, `primary-text` per testo su chiaro e secondario per accenti e Carrello flottante, con foreground derivati. Logo e colori semantici restano indipendenti; l’admin conserva il tema PizzaOS. Il ripristino esplicito o la configurazione assente usa la palette PizzaOS.

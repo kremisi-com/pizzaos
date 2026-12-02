@@ -26,6 +26,6 @@
   font-size: .75rem;
 }
 
-.timeline [aria-current] { color: var(--pizzaos-color-primary); font-weight: 750; }
+.timeline [aria-current] { color: var(--pizzaos-color-primary-text); font-weight: 750; }
 .timeline [aria-current] .dot { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); }
 .timeline [data-complete] .dot { background: var(--pizzaos-color-success-soft); color: var(--pizzaos-color-success-foreground); }

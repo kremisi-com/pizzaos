@@ -7,6 +7,7 @@ import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
 import { StoreHeaderField } from "./store-header-field";
+import { StoreClientPaletteField } from "./store-client-palette-field";
 import { StoreLogoField } from "./store-logo-field";
 import { useUnsavedChanges } from "../../unsaved-changes";
 import styles from "./individual-operations.module.css";
@@ -147,6 +148,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       crop={draft.logoCrop} backgroundColor={draft.logoBackgroundColor}
       onBackgroundChange={(color, immediate) => update("logoBackgroundColor", color, immediate)} onCropChange={crop => update("logoCrop", crop)}
       onChange={id => update("logoImageId", id)} />}
+    {!isNew && <StoreClientPaletteField palette={draft.clientPalette} onChange={(palette, immediate) => update("clientPalette", palette, immediate)} />}
     {!isNew && onUploadHeader && <StoreHeaderField storeId={store.id} imageId={draft.headerImageId}
       onUpload={onUploadHeader} onChange={id => update("headerImageId", id)} />}
     <div className={styles.formGrid}>

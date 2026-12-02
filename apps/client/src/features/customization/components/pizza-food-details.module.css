@@ -16,7 +16,7 @@
 }
 .possible { background: #f5f5f5; border-color: #666; }
 .possible > span { filter: brightness(0) invert(.4); }
-.icon:focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 3px; }
+.icon:focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .toast {
   position: fixed;
   z-index: 10;

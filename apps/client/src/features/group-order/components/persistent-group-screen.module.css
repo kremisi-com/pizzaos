@@ -2,20 +2,20 @@
 .sharePage { max-width: 620px; }
 .header { margin-bottom: 28px; }
 .header h1 { margin: 12px 0 16px; font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.08; letter-spacing: -.045em; }
-.eyebrow { display: block; font-size: .85rem; font-weight: 650; color: var(--pizzaos-color-primary); }
+.eyebrow { display: block; font-size: .85rem; font-weight: 650; color: var(--pizzaos-color-primary-text); }
 .lead { max-width: 470px; margin: 0; font-weight: 550; font-size: clamp(1rem, 3.2vw, 1.2rem); line-height: 1.6; color: var(--pizzaos-color-foreground-muted); }
 .page p { line-height: 1.55; }
-.page a { color: var(--pizzaos-color-primary); font-weight: 650; overflow-wrap: anywhere; }
+.page a { color: var(--pizzaos-color-primary-text); font-weight: 650; overflow-wrap: anywhere; }
 .page label { display: grid; gap: 7px; margin: 14px 0; font-size: .9rem; font-weight: 600; }
 .page input, .page select, .page textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); }
 .page :is(input, select, textarea, button, a, summary):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 4px; }
 .page button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 11px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-weight: 650; cursor: pointer; }
 .page button:disabled { opacity: .5; cursor: not-allowed; }
 .page .secondary { background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); border-color: var(--pizzaos-color-border); }
-.page .textButton { padding: 6px 0; min-height: 44px; border: 0; background: transparent; color: var(--pizzaos-color-primary); font-size: .85rem; text-align: left; justify-content: flex-start; }
+.page .textButton { padding: 6px 0; min-height: 44px; border: 0; background: transparent; color: var(--pizzaos-color-primary-text); font-size: .85rem; text-align: left; justify-content: flex-start; }
 .page fieldset { min-width: 0; margin: 20px 0; padding: 20px; border: 1px solid var(--pizzaos-color-border); border-radius: 16px; }
 .invitation { padding: 10px 0 30px; }
-.qrFrame { width: fit-content; margin: 0 auto 30px; padding: 12px; background: white; border: 1px solid var(--pizzaos-color-border); border-radius: 28px; box-shadow: 0 12px 40px color-mix(in srgb, var(--pizzaos-brand-navy) 9%, transparent), 8px 8px 0 color-mix(in srgb, var(--pizzaos-brand-sand) 30%, transparent); }
+.qrFrame { width: fit-content; margin: 0 auto 30px; padding: 12px; background: white; border: 1px solid var(--pizzaos-color-border); border-radius: 28px; box-shadow: 0 12px 40px color-mix(in srgb, var(--pizzaos-color-secondary) 9%, transparent), 8px 8px 0 color-mix(in srgb, var(--pizzaos-color-accent-soft) 30%, transparent); }
 .qrFrame svg { display: block; max-width: 100%; height: auto; border-radius: 16px; }
 .inviteRow { display: flex; align-items: center; gap: 10px; }
 .page .linkField { flex: 1; min-width: 0; margin: 0; }
@@ -54,7 +54,7 @@
 .groupDescription > div { min-width: 0; }
 .groupDescription h2 { margin: 2px 0 6px; font-size: clamp(1.05rem, 3.8vw, 1.3rem); line-height: 1.3; font-weight: 750; letter-spacing: -.02em; }
 .groupDescription p { margin: 0; font-size: .95rem; line-height: 1.5; color: var(--pizzaos-color-foreground-muted); }
-.groupIcon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--pizzaos-color-primary) 10%, var(--pizzaos-color-surface-muted)); color: var(--pizzaos-color-primary); }
+.groupIcon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--pizzaos-color-primary) 10%, var(--pizzaos-color-surface-muted)); color: var(--pizzaos-color-primary-text); }
 .openGroup { display: flex; justify-content: center; align-items: center; position: relative; min-height: 48px; box-sizing: border-box; padding: 10px 40px; border: 1.5px solid var(--pizzaos-color-primary); border-radius: 12px; text-align: center; text-decoration: none; }
 .openGroup span { position: absolute; right: 16px; font-size: 1.3rem; }
 .sectionHeading { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; }
@@ -78,14 +78,14 @@
 .cartHeader h1 { margin: 20px 0 8px; font-size: clamp(1.8rem, 5vw, 2.2rem); line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
 .cartHeader p { margin: 0; color: var(--pizzaos-color-foreground-muted); line-height: 1.5; }
 .backButton { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; box-sizing: border-box; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); text-decoration: none; font-size: .9rem; font-weight: 700; }
-:where(.orderingPage) a { color: var(--pizzaos-color-primary); font-weight: 650; overflow-wrap: anywhere; }
+:where(.orderingPage) a { color: var(--pizzaos-color-primary-text); font-weight: 650; overflow-wrap: anywhere; }
 :where(.orderingPage) button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 11px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-weight: 650; cursor: pointer; }
 :where(.orderingPage) button:disabled { opacity: .5; cursor: not-allowed; }
 :where(.orderingPage) label { display: grid; gap: 7px; margin: 14px 0; font-size: .9rem; font-weight: 600; }
 :where(.orderingPage) input:not([type="radio"]):not([type="checkbox"]), :where(.orderingPage) select, :where(.orderingPage) textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); }
 :where(.orderingPage) :is(input, select, textarea, button, a, summary):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .orderingPage .secondary { background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); border-color: var(--pizzaos-color-border); }
-.orderingPage .textButton { padding: 6px 0; min-height: 44px; border: 0; background: transparent; color: var(--pizzaos-color-primary); font-size: .85rem; text-align: left; justify-content: flex-start; }
+.orderingPage .textButton { padding: 6px 0; min-height: 44px; border: 0; background: transparent; color: var(--pizzaos-color-primary-text); font-size: .85rem; text-align: left; justify-content: flex-start; }
 .cartPage > :is(.context, .personal, .stack, .small, .error), .checkoutPage > :is(.context, .error, .small) { margin-inline: 20px; }
 .checkoutPage > .context { max-width: 640px; margin: 0 auto; padding: 20px; }
 .personal > .sectionHeading { padding-top: 12px; }

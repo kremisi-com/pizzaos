@@ -33,15 +33,15 @@
   padding: 8px 16px;
   border-radius: 20px;
   background: var(--pizzaos-color-background-accent);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--pizzaos-brand-navy) 2%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--pizzaos-color-secondary) 2%, transparent);
   transition: all 0.2s ease;
 }
 
 .backButton:hover {
   background: var(--pizzaos-color-surface-muted);
   transform: translateX(-2px);
-  box-shadow: 0 4px 8px color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
 }
 
 .backIcon {
@@ -105,7 +105,7 @@
   gap: 5px;
   padding: 6px 14px;
   background: var(--pizzaos-color-surface-muted);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 6%, transparent);
   border-radius: 20px;
   font-size: 0.82rem;
   font-weight: 700;
@@ -118,13 +118,13 @@
 
 .heroBadge:hover {
   background: var(--pizzaos-color-surface-muted);
-  border-color: color-mix(in srgb, var(--pizzaos-brand-navy) 12%, transparent);
+  border-color: color-mix(in srgb, var(--pizzaos-color-secondary) 12%, transparent);
 }
 
 .heroBadgeActive {
   background: var(--pizzaos-color-primary);
   color: var(--pizzaos-color-primary-foreground);
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   box-shadow: 0 4px 12px rgba(var(--pizzaos-color-primary-rgb), 0.22);
 }
 
@@ -147,7 +147,7 @@
 }
 
 .sectionGroup {
-  border-top: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
 }
 
 .sectionTitle {
@@ -168,7 +168,7 @@
 .productCard {
   background: var(--pizzaos-color-background-accent);
   padding: 18px 20px;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   display: block;
   width: 100%;
   text-align: left;
@@ -179,7 +179,7 @@
   overflow: hidden;
   /* button reset */
   border: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   font-family: inherit;
   outline: none;
   box-sizing: border-box;
@@ -245,7 +245,7 @@
 }
 
 .popularTag {
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -286,7 +286,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   flex-shrink: 0;
   transition: transform 0.3s ease;
 }
@@ -299,7 +299,7 @@
   font-size: 2.4rem;
   line-height: 1;
   display: block;
-  filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent));
+  filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent));
 }
 
 .productAddButton {
@@ -309,15 +309,15 @@
   width: 28px;
   height: 28px;
   background: var(--pizzaos-color-background-accent);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   font-size: 1.2rem;
   font-weight: 500;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--pizzaos-brand-navy) 10%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--pizzaos-color-secondary) 10%, transparent);
   transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   z-index: 2;
 }
@@ -326,7 +326,7 @@
   transform: scale(1.1);
   background: var(--pizzaos-color-primary);
   color: var(--pizzaos-color-primary-foreground);
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   box-shadow: 0 6px 16px rgba(var(--pizzaos-color-primary-rgb), 0.3);
 }
 
@@ -382,7 +382,7 @@
   align-items: flex-end;
   justify-content: center;
   padding: 0 16px 32px;
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 35%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 35%, transparent);
   backdrop-filter: blur(4px);
 }
 
@@ -392,7 +392,7 @@
   background: var(--pizzaos-color-background-accent);
   border-radius: 20px;
   padding: 20px 20px 16px;
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--pizzaos-brand-navy) 18%, transparent);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--pizzaos-color-secondary) 18%, transparent);
   animation: toastSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

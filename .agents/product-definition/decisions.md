@@ -394,3 +394,7 @@ Andrea richiede la rimozione della dicitura «Quantità max disponibile: X» dal
 ## Logo nelle informazioni del locale
 
 Il 2 dicembre 2026 Andrea conferma l’allineamento del riquadro del logo nella pagina informazioni al menu: stesso riempimento cover, sfondo e ritaglio configurati nel Profilo admin. [Flusso proprietario](flows/store-configuration.md#informazioni-pubbliche-del-locale).
+
+## Palette del client configurabile per sede — 2 dicembre 2026
+
+Andrea approva due colori nel Profilo admin accanto al logo: primario per azioni/link/selezioni, secondario per accenti e Carrello flottante. Sfumature, hover, sfondi tenui, ombre, bordi, focus e testo contrastante sono derivati automaticamente, senza campi separati. Anteprima nel pannello e ripristino PizzaOS; admin e colori semantici conservano il proprio tema. [Flusso](flows/store-configuration.md#palette-del-client), [SDD](../design/2026-12-02-store-palette/design.md).

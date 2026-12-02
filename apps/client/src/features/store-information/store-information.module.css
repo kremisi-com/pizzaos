@@ -11,13 +11,13 @@
 .closed { color: var(--pizzaos-color-foreground-muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
 .actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 15px; font-size: .9rem; font-weight: 650; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; text-decoration: none; background: var(--pizzaos-color-background-accent); }
-.actions a.primary { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); border-color: var(--pizzaos-color-primary); }
-.actions a:hover { box-shadow: 0 3px 12px color-mix(in srgb, var(--pizzaos-brand-navy) 12%, transparent); }
+.actions a.primary { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); border-color: var(--pizzaos-color-primary-text); }
+.actions a:hover { box-shadow: 0 3px 12px color-mix(in srgb, var(--pizzaos-color-secondary) 12%, transparent); }
 .details { border: 1px solid var(--pizzaos-color-border); border-radius: 20px; background: var(--pizzaos-color-background-accent); overflow: hidden; }
 .map { height: 210px; background: var(--pizzaos-color-surface-muted); }
 .map iframe { border: 0; width: 100%; height: 100%; display: block; }
 .row { display: flex; align-items: flex-start; gap: 14px; padding: 20px; border-top: 1px solid var(--pizzaos-color-border); font-size: .94rem; }
-.row > svg { flex-shrink: 0; margin-top: 2px; color: var(--pizzaos-color-primary); }
+.row > svg { flex-shrink: 0; margin-top: 2px; color: var(--pizzaos-color-primary-text); }
 .row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row h2 { margin: 0 0 8px; font-size: .94rem; font-weight: 700; }
 .row p { margin: 0; white-space: pre-wrap; }
@@ -28,10 +28,10 @@
 .hours dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .row .timezone { color: var(--pizzaos-color-foreground-muted); margin-top: 12px; font-size: .78rem; }
 .allergens { border-top: 1px solid var(--pizzaos-color-border); }
-.allergens summary { padding: 20px; min-height: 60px; cursor: pointer; font-weight: 700; color: var(--pizzaos-color-primary); }
+.allergens summary { padding: 20px; min-height: 60px; cursor: pointer; font-weight: 700; color: var(--pizzaos-color-primary-text); }
 .allergens summary span { margin-right: 10px; }
 .allergens p { margin: 0; padding: 0 20px 20px 55px; font-size: .94rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.page :focus-visible { outline: 3px solid var(--pizzaos-color-primary); outline-offset: 3px; }
+.page :focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 @media (max-width: 480px) {
   .page { padding: 16px 16px 36px; }
   .header { padding-top: 18px; }

@@ -87,7 +87,7 @@
   padding: 10px 16px;
   border-radius: 99px;
   background: var(--pizzaos-color-surface-muted);
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
   transition: all 0.2s ease;
 }
 
@@ -201,7 +201,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   gap: 12px;
 }
 
@@ -252,7 +252,7 @@
 {
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 6%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 6%, transparent);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -267,7 +267,7 @@
   color: var(--pizzaos-color-foreground-muted);
   font-weight: 600;
   letter-spacing: 0.01em;
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
   border-radius: 999px;
   padding: 5px 10px 5px 8px;
 }
@@ -289,7 +289,7 @@
 .sectionCard
 {
   background: transparent;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   overflow: hidden;
   transition: all 0.3s ease;
 }
@@ -386,7 +386,7 @@
 {
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
 }
 
 .chevron
@@ -455,7 +455,7 @@
 .optionPillActive
 {
   background: var(--pizzaos-color-background-accent);
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   box-shadow: 0 4px 16px rgba(var(--pizzaos-color-primary-rgb), 0.12);
   transform: translateY(-2px);
 }
@@ -494,7 +494,7 @@
 {
   font-size: 0.75rem;
   font-weight: 800;
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   background: rgba(var(--pizzaos-color-primary-rgb), 0.08);
   padding: 4px 8px;
   border-radius: 99px;
@@ -527,7 +527,7 @@
   padding: 18px 20px;
   background: transparent;
   cursor: pointer;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 3%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 3%, transparent);
   transition: all 0.2s ease;
 }
 
@@ -598,7 +598,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--pizzaos-brand-navy) 20%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--pizzaos-color-secondary) 20%, transparent);
   position: relative;
   transition: all 0.2s ease;
   display: flex;
@@ -608,7 +608,7 @@
 
 .radioCircleActive
 {
-  border-color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
   border-width: 6px;
 }
 
@@ -627,7 +627,7 @@
 
 .extraCategory + .extraCategory
 {
-  border-top: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 6%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 6%, transparent);
 }
 
 .extraCategoryTitle
@@ -664,7 +664,7 @@
 
 .extraCategoryHeader:hover
 {
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 2%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 2%, transparent);
 }
 
 .extraCategoryChevron
@@ -691,7 +691,7 @@
 {
   max-height: 1000px;
   opacity: 1;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
 }
 
 .ingredientRow, .extraRow
@@ -700,7 +700,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 18px 20px;
-  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 3%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 3%, transparent);
 }
 
 .ingredientRow:last-child, .extraRow:last-child
@@ -735,7 +735,7 @@
 {
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
   margin-top: 2px;
 }
 
@@ -808,7 +808,7 @@
   justify-content: center;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 12%, transparent);
   background: var(--pizzaos-color-surface-muted);
   color: var(--pizzaos-color-foreground-muted);
   font-weight: 800;
@@ -825,7 +825,7 @@
 {
   border-color: rgba(var(--pizzaos-color-primary-rgb), 0.2);
   background: rgba(var(--pizzaos-color-primary-rgb), 0.08);
-  color: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-text);
 }
 
 .ingredientToggleIndicator
@@ -863,7 +863,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 15%, transparent);
   background: var(--pizzaos-color-background-accent);
   display: flex;
   align-items: center;
@@ -893,14 +893,14 @@
 
 .circleButtonActive, .circleButtonExtra
 {
-  border-color: var(--pizzaos-color-primary);
-  color: var(--pizzaos-color-primary);
+  border-color: var(--pizzaos-color-primary-text);
+  color: var(--pizzaos-color-primary-text);
   background: rgba(var(--pizzaos-color-primary-rgb), 0.05);
 }
 
 .circleButtonSenza
 {
-  border-color: color-mix(in srgb, var(--pizzaos-brand-navy) 20%, transparent);
+  border-color: color-mix(in srgb, var(--pizzaos-color-secondary) 20%, transparent);
   color: var(--pizzaos-color-foreground-muted);
 }
 
@@ -910,7 +910,7 @@
   padding: 24px 20px 32px;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--pizzaos-color-surface-muted) 92%, transparent) 0%, color-mix(in srgb, var(--pizzaos-color-background-accent) 100%, transparent) 100%);
-  border-top: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
 }
 
 .noteHeader
@@ -981,12 +981,12 @@
   min-height: 112px;
   padding: 14px 16px;
   border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 10%, transparent);
   background: var(--pizzaos-color-background-accent);
   color: var(--pizzaos-color-foreground);
   font: inherit;
   line-height: 1.5;
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--pizzaos-brand-navy) 5%, transparent);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--pizzaos-color-secondary) 5%, transparent);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
@@ -1008,7 +1008,7 @@
   padding: 32px 20px;
   margin-top: 12px;
   background: var(--pizzaos-color-surface-muted);
-  border-top: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
 }
 
 .pairingsTitle
@@ -1049,15 +1049,15 @@
   padding: 16px 18px;
   background: var(--pizzaos-color-background-accent);
   border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--pizzaos-brand-navy) 2%, transparent), 0 1px 2px color-mix(in srgb, var(--pizzaos-brand-navy) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--pizzaos-color-secondary) 2%, transparent), 0 1px 2px color-mix(in srgb, var(--pizzaos-color-secondary) 3%, transparent);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .pairingCard:hover
 {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--pizzaos-brand-navy) 4%, transparent), 0 2px 4px color-mix(in srgb, var(--pizzaos-brand-navy) 3%, transparent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent), 0 2px 4px color-mix(in srgb, var(--pizzaos-color-secondary) 3%, transparent);
   border-color: rgba(var(--pizzaos-color-primary-rgb), 0.1);
 }
 
@@ -1121,7 +1121,7 @@
 .pairingAddButton:hover
 {
   transform: scale(1.1);
-  filter: brightness(1.1);
+  background: var(--pizzaos-color-primary-hover);
 }
 
 .pairingAddButton:active
@@ -1144,7 +1144,7 @@
   margin: 0 auto;
   border-radius: 24px 24px 0 0;
   background: var(--pizzaos-color-background-accent);
-  box-shadow: 0 -4px 24px color-mix(in srgb, var(--pizzaos-brand-navy) 8%, transparent);
+  box-shadow: 0 -4px 24px color-mix(in srgb, var(--pizzaos-color-secondary) 8%, transparent);
   pointer-events: none;
 }
 
@@ -1181,7 +1181,7 @@
 
 .stickyCtaButton:hover
 {
-  filter: brightness(1.06);
+  background: var(--pizzaos-color-primary-hover);
 }
 
 .stickyCtaButton:active
@@ -1257,7 +1257,7 @@
   align-items: flex-end;
   justify-content: center;
   padding: 0 16px 32px;
-  background: color-mix(in srgb, var(--pizzaos-brand-navy) 35%, transparent);
+  background: color-mix(in srgb, var(--pizzaos-color-secondary) 35%, transparent);
   backdrop-filter: blur(4px);
 }
 
@@ -1268,7 +1268,7 @@
   background: var(--pizzaos-color-background-accent);
   border-radius: 20px;
   padding: 20px 20px 16px;
-  box-shadow: 0 24px 60px color-mix(in srgb, var(--pizzaos-brand-navy) 18%, transparent);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--pizzaos-color-secondary) 18%, transparent);
   animation: toastSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1395,8 +1395,8 @@
   gap: 6px;
   margin-top: 8px;
   padding: 10px 20px;
-  background: var(--pizzaos-color-foreground);
-  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-secondary);
+  color: var(--pizzaos-color-secondary-foreground);
   text-decoration: none;
   border-radius: 12px;
   font-weight: 700;

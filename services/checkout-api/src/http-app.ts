@@ -1,3 +1,4 @@
+import { isStoreClientPalette } from "./store-client-palette";
 import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } from "fastify";
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
@@ -59,6 +60,7 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   configurationRevision: { type: "string", pattern: "^[a-f0-9]{64}$" },
   logoImageId: { anyOf: [text, { type: "null" }] },
   headerImageId: { anyOf: [text, { type: "null" }] },
+  clientPalette: { anyOf: [{ type: "object", additionalProperties: false, required: ["primary", "secondary"], properties: { primary: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, secondary: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" } } }, { type: "null" }] },
   logoBackgroundColor: { anyOf: [{ type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, { type: "null" }] },
   logoCrop: { anyOf: [{ type: "object", additionalProperties: false, required: ["x", "y", "zoom"], properties: {
     x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, zoom: { type: "number", minimum: 1, maximum: 5 }
@@ -266,6 +268,9 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const body = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) return;
     const input = body as Record<string, unknown>;
+    if (input.clientPalette !== undefined && input.clientPalette !== null && !isStoreClientPalette(input.clientPalette)) {
+      throw new OrderingError("invalid_input", "Colori del client non validi.");
+    }
     if (input.logoBackgroundColor !== undefined && input.logoBackgroundColor !== null
       && (typeof input.logoBackgroundColor !== "string" || !/^#[a-f\d]{6}$/i.test(input.logoBackgroundColor))) {
       throw new OrderingError("invalid_input", "Colore dello sfondo non valido.");

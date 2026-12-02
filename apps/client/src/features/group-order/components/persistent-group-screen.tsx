@@ -1,5 +1,7 @@
 "use client";
 
+import { useStoreClientTheme } from "../../identity";
+
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
@@ -131,6 +133,7 @@ export function PersistentGroupScreen({ api, individualApi, promotionsApi, prefe
   const [sessionError, setSessionError] = useState("");
   const [sessionLoading, setSessionLoading] = useState(true);
   const [store, setStore] = useState<IndividualStore | null>(null);
+  useStoreClientTheme(store);
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [quote, setQuote] = useState<GroupQuote | null>(null);
   const [phone, setPhone] = useState("");
