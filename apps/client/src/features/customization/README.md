@@ -24,6 +24,8 @@ Le pizze riclassificate possono conservare gruppi specifici oltre alle sezioni a
 
 Impasto e Formato compaiono solo se il gruppo offre più di una opzione disponibile; le selezioni standard restano nella composizione anche quando il controllo è nascosto. Il badge della scelta attiva mantiene il testo nel colore di contrasto del tema anche con focus da tastiera.
 
+Le opzioni impasto senza supplemento lasciano vuoto il prezzo, senza «Incluso»; soltanto i supplementi positivi sono visibili, anche dopo aver cambiato selezione. Copertura: `src/test/live-pizza-editor.test.tsx`.
+
 La CTA condivisa usa un pannello bianco con angoli superiori arrotondati; il dialog operativo lo ancora al fondo rispettando la safe area. Lo spazio finale del contenuto segue il pannello, mentre il PoC conserva il distacco della navigazione inferiore.
 
 Il dettaglio Pizza/Panino blocca lo scorrimento del menu sottostante e lo ripristina alla chiusura. Il contenuto scorre dentro il dialog; altezza e posizione seguono il viewport visibile anche con la tastiera aperta, mentre la CTA resta nel pannello. Le sezioni espanse non impongono un limite di altezza agli extra. Le scelte specifiche non ripetibili mantengono radio/checkbox accessibili con la presentazione a pillola e gli stessi testi di selezione. Regressioni: `live-pizza-editor.test.tsx`, `pizza-specific-choices.test.tsx` e `tests/menu-ordering/product-detail-consistency.spec.ts` (29 extra e viewport ridotto). La simulazione locale della tastiera non sostituisce una verifica su iPhone fisico.

@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Prezzo degli impasti gratuiti — 3 dicembre 2026
+
+Andrea richiede di lasciare vuoto il prezzo degli impasti gratuiti, senza «Incluso», e mostrare soltanto i supplementi. [Flusso proprietario](flows/menu-ordering.md).
+
 ## Verifica implicita del checkout — 3 dicembre 2026
 
 Andrea approva in chat accesso come unica azione per l’ospite, totale aggiornato automaticamente durante la compilazione e ricontrollo alla conferma finale con dati carta già presenti. Se il riepilogo coincide si procede nello stesso clic; qualsiasi variazione del totale, in aumento o diminuzione, richiede una nuova conferma. La regola vale anche per contanti e checkout finale dell’organizzatore gruppo, inclusi anticipi e residuo. Anticipi personali, aggiunte e POC conservano i flussi esistenti. Sostituisce il passaggio esplicito di verifica del precedente allineamento. [Flusso corrente](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo), [gruppo](flows/group-ordering.md), [SDD](../design/2026-12-03-implicit-checkout/design.md). La conferma non attesta un rilascio online.

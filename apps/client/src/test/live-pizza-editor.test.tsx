@@ -38,6 +38,20 @@ beforeEach(() => {
 });
 
 describe("pizza choices after product selection", () => {
+  it("lascia vuoto il prezzo degli impasti gratuiti e mostra i supplementi", () => {
+    const { store, taste } = fixture();
+    renderDom(<LivePizzaEditor store={store} product={taste} disabled={false} avoid={[]} onClose={vi.fn()} onSave={vi.fn()} />);
+    domFireEvent.click(domScreen.getByRole("button", { name: /^Impasto/ }));
+    const freeDough = domScreen.getByRole("radio", { name: "Classico" });
+    expect(freeDough.closest("label")?.textContent).toBe("Classico");
+    const paidDough = domScreen.getByRole("radio", { name: /Integrale/ });
+    expect(paidDough.closest("label")?.textContent).toMatch(/\+1,20\s*€/);
+    domFireEvent.click(paidDough);
+    expect((paidDough as HTMLInputElement).checked).toBe(true);
+    expect(freeDough.closest("label")?.textContent).toBe("Classico");
+    expect(paidDough.closest("label")?.textContent).toMatch(/\+1,20\s*€/);
+  });
+
   it("isola il menu e segue il viewport visibile durante l'apertura della tastiera", () => {
     const { store, taste } = fixture();
     const previousViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");

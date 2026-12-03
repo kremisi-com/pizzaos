@@ -165,7 +165,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
             {option.available === false && <span>Esaurito</span>}
           </span>
           <span className={group.kind === "format" ? styles.optionPillDelta : styles.optionRight}>
-            <span className={styles.optionDelta}>{delta(option.priceCents)}</span>
+            {(group.kind !== "dough" || option.priceCents > 0) && <span className={styles.optionDelta}>{delta(option.priceCents)}</span>}
             {group.kind !== "format" && <span className={`${styles.radioCircle} ${active ? styles.radioCircleActive : ""}`} aria-hidden="true" />}
           </span>
         </label>;
