@@ -1,0 +1,300 @@
+{
+  "runtimeCommit": "61d95db8814ff0ab47f6908f967612c05364f2ef",
+  "unitPassed": 2843,
+  "unitSkipped": 0,
+  "staticAndBuild": "PASS",
+  "operationalConfigurations": 23,
+  "operationalPassed": 118,
+  "operationalUnexpected": 1,
+  "operationalSkipped": 0,
+  "operationalFlaky": 0,
+  "knownPreexistingFailure": {
+    "test": "tests/menu-ordering/box-dialog-layout.spec.ts:66",
+    "baselineCommit": "a77a307ad4be1b46995f1506c686b2f422886a2b",
+    "notesBottom": 629.125,
+    "footerTop": 620,
+    "viewport": "400x700",
+    "userDecision": "Mantieni la correzione Box separata",
+    "baselineLogSha256": "5440c60b327e1e7c4a943e6fbf82711a0bd3cd97c12c702190390382e9c6e761"
+  },
+  "extraPaletteBrowserPassed": 2,
+  "assessment": "Task-specific tests, builds and online checks passed. Original verify:web failure retained; browser response matchers migrated. Full operational matrix completed across run and continuation with the single preexisting Box layout failure kept out of scope. Shared checkout had parallel work; these results are scoped evidence, not a claim that the original verify:web CLI exited zero.",
+  "browserReports": {
+    "realtime": {
+      "path": ".codex/evidence/browser-realtime-1796316230661.json",
+      "sha256": "3a215a6e18e0e3d52e8840f1d53d8e5abd38f05c519630cdf6ea87ed9049e40d",
+      "stats": {
+        "startTime": "2026-12-03T16:43:52.282Z",
+        "duration": 25303.745,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "individual": {
+      "path": ".codex/evidence/browser-individual-1796316257628.json",
+      "sha256": "79ba85ac0ab5837f436d855092c64c23a5c69b6ccf3f528a3f3bc0049586ef0d",
+      "stats": {
+        "startTime": "2026-12-03T16:44:19.728Z",
+        "duration": 90705.37999999999,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "checkout-alignment": {
+      "path": ".codex/evidence/browser-checkout-alignment-1796316350473.json",
+      "sha256": "8815bf41e82ffb36de8d1dd4934dc600c06ca64fcf0fc2121237f9bb44d4e969",
+      "stats": {
+        "startTime": "2026-12-03T16:45:52.385Z",
+        "duration": 80064.297,
+        "expected": 16,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "customer-orders": {
+      "path": ".codex/evidence/browser-customer-orders-1796316432494.json",
+      "sha256": "2cab4b85de3b45df5f13d8d737db7252d7359ff8a9aa656b9f42fd1334468976",
+      "stats": {
+        "startTime": "2026-12-03T16:47:15.373Z",
+        "duration": 45098.534,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "group-ordering": {
+      "path": ".codex/evidence/browser-group-ordering-1796316480516.json",
+      "sha256": "5674baf49719e11a9be9b6237e9ce0b1b80228d463422d800478717dd0e577e9",
+      "stats": {
+        "startTime": "2026-12-03T16:48:02.469Z",
+        "duration": 103679.834,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "order-calendar": {
+      "path": ".codex/evidence/browser-order-calendar-1796316586189.json",
+      "sha256": "c774968271ec8639cbfb62436cd706e910a5c417a209f42e17c9d8095cce1aa7",
+      "stats": {
+        "startTime": "2026-12-03T16:49:47.934Z",
+        "duration": 50751.280999999995,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "menu-ordering": {
+      "path": ".codex/evidence/browser-menu-ordering-1796316638723.json",
+      "sha256": "434ac69d49ff0b57064ff2dbe20620fadc6e10b92f794bfa0f275c9dc4c5f418",
+      "stats": {
+        "startTime": "2026-12-03T16:50:40.397Z",
+        "duration": 255146.909,
+        "expected": 36,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      }
+    },
+    "inventory-extras": {
+      "path": ".codex/evidence/browser-inventory-extras-1796317070475.json",
+      "sha256": "d9d9412b29ef864a16c48829d329aaf1835999e88c7e8f692366321eec77999c",
+      "stats": {
+        "startTime": "2026-12-03T16:57:52.012Z",
+        "duration": 49035.073000000004,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "menu-publication": {
+      "path": ".codex/evidence/browser-menu-publication-1796317121090.json",
+      "sha256": "3617226e7fafd7e98a68b9c98c2dd2d7178939caaa0ebcdeb93d99e7e0e7c147",
+      "stats": {
+        "startTime": "2026-12-03T16:58:43.203Z",
+        "duration": 20871.614,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "stock-policy": {
+      "path": ".codex/evidence/browser-stock-policy-1796317144117.json",
+      "sha256": "5f4f345a7cfc34e0274535e178db6a7b97e444775950a803461595c7c9c6aa30",
+      "stats": {
+        "startTime": "2026-12-03T16:59:06.104Z",
+        "duration": 45937.133,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "promotions-loyalty": {
+      "path": ".codex/evidence/browser-promotions-loyalty-1796317192082.json",
+      "sha256": "90a0587b73b3b7155576c7e46fe9a913ee24885a55b9021827b246dd65c41106",
+      "stats": {
+        "startTime": "2026-12-03T16:59:53.782Z",
+        "duration": 76552.42599999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "operational-emails": {
+      "path": ".codex/evidence/browser-operational-emails-1796317270397.json",
+      "sha256": "d48adcba9cce34a605a7c976b77c110ae4d0497b6b715657e16cba448d3b6c9f",
+      "stats": {
+        "startTime": "2026-12-03T17:01:12.229Z",
+        "duration": 42845.864,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "pilot-extensions": {
+      "path": ".codex/evidence/browser-pilot-extensions-1796317315114.json",
+      "sha256": "0cf9e5755e74dd90ba2edc85a8125c93178fbe3a9db7641a42dd65a4dd3e9436",
+      "stats": {
+        "startTime": "2026-12-03T17:01:56.795Z",
+        "duration": 20969.749,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "operational-domains": {
+      "path": ".codex/evidence/browser-operational-domains-1796317337804.json",
+      "sha256": "a1305060986f278f19e8f57147018e510b6fc6404dbeb7be68cf656c15677be8",
+      "stats": {
+        "startTime": "2026-12-03T17:02:19.504Z",
+        "duration": 22000.924,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "store-subdomains": {
+      "path": ".codex/evidence/browser-store-subdomains-1796317361542.json",
+      "sha256": "a2a896821eb02421211557211aa73f12c4e1e319d1ed8574e492c530a8dac096",
+      "stats": {
+        "startTime": "2026-12-03T17:02:43.210Z",
+        "duration": 42599.467000000004,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "session-demo": {
+      "path": ".codex/evidence/browser-session-demo-1796317405848.json",
+      "sha256": "6b8ce06e92df20b839558ed7f12dd6e9f97f364bb5d2a8eda866c61ec81863f0",
+      "stats": {
+        "startTime": "2026-12-03T17:03:27.582Z",
+        "duration": 67068.65299999999,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "brand-alignment": {
+      "path": ".codex/evidence/browser-brand-alignment-1796317474693.json",
+      "sha256": "094e0d46be0f82b351ffd16789950b7ff26c70193eedcd82e9bd60a900a9dbbe",
+      "stats": {
+        "startTime": "2026-12-03T17:04:36.433Z",
+        "duration": 80986.137,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "store-logo": {
+      "path": ".codex/evidence/browser-store-logo-1796317557457.json",
+      "sha256": "401a48c9c78c4aba0b52e7fb42df16cfe4715a22b5025ed1ee523861410f47cc",
+      "stats": {
+        "startTime": "2026-12-03T17:05:59.320Z",
+        "duration": 58886.920999999995,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "store-logo-presentation": {
+      "path": ".codex/evidence/browser-store-logo-presentation-1796317618285.json",
+      "sha256": "163a3ede0fd8fded2975c7065c2926480081eb31501363d9dd465fcdb734b4c7",
+      "stats": {
+        "startTime": "2026-12-03T17:07:01.377Z",
+        "duration": 61599.964,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "store-header": {
+      "path": ".codex/evidence/browser-store-header-1796317683046.json",
+      "sha256": "4aae259c9b65842ab2a8a4aaf508755942cfc8abdcb25082d1f40d4d46623348",
+      "stats": {
+        "startTime": "2026-12-03T17:08:05.928Z",
+        "duration": 48673.879,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "store-information": {
+      "path": ".codex/evidence/browser-store-information-1796317734651.json",
+      "sha256": "56c7168dac6a193c12dd6191f38699ac3d1abe95f47c6d4784a7d23d7b73b569",
+      "stats": {
+        "startTime": "2026-12-03T17:08:56.766Z",
+        "duration": 37674.994999999995,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "order-push": {
+      "path": ".codex/evidence/browser-order-push-1796317774483.json",
+      "sha256": "17b637c67941486be6d2cc9fe9a72d4dc47c09a0f68b1f8f3971e66f0cbe79aa",
+      "stats": {
+        "startTime": "2026-12-03T17:09:36.421Z",
+        "duration": 37733.485,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "landing-poc": {
+      "path": ".codex/evidence/browser-landing-poc-1796317814194.json",
+      "sha256": "0f122c737d0779bb5ff076abf8b7a2034da34b0cc967d4c19e64cf596e989dbc",
+      "stats": {
+        "startTime": "2026-12-03T17:10:15.896Z",
+        "duration": 33721.549000000006,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "observedAt": "2026-12-03T16:37:21.018Z",
+  "results": [
+    {
+      "surface": "admin",
+      "expectedSha": "61d95db8814ff0ab47f6908f967612c05364f2ef",
+      "deployment": {
+        "id": "dpl_BRgEo3FZ9VvT3dgoH5ACDR4y4uvX",
+        "state": "READY",
+        "sha": "61d95db8814ff0ab47f6908f967612c05364f2ef",
+        "url": "pizzaos-admin-bb5v1dt0l-kremisis-projects.vercel.app"
+      },
+      "aliasDeployment": "dpl_BRgEo3FZ9VvT3dgoH5ACDR4y4uvX",
+      "aliasMatches": true
+    },
+    {
+      "surface": "api",
+      "expectedSha": "61d95db8814ff0ab47f6908f967612c05364f2ef",
+      "deployment": {
+        "id": "dpl_FiRAiPwpquxmEHvGVTtkUzGcd8xe",
+        "state": "READY",
+        "sha": "61d95db8814ff0ab47f6908f967612c05364f2ef",
+        "url": "pizzaos-geskfra2s-kremisis-projects.vercel.app"
+      },
+      "aliasDeployment": "dpl_FiRAiPwpquxmEHvGVTtkUzGcd8xe",
+      "aliasMatches": true
+    }
+  ]
+}

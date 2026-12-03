@@ -58,7 +58,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 22:00–22:30" })).toHaveValue("5");
     await merged.fill("1");
     const saved = operations.waitForResponse(response => {
-      if (!response.url().endsWith(storeApi) || response.request().method() !== "PUT") return false;
+      if (!response.url().endsWith(`${storeApi}/profile`) || response.request().method() !== "PUT") return false;
       const submitted = response.request().postDataJSON() as IndividualStore;
       return submitted.orderSchedule?.days.every(day => day.windows[0]?.capacity === 1) === true;
     });
@@ -145,7 +145,7 @@ test("il Profilo conserva la bozza se una modifica arriva fra rilettura e salvat
       expect(remote.ok()).toBe(true);
       await route.fulfill({ response });
     });
-    const rejected = page.waitForResponse(response => response.url().endsWith(storeApi) && response.request().method() === "PUT");
+    const rejected = page.waitForResponse(response => response.url().endsWith(`${storeApi}/profile`) && response.request().method() === "PUT");
     await name.blur();
     expect((await rejected).status()).toBe(409);
     await expect(page.getByText("La configurazione è cambiata. Ricarica la sede e ripeti la modifica.", { exact: true })).toBeVisible();
@@ -156,7 +156,7 @@ test("il Profilo conserva la bozza se una modifica arriva fra rilettura e salvat
     page.once("dialog", async dialog => { expect(dialog.type()).toBe("beforeunload"); await dialog.accept(); });
     await page.reload();
     await name.fill("Nome dopo rilettura");
-    const saved = page.waitForResponse(response => response.url().endsWith(storeApi) && response.request().method() === "PUT");
+    const saved = page.waitForResponse(response => response.url().endsWith(`${storeApi}/profile`) && response.request().method() === "PUT");
     await name.blur();
     expect((await saved).ok()).toBe(true);
     await expect(page.getByText("Configurazione salvata.", { exact: true })).toBeVisible();

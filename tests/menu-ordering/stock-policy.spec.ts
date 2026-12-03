@@ -13,7 +13,7 @@ test("il Profilo governa prodotti con scorte zero, le scorte vuote consentono pu
   const client = await customer.newPage();
   async function choose(behavior: OutOfStockBehavior) {
     await page.goto(`${adminOrigin}/operazioni/profilo`);
-    const saving = page.waitForResponse(response => response.url().endsWith(storePath) && response.request().method() === "PUT");
+    const saving = page.waitForResponse(response => response.url().endsWith(`${storePath}/profile`) && response.request().method() === "PUT");
     await page.getByRole("combobox", { name: "Prodotti con ingredienti esauriti" }).selectOption(behavior);
     const response = await saving;
     expect(response.ok(), await response.text()).toBe(true);

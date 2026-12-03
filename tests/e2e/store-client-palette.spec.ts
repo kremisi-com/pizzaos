@@ -19,7 +19,7 @@ test("il Profilo salva la palette, il client la conserva dopo reload e la isola 
   await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
   await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
   for (const [label, value] of [["Colore primario", palette.primary], ["Colore secondario", palette.secondary]]) {
-    const saving = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === "PUT");
+    const saving = page.waitForResponse(response => response.url().endsWith(`${path}/profile`) && response.request().method() === "PUT");
     await page.getByLabel(label, { exact: true }).fill(value);
     await page.getByLabel(label, { exact: true }).blur();
     const response = await saving;
@@ -60,7 +60,7 @@ test("il Profilo salva la palette, il client la conserva dopo reload e la isola 
   await customer.getByLabel("Scegli la sede").selectOption({ label: "Roma" });
   await theme(pizza, palette.primary, palette.secondary);
 
-  const resetting = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === "PUT");
+  const resetting = page.waitForResponse(response => response.url().endsWith(`${path}/profile`) && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Ripristina colori PizzaOS", exact: true }).click();
   const reset = await resetting;
   expect(reset.ok(), await reset.text()).toBe(true);
@@ -77,7 +77,7 @@ test("bianco e giallo mantengono leggibili azioni, carrello e navigazione attiva
   await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
   await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
   for (const [label, value] of [["Colore primario", "#FFFFFF"], ["Colore secondario", "#FFFF00"]]) {
-    const saving = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === "PUT");
+    const saving = page.waitForResponse(response => response.url().endsWith(`${path}/profile`) && response.request().method() === "PUT");
     await page.getByLabel(label, { exact: true }).fill(value);
     await page.getByLabel(label, { exact: true }).blur();
     const response = await saving;
