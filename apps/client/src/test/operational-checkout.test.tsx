@@ -83,198 +83,180 @@ function checkoutFixture(guest = false)
   return { api, state, quote, checkout, completed };
 }
 
-async function openCheckout(fake: ReturnType<typeof checkoutFixture>, draft = cart)
-{
-  window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
-    version: 1, updatedAt: new Date().toISOString(), cart: draft
-  }));
-  const result = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
-  await domScreen.findByRole("heading", { name: "Consegna e pagamento" });
-  await domWaitFor(() => expect((domScreen.getByRole("button", {
-    name: "Verifica disponibilità e totale"
-  }) as HTMLButtonElement).disabled).toBe(false));
-  return result;
+async function openCheckout(fake: ReturnType<typeof checkoutFixture>, draft = cart) {
+  window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft }));
+  const view = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+  await domScreen.findByRole("textbox", { name: /note/i });
+  return view;
 }
-
-async function fillPhone()
-{
-  await domScreen.findByText(/3331234567/);
+function confirmButton(): HTMLButtonElement {
+  return domScreen.getByRole<HTMLButtonElement>("button", { name: /Conferma e (invia ordine|paga)/ });
 }
-
-async function verify()
-{
-  domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
+async function ready() {
   await domScreen.findAllByText("Totale", { exact: true });
-  await domScreen.findByRole("button", { name: /Conferma e (invia ordine|paga)/ });
+  await domWaitFor(() => expect(confirmButton().disabled).toBe(false));
 }
 
-function confirmButton(): HTMLButtonElement
-{
-  const button = domScreen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-  if (!(button instanceof HTMLButtonElement)) throw new Error("Conferma non disponibile");
-  return button;
-}
-
-describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
-{
+describe("checkout operativo con verifica implicita", () => {
   beforeEach(() => { cleanupDom(); window.localStorage.clear(); vi.clearAllMocks(); });
   afterEach(() => cleanupDom());
 
-  it("distingue la stima prodotti dal totale autorevole senza creare ordini durante la verifica", async () =>
-  {
+  it("aggiorna automaticamente il totale completo senza creare ordini", async () => {
     const fake = checkoutFixture();
-    await openCheckout(fake);
-    expect(domScreen.getByRole("heading", { name: "Consegna e pagamento", level: 1 })).toBeTruthy();
-    expect(domScreen.getByRole("link", { name: "← Carrello" })).toBeTruthy();
-    expect(domScreen.getByRole("link", { name: "Menu" })).toBeTruthy();
-    expect(domScreen.getByText("Totale stimato")).toBeTruthy();
-    expect(domScreen.getAllByText(/16,00\s*€/).length).toBeGreaterThan(0);
-    expect(fake.quote).not.toHaveBeenCalled();
-    await verify();
-    expect(domScreen.queryByText("Totale stimato")).toBeNull();
+    await openCheckout(fake); await ready();
+    expect(domScreen.queryByRole("button", { name: /Verifica disponibilità|Verifica totale/ })).toBeNull();
     expect(domScreen.getAllByText(/19,00\s*€/).length).toBeGreaterThan(0);
     expect(fake.quote).toHaveBeenCalledWith(cart);
     expect(fake.checkout).not.toHaveBeenCalled();
   });
 
-  it("espone modalità e pagamento come radio con stato selezionato", async () =>
-  {
-    await openCheckout(checkoutFixture());
-    const pickup = domScreen.getByRole("radio", { name: "Ritiro in pizzeria" });
-    const delivery = domScreen.getByRole("radio", { name: "Consegna a domicilio" });
-    const cash = domScreen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" });
-    const card = domScreen.getByRole("radio", { name: "Carta" });
-    expect((pickup as HTMLInputElement).checked).toBe(true);
-    domFireEvent.click(delivery);
-    expect((delivery as HTMLInputElement).checked).toBe(true);
-    expect((pickup as HTMLInputElement).checked).toBe(false);
-    domFireEvent.click(cash);
-    expect((cash as HTMLInputElement).checked).toBe(true);
-    domFireEvent.click(card);
-    expect((card as HTMLInputElement).checked).toBe(true);
-    expect((cash as HTMLInputElement).checked).toBe(false);
-  });
-
-  it("richiede un indirizzo per verificare una consegna a domicilio", async () =>
-  {
-    const fake = checkoutFixture();
+  it("propone al guest soltanto accesso e conserva il carrello", async () => {
+    const fake = checkoutFixture(true);
     await openCheckout(fake);
-    domFireEvent.click(domScreen.getByRole("radio", { name: "Consegna a domicilio" }));
-    const button = domScreen.getByRole("button", { name: "Verifica disponibilità e totale" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(domScreen.getAllByText(/indirizzo/i).length).toBeGreaterThan(0);
-    domFireEvent.click(button);
-    expect(fake.quote).not.toHaveBeenCalled();
+    const login = domScreen.getByRole("link", { name: "Accedi per completare l'ordine" });
+    expect(login.getAttribute("href")).toBe("/accesso?ritorno=%2Fordina%2Fcheckout");
+    expect(domScreen.queryByRole("button", { name: /Verifica disponibilità|Verifica totale/ })).toBeNull();
+    expect(domScreen.queryByRole("button", { name: /Conferma e/ })).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart).toEqual(cart);
+    expect(fake.checkout).not.toHaveBeenCalled();
   });
 
-  it("riporta alla modalità senza cambiarla quando la consegna è fuori zona", async () =>
-  {
+  it("richiede un indirizzo per confermare la consegna senza cambiarne la modalità", async () => {
     const fake = checkoutFixture();
-    const scroll = vi.fn();
-    const previous = HTMLElement.prototype.scrollIntoView;
+    await openCheckout(fake); await ready();
+    domFireEvent.click(domScreen.getByRole("radio", { name: "Consegna a domicilio" }));
+    expect(confirmButton().disabled).toBe(true);
+    expect((domScreen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
+  it("espone modalità e pagamento come radio con stato selezionato", async () => {
+    await openCheckout(checkoutFixture()); await ready();
+    const pickup = domScreen.getByRole<HTMLInputElement>("radio", { name: "Ritiro in pizzeria" });
+    const cash = domScreen.getByRole<HTMLInputElement>("radio", { name: "Contanti al ritiro o alla consegna" });
+    const card = domScreen.getByRole<HTMLInputElement>("radio", { name: "Carta" });
+    expect(pickup.checked).toBe(true); expect(cash.checked).toBe(true);
+    domFireEvent.click(card); expect(card.checked).toBe(true); expect(cash.checked).toBe(false);
+    domFireEvent.click(cash); expect(cash.checked).toBe(true); expect(card.checked).toBe(false);
+  });
+
+  it("riporta alla modalità senza cambiarla quando la consegna è fuori zona", async () => {
+    const fake = checkoutFixture(); const scroll = vi.fn(); const previous = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = scroll;
     try {
       fake.quote.mockRejectedValueOnce({ code: "outside_delivery_area" });
       await openCheckout(fake, { ...cart, mode: "delivery", address: { text: "Via Roma 10", latitude: 46, longitude: 10 } });
-      domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
       await domWaitFor(() => expect(document.activeElement).toBe(domScreen.getByRole("group", { name: "Modalità" })));
       expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "start" }));
       expect((domScreen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
       domFireEvent.click(domScreen.getByRole("radio", { name: "Ritiro in pizzeria" }));
       expect(domScreen.queryByText(/fuori dalla zona/)).toBeNull();
-      await verify();
-      expect(fake.quote.mock.lastCall?.[0].mode).toBe("pickup");
+      await ready(); expect(fake.quote.mock.lastCall?.[0].mode).toBe("pickup");
     } finally { HTMLElement.prototype.scrollIntoView = previous; }
   });
 
-  it("consente al guest di verificare ma gli propone accesso per completare l'ordine", async () =>
-  {
-    const fake = checkoutFixture(true);
-    await openCheckout(fake);
-    expect(domScreen.getByText("Accedi per completare l'ordine")).toBeTruthy();
-    domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
-    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(1));
-    await domWaitFor(() => expect(domScreen.getAllByText(/19,00\s*€/).length).toBeGreaterThan(0));
-    expect(domScreen.getByText("Accedi per completare l'ordine")).toBeTruthy();
-    expect(domScreen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ })).toBeNull();
-    expect(fake.checkout).not.toHaveBeenCalled();
-  });
-
-  it("usa il numero dell'account senza un campo telefono nel checkout", async () => {
-    const fake = checkoutFixture();
-    await openCheckout(fake);
-    await fillPhone();
+  it("usa il telefono account senza campo modificabile nel checkout", async () => {
+    await openCheckout(checkoutFixture()); await ready();
     expect(domScreen.queryByRole("textbox", { name: /Telefono/ })).toBeNull();
-    await verify();
-    expect(confirmButton().disabled).toBe(false);
+    expect(domScreen.getByText(/3331234567/)).toBeTruthy();
   });
 
-  it("mostra la verifica in corso e porta il focus sul riepilogo ricevuto", async () =>
-  {
+  it("aggiorna dopo le note senza sottrarre il focus", async () => {
     const fake = checkoutFixture();
-    let resolveQuote: ((value: IndividualQuote) => void) | undefined;
-    fake.quote.mockImplementationOnce(() => new Promise<IndividualQuote>((resolve) => { resolveQuote = resolve; }));
     await openCheckout(fake);
-    domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
+    const notes = domScreen.getByRole("textbox", { name: /note/i }); notes.focus();
+    await ready(); expect(document.activeElement).toBe(notes);
+    domFireEvent.change(notes, { target: { value: "Citofonare" } });
+    await domWaitFor(() => expect(fake.quote).toHaveBeenLastCalledWith({ ...cart, notes: "Citofonare" }));
+    await ready(); expect(document.activeElement).toBe(notes);
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
+  it("ignora risposte superate e accorpa modifiche ravvicinate", async () => {
+    const fake = checkoutFixture(); let resolveQuote: ((quote: IndividualQuote) => void) | undefined;
+    fake.quote.mockImplementationOnce(() => new Promise(resolve => { resolveQuote = resolve; }));
+    await openCheckout(fake);
     await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(1));
-    expect(domScreen.getAllByText(/verifica in corso|verificando/i).length).toBeGreaterThan(0);
-    if (!resolveQuote) throw new Error("Richiesta di verifica non avviata");
-    resolveQuote(quoteFixture());
-    await domScreen.findAllByText("Totale", { exact: true });
-    await domScreen.findByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-    await domWaitFor(() => {
-      expect(document.activeElement).toBe(domScreen.getByRole("region", { name: /riepilogo/i }));
-    });
+    const notes = domScreen.getByRole("textbox", { name: /note/i });
+    for (const value of ["C", "Ci", "Citofonare"]) domFireEvent.change(notes, { target: { value } });
+    await domWaitFor(() => expect(fake.quote).toHaveBeenLastCalledWith({ ...cart, notes: "Citofonare" }));
+    await ready();
+    if (!resolveQuote) throw new Error("Preventivo non avviato"); resolveQuote(quoteFixture(9900));
+    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2));
+    expect(domScreen.queryByText(/99,00\s*€/)).toBeNull();
   });
 
-  it("invalida il preventivo quando cambiano le note e richiede una nuova verifica", async () =>
-  {
-    const fake = checkoutFixture();
+  it("permette di correggere dopo un errore del riepilogo automatico", async () => {
+    const fake = checkoutFixture(); fake.quote.mockRejectedValueOnce({ code: "service_unavailable" });
     await openCheckout(fake);
-    await fillPhone();
-    await verify();
-    domFireEvent.change(domScreen.getByRole("textbox", { name: /note/i }), { target: { value: "Citofonare" } });
-    const confirm = domScreen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-    expect(confirm === null || (confirm instanceof HTMLButtonElement && confirm.disabled)).toBe(true);
-    expect(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" })).toBeTruthy();
-    expect(domScreen.getAllByText(/nuova verifica|verifica nuovamente|verifica di nuovo|preventivo.*(aggiorn|invalid|scad)|modific.*verifica/i).length).toBeGreaterThan(0);
-    await verify();
-    expect(fake.quote).toHaveBeenLastCalledWith({ ...cart, notes: "Citofonare" });
-    expect(fake.checkout).not.toHaveBeenCalled();
-  });
-
-  it("comunica l'errore del preventivo senza abilitare l'invio", async () =>
-  {
-    const fake = checkoutFixture();
-    fake.quote.mockRejectedValueOnce(Object.assign(
-      new Error("Servizio preventivi temporaneamente non disponibile"), { code: "service_unavailable" }
-    ));
-    await openCheckout(fake);
-    domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
     await domScreen.findAllByText(/non disponibile|riprova|problema|impossibile|non.*(verific|riusc)/i);
-    const confirm = domScreen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-    expect(confirm === null || (confirm instanceof HTMLButtonElement && confirm.disabled)).toBe(true);
-    expect(fake.checkout).not.toHaveBeenCalled();
-    expect((domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(confirmButton().disabled).toBe(true); expect(fake.checkout).not.toHaveBeenCalled();
+    domFireEvent.change(domScreen.getByRole("textbox", { name: /note/i }), { target: { value: "Citofonare" } });
+    await ready();
   });
 
-  it.each(["cash", "card"] as const)("invia %s senza Stripe quando il totale verificato lo consente", async (method) =>
-  {
-    const fake = checkoutFixture();
-    if (method === "card") fake.state.quote = quoteFixture(0);
-    await openCheckout(fake);
-    domFireEvent.click(domScreen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" }));
-    await fillPhone();
-    await verify();
-    if (method === "card") domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
-    const submit = domScreen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-    domFireEvent.click(submit);
-    await domWaitFor(() => expect(fake.checkout).toHaveBeenCalledTimes(1));
-    expect(fake.checkout.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
-      cart, method, phone: PHONE, fingerprint: fake.state.quote.fingerprint,
-      idempotencyKey: expect.any(String)
-    }));
+  it.each([2100, 1700])("richiede nuova conferma se il totale cambia da 1900 a %s", async total => {
+    const fake = checkoutFixture(); await openCheckout(fake); await ready();
+    fake.state.quote = quoteFixture(total); domFireEvent.click(confirmButton());
+    await domScreen.findAllByText("Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.");
+    expect(fake.checkout).not.toHaveBeenCalled(); expect(fake.quote).toHaveBeenCalledTimes(2);
+    await domWaitFor(() => expect(confirmButton().disabled).toBe(false)); domFireEvent.click(confirmButton());
     await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.quote).toHaveBeenCalledTimes(3); expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(fake.checkout.mock.calls[0]?.[0].fingerprint).toBe(`preventivo-${total}`);
+  });
+
+  it.each(["slot_unavailable", "product_unavailable", "inventory_changed", "service_unavailable"])("non invia se il controllo finale fallisce con %s", async code => {
+    const fake = checkoutFixture(); await openCheckout(fake); await ready();
+    fake.quote.mockRejectedValueOnce({ code }); domFireEvent.click(confirmButton());
+    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2));
+    await domScreen.findAllByText(/disponibil|fascia|prodotto|riprova|quantità/i);
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
+  it("richiede riconferma se cambia la fascia assegnata anche a totale invariato", async () => {
+    const fake = checkoutFixture(); await openCheckout(fake); await ready();
+    fake.state.quote = { ...fake.state.quote, fingerprint: "nuova-fascia", slotId: "altra", slotStartsAt: "2030-11-27T18:30:00.000Z", slotEndsAt: "2030-11-27T19:00:00.000Z" };
+    domFireEvent.click(confirmButton());
+    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2));
+    await domScreen.findAllByText("Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo.");
+    await domWaitFor(() => expect(confirmButton().disabled).toBe(false));
+    expect(fake.checkout).not.toHaveBeenCalled();
+    domFireEvent.click(confirmButton());
+    await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.checkout.mock.calls[0]?.[0].fingerprint).toBe("nuova-fascia");
+  });
+
+  it("non invia un controllo finale superato da una revisione remota", async () => {
+    const fake = checkoutFixture(); const view = await openCheckout(fake); await ready();
+    let resolveQuote: ((quote: IndividualQuote) => void) | undefined;
+    fake.quote.mockImplementationOnce(() => new Promise(resolve => { resolveQuote = resolve; }));
+    domFireEvent.click(confirmButton());
+    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2));
+    view.rerender(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" refreshVersion={1} />);
+    if (!resolveQuote) throw new Error("Controllo finale non avviato"); resolveQuote(quoteFixture());
+    await ready();
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
+  it("ricontrolla una volta e impedisce il doppio invio", async () => {
+    const fake = checkoutFixture(); await openCheckout(fake); await ready();
+    let resolveQuote: ((quote: IndividualQuote) => void) | undefined;
+    fake.quote.mockImplementationOnce(() => new Promise(resolve => { resolveQuote = resolve; }));
+    const confirm = confirmButton(); domFireEvent.click(confirm); domFireEvent.click(confirm);
+    await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2)); expect(fake.checkout).not.toHaveBeenCalled();
+    if (!resolveQuote) throw new Error("Controllo finale non avviato"); resolveQuote(quoteFixture());
+    await domScreen.findByRole("link", { name: "Segui l'ordine" }); expect(fake.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["cash", "card"] as const)("invia %s nello stesso clic se il totale coincide", async method => {
+    const fake = checkoutFixture(); if (method === "card") fake.state.quote = quoteFixture(0);
+    await openCheckout(fake); await ready();
+    if (method === "card") domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
+    domFireEvent.click(confirmButton());
+    await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.quote).toHaveBeenCalledTimes(2); expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(fake.checkout.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ cart, method, phone: PHONE, fingerprint: fake.state.quote.fingerprint, idempotencyKey: expect.any(String) }));
     expect(loadStripe).not.toHaveBeenCalled();
     expect(domScreen.getByRole("heading", { name: "Ordine inviato", level: 1 })).toBeTruthy();
     expect(domScreen.queryByRole("heading", { name: "Consegna e pagamento" })).toBeNull();
@@ -286,50 +268,52 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     expect(domScreen.queryByRole("heading", { name: "I tuoi ordini" })).toBeNull();
   });
 
-  it("dopo un esito incerto blocca nuovi invii e recupera la richiesta originale", async () =>
-  {
-    const fake = checkoutFixture();
-    fake.state.loseResponse = true;
-    await openCheckout(fake);
-    domFireEvent.click(domScreen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" }));
-    await fillPhone();
-    await verify();
-    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma e invia ordine" }));
-    const recover = await domScreen.findByRole("button", { name: "Recupera tentativo ordine" });
-    expect(fake.checkout).toHaveBeenCalledTimes(1);
-    const original = copy(fake.checkout.mock.calls[0]?.[0]);
-    const confirm = domScreen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ });
-    expect(confirm === null || (confirm instanceof HTMLButtonElement && confirm.disabled)).toBe(true);
-    fake.state.loseResponse = false;
-    domFireEvent.click(recover);
-    await domScreen.findByRole("link", { name: "Segui l'ordine" });
-    expect(fake.checkout).toHaveBeenCalledTimes(2);
-    expect(fake.checkout.mock.calls[1]?.[0]).toEqual(original);
-    expect(fake.completed).toHaveLength(1);
+  it("non monta Stripe durante il refresh di un totale zero con carta selezionata", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_test_zero_refresh");
+    try {
+      const fake = checkoutFixture(); fake.state.quote = quoteFixture(0);
+      await openCheckout(fake); await ready();
+      domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
+      expect(loadStripe).not.toHaveBeenCalled();
+      let resolveQuote: ((quote: IndividualQuote) => void) | undefined;
+      fake.quote.mockImplementationOnce(() => new Promise(resolve => { resolveQuote = resolve; }));
+      domFireEvent.change(domScreen.getByRole("textbox", { name: /note/i }), { target: { value: "Citofonare" } });
+      await domWaitFor(() => expect(fake.quote).toHaveBeenCalledTimes(2));
+      expect(loadStripe).not.toHaveBeenCalled();
+      if (!resolveQuote) throw new Error("Aggiornamento totale non avviato"); resolveQuote(quoteFixture(0));
+      await ready(); expect(loadStripe).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
   });
-});
 
+  it("recupera la richiesta originale dopo un esito incerto senza ricontrollarla", async () => {
+    const fake = checkoutFixture(); fake.state.loseResponse = true;
+    await openCheckout(fake); await ready(); domFireEvent.click(confirmButton());
+    const recover = await domScreen.findByRole("button", { name: "Recupera tentativo ordine" });
+    expect(fake.checkout).toHaveBeenCalledTimes(1); const original = copy(fake.checkout.mock.calls[0]?.[0]);
+    const quotes = fake.quote.mock.calls.length; fake.state.loseResponse = false; domFireEvent.click(recover);
+    await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.checkout).toHaveBeenCalledTimes(2); expect(fake.checkout.mock.calls[1]?.[0]).toEqual(original);
+    expect(fake.quote).toHaveBeenCalledTimes(quotes); expect(fake.completed).toHaveLength(1);
+  });
 
-describe("verifica immediata coupon", () => {
-  it("mostra il rifiuto sotto il campo e permette correzione e rimozione senza inviare ordini", async () => {
+  it("verifica coupon applicati e permette correzione senza inviare ordini", async () => {
     const fake = checkoutFixture();
     const promotions: PromotionsApi = { configuration: vi.fn(), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn().mockResolvedValue({ storeId: store.id, program: { enabled: false }, availablePoints: 0 }) };
-    fake.quote.mockRejectedValueOnce({ code: "coupon_unavailable" });
+    fake.quote.mockImplementation(async candidate => {
+      if (candidate.benefits?.couponCodes.includes("PIZZA10")) throw Object.assign(new Error("Coupon non applicabile"), { code: "coupon_unavailable" });
+      return copy(fake.state.quote);
+    });
     window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart }));
-    renderDom(<IndividualOrderingScreen api={fake.api} contactApi={{ get: async () => ({ phone: PHONE }), save: async contact => contact }} promotionsApi={promotions} view="checkout" />);
+    renderDom(<IndividualOrderingScreen api={fake.api} contactApi={savedCustomerContact} promotionsApi={promotions} view="checkout" />);
     const input = await domScreen.findByLabelText<HTMLInputElement>("Codici coupon");
     domFireEvent.change(input, { target: { value: " pizza10 " } });
     domFireEvent.click(domScreen.getByRole("button", { name: "Applica coupon" }));
     const alert = await domScreen.findByRole("alert");
-    expect(alert.textContent).toContain("Coupon non applicabile");
-    expect(input.getAttribute("aria-describedby")).toBe(alert.id);
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(fake.quote).toHaveBeenLastCalledWith(expect.objectContaining({ benefits: { couponCodes: ["PIZZA10"], redeemReward: false } }));
-    expect(domScreen.queryByRole("button", { name: "Conferma e invia ordine" })).toBeNull();
+    expect(alert.textContent).toContain("Coupon non applicabile"); expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(confirmButton().disabled).toBe(true);
     for (const code of ["VALIDO", ""]) {
-      domFireEvent.change(input, { target: { value: code } });
-      domFireEvent.click(domScreen.getByRole("button", { name: "Applica coupon" }));
-      await domScreen.findByRole("button", { name: "Conferma e invia ordine" });
+      domFireEvent.change(input, { target: { value: code } }); domFireEvent.click(domScreen.getByRole("button", { name: "Applica coupon" }));
+      await ready();
       expect(fake.quote).toHaveBeenLastCalledWith(expect.objectContaining({ benefits: { couponCodes: code ? [code] : [], redeemReward: false } }));
       expect(domScreen.queryByRole("alert")).toBeNull();
     }

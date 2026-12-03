@@ -52,7 +52,7 @@ async function openCheckout(page: Page) {
 
 async function sendIndividual(page: Page) {
   await expect(page.getByText(/3331234567/)).toBeVisible();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
 }
@@ -153,9 +153,9 @@ test("l'organizzatore vede l'invito soltanto dopo l'invio finale del gruppo", as
   await expect(page.getByLabel("Link invito", { exact: true })).toBeVisible();
   await page.goto(`${origin}/ordina/checkout`);
   await expect(page.getByText(/3331234567/)).toBeVisible();
-  await page.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await expect(page.getByText(banner, { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Conferma ordine di gruppo", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   await expect(page.getByText(banner, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ok", exact: true }).click();
   await expect.poll(() => probe.registrations()).toBe(1);

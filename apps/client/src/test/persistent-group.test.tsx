@@ -1,5 +1,6 @@
 import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor, domWithin as within } from "@pizzaos/testing";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
@@ -48,6 +49,164 @@ function ports(group: GroupSnapshot = initial) {
 }
 
 describe("carrello condiviso persistente", () => {
+
+  it.each([
+    { name: "aumento del totale", totalCents: 1700, prepaidCents: 800, remainingCents: 900 },
+    { name: "riduzione del totale", totalCents: 1500, prepaidCents: 800, remainingCents: 700 },
+    { name: "nuovo anticipo a totale invariato", totalCents: 1600, prepaidCents: 1000, remainingCents: 600 }
+  ])("ricontrolla alla conferma e richiede nuovo consenso per $name", async change => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    vi.mocked(api.checkout).mockImplementation(() => new Promise(() => {}));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    expect(screen.queryByRole("button", { name: "Verifica totale gruppo" })).toBeNull();
+    const updated = { ...baseline, prepaidCents: change.prepaidCents, remainingCents: change.remainingCents,
+      quote: { ...baseline.quote, fingerprint: "updated-group-quote", totalCents: change.totalCents } };
+    vi.mocked(api.quote).mockResolvedValue(updated);
+    const callsBefore = vi.mocked(api.quote).mock.calls.length;
+    fireEvent.click(confirm);
+    await screen.findAllByText("Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.");
+    expect(api.quote).toHaveBeenCalledTimes(callsBefore + 1);
+    expect(api.checkout).not.toHaveBeenCalled();
+    expect(stripe.confirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledWith("group", expect.objectContaining({
+      fingerprint: "updated-group-quote", revision: 2, method: "cash"
+    })));
+    expect(api.quote).toHaveBeenCalledTimes(callsBefore + 2);
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it("accorpa le modifiche e conserva campi carta e focus durante il riepilogo automatico", async () => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
+    await screen.findByLabelText("Dati carta sicuri");
+    const notes = screen.getByRole("textbox", { name: "Note per l'ordine" });
+    notes.focus();
+    const before = vi.mocked(api.quote).mock.calls.length;
+    let complete: ((value: typeof baseline) => void) | undefined;
+    vi.mocked(api.quote).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    fireEvent.change(notes, { target: { value: "A" } });
+    fireEvent.change(notes, { target: { value: "AB" } });
+    fireEvent.change(notes, { target: { value: "ABC" } });
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(before + 1));
+    expect(vi.mocked(api.quote).mock.lastCall?.[1].fulfillment.notes).toBe("ABC");
+    expect(stripe.unmount).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Dati carta sicuri")).toBeTruthy();
+    expect(document.activeElement).toBe(notes);
+    if (!complete) throw new Error("Aggiornamento automatico non avviato");
+    complete(baseline);
+    await screen.findByLabelText("Riepilogo da confermare");
+    expect(document.activeElement).toBe(notes);
+    expect(stripe.unmount).not.toHaveBeenCalled();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("scarta una risposta del riepilogo precedente alle ultime scelte del gruppo", async () => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const notes = screen.getByRole("textbox", { name: "Note per l'ordine" });
+    let oldResponse: ((value: typeof baseline) => void) | undefined;
+    vi.mocked(api.quote).mockImplementationOnce(() => new Promise(resolve => { oldResponse = resolve; }));
+    const before = vi.mocked(api.quote).mock.calls.length;
+    fireEvent.change(notes, { target: { value: "Prima scelta" } });
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(before + 1));
+    vi.mocked(api.quote).mockResolvedValue({ ...baseline, quote: { ...baseline.quote, fingerprint: "latest", totalCents: 1900 }, remainingCents: 1100 });
+    fireEvent.change(notes, { target: { value: "Ultima scelta" } });
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(before + 2));
+    const summary = await screen.findByLabelText("Riepilogo da confermare");
+    expect(within(summary).getAllByText(/19,00\s*€/).length).toBeGreaterThan(0);
+    if (!oldResponse) throw new Error("Prima richiesta non avviata");
+    await act(async () => {
+      oldResponse?.({ ...baseline, quote: { ...baseline.quote, fingerprint: "stale", totalCents: 9900 }, remainingCents: 9100 });
+    });
+    expect(within(summary).queryByText(/99,00\s*€/)).toBeNull();
+    expect(notes).toHaveProperty("value", "Ultima scelta");
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("il creatore ospite vede solo accesso senza verifica o invio del gruppo", async () => {
+    const { api, individualApi } = ports();
+    vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    expect(await screen.findByRole("link", { name: "Accedi per confermare l’ordine" }))
+      .toHaveProperty("href", expect.stringContaining("ritorno=%2Fordina%2Fcheckout"));
+    expect(screen.queryByRole("button", { name: /Verifica totale gruppo|Conferma e (invia ordine|paga)/ })).toBeNull();
+    expect(api.quote).not.toHaveBeenCalled();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("richiede riconferma se la fascia assegnata cambia anche a totale invariato", async () => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    vi.mocked(api.checkout).mockImplementation(() => new Promise(() => {}));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    vi.mocked(api.quote).mockResolvedValue({ ...baseline, quote: { ...baseline.quote,
+      slotId: "later-slot", slotStartsAt: "2030-11-05T19:30:00Z", fingerprint: "new-assigned-slot" } });
+    fireEvent.click(confirm);
+    await screen.findAllByText("Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo.");
+    expect(api.checkout).not.toHaveBeenCalled();
+    expect(stripe.confirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledWith("group", expect.objectContaining({ fingerprint: "new-assigned-slot" })));
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it("il controllo finale fallito non invia l’ordine e consente di riprovare", async () => {
+    const { api, individualApi } = ports();
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    vi.mocked(api.quote).mockRejectedValueOnce({ code: "slot_unavailable" });
+    fireEvent.click(confirm);
+    await screen.findByText(/fascia.*disponibile/i);
+    expect(api.checkout).not.toHaveBeenCalled();
+    expect(stripe.confirm).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Note per l'ordine" }), { target: { value: "Riprovo dopo la correzione" } });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("accorpa il doppio clic anche mentre è in corso il controllo finale", async () => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    vi.mocked(api.checkout).mockImplementation(() => new Promise(() => {}));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    let complete: ((value: typeof baseline) => void) | undefined;
+    vi.mocked(api.quote).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    const callsBefore = vi.mocked(api.quote).mock.calls.length;
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(callsBefore + 1));
+    expect(api.checkout).not.toHaveBeenCalled();
+    if (!complete) throw new Error("Controllo finale non avviato");
+    complete({ ...baseline, quote: { ...baseline.quote, fingerprint: "fresh-final-fingerprint" } });
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    expect(api.checkout).toHaveBeenCalledWith("group", expect.objectContaining({ fingerprint: "fresh-final-fingerprint" }));
+  });
+
   it.each(["gruppo", "catalogo"] as const)("rimuove lo stato di connessione al recupero del %s senza mostrare errori tecnici", async source => {
     const { api, individualApi } = ports();
     const reading = source === "gruppo" ? vi.mocked(api.read) : vi.mocked(individualApi.catalog);
@@ -84,15 +243,11 @@ describe("carrello condiviso persistente", () => {
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
     try {
       render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-      const verify = await screen.findByRole("button", { name: "Verifica totale gruppo" });
-      await waitFor(() => expect((verify as HTMLButtonElement).disabled).toBe(false));
-      fireEvent.click(verify);
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("group", { name: "Modalità" })));
       expect(scroll).toHaveBeenCalledWith({ behavior: "instant", block: "start" });
       expect((screen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
       fireEvent.click(screen.getByRole("radio", { name: "Ritiro in pizzeria" }));
       expect(screen.queryByText(/fuori dalla zona/)).toBeNull();
-      fireEvent.click(verify);
       await screen.findByRole("region", { name: "Riepilogo da confermare" });
       expect(vi.mocked(api.quote).mock.lastCall?.[1].fulfillment.mode).toBe("pickup");
     } finally { HTMLElement.prototype.scrollIntoView = previous; }
@@ -320,7 +475,6 @@ describe("carrello condiviso persistente", () => {
     fireEvent.click(retry);
     await screen.findByText(/3331234567/);
     expect(individualApi.session).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     expect(api.quote).toHaveBeenCalledWith("group", expect.objectContaining({ revision: 2 }));
     expect(api.replaceLines).not.toHaveBeenCalled();
@@ -371,7 +525,6 @@ describe("carrello condiviso persistente", () => {
   it("mostra il residuo del creatore distinto dal totale e dagli anticipi", async () => {
     const { api, individualApi } = ports({ ...initial, status: "closed" });
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     const summary = await screen.findByLabelText("Riepilogo da confermare");
     expect(within(summary).getByText("Quote già pagate:")).toBeTruthy();
     expect(within(summary).getByText("Da pagare")).toBeTruthy();
@@ -398,11 +551,10 @@ describe("carrello condiviso persistente", () => {
     let finish = () => {};
     stripe.confirm.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
-    const confirm = screen.getByRole("button", { name: "Conferma ordine di gruppo" });
+    const confirm = screen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
     fireEvent.click(confirm);
     await waitFor(() => expect(stripe.confirm).toHaveBeenCalledWith("group-3ds-secret"));
     expect(stripe.unmount).not.toHaveBeenCalled();
@@ -420,7 +572,6 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports(initial);
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     await screen.findByText(/3331234567/);
-    fireEvent.click(screen.getByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     expect(api.close).not.toHaveBeenCalled();
     expect(api.quote).toHaveBeenCalledWith("group", expect.objectContaining({ revision: 2 }));
@@ -430,15 +581,14 @@ describe("carrello condiviso persistente", () => {
     const closed = { ...initial, status: "closed" as const };
     const { api, individualApi } = ports(closed);
     const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     vi.mocked(api.read).mockResolvedValue({ ...closed, revision: 8 });
+    const refreshed = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockResolvedValue({ ...refreshed, revision: 8 });
     view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
-    await waitFor(() => expect(screen.queryByLabelText("Riepilogo da confermare")).toBeNull());
-    const dock = screen.getByRole("complementary");
-    expect(within(dock).queryByRole("button", { name: "Conferma ordine di gruppo" })).toBeNull();
-    fireEvent.click(within(dock).getByRole("button", { name: "Verifica totale gruppo" }));
     await waitFor(() => expect(api.quote).toHaveBeenLastCalledWith("group", expect.objectContaining({ revision: 8 })));
+    await screen.findByLabelText("Riepilogo da confermare");
+    expect(screen.queryByRole("button", { name: /Verifica totale gruppo/ })).toBeNull();
     expect(api.checkout).not.toHaveBeenCalled();
   });
 
@@ -459,7 +609,7 @@ describe("carrello condiviso persistente", () => {
     expect(access).toHaveProperty("href", expect.stringContaining("ritorno=%2Fordina%2Fcheckout"));
     expect(within(screen.getByRole("complementary")).getByRole("link", { name: "Accedi per confermare l’ordine" })).toBe(access);
     expect(screen.queryByRole("button", { name: "Recupera tentativo gruppo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Conferma ordine di gruppo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ })).toBeNull();
     expect(api.checkout).not.toHaveBeenCalled();
     expect(api.recover).not.toHaveBeenCalled();
     expect(api.quote).not.toHaveBeenCalled();
@@ -513,11 +663,10 @@ describe("carrello condiviso persistente", () => {
       finish = () => reject(new Error("esito simulato"));
     }));
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
-    const confirm = screen.getByRole("button", { name: "Conferma ordine di gruppo" });
+    const confirm = screen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
     fireEvent.click(confirm);
     await waitFor(() => expect(api.checkout).toHaveBeenCalledWith("group", expect.objectContaining({ method: "card", fingerprint: "all-paid" })));
     expect(screen.queryByLabelText("Dati carta sicuri")).toBeNull();
@@ -564,7 +713,7 @@ describe("carrello condiviso persistente", () => {
     expect(within(dock).getByRole("button", { name: "Paga la mia quota" })).toBeTruthy();
     expect(within(dock).getAllByText(/8,00\s*€/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Vai al checkout →" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Conferma ordine di gruppo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ })).toBeNull();
     expect(api.checkout).not.toHaveBeenCalled();
   });
 
@@ -577,8 +726,8 @@ describe("carrello condiviso persistente", () => {
     fireEvent.click(delivery);
     expect(delivery).toHaveProperty("checked", true);
     expect(pickup).toHaveProperty("checked", false);
-    const verify = within(screen.getByRole("complementary")).getByRole("button", { name: "Verifica totale gruppo" });
-    expect(verify).toHaveProperty("disabled", true);
+    const confirm = within(screen.getByRole("complementary")).getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
+    expect(confirm).toHaveProperty("disabled", true);
     fireEvent.click(pickup);
     const cash = screen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" });
     const card = screen.getByRole("radio", { name: "Carta" });
@@ -591,14 +740,13 @@ describe("carrello condiviso persistente", () => {
     expect(api.checkout).not.toHaveBeenCalled();
   });
 
-  it("porta il focus al totale verificato e spiega il telefono necessario prima di confermare", async () => {
+  it("aggiorna il totale senza spostare il focus e spiega il telefono necessario prima di confermare", async () => {
     const { api, individualApi } = ports();
     render(<PersistentGroupScreen contactApi={{ ...savedCustomerContact, get: async () => ({ phone: "" }) }} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     const summary = await screen.findByRole("region", { name: "Riepilogo da confermare" });
-    await waitFor(() => expect(document.activeElement).toBe(summary));
+    expect(document.activeElement).not.toBe(summary);
     const dock = screen.getByRole("complementary");
-    const confirm = within(dock).getByRole("button", { name: "Conferma ordine di gruppo" });
+    const confirm = within(dock).getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
     expect(confirm).toHaveProperty("disabled", true);
     expect(within(dock).getAllByText(/telefono/i).some(node => /inserisci|necessario|richiesto|completa/i.test(node.textContent ?? ""))).toBe(true);
     fireEvent.click(confirm);
@@ -624,11 +772,10 @@ describe("carrello condiviso persistente", () => {
     const quoted = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
     vi.mocked(api.quote).mockClear().mockResolvedValue({ ...quoted, prepaidCents: 1570, remainingCents: 30 });
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
-    const confirm = within(screen.getByRole("complementary")).getByRole("button", { name: "Conferma ordine di gruppo" });
+    const confirm = within(screen.getByRole("complementary")).getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
     expect(confirm).toHaveProperty("disabled", true);
     expect(within(screen.getByRole("complementary")).getAllByText(/contanti/i).length).toBeGreaterThan(0);
     fireEvent.click(confirm);

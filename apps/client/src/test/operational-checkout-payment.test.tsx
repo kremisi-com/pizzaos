@@ -132,12 +132,8 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     const fake = paymentFixture(false);
     seedDraft(false);
     renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
-    await domWaitFor(() => expect((domScreen.getByRole("button", {
-      name: "Verifica disponibilità e totale"
-    }) as HTMLButtonElement).disabled).toBe(false));
     await domScreen.findByText(/3331234567/);
     domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
-    domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
     await domScreen.findByRole("button", { name: /Conferma e paga.*16,00/ });
     await confirmProviderPayment();
     expect(provider.confirmCardPayment).toHaveBeenCalledWith(CLIENT_SECRET, expect.objectContaining({
@@ -145,6 +141,7 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     }));
     await domScreen.findByRole("link", { name: "Segui l'ordine" });
     expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(fake.api.quote).toHaveBeenCalledTimes(2);
     expect(fake.checkout.mock.calls[0]?.[0]).toEqual(expect.objectContaining<Partial<IndividualCheckout>>({
       cart, method: "card", phone: PHONE, fingerprint: quote.fingerprint
     }));

@@ -64,13 +64,9 @@ test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastie
   await page.keyboard.press("Space");
   await confirmProduct();
   await page.getByRole("link", { name: /^Carrello/ }).click();
+  const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
   await page.getByRole("link", { name: /Vai al checkout/ }).click();
-  const verify = page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true });
-  await expect(verify).toBeEnabled();
-  const [response] = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST"),
-    verify.click()
-  ]);
+  const response = await quoting;
   expect(response.ok(), await response.text()).toBe(true);
   expect((await response.json()).totalCents).toBe(4000);
 });

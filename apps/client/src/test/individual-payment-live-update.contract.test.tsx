@@ -138,11 +138,9 @@ function expectNoCardStorage() {
 async function prepareFirstCheckout(api: IndividualApi) {
   writeIndividualDraft(window.localStorage, cart, new Date());
   const view = render(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "Verifica disponibilità e totale" })).toHaveProperty("disabled", false));
   await screen.findByText(/3331234567/);
   fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
-  fireEvent.click(screen.getByRole("button", { name: "Verifica disponibilità e totale" }));
-  await screen.findByRole("button", { name: /Conferma e paga/ });
+  await screen.findByRole("region", { name: "Riepilogo da confermare" });
   const fields = await fillCard();
   await waitFor(() => expect(api.orders).toHaveBeenCalled());
   return { view, fields };
@@ -178,6 +176,7 @@ describe("conferma carta individuale con rilettura concorrente", () => {
     vi.mocked(api.orders).mockReturnValueOnce(reading.promise);
     view.rerender(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" refreshVersion={1} />);
     await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(readsBefore + 1));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga/ })).toHaveProperty("disabled", false));
     fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
     await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
     await act(async () => { reading.resolve([order(payment)]); await reading.promise; });
@@ -193,6 +192,24 @@ describe("conferma carta individuale con rilettura concorrente", () => {
     expect(api.checkout).toHaveBeenCalledTimes(1);
     expect(api.reconcile).toHaveBeenCalledWith("same-individual-order");
     expect(stripe.confirm).toHaveBeenCalledTimes(1);
+    expectNoCardStorage();
+  });
+
+  it("conserva i dati carta se il controllo finale cambia il totale e richiede una nuova conferma", async () => {
+    const { api } = fixture();
+    const { fields } = await prepareFirstCheckout(api);
+    const changed = { ...quote, fingerprint: "changed-total", totalCents: 900, subtotalCents: 900 };
+    vi.mocked(api.quote).mockResolvedValue(changed);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga/ })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
+    await screen.findAllByText("Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.");
+    expect(api.checkout).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
+    expectOriginalFields(fields); expectNoCardStorage();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga.*9,00/ })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: /Conferma e paga.*9,00/ }));
+    await screen.findByRole("link", { name: "Segui l'ordine" });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(stripe.confirm).toHaveBeenCalledWith(instance(fields).id, secret, cardValue);
     expectNoCardStorage();
   });
 

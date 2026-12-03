@@ -47,8 +47,6 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   phone, method, busy, pending, error, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
   const id = useId();
-  const hadQuote = useRef(false);
-  useEffect(() => { if (quote) hadQuote.current = true; }, [quote]);
   const hasLines = group.participants.some(person => person.lines.length > 0);
   const frozen = busy || pending;
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
@@ -60,8 +58,8 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   // Retain only card fields already required by the verified amount, including while the quote is hidden for 3DS.
   const needsCard = remaining !== null && remaining >= 50;
   const retainedCard = useRef(false);
-  useEffect(() => { if (!busy && !pending) retainedCard.current = needsCard; }, [busy, pending, needsCard]);
-  const showCard = method === "card" && (needsCard || (busy || pending) && retainedCard.current);
+  useEffect(() => { if (quote && !busy && !pending) retainedCard.current = needsCard; }, [busy, pending, needsCard, quote]);
+  const showCard = method === "card" && (needsCard || (!quote || busy || pending) && retainedCard.current);
 
   let reason = "";
   if (sessionLoading) reason = "Verifica dell’accesso…";
@@ -72,11 +70,10 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
-  else if (timingIncomplete) reason = "Scegli una fascia disponibile prima di verificare il totale.";
-  else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
-  else if (!quote && hadQuote.current) reason = "Le scelte del gruppo sono cambiate. Verifica di nuovo il totale prima di confermare.";
+  else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
+  else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
-  else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
+  else if (!quote) reason = "Verifica in corso…";
   else if (method === "card" && belowCardMinimum) reason = "Il residuo sotto 0,50 € si salda in contanti.";
   else if (method === "card" && remaining !== 0 && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
@@ -119,12 +116,13 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         </section>
       </>}
     </>}
-    {quote && <CheckoutSummary quote={quote.quote} products={store?.products ?? []}>
+    {quote && <CheckoutSummary quote={quote.quote} products={store?.products ?? []} focusOnChange={false}>
       <dl className={styles.amounts}>
         <div><dt>Quote già pagate:</dt><dd>{money(quote.prepaidCents ?? 0)}</dd></div>
         <div className={styles.total}><dt>Da pagare</dt><dd>{money(remaining ?? 0)}</dd></div>
       </dl>
     </CheckoutSummary>}
+    {error && !quote && !pending && session?.actor && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>Riprova caricamento</button>}
     {!hasLines && !pending && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
       <a className={styles.secondary} href="/ordina#il-menu">Sfoglia il menu</a>
@@ -134,12 +132,11 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
       message={<span id={`${id}-next-step`} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy ? "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}
       breakdown={<><div><span>{quote ? "Totale" : "Totale stimato"}</span><strong>{quote ? money(quote.quote.totalCents) : estimate === null ? "—" : money(estimate)}</strong></div>
         <div><span>Quote già pagate:</span><strong>{money(quote?.prepaidCents ?? prepaidCents)}</strong></div></>}>
-      {!session || sessionLoading || sessionError ? <button type="button" disabled>Verifica totale gruppo</button>
+      {!session || sessionLoading || sessionError ? <button type="button" disabled>Conferma e invia ordine</button>
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
-            : !quote ? <button type="button" disabled={verifyBlocked} aria-describedby={`${id}-next-step`} onClick={onVerify}>Verifica totale gruppo</button>
-              : <button type="button" disabled={busy || !canConfirm || method === "card" && belowCardMinimum}
-                aria-describedby={`${id}-next-step`} onClick={onSubmit}>Conferma ordine di gruppo</button>}
+            : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && belowCardMinimum}
+                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" ? `Conferma e paga ${money(remaining ?? 0)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

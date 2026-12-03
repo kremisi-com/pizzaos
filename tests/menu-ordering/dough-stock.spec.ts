@@ -107,7 +107,6 @@ test("impasto dal Magazzino e consumo del formato arrivano dalla bozza al client
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
-    await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
     const quoted = await quoting;
     expect(quoted.ok(), await quoted.text()).toBe(true);
     expect((await quoted.json() as IndividualQuote).lines[0].unitCents).toBe(1000);

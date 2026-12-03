@@ -47,10 +47,10 @@ export function CheckoutChoices<Value extends string>({ label, value, options, d
 }
 
 /** A newly verified quote receives focus; children contain flow-specific amounts. */
-export function CheckoutSummary({ quote, products, children }: { quote: IndividualQuote; products: readonly IndividualProduct[]; children?: ReactNode }) {
+export function CheckoutSummary({ quote, products, children, focusOnChange = true }: { quote: IndividualQuote; products: readonly IndividualProduct[]; children?: ReactNode; focusOnChange?: boolean }) {
   const id = useId();
   const summary = useRef<HTMLElement>(null);
-  useEffect(() => { summary.current?.focus(); }, [quote]);
+  useEffect(() => { if (focusOnChange) summary.current?.focus(); }, [quote, focusOnChange]);
   return <section ref={summary} tabIndex={-1} className={`${styles.section} ${styles.summary}`} aria-labelledby={id}>
     <h2 id={id}>Riepilogo da confermare</h2>
     <ul className={styles.lines}>{quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>

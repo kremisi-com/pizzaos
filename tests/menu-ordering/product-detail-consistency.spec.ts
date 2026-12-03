@@ -226,9 +226,8 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     await add.click();
     await expect(meal).toHaveCount(0);
     await page.getByRole("link", { name: /^Carrello/ }).click();
-    await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+    await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoted = await quoting;
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;

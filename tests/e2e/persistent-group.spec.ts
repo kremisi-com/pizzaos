@@ -167,9 +167,8 @@ test("il carrello corrente diventa condiviso e il QR ammette un altro browser se
 
     await checkout(alice.page);
     await expect(alice.page.getByText(/3331234567/)).toBeVisible();
-    await alice.page.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
     await expect(alice.page.getByLabel("Riepilogo da confermare", { exact: true })).toBeVisible();
-    await alice.page.getByRole("button", { name: "Conferma ordine di gruppo", exact: true }).click();
+    await alice.page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
     await expect.poll(async () => (await snapshot(alice.page, id)).status).toBe("submitted");
     await operator.page.goto(`${adminOrigin}/operazioni`);
     const response = await operator.page.request.get(`${adminOrigin}/api/pilot/v1/pilot/orders?storeId=roma`);
@@ -195,13 +194,12 @@ test("il creatore verifica la consegna nel checkout separato usando il civico se
     await checkout(page);
     await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
     const address = page.getByLabel("Indirizzo completo", { exact: true });
-    const verify = page.getByRole("button", { name: "Verifica totale gruppo", exact: true });
-    await expect(verify).toBeDisabled();
+    const confirm = page.getByRole("button", { name: "Conferma e invia ordine", exact: true });
+    await expect(confirm).toBeDisabled();
     await address.fill("Via Verdi 10");
-    await page.getByRole("option", { name: chosenAddress.text, exact: true }).click();
-    await expect(verify).toBeEnabled();
     const pending = page.waitForResponse(response => /\/v1\/pilot\/groups\/[^/]+\/quote$/.test(response.url()) && response.request().method() === "POST");
-    await verify.click();
+    await page.getByRole("option", { name: chosenAddress.text, exact: true }).click();
+    await expect(confirm).toBeEnabled();
     const response = await pending;
     expect((response.request().postDataJSON() as { fulfillment: GroupFulfillment }).fulfillment.address).toEqual(chosenAddress);
     expect(response.ok()).toBe(true);
@@ -286,13 +284,13 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
     await dock.getByRole("link", { name: "Vai al checkout →", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true })).toBeChecked();
     await expect(page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true })).toBeVisible();
-    await dock.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
     const summary = page.getByRole("region", { name: "Riepilogo da confermare", exact: true });
-    await expect(summary).toBeFocused();
+    await expect(summary).toBeVisible();
+    await expect(page.getByRole("button", { name: "Verifica totale gruppo", exact: true })).toHaveCount(0);
     await expect(page.getByRole("textbox", { name: /Telefono per l[’']ordine/ })).toHaveCount(0);
     await expect(dock).not.toContainText(/Completa il telefono/);
     await expect(page.getByText(/3331234567/)).toBeVisible();
-    await expect(dock.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toBeEnabled();
+    await expect(dock.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeEnabled();
     for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(viewport);
       await expectFixedAction(page, summary);
@@ -357,7 +355,7 @@ test("il dock dell’invitato distingue accesso e anticipo facoltativo senza con
       if (person === guest) await expect(dock.getByRole("link", { name: "Accedi per pagare la tua quota", exact: true })).toBeVisible();
       else await expect(dock.getByRole("button", { name: "Paga la mia quota", exact: true })).toBeVisible();
       await expect(person.page.getByRole("link", { name: "Vai al checkout →", exact: true })).toHaveCount(0);
-      await expect(person.page.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toHaveCount(0);
+      await expect(person.page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toHaveCount(0);
       for (const viewport of [{ width: 375, height: 667 }, { width: 1280, height: 800 }]) {
         await person.page.setViewportSize(viewport);
         await expectFixedAction(person.page);

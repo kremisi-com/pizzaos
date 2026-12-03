@@ -115,9 +115,8 @@ test("crea e pubblica una Box con tre birre ripetibili e verifica il preventivo 
     await expect(cartRow).not.toContainText("Sempre incluso nella box:");
     await expect(cartRow.getByText("Chiara browser", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("box-cart-compact.png"), fullPage: true });
-    await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+    await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoted = await quoting;
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;

@@ -68,9 +68,8 @@ test("il Profilo governa prodotti con scorte zero, le scorte vuote consentono pu
     await client.getByRole("button", { name: "Aggiungi Pizza al pomodoro", exact: true }).click();
     await client.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
     await client.getByRole("link", { name: /^Carrello/ }).click();
-    await client.getByRole("link", { name: /Vai al checkout/ }).click();
     const quoting = client.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
-    await client.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+    await client.getByRole("link", { name: /Vai al checkout/ }).click();
     const quote = await quoting;
     expect(quote.ok(), await quote.text()).toBe(true);
     await client.screenshot({ path: testInfo.outputPath("cliente-ordinabile.png"), fullPage: true });

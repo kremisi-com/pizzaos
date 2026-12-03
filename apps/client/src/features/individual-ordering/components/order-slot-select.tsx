@@ -116,7 +116,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
       <option value="flexible">Orario flessibile - 3% sconto</option>
     </select></label>
     {mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
-    {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato nella verifica del totale.</>
+    {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato prima dell&apos;invio dell&apos;ordine.</>
       : <UnavailableSlots />}
     </p> : <>
       <div className={styles.dateRow}>

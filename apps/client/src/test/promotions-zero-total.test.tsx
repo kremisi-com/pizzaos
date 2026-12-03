@@ -42,8 +42,8 @@ describe("conferma esplicita carta a totale zero senza Stripe", () => {
     renderDom(<PersistentGroupScreen contactApi={savedCustomerContact} api={service} individualApi={individual} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("radio", { name: "Carta" }));
     await screen.findByText(/3331234567/);
-    fireEvent.click(screen.getByRole("button", { name: /Verifica/ }));
-    const confirm = await screen.findByRole("button", { name: "Conferma ordine di gruppo" });
+    await screen.findByRole("region", { name: "Riepilogo da confermare" });
+    const confirm = await screen.findByRole("button", { name: /Conferma e paga/ });
     expect(service.checkout).not.toHaveBeenCalled();
     expect(confirm.hasAttribute("disabled")).toBe(false);
     fireEvent.click(confirm);

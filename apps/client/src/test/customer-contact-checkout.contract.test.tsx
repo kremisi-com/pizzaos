@@ -48,9 +48,7 @@ async function open(f: ReturnType<typeof fixture>) {
   return renderDom(<IndividualOrderingScreen api={f.api} contactApi={f.contactApi} view="checkout" />);
 }
 async function verify() {
-  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Verifica disponibilità e totale" });
-  await waitFor(() => expect(button.disabled).toBe(false));
-  fireEvent.click(button);
+  await screen.findByRole("region", { name: "Riepilogo da confermare" });
   return screen.findByRole<HTMLButtonElement>("button", { name: "Conferma e invia ordine" });
 }
 beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
@@ -62,9 +60,11 @@ describe("telefono account nel checkout", () => {
     vi.mocked(f.api.quote).mockRejectedValueOnce({ code: "coupon_unavailable" });
     await open(f);
     await screen.findByText(/3331111111/);
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica disponibilità e totale" }));
     await waitFor(() => expect(screen.getByTestId("checkout-dock").textContent).toMatch(/coupon/i));
-    fireEvent.click(await verify());
+    fireEvent.change(screen.getByRole("textbox", { name: "Note per l'ordine" }), { target: { value: "Composizione corretta" } });
+    const confirm = await verify();
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    fireEvent.click(confirm);
     await waitFor(() => expect(f.checkout).toHaveBeenCalledTimes(1));
     expect(vi.mocked(f.checkout).mock.calls[0]?.[0].phone).toBe("3331111111");
     expect(f.contactApi.save).not.toHaveBeenCalled();
@@ -125,8 +125,8 @@ describe("telefono account nel checkout gruppo", () => {
     renderDom(<PersistentGroupScreen api={f.groupApi} individualApi={f.api} contactApi={f.contactApi} initialGroup={group} groupId={group.id} view="checkout" />);
     await screen.findByText(/3331111111/);
     expect(screen.queryByRole("textbox", { name: /Telefono/ })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
-    const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Conferma ordine di gruppo" });
+    await screen.findByRole("region", { name: "Riepilogo da confermare" });
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Conferma e invia ordine" });
     await waitFor(() => expect(confirm.disabled).toBe(false));
     fireEvent.click(confirm);
     await waitFor(() => expect(f.groupApi.checkout).toHaveBeenCalledTimes(1));

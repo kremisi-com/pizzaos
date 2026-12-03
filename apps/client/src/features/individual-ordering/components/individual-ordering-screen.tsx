@@ -24,6 +24,8 @@ import checkoutStyles from "./individual-checkout.module.css";
 const EMPTY_CART: IndividualCart = { storeId: "", lines: [], mode: "pickup", slotId: null, notes: "" };
 const catalogTerms = (store: IndividualStore) => JSON.stringify({ id: store.id, acceptingOrders: store.acceptingOrders,
   menu: store.menu, products: store.products, ingredients: store.ingredients, slots: store.slots, deliveryBands: store.deliveryBands });
+const confirmedTerms = (quote: IndividualQuote) => JSON.stringify([quote.subtotalCents, quote.deliveryCents, quote.totalCents,
+  quote.flexibleDiscountCents, quote.promotions, quote.lines, quote.slotId, quote.slotStartsAt, quote.slotEndsAt]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const statusLabels: Record<IndividualOrder["status"], string> = {
   pending_payment: "Pagamento da completare", awaiting_acceptance: "In attesa del ristorante", awaiting_customer: "Il ristorante attende una tua risposta",
@@ -38,22 +40,22 @@ const paymentLabels: Record<IndividualOrder["payment"], string> = {
 function errorText(error: unknown): string {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
   const messages: Record<string, string> = {
-    price_changed: "Il totale è cambiato. Verifica il nuovo riepilogo e confermalo prima di inviare.",
-    customization_changed: "Una personalizzazione è cambiata. Modifica il prodotto evidenziato e verifica il totale.",
-    product_unavailable: "Un prodotto non è più disponibile. Correggi il carrello e verifica il totale.",
+    price_changed: "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.",
+    customization_changed: "Una personalizzazione è cambiata. Modifica il prodotto evidenziato.",
+    product_unavailable: "Un prodotto non è più disponibile. Correggi il carrello.",
     inventory_changed: "La disponibilità è cambiata. Riduci le quantità o scegli altri prodotti.",
-    slot_unavailable: "La fascia non è più disponibile. Scegline un'altra e verifica il totale.",
+    slot_unavailable: "La fascia non è più disponibile. Scegline un'altra.",
     outside_delivery_area: "L'indirizzo è fuori dalla zona di consegna. Puoi scegliere il ritiro.",
     minimum_not_met: "Non hai raggiunto il minimo per questa zona di consegna.",
     payment_unresolved: "Un pagamento è ancora in verifica. Recupera il tentativo esistente senza pagare di nuovo.",
     unauthorized: "Accedi per continuare con l'ordine.", forbidden: "Non puoi accedere a questo ordine.",
-    invalid_input: "Controlla i dati dell'ordine e verifica nuovamente il totale.",
+    invalid_input: "Controlla i dati dell'ordine.",
     service_unavailable: "Il servizio non è disponibile. Mantieni il tentativo esistente e riprova il recupero.",
     idempotency_conflict: "Il tentativo è già associato a un altro riepilogo. Recupera prima lo stato dell'ordine.",
     coupon_unavailable: "Coupon non applicabile. Controlla codice, validità, prodotti e spesa minima.",
-    coupon_limit_reached: "Gli utilizzi del coupon sono terminati o impegnati. Rimuovilo e verifica il totale.",
-    loyalty_insufficient: "I punti disponibili non bastano per il premio. Togli il riscatto e verifica il totale.",
-    loyalty_unavailable: "Il premio non è applicabile a questo carrello. Togli il riscatto e verifica il totale."
+    coupon_limit_reached: "Gli utilizzi del coupon sono terminati o impegnati. Rimuovilo.",
+    loyalty_insufficient: "I punti disponibili non bastano per il premio. Togli il riscatto.",
+    loyalty_unavailable: "Il premio non è applicabile a questo carrello. Togli il riscatto."
   };
   return messages[code] ?? "Non è stato possibile completare l'operazione. Riprova senza inviare un nuovo ordine.";
 }
@@ -113,10 +115,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const storeRef = useRef<IndividualStore | null>(null);
   const cartGeneration = useRef<string | null>(null);
   const quoteRequest = useRef(0);
+  const sending = useRef(false);
+  useEffect(() => () => { quoteRequest.current++; }, []);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const confirmPayment = useRef<ConfirmIndividualPayment | null>(null);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
   const onCardReady = useCallback((confirm: ConfirmIndividualPayment | null) => { confirmPayment.current = confirm; setCardReady(Boolean(confirm)); }, []);
-  const invalidatePromotionQuote = useCallback(() => { quoteRequest.current++; setQuote(null); }, []);
+  const invalidatePromotionQuote = useCallback(() => { quoteRequest.current++; setQuote(null); setQuoteRetry(value => value + 1); }, []);
 
   const reloadOrders = useCallback(async () => { setOrders(await api.orders()); setBenefitsRefresh(value => value + 1); }, [api]);
   const load = useCallback(async () => {
@@ -224,6 +229,27 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     }
     finally { setBusy(false); setVerifying(false); }
   }
+  useEffect(() => {
+    if (view !== "checkout" || !session?.actor || !loaded || !store?.acceptingOrders || !cart.lines.length || attemptRef.current ||
+      orders.some(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)) ||
+      cart.slotId === "" || cart.flexibleSlotId === "" || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))) return;
+    const request = ++quoteRequest.current;
+    let active = true;
+    setVerifying(true); setQuote(null); setError(""); setCouponError(""); setOutsideDeliveryArea(false);
+    const timer = setTimeout(() => {
+      if (!currentCart()) { setVerifying(false); return; }
+      void api.quote(cart).then(next => {
+        if (active && request === quoteRequest.current) setQuote(next);
+      }).catch(failure => {
+        if (!active || request !== quoteRequest.current) return;
+        const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+        setError(["service_unavailable", "internal_error", ""].includes(code) ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure)); setOutsideDeliveryArea(code === "outside_delivery_area");
+        setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
+      }).finally(() => { if (active) setVerifying(false); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); setVerifying(false); };
+  }, [api, view, session?.actor, loaded, store, cart, orders, quoteRetry, refreshVersion]);
+
   function rememberAttempt(next: IndividualCheckoutAttempt) {
     attemptRef.current = next; setAttempt(next);
     try { writeCheckoutAttempt(localStorage, next); }
@@ -245,13 +271,37 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     } else if (order.payment === "failed") forgetAttempt();
   }
   async function sendOrder() {
-    if (!currentCart()) return;
+    if (!currentCart() || sending.current) return;
     if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
     if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
-    const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
-    const submitted = createCheckoutAttempt(session.actor.id, input);
-    rememberAttempt(submitted);
-    await submitAttempt(submitted, true);
+    if (view !== "checkout") {
+      const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
+      const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
+      await submitAttempt(submitted, true); return;
+    }
+    sending.current = true; setBusy(true); setError("");
+    const candidate = cartRef.current;
+    const request = ++quoteRequest.current;
+    try {
+      const next = await api.quote(candidate);
+      if (request !== quoteRequest.current || candidate !== cartRef.current || !currentCart()) return;
+      setQuote(next);
+      if (confirmedTerms(next) !== confirmedTerms(quote)) {
+        setError(next.totalCents !== quote.totalCents ? "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo."
+          : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
+      }
+      const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
+      const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
+      await submitAttempt(submitted, true);
+    } catch (failure) {
+      if (request === quoteRequest.current) {
+        setQuote(null);
+        const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+        setError(["service_unavailable", "internal_error", ""].includes(code) ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure));
+        setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
+        setCatalogReload(value => value + 1);
+      }
+    } finally { sending.current = false; setBusy(false); }
   }
   async function submitAttempt(submitted: IndividualCheckoutAttempt, completePayment: boolean) {
     if (!submitted.input || submitted.actorId !== session?.actor?.id || busy) return;
@@ -352,7 +402,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
         phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
-        onChange={changeCart} onMethod={setMethod} onVerify={next => void verifyQuote(next)} onSend={() => void sendOrder()}
+        onChange={changeCart} onMethod={setMethod} onVerify={() => setQuoteRetry(value => value + 1)} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}

@@ -27,14 +27,13 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
   await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
   await page.goto(`${clientOrigin}/ordina/checkout`);
   await expect(page.getByRole("region", { name: "Consegna e pagamento", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
-  await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Verifica disponibilità e totale" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Accedi per completare l'ordine" })).toBeVisible();
 
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.reload();
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
 
@@ -85,7 +84,8 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
   }
 });
 
-test("guest delivery requires a selected street number and sends its point to the quote", async ({ page }) => {
+test("delivery requires a selected street number and sends its point to the quote after access", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
   const chosenAddress = { text: "Via Verdi 10, Roma", latitude: 41.91, longitude: 12.51 };
   await page.route("**/v1/pilot/stores/roma/delivery-address-search", async route => {
     expect(route.request().method()).toBe("POST");
@@ -109,10 +109,10 @@ test("guest delivery requires a selected street number and sends its point to th
   await page.goto(`${clientOrigin}/ordina/checkout`);
   await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
   const address = page.getByLabel("Indirizzo completo", { exact: true });
-  const verify = page.getByRole("button", { name: "Verifica disponibilità e totale" });
+  const confirm = page.getByRole("button", { name: "Conferma e invia ordine" });
   await expect(address).toHaveCount(1);
   await expect(page.getByLabel(/^(Latitudine|Longitudine)$/i)).toHaveCount(0);
-  await expect(verify).toBeDisabled();
+  await expect(confirm).toBeDisabled();
 
   await address.fill("Via Ver");
   await expect(page.getByRole("option", { name: /^Via Verdi, Roma\b/ })).toBeVisible();
@@ -120,18 +120,16 @@ test("guest delivery requires a selected street number and sends its point to th
   await address.press("Enter");
   await expect(address).toHaveValue(/^Via Verdi/);
   await expect(page.getByText(/(?:aggiungi|inserisci|indica).*civico/i).first()).toBeVisible();
-  await expect(verify).toBeDisabled();
+  await expect(confirm).toBeDisabled();
 
   await address.fill("Via Verdi 10");
   const option = page.getByRole("option", { name: chosenAddress.text, exact: true });
   await expect(option).toBeVisible();
-  await expect(verify).toBeDisabled();
+  await expect(confirm).toBeDisabled();
+  const pendingQuote = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
   await option.click();
   await expect(address).toHaveValue(chosenAddress.text);
-  await expect(verify).toBeEnabled();
-
-  const pendingQuote = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
-  await verify.click();
+  await expect(confirm).toBeEnabled();
   const quote = await pendingQuote;
   const { cart } = quote.request().postDataJSON() as { cart: IndividualCart };
   expect(cart.mode).toBe("delivery");
@@ -142,7 +140,7 @@ test("guest delivery requires a selected street number and sends its point to th
   await expect(summary).toBeVisible();
 
   await address.fill("Via Inventata 99");
-  await expect(verify).toBeDisabled();
+  await expect(confirm).toBeDisabled();
   await expect(summary).toHaveCount(0);
   await expect(page.getByText(/via.*civico.*comune/i).first()).toBeVisible();
 
@@ -150,12 +148,12 @@ test("guest delivery requires a selected street number and sends its point to th
   await address.fill("Via Ricerca Interrotta");
   await unavailable;
   await expect(address).toBeEditable();
-  await expect(verify).toBeDisabled();
+  await expect(confirm).toBeDisabled();
   await address.fill("Via Verdi 10");
   await expect(option).toBeVisible();
   await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
   await expect(address).toHaveCount(0);
-  await expect(verify).toBeEnabled();
+  await expect(confirm).toBeEnabled();
 });
 
 test("delivery reuses an older cart and recovers the original checkout request", async ({ context, page }) => {
@@ -183,7 +181,7 @@ test("delivery reuses an older cart and recovers the original checkout request",
   await page.goto(`${clientOrigin}/ordina/checkout`);
   const address = page.getByLabel("Indirizzo completo", { exact: true });
   await expect(address).toHaveValue(savedAddress.text);
-  await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();
   await expect(page.getByText(/3331234567/)).toBeVisible();
   const original = page.waitForRequest(checkout);

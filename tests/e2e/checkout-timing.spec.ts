@@ -6,7 +6,8 @@ const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, no
   { productId: "pizza", quantity: 2, optionIds: [], notes: "" },
 ] };
 
-test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobile", async ({ page }) => {
+test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobile", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/ordina`);
   await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), cart);
@@ -17,8 +18,8 @@ test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobil
   await timing.selectOption({ label: "Scegli orario" });
   const slots = page.getByRole("radiogroup", { name: "Fasce orarie" });
   await expect(slots.getByRole("radio").first()).toBeVisible();
-  const verify = page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true });
-  await expect(verify).toBeDisabled();
+  const confirm = page.getByRole("button", { name: "Conferma e invia ordine", exact: true });
+  await expect(confirm).toBeDisabled();
   await page.getByRole("button", { name: "Cambia data", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Cambia data", exact: true });
   await expect(panel).toBeVisible();
@@ -27,16 +28,15 @@ test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobil
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cambia data", exact: true })).toBeFocused();
   await slots.getByRole("radio").first().check();
-  await expect(verify).toBeEnabled();
+  await expect(confirm).toBeEnabled();
   await page.screenshot({ path: "test-results/checkout-timing/single-slots.png" });
 
   await timing.selectOption({ label: "Orario flessibile - 3% sconto" });
-  await expect(verify).toBeDisabled();
-  await slots.getByRole("radio").first().check();
-  await expect(verify).toBeEnabled();
-  await page.screenshot({ path: "test-results/checkout-timing/flexible-slots.png" });
+  await expect(confirm).toBeDisabled();
   const quoted = page.waitForResponse(response => response.url().endsWith("/quote") && response.request().method() === "POST");
-  await verify.click();
+  await slots.getByRole("radio").first().check();
+  await expect(confirm).toBeEnabled();
+  await page.screenshot({ path: "test-results/checkout-timing/flexible-slots.png" });
   const response = await quoted;
   expect(response.ok()).toBe(true);
   const quote = await response.json() as { totalCents: number; flexibleDiscountCents: number; slotId: string };

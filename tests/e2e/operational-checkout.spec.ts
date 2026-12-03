@@ -18,11 +18,9 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
   await openCheckout(page);
   const dock = page.getByTestId("checkout-dock");
-  await expect(dock.getByText("Totale stimato", { exact: true })).toBeVisible();
-  await expect(dock.getByText(/16,00\s*€/)).toBeVisible();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true })).toHaveCount(0);
   const summary = page.getByRole("region", { name: "Riepilogo da confermare", exact: true });
-  await expect(summary).toBeFocused();
+  await expect(summary).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Telefono", exact: true })).toHaveCount(0);
   await expect(dock).not.toContainText(/Completa il telefono/);
   await expect(page.getByText(/3331234567/)).toBeVisible();
@@ -49,10 +47,8 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
     await page.screenshot({ path: `.codex/evidence/checkout-aligned-${viewport.width}x${viewport.height}.png` });
   }
   await page.getByRole("textbox", { name: "Note per l'ordine", exact: true }).fill("Citofono 4");
-  await expect(dock).toContainText(/Verifica nuovamente/);
-  await expect(dock.getByText("Totale stimato", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
-  await expect(summary).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Note per l'ordine", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   await expect(page.getByRole("link", { name: "Segui l'ordine", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true, level: 1 })).toBeVisible();
@@ -78,21 +74,18 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await expect(page.getByRole("heading", { name: "I tuoi ordini", exact: true })).toHaveCount(0);
 });
 
-test("l'ospite verifica il totale e la consegna richiede un indirizzo selezionato", async ({ page }) => {
+test("l'ospite vede solo accesso e conserva le scelte di consegna", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openCheckout(page);
   const dock = page.getByTestId("checkout-dock");
-  await expect(dock.getByRole("link", { name: "Accedi per completare l'ordine", exact: true })).toBeVisible();
+  const login = dock.getByRole("link", { name: "Accedi per completare l'ordine", exact: true });
+  await expect(login).toBeVisible();
+  await expect(login).toHaveAttribute("href", "/accesso?ritorno=%2Fordina%2Fcheckout");
   await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
   await expect(page.getByRole("combobox", { name: "Indirizzo completo", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true })).toBeDisabled();
-  await expect(dock).toContainText(/indirizzo completo/);
-  await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
-  await expect(dock.getByText("Totale", { exact: true })).toBeVisible();
-  await expect(dock.getByRole("link", { name: "Accedi per completare l'ordine", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Conferma e/ })).toHaveCount(0);
+  await expect(login).toBeVisible();
 });
 
 
@@ -103,9 +96,6 @@ test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", a
   const choices = page.getByRole("group", { name: "Modalità", exact: true });
   const dock = page.getByTestId("checkout-dock");
   await expect(page.getByText(/3331234567/)).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(choices).not.toBeInViewport();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
   await expect(choices).toBeFocused();
   await expect(choices).toBeInViewport({ ratio: 1 });
   const error = dock.getByText(/fuori dalla zona di consegna/);
@@ -114,8 +104,7 @@ test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", a
   await expect(page.getByRole("radio", { name: "Consegna a domicilio", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
   await expect(dock.getByText(/fuori dalla zona/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
 });
 
 
@@ -131,7 +120,7 @@ test("coupon non applicabile: verifica al clic, errore sotto il campo e rimozion
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await expect(alert).toHaveCSS("color", "rgb(185, 28, 28)");
   expect(await input.getAttribute("aria-describedby")).toBe(await alert.getAttribute("id"));
-  await expect(page.getByRole("button", { name: "Conferma e invia ordine" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Conferma e invia ordine" })).toBeDisabled();
   await input.fill("");
   await page.getByRole("button", { name: "Applica coupon" }).click();
   await expect(page.getByRole("region", { name: "Riepilogo da confermare" })).toBeVisible();

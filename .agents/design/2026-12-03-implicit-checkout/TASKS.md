@@ -1,0 +1,1 @@
+- [x] **checkout**: Automatizzare il riepilogo e ricontrollare prima della conferma individuale e gruppo, con regressioni e documentazione.

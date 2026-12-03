@@ -9,7 +9,7 @@ import type {
 } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
+import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
@@ -17,6 +17,10 @@ import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./persistent-group-screen.module.css";
 
 export type SharedCartView = "share" | "menu" | "cart" | "checkout";
+const confirmedTerms = (value: GroupQuote) => JSON.stringify([value.quote.subtotalCents, value.quote.deliveryCents,
+  value.quote.totalCents, value.quote.flexibleDiscountCents, value.quote.promotions, value.quote.lines,
+  value.quote.slotId, value.quote.slotStartsAt, value.quote.slotEndsAt, value.prepaidCents ?? 0,
+  value.remainingCents ?? value.quote.totalCents]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const initialFulfillment: GroupFulfillment = { mode: "pickup", slotId: null, notes: "" };
 const terms = (store: IndividualStore) => JSON.stringify({ menu: store.menu, products: store.products, ingredients: store.ingredients,
@@ -38,11 +42,11 @@ function errorText(value: unknown): string {
     group_closed: "Le scelte sono chiuse. L’organizzatore sta confermando l’ordine.",
     checkout_pending: "Un pagamento è in corso. Verifica il tentativo esistente prima di continuare.",
     idempotency_conflict: "Il tentativo originale è già salvato. Recuperalo senza cambiare la richiesta.",
-    price_changed: "Il totale è cambiato. Verifica di nuovo il totale e conferma il nuovo riepilogo.",
+    price_changed: "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.",
     customization_changed: "Una personalizzazione è cambiata. Correggi le scelte non pagate prima di continuare.",
     product_unavailable: "Un prodotto non è più disponibile. Correggi le scelte non pagate prima di continuare.",
     inventory_changed: "La disponibilità è cambiata. Riduci le quantità o scegli altri prodotti.",
-    slot_unavailable: "La fascia non è più disponibile. Scegli un altro orario e verifica di nuovo il totale.",
+    slot_unavailable: "La fascia non è più disponibile. Scegli un altro orario.",
     outside_delivery_area: "L’indirizzo è fuori dalla zona di consegna. Puoi scegliere il ritiro.",
     minimum_not_met: "Il gruppo non raggiunge il minimo per la consegna in questa zona.",
     payment_unresolved: "Un pagamento deve essere verificato. Recupera il tentativo prima di continuare.",
@@ -53,9 +57,9 @@ function errorText(value: unknown): string {
     service_unavailable: "Connessione al servizio non disponibile. Riprova: il tentativo esistente resta recuperabile.",
     rate_limited: "Troppe richieste. Attendi qualche minuto e riprova.",
     coupon_unavailable: "Un coupon non è applicabile. Controlla codice, validità, prodotti e spesa minima.",
-    coupon_limit_reached: "Gli utilizzi del coupon sono terminati. Rimuovilo e verifica il totale.",
-    loyalty_insufficient: "I punti dell’organizzatore non bastano per il premio. Togli il riscatto e verifica il totale.",
-    loyalty_unavailable: "Il premio non è applicabile. Togli il riscatto e verifica il totale."
+    coupon_limit_reached: "Gli utilizzi del coupon sono terminati. Rimuovilo.",
+    loyalty_insufficient: "I punti dell’organizzatore non bastano per il premio. Togli il riscatto.",
+    loyalty_unavailable: "Il premio non è applicabile. Togli il riscatto."
   };
   return messages[code] ?? (value instanceof Error ? value.message : "Non è stato possibile completare l’operazione. Riprova.");
 }
@@ -158,6 +162,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const storeRef = useRef<IndividualStore | null>(null);
   const busyRef = useRef(false);
   const quoteRequest = useRef(0);
+  useEffect(() => () => { quoteRequest.current++; }, []);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const initialDetails = useRef(Boolean(initialGroup));
   const fulfillmentRef = useRef(fulfillment);
   const confirmPayment = useRef<ConfirmIndividualPayment | null>(null);
@@ -176,7 +182,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     } finally { if (identityMounted.current && request === identityGeneration.current) setSessionLoading(false); }
   }, [individualApi]);
   const onCardReady = useCallback((confirm: ConfirmIndividualPayment | null) => { confirmPayment.current = confirm; setCardReady(Boolean(confirm)); }, []);
-  const invalidateQuote = useCallback(() => { quoteRequest.current++; setQuote(null); }, []);
+  const invalidateQuote = useCallback(() => { quoteRequest.current++; setQuote(null); setQuoteRetry(value => value + 1); }, []);
   const applyGroup = useCallback((next: GroupSnapshot) => {
     const previous = groupRef.current;
     if (previous?.id === next.id && previous.revision > next.revision) return;
@@ -251,14 +257,6 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (outsideDeliveryArea) { setError(""); setOutsideDeliveryArea(false); }
     fulfillmentRef.current = next; setFulfillment(next); invalidateQuote();
   }
-  async function verify() {
-    const current = groupRef.current;
-    if (!current) return;
-    const request = ++quoteRequest.current;
-    const expected = JSON.stringify(fulfillmentRef.current);
-    const next = await api.quote(current.id, { revision: current.revision, fulfillment: fulfillmentRef.current });
-    if (request === quoteRequest.current && next.revision === groupRef.current?.revision && expected === JSON.stringify(fulfillmentRef.current)) setQuote(next);
-  }
   async function acceptResult(next: IndividualCheckoutResult) {
     setResult(next);
     if (next.clientSecret && confirmPayment.current) {
@@ -270,7 +268,20 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   async function submit() {
     const current = groupRef.current;
     if (!current || !quote || !phone.trim() || contact.loading) return;
-    const input: GroupCheckoutInput = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment: fulfillmentRef.current,
+    const request = ++quoteRequest.current;
+    const details = fulfillmentRef.current;
+    let next: GroupQuote;
+    try { next = await api.quote(current.id, { revision: current.revision, fulfillment: details }); }
+    catch (failure) { if (request === quoteRequest.current) throw failure; return; }
+    if (request !== quoteRequest.current || details !== fulfillmentRef.current || next.revision !== groupRef.current?.revision) return;
+    setQuote(next);
+    if (confirmedTerms(next) !== confirmedTerms(quote)) {
+      const amountChanged = next.quote.totalCents !== quote.quote.totalCents || (next.prepaidCents ?? 0) !== (quote.prepaidCents ?? 0)
+        || (next.remainingCents ?? next.quote.totalCents) !== (quote.remainingCents ?? quote.quote.totalCents);
+      setError(amountChanged ? "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo."
+        : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
+    }
+    const input: GroupCheckoutInput = { revision: next.revision, fingerprint: next.quote.fingerprint, fulfillment: details,
       phone, method, idempotencyKey: crypto.randomUUID() };
     setLocalPending(true);
     await acceptResult(await api.checkout(current.id, input));
@@ -315,6 +326,27 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     try { await navigator.clipboard.writeText(invitation); setInviteCopied(true); }
     catch { throw new Error("Non è stato possibile copiare il link. Selezionalo e copialo per condividerlo."); }
   }
+
+  useEffect(() => {
+    if (view !== "checkout" || group?.role !== "host" || !session?.actor || sessionLoading || sessionError ||
+      !store?.acceptingOrders || !group.participants.some(person => person.lines.length) ||
+      group.checkoutPending || localPending || ["submitted", "cancelled"].includes(group.status) ||
+      fulfillment.slotId === "" || fulfillment.flexibleSlotId === "" ||
+      (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
+    const request = ++quoteRequest.current;
+    let active = true;
+    setQuote(null); setError(""); setOutsideDeliveryArea(false);
+    const timer = setTimeout(() => {
+      void api.quote(group.id, { revision: group.revision, fulfillment }).then(next => {
+        if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) setQuote(next);
+      }).catch(failure => {
+        if (!active || request !== quoteRequest.current) return;
+        setError(errorText(failure));
+        setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
+      });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [api, view, group, session?.actor, sessionLoading, sessionError, store, fulfillment, localPending, quoteRetry]);
 
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);
@@ -499,7 +531,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
-        onVerify={() => void run(verify)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
+        onVerify={() => setQuoteRetry(value => value + 1)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
       {view === "checkout" && !host && <p>Solo l’organizzatore può confermare l’ordine e il residuo.</p>}
       {group.status === "submitted" && <section className={styles.notice}><p>{result?.order.payment === "requires_action" ? "Pagamento carta da completare nei tuoi ordini." : "Ordine di gruppo inviato."}</p>{host && <a href="/ordina/ordini">Apri i tuoi ordini</a>}</section>}
       {group.status === "cancelled" && <p role="status">Ordine di gruppo annullato. I rimborsi restano consultabili.</p>}

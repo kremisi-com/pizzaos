@@ -228,7 +228,7 @@ test("il checkout del carrello invia un ordine contanti tramite IndividualApi", 
   await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
   await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
-  await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();
   const response = page.waitForResponse(result => result.url().endsWith("/v1/pilot/checkouts") && result.request().method() === "POST");
   await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
@@ -286,6 +286,7 @@ test("recupera un extra rimosso dal carrello soltanto dopo conferma e conserva i
   await expect.poll(persisted).toMatchObject(corrected);
   await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Ben cotta");
   await expect(page.getByText(/18,00\s*€/).first()).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("il fondo del menu distanzia il carrello e la navbar apre lo storico dedicato", async ({ page, context }) => {

@@ -83,7 +83,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     await (await scheduledSlot(page, store, exclusive!)).check();
-    await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
+    await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
     await expect(page.getByText(/3331234567/)).toBeVisible();
@@ -112,11 +112,10 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(fullGroupSlot).toBeDisabled();
     await expect(fullGroupSlot).toHaveAccessibleName(/Al completo$/);
     await (await scheduledSlot(page, store, other!)).check();
-    await page.getByRole("button", { name: "Verifica totale gruppo" }).click();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
     await expect(page.getByText(/3331234567/)).toBeVisible();
-    await page.getByRole("button", { name: "Conferma ordine di gruppo" }).click();
+    await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
     await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Segui l'ordine", exact: true })).toBeVisible();
   } finally {

@@ -49,13 +49,6 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
-  const hadQuote = useRef(false);
-  useEffect(() => {
-    if (quote) {
-      hadQuote.current = true;
-    }
-  }, [quote]);
-
   const amounts = cart.lines.map(line => {
     const product = store?.products.find(item => item.id === line.productId);
     if (!product) return null;
@@ -67,7 +60,10 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const estimate = amounts.every(amount => amount !== null) ? amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : null;
   const hasLines = cart.lines.length > 0;
   const recovering = Boolean(attempt || pendingOrder);
-  const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action" : method === "card" && quote?.totalCents !== 0);
+  const retainedCard = useRef(false);
+  useEffect(() => { if (quote && !busy && !recovering) retainedCard.current = quote.totalCents > 0; }, [quote, busy, recovering]);
+  const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
+    : method === "card" && (quote ? quote.totalCents > 0 : retainedCard.current));
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
@@ -87,12 +83,11 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
-  else if (timingIncomplete) reason = "Scegli una fascia disponibile prima di verificare il totale.";
-  else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
-  else if (!quote && hadQuote.current) reason = "L'ordine è cambiato. Verifica nuovamente disponibilità e totale prima di confermare.";
+  else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
+  else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
-  else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
+  else if (!quote) reason = "Verifica in corso…";
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
@@ -128,7 +123,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
       {promotionsApi && session?.actor && <div className={styles.promotions}>
         <PromotionSelectionPanel api={promotionsApi} storeId={cart.storeId} selection={cart.benefits}
-          couponError={couponError} onApply={benefits => { const next = { ...cart, benefits }; onChange(next); onVerify(next); }}
+          couponError={couponError} onApply={benefits => { const next = { ...cart, benefits }; onChange(next); }}
           disabled={frozen || unresolved} refreshVersion={refreshVersion} onChange={benefits => onChange({ ...cart, benefits })}
           onTermsChange={onPromotionTermsChange} />
       </div>}
@@ -143,15 +138,14 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
       <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
     </section>}
 
-    {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} />}
+    {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} focusOnChange={false} />}
 
     {!session?.actor && hasLines && <section className={styles.section} aria-label="Accesso">
       <h2>Accedi quando sei pronto</h2>
       <p className={styles.muted}>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p>
-      {!quote && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={() => onVerify()}>
-        {verifying ? "Verifica in corso…" : "Verifica disponibilità e totale"}
-      </button>}
     </section>}
+
+    {error && !quote && !recovering && session?.actor && <button type="button" className={styles.secondary} disabled={verifyBlocked || verifying} onClick={() => onVerify()}>Riprova caricamento</button>}
 
     {!hasLines && !recovering && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
@@ -169,10 +163,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href="/accesso?ritorno=%2Fordina%2Fcheckout" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
-            : !quote ? <button type="button" className={styles.primary} disabled={verifyBlocked} aria-describedby={helpId} onClick={() => onVerify()}>
-              {verifying ? "Verifica in corso…" : "Verifica disponibilità e totale"}</button>
-              : <button type="button" className={styles.primary} disabled={confirmBlocked} aria-describedby={helpId} onClick={onSend}>
-                {busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e invia ordine"}</button>}
+            : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
+                {busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga ${money(quote?.totalCents ?? estimate ?? 0)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

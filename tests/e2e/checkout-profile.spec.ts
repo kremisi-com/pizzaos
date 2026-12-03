@@ -42,7 +42,7 @@ test("telefono dopo accesso, checkout senza campo e modifica dal profilo", async
   await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.goto(`${origin}/accesso/telefono?ritorno=%2Fordina%2Fcheckout`);
   await expect(page).toHaveURL(/\/ordina\/checkout$/);
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
   expect(await (await page.request.get(`${base}/customer-contact`)).json()).toEqual({ phone: "3331234567" });

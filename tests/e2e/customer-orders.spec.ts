@@ -59,7 +59,7 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   const cash = page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true });
   if (await cash.count()) await cash.check();
   else await page.getByLabel("Come paghi?", { exact: true }).selectOption("cash");
-  await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
   const sent = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
   const response = await sent;
