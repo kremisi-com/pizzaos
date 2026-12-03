@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function setup() {
+function setup(allowRepeat = true) {
   const component = (id: string, ingredients: Record<string, number>) => ({ id, name: id, description: "", priceCents: 0, available: true, ingredients });
   const draft: MenuDraft = {
     id: "menu", name: "Menu", sections: [{ id: "pizze", name: "Pizze", productIds: ["specialita"] }], products: [],
@@ -23,7 +23,7 @@ function setup() {
         standardDoughId: "classico", standardBaseId: "rossa", standardFormatId: "tonda", doughIds: ["classico"], baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], includedToppingIds: [],
         customizations: {
           options: [{ id: "salsa", name: "Salsa piccante", priceCents: 70, ingredients: { peperoncino: 1 }, removesIngredientIds: ["pomodoro"] }],
-          groups: [{ id: "salse", name: "Salse speciali", kind: "selection", min: 1, max: 2, allowRepeat: true, optionIds: ["salsa"] }]
+          groups: [{ id: "salse", name: "Salse speciali", kind: "selection", min: allowRepeat ? 1 : 0, max: allowRepeat ? 2 : 1, allowRepeat, optionIds: ["salsa"] }]
         }
       }]
     }
@@ -42,6 +42,17 @@ function setup() {
 }
 
 describe("scelte specifiche della pizza nel dettaglio cliente", () => {
+  it("mantiene selezionabile e deselezionabile la variante opzionale con il controllo stilizzato", () => {
+    const { onSave } = setup(false);
+    const choice = screen.getByRole("checkbox", { name: "Salsa piccante" });
+    fireEvent.click(choice);
+    expect(screen.getByText("Selezionato")).toBeTruthy();
+    fireEvent.click(choice);
+    expect(screen.getByText("Scegli")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /aggiungi al carrello/i }));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.lastCall![0].selections).not.toContainEqual({ optionId: "salsa", quantity: 1 });
+  });
   it("presenta il gruppo obbligatorio conservato con prezzo e blocca il salvataggio senza scelta", () => {
     const { onSave } = setup();
     expect(screen.getByText("Salse speciali")).toBeTruthy();

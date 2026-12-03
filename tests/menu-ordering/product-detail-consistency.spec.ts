@@ -14,6 +14,8 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     const store = await (await operator.request.get(path)).json() as IndividualStore;
     store.ingredients.push({ id: "detail-cheese", name: "Formaggio", stock: 100,
       food: { contains: ["Latte"], mayContain: ["Glutine", "Uova", "Sesamo", "Arachidi", "Soia", "Crostacei"] } });
+    for (let index = 0; index < 28; index++) store.ingredients.push({ id: `detail-extra-${index}`,
+      name: `Extra ${index}`, stock: 100, extra: { enabled: true, priceCents: 100, dose: 1 } });
     expect((await operator.request.put(path, { headers, data: store })).ok()).toBe(true);
     const drink: IndividualProduct = { id: "detail-drink", name: "Bibita", description: "Fresca", productType: "product",
       priceCents: 200, available: true, ingredients: { "detail-cheese": 1 }, allergens: [], options: [] };
@@ -29,7 +31,9 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
         bases: [component("rossa", "Rossa")], formats: [component("tonda", "Tonda")], toppings: [], formulas: [],
         tastes: [{ id: "detail-pizza", name: "Pizza", description: "", priceCents: 800, available: true,
           standardDoughId: "classico", standardBaseId: "rossa", standardFormatId: "tonda", doughIds: ["classico"],
-          baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], includedToppingIds: [], pairingProductIds: [drink.id] }] }
+          baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], includedToppingIds: [], pairingProductIds: [drink.id],
+          customizations: { options: [{ id: "variant", name: "Mozzarella senza lattosio", priceCents: 130, ingredients: {} }],
+            groups: [{ id: "variants", name: "Varianti", kind: "selection", min: 0, max: 1, allowRepeat: false, optionIds: ["variant"] }] } }] }
     });
     const workspace = await (await operator.request.get(`${path}/menu-admin`)).json() as MenuWorkspace;
     const saved = await operator.request.put(`${path}/menu-admin/drafts`, { headers, data: { revision: workspace.revision, draft } });
@@ -47,20 +51,48 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     for (const name of ["Panino", "Pizza"]) {
       await page.getByRole("button", { name: `Aggiungi ${name}`, exact: true }).click();
       const dialog = page.getByRole("dialog", { name, exact: true });
-      const extras = dialog.getByRole("button", { name: /^Extra/ });
+      const extras = dialog.getByRole("button", { name: /^Extra/ }).and(dialog.locator("[aria-expanded]"));
       await dialog.getByRole("button", { name: /^Ingredienti/ }).click();
       await expect(dialog.getByRole("button", { name: / extra$/ })).toHaveCount(0);
       await expect(extras).toHaveAttribute("aria-expanded", "false");
       await extras.click();
       const extraPanel = dialog.locator(`[id="${await extras.getAttribute("aria-controls")}"]`);
+      const lastExtra = extraPanel.getByRole("button", { name: "Extra 27 escluso", exact: true });
+      await lastExtra.scrollIntoViewIfNeeded();
+      const panelBounds = await extraPanel.boundingBox();
+      const lastBounds = await lastExtra.boundingBox();
+      expect(lastBounds!.y + lastBounds!.height).toBeLessThanOrEqual(panelBounds!.y + panelBounds!.height);
+      await lastExtra.click();
+      await expect(extraPanel.getByRole("button", { name: "Extra 27 incluso", exact: true })).toBeVisible();
       await extraPanel.getByRole("button", { name: "Formaggio escluso", exact: true }).click();
       await expect(extraPanel.getByRole("button", { name: "Formaggio incluso", exact: true })).toHaveAttribute("aria-pressed", "true");
       const pairing = dialog.getByRole("region", { name: "Abbinamenti consigliati" });
       const headings = await dialog.locator("h2").allTextContents();
       expect(headings.indexOf("Abbinamenti consigliati")).toBeGreaterThan(headings.indexOf("Extra"));
       expect(headings.indexOf("Abbinamenti consigliati")).toBeLessThan(headings.indexOf("Note per la cucina"));
+      if (name === "Pizza") {
+        const variant = dialog.getByRole("checkbox", { name: "Mozzarella senza lattosio" });
+        const control = variant.locator("..");
+        await control.click();
+        await expect(variant).toBeChecked();
+        await expect(control).toHaveText("Selezionato");
+        const bounds = await control.boundingBox();
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+        await dialog.locator("[class*='scrollContent']").screenshot({ path: testInfo.outputPath("pizza-varianti.png") });
+      }
       const notes = dialog.getByLabel("Messaggio opzionale");
       await notes.fill("Da dividere");
+      await expect(page.locator("body")).toHaveCSS("position", "fixed");
+      await page.setViewportSize({ width: 390, height: 420 });
+      await expect(dialog).toHaveCSS("height", "420px");
+      const cta = dialog.getByRole("button", { name: /Aggiungi al carrello/ });
+      const ctaBounds = await cta.boundingBox();
+      expect(ctaBounds!.y + ctaBounds!.height).toBeLessThanOrEqual(420);
+      await notes.scrollIntoViewIfNeeded();
+      const notesBounds = await notes.boundingBox();
+      expect(notesBounds!.y + notesBounds!.height).toBeLessThanOrEqual(ctaBounds!.y);
+      await page.setViewportSize({ width: 390, height: 844 });
       const allergens = dialog.getByRole("button", { name: "Allergeni", exact: true });
       await allergens.scrollIntoViewIfNeeded();
       const iconRow = dialog.getByRole("group", { name: "Allergeni della composizione" });
@@ -104,6 +136,7 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
       await pairing.scrollIntoViewIfNeeded();
       await dialog.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-abbinamenti.png`) });
       await dialog.getByRole("button", { name: "Chiudi personalizzazione" }).click();
+      await expect(page.locator("body")).not.toHaveCSS("position", "fixed");
       await expect(page.getByText("Abbinamenti consigliati", { exact: true })).toHaveCount(0);
     }
     await page.getByRole("button", { name: "Aggiungi Menu completo", exact: true }).click();

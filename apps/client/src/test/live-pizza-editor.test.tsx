@@ -38,6 +38,32 @@ beforeEach(() => {
 });
 
 describe("pizza choices after product selection", () => {
+  it("isola il menu e segue il viewport visibile durante l'apertura della tastiera", () => {
+    const { store, taste } = fixture();
+    const previousViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0 });
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+    const previousPosition = document.body.style.position;
+    try {
+      renderDom(<LivePizzaEditor store={store} product={taste} disabled={false} avoid={[]} onClose={vi.fn()} onSave={vi.fn()} />);
+      const dialog = domScreen.getByRole("dialog");
+      expect(document.body.style.position).toBe("fixed");
+      viewport.height = 380;
+      viewport.offsetTop = 42;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(dialog.style.getPropertyValue("--editor-height")).toBe("380px");
+      expect(dialog.style.getPropertyValue("--editor-top")).toBe("42px");
+      cleanupDom();
+      expect(document.body.style.position).toBe(previousPosition);
+      viewport.height = 844;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(dialog.style.getPropertyValue("--editor-height")).toBe("380px");
+    } finally {
+      cleanupDom();
+      if (previousViewport) Object.defineProperty(window, "visualViewport", previousViewport);
+      else Reflect.deleteProperty(window, "visualViewport");
+    }
+  });
   it("opens dough choices only for a selected pizza and keeps each new pizza independent", () => {
     const { store } = fixture();
     const drink: IndividualProduct = { id: "acqua", name: "Acqua", description: "", allergens: [], ingredients: {}, priceCents: 150, available: true, options: [] };

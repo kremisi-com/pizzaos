@@ -93,9 +93,25 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
   useEffect(() => {
     const panel = dialog.current;
     const trigger = document.activeElement;
+    const scrollY = window.scrollY;
+    const previousBodyStyle = document.body.getAttribute("style");
+    Object.assign(document.body.style, { position: "fixed", top: `-${scrollY}px`, width: "100%", overflow: "hidden" });
+    const viewport = window.visualViewport;
+    const syncViewport = () => {
+      panel?.style.setProperty("--editor-height", `${viewport?.height ?? window.innerHeight}px`);
+      panel?.style.setProperty("--editor-top", `${viewport?.offsetTop ?? 0}px`);
+    };
+    syncViewport();
+    viewport?.addEventListener("resize", syncViewport);
+    viewport?.addEventListener("scroll", syncViewport);
     panel?.showModal();
     return () => {
+      viewport?.removeEventListener("resize", syncViewport);
+      viewport?.removeEventListener("scroll", syncViewport);
       panel?.close();
+      if (previousBodyStyle === null) document.body.removeAttribute("style");
+      else document.body.setAttribute("style", previousBodyStyle);
+      if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
@@ -164,7 +180,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
 
   return createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <div className={styles.screen}>
+    <div className={`${styles.screen} ${live.scrollContent}`}>
       <ProductDetailCover storeId={store.id} imageId={product.imageId}>
         <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}>
@@ -277,12 +293,13 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
                 <button type="button" className={live.ingredientExtra} aria-label={`Aggiungi ${option.name}`}
                   disabled={option.available === false || total >= group.max}
                   onClick={() => choose(option, count + 1, group)}>+</button>
-              </div> : <label>
-                <input type={group.max === 1 && group.min > 0 ? "radio" : "checkbox"}
+              </div> : <label className={`${live.optionControl} ${live.specificToggle} ${styles.ingredientToggle} ${count ? styles.ingredientToggleActive : ""}`}>
+                <input className={styles.hiddenInput} type={group.max === 1 && group.min > 0 ? "radio" : "checkbox"}
                   name={`${titleId}-${group.id}`} checked={count > 0} aria-label={option.name}
                   disabled={option.available === false || count === 0 && group.max !== 1 && total >= group.max}
                   onChange={() => choose(option, count > 0 && (group.min === 0 || group.max > 1) ? 0 : 1, group)} />
-                {count ? "Selezionato" : "Scegli"}
+                <span className={styles.ingredientToggleIndicator} aria-hidden="true" />
+                <span className={styles.ingredientToggleLabel}>{count ? "Selezionato" : "Scegli"}</span>
               </label>}
             </div>;
           })}</div>
@@ -302,7 +319,8 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
             placeholder="Es. taglia a spicchi piccoli, metti poca mozzarella" onChange={event => setNotes(event.target.value)} />
         </label>
       </section>
-      <div className={styles.stickyCtaWrapper} aria-live="polite">
+    </div>
+      <div className={`${styles.stickyCtaWrapper} ${live.cta}`} aria-live="polite">
         {!preview.valid && <p className={live.status}>{sandwich ? "Controlla le scelte prima di aggiungere il panino." : "Controlla le scelte prima di aggiungere la pizza."}</p>}
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}
           aria-label={recovered ? "Conferma modifica" : `${money(preview.unitCents * lineQuantity)} – ${line ? "Aggiorna scelta" : "Aggiungi al carrello"}`}>
@@ -311,6 +329,5 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
         </button>
         {preview.composition.extraDiscountCents > 0 && <small>Sconto extra {money(preview.composition.extraDiscountCents * lineQuantity)}</small>}
       </div>
-    </div>
   </dialog>, document.body);
 }

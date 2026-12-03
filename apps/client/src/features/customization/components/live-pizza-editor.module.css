@@ -2,17 +2,24 @@
   --customization-cta-bottom: 0px;
   position: fixed;
   inset: 0;
+  top: var(--editor-top, 0px);
+  bottom: auto;
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: var(--editor-height, 100dvh);
   max-height: none;
   margin: 0;
   padding: 0;
   border: 0;
   background: var(--pizzaos-color-background-accent);
   color: var(--pizzaos-color-foreground);
-  overflow-y: auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
+
+.scrollContent { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+.dialog > .cta { position: absolute; }
+.specificToggle { position: relative; flex-shrink: 0; min-height: 44px; }
 
 .dialog::backdrop { background: color-mix(in srgb, var(--pizzaos-color-secondary) 45%, transparent); }
 .back { border: 0; background: transparent; cursor: pointer; }
