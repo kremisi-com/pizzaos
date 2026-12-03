@@ -91,6 +91,14 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   await page.reload();
   await expect(history.getByText("Completato", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${clientOrigin}/ordina/ordini`);
+  const card = history.getByRole("article", { name: `Ordine ${order.id}`, exact: true });
+  const code = card.getByText(order.id, { exact: false, selector: "p" });
+  await expect(code).toBeHidden();
+  await expect(card.getByText(/\d{1,2} \p{L}+ \d{4} - \d{2}:\d{2}/u)).toHaveCount(1);
+  await card.getByText("Vedi dettagli", { exact: true }).click();
+  await expect(code).toBeVisible();
+  await expect(code).toHaveText(`Codice Ordine:${order.id}`);
   await page.screenshot({ path: testInfo.outputPath("storico-mobile.png"), fullPage: true });
   await history.getByRole("button", { name: "Riordina", exact: true }).click();
   await expect(page.getByRole("link", { name: "Vai al carrello", exact: true })).toBeVisible();

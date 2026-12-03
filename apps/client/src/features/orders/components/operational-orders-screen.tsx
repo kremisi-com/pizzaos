@@ -47,7 +47,10 @@ function referenceFromHash() {
   catch { return ""; }
 }
 function orderDate(order: IndividualOrder) {
-  return new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeStyle: "short", timeZone: order.quote.slotTimeZone }).format(new Date(order.createdAt));
+  const date = new Date(order.createdAt);
+  const day = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: order.quote.slotTimeZone }).format(date);
+  const time = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: order.quote.slotTimeZone }).format(date);
+  return `${day} - ${time}`;
 }
 
 export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
@@ -152,6 +155,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
     const contact = contacts.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
     return <div className={styles.details}>
+      <p>Codice Ordine:<br />{order.id}</p>
       <p>{paymentLabels[order.payment]}</p>
       <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone)}</p>
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
@@ -215,9 +219,8 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
       {pushApi && notificationOrder && <OrderPushPrompt key={`${session.actor.id}-${notificationOrder.id}`} api={pushApi} accountId={session.actor.id} storeId={notificationOrder.storeId} orderId={notificationOrder.id} recovery />}
       <div className={styles.content}>
         {active.map(order => <article tabIndex={-1} id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${poc.activeOrderSection} ${styles.active}`} aria-label={`Ordine in corso ${order.id}`}>
-          <div className={styles.cardHeading}><span className={styles.reference}>#{order.id}</span><Badge tone="neutral">In corso</Badge></div>
+          <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span><Badge tone="neutral">In corso</Badge></div>
           <h2 className={styles.status}>{statusLabels[order.status]}</h2>
-          <p className={poc.historyItemMeta}>{orderDate(order)}</p>
           <OrderTimeline status={order.status} mode={order.cart.mode} />
           <div className={styles.total}><span>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span><strong>{money(order.quote.totalCents)}</strong></div>
           <details open><summary>Vedi dettagli</summary>{details(order)}</details>
@@ -228,9 +231,8 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
           <ul className={poc.historyList}>{history.map(order => <li key={order.id} className={poc.historyItem}>
             <article id={`ordine-${encodeURIComponent(order.id)}`} tabIndex={-1} className={styles.archived} aria-label={`Ordine ${order.id}`}>
               <div className={poc.historyItemInner}><div className={poc.historyItemLeft}>
-                <div className={styles.cardHeading}><span className={styles.reference}>#{order.id}</span><Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge></div>
+                <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span><Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge></div>
                 <p className={poc.historyItemProducts}>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</p>
-                <p className={poc.historyItemMeta}>{orderDate(order)}</p>
                 <p className={poc.historyItemMeta}>{paymentLabels[order.payment]}</p>
               </div><div className={poc.historyItemRight}><p className={poc.historyItemTotal}>{money(order.quote.totalCents)}</p>
                 <Button variant="secondary" disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</Button>

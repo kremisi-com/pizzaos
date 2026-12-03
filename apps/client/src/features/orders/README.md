@@ -6,6 +6,8 @@ Owns customer order presentation. `OperationalOrdersScreen`, exported from `inde
 
 `/ordina/ordini` reuses the POC header and compact history styles, without GPS tracking, estimated arrival, feedback or a notification centre. Guest, loading, empty, transient failure and expired-session states are explicit. Refresh preserves note drafts and the last successful read; request generations discard stale results.
 
+Le schede operative mostrano data e ora di creazione al posto del codice, nel formato `2 dicembre 2026 - 16:43` e nel fuso già previsto dalla sede. La data non si ripete sotto i prodotti. Il codice completo compare nei dettagli sotto «Codice Ordine:».
+
 The separate demo `OrdersScreen` continues to use local orders, notifications, deterministic progression, simulated tracking and feedback. `orders-model` belongs to that demo; it is not used by the persistent screen.
 
 Run `pnpm --filter @pizzaos/client test` for model, demo and persistent screen coverage. Browser acceptance: `pnpm exec playwright test --config playwright.customer-orders.config.ts` from the repository root.

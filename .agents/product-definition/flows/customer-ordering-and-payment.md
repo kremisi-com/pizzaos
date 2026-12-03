@@ -189,6 +189,8 @@ Il [recupero delle personalizzazioni obsolete](menu-ordering.md#recupero-delle-p
 
 ## Pagina Ordini cliente
 
+Le schede operative usano data e ora di creazione come intestazione al posto del codice, nel formato `2 dicembre 2026 - 16:43`, conservando il fuso della sede già previsto dalla schermata. Non ripetono la data sotto i prodotti. «Vedi dettagli» rivela «Codice Ordine:» e il codice completo sulla riga successiva; lo storico resta chiuso salvo collegamento diretto al singolo ordine. Gli ordini in corso mantengono i dettagli inizialmente aperti. Copertura: `apps/client/src/test/operational-orders.test.tsx` e `tests/e2e/customer-orders.spec.ts`.
+
 La navigazione inferiore apre `/ordina/ordini`, una pagina dedicata con intestazione e storico compatto del POC. Ogni ordine in corso mostra stato server, timeline per consegna/ritiro, prodotti e totale acquistati; i terminali e i pagamenti falliti sono nello storico con dettagli e **Riordina**. Sono raggiungibili più ordini attivi. Il catalogo corrente non riscrive prezzi o composizioni già acquistati. Non sono inclusi tracking GPS, stime di arrivo simulate, feedback o centro notifiche.
 
 L'ospite vede l'invito ad accedere, con ritorno alla pagina Ordini. Caricamento, assenza ordini, errore e riprova sono espliciti. La revoca della sessione elimina i dati riservati dalla vista. Revisioni Neon Realtime e **Aggiorna ordini** rileggono il servizio senza avanzamenti locali né perdita delle note in bozza. Il rinnovo dell'autorizzazione non interroga periodicamente gli ordini. Un errore transitorio conserva l'ultima lettura; una risposta precedente non sovrascrive quella nuova.

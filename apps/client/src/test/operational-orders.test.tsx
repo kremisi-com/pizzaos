@@ -99,6 +99,19 @@ describe("pagina ordini operativa: contratto pubblico", () => {
     expect(screen.queryByRole("button", { name: /conferma e invia ordine/i })).toBeNull();
   });
 
+  it.each(["completed", "cancelled", "preparing"] as const)("mostra la data una sola volta e sposta il codice nei dettagli: %s", async status => {
+    const order = orderFixture({ status, createdAt: "2026-12-02T15:43:00Z" });
+    order.quote.slotTimeZone = "Europe/Rome";
+    const { api, onReorder } = ports([order]);
+    render(<OperationalOrdersScreen api={api} onReorder={onReorder} />);
+    expect(await screen.findAllByText("2 dicembre 2026 - 16:43")).toHaveLength(1);
+    const code = screen.getByText(order.id, { exact: false, selector: "p" });
+    expect(code.textContent).toBe(`Codice Ordine:${order.id}`);
+    expect(code.closest("details")).toBeTruthy();
+    if (status !== "preparing") expect(code.closest("details")?.open).toBe(false);
+    expect(screen.queryByText(`#${order.id}`)).toBeNull();
+  });
+
   it("mantiene raggiungibili più ordini attivi insieme allo storico", async () => {
     const { api, onReorder } = ports([
       orderFixture({ id: "attivo-primo", status: "awaiting_acceptance" }),
