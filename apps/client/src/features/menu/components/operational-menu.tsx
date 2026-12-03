@@ -215,7 +215,7 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
       <h4 aria-label={product.name}>
         <button className={styles.itemTrigger} type="button" disabled={disabled || !product.available} onClick={() => setConfiguring(true)}
           aria-label={product.available ? `Aggiungi ${product.name}` : `${product.name} non disponibile`}>{product.name}</button>
-        <strong className={styles.itemPrice}>{!product.pizza && needsChoices && product.groups?.some(group => group.min > 0) ? "Base " : ""}{menuMoney(preview.unitCents)}</strong>
+        <strong className={styles.itemPrice}>{!product.pizza && !product.sandwich && needsChoices && product.groups?.some(group => group.min > 0) ? "Base " : ""}{menuMoney(preview.unitCents)}</strong>
       </h4>
       {product.description && <p>{product.description}</p>}
       {product.showRecipeInMenu !== false && preview.composition.ingredients.length > 0 && <p className={styles.ingredients}>{preview.composition.ingredients.join(", ")}</p>}

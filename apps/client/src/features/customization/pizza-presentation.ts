@@ -8,12 +8,13 @@ export interface PizzaMenuChoices {
 
 /** Translates shared menu choices into this product's explicit option identities. */
 export function pizzaInitialSelections(product: IndividualProduct, choices: PizzaMenuChoices): MenuSelection[] {
-  const selections = product.pizza?.defaultSelections.map(choice => ({ ...choice })) ?? [];
+  const selections = (product.pizza?.defaultSelections ?? product.sandwich?.defaultSelections ?? []).map(choice => ({ ...choice }));
   for (const kind of ["dough", "base"] as const) {
     const sourceId = kind === "dough" ? choices.doughId : choices.baseId;
     if (!sourceId) continue;
     const group = product.groups?.find(item => item.kind === kind);
-    const option = product.options.find(item => item.pizza?.kind === kind && item.pizza.sourceId === sourceId
+    const option = product.options.find(item => (item.pizza?.kind === kind && item.pizza.sourceId === sourceId
+      || kind === "dough" && item.sandwich?.sourceId === sourceId)
       && group?.optionIds.includes(item.id));
     if (!group || !option) continue;
     for (let index = selections.length - 1; index >= 0; index--) {

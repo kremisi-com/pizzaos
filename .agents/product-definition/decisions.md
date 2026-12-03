@@ -490,3 +490,8 @@ Andrea mantiene le regole attuali di disponibilità cliente e richiede nell'ante
 ## Conferma dell’aggiunta degli abbinamenti
 
 Andrea approva la conferma degli abbinamenti nel client con testo in grassetto nel colore attuale, piccola spunta verde prima della scritta e spazio inferiore ridotto rispetto al mock. Nessun riquadro aggiuntivo. [Flusso proprietario](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).
+
+
+## Pane e impasti comuni dei panini — 3 dicembre 2026
+
+Andrea approva una configurazione comune a tutti i panini di ogni bozza menu: Nessuna scelta, Tipi di pane dedicati, Impasti delle pizze. Segue salvataggio e pubblicazione del menu. Pani dedicati collegati al Magazzino, standard incluso; modalità pizza condivide impasti e quantità del formato pizza standard, senza formato cliente. La scelta vale anche per i panini selezionabili nei Menu/Box, con le regole supplementi delle pizze; contenuti fissi automatici. Admin e client riusano UX/UI degli impasti. Assenza configurazione conserva comportamento precedente. [Flusso proprietario](flows/menu-ordering.md#pane-e-impasti-comuni-dei-panini), [SDD](../design/2026-12-03-sandwich-dough/design.md). Supera la precedente esclusione degli impasti per i panini; nessuna nuova evidenza online.

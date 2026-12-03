@@ -1,0 +1,4 @@
+# Requisiti osservabili
+Dettaglio panino con pane configurato mostra la stessa sezione espandibile Impasto usata nelle pizze, senza Formato/Base. Scelta singola, riepilogo, supplementi, prezzi senza Incluso, stato accessibile e CTA coerenti. Nessuna scelta => comportamento attuale. Unica opzione utilizzabile nasconde controllo salvo recupero necessario; default resta nella composizione.
+Default nuovo panino è lo standard configurato; modifica conserva scelta, quantità, note e altre personalizzazioni. Scelta rimossa/esaurita richiede correzione esplicita; conservare scelte valide, nessun reset silenzioso.
+Menu/Box aprono scheda figlio con scelta pane come impasto pizza, rimozioni farciture e note. Conferma aggiorna; annulla scarta. Supplementi non negativi nei bundle, moltiplicati per quantità; contenuti fissi senza scelta manuale. Panino resta Panino, non Pizza. Riepiloghi e richieste conservano ID scelta. Allergenica aggiornata con pane selezionato.

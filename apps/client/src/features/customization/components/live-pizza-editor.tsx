@@ -41,7 +41,7 @@ function samePizzaIngredient(left: IndividualOption, right: IndividualOption): b
 }
 
 function newSelections(product: IndividualProduct, initialSelections?: MenuSelection[]): MenuSelection[] {
-  const defaults = product.pizza?.defaultSelections ?? [];
+  const defaults = product.pizza?.defaultSelections ?? product.sandwich?.defaultSelections ?? [];
   if (!initialSelections) return defaults.map(choice => ({ ...choice }));
   const replacedGroups = (product.groups ?? []).filter(group => initialSelections.some(choice => group.optionIds.includes(choice.optionId)));
   return [...defaults.filter(choice => !replacedGroups.some(group => group.optionIds.includes(choice.optionId))),
@@ -68,7 +68,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
   const doughAdvice = recommendedDough?.pizza?.kind === "dough" && recommendedDough.available !== false
     ? `Consigliato: ${recommendedDough.name}` : "";
   const allGroups = product.groups ?? [];
-  const groups = allGroups.filter(group => sandwich ? ["ingredients", "extras"].includes(group.kind) : group.optionIds.some(id => options.get(id)?.pizza));
+  const groups = allGroups.filter(group => sandwich ? ["dough", "ingredients", "extras"].includes(group.kind) : group.optionIds.some(id => options.get(id)?.pizza));
   const specificGroups = allGroups.filter(group => !groups.includes(group));
   const preview = resolveMenuComposition(product, selections);
   const lineQuantity = line?.quantity ?? quantity;
@@ -201,7 +201,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
       {relevant.length > 0 && <p className={`${live.feedback} ${live.status}`} role="status">Da verificare per le tue preferenze: {relevant.join(", ")}.</p>}
       <div className={`${styles.customizationArea} ${live.compactSections}`}>
         {sections.filter(section => {
-          if (sandwich) return groups.some(group => group.kind === section.kind);
+          if (sandwich && section.kind !== "dough") return groups.some(group => group.kind === section.kind);
           if (section.kind === "base") return groups.some(group => group.kind === "base");
           if (section.kind === "dough" || section.kind === "format") {
             return groups.some(group => group.kind === section.kind

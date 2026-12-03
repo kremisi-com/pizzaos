@@ -1,8 +1,9 @@
+import { InventoryComponentSelect } from "./inventory-component-select";
 import { MenuPairingSelect } from "./menu-pairing-select";
 import { applyPizzaDefaults, materializePizzaMenu, PIZZA_EXTRA_OFFERS, simplifyPizzaInventory, syncPizzaInventory } from "@pizzaos/domain";
 import type { IndividualIngredient, MenuDraft, PizzaCatalog, PizzaComponent, PizzaEntry, PizzaFormula, PizzaTaste } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MenuPriceField } from "./catalog-form-fields";
 import { hasMenuProductChoices, MenuProductChoices } from "./menu-product-form";
 import styles from "./operational-catalog.module.css";
@@ -113,32 +114,6 @@ function RecommendedDoughSelect({ catalog, entry, onChange }: {
   </select></label>;
 }
 
-function DoughInventorySelect({ dough, ingredients, onChange }: {
-  dough: PizzaComponent; ingredients: readonly IndividualIngredient[]; onChange: (id: string | undefined) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
-  function close() { setOpen(false); trigger.current?.focus(); }
-  const selected = ingredients.find(item => item.id === dough.inventoryIngredientId);
-  const filtered = ingredients.filter(item => item.name.toLocaleLowerCase("it-IT").includes(filter.trim().toLocaleLowerCase("it-IT")));
-  return <div className={styles.ingredientSelect} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    <span className={styles.small}>Elemento di magazzino</span>
-    <button ref={trigger} type="button" className={styles.selectTrigger} aria-label={`Elemento di magazzino ${dough.name}`} aria-expanded={open}
-      onClick={() => { setOpen(value => !value); setFilter(""); }}>
-      <span>{selected?.name ?? (dough.inventoryIngredientId ? "Elemento da verificare" : "Scegli dal Magazzino")}</span><span aria-hidden="true">⌄</span>
-    </button>
-    {open && <div className={styles.ingredientOptions}>
-      <label><span className={styles.screenReaderOnly}>Cerca elemento di magazzino {dough.name}</span>
-        <input type="search" autoFocus placeholder="Cerca nel Magazzino…" value={filter} onChange={event => setFilter(event.target.value)} /></label>
-      {filtered.map(item => <Button key={item.id} type="button" aria-pressed={item.id === selected?.id} variant={item.id === selected?.id ? "secondary" : "ghost"}
-        onClick={() => { onChange(item.id); close(); }}>{item.name}</Button>)}
-      {!filtered.length && <p>{ingredients.length ? "Nessun elemento trovato." : "Aggiungi prima un elemento in Magazzino."}</p>}
-      {dough.inventoryIngredientId && <Button type="button" variant="ghost" onClick={() => { onChange(undefined); close(); }}>Rimuovi associazione</Button>}
-      <Button type="button" variant="ghost" onClick={close}>Chiudi selezione</Button>
-    </div>}
-  </div>;
-}
 
 export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, onClose }: {
   draft: MenuDraft; ingredients: readonly IndividualIngredient[]; onChange: (draft: MenuDraft) => void; onClose: () => void;
@@ -174,7 +149,7 @@ export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, 
               update({ ...catalog, [dimension.key]: catalog[dimension.key].map(item => ({ ...item, priceCents: (item.id === component.id ? desired : item.priceCents) + shift })) });
             }} /></label>
           </div>
-          {dimension.key === "doughs" ? <DoughInventorySelect dough={component} ingredients={ingredients}
+          {dimension.key === "doughs" ? <InventoryComponentSelect name={component.name} value={component.inventoryIngredientId} ingredients={ingredients}
             onChange={inventoryIngredientId => changeComponent("doughs", component.id, { inventoryIngredientId, ingredients: {} })} />
             : <label>Quantità impasto {component.name}<input type="number" min={1} step={1} inputMode="numeric" required
               value={component.doughQuantity ?? ""} placeholder="Da verificare"

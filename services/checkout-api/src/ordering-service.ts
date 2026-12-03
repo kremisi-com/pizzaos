@@ -1,6 +1,7 @@
 import { isStoreClientPalette } from "./store-client-palette";
 import { ingredientRemovalPlan, ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
 import { validStoredHeader } from "./store-header-image";
+import { prepareSandwichMenu } from "./sandwich-bread";
 import { preparePizzaMenu } from "./pizza-catalog";
 import { assertIndividualCartState } from "./group/group-service";
 import { inventoryExtraProducts } from "./inventory-extras";
@@ -166,13 +167,14 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   for (const product of store.products) {
     if (!record(product)) fail("invalid_input", "Prodotto non valido.");
     if (Object.hasOwn(product, "standaloneAvailable")) invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
+    if (product.sandwich?.mealIncludedDough !== undefined) invalid("Il prezzo del pane incluso è calcolato dalla configurazione dei panini.");
     if (product.pizza?.mealIncludedDough !== undefined) invalid("Il prezzo dell'impasto incluso è calcolato dal catalogo pizza.");
     identifier(product.id); text(product.name, 200, allowIncompleteProductNames); text(product.description, 2000, true); integer(product.priceCents);
     if (typeof product.available !== "boolean" || !Array.isArray(product.options) || !Array.isArray(product.allergens)) fail("invalid_input", "Prodotto incompleto.");
     product.allergens.forEach(allergen => text(allergen)); recipeValid(product.ingredients, ids);
     for (const option of product.options) {
       if (!record(option)) invalid("Opzione prodotto non valida.");
-      identifier(option.id); text(option.name, 200, allowIncompleteProductNames); integer(option.priceCents, product.pizza ? -Number.MAX_SAFE_INTEGER : 0); recipeValid(option.ingredients, ids);
+      identifier(option.id); text(option.name, 200, allowIncompleteProductNames); integer(option.priceCents, product.pizza || productType(product) === "sandwich" && product.sandwich && option.sandwich ? -Number.MAX_SAFE_INTEGER : 0); recipeValid(option.ingredients, ids);
     }
     unique(product.options.map(option => option.id));
   }
@@ -261,13 +263,16 @@ function publicProduct(product: IndividualProduct, store: IndividualStore, reser
     return Object.entries(option.ingredients).every(([id, units]) =>
       (component && specificRemovable.has(id) || ingredientPossible(id, units)));
   }
+  const breadUnavailable = Boolean(product.sandwich && !product.options.some(option => option.sandwich && option.available !== false && optionPossible(option)));
   const zeroBlocked = store.outOfStockBehavior !== "allow" && hasZeroStock(product.ingredients, store);
-  const soldOut = product.available && (zeroBlocked || base.some(([id, units]) => units !== null && (remaining.get(id) ?? 0) < units));
+  const soldOut = product.available && (breadUnavailable || zeroBlocked || base.some(([id, units]) => units !== null && (remaining.get(id) ?? 0) < units));
   const hiddenOptions = new Set(store.outOfStockBehavior === "hide"
     ? product.options.filter(option => hasZeroStock(option.ingredients, store)).map(option => option.id) : []);
   const includedDough = product.options.find(option => option.id === mealIncludedDoughOptionId(product));
-  return { ...(managed ? describeFood(product, store) : product), available: product.available && !zeroBlocked && possible(product.ingredients, true),
+  return { ...(managed ? describeFood(product, store) : product), available: product.available && !breadUnavailable && !zeroBlocked && possible(product.ingredients, true),
     ...(product.pizza && includedDough && hiddenOptions.has(includedDough.id) ? { pizza: { ...product.pizza,
+      mealIncludedDough: { optionId: includedDough.id, priceCents: includedDough.priceCents } } } : {}),
+    ...(product.sandwich && includedDough && hiddenOptions.has(includedDough.id) ? { sandwich: { ...product.sandwich,
       mealIncludedDough: { optionId: includedDough.id, priceCents: includedDough.priceCents } } } : {}),
     soldOut,
     ...(managed ? { baseIngredientIds: Object.keys(product.ingredients), ...(maxAvailable !== undefined && Number.isFinite(maxAvailable) ? { maxAvailable } : {}) } : {}),
@@ -816,7 +821,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }));
     delete publicStore.orderSchedule;
     delete publicStore.protectedOrderDates;
-    if (publicStore.menu) delete publicStore.menu.pizzaCatalog;
+    if (publicStore.menu) { delete publicStore.menu.pizzaCatalog; delete publicStore.menu.sandwichBreadCatalog; }
     publicStore.ingredients = [];
     const products = inventoryExtraProducts(store);
     const standalone = standaloneProductIds(store);
@@ -825,6 +830,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     publicStore.products = products
       .filter(product => !hiddenProductIds.has(product.id))
       .map(product => publicProduct(product, store, reserved));
+    if (store.outOfStockBehavior === "hide") for (const product of publicStore.products) {
+      if (product.sandwich && product.soldOut) hiddenProductIds.add(product.id);
+    }
     const described = products.map(product => describeFood(product, store));
     for (const meal of publicStore.products.filter(isCatalogBundle)) {
       const source = products.find(product => product.id === meal.id)!;
@@ -1122,6 +1130,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             removeIngredientOffers(menu, ingredientId);
             let prepared = preparePizzaMenu(menu, ids, invalid, false, ingredients);
             if (index === 0) prepared = preparePizzaMenu(prepared, ids, invalid, true);
+            prepared = prepareSandwichMenu(prepared, ingredients, invalid, index === 0);
             prepared = normalizeProductTypes(prepared, ingredients);
             validateStoreConfiguration({ ...next, products: prepared.products }, index !== 0);
             if (index !== 0 || store.menu) validateMenuDraft(prepared, next, invalid, index === 0, false);
@@ -1151,6 +1160,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (draft.id === current.published.id) invalid("Duplica il menu pubblicato per modificarlo.");
           validateImmutableProductTypes(draft, current, invalid);
           draft = preparePizzaMenu(draft, new Set(store.ingredients.map(item => item.id)), invalid, false, store.ingredients);
+          draft = prepareSandwichMenu(draft, store.ingredients, invalid);
           validateStoreConfiguration({ ...store, products: draft.products }, true);
           draft = normalizeProductTypes(draft, store.ingredients);
           validateStoreConfiguration({ ...store, products: draft.products }, true);
@@ -1185,6 +1195,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           let draft = current.drafts.find(item => item.id === draftId);
           if (!draft) fail("not_found", "Bozza del menu non trovata.");
           draft = preparePizzaMenu(draft, new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
+          draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
           validateStoreConfiguration({ ...store, products: draft.products });
           if (draft.products.some(product => productType(product) === "sandwich")) for (const item of store.ingredients.filter(item => item.extra?.enabled)) {
             if (item.extra?.priceCents == null) invalid(`«${item.name}»: verifica il prezzo extra nel Magazzino prima di pubblicare.`);
@@ -1494,7 +1505,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           next = { ...next, products: normalizeProductTypes(initialMenuWorkspace(next).published, next.ingredients).products };
           for (const product of next.products) validateProductType(product, next.products, invalid, true);
         }
-        if (next.menu) validateMenuDraft({ ...next.menu, products: next.products }, next, invalid, true, false);
+        if (next.menu) {
+          prepareSandwichMenu({ ...next.menu, products: next.products }, next.ingredients, invalid, true);
+          validateMenuDraft({ ...next.menu, products: next.products }, next, invalid, true, false);
+        }
+        if (existing) for (const draft of workspace(state, existing).drafts) {
+          prepareSandwichMenu(draft, next.ingredients, invalid);
+        }
         if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
         const saved = copy(next);
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;

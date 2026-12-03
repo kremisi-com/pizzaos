@@ -1,0 +1,4 @@
+# Requisiti osservabili
+Un controllo comune a tutti i panini della bozza, collocato nelle impostazioni menu con struttura e stile di Impasti e formati. Etichette approvate: Nessuna scelta, Tipi di pane dedicati, Impasti delle pizze. Non modificare titoli esistenti.
+Dedicated permette aggiunta/rimozione e modifica nome, descrizione, prezzo, disponibilità, collegamento Magazzino e standard, con stessi controlli/pattern impasti. Non creare quantità panino o formato. Pizza usa catalogo impasti/formato standard senza duplicarli. Nessuna scelta conserva ricette attuali. Cambiare modalità conserva elenco dedicato. Salvataggio automatico bozza e pubblicazione seguono flusso esistente.
+Ricette che duplicano pane attivo: spiegare errore del servizio e lasciare correzione esplicita; non eliminare ricette automaticamente. Anteprima riflette configurazione, prezzo e disponibilità. Un solo pane non obbliga cliente a interagire.

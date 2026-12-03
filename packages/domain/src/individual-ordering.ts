@@ -14,6 +14,7 @@ export interface IndividualIngredient {
   extra?: { enabled: boolean; priceCents: number | null; dose: number | null; order?: number };
 }
 export interface IndividualOption extends MenuSpecificOption {
+  sandwich?: { sourceId: string };
   pizza?: import("./pizza-types").PizzaOptionIdentity;
   /** Public projection of recipe references and current availability. */
   ingredientIds?: string[];
@@ -34,6 +35,7 @@ export interface IndividualProduct {
   food?: MenuFoodInformation;
   /** Public projection of exhaustion; manual unavailability remains separate. */
   soldOut?: boolean;
+  sandwich?: import("./sandwich-types").SandwichProductIdentity;
   pizza?: import("./pizza-types").PizzaProductIdentity;
   /** Authoritative included topping recipes; omitted from public catalog responses. */
   pizzaRecipeSources?: { sourceId: string; ingredients: Record<string, number | null> }[];

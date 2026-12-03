@@ -6,6 +6,6 @@ export function inventoryExtraProducts(store: IndividualStore): IndividualProduc
   const products = store.menu?.pizzaCatalog ? syncPizzaInventory({ ...store.menu, products: store.products }, configured).products : store.products;
   return products.map(product => productType(product) === "sandwich"
     ? materializeSandwich(product, store.ingredients.map(item => ({ ...item, extra: item.extra && { ...item.extra,
-      enabled: item.extra.enabled && item.extra.priceCents !== null } })))
+      enabled: item.extra.enabled && item.extra.priceCents !== null } })), store.menu?.sandwichBreadCatalog, store.menu?.pizzaCatalog)
     : { ...product, productType: productType(product) });
 }

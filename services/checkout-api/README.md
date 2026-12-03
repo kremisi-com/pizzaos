@@ -272,7 +272,7 @@ Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-
 
 ### Impasti nei Menu e nelle Box
 
-Le selezioni dei figli accettano `doughOptionId` solo per pizze e impasti ammessi. Preventivo e checkout calcolano supplementi, ricette, scorte e snapshot dal catalogo autorevole. La disponibilità combinata considera le varianti impasto senza moltiplicare il numero di prodotti distinti; le ripetizioni della stessa alternativa condividono impasto e personalizzazioni. Il campo opzionale è conservato negli snapshot economici delle entità interessate. [Comportamento e recupero](../../.agents/product-definition/flows/menu-ordering.md#impasto-delle-pizze-nei-menu-e-nelle-box).
+Le selezioni dei figli accettano `doughOptionId` per pizze e panini con scelta pane configurata, limitatamente alle opzioni ammesse. Preventivo e checkout calcolano supplementi, ricette, scorte e snapshot dal catalogo autorevole. La disponibilità combinata considera le varianti impasto senza moltiplicare il numero di prodotti distinti; le ripetizioni della stessa alternativa condividono impasto e personalizzazioni. Il campo opzionale è conservato negli snapshot economici delle entità interessate. [Comportamento e recupero](../../.agents/product-definition/flows/menu-ordering.md#impasto-delle-pizze-nei-menu-e-nelle-box).
 
 ## Palette del client
 
@@ -281,3 +281,7 @@ Le selezioni dei figli accettano `doughOptionId` solo per pizze e impasti ammess
 Lo [storage canonico](src/entity-ordering-storage/README.md) e la [primitiva di transazione](src/persistence/README.md) hanno contratti distinti. La procedura per il cambio writer e il recupero dei run precedenti è nel [runbook dedicato](entity-storage-cutover.md).
 
 Per configurare nello stesso commit SQL il ruolo runtime già esistente, impostare esplicitamente `PIZZAOS_DATABASE_APPLICATION_ROLE` al suo nome durante `migrate` con la connessione owner diretta. Il controllo dei privilegi effettivi impedisce di lasciare scritture amministrative sul controllo storage o sul marker Realtime, anche quando i default grant erano ampi. Nessuna credenziale viene creata o ruotata. [Contratto e prova indipendente](src/storage-permissions.contract.test.ts).
+
+## Pane e impasti dei panini
+
+La bozza menu salva `sandwichBreadCatalog` tramite le API menu esistenti: nessuna scelta, pani dedicati dal Magazzino oppure impasti delle pizze con consumo del formato standard. La pubblicazione rigenera le opzioni autorevoli e rifiuta ricette base che contengono già una voce del pane attivo, senza cancellarla automaticamente. Il catalogo pubblico omette la sorgente e le dosi; prezzi, allergeni, disponibilità e riserve usano la scelta effettiva anche nei gruppi e nei Menu/Box. L’eliminazione guidata include i collegamenti dei pani dedicati, anche inattivi, e ne richiede la sostituzione. Test indipendenti `src/sandwich-bread.acceptance.test.ts`; scorte, concorrenza, metadati non attendibili e rimozione in `src/sandwich-bread-stock.acceptance.test.ts`. Nessuna prova online implicita.

@@ -114,7 +114,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     if (!["pizza", "sandwich"].includes(productType(child))) return null;
     const composition = mealChoicePreview(product, selection, store.products).composition.mealSteps?.[0]?.composition;
     if (!composition) return null;
-    const dough = composition.choices.find(choice => child.options.find(option => option.id === choice.optionId)?.pizza?.kind === "dough");
+    const dough = composition.choices.find(choice => child.groups?.some(group => group.kind === "dough" && group.optionIds.includes(choice.optionId)));
     return <span className={choiceStyles.details}>
       {dough && <span>Impasto: {dough.name}{dough.subtotalCents > 0 ? ` (${delta(dough.subtotalCents)})` : ""}</span>}
       {composition.ingredients.length > 0 && <span>{composition.ingredients.join(", ")}</span>}

@@ -46,7 +46,7 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
         const options = new Map(product.options.map(option => [option.id, option]));
         const { composition } = isCatalogBundle(product)
           ? resolveMealComposition(product, [], describedProducts)
-          : resolveMenuComposition(product, product.pizza?.defaultSelections ?? []);
+          : resolveMenuComposition(product, product.pizza?.defaultSelections ?? product.sandwich?.defaultSelections ?? []);
         return <article key={id} className={styles.productPreview} tabIndex={focusedProductId === id ? -1 : undefined}
           ref={focusedProductId === id ? focusedProduct : undefined}>
           {product.imageId && <Image src={menuImagePath(storeId, product.imageId)} alt="" width={96} height={96} unoptimized />}
@@ -93,7 +93,7 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
               </div>)}</div>
             </details>}
           </div>
-          <strong>{!product.pizza && product.groups?.some(group => group.min > 0) && "Base "}{money.format(product.priceCents / 100)}</strong>
+          <strong>{!product.pizza && !product.sandwich && product.groups?.some(group => group.min > 0) && "Base "}{money.format(product.priceCents / 100)}</strong>
         </article>;
       })}
     </section>)}

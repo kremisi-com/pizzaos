@@ -6,6 +6,7 @@ import { Button } from "@pizzaos/ui";
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useAdminToast } from "../../notifications";
 import { useUnsavedChanges } from "../../unsaved-changes";
+import { projectSandwichMenu } from "../sandwich-menu";
 import { MenuDraftEditor } from "./menu-draft-editor";
 import { MenuPreview } from "./menu-preview";
 import { MenuExtraChanges } from "./menu-extra-changes";
@@ -113,7 +114,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
     setConfirmation(null);
   }
 
-  function change(draft: MenuDraft) {
+  function change(source: MenuDraft) {
+    const draft = projectSandwichMenu(source, ingredients);
     setEdits(current => ({ ...current, [draft.id]: draft }));
     if (!editingText.current) setQueued(current => ({ ...current, [draft.id]: draft }));
   }
@@ -152,7 +154,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   }
 
   const selectedDraft = selectedId && (edits[selectedId] ?? workspace?.drafts.find(draft => draft.id === selectedId));
-  const menu = selectedDraft || workspace?.published;
+  const menuSource = selectedDraft || workspace?.published;
+  const menu = useMemo(() => menuSource ? projectSandwichMenu(menuSource, ingredients) : undefined, [menuSource, ingredients]);
   const dirty = Object.keys(edits).length > 0;
   const pending = busy || saving || dirty;
   useUnsavedChanges(pending || failedDraft !== null);

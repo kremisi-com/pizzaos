@@ -23,6 +23,8 @@ export interface PublishedMenu {
   kitchenNotice?: string;
   /** Operator-owned source catalog; omitted from public storefront responses. */
   pizzaCatalog?: import("./pizza-types").PizzaCatalog;
+  /** Operator-owned common sandwich bread source; omitted from customer responses. */
+  sandwichBreadCatalog?: import("./sandwich-types").SandwichBreadCatalog;
 }
 
 export const PIZZA_EXTRA_OFFERS = {

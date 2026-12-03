@@ -5,6 +5,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { MenuProductForm } from "./menu-product-form";
 import { blankPizzaCatalog, createPizzaEntry, PizzaCustomCard, PizzaSettingsPanel, PizzaTastePanel } from "./menu-pizza-panels";
 import styles from "./operational-catalog.module.css";
+import { projectSandwichMenu } from "../sandwich-menu";
+import { SandwichSettingsPanel, sandwichBreadModes } from "./menu-sandwich-panel";
 import { CategoryVisibilitySwitch } from "./category-visibility-switch";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -73,7 +75,7 @@ function AddProductSelect({ onAdd }: { onAdd: (type: ProductType) => void }) {
   </div>;
 }
 
-export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange, onUpload, onInventory, initialProductId = "" }: {
+export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange: onDraftChange, onUpload, onInventory, initialProductId = "" }: {
   draft: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -82,7 +84,8 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   onInventory?: () => void;
   initialProductId?: string;
 }) {
-  const draft = simplifyPizzaInventory(sourceDraft, ingredients);
+  const draft = projectSandwichMenu(simplifyPizzaInventory(sourceDraft, ingredients), ingredients);
+  function onChange(next: MenuDraft) { onDraftChange(projectSandwichMenu(next, ingredients)); }
   const detail = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (!initialProductId) return;
@@ -92,7 +95,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   const [editingId, setEditingId] = useState(initialProductId);
   const [removingId, setRemovingId] = useState("");
   const [editingSectionId, setEditingSectionId] = useState("");
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState<"pizza" | "sandwich" | null>(null);
   const [activeSectionId, setActiveSectionId] = useState(() => draft.sections.find(section => section.productIds.includes(initialProductId))?.id ?? "");
   const productIndex = draft.products.findIndex(product => product.id === editingId);
   const editing = draft.products[productIndex];
@@ -127,7 +130,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
       sections: draft.sections.map(item => item.id === section.id ? { ...item, productIds: [...item.productIds, id] } : item)
     });
     setEditingId(id);
-    setSettings(false);
+    setSettings(null);
   }
 
   function addPizza(section: OrderingMenuSection, kind: "taste" | "formula", sourceId?: string) {
@@ -142,7 +145,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
           : source && "offer" in source && source.offer ? PIZZA_EXTRA_OFFERS[source.offer] : { quota: 0, percent: 0 } }] };
     onChange(materializePizzaMenu(syncPizzaInventory({ ...draft, pizzaCatalog,
       sections: draft.sections.map(item => item.id === section.id ? { ...item, productIds: [...item.productIds, id] } : item) }, ingredients)));
-    if (kind === "taste") { setEditingId(id); setSettings(false); }
+    if (kind === "taste") { setEditingId(id); setSettings(null); }
   }
 
   function productReferenced(id: string) {
@@ -220,7 +223,7 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
           return <li key={id}>
             <div className={`${styles.productRow} ${editingId === id && !settings ? styles.selectedRow : ""}`}>
               <div>
-                <Button type="button" variant="ghost" className={styles.productNameButton} onClick={() => { setEditingId(id); setSettings(false); }}
+                <Button type="button" variant="ghost" className={styles.productNameButton} onClick={() => { setEditingId(id); setSettings(null); }}
                   aria-label={`Modifica ${product.name || "prodotto"}`}>{product.name || "Nuovo prodotto"}</Button>
                 <p className={`${styles.small} ${styles.ingredientSummary}`}>{ingredientSummary(product)}{!product.available && " · Esaurito"}</p>
               </div>
@@ -249,11 +252,16 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
       </ul>
       <AddProductSelect onAdd={type => addProduct(section, undefined, type)} />
     </section>; })}
-    <button type="button" className={`${styles.settingsCard} ${settings ? styles.selectedCard : ""}`} onClick={() => {
-      setSettings(true); setEditingId("");
-    }}><strong>Impasti e formati</strong><span>{settings ? "In modifica" : "Personalizza"}</span>
+    <button type="button" className={`${styles.settingsCard} ${settings === "pizza" ? styles.selectedCard : ""}`} onClick={() => {
+      setSettings("pizza"); setEditingId("");
+    }}><strong>Impasti e formati</strong><span>{settings === "pizza" ? "In modifica" : "Personalizza"}</span>
       <small>{catalog.doughs.find(item => item.id === catalog.defaults?.doughId)?.name ?? catalog.doughs[0]?.name ?? "Configura impasto"} · {catalog.formats.find(item => item.id === catalog.defaults?.formatId)?.name ?? catalog.formats[0]?.name ?? "formato"}</small>
       <small>Valgono per tutte le pizze. Cambiali solo se offri alternative.</small></button>
+    <button type="button" className={`${styles.settingsCard} ${settings === "sandwich" ? styles.selectedCard : ""}`} onClick={() => {
+      setSettings("sandwich"); setEditingId("");
+    }}><strong>Pane e impasti dei panini</strong><span>{settings === "sandwich" ? "In modifica" : "Personalizza"}</span>
+      <small>{sandwichBreadModes[draft.sandwichBreadCatalog?.mode ?? "none"]}</small>
+      <small>Valgono per tutti i panini del menu.</small></button>
     <PizzaCustomCard draft={draft} ingredients={ingredients} onChange={onChange} onInventory={onInventory}
       onRemove={removeProduct} onAdd={() => {
         const section = activeSection ?? { id: crypto.randomUUID(), name: "Pizza custom", productIds: [] };
@@ -270,7 +278,8 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
     </fieldset>}
     </div>
     <aside ref={detail} tabIndex={initialProductId ? -1 : undefined} className={styles.menuDetail} aria-label="Scheda di modifica">
-      {settings ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(false)} /> : taste ? <PizzaTastePanel key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
+      {settings === "sandwich" ? <SandwichSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} />
+      : settings === "pizza" ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} /> : taste ? <PizzaTastePanel key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
         headerActions={<span>Pizza</span>} onClose={() => setEditingId("")} onRemove={() => removeProduct(taste.id)} onUpload={file => onUpload(taste.id, file)} />
       : editing && !editing.pizza ? <MenuProductForm key={editing.id} storeId={storeId} product={editing} index={productIndex}
         ingredients={ingredients} products={draft.products} sections={draft.sections} sectionId={editingSection?.id}

@@ -27,7 +27,7 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
       published, name, productNames, replacementOnly }, apply });
   }
   function productRecipes(product: IndividualProduct): Recipe[] {
-    return [product.ingredients, ...product.options.map(option => option.ingredients), ...(product.pizzaRecipeSources ?? []).map(source => source.ingredients)];
+    return [product.ingredients, ...product.options.filter(option => !option.sandwich).map(option => option.ingredients), ...(product.pizzaRecipeSources ?? []).map(source => source.ingredients)];
   }
   const catalog = menu.pizzaCatalog;
   const projectedIds = new Set(catalog ? [...catalog.tastes, ...catalog.formulas].map(entry => entry.id) : []);
@@ -43,6 +43,11 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
       if (product.baseIngredientIds) product.baseIngredientIds = replaceIds(product.baseIngredientIds, ingredientId, replacementId);
       if (product.foodIngredients) product.foodIngredients = product.foodIngredients.filter(item => item.id !== ingredientId);
     });
+  }
+  for (const bread of menu.sandwichBreadCatalog?.breads ?? []) {
+    if (bread.inventoryIngredientId !== ingredientId) continue;
+    add("sandwich-bread", bread.id, bread.name, menu.products.filter(product => product.productType === "sandwich").map(product => product.name), true,
+      replacementId => { if (replacementId !== null) bread.inventoryIngredientId = replacementId; });
   }
   if (!catalog) return targets;
   const entries = [...catalog.tastes, ...catalog.formulas];

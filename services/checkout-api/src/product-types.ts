@@ -38,6 +38,10 @@ export function validateImmutableProductTypes(draft: MenuDraft, current: MenuWor
     if (!isMenuRecord(product)) invalid("Prodotto del menu non valido.");
     if (product.productType !== undefined && !types.has(product.productType)
       || product.groups !== undefined && (!Array.isArray(product.groups) || product.groups.some(group => !isMenuRecord(group)))) invalid("Tipo o gruppi del prodotto non validi.");
+    if (productType(product) !== "sandwich" && (product.sandwich !== undefined
+      || Array.isArray(product.options) && product.options.some(option => isMenuRecord(option) && option.sandwich !== undefined))) {
+      invalid("Le scelte pane appartengono soltanto ai panini.");
+    }
     const original = known.get(product.id);
     if (original && productType(original) !== productType(product)) invalid("Il tipo del prodotto è definitivo. Crea un nuovo prodotto per usare un altro tipo.");
     if (knownPizzaIds.has(product.id) && productType(product) !== "pizza") invalid("Il tipo del prodotto è definitivo. Crea un nuovo prodotto per usare un altro tipo.");
@@ -60,13 +64,14 @@ export function validateImmutableProductTypes(draft: MenuDraft, current: MenuWor
 
 export function normalizeProductTypes(draft: MenuDraft, inventory: readonly IndividualIngredient[]): MenuDraft {
   return { ...draft, products: draft.products.map(product => productType(product) === "sandwich"
-    ? materializeSandwich(product, inventory)
+    ? materializeSandwich(product, inventory, draft.sandwichBreadCatalog, draft.pizzaCatalog)
     : { ...product, productType: productType(product) }) };
 }
 
 export function validateProductType(product: IndividualProduct, products: readonly IndividualProduct[], invalid: Invalid, publishing: boolean): void {
   if (product.productType !== undefined && !types.has(product.productType)) invalid("Tipo prodotto non valido.");
   const type = productType(product);
+  if (type !== "sandwich" && (product.sandwich !== undefined || product.options.some(option => option.sandwich !== undefined))) invalid("Le scelte pane appartengono soltanto ai panini.");
   if (type === "pizza" && !product.pizza) invalid("Una pizza deve appartenere al catalogo pizza.");
   if (type !== "pizza" && product.pizza) invalid("Il tipo prodotto non corrisponde alla sua configurazione.");
   if (!isCatalogBundle(product)) {

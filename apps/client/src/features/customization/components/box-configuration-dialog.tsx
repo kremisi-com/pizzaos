@@ -123,7 +123,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
                 const amount = choice?.quantity ?? (choice ? 1 : 0);
                 const available = mealChoiceAvailable(product, { stepId: step.id, productId: child.id, removedIngredientIds: [], notes: "" }, store.products);
                 const childPreview = choice ? mealChoicePreview(product, choice, store.products) : undefined;
-                const dough = childPreview?.composition.mealSteps?.[0]?.composition.choices.find(item => child.options.find(option => option.id === item.optionId)?.pizza?.kind === "dough");
+                const dough = childPreview?.composition.mealSteps?.[0]?.composition.choices.find(item => child.groups?.some(group => group.kind === "dough" && group.optionIds.includes(item.optionId)));
                 return <div className={box.alternative} key={child.id}>
                   <div className={box.row}>
                     <div className={box.name}><strong>{child.name}</strong>{delta(alternative.priceCents) && <span>{delta(alternative.priceCents)} per unità</span>}

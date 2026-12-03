@@ -1,0 +1,3 @@
+- [x] **domain-service**: contratti, composizione, validazione, proiezioni e persistenza.
+- [x] **admin**: configurazione comune e pubblicazione coerenti con impasti.
+- [x] **client**: scelta singola e nei Menu/Box, recupero e riepiloghi.

@@ -1,0 +1,15 @@
+/** A dedicated bread consumes one unit of its warehouse ingredient. */
+export interface SandwichBread {
+  id: string; name: string; description: string; priceCents: number; available: boolean; inventoryIngredientId: string;
+}
+/** Menu-owned source configuration. Inactive dedicated entries are retained. */
+export interface SandwichBreadCatalog {
+  mode: "none" | "dedicated" | "pizza";
+  breads: SandwichBread[];
+  standardBreadId?: string;
+}
+/** Public sandwich identity, independent of pizza identity and private recipe quantities. */
+export interface SandwichProductIdentity {
+  defaultSelections: { optionId: string; quantity: number }[];
+  mealIncludedDough?: { optionId: string; priceCents: number };
+}

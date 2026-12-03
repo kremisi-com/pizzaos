@@ -62,7 +62,7 @@ export function initialMenuWorkspace(store: IndividualStore): MenuWorkspace {
 }
 
 export function validateDraftHeader(draft: unknown, invalid: Invalid): asserts draft is MenuDraft {
-  if (!isMenuRecord(draft) || !only(draft, ["id", "name", "sections", "products", "kitchenNotice", "pizzaCatalog"]) ||
+  if (!isMenuRecord(draft) || !only(draft, ["id", "name", "sections", "products", "kitchenNotice", "pizzaCatalog", "sandwichBreadCatalog"]) ||
     !isId(draft.id) || !isText(draft.name) || !Array.isArray(draft.sections) || draft.sections.length > 50 ||
     !Array.isArray(draft.products) || draft.products.length > 500 ||
     (draft.kitchenNotice !== undefined && !isText(draft.kitchenNotice, 1000))) invalid("Controlla nome, prodotti e sezioni del menu.");
@@ -102,7 +102,7 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
       }
     }
     if (!only(product as unknown as Record<string, unknown>,
-      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu"])) invalid("Prodotto del menu non valido.");
+      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich"])) invalid("Prodotto del menu non valido.");
     if (product.showRecipeInMenu !== undefined && typeof product.showRecipeInMenu !== "boolean") invalid("Visibilità ricetta non valida.");
     validateProductType(product, draft.products, invalid, publishing);
     if (product.imageId !== undefined && !isId(product.imageId)) invalid("Foto prodotto non valida.");
@@ -111,7 +111,7 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
     if (product.pairingProductIds !== undefined && (!isUniqueStrings(product.pairingProductIds, 20) ||
       product.pairingProductIds.some(id => id === product.id || (!productIds.has(id) && !hiddenFormulaIds.has(id))))) invalid("Controlla gli abbinamenti del prodotto.");
     for (const option of product.options) {
-      if (!only(option as unknown as Record<string, unknown>, ["id", "name", "priceCents", "ingredients", "description", "food", "removesIngredientIds", "pizza", "available"]) ||
+      if (!only(option as unknown as Record<string, unknown>, ["id", "name", "priceCents", "ingredients", "description", "food", "removesIngredientIds", "pizza", "available", "sandwich"]) ||
         (option.available !== undefined && typeof option.available !== "boolean") ||
         (option.description !== undefined && !isText(option.description, 1000)) ||
         (option.removesIngredientIds !== undefined && (!product.groups ||

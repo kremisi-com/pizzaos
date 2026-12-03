@@ -35,7 +35,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
   const doughs = product ? mealDoughOptions(product) : [];
   const selectedDoughId = selection.doughOptionId ?? (product ? mealIncludedDoughOptionId(product) : undefined);
   const selectedDough = doughs.find(option => option.optionId === selectedDoughId);
-  const needsDough = Boolean(product && productType(product) === "pizza" && (!selectedDough || !selectedDough.available));
+  const needsDough = Boolean(product && (productType(product) === "pizza" || Boolean(product.sandwich)) && (!selectedDough || !selectedDough.available));
   const showDough = doughs.filter(option => option.available).length > 1 || needsDough;
   const preview = mealChoicePreview(menu, selection, store.products);
   const orderingDisabled = disabled || !store.acceptingOrders;

@@ -1,3 +1,5 @@
+import type { PizzaCatalog } from "./pizza-types";
+import type { SandwichBreadCatalog } from "./sandwich-types";
 import type { IndividualIngredient, IndividualProduct } from "./individual-ordering";
 import { compareInventoryExtras } from "./inventory-extra-order";
 import { menuAllergenKey, type MenuComposition, type MenuOptionGroup, type MenuSelection } from "./menu-ordering";
@@ -39,8 +41,8 @@ function optionId(kind: string, ingredientId: string): string {
   return `sandwich:${kind}:${(first >>> 0).toString(36)}:${(second >>> 0).toString(36)}`;
 }
 
-/** Generate sandwich removals and shared warehouse extras, without pizza dimensions. */
-export function materializeSandwich(product: IndividualProduct, ingredients: readonly IndividualIngredient[]): IndividualProduct {
+/** Generate sandwich fillings, extras and optional menu-wide bread choices without pizza identity. */
+export function materializeSandwich(product: IndividualProduct, ingredients: readonly IndividualIngredient[], catalog?: SandwichBreadCatalog, pizzaCatalog?: PizzaCatalog): IndividualProduct {
   if (productType(product) !== "sandwich") return product;
   const inventory = new Map(ingredients.map(item => [item.id, item]));
   const removals = Object.keys(product.ingredients).map(id => ({
@@ -52,7 +54,21 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
     ingredients: { [item.id]: item.extra?.dose ?? null },
     ...(item.food ? { food: structuredClone(item.food) } : {}), available: item.stock !== 0
   }));
+  const active = catalog && catalog.mode !== "none";
+  const standardId = catalog?.mode === "pizza" ? pizzaCatalog?.defaults?.doughId : catalog?.standardBreadId;
+  const source = catalog?.mode === "pizza" ? pizzaCatalog?.doughs ?? [] : catalog?.breads ?? [];
+  const standard = source.find(item => item.id === standardId);
+  const dose = catalog?.mode === "pizza" ? pizzaCatalog?.formats.find(item => item.id === pizzaCatalog.defaults?.formatId)?.doughQuantity ?? null : 1;
+  const breads = active ? source.map(item => {
+    const ingredient = inventory.get(item.inventoryIngredientId ?? "");
+    return { id: optionId(`bread:${catalog?.mode}`, item.id), name: item.name, ...(item.description ? { description: item.description } : {}),
+      priceCents: item.priceCents - (standard?.priceCents ?? 0), available: item.available && Boolean(ingredient),
+      ingredients: ingredient ? { [ingredient.id]: dose } : {}, sandwich: { sourceId: item.id },
+      ...(ingredient?.food ? { food: structuredClone(ingredient.food) } : {}) };
+  }) : [];
+  const defaultBread = breads.find(item => item.sandwich.sourceId === standardId);
   const groups: MenuOptionGroup[] = [
+      ...(active ? [{ id: "sandwich-bread", name: "Impasto", kind: "dough" as const, min: 1, max: 1, optionIds: breads.map(item => item.id) }] : []),
       { id: "sandwich-ingredients", name: "Ingredienti", kind: "ingredients", min: 0, max: removals.length,
         optionIds: removals.map(item => item.id) },
       { id: "sandwich-extras", name: "Extra", kind: "extras", min: 0, max: extras.length, allowRepeat: false,
@@ -61,12 +77,15 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
   const sandwich = { ...product };
   delete sandwich.pizza;
   delete sandwich.pizzaRecipeSources;
+  delete sandwich.sandwich;
   return { ...sandwich, productType: "sandwich",
-    options: [...removals, ...extras], groups: groups.filter(group => group.optionIds.length > 0) };
+    ...(active ? { sandwich: { defaultSelections: defaultBread ? [{ optionId: defaultBread.id, quantity: 1 }] : [] } } : {}),
+    options: [...breads, ...removals, ...extras], groups: groups.filter(group => group.kind === "dough" || group.optionIds.length > 0) };
 }
 
 /** Automatic included recipe choices in a meal; never replace an unavailable recommendation. */
 export function mealDefaultSelections(product: IndividualProduct): MenuSelection[] {
+  if (productType(product) === "sandwich") return product.sandwich?.defaultSelections.map(item => ({ ...item })) ?? [];
   if (productType(product) !== "pizza" || !product.pizza) return [];
   const recommendation = product.pizza.recommendedDoughOptionId;
   const choices = product.pizza.defaultSelections.filter(choice => {
@@ -79,6 +98,8 @@ export function mealDefaultSelections(product: IndividualProduct): MenuSelection
 
 /** Included recommendation or standard, even when it is currently unavailable. */
 export function mealIncludedDoughOptionId(product: IndividualProduct): string | undefined {
+  if (productType(product) === "sandwich") return product.sandwich?.mealIncludedDough?.optionId
+    ?? product.sandwich?.defaultSelections.find(item => product.options.some(option => option.id === item.optionId && option.sandwich))?.optionId;
   if (productType(product) !== "pizza") return undefined;
   if (product.pizza?.mealIncludedDough) return product.pizza.mealIncludedDough.optionId;
   return mealDefaultSelections(product).find(choice =>
@@ -86,15 +107,15 @@ export function mealIncludedDoughOptionId(product: IndividualProduct): string | 
     || product.options.find(option => option.id === choice.optionId)?.pizza?.kind === "dough")?.optionId;
 }
 
-/** Allowed pizza doughs, priced relative to the included dough, without discounts. */
+/** Allowed pizza doughs and sandwich breads, priced relative to the included dough, without discounts. */
 export function mealDoughOptions(product: IndividualProduct): { optionId: string; name: string; priceCents: number; available: boolean }[] {
-  if (productType(product) !== "pizza") return [];
+  if (!["pizza", "sandwich"].includes(productType(product))) return [];
   const allowed = new Set(product.groups?.filter(group => group.kind === "dough").flatMap(group => group.optionIds));
   const included = product.options.find(option => option.id === mealIncludedDoughOptionId(product)
-    && option.pizza?.kind === "dough" && allowed.has(option.id));
-  const includedPrice = product.pizza?.mealIncludedDough?.priceCents ?? included?.priceCents;
+    && (option.pizza?.kind === "dough" || option.sandwich) && allowed.has(option.id));
+  const includedPrice = product.sandwich?.mealIncludedDough?.priceCents ?? product.pizza?.mealIncludedDough?.priceCents ?? included?.priceCents;
   if (includedPrice === undefined || !Number.isSafeInteger(includedPrice)) return [];
-  return product.options.filter(option => option.pizza?.kind === "dough" && allowed.has(option.id)).map(option => {
+  return product.options.filter(option => (option.pizza?.kind === "dough" || option.sandwich) && allowed.has(option.id)).map(option => {
     const priceCents = Math.max(0, option.priceCents - includedPrice);
     return { optionId: option.id, name: option.name, priceCents,
       available: option.available !== false && Number.isSafeInteger(option.priceCents) && Number.isSafeInteger(priceCents) };
@@ -135,8 +156,8 @@ function mealChild(product: IndividualProduct, removed: Set<string>): Individual
       // An entirely removed topping does not prevent the remaining recipe from being ordered.
       available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available
     })) } } : {}),
-    options: product.options.filter(option => option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option,
-      priceCents: option.pizza?.kind === "dough" ? mealDoughOptions(product).find(dough => dough.optionId === option.id)?.priceCents ?? 0 : 0 })),
+    options: product.options.filter(option => option.sandwich || option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option,
+      priceCents: option.sandwich || option.pizza?.kind === "dough" ? mealDoughOptions(product).find(dough => dough.optionId === option.id)?.priceCents ?? 0 : 0 })),
     groups: ordinary ? undefined : (product.groups ?? []).filter(group => dimensions.has(group.kind)) };
 }
 
@@ -182,7 +203,8 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
       || stepId.startsWith("included:"))) valid = false;
     const defaults = mealDefaultSelections(child);
     const selected = dough === undefined ? defaults : [...defaults.filter(item =>
-      child.options.find(option => option.id === item.optionId)?.pizza?.kind !== "dough"
+      !child.options.find(option => option.id === item.optionId)?.sandwich
+      && child.options.find(option => option.id === item.optionId)?.pizza?.kind !== "dough"
       && item.optionId !== mealIncludedDoughOptionId(child)), { optionId: dough, quantity: 1 }];
     const resolved = resolveMenuComposition(mealChild(child, removed), selected);
     const adjustmentCents = priceCents + resolved.unitCents;
