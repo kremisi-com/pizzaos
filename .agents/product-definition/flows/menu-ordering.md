@@ -51,6 +51,8 @@ Gli extra di Pizza e Panino si selezionano soltanto con **Incluso/Escluso**, sen
 
 ### Tipi di prodotto, Panino, Box e Menu
 
+Nella scheda Box il cliente può scorrere tutte le alternative e raggiungere le note anche quando il contenuto supera il viewport mobile; la CTA rimane fissa. La chiusura senza conferma conserva il carrello. Regressione locale: `tests/menu-ordering/box-scroll.spec.ts`; nessuna nuova evidenza online implicita.
+
 **Pizza** mantiene le configurazioni attuali. **Panino** condivide struttura, sezioni espandibili, controlli e riepilogo del dettaglio Pizza; usa ricetta dal Magazzino, ingredienti rimovibili, note ed extra comuni delle pizze; non eredita impasti e formati. Il pane è un ingrediente della ricetta. Dettaglio e messaggi cliente usano la terminologia panino. Gli extra seguono la stessa proiezione corrente dal Magazzino delle pizze. **Prodotto** mantiene la configurazione ordinaria.
 
 **Box** e **Menu** condividono la composizione basata sui prodotti della stessa bozza: Pizza con ricetta, Panino e Prodotto. Box, Menu, Pizza custom e autoriferimenti non sono alternative ammesse. La Box mantiene quantità esatta/intervallo e ripetizioni per gruppo; il Menu richiede esattamente un prodotto per fase. Le Box non creano più alternative o contenuto fisso dal Magazzino. I prodotti assenti dal menu corrente restano fuori perimetro.

@@ -58,6 +58,10 @@ Verifica locale della chiusura dell’ultima fase: 426 test client, lint, typech
 
 ## Box dal catalogo
 
+La scheda Box mantiene un'area interna scorrevole dentro il dialog a tutto schermo: anche con molte alternative su mobile si raggiungono gli ultimi contatori e le note, con CTA fissa. Regressione browser: `tests/menu-ordering/box-scroll.spec.ts`.
+
+Verifica locale della correzione scorrimento: 533 test client, lint, typecheck, build isolata e regressione browser a 390×844 superati. Nessuna nuova verifica online o su iPhone fisico.
+
 `BoxConfigurationDialog`, esportato dall’entry pubblico, usa lo stesso risolutore e la stessa scheda figlia di Menu. Gruppi ripetibili con contatori, altri con checkbox; inclusi fissi risolti dal catalogo. `mealChoicePreview` isola una unità senza inclusi o regole degli altri gruppi. Le quantità del gruppo restano nella composizione, rimozioni/note si applicano alle unità ripetute della stessa scelta. Recupero con avviso e conferma, annullamento senza scritture e CTA vincolata alla validità. Non permette aggiunte dal Magazzino o prodotti esterni al menu. Test indipendente `catalog-boxes.test.tsx`, regressione `meal-editor.test.tsx` e browser Box/Menu. [Regole](../../../../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).
 
 `standaloneAvailable: false` disabilita soltanto le schede top-level di acquisto singolo e rimuove il prodotto dagli abbinamenti. Le schede figlie dei Menu/Box ignorano questo vincolo di vendita singola e continuano a rispettare `available`, ricette e personalizzazioni. Il catalogo aggiornato blocca la conferma di una scheda singola già aperta; nessuna selezione o nota viene eliminata. Test `hidden-menu-categories.test.tsx`.
