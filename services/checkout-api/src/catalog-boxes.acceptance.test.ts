@@ -6,6 +6,7 @@ import { createDiagnostics } from "./diagnostics";
 import { buildOrderingApp } from "./http-app";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingService } from "./ordering-service";
+import { planOrderingWrite } from "./entity-ordering-storage/write-plan";
 import { createGroupOrderingService } from "./group/group-service";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 
@@ -40,6 +41,7 @@ function fixture() {
   const repository: OrderingRepository = { async transact(work) {
     const next = structuredClone(state);
     const result = await work(next);
+    planOrderingWrite(state, next);
     state = next;
     return structuredClone(result);
   } };

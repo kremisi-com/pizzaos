@@ -1,6 +1,6 @@
 # @pizzaos/checkout-api
 
-Il checkout carta delle Box/Menu con pizza conserva uno snapshot JSON valido anche per i topping inclusi. Il retry della richiesta originale recupera lo stesso ordine e pagamento; regressione PostgreSQL in `src/entity-ordering.contract.test.ts`.
+Il checkout carta delle Box/Menu con pizza conserva uno snapshot JSON valido anche per i topping inclusi con disponibilità omessa. Il retry della richiesta originale recupera lo stesso ordine e pagamento; regressione PostgreSQL in `src/entity-ordering.contract.test.ts` con carrelli misti, Menu, Box ripetute e componenti sempre inclusi. Le suite HTTP prodotti/Box/impasti verificano anche il piano di persistenza canonico. La sostituzione di un ingrediente conserva le ricette residue senza riferimenti opzionali `undefined`; regressione in `src/ingredient-removal.test.ts`.
 
 La scelta flessibile conserva la coppia `slotId`/`flexibleSlotId`, valida estremi contigui e giorno locale e assegna una sola finestra disponibile durante la verifica. La finalizzazione del preventivo applica il 3% dopo gli altri benefici sui soli prodotti non pagati, con breakdown coerente e fingerprint canonico. I campi persistono negli snapshot economici JSON delle entità interessate. [Regole e casi limite](../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario); test `src/flexible-ordering.acceptance.test.ts` e `src/flexible-promotions.acceptance.test.ts`.
 

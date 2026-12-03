@@ -8,6 +8,7 @@ import { createGroupOrderingService } from "./group/group-service";
 import { buildOrderingApp } from "./http-app";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingService } from "./ordering-service";
+import { planOrderingWrite } from "./entity-ordering-storage/write-plan";
 
 const apps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); });
@@ -40,7 +41,7 @@ function setup(stock: Partial<Record<string, number>> = {}, changes?: (products:
       food: { contains: id === "speciale" ? ["Sesamo"] : ["Glutine"], mayContain: [] } })) } },
     memberships: [{ storeId: "roma", email: operator.email }], orders: {}, idempotency: {}, events: [], cursor: 0 };
   const repository: OrderingRepository = { async transact(work) {
-    const next = structuredClone(state); const result = await work(next); state = next; return structuredClone(result);
+    const next = structuredClone(state); const result = await work(next); planOrderingWrite(state, next); state = next; return structuredClone(result);
   } };
   let serial = 0;
   const diagnostics = createDiagnostics({ level: "silent" });

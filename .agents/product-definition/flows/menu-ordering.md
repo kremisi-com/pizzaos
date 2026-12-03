@@ -85,6 +85,8 @@ Le bozze possono conservare associazione o quantità mancanti; riferimenti inesi
 
 All’apertura nell’editor le bozze precedenti vengono rappresentate nel nuovo modello; il normale salvataggio persiste la conversione insieme alla modifica. Gli ingredienti della base standard di ciascuna pizza/formula diventano ingredienti inclusi, conservando dosi e identità e senza doppio consumo. Associazioni e quantità vengono conservate solo se determinabili senza ambiguità; altrimenti le dosi restano non tracciate; le associazioni devono essere valide. La conversione è idempotente. Nuove pizze non ereditano una base nascosta: l’operatore la sceglie come ogni altro ingrediente. Il menu già pubblicato e gli ordini storici non vengono riscritti; la nuova esperienza cliente vale dopo pubblicazione. Una riga che contiene una vecchia scelta base richiede correzione e nuovo preventivo dopo il cambio menu.
 
+La conversione conserva un documento JSON persistibile anche quando gusti o formule non hanno immagini di anteprima: il campo opzionale assente resta omesso. Il contratto di composizione verifica lo stesso requisito per le pizze nei Menu/Box con disponibilità dei topping non specificata; prezzi, ricette e catalogo sorgente restano conservati.
+
 Verifiche locali: [composizione e conversione](../../../packages/domain/src/dough-stock.test.ts), [validazione, riserva e scarico HTTP](../../../services/checkout-api/src/dough-stock.test.ts), [pannello e filtro](../../../apps/admin/src/test/dough-stock.test.tsx), [browser admin e cliente](../../../tests/menu-ordering/dough-stock.spec.ts). Il disegno è in [SDD D87](../../design/2026-11-24-dough-stock/design.md). Queste prove non attestano un rilascio online.
 
 ### Gusti e formule di composizione

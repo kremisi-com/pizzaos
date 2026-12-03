@@ -48,6 +48,7 @@ function fixture() {
   const repository: OrderingRepository = { async transact(work) {
     const next = structuredClone(state);
     const result = await work(next);
+    planOrderingWrite(state, next);
     state = next;
     return structuredClone(result);
   } };

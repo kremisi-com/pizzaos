@@ -125,7 +125,7 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 
 ## Composizione condivisa Box e Menu
 
-Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai topping e le proprietà opzionali assenti, senza valori `undefined`: la composizione resta persistibile come JSON. Regressione nel contratto `src/meal-dough.contract.test.ts` e nel checkout PostgreSQL del servizio.
+Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai topping e le proprietà opzionali assenti, compresa la disponibilità non specificata del topping, senza valori `undefined`: la composizione resta persistibile come JSON. Anche la conversione dei vecchi cataloghi omette le immagini di anteprima assenti. Regressioni nei contratti `src/meal-dough.contract.test.ts`, `src/dough-stock.test.ts` e nel checkout PostgreSQL del servizio con prodotti, panini, pizze, Menu, Box ripetute e componenti sempre inclusi.
 
 `isCatalogBundle`, `isCatalogAlternative` e `catalogStepRules` espongono tipi ammessi e cardinalità. `resolveMealComposition` risolve entrambi dai prodotti di catalogo: `MealStep` aggiunge min/max/ripetizioni per Box, `MealSelection.quantity` conta le unità e `meal.included` referenzia i prodotti fissi. Menu mantiene una scelta per fase. Prezzo base più quantità × variazioni, ricette aggregate con null conservati e snapshot con quantità; nessuna nidificazione o somma dei listini. I nomi tecnici del contratto sono condivisi, senza un secondo motore Box. Test indipendenti `src/catalog-boxes.test.ts`; [flusso](../../.agents/product-definition/flows/menu-ordering.md#configurazione-box).
 

@@ -5,6 +5,7 @@ import { createOrderingService } from "./ordering-service";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { buildOrderingApp } from "./http-app";
 import { createDiagnostics } from "./diagnostics";
+import { planOrderingWrite } from "./entity-ordering-storage/write-plan";
 
 const operator: IndividualActor = { id: "operator", name: "Operatore", email: "operator@example.test" };
 const customer: IndividualActor = { id: "customer", name: "Cliente", email: "customer@example.test" };
@@ -152,12 +153,12 @@ describe("eliminazione ingrediente: contratto pubblico del servizio", () => {
     expect(after.drafts[0].pizzaCatalog?.doughs[0].inventoryIngredientId).toBe("zucchine");
     expect(after.drafts[0].pizzaCatalog?.formats[0].doughQuantity).toBe(2);
   });
-  it("conserva la dose totale del sostituto già presente in un altro componente della pizza", async () => {
+  it.each([false, true])("conserva la dose totale del sostituto già presente con ricetta residua: %s", async residual => {
     const f = fixture();
     const component = (id: string, ingredients: Record<string, number | null> = {}) => ({ id, name: id, description: "", priceCents: 0, available: true, ingredients });
     const draft: MenuDraft = { id: "collision", name: "Pizze", products: [], sections: [{ id: "pizze", name: "Pizze", productIds: ["mista", "semplice"] }],
       pizzaCatalog: { doughs: [component("classico")], bases: [component("bianca")], formats: [component("tonda")], formulas: [],
-        toppings: [{ ...component("rosso", { pomodoro: 2 }), category: "Ingredienti" }, { ...component("verde", { zucchine: 3 }), category: "Ingredienti" }],
+        toppings: [{ ...component("rosso", { pomodoro: 2, ...(residual ? { sale: 1 } : {}) }), category: "Ingredienti" }, { ...component("verde", { zucchine: 3 }), category: "Ingredienti" }],
         tastes: ["mista", "semplice"].map(id => ({ id, name: id, description: "", priceCents: 700, available: true,
           standardDoughId: "classico", standardBaseId: "bianca", standardFormatId: "tonda", doughIds: ["classico"], baseIds: ["bianca"], formatIds: ["tonda"],
           toppingIds: ["rosso", "verde"], includedToppingIds: id === "mista" ? ["rosso", "verde"] : ["rosso"] })) } };
@@ -167,10 +168,12 @@ describe("eliminazione ingrediente: contratto pubblico del servizio", () => {
     await f.remove("zucchine");
     const after = await f.service.menu.workspace(operator, "roma");
     for (const menu of [after.published, ...after.drafts].filter(menu => menu.id === draft.id)) {
-      expect(menu.products.find(item => item.id === "mista")?.ingredients).toEqual({ zucchine: 3 });
-      expect(menu.products.find(item => item.id === "semplice")?.ingredients).toEqual({ zucchine: 2 });
-      expect(menu.pizzaCatalog?.toppings.find(item => item.id === "rosso")?.ingredients).toEqual({ zucchine: 2 });
+      expect(menu.products.find(item => item.id === "mista")?.ingredients).toEqual({ zucchine: 3, ...(residual ? { sale: 1 } : {}) });
+      expect(menu.products.find(item => item.id === "semplice")?.ingredients).toEqual({ zucchine: 2, ...(residual ? { sale: 1 } : {}) });
+      expect(menu.pizzaCatalog?.toppings.find(item => item.id === "rosso")?.ingredients).toEqual({ zucchine: 2, ...(residual ? { sale: 1 } : {}) });
     }
+    const snapshot = f.snapshot();
+    expect(() => planOrderingWrite(snapshot, snapshot)).not.toThrow();
   });
   it("espone GET e POST autorizzati e nega l'origine vetrina", async () => {
     const f = fixture(); f.mutate(state => { state.stores.roma.orderingSubdomain = "roma"; });

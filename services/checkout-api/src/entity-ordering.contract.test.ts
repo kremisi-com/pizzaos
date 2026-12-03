@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualOrder, IndividualStore } from '@pizzaos/domain';
+import { materializeSandwich } from '@pizzaos/domain';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from './entity-ordering-repository';
@@ -142,26 +143,36 @@ afterAll(async () => {
 }, 10000);
 
 describe('writer commerciale canonico per entità', () => {
-  it('salva e recupera un checkout carta Box con pizza e topping inclusi dopo perdita della risposta', async () => {
+  it.each(['meal', 'box', 'box-included', 'box-repeat'])('salva e recupera un checkout misto carta con composizione %s', async mode => {
     const configuration = store();
     const pizza = configuration.products[0]!;
     pizza.productType = 'pizza';
     pizza.pizza = { kind: 'taste', sourceId: pizza.id, defaultSelections: [], includedToppings: [
-      { sourceId: 'topping', ingredientIds: ['ingredient-1'], available: true, food: { contains: [], mayContain: [] } }
+      { sourceId: 'topping', ingredientIds: ['ingredient-1'], food: { contains: [], mayContain: [] } }
     ] };
+    const sandwich = materializeSandwich({ ...structuredClone(configuration.products[1]!), id: 'sandwich', productType: 'sandwich' }, configuration.ingredients);
+    configuration.products.push(sandwich, { ...structuredClone(pizza), id: 'formula', pizza: { kind: 'formula', sourceId: 'formula', defaultSelections: [] }, groups: [] });
+    const included = mode === 'box-included'; const repeated = mode === 'box-repeat';
     configuration.products.push({ id: 'box', name: 'Box', description: '', priceCents: 1500, available: true,
-      allergens: [], ingredients: {}, options: [], productType: 'box', meal: { steps: [
-        { id: 'pizza', name: 'Pizza', alternatives: [{ productId: pizza.id, priceCents: 0 }] }
-      ] } });
+      allergens: [], ingredients: {}, options: [], productType: mode === 'meal' ? 'meal' : 'box', meal: {
+        ...(included ? { included: [{ productId: pizza.id }, { productId: sandwich.id }] } : {}), steps: included ? [] : [
+          { id: 'pizza', name: 'Pizza', ...(repeated ? { min: 2, max: 2, allowRepeat: true } : {}), alternatives: [{ productId: pizza.id, priceCents: 0 }] },
+          { id: 'sandwich', name: 'Panino', alternatives: [{ productId: sandwich.id, priceCents: 100 }] },
+          { id: 'product', name: 'Prodotto', alternatives: [{ productId: 'product-2', priceCents: 0 }] }
+        ] } });
     const { a, b, payment } = await setup([configuration]); const alice = customer('alice');
-    const composition: IndividualCart = { ...cart(), lines: [{ productId: 'box', quantity: 1, notes: '', optionIds: [],
-      mealSelections: [{ stepId: 'pizza', productId: pizza.id, removedIngredientIds: [], notes: 'Ben cotta' }] }] };
+    const composition: IndividualCart = { ...cart(), lines: [line('product-2'), line('sandwich'), line(pizza.id), line('formula'),
+      { productId: 'box', quantity: 1, notes: '', optionIds: [], mealSelections: included ? [] : [
+        { stepId: 'pizza', productId: pizza.id, removedIngredientIds: [], notes: 'Ben cotta', ...(repeated ? { quantity: 2 } : {}) },
+        { stepId: 'sandwich', productId: sandwich.id, removedIngredientIds: ['ingredient-2'], notes: '' },
+        { stepId: 'product', productId: 'product-2', removedIngredientIds: [], notes: '' }
+      ] }] };
     const input = { ...await request(a.service, alice, composition), method: 'card' as const };
     const sent = await a.service.checkout(alice, input);
     const recovered = await b.service.checkout(alice, input);
     expect(recovered.order.id).toBe(sent.order.id);
     expect(recovered.order.quote).toStrictEqual(sent.order.quote);
-    expect(recovered.order.quote.lines[0]?.composition?.mealSteps?.[0]).toMatchObject({ productId: pizza.id, notes: 'Ben cotta' });
+    expect(recovered.order.quote.lines[4]?.composition?.mealSteps?.[0]).toMatchObject({ productId: pizza.id, notes: included ? '' : 'Ben cotta' });
     expect(payment.createEffects.size).toBe(1);
     expect(await b.service.orders(alice)).toHaveLength(1);
   }, 15000);

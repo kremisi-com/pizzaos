@@ -46,8 +46,8 @@ export function simplifyPizzaInventory(draft: MenuDraft, inventory: readonly Ind
       && quantities.every(value => value === first) ? first : null;
   }
   const withoutBase = <T extends PizzaEntry>(entry: T): T => ({ ...entry, standardBaseId: "", baseIds: [],
-    previewImages: entry.previewImages?.filter(image => image.baseId === (source.defaults?.baseId ?? entry.standardBaseId))
-      .map(image => ({ ...image, baseId: "" })) });
+    ...(entry.previewImages !== undefined ? { previewImages: entry.previewImages.filter(image => image.baseId === (source.defaults?.baseId ?? entry.standardBaseId))
+      .map(image => ({ ...image, baseId: "" })) } : {}) });
   const catalog: PizzaCatalog = { ...source, inventoryMode: "dough-format", bases: [], doughs,
     formats: source.formats.map(item => ({ ...item, ingredients: {}, doughQuantity: quantity(item) })),
     tastes: source.tastes.map(entry => ({ ...withoutBase(entry), includedToppingIds: [...entry.includedToppingIds, ...includedBase(entry)] })),

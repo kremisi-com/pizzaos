@@ -111,6 +111,7 @@ describe("impasto e formato determinano il consumo della voce Magazzino scelta",
     source.sections[0].productIds.push("custom");
     const before = structuredClone(source);
     const converted = simplifyPizzaInventory(source);
+    expect(JSON.parse(JSON.stringify(converted))).toStrictEqual(converted);
     expect(source).toEqual(before);
     expect(simplifyPizzaInventory(converted)).toEqual(converted);
     expect(converted.pizzaCatalog?.inventoryMode).toBe("dough-format");

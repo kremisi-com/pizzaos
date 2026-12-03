@@ -46,9 +46,10 @@ function unavailableIncluded(): IndividualProduct {
 }
 
 describe("Impasti Menu e Box: contratto pubblico indipendente", () => {
-  it.each([false, true])("produce uno snapshot pizza JSON completo anche con topping inclusi: %s", withToppings => {
+  it.each(["absent", "available", "unspecified"])("produce uno snapshot pizza JSON completo anche con topping inclusi: %s", toppingState => {
     const child = pizza();
-    if (withToppings) child.pizza!.includedToppings = [{ sourceId: "pomodoro", ingredientIds: ["pomodoro"], available: true,
+    if (toppingState !== "absent") child.pizza!.includedToppings = [{ sourceId: "pomodoro", ingredientIds: ["pomodoro"],
+      ...(toppingState === "available" ? { available: true } : {}),
       food: { contains: [], mayContain: [] } }];
     const before = structuredClone(child);
     const result = resolveMealComposition(menu(), [pick()], [child]);

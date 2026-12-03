@@ -125,6 +125,8 @@ Ogni voce richiede una scelta esplicita: rimuovere l'ingrediente dalla ricetta o
 
 Un errore di caricamento offre **Riprova**. Errori di conferma mantengono le scelte; un cambiamento concorrente di menu, bozze o Magazzino richiede **Ricarica piano** e nuove scelte. Durante la conferma invii ripetuti e chiusura sono bloccati. Al successo il form assume la configurazione canonica, impedendo che autosalvataggi successivi ripristinino l'ingrediente eliminato. Permessi verificati su entrambe le richieste; il dominio cliente non espone l'operazione.
 
+Se la sostituzione deve separare una ricetta residua per evitare di duplicare un ingrediente già incluso, il nuovo componente omette il collegamento al Magazzino assente. Pubblicato e bozze rimangono documenti JSON persistibili; il test del servizio verifica anche il piano di scrittura canonico.
+
 Approvato da Andrea in chat il 2 dicembre 2026. Copertura locale: `services/checkout-api/src/ingredient-removal.test.ts`, `apps/admin/src/test/ingredient-removal.test.tsx`; flusso browser `pnpm exec playwright test --config playwright.ingredient-removal.config.ts` (fixture isolate, senza provider reali). Evidenze e limiti nell'[incremento SDD](../../design/2026-12-02-ingredient-removal/design.md); nessuna nuova verifica online attestata.
 
 ## Ricerca e filtri del Magazzino

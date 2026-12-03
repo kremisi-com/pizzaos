@@ -155,7 +155,7 @@ function mealChild(product: IndividualProduct, removed: Set<string>): Individual
       includedToppings: product.pizza.includedToppings.map(source => {
         const filtered = { ...source, ingredientIds: source.ingredientIds.filter(id => !removed.has(id)),
           // An entirely removed topping does not prevent the remaining recipe from being ordered.
-          available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available };
+          ...(source.ingredientIds.every(id => removed.has(id)) ? { available: true } : {}) };
         delete filtered.food;
         return filtered;
       })

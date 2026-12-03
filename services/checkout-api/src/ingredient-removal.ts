@@ -86,7 +86,9 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
                 retainedId = stem;
                 let suffix = 0;
                 while (catalog.toppings.some(item => item.id === retainedId)) retainedId = `${stem}:${++suffix}`;
-                catalog.toppings.push({ ...component, id: retainedId, category: "category" in component ? String(component.category) : "", ingredients: recipe, inventoryIngredientId: undefined });
+                const retained = { ...component, id: retainedId, category: "category" in component ? String(component.category) : "", ingredients: recipe };
+                delete retained.inventoryIngredientId;
+                catalog.toppings.push(retained);
               }
               for (const entry of existing) entry.includedToppingIds = entry.includedToppingIds?.flatMap(id =>
                 id !== component.id ? [id] : retainedId ? [retainedId] : []);
