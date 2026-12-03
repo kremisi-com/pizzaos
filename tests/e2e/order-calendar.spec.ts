@@ -73,7 +73,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
-    await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
+    await expect(page.getByText(/3331234567/)).toBeVisible();
     await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
     await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Menu", exact: true }).click();
@@ -97,7 +97,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("button", { name: "Verifica totale gruppo" }).click();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
-    await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
+    await expect(page.getByText(/3331234567/)).toBeVisible();
     await page.getByRole("button", { name: "Conferma ordine di gruppo" }).click();
     await expect(page.getByText("Ordine di gruppo inviato.", { exact: true })).toBeVisible();
   } finally {

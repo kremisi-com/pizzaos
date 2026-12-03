@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import type {
@@ -121,7 +122,7 @@ async function addPizzas(quantity: number)
 async function verifyAndSubmit()
 {
   domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
-  domFireEvent.change(domScreen.getByLabelText(/Telefono per l['’]ordine/), { target: { value: PHONE } });
+  await domScreen.findByText(/3331234567/);
   domFireEvent.change(domScreen.getByLabelText("Come paghi?"), { target: { value: "cash" } });
   domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
   const submit = await domScreen.findByRole("button", { name: "Conferma e invia ordine" });
@@ -137,13 +138,13 @@ describe("individual ordering recovery and live catalog contract", () =>
   it("opens checkout only on request, including a restored draft", async () =>
   {
     const fake = recoveryApi();
-    const page = renderDom(<IndividualOrderingScreen api={fake.api} />);
+    const page = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     await addPizzas(1);
     expect(domScreen.queryByRole("region", { name: "Consegna e pagamento" })).toBeNull();
     domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
     expect(document.activeElement).toBe(domScreen.getByRole("region", { name: "Consegna e pagamento" }));
     page.unmount();
-    renderDom(<IndividualOrderingScreen api={fake.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     const open = await domScreen.findByRole("link", { name: "Vai a consegna e pagamento" });
     expect(domScreen.queryByRole("region", { name: "Consegna e pagamento" })).toBeNull();
     domFireEvent.click(open);
@@ -156,7 +157,7 @@ describe("individual ordering recovery and live catalog contract", () =>
     await fake.api.checkout({ cart: { storeId: "store-recovery", lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: null, notes: "" }, fingerprint: "pending", phone: PHONE, method: "card", idempotencyKey: "pending" });
     fake.accepted[0].status = "pending_payment";
     fake.accepted[0].payment = "requires_action";
-    renderDom(<IndividualOrderingScreen api={fake.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     const recover = await domScreen.findByRole("button", { name: "Completa pagamento esistente" });
     expect(domScreen.queryByRole("region", { name: "Consegna e pagamento" })).toBeNull();
     domFireEvent.click(recover);
@@ -167,7 +168,7 @@ describe("individual ordering recovery and live catalog contract", () =>
   {
     const fake = recoveryApi();
     fake.loseResponses(true);
-    const firstPage = renderDom(<IndividualOrderingScreen api={fake.api} />);
+    const firstPage = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     expect((await domScreen.findByRole("link", { name: "Apri profilo" })).getAttribute("href")).toBe("/ordina/profilo");
     expect(domScreen.queryByRole("button", { name: "Esci" })).toBeNull();
     await addPizzas(1);
@@ -176,7 +177,7 @@ describe("individual ordering recovery and live catalog contract", () =>
     firstPage.unmount();
 
     fake.loseResponses(false);
-    renderDom(<IndividualOrderingScreen api={fake.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     await domScreen.findAllByText(/ordine-1/);
     const recover = domScreen.queryByRole("button", { name: /recupera|riprova.*(?:tentativo|ordine)/i });
     if (recover) domFireEvent.click(recover);
@@ -197,14 +198,14 @@ describe("individual ordering recovery and live catalog contract", () =>
   {
     const fake = recoveryApi();
     fake.loseResponses(true);
-    const firstPage = renderDom(<IndividualOrderingScreen api={fake.api} />);
+    const firstPage = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     await addPizzas(1);
     fake.failOrderReads(true);
     await verifyAndSubmit();
     await waitFor(() => expect(fake.checkoutInputs).toHaveLength(1));
     firstPage.unmount();
 
-    renderDom(<IndividualOrderingScreen api={fake.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} />);
     await domScreen.findByRole("button", { name: "Aggiungi Margherita" });
     // An edited draft must not silently replace the input of an uncertain attempt.
     domFireEvent.change(domScreen.getByRole("spinbutton", { name: "Quantità Margherita" }), { target: { value: "2" } });
@@ -220,10 +221,10 @@ describe("individual ordering recovery and live catalog contract", () =>
   it("refreshes price, availability and slots, retains the cart and requires a fresh quote", async () =>
   {
     const fake = recoveryApi();
-    const page = renderDom(<IndividualOrderingScreen api={fake.api} refreshVersion={0} />);
+    const page = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} refreshVersion={0} />);
     await addPizzas(2);
     domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
-    domFireEvent.change(domScreen.getByLabelText(/Telefono per l['’]ordine/), { target: { value: PHONE } });
+    await domScreen.findByText(/3331234567/);
     domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
     await waitFor(() => expect((domScreen.getByRole("button", { name: "Conferma e invia ordine" }) as HTMLButtonElement).disabled).toBe(false));
     const previousSlot = domScreen.getByRole("option", { name: /05\/11\/30/ }).textContent;
@@ -232,7 +233,7 @@ describe("individual ordering recovery and live catalog contract", () =>
     next.products[0] = { ...next.products[0], priceCents: 900, available: false };
     next.slots = [{ id: "slot-late", startsAt: "2030-11-05T20:00:00.000Z", capacity: 10 }];
     fake.updateCatalog(next);
-    page.rerender(<IndividualOrderingScreen api={fake.api} refreshVersion={1} />);
+    page.rerender(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} refreshVersion={1} />);
 
     await waitFor(() => expect(fake.catalogRequests.length).toBeGreaterThan(previousReads));
     await domScreen.findByText(/Non disponibile/i);

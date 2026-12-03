@@ -78,7 +78,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
-  const { phone, setPhone } = contact;
+  const { phone } = contact;
   const [method, setMethod] = useState<"card" | "cash">("cash");
   const [error, setError] = useState("");
   const [couponError, setCouponError] = useState("");
@@ -246,12 +246,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   async function sendOrder() {
     if (!currentCart()) return;
-    if (!quote || !session?.actor || busy || attemptRef.current) return;
+    if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
     if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
-    setBusy(true);
-    try { await contact.save(); }
-    catch { setError("Non è stato possibile salvare il telefono. Riprova prima di confermare l'ordine."); setBusy(false); return; }
-    setBusy(false);
     const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
     const submitted = createCheckoutAttempt(session.actor.id, input);
     rememberAttempt(submitted);
@@ -356,7 +352,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
         phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
-        onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={next => void verifyQuote(next)} onSend={() => void sendOrder()}
+        onChange={changeCart} onMethod={setMethod} onVerify={next => void verifyQuote(next)} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}
@@ -402,7 +398,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         </div>)}
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
-        {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><label>Telefono per l&apos;ordine<input type="tel" required autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
+        {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}</p>
           <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card">Carta</option></select></label>
           {method === "card" && quote?.totalCents !== 0 && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} /></div>}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}

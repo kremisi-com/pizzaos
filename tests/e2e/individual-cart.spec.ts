@@ -226,7 +226,7 @@ test("il checkout del carrello invia un ordine contanti tramite IndividualApi", 
   await expect(history).toHaveCount(0);
   await expect(refreshOrders).toHaveCount(0);
   await page.getByRole("radio", { name: "Ritiro in pizzeria", exact: true }).check();
-  await page.getByLabel(/Telefono per l.ordine/).fill("+39 3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();

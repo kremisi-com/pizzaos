@@ -137,7 +137,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [quote, setQuote] = useState<GroupQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
-  const { phone, setPhone } = contact;
+  const { phone } = contact;
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [busy, setBusy] = useState(false);
   const [localPending, setLocalPending] = useState(false);
@@ -269,8 +269,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   }
   async function submit() {
     const current = groupRef.current;
-    if (!current || !quote) return;
-    await contact.save();
+    if (!current || !quote || !phone.trim() || contact.loading) return;
     const input: GroupCheckoutInput = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment: fulfillmentRef.current,
       phone, method, idempotencyKey: crypto.randomUUID() };
     setLocalPending(true);
@@ -499,7 +498,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
         phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
-        onFulfillment={changeFulfillment} onPhone={setPhone} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
+        onFulfillment={changeFulfillment} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => void run(verify)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
       {view === "checkout" && !host && <p>Solo l’organizzatore può confermare l’ordine e il residuo.</p>}
       {group.status === "submitted" && <section className={styles.notice}><p>{result?.order.payment === "requires_action" ? "Pagamento carta da completare nei tuoi ordini." : "Ordine di gruppo inviato."}</p>{host && <a href="/ordina/ordini">Apri i tuoi ordini</a>}</section>}

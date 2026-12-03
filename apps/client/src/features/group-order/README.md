@@ -1,6 +1,6 @@
 # Ordine di gruppo
 
-Il checkout dell'organizzatore riceve `CustomerContactApi` dalla composizione: precompila il telefono account, segnala il requisito quando manca e salva il contatto prima di inviare un nuovo ordine. Un errore di salvataggio non avvia il tentativo; il recupero usa il contatto originale. Il pannello promozioni resta compatto con codici e scelta premio, mentre il wallet completo è nel profilo della sede. Copertura: `customer-contact-checkout.contract.test.tsx` e `checkout-profile-promotions.contract.test.tsx`.
+Il checkout dell'organizzatore riceve `CustomerContactApi` dalla composizione: legge il telefono account, senza campo modificabile o nuovo salvataggio al checkout. Se manca rimanda al completamento dopo accesso; la modifica resta nel profilo e il recupero usa il contatto originale. Il pannello promozioni resta compatto con codici e scelta premio, mentre il wallet completo è nel profilo della sede. Copertura: `customer-contact-checkout.contract.test.tsx` e `checkout-profile-promotions.contract.test.tsx`.
 
 Dopo l'invio finale riuscito, l'organizzatore vede la [pagina di conferma condivisa](../order-confirmation/README.md) al posto del checkout. Anticipi, pagamenti pendenti e recuperi mantengono la presentazione esistente. L'eventuale richiesta notifiche è un modale sopra pagina e navigazione.
 

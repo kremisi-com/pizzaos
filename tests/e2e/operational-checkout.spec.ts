@@ -25,7 +25,7 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await expect(summary).toBeFocused();
   await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeDisabled();
   await expect(dock).toContainText(/Inserisci il telefono/);
-  await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeEnabled();
   await mkdir(".codex/evidence", { recursive: true });
   for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
@@ -102,7 +102,7 @@ test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", a
   await openCheckout(page, { ...cart, mode: "delivery", address: { text: "Via Roma 10, Milano", latitude: 45.46, longitude: 9.19 } });
   const choices = page.getByRole("group", { name: "Modalità", exact: true });
   const dock = page.getByTestId("checkout-dock");
-  await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(choices).not.toBeInViewport();
   await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();

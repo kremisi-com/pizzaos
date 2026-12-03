@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 import { cleanupDom, renderDom, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor } from "@pizzaos/testing";
@@ -17,13 +18,13 @@ afterEach(() => { cleanupDom(); window.localStorage.clear(); });
 describe("conferma esplicita carta a totale zero senza Stripe", () => {
   it("individuale conferma una sola volta method card senza chiave né Elements", async () => {
     const service = api();
-    renderDom(<IndividualOrderingScreen api={service} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={service} />);
     fireEvent.click(await screen.findByRole("button", { name: "Aggiungi Pizza" }));
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
     fireEvent.click(screen.getByRole("link", { name: "Vai a consegna e pagamento" }));
     fireEvent.click(screen.getByRole("button", { name: "Verifica disponibilità e totale" }));
-    await screen.findByLabelText("Telefono per l'ordine");
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "+393331234567" } });
+    await screen.findByText(/3331234567/);
+    await screen.findByText(/3331234567/);
     fireEvent.change(screen.getByLabelText("Come paghi?"), { target: { value: "card" } });
     expect(service.checkout).not.toHaveBeenCalled();
     const confirm = await screen.findByRole("button", { name: /Conferma e paga/ });
@@ -38,9 +39,9 @@ describe("conferma esplicita carta a totale zero senza Stripe", () => {
     const individual = api();
     const group: GroupSnapshot = { id: "group", name: "Basilico Vivace", storeId: "store", status: "closed", revision: 3, participants: [{ id: "host", name: "Alice", host: true, lines: cart.lines }], role: "host", participantId: "host" };
     const service: GroupOrderingApi = { context: vi.fn(), transfer: vi.fn(), leave: vi.fn(), cancel: vi.fn(), rename: vi.fn(), payShare: vi.fn(), reconcileShare: vi.fn(), refundShare: vi.fn(), create: vi.fn().mockResolvedValue(group), read: vi.fn().mockResolvedValue(group), join: vi.fn(), replaceLines: vi.fn().mockResolvedValue(group), removeParticipant: vi.fn().mockResolvedValue(group), close: vi.fn().mockResolvedValue(group), quote: vi.fn().mockResolvedValue({ revision: 3, quote }), checkout: vi.fn().mockResolvedValue({ order }), recover: vi.fn().mockResolvedValue({ order }) };
-    renderDom(<PersistentGroupScreen api={service} individualApi={individual} groupId="group" view="checkout" />);
+    renderDom(<PersistentGroupScreen contactApi={savedCustomerContact} api={service} individualApi={individual} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("radio", { name: "Carta" }));
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "+393331234567" } });
+    await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("button", { name: /Verifica/ }));
     const confirm = await screen.findByRole("button", { name: "Conferma ordine di gruppo" });
     expect(service.checkout).not.toHaveBeenCalled();

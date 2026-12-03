@@ -20,7 +20,7 @@ test('cliente invia contanti, errore email non blocca accettazione e push mostra
     await client.getByRole("link", { name: /^Carrello/ }).click();
     await client.getByRole("link", { name: /Vai al checkout/ }).click();
     await client.getByLabel("Note per l'ordine").fill(marker); await client.getByRole('button', { name: 'Verifica disponibilità e totale', exact: true }).click();
-    await client.getByLabel("Telefono per l'ordine").fill('+393331234567'); await client.getByRole('radio', { name: 'Contanti al ritiro o alla consegna', exact: true }).check();
+    await expect(client.getByText(/3331234567/)).toBeVisible(); await client.getByRole('radio', { name: 'Contanti al ritiro o alla consegna', exact: true }).check();
     await client.getByRole('button', { name: 'Conferma e invia ordine', exact: true }).click();
     await client.getByRole('link', { name: "Segui l'ordine", exact: true }).click();
     let storeId = ''; let emailId = ''; let orderId = '';

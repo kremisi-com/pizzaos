@@ -7,6 +7,7 @@ import { StoreLogo, type StoreIdentity } from "./store-logo";
 import styles from "./sign-in.module.css";
 
 export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: string; demoOnly?: boolean; store?: StoreIdentity }) {
+  const contactReturnTo = `/accesso/telefono?ritorno=${encodeURIComponent(returnTo)}`;
   const [csrf, setCsrf] = useState("");
   const [verification, setVerification] = useState(false);
   const [error, setError] = useState("");
@@ -55,10 +56,10 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
     <h1>{verification ? "Controlla la tua email" : "Accedi e continua"}</h1>
     {verification ? <><p>Ti abbiamo inviato un link per accedere. Aprilo sullo stesso dispositivo per ritrovare il carrello.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href="/accesso">Richiedi un altro link</a></> : <>
       <p>Usa Google oppure ricevi un link sicuro via email. Il carrello resta su questo dispositivo.</p>
-      <form method="post" action="/api/pilot/auth/signin/google"><input type="hidden" name="csrfToken" value={csrf} /><input type="hidden" name="callbackUrl" value={returnTo} /><button disabled={!csrf} type="submit">Continua con Google</button></form>
+      <form method="post" action="/api/pilot/auth/signin/google"><input type="hidden" name="csrfToken" value={csrf} /><input type="hidden" name="callbackUrl" value={contactReturnTo} /><button disabled={!csrf} type="submit">Continua con Google</button></form>
       <div className={styles.divider}>oppure</div>
       <form method="post" action={demoEmail ? "/api/pilot/auth/demo" : "/api/pilot/auth/signin/nodemailer"}>
-        <input type="hidden" name="csrfToken" value={demoEmail ? demoCsrf : csrf} /><input type="hidden" name="callbackUrl" value={returnTo} />
+        <input type="hidden" name="csrfToken" value={demoEmail ? demoCsrf : csrf} /><input type="hidden" name="callbackUrl" value={demoEmail ? returnTo : contactReturnTo} />
         <label>La tua email<input type="email" autoComplete="email" required name="email" placeholder="nome@esempio.it" value={email} onChange={event => setEmail(event.target.value)} /></label>
         {demoEmail && <><label>Password demo<input type="password" autoComplete="current-password" required name="password" /></label><p>{demoEnabled ? "Accederai alla demo con dati fittizi e operazioni simulate." : "La demo non è disponibile al momento."}</p></>}
         <button disabled={demoEmail ? !demoEnabled || !demoCsrf : !csrf} type="submit">{demoEmail ? "Entra nella demo" : "Inviami un link di accesso"}</button>

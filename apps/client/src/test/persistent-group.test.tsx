@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor, domWithin as within } from "@pizzaos/testing";
@@ -51,24 +52,24 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports();
     const reading = source === "gruppo" ? vi.mocked(api.read) : vi.mocked(individualApi.catalog);
     reading.mockRejectedValue(new TypeError("Failed to fetch"));
-    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
     const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
     expect((await screen.findByText(message)).getAttribute("role")).toBe("status");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("Failed to fetch")).toBeNull();
     if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
     else vi.mocked(individualApi.catalog).mockResolvedValue(store);
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={1} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
     expect(await screen.findByRole("heading", { name: "Il menu" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     // A second interruption must also clear after recovery, without reloading the page.
     reading.mockRejectedValue(new TypeError("Failed to fetch"));
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={2} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={2} />);
     await screen.findByText(message);
     if (source === "gruppo") vi.mocked(api.read).mockResolvedValue(initial);
     else vi.mocked(individualApi.catalog).mockResolvedValue(store);
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={3} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} view="menu" refreshVersion={3} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
   });
 
@@ -82,7 +83,7 @@ describe("carrello condiviso persistente", () => {
     HTMLElement.prototype.scrollIntoView = scroll;
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
     try {
-      render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+      render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
       const verify = await screen.findByRole("button", { name: "Verifica totale gruppo" });
       await waitFor(() => expect((verify as HTMLButtonElement).disabled).toBe(false));
       fireEvent.click(verify);
@@ -100,7 +101,7 @@ describe("carrello condiviso persistente", () => {
   it.each([false, true])("il menu gruppo mostra la persona anche con account autenticato %s", async signedIn => {
     const { api, individualApi } = ports();
     if (!signedIn) vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} view="menu" />);
     await waitFor(() => expect(individualApi.catalog).toHaveBeenCalled());
     const link = await screen.findByRole("link", { name: signedIn ? "Apri profilo" : "Accedi" });
     expect(link.getAttribute("href")).toBe(signedIn ? "/ordina/profilo" : "/accesso?ritorno=%2Fordina%2Fcarrello");
@@ -111,16 +112,16 @@ describe("carrello condiviso persistente", () => {
   it("il recupero della connessione non cancella l'errore di un salvataggio fallito", async () => {
     const { api, individualApi } = ports();
     vi.mocked(api.replaceLines).mockRejectedValue(Object.assign(new Error("Forbidden"), { code: "forbidden" }));
-    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Aumenta quantità Pizza di Alice" }));
     const failure = "Non puoi effettuare questa operazione. Controlla il link o la tua partecipazione.";
     await screen.findByText(failure);
     vi.mocked(api.read).mockRejectedValue(new TypeError("Failed to fetch"));
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
     const message = "Aggiornamenti interrotti. Riprovo automaticamente.";
     await screen.findByText(message);
     vi.mocked(api.read).mockResolvedValue(initial);
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={2} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={2} />);
     await waitFor(() => expect(screen.queryByText(message)).toBeNull());
     expect(screen.getByRole("alert").textContent).toBe(failure);
     expect(screen.queryByText("Failed to fetch")).toBeNull();
@@ -128,7 +129,7 @@ describe("carrello condiviso persistente", () => {
 
   it.each(["host", "participant"] as const)("rende esplicito il gruppo attivo nel menu per %s senza nome o azioni di creazione", async role => {
     const { api, individualApi } = ports({ ...initial, role });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="menu" />);
     expect(screen.queryByRole("navigation", { name: "Inizia a ordinare" })).toBeNull();
     const context = await screen.findByRole("region", { name: "Ordine di gruppo" });
     expect(within(context).getByRole("heading", { name: "Stai ordinando in gruppo" })).toBeTruthy();
@@ -148,7 +149,7 @@ describe("carrello condiviso persistente", () => {
     const ended = vi.fn();
     const confirmation = vi.spyOn(window, "confirm").mockReturnValue(false);
     vi.mocked(api.cancel).mockRejectedValue(new Error("Connessione interrotta"));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" onGroupEnded={ended} />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" onGroupEnded={ended} />);
     const cancel = await screen.findByRole("button", { name: "Annulla il gruppo" });
     fireEvent.click(cancel);
     expect(api.cancel).not.toHaveBeenCalled();
@@ -162,7 +163,7 @@ describe("carrello condiviso persistente", () => {
 
   it("mostra l'identità account senza un comando per rinominarla", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     await screen.findByText("Alice", { exact: true });
     expect(screen.queryByRole("button", { name: "Modifica nome" })).toBeNull();
     expect(api.rename).not.toHaveBeenCalled();
@@ -177,11 +178,11 @@ describe("carrello condiviso persistente", () => {
       current = { ...current, revision: 3, exitStatus: "refund_pending" };
       return { activeId: current.id, groups: [current] };
     }).mockResolvedValueOnce({ activeId: null, groups: [] });
-    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} />);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} />);
     fireEvent.click(await screen.findByRole("button", { name: "Lascia il gruppo" }));
     await screen.findByText(/Rimborso in corso. Al termine/);
     current = { ...current, revision: 4, exitStatus: "refund_failed" };
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={current} onGroupEnded={ended} refreshVersion={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Ritenta rimborso e uscita" }));
     await screen.findByRole("heading", { name: "Hai lasciato il gruppo" });
     expect(vi.mocked(api.leave).mock.calls[1][1].revision).toBe(4);
@@ -195,7 +196,7 @@ describe("carrello condiviso persistente", () => {
     vi.mocked(api.read).mockImplementation(async () => current);
     vi.mocked(api.cancel).mockImplementationOnce(async () => { current = { ...initial, revision: 8 }; throw Object.assign(new Error("Gruppo cambiato"), { code: "revision_conflict" }); })
       .mockImplementationOnce(async () => ({ ...current, status: "cancelled" }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} initialGroup={initial} />);
     fireEvent.click(await screen.findByRole("button", { name: "Annulla il gruppo" }));
     await screen.findByRole("alert");
     const retry = screen.getByRole("button", { name: "Annulla il gruppo" });
@@ -209,7 +210,7 @@ describe("carrello condiviso persistente", () => {
 
   it("mostra subito la pagina richiesta con QR e link, senza form, menu o checkout", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" />);
     await screen.findByRole("img", { name: "QR code per entrare nel gruppo" });
     expect(screen.getByRole("heading", { level: 1, name: "Ordine di gruppo" })).toBeTruthy();
     expect(screen.getByText("Pensa solo a cosa vuoi mangiare, mentre i tuoi amici scelgono.")).toBeTruthy();
@@ -223,7 +224,7 @@ describe("carrello condiviso persistente", () => {
 
   it("espande le persone per leggere scelte e note senza editor nella pagina invito", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" />);
     const participant = await screen.findByText("Marco");
     fireEvent.click(participant.closest("summary")!);
     const details = participant.closest("details");
@@ -238,7 +239,7 @@ describe("carrello condiviso persistente", () => {
     const copy = vi.fn<(text: string) => Promise<void>>(async () => {});
     vi.stubGlobal("navigator", { share, clipboard: { writeText: copy } });
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" />);
     fireEvent.click(await screen.findByRole("button", { name: "Condividi link" }));
     await waitFor(() => expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: "Ordine di gruppo", url: expect.stringContaining("#invito=invitation-secret") })));
     expect(copy).not.toHaveBeenCalled();
@@ -248,7 +249,7 @@ describe("carrello condiviso persistente", () => {
     const copy = vi.fn<(text: string) => Promise<void>>(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText: copy } });
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" />);
     fireEvent.click(await screen.findByRole("button", { name: "Condividi link" }));
     await screen.findByText("Link copiato");
     expect(copy).toHaveBeenCalledWith(expect.stringContaining("#invito=invitation-secret"));
@@ -256,7 +257,7 @@ describe("carrello condiviso persistente", () => {
 
   it("permette al creatore di modificare interamente una scelta altrui non pagata", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click((await screen.findByText("Marco")).closest("summary")!);
     const person = within(screen.getByLabelText("Marco"));
     expect(person.getByRole("button", { name: "Modifica Pizza" })).toBeTruthy();
@@ -267,7 +268,7 @@ describe("carrello condiviso persistente", () => {
 
   it("non offre modifiche alle scelte altrui per un partecipante", async () => {
     const { api, individualApi } = ports({ ...initial, role: "participant" });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click((await screen.findByText("Marco")).closest("summary")!);
     const person = within(screen.getByLabelText("Marco"));
     expect(person.queryByRole("textbox")).toBeNull(); expect(person.queryByRole("button")).toBeNull();
@@ -275,11 +276,11 @@ describe("carrello condiviso persistente", () => {
 
   it("conserva le note locali durante un aggiornamento push e salva con la revisione più recente", async () => {
     const { api, individualApi } = ports();
-    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const note = await screen.findByLabelText("Note per Pizza di Alice");
     fireEvent.change(note, { target: { value: "Appena scritta" } });
     vi.mocked(api.read).mockResolvedValue({ ...initial, revision: 7, participants: initial.participants.map(person => person.id === "alice" ? { ...person, lines: person.lines.map(line => ({ ...line, notes: "Altro dispositivo" })) } : person) });
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" refreshVersion={1} />);
     await waitFor(() => expect(vi.mocked(api.read).mock.calls.length).toBeGreaterThan(1));
     expect(note).toHaveProperty("value", "Appena scritta");
     fireEvent.blur(note);
@@ -290,7 +291,7 @@ describe("carrello condiviso persistente", () => {
     const paid: GroupSnapshot = { ...initial, participants: [{ ...initial.participants[0], payment: { id: "share", participantId: "alice", amountCents: 700, status: "paid", canRefund: true },
       quotedLines: [{ productId: "pizza", name: "Pizza storica", quantity: 1, unitCents: 700, optionIds: [], notes: "" }] }, initial.participants[1]] };
     const { api, individualApi } = ports(paid);
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const own = await screen.findByLabelText("Le mie scelte");
     expect(within(own).getByText("1 × Pizza storica")).toBeTruthy();
     expect(within(own).queryByRole("button", { name: "Modifica Pizza" })).toBeNull();
@@ -303,7 +304,7 @@ describe("carrello condiviso persistente", () => {
   it("richiede l’accesso per pagare ma lascia comporre all’ospite", async () => {
     const { api, individualApi } = ports();
     vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     expect(await screen.findByRole("link", { name: "Accedi per pagare la tua quota" })).toHaveProperty("href", expect.stringContaining("ritorno="));
     expect(screen.getByRole("button", { name: "Aumenta quantità Pizza di Alice" })).toBeTruthy();
     expect(api.payShare).not.toHaveBeenCalled();
@@ -312,12 +313,12 @@ describe("carrello condiviso persistente", () => {
   it("recupera una sessione temporaneamente indisponibile senza fingere un ospite o perdere il gruppo", async () => {
     const { api, individualApi } = ports();
     vi.mocked(individualApi.session).mockRejectedValueOnce(Object.assign(new Error("Sessione temporaneamente indisponibile"), { code: "service_unavailable" }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     const retry = await screen.findByRole("button", { name: "Riprova accesso" });
     expect(screen.queryByRole("link", { name: "Accedi per confermare l’ordine" })).toBeNull();
     expect(api.checkout).not.toHaveBeenCalled();
     fireEvent.click(retry);
-    await screen.findByLabelText("Telefono per l'ordine");
+    await screen.findByText(/3331234567/);
     expect(individualApi.session).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
@@ -330,7 +331,7 @@ describe("carrello condiviso persistente", () => {
     const invited: GroupSnapshot = { ...initial, role: "participant" };
     const { api, individualApi } = ports(invited);
     vi.mocked(api.payShare).mockResolvedValue({ group: invited, payment: { id: "share", participantId: "alice", amountCents: 950, status: "requires_action" }, clientSecret: "price-changed-secret" });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma pagamento quota" }));
     await within(screen.getByRole("complementary")).findByText(/Il prezzo aggiornato della tua quota/);
@@ -342,7 +343,7 @@ describe("carrello condiviso persistente", () => {
 
   it("paga la quota confermata e riconcilia l’esito attraverso il servizio", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma pagamento quota" }));
     await waitFor(() => expect(api.reconcileShare).toHaveBeenCalledWith("group", "share"));
@@ -357,7 +358,7 @@ describe("carrello condiviso persistente", () => {
     vi.mocked(api.payShare).mockResolvedValue({ group: processing, payment, clientSecret: "3ds-secret" });
     let finish = () => {};
     stripe.confirm.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma pagamento quota" }));
     await waitFor(() => expect(stripe.confirm).toHaveBeenCalledWith("3ds-secret"));
@@ -369,7 +370,7 @@ describe("carrello condiviso persistente", () => {
 
   it("mostra il residuo del creatore distinto dal totale e dagli anticipi", async () => {
     const { api, individualApi } = ports({ ...initial, status: "closed" });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     const summary = await screen.findByLabelText("Riepilogo da confermare");
     expect(within(summary).getByText("Quote già pagate:")).toBeTruthy();
@@ -396,10 +397,10 @@ describe("carrello condiviso persistente", () => {
     const individualCheckout = vi.spyOn(individualApi, "checkout");
     let finish = () => {};
     stripe.confirm.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "3331234567" } });
+    await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
     const confirm = screen.getByRole("button", { name: "Conferma ordine di gruppo" });
     fireEvent.click(confirm);
@@ -417,8 +418,8 @@ describe("carrello condiviso persistente", () => {
 
   it("apre il checkout senza chiudere le scelte degli amici", async () => {
     const { api, individualApi } = ports(initial);
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
-    await screen.findByLabelText("Telefono per l'ordine");
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     expect(api.close).not.toHaveBeenCalled();
@@ -428,11 +429,11 @@ describe("carrello condiviso persistente", () => {
   it("invalida il totale quando il push segnala una revisione nuova", async () => {
     const closed = { ...initial, status: "closed" as const };
     const { api, individualApi } = ports(closed);
-    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
     vi.mocked(api.read).mockResolvedValue({ ...closed, revision: 8 });
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
     await waitFor(() => expect(screen.queryByLabelText("Riepilogo da confermare")).toBeNull());
     const dock = screen.getByRole("complementary");
     expect(within(dock).queryByRole("button", { name: "Conferma ordine di gruppo" })).toBeNull();
@@ -444,7 +445,7 @@ describe("carrello condiviso persistente", () => {
   it("recupera il tentativo server senza avviare un nuovo checkout", async () => {
     const { api, individualApi } = ports({ ...initial, status: "closed", checkoutPending: true });
     vi.mocked(api.recover).mockRejectedValue(Object.assign(new Error("Pagamento in verifica"), { code: "payment_unresolved" }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Recupera tentativo gruppo" }));
     await waitFor(() => expect(api.recover).toHaveBeenCalledWith("group"));
     expect(api.checkout).not.toHaveBeenCalled();
@@ -453,7 +454,7 @@ describe("carrello condiviso persistente", () => {
   it("richiede accesso al creatore ospite prima di recuperare un checkout già pendente", async () => {
     const { api, individualApi } = ports({ ...initial, checkoutPending: true });
     vi.mocked(individualApi.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     const access = await screen.findByRole("link", { name: "Accedi per confermare l’ordine" });
     expect(access).toHaveProperty("href", expect.stringContaining("ritorno=%2Fordina%2Fcheckout"));
     expect(within(screen.getByRole("complementary")).getByRole("link", { name: "Accedi per confermare l’ordine" })).toBe(access);
@@ -468,7 +469,7 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports({ ...initial, checkoutPending: true });
     vi.mocked(individualApi.session).mockRejectedValueOnce(new Error("Sessione temporaneamente indisponibile"));
     vi.mocked(api.recover).mockRejectedValue(Object.assign(new Error("Pagamento in verifica"), { code: "payment_unresolved" }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     const retry = await screen.findByRole("button", { name: "Riprova accesso" });
     expect(screen.queryByRole("link", { name: "Accedi per confermare l’ordine" })).toBeNull();
     const prematureRecovery = screen.queryByRole("button", { name: "Recupera tentativo gruppo" });
@@ -489,7 +490,7 @@ describe("carrello condiviso persistente", () => {
     vi.mocked(individualApi.session).mockImplementationOnce(() => new Promise(resolve => {
       finish = () => resolve({ actor: null, superadmin: false, storeIds: [] });
     }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" initialGroup={pending} view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" initialGroup={pending} view="checkout" />);
     await waitFor(() => expect(individualApi.session).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("link", { name: "Accedi per confermare l’ordine" })).toBeNull();
     const prematureRecovery = screen.queryByRole("button", { name: "Recupera tentativo gruppo" });
@@ -511,10 +512,10 @@ describe("carrello condiviso persistente", () => {
     vi.mocked(api.checkout).mockImplementationOnce(() => new Promise((_resolve, reject) => {
       finish = () => reject(new Error("esito simulato"));
     }));
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "3331234567" } });
+    await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
     const confirm = screen.getByRole("button", { name: "Conferma ordine di gruppo" });
     fireEvent.click(confirm);
@@ -532,7 +533,7 @@ describe("carrello condiviso persistente", () => {
   });
   it("offre il checkout nel riepilogo fisso del creatore senza richiedere un anticipo", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const dock = await screen.findByRole("complementary");
     expect(within(dock).getByRole("link", { name: "Vai al checkout →" })).toHaveProperty("href", expect.stringContaining("/ordina/checkout"));
     expect(within(dock).getAllByText(/16,00\s*€/).length).toBeGreaterThan(0);
@@ -549,7 +550,7 @@ describe("carrello condiviso persistente", () => {
       quotedLines: [{ productId: "pizza", name: "Pizza", quantity: 1, unitCents: 800, optionIds: [], notes: "" }]
     })) };
     const { api, individualApi } = ports(paid);
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const dock = await screen.findByRole("complementary");
     expect(within(dock).getByRole("link", { name: "Vai al checkout →" })).toBeTruthy();
     expect(within(dock).getAllByText(/0,00\s*€/).length).toBeGreaterThan(0);
@@ -558,7 +559,7 @@ describe("carrello condiviso persistente", () => {
 
   it("riserva il riepilogo fisso dell’invitato alla propria quota senza checkout finale", async () => {
     const { api, individualApi } = ports({ ...initial, role: "participant" });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const dock = await screen.findByRole("complementary");
     expect(within(dock).getByRole("button", { name: "Paga la mia quota" })).toBeTruthy();
     expect(within(dock).getAllByText(/8,00\s*€/).length).toBeGreaterThan(0);
@@ -569,7 +570,7 @@ describe("carrello condiviso persistente", () => {
 
   it("espone modalità e pagamento con radio visibili e selezione esclusiva", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     const pickup = await screen.findByRole("radio", { name: "Ritiro in pizzeria" });
     const delivery = screen.getByRole("radio", { name: "Consegna a domicilio" });
     expect(pickup).toHaveProperty("checked", true);
@@ -592,7 +593,7 @@ describe("carrello condiviso persistente", () => {
 
   it("porta il focus al totale verificato e spiega il telefono necessario prima di confermare", async () => {
     const { api, individualApi } = ports();
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={{ ...savedCustomerContact, get: async () => ({ phone: "" }) }} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     const summary = await screen.findByRole("region", { name: "Riepilogo da confermare" });
     await waitFor(() => expect(document.activeElement).toBe(summary));
@@ -602,14 +603,15 @@ describe("carrello condiviso persistente", () => {
     expect(within(dock).getAllByText(/telefono/i).some(node => /inserisci|necessario|richiesto|completa/i.test(node.textContent ?? ""))).toBe(true);
     fireEvent.click(confirm);
     expect(api.checkout).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "3331234567" } });
-    expect(confirm).toHaveProperty("disabled", false);
+    expect(screen.getByRole("link", { name: "Telefono per l'ordine" }).getAttribute("href"))
+      .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout");
+    expect(screen.queryByRole("textbox", { name: /Telefono/ })).toBeNull();
   });
 
   it("blocca l’anticipo carta sotto cinquanta centesimi", async () => {
     const { api, individualApi } = ports({ ...initial, role: "participant" });
     vi.mocked(individualApi.catalog).mockResolvedValue({ ...store, products: [{ ...store.products[0], priceCents: 30 }] });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const dock = await screen.findByRole("complementary");
     const pay = within(dock).queryByRole("button", { name: "Paga la mia quota" });
     expect(pay === null || (pay instanceof HTMLButtonElement && pay.disabled)).toBe(true);
@@ -621,10 +623,10 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports();
     const quoted = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
     vi.mocked(api.quote).mockClear().mockResolvedValue({ ...quoted, prepaidCents: 1570, remainingCents: 30 });
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     fireEvent.click(await screen.findByRole("button", { name: "Verifica totale gruppo" }));
     await screen.findByLabelText("Riepilogo da confermare");
-    fireEvent.change(screen.getByLabelText("Telefono per l'ordine"), { target: { value: "3331234567" } });
+    await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
     const confirm = within(screen.getByRole("complementary")).getByRole("button", { name: "Conferma ordine di gruppo" });
     expect(confirm).toHaveProperty("disabled", true);
@@ -641,14 +643,14 @@ describe("carrello condiviso persistente", () => {
       ...person, lines: [{ ...person.lines[0], quantity: 100 }]
     } : person) };
     const { api, individualApi } = ports(capped);
-    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" />);
     const increase = await screen.findByRole("button", { name: "Aumenta quantità Pizza di Alice" });
     expect(increase).toHaveProperty("disabled", true);
     fireEvent.click(increase);
     expect(api.replaceLines).not.toHaveBeenCalled();
     cleanup();
     const fresh = ports(initial);
-    render(<PersistentGroupScreen api={fresh.api} individualApi={fresh.individualApi} groupId="group" view="cart" />);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={fresh.api} individualApi={fresh.individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Diminuisci quantità Pizza di Alice" }));
     await waitFor(() => expect(fresh.api.replaceLines).toHaveBeenCalledWith("group", expect.objectContaining({ participantId: "alice", lines: [] })));
   });

@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, domWithin, renderDom } from "@pizzaos/testing";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine, IndividualOrder, IndividualProduct, IndividualQuote, IndividualStore } from "@pizzaos/domain";
@@ -72,7 +73,7 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
         participants: current.participants.map(person => person.id === input.participantId ? { ...person, lines: input.lines } : person) })),
       removeParticipant: unexpected, close: unexpected, quote: vi.fn(unexpected), checkout: vi.fn(unexpected), recover: unexpected };
     const individualApi = individualPorts();
-    const view = renderDom(<PersistentGroupScreen api={api} individualApi={individualApi} groupId={group.id} view="cart" />);
+    const view = renderDom(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId={group.id} view="cart" />);
     const own = await domScreen.findByLabelText("Le mie scelte");
     const other = domWithin(await domScreen.findByLabelText("Marco"));
     if (role === "host") {
@@ -86,7 +87,7 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
     expect(api.replaceLines).not.toHaveBeenCalled();
     current = { ...group, revision: 7 };
     const previousReads = vi.mocked(api.read).mock.calls.length;
-    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} groupId={group.id} view="cart" refreshVersion={1} />);
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId={group.id} view="cart" refreshVersion={1} />);
     await domWaitFor(() => expect(vi.mocked(api.read).mock.calls.length).toBeGreaterThan(previousReads));
     domFireEvent.click(domScreen.getByRole("button", { name: "Conferma modifica" }));
     await domWaitFor(() => expect(api.replaceLines).toHaveBeenCalledWith(group.id, {
@@ -113,14 +114,14 @@ describe("recupero personalizzazioni nei flussi persistenti", () => {
       if (next.lines.some(line => line.optionIds.length || line.selections?.length)) throw Object.assign(new Error("Scelte obsolete"), { code: "customization_changed" });
       return { ...historicalQuote, fingerprint: "preventivo-corrente", lines: next.lines.map(line => ({ ...line, name: "Pizza", unitCents: 900 })) };
     });
-    renderDom(<IndividualOrderingScreen api={api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} />);
     domFireEvent.click(await domScreen.findByRole("button", { name: /riordina|ordina di nuovo|ripeti ordine/i }));
     domFireEvent.click(await domScreen.findByRole("button", { name: "Modifica Pizza" }));
     expect(api.quote).not.toHaveBeenCalled();
     expect(order).toEqual(original);
     domFireEvent.click(domScreen.getByRole("button", { name: "Conferma modifica" }));
     domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
-    domFireEvent.change(domScreen.getByLabelText(/Telefono per l['’]ordine/), { target: { value: "3331234567" } });
+    await domScreen.findByText(/3331234567/);
     domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
     await domWaitFor(() => expect(api.quote).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ ...obsolete, optionIds: [] }] })));
     await domScreen.findByRole("button", { name: "Conferma e invia ordine" });

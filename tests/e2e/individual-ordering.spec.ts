@@ -35,7 +35,7 @@ test("guest draft survives reload and sign-in, cash pickup reaches completed in 
   await page.reload();
   await page.goto(`${clientOrigin}/ordina/checkout`);
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
-  await page.getByLabel(/Telefono per l.ordine/).fill("+39 3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
 
   const operationsContext = await browser.newContext();
@@ -185,7 +185,7 @@ test("delivery reuses an older cart and recovers the original checkout request",
   await expect(address).toHaveValue(savedAddress.text);
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   await expect(page.getByRole("heading", { name: "Riepilogo da confermare" })).toBeVisible();
-  await page.getByLabel(/Telefono per l.ordine/).fill("+39 3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   const original = page.waitForRequest(checkout);
   await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
   const originalBody = (await original).postDataJSON() as { cart: IndividualCart };

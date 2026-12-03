@@ -48,7 +48,7 @@ async function createIndividual(page: Page, note: string, code?: string) {
   const quoteResponse = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
   const quote = await (await quoteResponse).json() as IndividualQuote;
-  await page.getByLabel("Telefono per l'ordine").fill("+393331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
   const checkoutResponse = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
@@ -190,7 +190,7 @@ test("host gruppo applica benefici al solo wallet personale e annullamento ripri
     await host.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
     const quoted = await (await quoteResponse).json() as { quote: IndividualQuote };
     expect(quoted.quote.promotions).toMatchObject({ coupons: [{ code, discountCents: 100 }], rewardDiscountCents: 100, redeemedPoints: 1 });
-    await host.getByLabel("Telefono per l'ordine").fill("+393331234567");
+    await expect(host.getByText(/3331234567/)).toBeVisible();
     await host.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const checkoutResponse = host.waitForResponse(response => /\/groups\/[^/]+\/checkout$/.test(response.url()) && response.request().method() === "POST");
     await host.getByRole("button", { name: "Conferma ordine di gruppo", exact: true }).click();

@@ -17,7 +17,7 @@ export function useCustomerContact(api: CustomerContactApi | undefined, actorId:
     if (api && actorId) void api.get().then(contact => {
       if (active && !edited.current) setValue({ actorId, phone: contact.phone });
     }).catch(() => {
-      if (active) setError("Telefono salvato non disponibile. Puoi inserirlo e riprovare.");
+      if (active) setError("Telefono salvato non disponibile. Ricarica la pagina per riprovare.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [api, actorId]);
@@ -30,7 +30,7 @@ export function useCustomerContact(api: CustomerContactApi | undefined, actorId:
     const expected = actorId;
     try { await api.save({ phone: phone.trim() }); }
     catch {
-      const message = "Non è stato possibile salvare il telefono. Riprova prima di confermare l'ordine.";
+      const message = "Non è stato possibile salvare il telefono. Riprova.";
       if (identity.current === expected) setError(message);
       throw new Error(message);
     }

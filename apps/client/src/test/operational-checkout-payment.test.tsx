@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import type { ReactNode } from "react";
 import type { CardElementProps } from "@stripe/react-stripe-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,11 +131,11 @@ describe("checkout operativo: pagamento carta e recupero", () =>
   {
     const fake = paymentFixture(false);
     seedDraft(false);
-    renderDom(<IndividualOrderingScreen api={fake.api} view="checkout" />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
     await domWaitFor(() => expect((domScreen.getByRole("button", {
       name: "Verifica disponibilità e totale"
     }) as HTMLButtonElement).disabled).toBe(false));
-    domFireEvent.change(domScreen.getByLabelText(/Telefono/), { target: { value: PHONE } });
+    await domScreen.findByText(/3331234567/);
     domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
     domFireEvent.click(domScreen.getByRole("button", { name: "Verifica disponibilità e totale" }));
     await domScreen.findByRole("button", { name: /Conferma e paga.*16,00/ });
@@ -154,7 +155,7 @@ describe("checkout operativo: pagamento carta e recupero", () =>
   {
     const fake = paymentFixture(true);
     seedDraft(true);
-    renderDom(<IndividualOrderingScreen api={fake.api} view="checkout" />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
     await domWaitFor(() => expect(fake.orders).toHaveBeenCalled());
     const recover = await domScreen.findByRole("button", { name: /Completa pagamento esistente|Riprendi pagamento|Recupera pagamento/i });
     domFireEvent.click(recover);

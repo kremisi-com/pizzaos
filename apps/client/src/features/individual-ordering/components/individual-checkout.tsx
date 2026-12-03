@@ -34,7 +34,6 @@ interface IndividualCheckoutProps {
   promotionsApi?: PromotionsApi;
   refreshVersion: number;
   onChange: (cart: IndividualCart) => void;
-  onPhone: (phone: string) => void;
   onMethod: (method: "cash" | "card") => void;
   onVerify: (cart?: IndividualCart) => void;
   onSend: () => void;
@@ -47,7 +46,7 @@ interface IndividualCheckoutProps {
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
 export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, couponError, outsideDeliveryArea = false,
-  unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onPhone, onMethod, onVerify, onSend,
+  unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
   const hadQuote = useRef(false);
@@ -92,7 +91,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
   else if (!quote && hadQuote.current) reason = "L'ordine è cambiato. Verifica nuovamente disponibilità e totale prima di confermare.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
-  else if (!phone.trim()) reason = "Inserisci il telefono per l'ordine prima di confermare.";
+  else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
@@ -123,9 +122,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
       {session?.actor && <section className={styles.section} aria-labelledby={`${id}-contact`}>
         <h2 id={`${id}-contact`}>Ordine di {session.actor.name}</h2>
         <p className={styles.muted}>{session.actor.email}</p>
-        <label className={styles.field}>Telefono per l&apos;ordine<input type="tel" required autoComplete="tel" disabled={frozen}
-          maxLength={100} aria-describedby={!phone.trim() ? `${id}-phone-help` : undefined} value={phone} onChange={event => onPhone(event.target.value)} /></label>
-        {!phone.trim() && <p id={`${id}-phone-help`} className={styles.errorMessage}>Il telefono è obbligatorio per confermare l&apos;ordine e procedere al pagamento.</p>}
+        {phone.trim() ? <p className={styles.muted}>{phone} · <a href="/ordina/profilo">Telefono per l&apos;ordine</a></p>
+          : <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}
       </section>}
 
       {promotionsApi && session?.actor && <div className={styles.promotions}>
@@ -170,7 +168,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         ? <button type="button" className={styles.primary} disabled={busy} aria-describedby={helpId} onClick={onRecoverAttempt}>Recupera tentativo ordine</button>
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
-          : !session?.actor ? <a className={styles.primary} href="/accesso" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
+          : !session?.actor ? <a className={styles.primary} href="/accesso?ritorno=%2Fordina%2Fcheckout" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
             : !quote ? <button type="button" className={styles.primary} disabled={verifyBlocked} aria-describedby={helpId} onClick={() => onVerify()}>
               {verifying ? "Verifica in corso…" : "Verifica disponibilità e totale"}</button>
               : <button type="button" className={styles.primary} disabled={confirmBlocked} aria-describedby={helpId} onClick={onSend}>

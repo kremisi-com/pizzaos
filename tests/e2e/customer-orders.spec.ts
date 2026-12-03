@@ -55,7 +55,7 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
   await page.getByRole("button", { name: "Carrello", exact: true }).click();
   await page.getByRole("link", { name: /Vai al checkout/ }).click();
-  await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
   const cash = page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true });
   if (await cash.count()) await cash.check();
   else await page.getByLabel("Come paghi?", { exact: true }).selectOption("cash");

@@ -34,7 +34,6 @@ interface GroupCheckoutProps {
   refreshVersion?: number;
   individualApi: IndividualApi;
   onFulfillment: (next: GroupFulfillment) => void;
-  onPhone: (value: string) => void;
   onMethod: (value: "cash" | "card") => void;
   onVerify: () => void;
   onSubmit: () => void;
@@ -46,7 +45,7 @@ interface GroupCheckoutProps {
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
   phone, method, busy, pending, error, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
-  onFulfillment, onPhone, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
+  onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
   const id = useId();
   const hadQuote = useRef(false);
   useEffect(() => { if (quote) hadQuote.current = true; }, [quote]);
@@ -76,7 +75,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (timingIncomplete) reason = "Scegli una fascia disponibile prima di verificare il totale.";
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti per verificare il totale.";
   else if (!quote && hadQuote.current) reason = "Le scelte del gruppo sono cambiate. Verifica di nuovo il totale prima di confermare.";
-  else if (!phone.trim()) reason = "Inserisci il telefono per l'ordine prima di confermare.";
+  else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica disponibilità e totale prima di confermare l'ordine.";
   else if (method === "card" && belowCardMinimum) reason = "Il residuo sotto 0,50 € si salda in contanti.";
   else if (method === "card" && remaining !== 0 && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
@@ -103,9 +102,8 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         <section className={styles.section} aria-labelledby={`${id}-contact`}>
           <h2 id={`${id}-contact`}>Ordine di {session.actor.name}</h2>
           <p className={styles.muted}>{session.actor.email}</p>
-          <label className={styles.field}>Telefono per l&apos;ordine<input type="tel" required autoComplete="tel" disabled={frozen}
-            maxLength={100} aria-describedby={!phone.trim() ? `${id}-phone-help` : undefined} value={phone} onChange={event => onPhone(event.target.value)} /></label>
-          {!phone.trim() && <p id={`${id}-phone-help`} className={styles.errorMessage}>Il telefono è obbligatorio per confermare l&apos;ordine e procedere al pagamento.</p>}
+        {phone.trim() ? <p className={styles.muted}>{phone} · <a href="/ordina/profilo">Telefono per l&apos;ordine</a></p>
+          : <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}
         </section>
         {promotionsApi && <div className={styles.promotions}>
           <PromotionSelectionPanel api={promotionsApi} storeId={group.storeId} selection={fulfillment.benefits} disabled={frozen} refreshVersion={refreshVersion}

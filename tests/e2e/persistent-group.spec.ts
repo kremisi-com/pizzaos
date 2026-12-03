@@ -164,7 +164,7 @@ test("il carrello corrente diventa condiviso e il QR ammette un altro browser se
     expect(await marco.page.evaluate(() => document.cookie)).not.toContain("pizzaos-group");
 
     await checkout(alice.page);
-    await alice.page.getByLabel(/Telefono per l[’']ordine/).fill("3331234567");
+    await expect(alice.page.getByText(/3331234567/)).toBeVisible();
     await alice.page.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
     await expect(alice.page.getByLabel("Riepilogo da confermare", { exact: true })).toBeVisible();
     await alice.page.getByRole("button", { name: "Conferma ordine di gruppo", exact: true }).click();
@@ -289,7 +289,7 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
     await expect(summary).toBeFocused();
     await expect(dock.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toBeDisabled();
     await expect(dock).toContainText(/telefono/i);
-    await page.getByLabel("Telefono per l'ordine", { exact: true }).fill("3331234567");
+    await expect(page.getByText(/3331234567/)).toBeVisible();
     await expect(dock.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toBeEnabled();
     for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(viewport);

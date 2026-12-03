@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
+import { ContactCompletionScreen } from "../features/identity/components/contact-completion-screen";
+import { SignInScreen } from "../features/identity/components/sign-in-screen";
+import { renderToStaticMarkup } from "react-dom/server";
+
+afterEach(cleanupDom);
+function fixture(phone = "") {
+  const api = { session: vi.fn(async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] })) };
+  const contactApi = { get: vi.fn(async () => ({ phone })), save: vi.fn(async (contact: { phone: string }) => contact) };
+  const onContinue = vi.fn();
+  renderDom(<ContactCompletionScreen api={api} contactApi={contactApi} returnTo="/ordina/checkout" onContinue={onContinue} />);
+  return { api, contactApi, onContinue };
+}
+
+describe("telefono dopo l'accesso", () => {
+  it("Google e magic link tornano al completamento con il percorso del checkout", () => {
+    const markup = renderToStaticMarkup(<SignInScreen returnTo="/ordina/checkout" />);
+    const page = new DOMParser().parseFromString(markup, "text/html");
+    for (const provider of ["google", "nodemailer"]) {
+      expect(page.querySelector<HTMLInputElement>(`form[action="/api/pilot/auth/signin/${provider}"] input[name="callbackUrl"]`)?.value)
+        .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout");
+    }
+  });
+
+  it.each(["3331234567", "+393331234567"])("salva %s e riprende il checkout solo dopo la persistenza", async phone => {
+    const f = fixture();
+    let resolve!: (contact: { phone: string }) => void;
+    f.contactApi.save.mockImplementation(() => new Promise(done => { resolve = done; }));
+    fireEvent.change(await screen.findByRole("textbox", { name: /Telefono/ }), { target: { value: ` ${phone} ` } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await waitFor(() => expect(f.contactApi.save).toHaveBeenCalledWith({ phone }));
+    expect(f.onContinue).not.toHaveBeenCalled();
+    resolve({ phone });
+    await waitFor(() => expect(f.onContinue).toHaveBeenCalledWith("/ordina/checkout"));
+  });
+
+  it("salta il form quando il numero è già disponibile", async () => {
+    const f = fixture("3331234567");
+    await waitFor(() => expect(f.onContinue).toHaveBeenCalledWith("/ordina/checkout"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(f.contactApi.save).not.toHaveBeenCalled();
+  });
+
+  it("conserva il numero dopo un errore e permette di ritentare", async () => {
+    const f = fixture();
+    f.contactApi.save.mockRejectedValueOnce(new Error("Offline"));
+    const input = await screen.findByRole<HTMLInputElement>("textbox", { name: /Telefono/ });
+    fireEvent.change(input, { target: { value: "3331234567" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await screen.findByRole("alert");
+    expect(input.value).toBe("3331234567");
+    expect(f.onContinue).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await waitFor(() => expect(f.onContinue).toHaveBeenCalled());
+  });
+});

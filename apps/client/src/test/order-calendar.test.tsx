@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import type { IndividualApi, IndividualCart, IndividualQuote, IndividualStore } from "@pizzaos/domain";
@@ -68,7 +69,7 @@ describe("fasce orarie dell’ordine individuale", () => {
 
   it("lascia visibile la fascia al completo senza ripetere l’orario nel riepilogo", async () => {
     const f = calendarApi(0);
-    renderDom(<IndividualOrderingScreen api={f.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={f.api} />);
     await addPizza();
     domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
     const full = await domScreen.findByRole<HTMLOptionElement>("option", { name: /19:00.*20:00.*Al completo/i });
@@ -84,13 +85,13 @@ describe("fasce orarie dell’ordine individuale", () => {
 
   it("conserva il carrello quando il cliente cambia fascia dopo un conflitto sull’ultimo posto", async () => {
     const f = calendarApi(1);
-    renderDom(<IndividualOrderingScreen api={f.api} />);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={f.api} />);
     await addPizza();
     domFireEvent.click(domScreen.getByRole("link", { name: "Vai a consegna e pagamento" }));
     const inProgress = await domScreen.findByRole<HTMLOptionElement>("option", { name: currentLabel });
     chooseOption(inProgress);
     await addPizza();
-    domFireEvent.change(domScreen.getByLabelText(/Telefono per l['’]ordine/), { target: { value: "3331234567" } });
+    await domScreen.findByText(/3331234567/);
     domFireEvent.change(domScreen.getByLabelText("Come paghi?"), { target: { value: "cash" } });
     verifyTotal();
     await domScreen.findByRole("heading", { name: "Riepilogo da confermare" });

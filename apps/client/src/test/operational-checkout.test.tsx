@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
@@ -87,7 +88,7 @@ async function openCheckout(fake: ReturnType<typeof checkoutFixture>, draft = ca
   window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
     version: 1, updatedAt: new Date().toISOString(), cart: draft
   }));
-  const result = renderDom(<IndividualOrderingScreen api={fake.api} view="checkout" />);
+  const result = renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
   await domScreen.findByRole("heading", { name: "Consegna e pagamento" });
   await domWaitFor(() => expect((domScreen.getByRole("button", {
     name: "Verifica disponibilità e totale"
@@ -95,9 +96,9 @@ async function openCheckout(fake: ReturnType<typeof checkoutFixture>, draft = ca
   return result;
 }
 
-function fillPhone()
+async function fillPhone()
 {
-  domFireEvent.change(domScreen.getByLabelText(/Telefono/), { target: { value: PHONE } });
+  await domScreen.findByText(/3331234567/);
 }
 
 async function verify()
@@ -199,22 +200,12 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     expect(fake.checkout).not.toHaveBeenCalled();
   });
 
-  it("spiega il telefono mancante e blocca la conferma finché non è compilato", async () =>
-  {
+  it("usa il numero dell'account senza un campo telefono nel checkout", async () => {
     const fake = checkoutFixture();
     await openCheckout(fake);
-    const phone = domScreen.getByLabelText<HTMLInputElement>(/Telefono/);
-    const help = domScreen.getByText("Il telefono è obbligatorio per confermare l'ordine e procedere al pagamento.");
-    expect(phone.getAttribute("aria-describedby")).toBe(help.id);
-    expect(domScreen.getByTestId("checkout-dock").textContent).toContain("Inserisci il telefono");
+    await fillPhone();
+    expect(domScreen.queryByRole("textbox", { name: /Telefono/ })).toBeNull();
     await verify();
-    expect(confirmButton().disabled).toBe(true);
-    expect(domScreen.getAllByText(/telefono/i).some((node) =>
-      /inserisci|necessario|richiesto|completa/i.test(node.textContent ?? ""))).toBe(true);
-    domFireEvent.click(confirmButton());
-    expect(fake.checkout).not.toHaveBeenCalled();
-    fillPhone();
-    expect(domScreen.queryByText("Il telefono è obbligatorio per confermare l'ordine e procedere al pagamento.")).toBeNull();
     expect(confirmButton().disabled).toBe(false);
   });
 
@@ -240,7 +231,7 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
   {
     const fake = checkoutFixture();
     await openCheckout(fake);
-    fillPhone();
+    await fillPhone();
     await verify();
     domFireEvent.change(domScreen.getByRole("textbox", { name: /note/i }), { target: { value: "Citofonare" } });
     const confirm = domScreen.queryByRole("button", { name: /Conferma e (invia ordine|paga)/ });
@@ -273,7 +264,7 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     if (method === "card") fake.state.quote = quoteFixture(0);
     await openCheckout(fake);
     domFireEvent.click(domScreen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" }));
-    fillPhone();
+    await fillPhone();
     await verify();
     if (method === "card") domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
     const submit = domScreen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });
@@ -301,7 +292,7 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     fake.state.loseResponse = true;
     await openCheckout(fake);
     domFireEvent.click(domScreen.getByRole("radio", { name: "Contanti al ritiro o alla consegna" }));
-    fillPhone();
+    await fillPhone();
     await verify();
     domFireEvent.click(domScreen.getByRole("button", { name: "Conferma e invia ordine" }));
     const recover = await domScreen.findByRole("button", { name: "Recupera tentativo ordine" });

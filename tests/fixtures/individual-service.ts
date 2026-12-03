@@ -97,7 +97,7 @@ const authenticate: OrderingHttpOptions["authenticate"] = async request => {
 const customerPhones = new Map<string, { phone: string }>();
 const app = buildOrderingApp({ service,
   customerContacts: {
-    async get(customerId) { return customerPhones.get(customerId) ?? null; },
+    async get(customerId) { return customerPhones.get(customerId) ?? (process.env.PIZZAOS_E2E_EMPTY_CONTACT === "1" ? null : { phone: "3331234567" }); },
     async save(customerId, contact) { customerPhones.set(customerId, { ...contact }); return { ...contact }; }
   },
   menuImages: storeImages,

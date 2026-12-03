@@ -67,7 +67,7 @@ export function FoodProfileShell() {
           <form onSubmit={event => { event.preventDefault(); void saveContact(); }}>
             <label>Telefono per l&apos;ordine<input type="tel" autoComplete="tel" required maxLength={100} disabled={saving || contact.loading}
               value={contact.phone} onChange={event => { contact.setPhone(event.target.value); setSaved(false); }} /></label>
-            <p>Viene precompilato al checkout per i prossimi ordini.</p>
+            <p>Viene usato per i prossimi ordini.</p>
             <button type="submit" disabled={saving || contact.loading || !contact.phone.trim()}>{saving ? "Salvataggio…" : "Salva telefono"}</button>
           </form>
           {contact.loading && <p role="status">Caricamento telefono…</p>}

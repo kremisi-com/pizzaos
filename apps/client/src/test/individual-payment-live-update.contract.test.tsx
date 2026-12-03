@@ -1,3 +1,4 @@
+import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { act, type ReactNode } from "react";
 import type { CardElementProps } from "@stripe/react-stripe-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -136,9 +137,9 @@ function expectNoCardStorage() {
 
 async function prepareFirstCheckout(api: IndividualApi) {
   writeIndividualDraft(window.localStorage, cart, new Date());
-  const view = render(<IndividualOrderingScreen api={api} view="checkout" />);
+  const view = render(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Verifica disponibilità e totale" })).toHaveProperty("disabled", false));
-  fireEvent.change(screen.getByLabelText(/Telefono/), { target: { value: "3331234567" } });
+  await screen.findByText(/3331234567/);
   fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
   fireEvent.click(screen.getByRole("button", { name: "Verifica disponibilità e totale" }));
   await screen.findByRole("button", { name: /Conferma e paga/ });
@@ -175,7 +176,7 @@ describe("conferma carta individuale con rilettura concorrente", () => {
     const { view, fields } = await prepareFirstCheckout(api);
     const readsBefore = vi.mocked(api.orders).mock.calls.length;
     vi.mocked(api.orders).mockReturnValueOnce(reading.promise);
-    view.rerender(<IndividualOrderingScreen api={api} view="checkout" refreshVersion={1} />);
+    view.rerender(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" refreshVersion={1} />);
     await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(readsBefore + 1));
     fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
     await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
@@ -203,12 +204,12 @@ describe("conferma carta individuale con rilettura concorrente", () => {
     vi.mocked(api.reconcile).mockReturnValueOnce(recovering.promise);
     stripe.confirm.mockReturnValue(confirming.promise);
     writeIndividualDraft(window.localStorage, { ...cart, lines: [] }, new Date());
-    const view = render(<IndividualOrderingScreen api={api} view="checkout" />);
+    const view = render(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" />);
     const fields = await fillCard();
     await waitFor(() => expect(api.orders).toHaveBeenCalled());
     const readsBefore = vi.mocked(api.orders).mock.calls.length;
     vi.mocked(api.orders).mockReturnValueOnce(reading.promise);
-    view.rerender(<IndividualOrderingScreen api={api} view="checkout" refreshVersion={1} />);
+    view.rerender(<IndividualOrderingScreen contactApi={savedCustomerContact} api={api} view="checkout" refreshVersion={1} />);
     await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(readsBefore + 1));
     fireEvent.click(await screen.findByRole("button", { name: /Riprendi pagamento esistente|Completa pagamento esistente|Recupera pagamento/i }));
     await waitFor(() => expect(api.reconcile).toHaveBeenCalledWith("same-individual-order"));
