@@ -1,0 +1,38 @@
+{
+  "observedAt": "2026-12-03T18:11:30.834Z",
+  "scope": "Existing pilot public Box, local unsaved notes only; no order, checkout or configuration write",
+  "viewports": [
+    {
+      "width": 400,
+      "height": 700,
+      "scrollAreaBottom": 620,
+      "notesBottom": 587.78125,
+      "footerTop": 620,
+      "footerBottom": 700,
+      "screenshot": ".codex/evidence/box-layout-online-400.png"
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "scrollAreaBottom": 488,
+      "notesBottom": 455.78125,
+      "footerTop": 488,
+      "footerBottom": 568,
+      "screenshot": ".codex/evidence/box-layout-online-320.png"
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "scrollAreaBottom": 720,
+      "notesBottom": 688.390625,
+      "footerTop": 720,
+      "footerBottom": 800,
+      "screenshot": ".codex/evidence/box-layout-online-1280.png"
+    }
+  ],
+  "pageErrors": 0,
+  "writes": 0,
+  "realtimeSubscriptions": 6,
+  "writePaths": [],
+  "errorDetails": []
+}

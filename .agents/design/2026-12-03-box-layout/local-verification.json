@@ -54,5 +54,8 @@
       "sha256": "4f434ec58af2fedf24df4e43a5d46ced9a08f7b67efc460510f4965062ac1ac6"
     }
   ],
-  "scope": "Local Chromium fixtures, no online assertion"
+  "scope": "Local Chromium fixtures, no online assertion",
+  "codeCommit": "fbfda0fc42003845b2f6e5824a3ebd1be150352b",
+  "rebasedOnto": "f5e75ac822860f24cb68fc795bf38d119a129e19",
+  "rebaseImpact": "No client, package or menu-ordering browser source changed between tested base and rebased base; reset command addition is unrelated and was not executed."
 }

@@ -1,0 +1,17 @@
+{
+  "observedAt": "2026-12-03T18:09:49.185Z",
+  "results": [
+    {
+      "surface": "client",
+      "expectedSha": "fbfda0fc42003845b2f6e5824a3ebd1be150352b",
+      "deployment": {
+        "id": "dpl_5F1yyMbDTT12UHv78Nh6bZToRAWp",
+        "state": "READY",
+        "sha": "fbfda0fc42003845b2f6e5824a3ebd1be150352b",
+        "url": "pizzaos-client-ic91jra44-kremisis-projects.vercel.app"
+      },
+      "aliasDeployment": "dpl_5F1yyMbDTT12UHv78Nh6bZToRAWp",
+      "aliasMatches": true
+    }
+  ]
+}
