@@ -25,7 +25,14 @@
 .notes label { width: 100%; font-weight: 600; }
 .notes textarea { box-sizing: border-box; width: 100%; min-height: 84px; padding: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-surface); border: 1px solid var(--pizzaos-color-border); border-radius: 12px; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
-.archived { padding-bottom: 8px; }
+.archived { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 8px; }
+.archived > div { grid-column: 1 / -1; }
+.archived > details { grid-area: 2 / 1 / 3 / 3; min-width: 0; }
+.archived > details > summary { padding-right: 100px; line-height: 1.5; }
+.reorderButton { grid-area: 2 / 2; align-self: start; z-index: 1; min-height: 44px; padding: 12px 0; border: 0; background: transparent; color: var(--pizzaos-color-secondary); font: inherit; font-weight: 700; line-height: 1.5; cursor: pointer; }
+.reorderButton:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.reorderButton:focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 4px; border-radius: 4px; }
+.reorderButton:disabled { opacity: .5; cursor: default; }
 .historyHeading { display: flex; align-items: center; justify-content: space-between; }
 .historyHeading h2 { margin: 0; font: inherit; letter-spacing: inherit; }
 .refreshButton { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -15px -15px -15px 0; padding: 0; border: 0; background: transparent; color: var(--pizzaos-color-secondary); font: inherit; cursor: pointer; }

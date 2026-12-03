@@ -252,13 +252,14 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
           <ul className={poc.historyList}>{history.map(order => <li key={order.id} className={poc.historyItem}>
             <article id={`ordine-${encodeURIComponent(order.id)}`} tabIndex={-1} className={styles.archived} aria-label={`Ordine ${order.id}`}>
               <div className={poc.historyItemInner}><div className={poc.historyItemLeft}>
-                <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span><Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge></div>
+                <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span></div>
                 <p className={poc.historyItemProducts}>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</p>
                 <p className={poc.historyItemMeta}>{paymentLabels[order.payment]}</p>
               </div><div className={poc.historyItemRight}><p className={poc.historyItemTotal}>{money(order.quote.totalCents)}</p>
-                <Button variant="secondary" disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</Button>
+                <Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge>
               </div></div>
               <details open={selectedId === order.id || undefined}><summary>Vedi dettagli</summary>{details(order)}</details>
+              <button type="button" className={styles.reorderButton} disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</button>
             </article>
           </li>)}</ul>
         </section>

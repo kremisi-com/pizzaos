@@ -346,6 +346,8 @@ Andrea approva una pagina Ordini dedicata, con UI/UX ripresa dal POC e dati real
 
 Andrea richiede che nelle schede Ordini operative la data e ora sostituiscano il codice nell’intestazione, senza ripeterle sotto i prodotti: `2 dicembre 2026 - 16:43`. Il codice completo resta nei dettagli sotto «Codice Ordine:», su una nuova riga.
 
+Andrea approva il 3 dicembre 2026 l’anteprima dello storico operativo con stato sotto il totale nella colonna destra e «Riordina» come azione solo testo senza bordo, in colore secondary, sulla stessa riga di «Vedi dettagli». [Flusso corrente](flows/customer-ordering-and-payment.md#pagina-ordini-cliente).
+
 ## Creazione Menu nella scheda condivisa
 
 Andrea approva il 27 novembre 2026 la creazione Menu nella stessa scheda a pagina intera di Pizza e Panino: sezioni espandibili per tutte le fasi, riepilogo della scelta nelle sezioni chiuse, avanzamento automatico dopo la selezione e riapertura senza perdita di dati. La personalizzazione è interna alla scelta, con rimozioni solo per Pizza/Panino e note per gli altri prodotti. Il riepilogo fisso abilita Aggiungi al carrello quando tutte le fasi sono complete. Gli abbinamenti sono quelli del Menu completo, dopo le fasi e prima delle note finali; quelli dei singoli prodotti non sono ereditati. Aggiungerli crea articoli separati conservando il Menu aperto. Questa approvazione supera i pulsanti Personalizza Scelta e Scelta Successiva del percorso precedente. [Flusso corrente](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).

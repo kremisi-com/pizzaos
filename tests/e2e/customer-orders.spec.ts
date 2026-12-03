@@ -144,6 +144,31 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   const code = card.getByText(order.id, { exact: false, selector: "p" });
   await expect(code).toBeHidden();
   await expect(card.getByText(/\d{1,2} \p{L}+ \d{4} - \d{2}:\d{2}/u)).toHaveCount(1);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const reorder = card.getByRole("button", { name: "Riordina", exact: true });
+    const summary = card.locator("summary");
+    const status = card.getByText("Completato", { exact: true });
+    const total = card.locator("p").filter({ hasText: /^\d+,\d{2}\s*€/ });
+    const actionBounds = await reorder.boundingBox();
+    const summaryBounds = await summary.boundingBox();
+    const statusBounds = await status.boundingBox();
+    const totalBounds = await total.boundingBox();
+    expect(Math.abs(actionBounds!.y - summaryBounds!.y)).toBeLessThan(2);
+    expect(statusBounds!.y).toBeGreaterThan(totalBounds!.y + totalBounds!.height);
+    expect(statusBounds!.x + statusBounds!.width).toBeCloseTo(totalBounds!.x + totalBounds!.width, 0);
+    await expect(reorder).toHaveCSS("border-top-width", "0px");
+    expect(await reorder.evaluate(element => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--pizzaos-color-secondary)";
+      element.append(probe);
+      const matches = getComputedStyle(element).color === getComputedStyle(probe).color;
+      probe.remove();
+      return matches;
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await card.getByText("Vedi dettagli", { exact: true }).click();
   await expect(code).toBeVisible();
   await expect(code).toHaveText(`Codice Ordine:${order.id}`);
