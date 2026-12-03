@@ -1,0 +1,57 @@
+{
+  "observedAt": "2026-12-03T17:57:09.488Z",
+  "checks": [
+    {
+      "operation": "GET /session",
+      "status": 200,
+      "durationMs": 588
+    },
+    {
+      "operation": "GET /stores",
+      "status": 200,
+      "durationMs": 715
+    },
+    {
+      "operation": "GET /stores/:id",
+      "status": 200,
+      "durationMs": 642
+    },
+    {
+      "operation": "PUT /stores/:id/inventory",
+      "status": 200,
+      "durationMs": 1316
+    },
+    {
+      "operation": "PUT /stores/:id/inventory",
+      "status": 409,
+      "durationMs": 464
+    },
+    {
+      "operation": "GET /stores/:id",
+      "status": 200,
+      "durationMs": 660
+    },
+    {
+      "operation": "PUT /stores/:id/profile",
+      "status": 200,
+      "durationMs": 2224
+    },
+    {
+      "operation": "GET /stores/:id",
+      "status": 200,
+      "durationMs": 376
+    }
+  ],
+  "browserChecks": {
+    "inventoryRendered": true,
+    "inventoryReloadRetained": true,
+    "profileRendered": true,
+    "clientMenuRendered": true,
+    "configurationWrites": 0,
+    "pageErrors": 0
+  },
+  "inventoryUnchanged": true,
+  "inventoryDigest": "a97aa1744d23dd64db90080f21054a776382f9f818634f2872bf5a41963bbc3b",
+  "mutations": "same-value inventory/profile requests and intentionally mismatched name precondition; no commercial value changed",
+  "sessionRemoved": true
+}

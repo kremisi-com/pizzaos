@@ -68,5 +68,30 @@
     "Browser fixtures isolate providers. No online claim from local checks.",
     "Pre-existing Box overlap excluded by explicit user choice; original verify:web failure remains recorded in phase02.",
     "Earlier phase02 matrix ran in shared checkout; this phase03 used an isolated worktree."
+  ],
+  "rebasedCandidate": "9c5f8e62c7a82b93e5dcb9976af7fce62dc0e04c",
+  "rebasedOnto": "a02d5b255c9c7238825a42a4bff3f708c74e81da",
+  "afterRebase": [
+    {
+      "check": "admin-tests",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-tests.log",
+      "sha256": "40695f1fc3a30155950b270688897cd408a17a82991d584992d02e647c2ea63a"
+    },
+    {
+      "check": "admin-build",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-build.log",
+      "sha256": "edd4df2fcaaf1d9174c6a60ec6832128947ced22c44c02b18b3c83a033ffb568"
+    },
+    {
+      "check": "admin-lint-types-architecture",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-static.log",
+      "sha256": "17062ccab3ddbe822674da4d29d061b01173d85b5ff63af941a64418da9233cc"
+    }
   ]
 }

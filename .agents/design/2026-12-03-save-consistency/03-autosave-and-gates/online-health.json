@@ -1,0 +1,20 @@
+{
+  "observedAt": "2026-12-03T17:54:16.296Z",
+  "checks": [
+    {
+      "url": "https://admin.pizzaos.app/accesso",
+      "status": 200,
+      "durationMs": 465
+    },
+    {
+      "url": "https://api.pizzaos.app/health",
+      "status": 200,
+      "durationMs": 272
+    },
+    {
+      "url": "https://admin.pizzaos.app/api/pilot/v1/pilot/session",
+      "status": 200,
+      "durationMs": 356
+    }
+  ]
+}

@@ -59,3 +59,8 @@ La fase 01 mantiene il contratto. La fase 02 richiede rilascio coordinato del se
 La fase 02 è quella a maggior rischio: rimozione, ordine extra, proiezioni menu e scorte consumate dagli ordini devono restare coerenti. La fase 03 dipende dal contratto della fase 02; estrarre soltanto il lifecycle realmente comune. Calendario, indirizzi e upload conservano invarianti e token propri. L'estensione dei salvataggi mirati alle altre sezioni del Profilo è un incremento successivo: non serve riscrivere tutto per stabilizzare il Magazzino.
 
 Affinamento implementativo della fase 02: le scritture sono un batch atomico unico (`InventoryMutation`), così più modifiche accodate non producono salvataggi parziali fra richieste. I validatori/comandi sono file proprietari del servizio (`inventory.ts`, `store-profile.ts`), coerenti con gli altri moduli radice; i confini di ownership restano quelli previsti. Il server restituisce la sede canonica, con rebase granulare nel form.
+
+
+## Esito degli incrementi approvati
+
+Le tre fasi sono implementate, committate, inviate e verificate online in sequenza. Fase01: 3c837606; fase02: codice incluso in 61d95db e verbale/test 555e67d; fase03: 9c5f8e6. Le migrazioni necessarie e le prove sono distinte nei rispettivi REVIEW. La fase03 non cambia schema; la migrazione idempotente esistente � stata rieseguita sul pilota test. La correzione Box preesistente rimane separata per scelta esplicita di Andrea: il gate originale che la segnala non viene presentato come verde. I verbali descrivono verifiche effettive e limiti; nessuna promessa di assenza di conflitti reali o prestazioni costanti.
