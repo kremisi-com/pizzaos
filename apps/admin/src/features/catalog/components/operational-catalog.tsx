@@ -271,7 +271,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
             editingText.current = false;
             setQueued(current => ({ ...current, ...edits }));
           }}>
-          {viewPreview ? <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients} /> : <fieldset className={styles.editor} disabled={busy}>
+          {viewPreview ? <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients} outOfStockBehavior={outOfStockBehavior} /> : <fieldset className={styles.editor} disabled={busy}>
             <legend className={styles.screenReaderOnly}>Impostazioni della bozza</legend>
             <MenuDraftEditor key={selectedDraft.id} draft={selectedDraft} storeId={storeId} ingredients={ingredients}
               initialProductId={selectedDraft.id === initialProduct?.menuId ? initialProduct.productId : undefined}
@@ -281,6 +281,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
               } : undefined} />
           </fieldset>}
         </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
+          outOfStockBehavior={outOfStockBehavior}
           focusedProductId={initialProduct?.published ? initialProduct.productId : undefined} />}
       </section>
     </div>}

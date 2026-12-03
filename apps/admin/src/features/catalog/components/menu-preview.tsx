@@ -1,16 +1,18 @@
 import { catalogStepRules, isCatalogBundle, menuImagePath, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
-import type { IndividualIngredient, MenuDraft } from "@pizzaos/domain";
+import type { IndividualIngredient, MenuDraft, OutOfStockBehavior } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import styles from "./operational-catalog.module.css";
+import { previewShortages } from "../preview-availability";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function MenuPreview({ menu, storeId, ingredients, focusedProductId }: {
+export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outOfStockBehavior }: {
   menu: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
   focusedProductId?: string;
+  outOfStockBehavior?: OutOfStockBehavior;
 }) {
   const focusedProduct = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -40,6 +42,7 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId }: {
       {section.productIds.map(id => {
         const product = products.get(id);
         if (!product) return null;
+        const shortages = previewShortages(product, describedProducts, ingredients, outOfStockBehavior === "allow");
         const options = new Map(product.options.map(option => [option.id, option]));
         const { composition } = isCatalogBundle(product)
           ? resolveMealComposition(product, [], describedProducts)
@@ -50,7 +53,6 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId }: {
           <div className={styles.productPreviewBody}>
             <strong>{product.name || "Prodotto senza nome"}</strong>
             {product.description && <p>{product.description}</p>}
-            {!product.available && <p>Esaurito</p>}
             {composition.contains.length > 0 && <p className={styles.small}>Contiene {composition.contains.join(", ")}</p>}
             {composition.mayContain.length > 0 && <p className={styles.small}>Può contenere {composition.mayContain.join(", ")}</p>}
             {product.extraOffer && <p className={styles.small}>Fino a {product.extraOffer.quota} extra al −{product.extraOffer.percent}%</p>}
@@ -72,6 +74,15 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId }: {
                   <ul>{step.alternatives.map(alternative => <li key={alternative.productId}>{products.get(alternative.productId)?.name ?? "Prodotto non disponibile"} · {alternative.priceCents > 0 ? "+" : ""}{money.format(alternative.priceCents / 100)}{productType(product) === "box" && " per unità"}</li>)}</ul>
                 </div>;
               })}
+            </details>}
+            {shortages.length > 0 && <details className={styles.previewShortage}>
+              <summary>Esaurito</summary>
+              <div>{shortages.map((reason, index) => <div key={index}>
+                <p>{reason.label}</p>
+                {reason.ingredients.length > 0 && <ul>{reason.ingredients.map(ingredient => <li key={ingredient.id}>
+                  Magazzino: {ingredient.name} · Scorta 0
+                </li>)}</ul>}
+              </div>)}</div>
             </details>}
           </div>
           <strong>{!product.pizza && product.groups?.some(group => group.min > 0) && "Base "}{money.format(product.priceCents / 100)}</strong>

@@ -295,6 +295,20 @@
   font-size: 0.84rem;
 }
 
+.previewShortage {
+  font-size: 0.84rem;
+}
+
+.previewShortage > summary {
+  color: var(--pizzaos-color-warning-foreground);
+  width: fit-content;
+}
+
+.previewShortage > div {
+  color: var(--pizzaos-color-foreground-muted);
+  padding: 0.3rem 0;
+}
+
 .error {
   color: var(--pizzaos-color-critical-foreground);
 }

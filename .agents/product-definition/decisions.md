@@ -480,3 +480,7 @@ Andrea richiede di togliere l'inserimento del telefono dal checkout e conferma l
 Andrea conferma: mozzarella senza lattosio come extra ordinario, esclusione manuale della mozzarella standard in Ingredienti, rimozione del gruppo Varianti dal menu interessato. In Magazzino **Imposta ordine extra** consente di ordinare tramite drag e drop tutti gli ingredienti Possibile extra. Posizioni persistenti per sede, comuni alle proiezioni Pizza/Panino; autosalvataggio e disponibilità seguono i flussi esistenti. [Regole](flows/store-configuration.md#ordinamento-degli-extra-nel-magazzino).
 
 Andrea approva l’anteprima grafica e richiede l’implementazione del trascinamento con card visibile e spostamento fluido delle righe vicine, salvataggio a ogni riordino con toast, chiusura cliccando sullo sfondo e X fissa dentro il modal in alto a destra.
+
+## Cause di esaurimento nella preview admin — 3 dicembre 2026
+
+Andrea mantiene le regole attuali di disponibilità cliente e richiede nell'anteprima del menu pubblicato un indicatore **Esaurito** compatto, con cause e voci di Magazzino mancanti apribili al clic. Per i Menu l'indicatore deve stare sotto **Mostra fasi**, non a destra; esclusi i riquadri di avviso estesi della prima proposta grafica. [Flusso proprietario](flows/menu-ordering.md).
