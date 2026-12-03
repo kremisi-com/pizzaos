@@ -5,6 +5,39 @@ import type { IndividualCart, IndividualCheckoutResult, IndividualStore } from "
 // Uses the isolated individual ordering harness and its public Roma/Pizza fixture.
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3741";
 
+test("il carrello attende un catalogo lento senza mostrare identificativi o false indisponibilità", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${clientOrigin}/ordina`);
+  await page.evaluate(() => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
+    version: 1, updatedAt: new Date().toISOString(), cart: {
+      storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [
+        { productId: "pizza", quantity: 2, optionIds: [], notes: "Ben cotta" }
+      ]
+    }
+  })));
+  let releaseCatalog!: () => void;
+  const gate = new Promise<void>(resolve => { releaseCatalog = resolve; });
+  let catalogRequested!: () => void;
+  const requested = new Promise<void>(resolve => { catalogRequested = resolve; });
+  await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+    catalogRequested();
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    await requested;
+    await expect(page.getByText("Caricamento del menu…", { exact: true })).toBeVisible();
+    await expect(page.getByText(/non più/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "pizza", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Vai al checkout/ })).toHaveCount(0);
+  } finally { releaseCatalog(); }
+  await expect(page.getByRole("heading", { name: "Pizza", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Ben cotta");
+  await expect(page.getByRole("link", { name: /Vai al checkout/ })).toBeVisible();
+  await expect(page.getByText(/non più/)).toHaveCount(0);
+});
+
 test("il testo del carrello flottante resta leggibile con gli stili pagina caricati per ultimi", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina`);

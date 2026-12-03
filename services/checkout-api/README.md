@@ -175,7 +175,7 @@ No new SQL tables are needed for these extensions: the existing durable state do
 
 ### Importazione e recupero delle ricette
 
-Il [riscontro del 2 dicembre 2026](data/menu-xmenu-2026-12-02.md) documenta l'allineamento commerciale del menu pubblicato **La Pizza Speciale** alla fonte XMenu, con la fotografia dei 43 prodotti, le verifiche online e la distinzione dalle scorte e schede alimentari preesistenti. Non richiede deploy né modifica i comandi di importazione.
+Il [riscontro del 2 dicembre 2026](data/menu-pizzaos-2026-12-02.md) documenta l'allineamento commerciale del menu pubblicato **La Pizza Speciale** al menu commerciale fornito, con la fotografia dei 43 prodotti, le verifiche online e la distinzione dalle scorte e schede alimentari preesistenti. Non richiede deploy né modifica i comandi di importazione. La [normalizzazione del 3 dicembre](data/catalog-reference-normalization-2026-12-03.md) registra la rinomina dei riferimenti tecnici al prefisso PizzaOS e la verifica dei dati online.
 
 Per la nuova bozza dimostrativa completa del 25 novembre usare invece l'[importazione isolata](data/menu-demo-2026-11-25.md): aggiunge una sola bozza e scorte demo separate, senza riconciliare ricette di altri menu. Richiede `PIZZAOS_ENVIRONMENT=test` e database `pizzaos_test`; l'analisi è il default e `--apply` applica sotto lock. La ripetizione non cambia dati o revisioni; modifiche successive dell'operatore bloccano la reimportazione invece di essere sovrascritte. Verifica: `src/isolated-demo-menu.test.ts`.
 

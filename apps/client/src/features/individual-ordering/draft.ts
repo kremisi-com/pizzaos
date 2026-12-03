@@ -68,11 +68,24 @@ export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeIt
       storage.removeItem(KEY);
       return null;
     }
-    return draft.cart;
+    return normalizeImportedCartReferences(draft.cart);
   } catch {
     try { storage.removeItem(KEY); } catch { /* Storage may be unavailable in private browsing. */ }
     return null;
   }
+}
+
+/** Normalize the imported catalog's renamed namespace without changing customer text or retry payloads. */
+function normalizeImportedCartReferences(cart: IndividualCart): IndividualCart {
+  const reference = (id: string) => id.replace(/(^|:)[a-z]+-20261202-/g, "$1pizzaos-20261202-");
+  return { ...cart, lines: cart.lines.map(line => ({ ...line,
+    productId: reference(line.productId), optionIds: line.optionIds.map(reference),
+    ...(line.selections ? { selections: line.selections.map(choice => ({ ...choice, optionId: reference(choice.optionId) })) } : {}),
+    ...(line.mealSelections ? { mealSelections: line.mealSelections.map(choice => ({ ...choice,
+      productId: reference(choice.productId), removedIngredientIds: choice.removedIngredientIds.map(reference),
+      ...(choice.doughOptionId !== undefined ? { doughOptionId: reference(choice.doughOptionId) } : {})
+    })) } : {})
+  })) };
 }
 
 /** Persist browser-owned composition only, never contact or payment credentials. */

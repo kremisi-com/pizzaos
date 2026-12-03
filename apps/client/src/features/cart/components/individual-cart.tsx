@@ -17,6 +17,8 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
   onChange: (cart: IndividualCart) => void;
   modification?: { header: ReactNode; purchased: ReactNode; purchasedCount: number };
 }) {
+  if (!store || store.id !== cart.storeId) return <p role="status">Caricamento del menu…</p>;
+
   const rows = cart.lines.map((line, index) => {
     const product = store?.products.find(item => item.id === line.productId);
     const preview = product && (isCatalogBundle(product)
@@ -47,7 +49,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
     </div> : <>
       <section className={styles.itemsSection} aria-label="Prodotti nel carrello">
         {rows.map(({ line, index, product, amount }) => {
-          const name = product?.name ?? line.productId;
+          const name = product?.name ?? "Prodotto non più nel menu";
           return <CartProductRow key={`${line.productId}-${index}`} name={name} quantity={line.quantity} amount={amount} disabled={disabled}
             onQuantity={next => quantity(index, next)} onRemove={() => remove(index)} details={<>
               <MenuLineDetails product={product} line={line} products={store?.products} avoid={avoid} showUnknown={Boolean(store?.menu)} />

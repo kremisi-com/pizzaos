@@ -38,6 +38,51 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
+  it("attende il catalogo senza mostrare identificativi o false indisponibilità", async () => {
+    const { api, store } = fixture();
+    let resolveCatalog!: (store: IndividualStore) => void;
+    api.catalog = vi.fn(() => new Promise<IndividualStore>(resolve => { resolveCatalog = resolve; }));
+    seed([{ productId: "pizza", quantity: 1, optionIds: ["olive"], notes: "Ben cotta" }]);
+    const saved = window.localStorage.getItem(draftKey);
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domWaitFor(() => expect(api.catalog).toHaveBeenCalled());
+    expect(domScreen.getByText("Caricamento del menu…")).toBeTruthy();
+    expect(domScreen.queryByText("pizza")).toBeNull();
+    expect(domScreen.queryByText(/non più/)).toBeNull();
+    expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+    expect(window.localStorage.getItem(draftKey)).toBe(saved);
+    resolveCatalog({ ...store, products: [{ ...pizza, options: [{ id: "olive", name: "Olive", priceCents: 100, ingredients: {} }] }] });
+    await domScreen.findByLabelText("Note per Margherita");
+    expect(domScreen.getByText("Olive")).toBeTruthy();
+    expect(domScreen.queryByText(/non più/)).toBeNull();
+    expect(persistedCart().lines[0].notes).toBe("Ben cotta");
+  });
+
+  it("riprova il catalogo dopo un errore senza perdere il draft", async () => {
+    const { api, store } = fixture();
+    api.catalog = vi.fn().mockRejectedValueOnce(new Error("Catalogo irraggiungibile")).mockResolvedValue(store);
+    seed();
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByRole("alert");
+    expect(domScreen.queryByText(/Prodotto non più/)).toBeNull();
+    expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Riprova caricamento" }));
+    await domScreen.findByLabelText("Note per Margherita");
+    expect(api.catalog).toHaveBeenCalledTimes(2);
+    expect(persistedCart().lines[0].quantity).toBe(2);
+  });
+
+  it("non espone l'identificativo tecnico di un prodotto realmente rimosso", async () => {
+    const { api } = fixture([]);
+    seed([{ productId: "internal-product-id", quantity: 1, optionIds: [], notes: "Ben cotta" }]);
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByRole("heading", { name: "Prodotto non più nel menu" });
+    expect(document.body.textContent).not.toContain("internal-product-id");
+    expect((domScreen.getByLabelText("Note per Prodotto non più nel menu") as HTMLInputElement).value).toBe("Ben cotta");
+    domFireEvent.click(domScreen.getByRole("button", { name: /^Rimuovi$/ }));
+    await domWaitFor(() => expect(persistedCart().lines).toEqual([]));
+  });
+
   it("nasconde al checkout le avvertenze del menu già salvate", async () => {
     const { api, store } = fixture();
     const kitchenNotice = "Avvertenza cucina salvata nel menu";

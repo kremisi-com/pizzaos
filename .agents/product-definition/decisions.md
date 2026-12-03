@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Identificativi PizzaOS e caricamento del carrello — 3 dicembre 2026
+
+Andrea richiede di eliminare dai dati del prodotto il riferimento alla piattaforma sorgente del menu e approva il prefisso sostitutivo `pizzaos`, compresi identificativi persistiti e nomi immagine/documenti collegati. Richiede inoltre la correzione del caricamento del carrello: il catalogo non ancora ricevuto non deve generare avvisi di prodotto rimosso o esporre ID tecnici. [Comportamento e casi limite](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo).
+
 ## Telefono account e dettagli fedeltà nel profilo — 2 dicembre 2026
 
 Andrea richiede che il telefono già inserito sia precompilato dopo l'accesso e che il requisito per confermare/pagare sia evidente quando manca. Conferma il salvataggio nell'account al checkout e la modifica dal profilo, estendendo il contatto per ordine D27/D50 senza cambiare gli snapshot storici. Richiede un checkout compatto per i coupon: saldo, regole e movimenti nel profilo; conferma che la scelta del premio resta nel checkout. [Contatti e casi limite](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo), [fedeltà](flows/promotions-and-loyalty.md), [SDD](../design/2026-12-02-checkout-profile/design.md). La conferma non attesta un rilascio online.

@@ -17,6 +17,29 @@ class StorageFake {
 }
 
 describe("individual draft persistence", () => {
+  it("normalizza i riferimenti del catalogo importato senza modificare note, scadenza o retry originali", () => {
+    const storage = new StorageFake();
+    const imported: IndividualCart = { ...cart, notes: "legacy-20261202-noel", lines: [{
+      productId: "legacy-20261202-box-3", quantity: 2, optionIds: ["inventory:legacy-20261202-olio"], notes: "legacy-20261202-noel",
+      selections: [{ optionId: "dough:legacy-20261202-fichi", quantity: 1 }],
+      mealSelections: [{ stepId: "scelta", productId: "legacy-20261202-noel", quantity: 2, notes: "Ben cotta",
+        removedIngredientIds: ["legacy-20261202-olio"], doughOptionId: "legacy-20261202-fichi" }]
+    }] };
+    writeIndividualDraft(storage, imported, created);
+    const saved = storage.getItem(key);
+    const recovered = readIndividualDraft(storage, created)!;
+    expect(recovered.notes).toBe(imported.notes);
+    expect(recovered.lines[0]).toEqual({ ...imported.lines[0], productId: "pizzaos-20261202-box-3",
+      optionIds: ["inventory:pizzaos-20261202-olio"], selections: [{ optionId: "dough:pizzaos-20261202-fichi", quantity: 1 }],
+      mealSelections: [{ ...imported.lines[0].mealSelections![0], productId: "pizzaos-20261202-noel",
+        removedIngredientIds: ["pizzaos-20261202-olio"], doughOptionId: "pizzaos-20261202-fichi" }]
+    });
+    expect(storage.getItem(key)).toBe(saved);
+    expect(readIndividualDraft(storage, new Date(created.getTime() + sevenDays))).toBeNull();
+    const input = { cart: imported, fingerprint: "originale", method: "cash" as const, phone: "3331234567", idempotencyKey: "originale" };
+    writeCheckoutAttempt(storage, createCheckoutAttempt("cliente", input));
+    expect(readCheckoutAttempt(storage)?.input).toEqual(input);
+  });
   it("preserves both flexible windows in the draft and the original checkout retry", () => {
     const storage = new StorageFake();
     const flexible: IndividualCart = { ...cart, slotId: "first", flexibleSlotId: "second" };

@@ -1,5 +1,7 @@
 # Immagini menu: categorie mancanti — La Pizza Speciale
 
+Gli identificativi e i nomi file sono normalizzati al prefisso PizzaOS il 3 dicembre 2026; le prove sotto conservano la data originale.
+
 Generazione 2026-12-02. Le immagini sono state caricate via API, associate al menu pubblicato e verificate sugli endpoint pubblici. Formato JPEG quadrato 1254 × 1254, tutti i file sotto 2 MB.
 
 Categorie: Crea la tua pizza, Stuzzicherie, Birre speciali. Per le birre, riferimento descrittivo: https://www.serrastorta.it/la-nostre-birre/. Le bottiglie delle box sono neutre e senza etichette inventate.
@@ -10,15 +12,15 @@ Categorie: Crea la tua pizza, Stuzzicherie, Birre speciali. Per le birre, riferi
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-4b002de3-ce06-45da-9515-2d572890cc42.png`
 - Prompt: Square 1:1 photorealistic menu advertisement photograph of one complete Neapolitan-style pizza La Pizza Speciale. Show a fully baked round pizza centered, entire crust visible, glossy tomato and melted mozzarella base topped with red and yellow cherry tomatoes, small white buffalo mozzarella pieces and a modest green pesto drizzle; these are the exact listed toppings, no basil leaves or other additions. Strong vivid deep red seamless studio background with a luminous soft halo behind the pizza and glossy red tabletop, premium high-energy restaurant catalog photography, intense controlled light, appetizing crisp browned crust. Keep whole pizza clear and thumbnail-readable. No people, hands, plates with other food, text, logo, label, watermark, extra toppings.
 
-## Biancaneve (`xmenu-20261202-biancaneve`)
+## Biancaneve (`pizzaos-20261202-biancaneve`)
 
-- File: `xmenu-20261202-biancaneve.jpg`
+- File: `pizzaos-20261202-biancaneve.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-8eb9b362-af6b-429c-a3f0-a159195d0c50.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photograph of one complete white pizza Biancaneve: baked mozzarella and thin ribbons of lardo di Pata Negra, with no tomato sauce. Place a tiny separate honey cup beside it to reflect the menu note that flower honey is served in its own container; no drizzle, no extra toppings. Entire round pizza centered with full crust visible. Same catalog look as the red food series: intense deep-red background, luminous halo, glossy red tabletop, bright controlled studio lighting, realistic appetizing texture. No people, hands, other dishes, added text, logos, watermark.
 
-## Noel (`xmenu-20261202-noel`)
+## Noel (`pizzaos-20261202-noel`)
 
-- File: `xmenu-20261202-noel.jpg`
+- File: `pizzaos-20261202-noel.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-b13aaa2a-3184-41fe-8875-37987d23041b.png`
 - Prompt: Square 1:1 photorealistic menu advertisement of one whole baked Noel pizza: tomato and melted mozzarella base, sauteed eggplant pieces, and a light dusting of salted ricotta. Faithfully show only those ingredients, no basil or other additions. Entire round pizza centered and fully visible, attractive crisp crust and distinct topping texture. Strong deep-red background with soft bright halo, glossy red tabletop, intense controlled commercial studio lighting, consistent vivid catalog photography. No people, hands, extra food, text, logo, watermark.
 
@@ -106,92 +108,92 @@ Categorie: Crea la tua pizza, Stuzzicherie, Birre speciali. Per le birre, riferi
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-91c5b4d8-eb55-4391-bec2-905af9dc03c6.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo of one single barchetta-shaped pizza bread, an elongated boat-like bread with tomato, melted mozzarella and a light sprinkle of oregano, and no other ingredients. Entire serving centered and fully visible on a small plain plate. Deep-red seamless background, bright soft halo, glossy red tabletop, premium high-energy but controlled studio food photography, consistent catalog style. No people, hands, extra food, text, logo, watermark.
 
-## ERICA gluten free (`xmenu-20261202-birra-erica`)
+## ERICA gluten free (`pizzaos-20261202-birra-erica`)
 
-- File: `xmenu-20261202-birra-erica.jpg`
+- File: `pizzaos-20261202-birra-erica.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-60fa84e9-a60c-462e-b5f1-249068ee9a96.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo representing the beer ERICA: one serving of clear pale-golden Helles lager in a slim clear beer glass, delicate fine white head, realistic subtle bubbles. Do not depict a bottle, label, text, award, seal or certification. Deep vivid-red seamless background with luminous halo and glossy reflective red tabletop, strong crisp controlled studio lighting, premium energetic catalog photography, liquid fully visible and centered. No people, hands, fruit, herbs, extra products, watermark.
 
-## GRASS (`xmenu-20261202-birra-grass`)
+## GRASS (`pizzaos-20261202-birra-grass`)
 
-- File: `xmenu-20261202-birra-grass.jpg`
+- File: `pizzaos-20261202-birra-grass.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-f1557e96-5de7-4ca9-ab1b-b16c55325334.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo representing GRASS: one serving of bright clear golden Bavarian Pils in a tall clear pilsner glass, persistent tidy white foam and fine bubbles, realistic bright lager clarity. No bottle, label, words, award marks, seal or certification. Same vivid deep-red background, bright soft halo and glossy red tabletop, intense polished studio lighting, centered thumbnail-readable product. No people, hands, ingredients, extra products, watermark.
 
-## ZANTE (`xmenu-20261202-birra-zante`)
+## ZANTE (`pizzaos-20261202-birra-zante`)
 
-- File: `xmenu-20261202-birra-zante.jpg`
+- File: `pizzaos-20261202-birra-zante.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-d5b371d4-8e1e-43cd-b87d-150e129b0539.png`
 - Prompt: Square 1:1 photorealistic menu product photograph representing ZANTE Bock: one serving of rich deep amber beer with copper highlights and a restrained cream head in a short elegant clear glass. No caramel pieces, licorice, garnish, bottle, label, text, award, seal or certification. Deep red luminous seamless backdrop, glossy reflective tabletop, bright controlled premium studio light, product centered and fully visible, consistent red catalog. No people, hands, extra products, watermark.
 
-## BIANCA (`xmenu-20261202-birra-bianca`)
+## BIANCA (`pizzaos-20261202-birra-bianca`)
 
-- File: `xmenu-20261202-birra-bianca.jpg`
+- File: `pizzaos-20261202-birra-bianca.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-11308229-6bed-4308-8eda-b08848d38a11.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu image representing BIANCA Weizen: one 50cl serving of naturally cloudy pale golden wheat beer in a tall clear wheat-beer glass with a soft generous white foam head, realistic hazy liquid. Do not add banana or clove garnish; no bottle, label, text, award, seal or certification. Same striking deep-red background with luminous halo and glossy red tabletop, bright controlled commercial lighting, centered and thumbnail-readable. No people, hands, extra products, watermark.
 
-## CACTUS (`xmenu-20261202-birra-cactus`)
+## CACTUS (`pizzaos-20261202-birra-cactus`)
 
-- File: `xmenu-20261202-birra-cactus.jpg`
+- File: `pizzaos-20261202-birra-cactus.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-f50c669b-d903-448c-9425-c7995bc15a6a.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo representing CACTUS India Pale Ale: one serving of deep amber-copper IPA with a firm ivory head in a clear tulip beer glass, subtle fine bubbles. No cactus, tropical fruit, garnish, bottle, label, words, award marks, seal or certification. Deep vivid-red seamless background with luminous halo and glossy reflective red tabletop, polished intense studio lighting, premium energetic catalog photography, centered product. No people, hands, extra products, watermark.
 
-## CUCUMIS (`xmenu-20261202-birra-cucumis`)
+## CUCUMIS (`pizzaos-20261202-birra-cucumis`)
 
-- File: `xmenu-20261202-birra-cucumis.jpg`
+- File: `pizzaos-20261202-birra-cucumis.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-81590d24-5c03-48b8-a6c7-0ee04c439bfb.png`
 - Prompt: Square 1:1 photorealistic menu photo representing CUCUMIS American Pale Ale: one serving of clear golden pale ale in a clear slightly curved beer glass, moderate creamy foam and realistic lively bubbles. No cucumber, fruit garnish, bottle, label, text, award marks, seal or certification. Vivid deep-red background, bright halo, glossy red tabletop, crisp controlled studio highlights, same upscale catalog style, centered and fully visible. No people, hands, extra products, watermark.
 
-## ROSMARY (`xmenu-20261202-birra-rosmary`)
+## ROSMARY (`pizzaos-20261202-birra-rosmary`)
 
-- File: `xmenu-20261202-birra-rosmary.jpg`
+- File: `pizzaos-20261202-birra-rosmary.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-2ad449ab-1e55-4ef5-93ee-2c3f9734fb47.png`
 - Prompt: Square 1:1 photorealistic menu image representing ROSMARY Blanche: one serving of pale straw-gold slightly hazy Belgian-style wheat beer in a clear rounded glass, soft fine white foam. No rosemary sprig or other garnish, no bottle, label, words, award marks, seal or certification. Strong deep-red background with luminous halo and glossy tabletop, intense polished studio lighting, premium consistent catalog photography, full glass centered. No people, hands, extra products, watermark.
 
-## PIPER (`xmenu-20261202-birra-piper`)
+## PIPER (`pizzaos-20261202-birra-piper`)
 
-- File: `xmenu-20261202-birra-piper.jpg`
+- File: `pizzaos-20261202-birra-piper.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-a8482ea5-31ba-4821-ad9f-c7aad22e7aeb.png`
 - Prompt: Square 1:1 photorealistic menu photograph representing PIPER Saison: one serving of deep golden, faintly hazy farmhouse saison in a clear elegant stemmed beer glass, modest fine foam. No spice garnish, bottle, label, words, award marks, seal or certification. Same bright deep-red background with soft halo, glossy reflective tabletop, polished high-energy commercial lighting, centered thumbnail-readable product. No people, hands, other objects, watermark.
 
-## PERVINCA (`xmenu-20261202-birra-pervinca`)
+## PERVINCA (`pizzaos-20261202-birra-pervinca`)
 
-- File: `xmenu-20261202-birra-pervinca.jpg`
+- File: `pizzaos-20261202-birra-pervinca.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-2fb0eea9-1d2c-47d9-80f1-6d8adfbf400c.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo representing PERVINCA Tripel: a serving of luminous deep golden Belgian-style strong pale ale in a clear stemmed goblet, creamy small ivory head, rich natural clarity. No fruit, eucalyptus, garnish, bottle, label, words, award marks, seal or certification. Deep vivid-red seamless background with luminous halo and glossy reflective red tabletop, refined premium studio lighting, consistent energetic catalog style, centered full glass. No people, hands, extra products, watermark.
 
-## ALBA (`xmenu-20261202-birra-alba`)
+## ALBA (`pizzaos-20261202-birra-alba`)
 
-- File: `xmenu-20261202-birra-alba.jpg`
+- File: `pizzaos-20261202-birra-alba.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-650e2c4f-1848-4757-a7f9-271882297bc9.png`
 - Prompt: Square 1:1 photorealistic menu product photograph representing ALBA Wee Heavy: one serving of deep copper-brown Scottish strong ale with a small tan foam head in a clear tulip glass, dense rich liquid. No peat, smoke effects, caramel, garnish, bottle, label, words, award marks, seal or certification. Same vivid deep-red background, luminous halo, glossy tabletop, intense polished studio lighting, centered thumbnail-readable product. No people, hands, extra objects, watermark.
 
-## STELLA (`xmenu-20261202-birra-stella`)
+## STELLA (`pizzaos-20261202-birra-stella`)
 
-- File: `xmenu-20261202-birra-stella.jpg`
+- File: `pizzaos-20261202-birra-stella.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-a2499e21-9028-41d3-984a-78cc39f6dee7.png`
 - Prompt: Square 1:1 photorealistic menu image representing STELLA Christmas amber ale: one serving of clear ruby-amber beer with a small creamy head in an elegant clear glass, rich festive warm highlights but no props or ingredients. No cinnamon sticks, honey, fruit, bottle, label, words, award marks, seal or certification. Strong deep-red background, bright soft halo, glossy reflective tabletop, premium controlled studio photography, centered product consistent with catalog. No people, hands, extra products, watermark.
 
-## MENGO (`xmenu-20261202-birra-mengo`)
+## MENGO (`pizzaos-20261202-birra-mengo`)
 
-- File: `xmenu-20261202-birra-mengo.jpg`
+- File: `pizzaos-20261202-birra-mengo.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-2e5421cf-20ea-4d30-9deb-4002ae7e9ba2.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photograph representing MENGO Berliner Weisse with mango pulp: a serving of lightly hazy pale-golden sour wheat beer in a clear glass with a soft fine white foam head, smooth luminous body. No fruit garnish, bottle, label, text, award marks, seal or certification. Vivid deep-red background, luminous halo and glossy red tabletop, crisp controlled premium studio light, centered and fully visible. No people, hands, extra items, watermark.
 
-## YUCCA (`xmenu-20261202-birra-yucca`)
+## YUCCA (`pizzaos-20261202-birra-yucca`)
 
-- File: `xmenu-20261202-birra-yucca.jpg`
+- File: `pizzaos-20261202-birra-yucca.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-8fdae63a-e51a-41f7-9bbe-4eadf88c813f.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photo representing YUCCA Session IPA: one serving of pale clear golden IPA, light and fresh, in a clear tall beer glass with a fine delicate foam head and subtle bubbles. No citrus fruit, garnish, bottle, label, words, award marks, seal or certification. Strong deep-red background with soft luminous halo and glossy reflective red tabletop, polished energetic catalog photography, intense controlled studio light, centered whole glass. No people, hands, extra items, watermark.
 
-## Componi la tua box (3 birre) (`xmenu-20261202-box-3`)
+## Componi la tua box (3 birre) (`pizzaos-20261202-box-3`)
 
-- File: `xmenu-20261202-box-3.jpg`
+- File: `pizzaos-20261202-box-3.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-44225894-855f-4d08-b93b-046e53264b82.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photograph of a selection of exactly three 33cl Serra Storta craft beer bottles as a customizable three-beer box, arranged together with one small metal key-ring bottle opener beside them. Use understated authentic brown glass bottles with no invented labels, logos or words; bottles clearly visible, no cardboard packaging because none is specified. Vivid deep-red background, bright luminous halo, glossy reflective red tabletop, premium studio lighting, cohesive catalog composition. No people, hands, extra products, added text or watermark.
 
-## Componi la tua box (6 birre) (`xmenu-20261202-box-6`)
+## Componi la tua box (6 birre) (`pizzaos-20261202-box-6`)
 
-- File: `xmenu-20261202-box-6.jpg`
+- File: `pizzaos-20261202-box-6.jpg`
 - Originale generato: `C:\Users\Andrea\.codex\generated_images\01a2369b-ea44-7982-adf6-fdf34ebbaee2\exec-fc20af4e-e736-4a22-b45f-03d56a649872.png`
 - Prompt: Square 1:1 photorealistic restaurant-menu photograph of a selection of exactly six 33cl Serra Storta craft beer bottles as a customizable six-beer box, with one tiny 4cl mini beer stein included as the stated gift. Use understated authentic brown glass bottles without invented labels, logos or words; show all six clearly and the tiny gift mug at the front for scale, no cardboard packaging because none is specified. Strong deep-red seamless background with luminous halo and glossy reflective red tabletop, crisp premium catalog studio lighting. No people, hands, extra products, added text or watermark.

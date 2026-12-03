@@ -1,13 +1,13 @@
 {
-  "source": "https://lapizzaspeciale.order.xmenu.it/order",
+  "source": "Menu commerciale fornito",
   "capturedAt": "2026-12-02",
   "environment": "pizzaos_test",
   "storeId": "verifica-online",
-  "publishedMenuId": "xmenu-20261202-speciale",
+  "publishedMenuId": "pizzaos-20261202-speciale",
   "name": "La Pizza Speciale",
   "notes": [
     "Fotografia dei contenuti pubblicati, non un manifest di importazione automatica.",
-    "XMenu aggrega birre e bibite in selettori; PizzaOS espone le stesse referenze come prodotti singoli.",
+    "Il menu commerciale aggrega birre e bibite in selettori; PizzaOS espone le stesse referenze come prodotti singoli.",
     "Le giacenze precedenti e le schede allergeni del Magazzino sono conservate. Nuove giacenze e dosi sconosciute restano null.",
     "Arcobaleno e Tre Formaggi conservano la variabilità dichiarata dalla fonte, senza inventare la composizione.",
     "Omaggi delle box descritti nel contenuto commerciale; non sono gestiti come scorte aggiuntive.",
@@ -56,7 +56,7 @@
           ]
         },
         {
-          "id": "xmenu-20261202-biancaneve",
+          "id": "pizzaos-20261202-biancaneve",
           "name": "Biancaneve",
           "description": "Pizza del mese. Miele di fiori servito in apposito contenitore.",
           "priceCents": 1390,
@@ -68,7 +68,7 @@
           ]
         },
         {
-          "id": "xmenu-20261202-noel",
+          "id": "pizzaos-20261202-noel",
           "name": "Noel",
           "description": "Special edition. Melanzane fresche saltate in padella e spolverata di ricotta salata.",
           "priceCents": 1080,
@@ -260,98 +260,98 @@
       "description": "Birre artigianali in bottiglia del birrificio agricolo Serra Storta di Buscate, nel Parco del Ticino, prodotte prevalentemente con materie prime coltivate dall’azienda.",
       "products": [
         {
-          "id": "xmenu-20261202-birra-erica",
+          "id": "pizzaos-20261202-birra-erica",
           "name": "ERICA gluten free",
           "description": "Helles - chiara, 33 cl, 5,0% vol. Tipico stile tedesco.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-grass",
+          "id": "pizzaos-20261202-birra-grass",
           "name": "GRASS",
           "description": "Bavarian Pils - chiara, 33 cl, 5,0% vol. Birra a bassa fermentazione, non filtrata e non pastorizzata.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-zante",
+          "id": "pizzaos-20261202-birra-zante",
           "name": "ZANTE",
           "description": "Bock - ambrata, 33 cl, 6,4% vol. Ambrata e intensa, con note di caramello e liquirizia.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-bianca",
+          "id": "pizzaos-20261202-birra-bianca",
           "name": "BIANCA",
           "description": "Weizen - chiara, 50 cl, 5,3% vol. Morbida e cremosa, con note di banana e chiodo di garofano.",
           "priceCents": 600,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-cactus",
+          "id": "pizzaos-20261202-birra-cactus",
           "name": "CACTUS",
           "description": "India Pale Ale - ambrata, 33 cl, 6,4% vol. Ambrata con profumi di frutta tropicale.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-cucumis",
+          "id": "pizzaos-20261202-birra-cucumis",
           "name": "CUCUMIS",
           "description": "American Pale Ale - chiara, 33 cl, 5,2% vol. Dorata, fruttata e suadente.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-rosmary",
+          "id": "pizzaos-20261202-birra-rosmary",
           "name": "ROSMARY",
           "description": "Blanche - chiara, 33 cl, 4,9% vol. Dissetante con sentori di rosmarino.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-piper",
+          "id": "pizzaos-20261202-birra-piper",
           "name": "PIPER",
           "description": "Saison - chiara, 33 cl, 5,8% vol. Dorata e speziata, sorprendentemente beverina.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-pervinca",
+          "id": "pizzaos-20261202-birra-pervinca",
           "name": "PERVINCA",
           "description": "Tripel - chiara, 33 cl, 8,5% vol. Doppio malto, dolce e raffinata. Frutta gialla ed eucalipto.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-alba",
+          "id": "pizzaos-20261202-birra-alba",
           "name": "ALBA",
           "description": "Wee Heavy - ambrata scura, 33 cl, 8,2% vol. Affumicata, corposa, con note di caramello e torba (per intenditori).",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-stella",
+          "id": "pizzaos-20261202-birra-stella",
           "name": "STELLA",
           "description": "Birra di Natale - ambrata, 33 cl, 9,0% vol. Rossa e speziata, con note di frutta rossa, miele e cannella.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-mengo",
+          "id": "pizzaos-20261202-birra-mengo",
           "name": "MENGO",
           "description": "Berliner Weisse - chiara, 33 cl, 4,2% vol. Acida, leggera, con polpa di mango.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-birra-yucca",
+          "id": "pizzaos-20261202-birra-yucca",
           "name": "YUCCA",
           "description": "Session IPA - chiara, 33 cl, 3,7% vol. Agrumata e fresca, tutta italiana.",
           "priceCents": 500,
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-box-3",
+          "id": "pizzaos-20261202-box-3",
           "name": "Componi la tua box (3 birre)",
           "description": "Scegli 3 birre da 33 cl, anche ripetute. Portachiavi apribottiglie in omaggio.",
           "priceCents": 1500,
@@ -380,7 +380,7 @@
           ]
         },
         {
-          "id": "xmenu-20261202-box-6",
+          "id": "pizzaos-20261202-box-6",
           "name": "Componi la tua box (6 birre)",
           "description": "Scegli 6 birre da 33 cl, anche ripetute. Mini boccale di birra da 4 cl in omaggio.",
           "priceCents": 3000,
@@ -433,7 +433,7 @@
           "volumeCl": 33
         },
         {
-          "id": "xmenu-20261202-coca-zero-dark",
+          "id": "pizzaos-20261202-coca-zero-dark",
           "name": "Coca-Cola Zero Dark - zero caffeina",
           "description": "Bottiglia in vetro da 33 cl.",
           "priceCents": 300,
@@ -469,7 +469,7 @@
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-bella-elena",
+          "id": "pizzaos-20261202-bella-elena",
           "name": "Bella Elena (pere e cioccolato)",
           "description": "Pasticceria Monfrini",
           "priceCents": 600,
@@ -497,7 +497,7 @@
           "productType": "product"
         },
         {
-          "id": "xmenu-20261202-crostatina-pistacchio",
+          "id": "pizzaos-20261202-crostatina-pistacchio",
           "name": "Crostatina al pistacchio e cioccolato",
           "description": "Pasticceria Monfrini",
           "priceCents": 600,

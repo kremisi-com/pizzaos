@@ -1,12 +1,14 @@
 # Immagini menu La Pizza Speciale — 2 dicembre 2026
 
+Gli identificativi e i nomi file sono normalizzati al prefisso PizzaOS il 3 dicembre 2026; le prove sotto conservano la data originale.
+
 ## Fonte e criteri
 
-Le foto pubbliche XMenu sono state controllate nelle categorie Bibite e Peccati di gola. XMenu mostra icone generiche per gruppi di prodotti e non foto delle singole referenze; non sono state usate come riferimenti visivi di prodotto. La pagina prodotto ufficiale [San Benedetto Millennium Water](https://www.sanbenedetto.it/it/prodotto/san-benedetto-millennium-water) e la pagina ufficiale [Millennium Water Mito Collection](https://www.sanbenedetto.it/en/product/millennium-water-mito-collection) sono state consultate per la confezione Millennium in PET trasparente. Il menu XMenu identifica i formati: Coca-Cola in vetro da 33 cl e acqua Millennium da 50 cl.
+Le foto pubbliche del menu commerciale fornito sono state controllate nelle categorie Bibite e Peccati di gola. La fonte commerciale mostra icone generiche per gruppi di prodotti e non foto delle singole referenze; non sono state usate come riferimenti visivi di prodotto. La pagina prodotto ufficiale [San Benedetto Millennium Water](https://www.sanbenedetto.it/it/prodotto/san-benedetto-millennium-water) e la pagina ufficiale [Millennium Water Mito Collection](https://www.sanbenedetto.it/en/product/millennium-water-mito-collection) sono state consultate per la confezione Millennium in PET trasparente. Il menu commerciale fornito identifica i formati: Coca-Cola in vetro da 33 cl e acqua Millennium da 50 cl.
 
 Ogni file qui sotto è una generazione distinta con image_gen integrato. Le immagini sorgente PNG restano in `C:/Users/Andrea/.codex/generated_images/01a2369b-ea44-7982-adf6-fdf34ebbaee2/`; i JPEG finali sono copie tecnicamente ottimizzate a 1254 × 1254 px, senza ritaglio o ritocco creativo, e tutti sotto il limite upload di 2 MiB. La prova iniziale della lattina Coca-Cola non è stata usata.
 
-La direzione comune è fotografia pubblicitaria quadrata, sfondo rosso intenso con alone, piano lucido e luce controllata; bibite con condensa e spruzzi/ghiaccio contenuti, dolci senza ghiaccio o acqua. Le descrizioni dei dolci XMenu non riportano ricette dettagliate: le immagini mostrano solo gli elementi dichiarati dai nomi e sono presentazioni illustrative, non fotografie di prodotto Monfrini né ricette certificate.
+La direzione comune è fotografia pubblicitaria quadrata, sfondo rosso intenso con alone, piano lucido e luce controllata; bibite con condensa e spruzzi/ghiaccio contenuti, dolci senza ghiaccio o acqua. Le descrizioni dei dolci nel menu commerciale fornito non riportano ricette dettagliate: le immagini mostrano solo gli elementi dichiarati dai nomi e sono presentazioni illustrative, non fotografie di prodotto Monfrini né ricette certificate.
 
 ## Mappatura, controlli visivi e prompt
 
@@ -24,7 +26,7 @@ PNG sorgente `exec-8dfae4a2-3dd0-4300-bc7e-aaf273ae8e1f.png`. Controllo: bottigl
 
 Prompt: “Square 1:1 photorealistic advertising product photograph for a restaurant menu. One authentic 33 cl Coca-Cola Zero glass bottle only, recognizable classic contour glass bottle with black and red Coca-Cola Zero branding label, dark cola, glass bottle cap. Entire bottle visible, centered, front label facing camera, clearly a bottle not a can, large and readable in thumbnail. Strong vivid deep red seamless background, bright soft halo behind product, glossy reflective red tabletop, realistic condensation. Restrained dynamic cola splash and a few clear ice cubes around the base, never covering label. Intense studio light, crisp controlled highlights, consistent premium energetic catalog photography. No people, hands, other products, slogans, extra text, watermark.”
 
-#### Coca-Cola Zero Dark senza caffeina — `xmenu-20261202-coca-zero-dark.jpg`
+#### Coca-Cola Zero Dark senza caffeina — `pizzaos-20261202-coca-zero-dark.jpg`
 
 PNG sorgente `exec-e82593c4-e6b4-4273-bf5f-c1b6d1a84ba6.png`. Controllo: bottiglia di vetro con etichetta scura/rossa, dicitura Zero Dark e senza caffeina, 33 cl, completa e leggibile.
 
@@ -50,9 +52,9 @@ PNG sorgente `exec-33602779-2546-48d7-9b11-1ef0afaa578b.png`. Controllo: sei boc
 
 Prompt: “Square 1:1 photorealistic restaurant menu dessert advertisement. Exactly six small freshly baked golden bread bites filled with chocolate hazelnut spread, arranged as one centered product serving on a simple small white plate. Show the real soft bread texture and a modest visible Nutella filling in one naturally opened bite; do not add ingredients or toppings. Whole serving fully visible and thumbnail readable. Same striking catalog setup: saturated deep red background with bright halo and glossy red tabletop, dramatic bright controlled studio light, appetizing tactile baked crust and soft interior. Dessert only: no ice, no water, no condensation, no bottle, no other products. No people, hands, utensils, garnish, extra text, slogans, watermark.”
 
-#### Bella Elena (pere e cioccolato) — `xmenu-20261202-bella-elena.jpg`
+#### Bella Elena (pere e cioccolato) — `pizzaos-20261202-bella-elena.jpg`
 
-PNG sorgente `exec-ca14213e-782f-4a6b-bec8-bff8c1aa2995.png`. Controllo: porzione singola a base pera e cioccolato, senza decorazioni estranee. Forma specifica non disponibile nella scheda XMenu; presentazione illustrativa.
+PNG sorgente `exec-ca14213e-782f-4a6b-bec8-bff8c1aa2995.png`. Controllo: porzione singola a base pera e cioccolato, senza decorazioni estranee. Forma specifica non disponibile nella scheda commerciale fornita; presentazione illustrativa.
 
 Prompt: “Square 1:1 photorealistic restaurant menu product photograph of one elegant single-portion Bella Elena pear-and-chocolate dessert from an Italian pastry shop. Show only a clearly recognizable pear and chocolate dessert, with pear as the defining form and chocolate as the only visible accompaniment; restrained, plausible pastry presentation without inventing garnish or unrelated ingredients. One centered portion fully in frame and recognizable in a small thumbnail, on a simple understated plate. Deep vivid red studio background, soft luminous halo, glossy reflective red tabletop, intense polished advertising lighting, appetizing natural texture and controlled highlights, consistent with a premium red dessert catalog. Dessert only: no ice, water, condensation, people, hands, extra products, berries, nuts, added text, slogans, watermark.”
 
@@ -74,7 +76,7 @@ PNG sorgente `exec-f4ac3157-7deb-4cd3-bc99-3220b9971274.png`. Controllo: fetta c
 
 Prompt: “Square 1:1 photorealistic restaurant menu product photograph of one individual slice of pistachio cheesecake, creamy cheesecake layers with a clearly visible pistachio-green topping or pistachio layer, no additional garnish or ingredients. Centered on a plain small white plate, slice fully visible and recognizable at thumbnail scale. Deep vivid red background with luminous halo and glossy reflective red tabletop, strong bright controlled studio lighting, attractive realistic texture, same cohesive high-energy pastry catalog. Dessert only: no ice, water, condensation, people, hands, other products, berries, nuts scattered around, added text, slogans, watermark.”
 
-#### Crostatina al pistacchio e cioccolato — `xmenu-20261202-crostatina-pistacchio.jpg`
+#### Crostatina al pistacchio e cioccolato — `pizzaos-20261202-crostatina-pistacchio.jpg`
 
 PNG sorgente `exec-3dcdfeaa-03d9-476f-b7ad-d61395ba85ce.png`. Controllo: una crostatina con frolla, ripieno visibile al pistacchio e cioccolato; nessun ingrediente diverso.
 
@@ -88,14 +90,14 @@ I JPEG sono 1254 × 1254 pixel, validati con decodifica durante conversione, JPE
 | --- | --- | --- |
 | `demo-menu-20261125-coca-cola` | `dc974c2b-560e-40a6-b32f-e23ad3f09f67` | `demo-menu-20261125-coca-cola.jpg` |
 | `demo-menu-20261125-coca-zero` | `13f38174-ae26-49b0-a107-499d08b44be7` | `demo-menu-20261125-coca-zero.jpg` |
-| `xmenu-20261202-coca-zero-dark` | `058fce7e-8625-49df-be31-1d35bb15af7a` | `xmenu-20261202-coca-zero-dark.jpg` |
+| `pizzaos-20261202-coca-zero-dark` | `058fce7e-8625-49df-be31-1d35bb15af7a` | `pizzaos-20261202-coca-zero-dark.jpg` |
 | `demo-menu-20261125-acqua-naturale` | `20452d6a-379f-4093-bf0d-122772d4321f` | `demo-menu-20261125-acqua-naturale.jpg` |
 | `demo-menu-20261125-acqua-frizzante` | `4eb9565f-ce9d-41e6-af7b-f869c0cd8538` | `demo-menu-20261125-acqua-frizzante.jpg` |
 | `demo-menu-20261125-bocconcini-nutella` | `d5e3d851-d2d0-47c0-87db-84bd2e53519f` | `demo-menu-20261125-bocconcini-nutella.jpg` |
-| `xmenu-20261202-bella-elena` | `a6b7a43b-99bd-460d-89ef-3cf3af43af1e` | `xmenu-20261202-bella-elena.jpg` |
+| `pizzaos-20261202-bella-elena` | `a6b7a43b-99bd-460d-89ef-3cf3af43af1e` | `pizzaos-20261202-bella-elena.jpg` |
 | `demo-menu-20261125-sacher` | `1dc42ab4-5fd8-440c-ab5c-6e11411974f4` | `demo-menu-20261125-sacher.jpg` |
 | `demo-menu-20261125-cheesecake-rossi` | `473e096e-1eed-43fb-9918-488b2d0ffd94` | `demo-menu-20261125-cheesecake-rossi.jpg` |
 | `demo-menu-20261125-cheesecake-pistacchio` | `a6ca6aa7-0d89-4e62-a5dc-e1ce69c90029` | `demo-menu-20261125-cheesecake-pistacchio.jpg` |
-| `xmenu-20261202-crostatina-pistacchio` | `4060e384-6cf1-4a92-96e7-e97692e52a04` | `xmenu-20261202-crostatina-pistacchio.jpg` |
+| `pizzaos-20261202-crostatina-pistacchio` | `4060e384-6cf1-4a92-96e7-e97692e52a04` | `pizzaos-20261202-crostatina-pistacchio.jpg` |
 
 Verifica online: tutti gli 11 URL immagine pubblici del client hanno risposto HTTP 200 con `Content-Type: image/jpeg`; i byte ricevuti corrispondono alle dimensioni degli asset caricati. Il catalogo pubblico ha restituito 40 prodotti su 43: 10 degli 11 richiesti risultano nel catalogo; il bocconcino alla Nutella, attualmente esaurito, non è esposto dal client. La foto di quel prodotto è comunque associata nel menu pubblicato e il suo URL risponde HTTP 200. La transazione ha confrontato i dati commerciali e di ricetta prima/dopo per i prodotti richiesti, ha verificato che gli altri prodotti non cambiassero e ha controllato ordini, altre sedi e altre bozze. L'associazione sulla prima Coca-Cola era stata completata dal pannello prima della richiesta di passare al flusso API; gli altri dieci file sono stati caricati tramite la route di servizio `POST /v1/pilot/stores/:id/menu-images`.
