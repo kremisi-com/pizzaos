@@ -14,6 +14,29 @@ async function openCheckout(page: Page, draft = cart) {
   await expect(page.getByRole("radio", { name: draft.mode === "pickup" ? "Ritiro in pizzeria" : "Consegna a domicilio" })).toBeChecked();
 }
 
+test("un solo clic invia anche con proprietà del preventivo riordinate", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
+  let quotes = 0;
+  let checkouts = 0;
+  page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/checkouts")) checkouts++; });
+  await page.route("**/api/pilot/v1/pilot/quote", async route => {
+    const response = await route.fetch();
+    const quote: unknown = await response.json();
+    quotes++;
+    // Equivalent JSON from different service/storage paths must not require another confirmation.
+    const json: unknown = JSON.parse(JSON.stringify(quote, (_key, value: unknown) => quotes > 1 && value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).reverse()) : value));
+    await route.fulfill({ response, json });
+  });
+  await openCheckout(page);
+  const confirm = page.getByRole("button", { name: "Conferma e invia ordine", exact: true });
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true, level: 1 })).toBeVisible();
+  expect(checkouts).toBe(1);
+  await expect(confirm).toHaveCount(0);
+});
+
 test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibile", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
   await openCheckout(page);

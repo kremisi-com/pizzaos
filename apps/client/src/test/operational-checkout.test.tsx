@@ -206,6 +206,18 @@ describe("checkout operativo con verifica implicita", () => {
     expect(fake.checkout.mock.calls[0]?.[0].fingerprint).toBe(`preventivo-${total}`);
   });
 
+  it("invia al primo clic anche se il servizio riordina le proprietà del riepilogo", async () => {
+    const fake = checkoutFixture(); await openCheckout(fake); await ready();
+    fake.state.quote.lines = fake.state.quote.lines.map(line => ({
+      notes: line.notes, optionIds: line.optionIds, unitCents: line.unitCents,
+      quantity: line.quantity, name: line.name, productId: line.productId
+    }));
+    domFireEvent.click(confirmButton());
+    await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(fake.quote).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["slot_unavailable", "product_unavailable", "inventory_changed", "service_unavailable"])("non invia se il controllo finale fallisce con %s", async code => {
     const fake = checkoutFixture(); await openCheckout(fake); await ready();
     fake.quote.mockRejectedValueOnce({ code }); domFireEvent.click(confirmButton());

@@ -38,6 +38,17 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
+  it("mostra il carrello anche mentre lo storico autenticato resta in attesa", async () => {
+    const { api } = fixture();
+    api.session = async () => ({ actor: { id: "customer", name: "Cliente", email: "customer@example.test" }, superadmin: false, storeIds: [] });
+    api.orders = vi.fn(() => new Promise<Awaited<ReturnType<IndividualApi["orders"]>>>(() => {}));
+    seed();
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByRole("button", { name: "Aumenta quantità Margherita" });
+    expect(domScreen.queryByText("Caricamento del menu…")).toBeNull();
+    expect(persistedCart().lines[0].quantity).toBe(2);
+  });
+
   it("attende il catalogo senza mostrare identificativi o false indisponibilità", async () => {
     const { api, store } = fixture();
     let resolveCatalog!: (store: IndividualStore) => void;

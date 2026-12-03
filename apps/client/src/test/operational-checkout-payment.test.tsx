@@ -164,4 +164,38 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta");
     expect(fake.checkout).not.toHaveBeenCalled();
   });
+
+  it("mostra il successo al primo clic se la riconciliazione perde la risposta ma lo storico conferma il pagamento", async () => {
+    const fake = paymentFixture(true);
+    fake.orders.mockResolvedValueOnce([]);
+    fake.reconcile.mockRejectedValueOnce(new TypeError("Connessione interrotta"));
+    seedDraft(false);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+    await domScreen.findByText(/3331234567/);
+    domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
+    await confirmProviderPayment();
+    await domScreen.findByRole("link", { name: "Segui l'ordine" });
+    expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(provider.confirmCardPayment).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem("pizzaos.individual-checkout.v1")).toBeNull();
+    expect(domScreen.queryByRole("button", { name: /Recupera tentativo|Riprendi pagamento/ })).toBeNull();
+  });
+
+  it("conserva il tentativo se lo storico conferma soltanto un altro ordine", async () => {
+    const fake = paymentFixture(true);
+    const readOrders = fake.api.orders;
+    fake.api.orders = vi.fn(async () => (await readOrders()).map(order => ({ ...order, id: "altro-ordine" })));
+    vi.mocked(fake.api.orders).mockResolvedValueOnce([]);
+    fake.reconcile.mockRejectedValueOnce(new TypeError("Connessione interrotta"));
+    seedDraft(false);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+    await domScreen.findByText(/3331234567/);
+    domFireEvent.click(domScreen.getByRole("radio", { name: "Carta" }));
+    await confirmProviderPayment();
+    await domScreen.findByRole("button", { name: "Recupera tentativo ordine" });
+    expect(domScreen.queryByRole("heading", { name: "Ordine inviato" })).toBeNull();
+    expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(provider.confirmCardPayment).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem("pizzaos.individual-checkout.v1")).toContain("ordine-carta");
+  });
 });

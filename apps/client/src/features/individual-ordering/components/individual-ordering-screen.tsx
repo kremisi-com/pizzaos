@@ -7,6 +7,7 @@ import type { CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualC
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
+import { orderingValueSnapshot } from "../ordering-value";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { IndividualAdditions } from "./individual-additions";
 import { IndividualCheckout as OperationalCheckout } from "./individual-checkout";
@@ -22,9 +23,9 @@ import styles from "./individual-ordering.module.css";
 import checkoutStyles from "./individual-checkout.module.css";
 
 const EMPTY_CART: IndividualCart = { storeId: "", lines: [], mode: "pickup", slotId: null, notes: "" };
-const catalogTerms = (store: IndividualStore) => JSON.stringify({ id: store.id, acceptingOrders: store.acceptingOrders,
+const catalogTerms = (store: IndividualStore) => orderingValueSnapshot({ id: store.id, acceptingOrders: store.acceptingOrders,
   menu: store.menu, products: store.products, ingredients: store.ingredients, slots: store.slots, deliveryBands: store.deliveryBands });
-const confirmedTerms = (quote: IndividualQuote) => JSON.stringify([quote.subtotalCents, quote.deliveryCents, quote.totalCents,
+const confirmedTerms = (quote: IndividualQuote) => orderingValueSnapshot([quote.subtotalCents, quote.deliveryCents, quote.totalCents,
   quote.flexibleDiscountCents, quote.promotions, quote.lines, quote.slotId, quote.slotStartsAt, quote.slotEndsAt]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const statusLabels: Record<IndividualOrder["status"], string> = {
@@ -123,7 +124,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const onCardReady = useCallback((confirm: ConfirmIndividualPayment | null) => { confirmPayment.current = confirm; setCardReady(Boolean(confirm)); }, []);
   const invalidatePromotionQuote = useCallback(() => { quoteRequest.current++; setQuote(null); setQuoteRetry(value => value + 1); }, []);
 
-  const reloadOrders = useCallback(async () => { setOrders(await api.orders()); setBenefitsRefresh(value => value + 1); }, [api]);
+  const reloadOrders = useCallback(async () => {
+    const next = await api.orders(); setOrders(next); setBenefitsRefresh(value => value + 1); return next;
+  }, [api]);
   const load = useCallback(async () => {
     setError(""); setOutsideDeliveryArea(false);
     try {
@@ -140,11 +143,14 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!draftLoaded.current || cartRef.current.storeId !== chosen.storeId) cartGeneration.current = readGeneration(chosen.storeId);
       draftLoaded.current = true;
       cartRef.current = chosen; setCart(chosen); setQuote(null); quoteRequest.current++;
+      // Browsing the menu/cart does not depend on the account's order history.
+      // Checkout still waits for history before allowing a new economic attempt.
+      if (view === "menu" || view === "cart") setLoaded(true);
       if (nextSession.actor) await reloadOrders();
       else setOrders([]);
       setLoaded(true);
     } catch (failure) { setError(errorText(failure)); setLoaded(true); }
-  }, [api, reloadOrders]);
+  }, [api, reloadOrders, view]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (checkoutOpen) checkoutRef.current?.focus(); }, [checkoutOpen, loaded, stores.length]);
   useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
@@ -330,7 +336,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
       if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
-      await reloadOrders().catch(() => undefined);
+      const latest = await reloadOrders().catch(() => undefined);
+      const known = attemptRef.current;
+      const recovered = known?.key === submitted.key && known.orderId
+        ? latest?.find(order => order.id === known.orderId && order.customerId === submitted.actorId) : undefined;
+      if (recovered?.submittedAt && recovered.status !== "cancelled" && recovered.status !== "pending_payment") {
+        clearSubmittedCart(recovered, known); setError("");
+      }
     } finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
@@ -473,7 +485,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         </li>)}</ul>
         {order.status === "awaiting_customer" && <p className={styles.notice}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
         {["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <div><label>Note ordine {order.id}<textarea maxLength={1000} value={editedNotes[order.id] ?? order.notes} onChange={event => setEditedNotes(current => ({ ...current, [order.id]: event.target.value }))} /></label><button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "notes")}>Aggiorna note</button></div>}
-        <IndividualAdditions api={api} order={order} avoid={preferences.avoid} onChanged={reloadOrders} />
+        <IndividualAdditions api={api} order={order} avoid={preferences.avoid} onChanged={async () => { await reloadOrders(); }} />
         <div className={styles.actions}>
           {order.status === "pending_payment" && order.payment !== "failed" && <><button type="button" disabled={busy} onClick={() => void recover(order, false)}>Verifica pagamento</button>{order.payment === "requires_action" && (view === "menu" ? <a className={styles.linkButton} href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a> : <button type="button" disabled={busy} onClick={() => { setCheckoutOpen(true); setMethod("card"); setResumeOrderId(order.id); setNotice("Completa i dati della carta nel pagamento sicuro e premi Riprendi pagamento."); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Completa pagamento esistente</button>)}</>}
           {["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "cancel")}>Annulla ordine</button>}
