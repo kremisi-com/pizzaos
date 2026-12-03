@@ -63,7 +63,6 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     expect(exclusive).toBeDefined();
     expect(other).toBeDefined();
     const exclusiveLabel = formatOrderWindow(exclusive!.startsAt, exclusive!.endsAt, exclusive!.timeZone);
-    const otherLabel = formatOrderWindow(other!.startsAt, other!.endsAt, other!.timeZone);
 
     await page.goto(`${clientOrigin}/ordina`);
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
@@ -72,7 +71,8 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     await page.getByLabel("Quando?").selectOption(exclusive!.id);
     await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
-    await expect(page.getByText(`Orario: ${exclusiveLabel}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
+    await expect(page.getByText(/^Orario:/)).toHaveCount(0);
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
     await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
     await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
@@ -95,7 +95,8 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
     await page.getByLabel("Quando?").selectOption(other!.id);
     await page.getByRole("button", { name: "Verifica totale gruppo" }).click();
-    await expect(page.getByText(`Orario: ${otherLabel}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
+    await expect(page.getByText(/^Orario:/)).toHaveCount(0);
     await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
     await page.getByRole("button", { name: "Conferma ordine di gruppo" }).click();
     await expect(page.getByText("Ordine di gruppo inviato.", { exact: true })).toBeVisible();

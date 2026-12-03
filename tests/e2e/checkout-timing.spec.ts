@@ -45,6 +45,8 @@ test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobil
   const summary = page.getByRole("region", { name: "Riepilogo da confermare" });
   await expect(summary).toContainText("Orario flessibile - 3% sconto");
   await expect(summary).toContainText("0,48");
+  await expect(summary.getByText(/^Orario:/)).toHaveCount(0);
+  await expect(slots.getByRole("radio").first()).toBeChecked();
   await page.reload();
   await expect(timing).toHaveValue("flexible");
   await expect(slots.getByRole("radio").first()).toBeChecked();

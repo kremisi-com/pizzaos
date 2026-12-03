@@ -66,7 +66,7 @@ describe("fasce orarie dell’ordine individuale", () => {
     vi.useRealTimers();
   });
 
-  it("lascia visibile la fascia al completo e mostra nel riepilogo quella disponibile per Appena possibile", async () => {
+  it("lascia visibile la fascia al completo senza ripetere l’orario nel riepilogo", async () => {
     const f = calendarApi(0);
     renderDom(<IndividualOrderingScreen api={f.api} />);
     await addPizza();
@@ -78,7 +78,7 @@ describe("fasce orarie dell’ordine individuale", () => {
     chooseOption(domScreen.getByRole<HTMLOptionElement>("option", { name: /Appena possibile/i }));
     verifyTotal();
     await domScreen.findByRole("heading", { name: "Riepilogo da confermare" });
-    expect(await domScreen.findByText(laterLabel, { selector: ":not(option)" })).toBeDefined();
+    expect(domScreen.queryByText(/^Orario:/)).toBeNull();
     expect(f.quote).toHaveBeenLastCalledWith(expect.objectContaining({ slotId: null }));
   });
 
@@ -93,7 +93,7 @@ describe("fasce orarie dell’ordine individuale", () => {
     domFireEvent.change(domScreen.getByLabelText(/Telefono per l['’]ordine/), { target: { value: "3331234567" } });
     domFireEvent.change(domScreen.getByLabelText("Come paghi?"), { target: { value: "cash" } });
     verifyTotal();
-    await domScreen.findByText(currentLabel, { selector: ":not(option)" });
+    await domScreen.findByRole("heading", { name: "Riepilogo da confermare" });
     const submit = await domScreen.findByRole<HTMLButtonElement>("button", { name: "Conferma e invia ordine" });
     await domWaitFor(() => expect(submit.disabled).toBe(false));
     domFireEvent.click(submit);
@@ -103,7 +103,7 @@ describe("fasce orarie dell’ordine individuale", () => {
     expect(f.checkout).toHaveBeenCalledTimes(1);
     chooseOption(domScreen.getByRole<HTMLOptionElement>("option", { name: laterLabel }));
     verifyTotal();
-    await domScreen.findByText(laterLabel, { selector: ":not(option)" });
+    await domScreen.findByRole("heading", { name: "Riepilogo da confermare" });
     expect(f.quote).toHaveBeenLastCalledWith(expect.objectContaining({ slotId: later.id, lines: expect.arrayContaining([expect.objectContaining({ productId: pizza.id, quantity: 2 })]) }));
   });
 });

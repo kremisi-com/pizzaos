@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderWindow, productType, type IndividualProduct, type IndividualQuote } from "@pizzaos/domain";
+import { productType, type IndividualProduct, type IndividualQuote } from "@pizzaos/domain";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
@@ -67,7 +67,6 @@ export function CheckoutSummary({ quote, products, children }: { quote: Individu
       <div className={styles.total}><dt>Totale</dt><dd>{money(quote.totalCents)}</dd></div>
     </dl>}
     {children}
-    <p className={styles.muted}>Orario: {formatOrderWindow(quote.slotStartsAt, quote.slotEndsAt, quote.slotTimeZone)}</p>
   </section>;
 }
 

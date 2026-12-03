@@ -61,3 +61,5 @@ Dopo submission autorevole la conferma monta il banner facoltativo della [featur
 Durante il primo pagamento carta e il recupero, la conferma in corso mantiene montati i campi sicuri fino al termine di Stripe/3DS e della rilettura canonica, anche se una lettura concorrente espone l'ordine come processing o requires_action. Le revisioni continuano ad applicarsi; conclusa l'operazione prevale lo stato autorevole. Contanti e totale zero non richiedono una conferma carta; dati carta e clientSecret non vengono persistiti. Contratto indipendente `src/test/individual-payment-live-update.contract.test.tsx`, insieme alle prove checkout e recupero preesistenti.
 
 Nel checkout operativo, un indirizzo fuori zona evidenzia in rosso il messaggio nel riepilogo fisso e riporta automaticamente alla scelta Modalità, con «Ritiro in pizzeria» visibile e focus sulle opzioni. [Comportamento e verifiche](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#indirizzo-di-consegna).
+
+Il riepilogo da confermare non ripete la riga «Orario»; data e fascia restano nel selettore. La regola vale per checkout individuale, gruppo e vista inline.
