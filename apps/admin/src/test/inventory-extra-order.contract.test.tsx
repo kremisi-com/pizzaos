@@ -48,10 +48,25 @@ describe("Magazzino: ordine extra", () => {
     const f = setup();
     const { dialog } = open();
     const rows = within(dialog).getAllByRole("listitem");
-    const dataTransfer = { setData: vi.fn(), getData: vi.fn(() => "olive"), effectAllowed: "move" };
-    fireEvent.dragStart(rows[1], { dataTransfer });
-    fireEvent.dragOver(rows[0], { dataTransfer });
-    fireEvent.drop(rows[0], { dataTransfer });
+    rows.forEach((row, index) => {
+      Object.defineProperties(row, {
+        offsetTop: { value: index * 90 }, offsetHeight: { value: 80 },
+        setPointerCapture: { value: vi.fn() }, hasPointerCapture: { value: () => false },
+      });
+    });
+    function pointer(type: string, y: number) {
+      fireEvent(rows[1], Object.assign(new MouseEvent(type, { bubbles: true, clientX: 20, clientY: y, button: 0 }), { pointerId: 1 }));
+    }
+    pointer("pointerdown", 130);
+    pointer("pointermove", -100);
+    expect(f.onSave).not.toHaveBeenCalled();
+    pointer("pointercancel", -100);
+    pointer("pointerup", -100);
+    expect(names(dialog)).toEqual(["Mozzarella", "Olive"]);
+    expect(f.onSave).not.toHaveBeenCalled();
+    pointer("pointerdown", 130);
+    pointer("pointermove", -100);
+    pointer("pointerup", -100);
     expect(names(dialog)).toEqual(["Olive", "Mozzarella"]);
     await waitFor(() => expect(f.onSave).toHaveBeenCalledTimes(1));
     const saved = f.onSave.mock.calls[0][0];
@@ -69,6 +84,19 @@ describe("Magazzino: ordine extra", () => {
     await waitFor(() => expect(reloaded.onSave).toHaveBeenCalledTimes(2));
     expect(reloaded.onSave.mock.lastCall?.[0].ingredients[0].extra).toMatchObject({ order: 1, dose: 5 });
     expect(names(open().dialog)).toEqual(["Olive", "Mozzarella"]);
+  });
+
+  it("chiude solo sullo sfondo e restituisce il focus, senza salvare", () => {
+    const f = setup();
+    const { button, dialog } = open();
+    fireEvent.pointerDown(dialog, { clientX: -10, clientY: -10 });
+    fireEvent.click(within(dialog).getByRole("heading"));
+    expect(dialog).toBeInTheDocument();
+    fireEvent(dialog, new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 }));
+    fireEvent.click(dialog, { clientX: -10, clientY: -10 });
+    expect(dialog).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(f.onSave).not.toHaveBeenCalled();
   });
 
   it("espone comandi tastiera, disabilita gli estremi e restituisce focus su Escape", async () => {

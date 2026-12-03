@@ -115,16 +115,36 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   const rows = orderDialog.getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Mozzarella senza lattosio");
+  const beforeDrag = await (await context.request.get(path)).json() as IndividualStore;
+  const source = await rows.last().boundingBox();
+  const target = await rows.first().boundingBox();
+  if (!source || !target) throw new Error("Righe extra non visibili");
+  await page.mouse.move(source.x + 70, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 70, target.y + target.height / 2 - 8, { steps: 15 });
+  const overlay = orderDialog.locator('[aria-hidden="true"]').filter({ hasText: "Olive" });
+  await expect(overlay).toBeVisible();
+  await expect.poll(() => rows.first().evaluate(node => new DOMMatrix(getComputedStyle(node).transform).m42)).toBeGreaterThan(10);
+  // Pointer movement previews the order; only release commits it.
+  const beforeDrop = await (await context.request.get(path)).json() as IndividualStore;
+  expect(beforeDrop.configurationRevision).toBe(beforeDrag.configurationRevision);
+  await page.screenshot({ path: "test-results/inventory-extras/extra-order-drag.png" });
   const saving = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
-  await rows.last().dragTo(rows.first());
+  await page.mouse.up();
   expect((await saving).ok()).toBe(true);
   await expect(rows.first()).toContainText("Olive");
+  const toast = orderDialog.getByRole("status").filter({ hasText: "Configurazione salvata." });
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveCSS("opacity", "1");
   await page.screenshot({ path: "test-results/inventory-extras/extra-order-dialog.png" });
   await orderDialog.getByRole("button", { name: "Chiudi", exact: true }).click();
   await expect(page.getByRole("button", { name: "Imposta ordine extra", exact: true })).toBeFocused();
   await page.reload();
   await page.getByRole("button", { name: "Imposta ordine extra", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Imposta ordine extra", exact: true }).getByRole("listitem").first()).toContainText("Olive");
+  await page.mouse.click(10, 10);
+  await expect(orderDialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Imposta ordine extra", exact: true })).toBeFocused();
   expect((await (await context.request.get(`${path}/menu-admin`)).json() as MenuWorkspace).revision).toBe(revision);
   const customer = await browser.newContext();
   try {
@@ -138,4 +158,21 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
     await dialog.getByRole("button", { name: "Mozzarella senza lattosio escluso", exact: true }).click();
     await expect(dialog.getByTestId("customization-total-value")).toHaveText("9,30 €");
   } finally { await customer.close(); }
+  // A long list scrolls independently of the fixed close control.
+  const current = await (await context.request.get(path)).json() as IndividualStore;
+  const extra = current.ingredients.find(item => item.id === "a-mozzarella")!;
+  current.ingredients.push(...Array.from({ length: 20 }, (_, index) => ({
+    ...extra, id: `scroll-extra-${index}`, extra: { ...extra.extra!, order: index + 2 },
+  })));
+  expect((await context.request.put(path, { headers, data: current })).ok()).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: "Imposta ordine extra", exact: true }).click();
+  const close = orderDialog.getByRole("button", { name: "Chiudi", exact: true });
+  const beforeScroll = await close.boundingBox();
+  const scroller = orderDialog.getByRole("list").locator("..");
+  await scroller.hover();
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect((await close.boundingBox())?.y).toBe(beforeScroll?.y);
+  await close.click();
 });

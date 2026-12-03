@@ -68,6 +68,19 @@
 .extraOrderItem:active { cursor: grabbing; }
 .extraOrderItem > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .extraDragHandle { font-size: 1.5rem; }
+.extraOrderDialog { padding: 0; overflow: visible; }
+.extraOrderDialog[open] { display: flex; flex-direction: column; }
+.extraOrderHeader { position: relative; flex-shrink: 0; padding: 28px 28px 0; }
+.extraOrderHeader h2 { margin: 0; padding-right: 52px; }
+.extraOrderHeader p { margin-bottom: 0; }
+.extraOrderHeader .extraOrderClose { position: absolute; top: 16px; right: 16px; width: 42px; padding: 0; font-size: 28px; }
+.extraOrderScroller { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 28px 28px; }
+.extraOrderList { margin: 0; }
+.extraOrderItem { box-sizing: border-box; touch-action: none; user-select: none; transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.extraOrderItem .actions { margin-top: 0; flex-wrap: nowrap; }
+.extraOrderOverlay { position: fixed; top: 0; left: 0; z-index: 1; pointer-events: none; box-shadow: 0 12px 30px rgb(10 56 79 / 22%); border-color: var(--pizzaos-color-primary); cursor: grabbing; transition: none; will-change: transform; }
+.extraOrderAnnouncement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .extraOrderItem { transition: none; } }
 .palettePreview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px; margin: 12px 0; border-radius: 12px; background: var(--pizzaos-color-background-accent); border: 1px solid var(--pizzaos-color-border); }
 .palettePrimary, .paletteSecondary, .paletteSelection { display: inline-flex; padding: 12px 20px; border-radius: 24px; font-weight: 650; }
 .palettePrimary { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); }

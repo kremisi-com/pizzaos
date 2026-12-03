@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import styles from "./admin-toast.module.css";
 
 import { AdminToastContext as ToastContext, type ToastTone } from "../features/notifications";
@@ -11,6 +12,7 @@ const duration = 6000;
 
 export function AdminToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [toastTarget, setToastTarget] = useState<HTMLElement | null>(null);
   const nextId = useRef(0);
   const visible = useRef<ToastMessage[]>([]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -47,15 +49,16 @@ export function AdminToastProvider({ children }: { children: ReactNode }) {
     visible.current = [];
   }, []);
 
-  return <ToastContext.Provider value={{ showToast }}>
-    {children}
-    <aside className={styles.stack} aria-label="Notifiche">
+  const stack = <aside className={styles.stack} aria-label="Notifiche">
       {toasts.map(toast => <div key={toast.id} className={`${styles.toast} ${styles[toast.tone]}`}
         role={toast.tone === "error" ? "alert" : "status"}
         aria-live={toast.tone === "error" ? "assertive" : "polite"}>
         <span>{toast.message}</span>
         <button type="button" className={styles.dismiss} aria-label="Chiudi notifica" onClick={() => dismiss(toast.id)}>×</button>
       </div>)}
-    </aside>
+    </aside>;
+  return <ToastContext.Provider value={{ showToast, setToastTarget }}>
+    {children}
+    {toastTarget ? createPortal(stack, toastTarget) : stack}
   </ToastContext.Provider>;
 }

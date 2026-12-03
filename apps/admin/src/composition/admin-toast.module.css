@@ -29,7 +29,7 @@
 .error { border-color: var(--pizzaos-color-critical); background: var(--pizzaos-color-critical-soft); color: var(--pizzaos-color-critical-foreground); }
 .success { border-color: var(--pizzaos-color-border); background: var(--pizzaos-color-success-soft); color: var(--pizzaos-color-success-foreground); }
 .info { border-color: var(--pizzaos-color-border); background: var(--pizzaos-color-info-soft); color: var(--pizzaos-color-info-foreground); }
-.dismiss { flex: 0 0 auto; border: 0; background: transparent; color: currentColor; cursor: pointer; font: inherit; font-size: 20px; line-height: 1; }
+.toast .dismiss { flex: 0 0 auto; min-height: 0; padding: 0; border: 0; background: transparent; color: currentColor; cursor: pointer; font: inherit; font-size: 20px; line-height: 1; }
 
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 

@@ -478,3 +478,5 @@ Andrea richiede di togliere l'inserimento del telefono dal checkout e conferma l
 ## Extra e ordine dal Magazzino — 3 dicembre 2026
 
 Andrea conferma: mozzarella senza lattosio come extra ordinario, esclusione manuale della mozzarella standard in Ingredienti, rimozione del gruppo Varianti dal menu interessato. In Magazzino **Imposta ordine extra** consente di ordinare tramite drag e drop tutti gli ingredienti Possibile extra. Posizioni persistenti per sede, comuni alle proiezioni Pizza/Panino; autosalvataggio e disponibilità seguono i flussi esistenti. [Regole](flows/store-configuration.md#ordinamento-degli-extra-nel-magazzino).
+
+Andrea approva l’anteprima grafica e richiede l’implementazione del trascinamento con card visibile e spostamento fluido delle righe vicine, salvataggio a ogni riordino con toast, chiusura cliccando sullo sfondo e X fissa dentro il modal in alto a destra.
