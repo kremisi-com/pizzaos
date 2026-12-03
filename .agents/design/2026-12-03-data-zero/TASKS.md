@@ -1,0 +1,1 @@
+- [x] **reset**: procedura test-only, contratti PostgreSQL, esecuzione online e verbale aggregato.

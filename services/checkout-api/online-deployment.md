@@ -1,5 +1,11 @@
 # Backend pilota online
 
+## Punto zero dati test — 3 dicembre 2026
+
+Alle 18:01:38 UTC è stato azzerato il solo `pizzaos_test` sul branch `br-rough-butterfly-bgla1pdz` del progetto `calm-glitter-31577798`, senza nuova copia di recupero, su richiesta di Andrea. Rimane La Pizza Speciale con configurazione, 51 prodotti pubblicati, 122 ingredienti, bozze, 46 immagini e due account staff; Napo Pizza eliminata. Ordini 22→0, gruppi 11→0, sessioni 8→0; storico cliente/economico, code, notifiche e copia congelata ripuliti. Conservazione integrale verificata prima del commit; storage entities aperto e proiezioni ricostruite. Produzione ancora senza tabelle applicative, locale/demo e provider esterni esclusi.
+
+Catalogo e immagine pubblica HTTP 200, sede eliminata 404; sessioni tecniche dei due account staff e storico vuoto verificati via proxy admin, poi sessioni rimosse. Nessun nuovo ordine o accesso Google/magic link reale. [Procedura](data-zero.md), [verifica e limiti](../../.agents/design/2026-12-03-data-zero/REVIEW.md). Questo intervento sui dati non attesta un nuovo deploy; le prove precedenti restano storiche della versione indicata.
+
 ## Ultimo stato registrato
 
 Il 3 dicembre 2026 è pubblicato il runtime `61d95db8814ff0ab47f6908f967612c05364f2ef`: scritture mirate Magazzino/Profilo e ricerca consegna Google. API `dpl_FiRAiPwpquxmEHvGVTtkUzGcd8xe`, admin/rider `dpl_BRgEo3FZ9VvT3dgoH5ACDR4y4uvX`, client `dpl_G92KWfbTwb56rkXjBSD7DSwLdXnu`, landing `dpl_ChmRMXWKhX3bpGABgxiUrB2mzLNu`: Ready sulla stessa SHA con alias pubblici verificati. Migrazione idempotente sul database test riuscita, entities e permessi conservati. Salvataggi autenticati a valori invariati, ricerca Google e rendering admin riusciti; health/pagine/proxy HTTP 200 e nessun error/fatal nei log dei quattro deployment nella finestra di 15 minuti osservata. [Prove e limiti del rilascio](../../.agents/design/2026-12-03-save-consistency/02-inventory-writes/REVIEW.md#stato-delle-prove-online). Il successivo commit di sola documentazione conserva questo runtime; gli alias vengono ricontrollati dopo il push finale.

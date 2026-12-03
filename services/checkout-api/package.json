@@ -18,6 +18,7 @@
     "benchmark:runtime": "tsx src/benchmarks/runtime-benchmark.ts",
     "benchmark:entities": "tsx src/benchmarks/entity-benchmark.ts",
     "groups:cleanup-development": "tsx src/cleanup-development-groups.ts",
+    "data:reset-development": "tsx src/reset-development-data-command.ts",
     "menu:import": "tsx src/import-menu.ts",
     "menu:migrate-pizza": "tsx src/migrate-pizza-menu.ts",
     "lint": "eslint src nitro.config.ts --max-warnings 0"

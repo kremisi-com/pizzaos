@@ -1,5 +1,9 @@
 # Stato corrente e punto zero
 
+## Punto zero dei dati test — 3 dicembre 2026
+
+Il test online è stato ripulito su richiesta di Andrea: rimane soltanto La Pizza Speciale con configurazione, catalogo/bozze, immagini e accessi staff. Napo Pizza, identità esclusivamente clienti e storico operativo/economico sono eliminati; sessioni invalidate e code vuote. Nessuna nuova copia di recupero. Produzione, locale, demo e registrazioni dei provider esterni esclusi. [Esito, controlli SQL/HTTP e limiti](../design/2026-12-03-data-zero/REVIEW.md). Le verifiche a due sedi riportate sotto sono evidenze storiche, non l'inventario dati corrente.
+
 ## Stabilizzazione verificata — 1 dicembre 2026
 
 Andrea ha approvato il pilota sandbox a due sedi/venti sessioni e l'integrazione dei lavori web concorrenti. La candidata sostituisce polling/SSE con revisioni Neon Realtime e il Daemon con job durevoli ammessi prima del commit. Conferma di uscita protegge gli autosalvataggi; la bonifica delle sole configurazioni obsolete conserva gli acquisti storici. [Scelte, audit e gate SDD](../design/2026-11-30-neon-realtime/design.md).
