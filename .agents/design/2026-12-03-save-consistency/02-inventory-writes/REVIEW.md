@@ -15,4 +15,10 @@ Nessuna tabella, colonna o conversione giacenze nuova: schema invariato. La migr
 
 ## Stato delle prove online
 
-La presenza online della fase 02 non è attestata da questi risultati locali. Verrà registrata dopo commit/push con SHA, deployment, alias e smoke autenticato a valori invariati; nessun successo locale implica una verifica remota.
+Il 3 dicembre 2026 il commit `61d95db8814ff0ab47f6908f967612c05364f2ef` è stato inviato e verificato su `origin/main`. Deploy automatici Ready sulla stessa SHA: API `dpl_FiRAiPwpquxmEHvGVTtkUzGcd8xe`, admin/rider `dpl_BRgEo3FZ9VvT3dgoH5ACDR4y4uvX`, client `dpl_G92KWfbTwb56rkXjBSD7DSwLdXnu`, landing `dpl_ChmRMXWKhX3bpGABgxiUrB2mzLNu`; alias pubblici corrispondenti.
+
+Migrazione idempotente rieseguita sul solo `pizzaos_test` PG18: modalità entities e scritture aperte conservate, permessi applicativi verificati, nessuna nuova conversione/bootstrap. Smoke autenticato via proxy admin: lettura sede, `PUT inventory` con nome atteso e valore identici, `PUT profile` con valori correnti e nuova lettura, HTTP 200 con request ID; ingredienti, prodotti, menu, nome e indirizzo conservati. Admin reale renderizzato senza errori JavaScript. Le sessioni tecniche sono state eliminate.
+
+La ricerca consegna Google risponde HTTP 200 con un indirizzo geocodificato; chiave server configurata nel solo backend del pilota. Health API, pagine landing/client/admin/rider e sessioni anonime dei tre proxy rispondono 200. Nessun record error/fatal nei quattro deployment nella finestra di 15 minuti osservata dopo il rilascio. Queste prove non ripetono acquisti, Stripe/3DS, email o consegna push.
+
+Verifica locale del candidato: lint, typecheck, architettura e build dei 12 workspace riusciti; 2.843 test passati, zero skip. POC 8/8 riuscito; la matrice browser operativa estesa è ancora in esecuzione al momento di questa registrazione e non è dichiarata interamente verde.
