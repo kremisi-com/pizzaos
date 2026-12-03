@@ -46,6 +46,16 @@ function unavailableIncluded(): IndividualProduct {
 }
 
 describe("Impasti Menu e Box: contratto pubblico indipendente", () => {
+  it.each([false, true])("produce uno snapshot pizza JSON completo anche con topping inclusi: %s", withToppings => {
+    const child = pizza();
+    if (withToppings) child.pizza!.includedToppings = [{ sourceId: "pomodoro", ingredientIds: ["pomodoro"], available: true,
+      food: { contains: [], mayContain: [] } }];
+    const before = structuredClone(child);
+    const result = resolveMealComposition(menu(), [pick()], [child]);
+    expect(result.valid).toBe(true);
+    expect(JSON.parse(JSON.stringify(result.composition))).toStrictEqual(result.composition);
+    expect(child).toStrictEqual(before);
+  });
   it("espone il consigliato incluso e supplementi non negativi, senza opzioni estranee al gruppo", () => {
     const child = pizza(); const before = structuredClone(child);
     expect(mealIncludedDoughOptionId(child)).toBe("integrale");

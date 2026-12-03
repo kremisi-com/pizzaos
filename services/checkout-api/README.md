@@ -1,5 +1,7 @@
 # @pizzaos/checkout-api
 
+Il checkout carta delle Box/Menu con pizza conserva uno snapshot JSON valido anche per i topping inclusi. Il retry della richiesta originale recupera lo stesso ordine e pagamento; regressione PostgreSQL in `src/entity-ordering.contract.test.ts`.
+
 La scelta flessibile conserva la coppia `slotId`/`flexibleSlotId`, valida estremi contigui e giorno locale e assegna una sola finestra disponibile durante la verifica. La finalizzazione del preventivo applica il 3% dopo gli altri benefici sui soli prodotti non pagati, con breakdown coerente e fingerprint canonico. I campi persistono negli snapshot economici JSON delle entità interessate. [Regole e casi limite](../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario); test `src/flexible-ordering.acceptance.test.ts` e `src/flexible-promotions.acceptance.test.ts`.
 
 `GET /v1/pilot/stores/:id/ingredients/:ingredientId/removal` restituisce agli operatori un piano revisionato con tutti i riferimenti nel pubblicato e nelle bozze salvate. `POST` sullo stesso percorso applica scelte esaustive di rimozione/sostituzione e cancella la voce di Magazzino in una sola transazione, incrementando la revisione menu e aggiornando le revisioni live del catalogo. Il servizio rifiuta piani obsoleti, sostituti invalidi e ingredienti riservati da ordini individuali o gruppi. Gli ordini storici restano immutati. [Flusso e verifiche](../../.agents/product-definition/flows/store-configuration.md#eliminazione-guidata-di-un-ingrediente).

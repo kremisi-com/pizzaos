@@ -142,6 +142,29 @@ afterAll(async () => {
 }, 10000);
 
 describe('writer commerciale canonico per entità', () => {
+  it('salva e recupera un checkout carta Box con pizza e topping inclusi dopo perdita della risposta', async () => {
+    const configuration = store();
+    const pizza = configuration.products[0]!;
+    pizza.productType = 'pizza';
+    pizza.pizza = { kind: 'taste', sourceId: pizza.id, defaultSelections: [], includedToppings: [
+      { sourceId: 'topping', ingredientIds: ['ingredient-1'], available: true, food: { contains: [], mayContain: [] } }
+    ] };
+    configuration.products.push({ id: 'box', name: 'Box', description: '', priceCents: 1500, available: true,
+      allergens: [], ingredients: {}, options: [], productType: 'box', meal: { steps: [
+        { id: 'pizza', name: 'Pizza', alternatives: [{ productId: pizza.id, priceCents: 0 }] }
+      ] } });
+    const { a, b, payment } = await setup([configuration]); const alice = customer('alice');
+    const composition: IndividualCart = { ...cart(), lines: [{ productId: 'box', quantity: 1, notes: '', optionIds: [],
+      mealSelections: [{ stepId: 'pizza', productId: pizza.id, removedIngredientIds: [], notes: 'Ben cotta' }] }] };
+    const input = { ...await request(a.service, alice, composition), method: 'card' as const };
+    const sent = await a.service.checkout(alice, input);
+    const recovered = await b.service.checkout(alice, input);
+    expect(recovered.order.id).toBe(sent.order.id);
+    expect(recovered.order.quote).toStrictEqual(sent.order.quote);
+    expect(recovered.order.quote.lines[0]?.composition?.mealSteps?.[0]).toMatchObject({ productId: pizza.id, notes: 'Ben cotta' });
+    expect(payment.createEffects.size).toBe(1);
+    expect(await b.service.orders(alice)).toHaveLength(1);
+  }, 15000);
   it('rifiuta storage non attivato senza fallback automatico', async () => {
     const repository = createEntityOrderingRepository(poolA);
     await expect(repository.read!(() => null))

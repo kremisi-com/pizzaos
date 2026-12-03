@@ -190,6 +190,8 @@ Questi scenari restano requisiti di regressione; l'elenco non certifica che ogni
 - Rifiuto esplicito e annullamento automatico allo scadere del timeout.
 - Ordine in attesa di alternativa, sostituzione concordata via email/WhatsApp e ricreazione del carrello da ordine annullato.
 
+Le Box/Menu contenenti pizze mantengono uno snapshot JSON valido anche quando la composizione rimuove i metadati alimentari dei topping inclusi. Questi campi opzionali vengono omessi; il recupero del checkout carta riusa ordine e pagamento originali. Copertura PostgreSQL: [checkout e recupero per entità](../../../services/checkout-api/src/entity-ordering.contract.test.ts).
+
 Verifiche pertinenti: [servizio ordini](../../../services/checkout-api/src/ordering-service.test.ts), [recupero client](../../../apps/client/src/test/individual-recovery.test.tsx), [draft](../../../apps/client/src/test/individual-draft.test.ts) e [browser individuale](../../../tests/e2e/individual-ordering.spec.ts). [Strategia e prerequisiti dei test](../../../docs/testing/strategy.md). La prova su dispositivi fisici distinti resta aperta nel verbale online.
 
 

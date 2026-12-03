@@ -151,11 +151,15 @@ function mealChild(product: IndividualProduct, removed: Set<string>): Individual
     ingredients: filterRecipe(product.ingredients),
     ...(product.baseIngredientIds ? { baseIngredientIds: product.baseIngredientIds.filter(id => !removed.has(id)) } : {}),
     ...(product.pizzaRecipeSources ? { pizzaRecipeSources: product.pizzaRecipeSources.map(source => ({ ...source, ingredients: filterRecipe(source.ingredients) })) } : {}),
-    ...(product.pizza ? { pizza: { ...product.pizza, includedToppings: product.pizza.includedToppings?.map(source => ({
-      ...source, ingredientIds: source.ingredientIds.filter(id => !removed.has(id)), food: undefined,
-      // An entirely removed topping does not prevent the remaining recipe from being ordered.
-      available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available
-    })) } } : {}),
+    ...(product.pizza ? { pizza: { ...product.pizza, ...(product.pizza.includedToppings !== undefined ? {
+      includedToppings: product.pizza.includedToppings.map(source => {
+        const filtered = { ...source, ingredientIds: source.ingredientIds.filter(id => !removed.has(id)),
+          // An entirely removed topping does not prevent the remaining recipe from being ordered.
+          available: source.ingredientIds.every(id => removed.has(id)) ? true : source.available };
+        delete filtered.food;
+        return filtered;
+      })
+    } : {}) } } : {}),
     options: product.options.filter(option => option.sandwich || option.pizza && dimensions.has(option.pizza.kind)).map(option => ({ ...option,
       priceCents: option.sandwich || option.pizza?.kind === "dough" ? mealDoughOptions(product).find(dough => dough.optionId === option.id)?.priceCents ?? 0 : 0 })),
     groups: ordinary ? undefined : (product.groups ?? []).filter(group => dimensions.has(group.kind)) };
