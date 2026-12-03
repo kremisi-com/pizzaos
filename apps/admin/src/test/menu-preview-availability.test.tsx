@@ -39,10 +39,46 @@ it("non dichiara esaurita una fase con almeno un'alternativa disponibile", () =>
   expect(previewShortages(meal, children, ingredients.map(item => item.id === "boat" ? { ...item, stock: 1 } : item))).toEqual([]);
 });
 
+it("nei dettagli segnala solo le alternative esaurite anche se la fase resta componibile", () => {
+  const menu = { id: "menu", name: "Menu", products: [meal, ...children],
+    sections: [{ id: "test", name: "Elementi di test", productIds: [meal.id] }] };
+  const stock = ingredients.map(item => item.id === "boat" ? { ...item, stock: 1 } : item);
+  const { rerender } = render(<MenuPreview storeId="sede" menu={menu} ingredients={stock} />);
+  const phases = screen.getByText("Mostra fasi").parentElement!;
+  fireEvent.click(screen.getByText("Mostra fasi"));
+  expect(within(phases).getByText("Bocconcini · 0,00 €").closest("li")).toHaveTextContent("Esaurito");
+  expect(within(phases).getByText("Barchetta · 0,00 €").closest("li")).not.toHaveTextContent("Esaurito");
+  expect(screen.queryByText("Esaurito", { selector: "summary" })).toBeNull();
+  rerender(<MenuPreview storeId="sede" menu={menu} ingredients={stock} outOfStockBehavior="allow" />);
+  expect(within(phases).queryByText(/Esaurito/)).toBeNull();
+});
+
 it("ignora scorte null e gli extra facoltativi esauriti, aggiorna dopo il rifornimento", () => {
   const child = { ...children[0]!, options: [{ id: "extra", name: "Extra", priceCents: 100, ingredients: { extra: 1 } }] };
   expect(previewShortages(child, [child], ingredients)).toMatchObject([{ ingredients: [{ id: "bread" }] }]);
   expect(previewShortages(child, [child], ingredients.map(item => item.id === "bread" ? { ...item, stock: null } : item))).toEqual([]);
+});
+
+it.each([false, true])("distingue prodotti disattivati da scorte esaurite, anche nel caso misto %s", mixed => {
+  const unavailable = children.map((child, index) => ({ ...child, available: mixed && index === 1 }));
+  const stock = ingredients.map(item => ({ ...item, stock: mixed && item.id === "boat" ? 0 : null }));
+  render(<MenuPreview storeId="sede" menu={{ id: "menu", name: "Menu", products: [meal, ...unavailable],
+    sections: [{ id: "test", name: "Elementi di test", productIds: [meal.id] }] }} ingredients={stock} />);
+  fireEvent.click(screen.getByText("Mostra fasi"));
+  const phase = screen.getByText("Mostra fasi").parentElement!;
+  expect(within(phase).getByText("Bocconcini · 0,00 €").closest("li")).toHaveTextContent("Disattivato");
+  expect(within(phase).getByText("Barchetta · 0,00 €").closest("li")).toHaveTextContent(mixed ? "Esaurito" : "Disattivato");
+  const summary = screen.getByText(mixed ? "Esaurito" : "Non disponibile", { selector: "summary" });
+  fireEvent.click(summary);
+  const causes = summary.parentElement!;
+  expect(within(causes).getByText("Bocconcini: disponibilità disattivata nel menu.")).toBeVisible();
+  if (mixed) {
+    expect(within(causes).getByText("Barchetta: ingredienti esauriti (Barchetta pronta).")).toBeVisible();
+    expect(within(causes).getByText("Magazzino: Barchetta pronta · Scorta 0")).toBeVisible();
+  } else {
+    expect(within(causes).getByText("Barchetta: disponibilità disattivata nel menu.")).toBeVisible();
+    expect(within(causes).queryByText(/Scorta 0/)).toBeNull();
+  }
 });
 
 it("rispetta la modalità ordinabile e distingue la disattivazione manuale", () => {

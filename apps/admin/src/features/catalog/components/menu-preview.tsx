@@ -3,7 +3,7 @@ import type { IndividualIngredient, MenuDraft, OutOfStockBehavior } from "@pizza
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import styles from "./operational-catalog.module.css";
-import { previewShortages } from "../preview-availability";
+import { previewAlternativeAvailability, previewShortages } from "../preview-availability";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -71,14 +71,22 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
               {product.meal.steps.map(step => {
                 const rules = catalogStepRules(product, step);
                 return <div key={step.id}><p><strong>{step.name}</strong>{productType(product) === "box" && <span className={styles.small}> · {rules.min === rules.max ? `${rules.min} richieste` : `${rules.min}–${rules.max} scelte`} · {rules.allowRepeat ? "Ripetizioni consentite" : "Senza ripetizioni"}</span>}</p>
-                  <ul>{step.alternatives.map(alternative => <li key={alternative.productId}>{products.get(alternative.productId)?.name ?? "Prodotto non disponibile"} · {alternative.priceCents > 0 ? "+" : ""}{money.format(alternative.priceCents / 100)}{productType(product) === "box" && " per unità"}</li>)}</ul>
+                  <ul>{step.alternatives.map(alternative => {
+                    const child = products.get(alternative.productId);
+                    const availability = previewAlternativeAvailability(product, step, alternative.productId,
+                      describedProducts, ingredients, outOfStockBehavior === "allow");
+                    return <li key={alternative.productId}>{child?.name ?? "Prodotto non disponibile"} · {alternative.priceCents > 0 ? "+" : ""}{money.format(alternative.priceCents / 100)}{productType(product) === "box" && " per unità"}
+                      {child && !availability.available && <span className={styles.previewShortageLabel}> · {availability.label}</span>}
+                    </li>;
+                  })}</ul>
                 </div>;
               })}
             </details>}
             {shortages.length > 0 && <details className={styles.previewShortage}>
-              <summary>Esaurito</summary>
+              <summary>{shortages.some(reason => reason.ingredients.length > 0) ? "Esaurito" : "Non disponibile"}</summary>
               <div>{shortages.map((reason, index) => <div key={index}>
                 <p>{reason.label}</p>
+                {reason.details && <ul>{reason.details.map(detail => <li key={detail}>{detail}</li>)}</ul>}
                 {reason.ingredients.length > 0 && <ul>{reason.ingredients.map(ingredient => <li key={ingredient.id}>
                   Magazzino: {ingredient.name} · Scorta 0
                 </li>)}</ul>}

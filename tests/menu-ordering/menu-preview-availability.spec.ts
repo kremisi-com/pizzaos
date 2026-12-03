@@ -7,7 +7,8 @@ const menuPath = `${storePath}/menu-admin`;
 
 test("la preview pubblicata spiega gli esauriti sotto Mostra fasi con dettaglio richiudibile", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin }]);
-  const store = await (await context.request.get(`${origin}${storePath}`)).json() as IndividualStore;
+  // The first proxy request also compiles the API route in the isolated Next dev server.
+  const store = await (await context.request.get(`${origin}${storePath}`, { timeout: 60_000 })).json() as IndividualStore;
   const configured = await context.request.put(`${origin}${storePath}`, { headers: { origin }, data: {
     ...store, outOfStockBehavior: "hide", ingredients: [...store.ingredients,
       { id: "preview-bread", name: "Bocconcini", stock: 0 }, { id: "preview-boat", name: "Barchetta pronta", stock: 0 }],
@@ -37,6 +38,10 @@ test("la preview pubblicata spiega gli esauriti sotto Mostra fasi con dettaglio 
   await expect(exhausted).toBeVisible();
   await expect(mealRow.getByText("Magazzino: Bocconcini · Scorta 0")).toBeHidden();
   expect((await exhausted.boundingBox())!.y).toBeGreaterThanOrEqual((await phases.boundingBox())!.y + (await phases.boundingBox())!.height);
+  await phases.click();
+  const phaseDetails = phases.locator("..");
+  await expect(phaseDetails.getByRole("listitem").filter({ hasText: "Bocconcini" })).toContainText("Esaurito");
+  await expect(phaseDetails.getByRole("listitem").filter({ hasText: "Barchetta" })).toContainText("Esaurito");
   await exhausted.focus();
   await page.keyboard.press("Enter");
   await expect(mealRow.getByText("Fase Antipastino: nessuna alternativa disponibile.")).toBeVisible();

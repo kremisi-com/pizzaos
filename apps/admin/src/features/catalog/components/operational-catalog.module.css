@@ -299,8 +299,12 @@
   font-size: 0.84rem;
 }
 
+.previewShortageLabel,
 .previewShortage > summary {
   color: var(--pizzaos-color-warning-foreground);
+}
+
+.previewShortage > summary {
   width: fit-content;
 }
 

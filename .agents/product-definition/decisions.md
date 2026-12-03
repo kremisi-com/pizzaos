@@ -483,6 +483,8 @@ Andrea approva l’anteprima grafica e richiede l’implementazione del trascina
 
 ## Cause di esaurimento nella preview admin — 3 dicembre 2026
 
+Andrea richiede anche lo stato delle singole alternative nei dettagli aperti di **Mostra fasi**. Precisa di distinguere gli ingredienti esauriti dai prodotti disattivati, indicando per nome le alternative che bloccano ciascuna fase, anche con cause miste; il generico **Esaurito** non deve attribuire alle scorte un blocco manuale con scorte null.
+
 Andrea mantiene le regole attuali di disponibilità cliente e richiede nell'anteprima del menu pubblicato un indicatore **Esaurito** compatto, con cause e voci di Magazzino mancanti apribili al clic. Per i Menu l'indicatore deve stare sotto **Mostra fasi**, non a destra; esclusi i riquadri di avviso estesi della prima proposta grafica. [Flusso proprietario](flows/menu-ordering.md).
 
 ## Conferma dell’aggiunta degli abbinamenti
