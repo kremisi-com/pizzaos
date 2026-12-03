@@ -127,3 +127,27 @@ test("coupon non applicabile: verifica al clic, errore sotto il campo e rimozion
   await expect(alert).toHaveCount(0);
   await expect(input).toHaveAttribute("aria-invalid", "false");
 });
+
+
+test("la tastiera simulata lascia liberi i suggerimenti e la card torna alla chiusura", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/delivery-address-search", route => route.fulfill({ json: Array.from({ length: 5 }, (_, index) => ({
+    kind: "address", text: `Via Alessandro Manzoni ${index + 1}, Gallarate`, latitude: 45.66, longitude: 8.79
+  })) }));
+  await openCheckout(page, { ...cart, mode: "delivery" });
+  const dock = page.getByTestId("checkout-dock");
+  const input = page.getByRole("combobox", { name: "Indirizzo completo" });
+  await expect(dock).toBeVisible();
+  await input.fill("Via Manzoni 5 Gallarate");
+  await expect(page.getByRole("listbox", { name: "Indirizzi suggeriti" }).getByRole("option")).toHaveCount(5);
+  await page.setViewportSize({ width: 390, height: 420 });
+  await expect(dock).toBeHidden();
+  const last = page.getByRole("option", { name: "Via Alessandro Manzoni 5, Gallarate", exact: true });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await last.click();
+  await expect(input).toHaveValue("Via Alessandro Manzoni 5, Gallarate");
+  await expect(dock).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dock).toBeVisible();
+});
