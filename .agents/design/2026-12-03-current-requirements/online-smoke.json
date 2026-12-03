@@ -1,0 +1,101 @@
+{
+  "observedAt": "2026-12-03T20:07:15.672Z",
+  "newOrdersCreated": 0,
+  "externalLoginTested": false,
+  "externalPaymentsTested": false,
+  "emailsSent": 0,
+  "before": {
+    "orders": 0,
+    "groups": 0,
+    "jobs": 0,
+    "images": 46
+  },
+  "http": [
+    {
+      "url": "https://api.pizzaos.app/health",
+      "status": 200,
+      "requestId": true
+    },
+    {
+      "url": "https://www.pizzaos.app",
+      "status": 200,
+      "requestId": false
+    },
+    {
+      "url": "https://client.pizzaos.app/ordina",
+      "status": 200,
+      "requestId": false
+    },
+    {
+      "url": "https://lapizzaspeciale.pizzaos.app/ordina",
+      "status": 200,
+      "requestId": false
+    },
+    {
+      "url": "https://admin.pizzaos.app/accesso",
+      "status": 200,
+      "requestId": false
+    },
+    {
+      "url": "https://rider.pizzaos.app/accesso",
+      "status": 200,
+      "requestId": false
+    },
+    {
+      "url": "https://rider.pizzaos.app/poc",
+      "status": 404,
+      "requestId": false
+    },
+    {
+      "url": "https://api.pizzaos.app/v1/pilot/session",
+      "status": 403,
+      "requestId": true
+    }
+  ],
+  "catalog": {
+    "status": 200,
+    "products": 51
+  },
+  "image": {
+    "status": 200,
+    "bytes": 252261
+  },
+  "authenticatedReads": {
+    "sessionStatus": 200,
+    "superadmin": true,
+    "ordersStatus": 200,
+    "orders": 0,
+    "technicalSession": true
+  },
+  "pages": [
+    {
+      "surface": "client",
+      "url": "https://lapizzaspeciale.pizzaos.app/ordina",
+      "addButtons": 43,
+      "javascriptErrors": 0
+    },
+    {
+      "surface": "admin-Magazzino",
+      "url": "https://admin.pizzaos.app/operazioni/magazzino",
+      "javascriptErrors": 0
+    },
+    {
+      "surface": "admin-Menu",
+      "url": "https://admin.pizzaos.app/operazioni/menu",
+      "javascriptErrors": 0
+    },
+    {
+      "surface": "admin-Profilo",
+      "url": "https://admin.pizzaos.app/operazioni/profilo",
+      "javascriptErrors": 0
+    }
+  ],
+  "result": "PASS",
+  "after": {
+    "orders": 0,
+    "groups": 0,
+    "jobs": 0,
+    "images": 46
+  },
+  "technicalSessionsRemoved": 1
+}

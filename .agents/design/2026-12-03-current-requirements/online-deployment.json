@@ -1,0 +1,111 @@
+{
+  "observedAt": "2026-12-03T20:10:09.318809+00:00",
+  "runtimeCommit": "0ac78890562f6785611e617fe4c66027d02e0fb9",
+  "environment": "pilota test; Vercel target Production",
+  "projects": [
+    {
+      "name": "api",
+      "id": "prj_01XINfSPgNT78cwfwq34z62SyDbg",
+      "nodeVersion": "24.x",
+      "rootDirectory": "services/checkout-api",
+      "production": {
+        "id": "dpl_DfPLmu9t6YLUEG6wySp8T7xwqGsi",
+        "url": "pizzaos-9r00pz4wu-kremisis-projects.vercel.app",
+        "state": "READY",
+        "sha": "0ac78890562f6785611e617fe4c66027d02e0fb9"
+      },
+      "alias": {
+        "domain": "api.pizzaos.app",
+        "deploymentId": "dpl_DfPLmu9t6YLUEG6wySp8T7xwqGsi"
+      }
+    },
+    {
+      "name": "client",
+      "id": "prj_0qkFSagSHGAOMNrtRIRdRlQb1GmE",
+      "nodeVersion": "24.x",
+      "rootDirectory": "apps/client",
+      "production": {
+        "id": "dpl_BhjXkB1AgPvNbyDzuKic79WFFD7n",
+        "url": "pizzaos-client-gor0dqnx5-kremisis-projects.vercel.app",
+        "state": "READY",
+        "sha": "0ac78890562f6785611e617fe4c66027d02e0fb9"
+      },
+      "alias": {
+        "domain": "client.pizzaos.app",
+        "deploymentId": "dpl_BhjXkB1AgPvNbyDzuKic79WFFD7n"
+      }
+    },
+    {
+      "name": "admin",
+      "id": "prj_KzbNoKFKlPO2c8VhzHi5pfDCxDuO",
+      "nodeVersion": "24.x",
+      "rootDirectory": "apps/admin",
+      "production": {
+        "id": "dpl_EdY36far8EcWcKwbCaHFjyY4qftC",
+        "url": "pizzaos-admin-jhtjetvgq-kremisis-projects.vercel.app",
+        "state": "READY",
+        "sha": "0ac78890562f6785611e617fe4c66027d02e0fb9"
+      },
+      "alias": {
+        "domain": "admin.pizzaos.app",
+        "deploymentId": "dpl_EdY36far8EcWcKwbCaHFjyY4qftC"
+      }
+    },
+    {
+      "name": "landing",
+      "id": "pizzaos-landing",
+      "nodeVersion": "24.x",
+      "rootDirectory": "apps/landing",
+      "production": {
+        "id": "dpl_Cm1DkhbXYxcCDT3aTXhPFih95TQg",
+        "url": "pizzaos-landing-bz98xtu9o-kremisis-projects.vercel.app",
+        "state": "READY",
+        "sha": "0ac78890562f6785611e617fe4c66027d02e0fb9"
+      },
+      "alias": {
+        "domain": "www.pizzaos.app",
+        "deploymentId": "dpl_Cm1DkhbXYxcCDT3aTXhPFih95TQg"
+      }
+    }
+  ],
+  "riderAlias": {
+    "domain": "rider.pizzaos.app",
+    "deploymentId": "dpl_EdY36far8EcWcKwbCaHFjyY4qftC",
+    "sameAsAdmin": true
+  },
+  "runtimeLogScan": {
+    "filter": [
+      "error",
+      "fatal"
+    ],
+    "lookback": "15m",
+    "api": {
+      "source": "Vercel CLI 68.2.0 runtime logs, explicit project/team/deployment",
+      "summary": {
+        "type": "summary",
+        "recordsReturned": 0,
+        "timeRange": {
+          "start": "2026-12-03T19:53:43.727Z",
+          "end": "2026-12-03T20:08:43.727Z"
+        },
+        "pagination": {
+          "hasMore": false,
+          "next": null
+        },
+        "excludedIntervals": []
+      }
+    },
+    "client": {
+      "source": "Vercel MCP grouped runtime log count",
+      "count": 0
+    },
+    "admin": {
+      "source": "Vercel MCP grouped runtime log count",
+      "count": 0
+    },
+    "landing": {
+      "source": "Vercel MCP grouped runtime log count",
+      "count": 0
+    }
+  }
+}
