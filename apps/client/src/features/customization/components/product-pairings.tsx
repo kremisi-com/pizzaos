@@ -28,6 +28,11 @@ export function ProductPairings({ store, product, disabled, onChoose, simpleOnly
           }}>＋</button>
       </div>
     </div>)}</div>
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status" className={styles.pairingConfirmation}>
+      <svg className={styles.pairingConfirmationIcon} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>{message}</span>
+    </p>}
   </section>;
 }

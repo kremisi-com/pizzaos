@@ -1007,7 +1007,7 @@
 /* ── Pairings section ── */
 .pairingsSection
 {
-  padding: 32px 20px;
+  padding: 32px 20px 16px;
   margin-top: 12px;
   background: var(--pizzaos-color-surface-muted);
   border-top: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 4%, transparent);
@@ -1039,6 +1039,25 @@
 {
   display: grid;
   gap: 12px;
+}
+
+.pairingConfirmation
+{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--pizzaos-color-foreground);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.pairingConfirmationIcon
+{
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--pizzaos-color-success);
 }
 
 .pairingCard

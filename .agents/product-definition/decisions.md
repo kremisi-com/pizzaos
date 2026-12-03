@@ -484,3 +484,7 @@ Andrea approva l’anteprima grafica e richiede l’implementazione del trascina
 ## Cause di esaurimento nella preview admin — 3 dicembre 2026
 
 Andrea mantiene le regole attuali di disponibilità cliente e richiede nell'anteprima del menu pubblicato un indicatore **Esaurito** compatto, con cause e voci di Magazzino mancanti apribili al clic. Per i Menu l'indicatore deve stare sotto **Mostra fasi**, non a destra; esclusi i riquadri di avviso estesi della prima proposta grafica. [Flusso proprietario](flows/menu-ordering.md).
+
+## Conferma dell’aggiunta degli abbinamenti
+
+Andrea approva la conferma degli abbinamenti nel client con testo in grassetto nel colore attuale, piccola spunta verde prima della scritta e spazio inferiore ridotto rispetto al mock. Nessun riquadro aggiuntivo. [Flusso proprietario](flows/menu-ordering.md#schede-prodotto-abbinamenti-e-comandi-delle-fasi).

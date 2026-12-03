@@ -163,6 +163,8 @@ Copertura: [editor e draft](../../../apps/client/src/test/customization-recovery
 
 ### Schede prodotto, abbinamenti e comandi delle fasi
 
+Quando il cliente aggiunge un abbinamento semplice, la conferma «[nome prodotto] aggiunto al carrello» resta nella scheda con testo in grassetto nel colore corrente e una piccola spunta verde decorativa prima della scritta. Il messaggio conserva l'annuncio accessibile di stato, senza riquadri, con 16 px di spazio inferiore nella sezione. La composizione aperta e le note restano conservate. Copertura: `tests/menu-ordering/product-detail-consistency.spec.ts`; nessuna nuova evidenza online.
+
 Su richiesta di Andrea, Pizza e Panino condividono la presentazione del dettaglio: ingredienti e allergeni sotto il prezzo, sezioni espandibili pertinenti, controlli incluso/escluso, extra ripetibili, note e riepilogo con CTA fissa. Panino non mostra Impasto, Base o Formato. La modifica conserva quantità, note e scelte; chiudere non salva. Prezzi e disponibilità restano autorevoli nel servizio.
 
 Gli abbinamenti configurati nell'admin non compaiono nella home o nelle card del menu. Sono visibili soltanto nelle schede prodotto; per Pizza e Panino seguono Extra e precedono le note. Le scelte specifiche della pizza, quando presenti, mantengono il proprio gruppo prima degli abbinamenti. Un abbinamento disponibile senza configurazione si aggiunge separatamente, senza chiudere o azzerare il prodotto aperto. Quello con scelte apre la sua scheda e richiede conferma; annullare conserva la composizione principale. Riferimenti mancanti o prodotti indisponibili non sono proposti. La modifica di una riga non propone aggiunte separate tramite il callback di aggiornamento.

@@ -132,6 +132,13 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
       await expect(allergenPage).toHaveCount(0);
       await expect(dialog).toBeVisible();
       await pairing.getByRole("button", { name: "Aggiungi Bibita al carrello" }).click();
+      const confirmation = pairing.getByRole("status");
+      await expect(confirmation).toHaveText("Bibita aggiunto al carrello");
+      await expect(confirmation).toHaveCSS("font-weight", "700");
+      await expect(confirmation).toHaveCSS("margin-bottom", "0px");
+      await expect(confirmation.locator("svg")).toHaveAttribute("aria-hidden", "true");
+      await expect(confirmation.locator("svg")).toHaveCSS("color", "rgb(21, 128, 61)");
+      await expect(pairing).toHaveCSS("padding-bottom", "16px");
       await expect(notes).toHaveValue("Da dividere");
       await pairing.scrollIntoViewIfNeeded();
       await dialog.screenshot({ path: testInfo.outputPath(`${name.toLowerCase()}-abbinamenti.png`) });
