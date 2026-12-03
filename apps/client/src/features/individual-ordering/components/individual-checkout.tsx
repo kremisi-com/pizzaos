@@ -26,6 +26,7 @@ interface IndividualCheckoutProps {
   verifying: boolean;
   cardReady: boolean;
   error: string;
+  couponError?: string;
   outsideDeliveryArea?: boolean;
   unresolved: boolean;
   attempt: IndividualCheckoutAttempt | null;
@@ -35,7 +36,7 @@ interface IndividualCheckoutProps {
   onChange: (cart: IndividualCart) => void;
   onPhone: (phone: string) => void;
   onMethod: (method: "cash" | "card") => void;
-  onVerify: () => void;
+  onVerify: (cart?: IndividualCart) => void;
   onSend: () => void;
   onRecoverAttempt: () => void;
   onRecoverPayment: (complete: boolean) => void;
@@ -45,7 +46,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, outsideDeliveryArea = false,
+export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onPhone, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
@@ -129,6 +130,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
       {promotionsApi && session?.actor && <div className={styles.promotions}>
         <PromotionSelectionPanel api={promotionsApi} storeId={cart.storeId} selection={cart.benefits}
+          couponError={couponError} onApply={benefits => { const next = { ...cart, benefits }; onChange(next); onVerify(next); }}
           disabled={frozen || unresolved} refreshVersion={refreshVersion} onChange={benefits => onChange({ ...cart, benefits })}
           onTermsChange={onPromotionTermsChange} />
       </div>}
@@ -148,7 +150,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
     {!session?.actor && hasLines && <section className={styles.section} aria-label="Accesso">
       <h2>Accedi quando sei pronto</h2>
       <p className={styles.muted}>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p>
-      {!quote && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>
+      {!quote && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={() => onVerify()}>
         {verifying ? "Verifica in corso…" : "Verifica disponibilità e totale"}
       </button>}
     </section>}
@@ -169,7 +171,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href="/accesso" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
-            : !quote ? <button type="button" className={styles.primary} disabled={verifyBlocked} aria-describedby={helpId} onClick={onVerify}>
+            : !quote ? <button type="button" className={styles.primary} disabled={verifyBlocked} aria-describedby={helpId} onClick={() => onVerify()}>
               {verifying ? "Verifica in corso…" : "Verifica disponibilità e totale"}</button>
               : <button type="button" className={styles.primary} disabled={confirmBlocked} aria-describedby={helpId} onClick={onSend}>
                 {busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e invia ordine"}</button>}

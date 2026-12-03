@@ -1,9 +1,9 @@
 "use client";
 
 import type { IndividualQuote, LoyaltyWallet, PromotionsApi, PromotionSelection } from "@pizzaos/domain";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./promotions.module.css";
-export interface PromotionSelectionProps { api: PromotionsApi; storeId: string; selection?: PromotionSelection; disabled?: boolean; refreshVersion?: number; onChange: (selection: PromotionSelection) => void; onTermsChange?: () => void; }
+export interface PromotionSelectionProps { api: PromotionsApi; storeId: string; selection?: PromotionSelection; disabled?: boolean; couponError?: string; onApply?: (selection: PromotionSelection) => void; refreshVersion?: number; onChange: (selection: PromotionSelection) => void; onTermsChange?: () => void; }
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const walletTerms = (wallet: LoyaltyWallet) => JSON.stringify({ storeId: wallet.storeId, program: wallet.program,
@@ -37,18 +37,20 @@ function useWallet(api: PromotionsApi, storeId: string, refreshVersion = 0, onTe
   return { current, error };
 }
 
-export function PromotionSelectionPanel({ api, storeId, selection, disabled = false, refreshVersion = 0, onChange, onTermsChange }: PromotionSelectionProps) {
+export function PromotionSelectionPanel({ api, storeId, selection, disabled = false, refreshVersion = 0, onChange, onApply, couponError = "", onTermsChange }: PromotionSelectionProps) {
   const { current, error } = useWallet(api, storeId, refreshVersion, onTermsChange);
   const [codes, setCodes] = useState(selection?.couponCodes.join(", ") ?? "");
   const selectedCodes = JSON.stringify(selection?.couponCodes ?? []);
   useEffect(() => { setCodes((JSON.parse(selectedCodes) as string[]).join(", ")); }, [selectedCodes, storeId]);
+  const couponErrorId = useId();
   const canRedeem = Boolean(current?.program.enabled && current.availablePoints >= current.program.rewardPoints);
   return <section className={styles.selection} aria-label="Coupon e fedeltà">
     {error && <p role="alert">{error}</p>}
     <div className={styles.couponRow}>
-      <label>Codici coupon<input value={codes} maxLength={600} disabled={disabled} placeholder="Es. BENVENUTO, PIZZA10" onChange={event => setCodes(event.target.value)} /></label>
-      <button type="button" disabled={disabled} onClick={() => onChange({ couponCodes: codes.split(",").map(code => code.trim().toUpperCase()).filter(Boolean), redeemReward: selection?.redeemReward ?? false })}>Applica coupon</button>
+      <label>Codici coupon<input value={codes} aria-invalid={Boolean(couponError)} aria-describedby={couponError ? couponErrorId : undefined} maxLength={600} disabled={disabled} placeholder="Es. BENVENUTO, PIZZA10" onChange={event => setCodes(event.target.value)} /></label>
+      <button type="button" disabled={disabled} onClick={() => (onApply ?? onChange)({ couponCodes: codes.split(",").map(code => code.trim().toUpperCase()).filter(Boolean), redeemReward: selection?.redeemReward ?? false })}>Applica coupon</button>
     </div>
+    {couponError && <p id={couponErrorId} role="alert" className={styles.couponError}>{couponError}</p>}
     {(canRedeem || selection?.redeemReward) && <label className={styles.reward}><input type="checkbox" checked={selection?.redeemReward ?? false} disabled={disabled} onChange={event => onChange({ couponCodes: selection?.couponCodes ?? [], redeemReward: event.target.checked })} />Usa premio fedeltà</label>}
     <a className={styles.profileLink} href={`/ordina/profilo?sede=${encodeURIComponent(storeId)}`}>Saldo e dettagli nel profilo</a>
   </section>;

@@ -50,7 +50,7 @@ function errorText(error: unknown): string {
     invalid_input: "Controlla i dati dell'ordine e verifica nuovamente il totale.",
     service_unavailable: "Il servizio non è disponibile. Mantieni il tentativo esistente e riprova il recupero.",
     idempotency_conflict: "Il tentativo è già associato a un altro riepilogo. Recupera prima lo stato dell'ordine.",
-    coupon_unavailable: "Un coupon non è applicabile o non produce sconto. Controlla codice, validità, prodotti e spesa minima.",
+    coupon_unavailable: "Coupon non applicabile. Controlla codice, validità, prodotti e spesa minima.",
     coupon_limit_reached: "Gli utilizzi del coupon sono terminati o impegnati. Rimuovilo e verifica il totale.",
     loyalty_insufficient: "I punti disponibili non bastano per il premio. Togli il riscatto e verifica il totale.",
     loyalty_unavailable: "Il premio non è applicabile a questo carrello. Togli il riscatto e verifica il totale."
@@ -81,6 +81,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const { phone, setPhone } = contact;
   const [method, setMethod] = useState<"card" | "cash">("cash");
   const [error, setError] = useState("");
+  const [couponError, setCouponError] = useState("");
   const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -192,6 +193,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     }
     if (outsideDeliveryArea) { setError(""); setOutsideDeliveryArea(false); }
     cartGeneration.current = readGeneration(next.storeId);
+    setCouponError("");
     cartRef.current = next; quoteRequest.current++; setCart(next); setQuote(null);
     setNotice(storageUnavailable ? "Il browser non consente il salvataggio locale: mantieni aperta questa pagina fino all'invio." : "");
   }
@@ -205,13 +207,16 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     changeCart({ ...current, lines: current.lines.map((item, i) => i === index ? line : item) });
   }
 
-  async function verifyQuote() {
-    if (!currentCart()) return;
+  async function verifyQuote(candidate = cartRef.current) {
+    if (!currentCart() || candidate !== cartRef.current) return;
+    setCouponError("");
     setBusy(true); setVerifying(true); setError(""); setOutsideDeliveryArea(false); setQuote(null);
     const request = ++quoteRequest.current;
-    try { const next = await api.quote(cart); if (request === quoteRequest.current) setQuote(next); }
+    try { const next = await api.quote(candidate); if (request === quoteRequest.current) setQuote(next); }
     catch (failure) {
+      if (request !== quoteRequest.current) return;
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+      setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
       setError(view === "checkout" && ["service_unavailable", "internal_error", ""].includes(code)
         ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure));
@@ -276,6 +281,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     } catch (failure) {
       setError(errorText(failure));
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
+      setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
       if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       await reloadOrders().catch(() => undefined);
@@ -330,7 +336,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     <div className={view === "cart" ? styles.cartPage : view === "checkout" ? checkoutStyles.page : styles.page}>
     {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} hasStores={stores.length > 0} />}
     {connection && <p className={styles.connection} role="status">{connection}</p>}
-    {error && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => void load()}>Riprova caricamento</button></div>}</div>}
+    {error && !(view === "checkout" && couponError) && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => void load()}>Riprova caricamento</button></div>}</div>}
     {confirmation && <section ref={confirmationRef} tabIndex={-1} className={styles.confirmation} aria-labelledby="conferma-ordine">
       <div><h2 id="conferma-ordine">Ordine inviato</h2><p>Segui lo stato aggiornato nei tuoi ordini.</p></div>
       <a className={styles.linkButton} href={`/ordina/ordini#ordine-${encodeURIComponent(confirmation)}`}>Segui l&apos;ordine</a>
@@ -348,9 +354,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "cart" && loaded && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
-        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
+        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
-        onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={() => void verifyQuote()} onSend={() => void sendOrder()}
+        onChange={changeCart} onPhone={setPhone} onMethod={setMethod} onVerify={next => void verifyQuote(next)} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}

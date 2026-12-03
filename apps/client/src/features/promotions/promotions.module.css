@@ -22,3 +22,5 @@
 .summary dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 14px 0; }
 .summary dd { margin: 0; font-weight: 650; }
 .summary .total { border-top: 1px solid var(--pizzaos-color-border); padding-top: 15px; font-size: 1.15rem; }
+
+.couponError { color: var(--pizzaos-color-critical); font-size: .82rem; line-height: 1.55; }

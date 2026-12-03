@@ -3,7 +3,7 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import type {
   IndividualApi, IndividualCart, IndividualCheckout, IndividualOrder, IndividualQuote,
-  IndividualSession, IndividualStore
+  IndividualSession, IndividualStore, PromotionsApi
 } from "@pizzaos/domain";
 import { IndividualOrderingScreen } from "../features/individual-ordering/components/individual-ordering-screen";
 
@@ -315,5 +315,33 @@ describe("checkout operativo: contratto pubblico di consegna e pagamento", () =>
     expect(fake.checkout).toHaveBeenCalledTimes(2);
     expect(fake.checkout.mock.calls[1]?.[0]).toEqual(original);
     expect(fake.completed).toHaveLength(1);
+  });
+});
+
+
+describe("verifica immediata coupon", () => {
+  it("mostra il rifiuto sotto il campo e permette correzione e rimozione senza inviare ordini", async () => {
+    const fake = checkoutFixture();
+    const promotions: PromotionsApi = { configuration: vi.fn(), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn().mockResolvedValue({ storeId: store.id, program: { enabled: false }, availablePoints: 0 }) };
+    fake.quote.mockRejectedValueOnce({ code: "coupon_unavailable" });
+    window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart }));
+    renderDom(<IndividualOrderingScreen api={fake.api} contactApi={{ get: async () => ({ phone: PHONE }), save: async contact => contact }} promotionsApi={promotions} view="checkout" />);
+    const input = await domScreen.findByLabelText<HTMLInputElement>("Codici coupon");
+    domFireEvent.change(input, { target: { value: " pizza10 " } });
+    domFireEvent.click(domScreen.getByRole("button", { name: "Applica coupon" }));
+    const alert = await domScreen.findByRole("alert");
+    expect(alert.textContent).toContain("Coupon non applicabile");
+    expect(input.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(fake.quote).toHaveBeenLastCalledWith(expect.objectContaining({ benefits: { couponCodes: ["PIZZA10"], redeemReward: false } }));
+    expect(domScreen.queryByRole("button", { name: "Conferma e invia ordine" })).toBeNull();
+    for (const code of ["VALIDO", ""]) {
+      domFireEvent.change(input, { target: { value: code } });
+      domFireEvent.click(domScreen.getByRole("button", { name: "Applica coupon" }));
+      await domScreen.findByRole("button", { name: "Conferma e invia ordine" });
+      expect(fake.quote).toHaveBeenLastCalledWith(expect.objectContaining({ benefits: { couponCodes: code ? [code] : [], redeemReward: false } }));
+      expect(domScreen.queryByRole("alert")).toBeNull();
+    }
+    expect(fake.checkout).not.toHaveBeenCalled();
   });
 });

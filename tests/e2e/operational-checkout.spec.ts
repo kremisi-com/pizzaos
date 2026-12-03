@@ -117,3 +117,24 @@ test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", a
   await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
   await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeFocused();
 });
+
+
+test("coupon non applicabile: verifica al clic, errore sotto il campo e rimozione", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCheckout(page);
+  const input = page.getByLabel("Codici coupon");
+  await input.fill("INESISTENTE");
+  await page.getByRole("button", { name: "Applica coupon" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "Coupon non applicabile" });
+  await expect(alert).toBeVisible();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(alert).toHaveCSS("color", "rgb(185, 28, 28)");
+  expect(await input.getAttribute("aria-describedby")).toBe(await alert.getAttribute("id"));
+  await expect(page.getByRole("button", { name: "Conferma e invia ordine" })).toHaveCount(0);
+  await input.fill("");
+  await page.getByRole("button", { name: "Applica coupon" }).click();
+  await expect(page.getByRole("region", { name: "Riepilogo da confermare" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(input).toHaveAttribute("aria-invalid", "false");
+});

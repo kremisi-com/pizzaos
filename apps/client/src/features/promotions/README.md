@@ -7,3 +7,5 @@ L'entry `index.tsx` esporta `PromotionSelectionPanel`, `PromotionSelectionProps`
 Il carrello conserva solo `PromotionSelection`, inclusa la richiesta checkout originale attraverso reload/retry. Un errore economico definitivo precedente all'ordine libera il tentativo browser per correggere i benefici; un esito incerto conserva la richiesta originale. Totale zero verificato server permette conferma esplicita senza Stripe anche se è selezionato il metodo carta. Aggiunte successive usano il delta canonico senza una nuova selezione benefici.
 
 Verifica: test client, lint/typecheck/build e architettura. Browser completo `pnpm exec playwright test --config playwright.promotions-loyalty.config.ts`. Specifica `.agents/design/2026-11-05-promotions-loyalty/`.
+
+Il pannello di selezione espone `onApply` per richiedere la verifica immediata dei codici nel checkout individuale e `couponError` per mostrare il rifiuto canonico sotto il campo, con alert e associazione accessibile. Gli altri consumatori conservano `onChange`.
