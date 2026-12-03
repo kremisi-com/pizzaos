@@ -83,6 +83,16 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 During development, automatically commit and push every completed repository change, including code, tests, documentation, and configuration. Include only the changes made for the current task. Push to the working branch's remote counterpart unless the user specifies a different destination. Verify that the commit reached the remote before reporting completion.
 
+### Mutations and concurrency
+
+For each new or changed write flow, define its owning module, atomic write unit, preconditions, permission checks, and cross-resource invariants in the requirements and public contract before implementation. A browser reread is not a concurrency guarantee: validate preconditions and apply related changes atomically in the authoritative service.
+
+Send intentional changes through the owning public contract. Define omission/null semantics and preserve independently updated fields. Object-key order must not create false changes; preserve meaningful array ordering. On a queued rebase, a field changed both locally and remotely must not silently acquire a new expected value.
+
+Specify what happens with an uncertain response after a possible commit, late reads, remote invalidations during a write, and editor/store changes. Preserve drafts; reconcile uncertain outcomes in a read before retrying and never silently replace conflicting preconditions. Success feedback requires a confirmed result and a consistent editor state.
+
+Admin forms should reuse the public app-local autosave lifecycle when applicable, supplying domain-specific adapters rather than embedding business rules in the lifecycle module. Add meaningful concurrency tests for the affected behavior: independent and same-field writes, queued edits, lost response after commit, late reads, and resource switch/unmount. Update the owning flow and distinguish local checks from online evidence.
+
 ### Documentation alignment
 
 For changes to user or operational behavior, follow the [documentation maintenance workflow](.agents/product-definition/README.md#manutenzione-nella-stessa-modifica). Update the owning flow and its edge cases with the implementation and relevant tests; update the flow inventory or roadmap only when coverage, status, or remaining gaps change. Keep approved behavior, implementation, local verification, and online evidence distinct. Dated SDD reviews remain evidence for their recorded version, not current product indexes.

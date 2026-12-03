@@ -8,7 +8,7 @@ import { rememberActiveStore, resolveActiveStore } from "./active-store";
 import { useAdminToast } from "./admin-toast";
 import { OperationalCatalog } from "../features/catalog";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
-import { StoreConfiguration, sameStoreValue, inventoryChanges, type StoreConfigurationSection } from "../features/individual-ordering";
+import { StoreConfiguration, sameStoreValue, inventoryChanges, reconcileStoreChanges, type StoreConfigurationSection } from "../features/individual-ordering";
 import { OperationalGroupOrders, OperationalOrders } from "../features/orders";
 import { StoreSwitcher } from "../features/store-switch/components/store-switcher";
 import { AdminFrame, type AdminTab } from "./admin-frame";
@@ -79,7 +79,27 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const [groupQueue, setGroupQueue] = useState<{ storeId: string; groups: GroupOperationalOrder[] } | null>(null);
   const [groupError, setGroupError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [operationBusy, setBusy] = useState(false);
+  const [configurationPending, setConfigurationPending] = useState(0);
+  const busy = operationBusy || configurationPending > 0;
+  const [catalogReload, setCatalogReload] = useState(0);
+  const mounted = useRef(true);
+  const savesByStore = useRef(new Map<string, number>());
+  const totalSaves = useRef(0);
+  const catalogEpochs = useRef(new Map<string, number>());
+  const dirtyCatalogs = useRef(new Set<string>());
+  const editorKey = `${storeId}:${tab}:${creating}`;
+  const activeEditor = useRef({ key: editorKey, storeId, generation: 0 });
+  if (activeEditor.current.key !== editorKey) activeEditor.current = { key: editorKey, storeId, generation: activeEditor.current.generation + 1 };
+  const renderedEditor = activeEditor.current;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const invalidateCatalog = useCallback((id: string) => {
+    dirtyCatalogs.current.add(id);
+    if (mounted.current && activeEditor.current.storeId === id && !savesByStore.current.get(id)) {
+      dirtyCatalogs.current.delete(id);
+      setCatalogReload(version => version + 1);
+    }
+  }, []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [orderError, setOrderError] = useState("");
@@ -166,12 +186,21 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
 
   useEffect(() => {
     if (!storeId) return;
+    if (savesByStore.current.get(storeId)) { dirtyCatalogs.current.add(storeId); return; }
+    dirtyCatalogs.current.delete(storeId);
     let active = true;
+    const epoch = catalogEpochs.current.get(storeId) ?? 0;
     void api.catalog(storeId).then(store => {
-      if (active) { setCatalog(store); setCatalogError(""); }
-    }).catch(failure => { if (active) setCatalogError(errorText(failure)); });
+      if (!active) return;
+      if ((catalogEpochs.current.get(storeId) ?? 0) !== epoch) { invalidateCatalog(storeId); return; }
+      setCatalog(store); setCatalogError("");
+    }).catch(failure => {
+      if (!active) return;
+      if ((catalogEpochs.current.get(storeId) ?? 0) !== epoch) { invalidateCatalog(storeId); return; }
+      setCatalogError(errorText(failure));
+    });
     return () => { active = false; };
-  }, [api, storeId, catalogUpdates, configurationVersion]);
+  }, [api, storeId, catalogUpdates, configurationVersion, catalogReload, invalidateCatalog]);
 
   const updateState = usePilotUpdates(storeId ? [{ kind: "store", id: storeId }] : [], signals => {
     if (!signals.length) refresh();
@@ -249,38 +278,64 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   }
 
   async function save(draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) {
+    const editor = activeEditor.current;
+    if (!mounted.current || editor.key !== editorKey) return original;
     const mutation = !creating && tab === "inventory" ? inventoryChanges(original, draft) : null;
     if (mutation && !mutation.updates.length && !mutation.creations.length && !mutation.extraOrder?.length) return original;
-    setBusy(true);
-    setError("");
-    setNotice("");
+    const id = draft.id;
+    savesByStore.current.set(id, (savesByStore.current.get(id) ?? 0) + 1);
+    catalogEpochs.current.set(id, (catalogEpochs.current.get(id) ?? 0) + 1);
+    totalSaves.current++;
+    setConfigurationPending(totalSaves.current);
+    setError(""); setNotice("");
+    const currentEditor = () => mounted.current && activeEditor.current === editor;
     try {
       let saved: IndividualStore;
       if (creating) saved = await api.saveStore(draft, addressConfirmation);
-      else if (mutation) {
-        saved = await api.saveInventory(original.id, mutation);
-      } else {
-        const next = mergeStoreChanges(await api.catalog(original.id), original, draft);
+      else if (mutation) saved = await api.saveInventory(original.id, mutation);
+      else {
+        const current = await api.catalog(original.id);
+        if (!currentEditor()) return current;
+        const next = mergeStoreChanges(current, original, draft);
         const profile = { ...next };
         for (const field of ["ingredients", "products", "menu"]) Reflect.deleteProperty(profile, field);
         saved = await api.saveProfile(profile, addressConfirmation);
       }
+      if (!currentEditor()) return saved;
       if (storeId !== saved.id) { setStoreId(saved.id); setQueue(null); setGroupQueue(null); }
       setCreating(false);
-      setCatalog(saved);
+      setCatalog(saved); setCatalogError("");
       if (creating) setConfigurationVersion(value => value + 1);
       setStores(previous => previous.some(item => item.id === saved.id)
         ? previous.map(item => item.id === saved.id ? saved : item)
         : [...previous, saved]);
-      setNotice("Configurazione salvata.");
+      if (creating) setNotice("Configurazione salvata.");
       if (tab !== "inventory") refresh();
       return saved;
     } catch (failure) {
-      setError(errorText(failure));
-      return false;
+      if (currentEditor()) setError(errorText(failure));
+      if (creating) return false;
+      throw failure;
     } finally {
-      setBusy(false);
+      catalogEpochs.current.set(id, (catalogEpochs.current.get(id) ?? 0) + 1);
+      const remaining = (savesByStore.current.get(id) ?? 1) - 1;
+      if (remaining) savesByStore.current.set(id, remaining); else savesByStore.current.delete(id);
+      totalSaves.current--;
+      if (mounted.current) setConfigurationPending(totalSaves.current);
+      if (!remaining && dirtyCatalogs.current.has(id)) invalidateCatalog(id);
     }
+  }
+
+  async function reconcileSave(draft: IndividualStore, original: IndividualStore) {
+    const editor = activeEditor.current;
+    const current = await api.catalog(original.id);
+    const result = reconcileStoreChanges(current, original, draft, tab === "inventory");
+    if (mounted.current && activeEditor.current === editor && editor.key === editorKey) {
+      setCatalog(current); setCatalogError("");
+      setStores(previous => previous.map(item => item.id === current.id ? current : item));
+      if (result.kind === "confirmed") setError("");
+    }
+    return result;
   }
 
   async function invite() {
@@ -349,9 +404,14 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
           sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
         })}`}
-        onSearchAddress={api.searchStoreAddresses} onSave={save} onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
+        onSearchAddress={api.searchStoreAddresses} onSave={save} onReconcile={reconcileSave}
+        onSaved={() => { if (mounted.current && activeEditor.current.key === editorKey) setNotice("Configurazione salvata."); }}
+        onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
         ingredientRemovalApi={api} onIngredientRemoved={saved => {
+          catalogEpochs.current.set(saved.id, (catalogEpochs.current.get(saved.id) ?? 0) + 1);
+          if (!mounted.current || activeEditor.current !== renderedEditor) { invalidateCatalog(saved.id); return; }
           setCatalog(saved);
+          setCatalogError("");
           setStores(previous => previous.map(item => item.id === saved.id ? saved : item));
           setNotice("Ingrediente eliminato.");
           refresh();
