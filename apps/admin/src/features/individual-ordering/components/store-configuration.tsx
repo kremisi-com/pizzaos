@@ -16,6 +16,7 @@ import { StoreHeaderField } from "./store-header-field";
 import { StoreClientPaletteField } from "./store-client-palette-field";
 import { StoreLogoField } from "./store-logo-field";
 import { useUnsavedChanges } from "../../unsaved-changes";
+import { sameStoreValue, storeValueSnapshot } from "../store-comparison";
 import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
@@ -24,15 +25,12 @@ function withIngredientFood(store: IndividualStore): IndividualStore {
   return { ...store, ingredients: store.ingredients.map(ingredient => ({ ...ingredient, food: ingredient.food ?? { contains: [], mayContain: [] } })) };
 }
 
-function storeSnapshot(store: IndividualStore): string {
-  return JSON.stringify(store, (_key, value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))) : value);
-}
+const storeSnapshot = storeValueSnapshot;
 
 function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, saved: IndividualStore): IndividualStore {
   const next = { ...local };
   function apply<K extends keyof IndividualStore>(key: K) {
-    if (JSON.stringify(local[key]) === JSON.stringify(submitted[key])) next[key] = saved[key];
+    if (sameStoreValue(local[key], submitted[key])) next[key] = saved[key];
   }
   (Object.keys({ ...local, ...saved }) as (keyof IndividualStore)[]).forEach(apply);
   if (next.orderSchedule && saved.orderSchedule) {

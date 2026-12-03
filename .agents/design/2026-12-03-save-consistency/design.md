@@ -1,6 +1,6 @@
 # Piano di coerenza dei salvataggi
 
-Stato: proposta di implementazione richiesta da Andrea. Questo documento non approva nuovi comportamenti e non modifica il prodotto. Gli incrementi vanno eseguiti nell'ordine indicato, dopo la scelta sul piano.
+Stato: piano approvato da Andrea il 3 dicembre 2026 con richiesta di implementazione sequenziale, commit, migrazione necessaria, push e verifica online per ciascuna fase. Gli incrementi seguenti distinguono implementazione e prove effettivamente eseguite.
 
 ## Problema ed evidenze
 

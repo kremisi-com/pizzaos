@@ -8,7 +8,7 @@ import { rememberActiveStore, resolveActiveStore } from "./active-store";
 import { useAdminToast } from "./admin-toast";
 import { OperationalCatalog } from "../features/catalog";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
-import { StoreConfiguration, type StoreConfigurationSection } from "../features/individual-ordering";
+import { StoreConfiguration, sameStoreValue, type StoreConfigurationSection } from "../features/individual-ordering";
 import { OperationalGroupOrders, OperationalOrders } from "../features/orders";
 import { StoreSwitcher } from "../features/store-switch/components/store-switcher";
 import { AdminFrame, type AdminTab } from "./admin-frame";
@@ -42,8 +42,8 @@ function mergeStoreChanges(current: IndividualStore, original: IndividualStore, 
   const next = { ...current };
   function apply<K extends keyof IndividualStore>(key: K) {
     if (key === "configurationRevision") return;
-    if (JSON.stringify(draft[key]) === JSON.stringify(original[key])) return;
-    if (JSON.stringify(current[key]) !== JSON.stringify(original[key])) {
+    if (sameStoreValue(draft[key], original[key])) return;
+    if (!sameStoreValue(current[key], original[key])) {
       throw new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
     }
     next[key] = draft[key];

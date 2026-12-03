@@ -27,3 +27,5 @@ Verifica: `src/test/admin-navigation.test.tsx` copre tutte le sezioni, riapertur
 Il provider toast appartiene alla composizione; le feature richiedono notifiche attraverso il contratto pubblico di `features/notifications`, senza importare la composizione.
 
 `use-pilot-updates` autorizza sottoscrizioni Neon per sede o rider tramite i proxy esistenti. Il package pubblico `@pizzaos/realtime` gestisce connessione, rinnovi e riconnessione; le feature ricevono soltanto invalidazioni. `UnsavedChangesProvider` protegge le navigazioni della shell operativa quando gli editor registrano testo non ancora salvato, una coda in corso o un errore.
+
+Il confronto di bozza, baseline e risposta canonica ignora l’ordine delle chiavi degli oggetti a ogni profondità, conservando quello degli array. La protezione delle revisioni e il rifiuto dei conflitti reali restano attivi. Regressioni: `store-configuration-concurrency.test.tsx`.
