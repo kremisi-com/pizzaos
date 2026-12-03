@@ -1,5 +1,9 @@
 # Stato corrente e punto zero
 
+## Consolidamento dei requisiti correnti — 3 dicembre 2026
+
+Dopo l'integrazione dei lavori concorrenti è stata rimossa la riclassificazione superata e sono stati eliminati quattro componenti senza consumatori. Corretto il checkout gruppo che poteva perdere la conferma durante una rilettura identica; una revisione nuova continua a bloccare l'invio superato. Il gate include i flussi recenti mancanti e separa tipi e artefatti delle prove isolate. Verifica finale locale: 2902 test/280 file e 135 esecuzioni browser/28 configurazioni, zero skip o flaky, più lint/tipi/build/architettura. Schema test applicato in modo idempotente, dati e permessi verificati invariati. [Audit, prove e limiti](../design/2026-12-03-current-requirements/REVIEW.md). Pubblicazione e prova online restano distinte dal gate locale e sono registrate nel riesame al completamento.
+
 ## Punto zero dei dati test — 3 dicembre 2026
 
 Il test online è stato ripulito su richiesta di Andrea: rimane soltanto La Pizza Speciale con configurazione, catalogo/bozze, immagini e accessi staff. Napo Pizza, identità esclusivamente clienti e storico operativo/economico sono eliminati; sessioni invalidate e code vuote. Nessuna nuova copia di recupero. Produzione, locale, demo e registrazioni dei provider esterni esclusi. [Esito, controlli SQL/HTTP e limiti](../design/2026-12-03-data-zero/REVIEW.md). Le verifiche a due sedi riportate sotto sono evidenze storiche, non l'inventario dati corrente.

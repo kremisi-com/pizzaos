@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { mkdir, readFile } from "node:fs/promises";
+import { withPreservedNextConfiguration } from "./next-type-state.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -27,10 +28,12 @@ export async function runBrowserSuite(configuration) {
   const directory = new URL("../.codex/evidence/", import.meta.url);
   await mkdir(directory, { recursive: true });
   const name = configuration ?? "poc";
-  const report = new URL(`browser-${name}-${Date.now()}.json`, directory);
+  const run = Date.now();
+  const report = new URL(`browser-${name}-${run}.json`, directory);
+  const artifacts = new URL(`../.codex/test-results/${name}-${run}/`, import.meta.url);
   const args = configuration ? ["exec", "playwright", "test", "--config", `playwright.${configuration}.config.ts`]
     : ["e2e"];
-  await runPnpm([...args, "--reporter=line,json"], { PLAYWRIGHT_JSON_OUTPUT_FILE: fileURLToPath(report) });
+  await withPreservedNextConfiguration(() => runPnpm([...args, "--reporter=line,json", "--output", fileURLToPath(artifacts)], { PLAYWRIGHT_JSON_OUTPUT_FILE: fileURLToPath(report) }));
   const results = JSON.parse(await readFile(report, "utf8"));
   if (!results.stats?.expected || results.stats.skipped || results.stats.unexpected || results.stats.flaky) {
     throw new Error(`Suite browser ${name} incompleta: richiede scenari eseguiti, zero skip e zero retry instabili.`);

@@ -1,0 +1,61 @@
+{
+  "observedAt": "2026-12-03T18:42:17.877Z",
+  "state": {
+    "mode": "entities",
+    "writes_paused": false
+  },
+  "records": 133,
+  "counts": {
+    "catalogs": 2,
+    "catalogsWithoutDoughFormat": 0,
+    "formulasWithPreviousOffer": 0,
+    "productsWithoutExplicitType": 0,
+    "specificChoiceSources": 30
+  },
+  "entities": [
+    {
+      "namespace": "ordering-calendar",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-conversion-manifest",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-delivery",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-delivery-riders",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-ingredient",
+      "count": 122
+    },
+    {
+      "namespace": "ordering-legacy-cursor",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-memberships",
+      "count": 2
+    },
+    {
+      "namespace": "ordering-menuDrafts",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-promotions",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-promotions-programs",
+      "count": 1
+    },
+    {
+      "namespace": "ordering-stores",
+      "count": 1
+    }
+  ]
+}

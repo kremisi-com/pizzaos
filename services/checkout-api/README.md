@@ -84,7 +84,7 @@ La cancellazione confermata dal provider termina i retry automatici di quell'int
 
 ### Tipi prodotto e Menu a fasi
 
-`IndividualProduct.productType` distingue Pizza, Panino, Prodotto, Box e Menu. Il tipo scelto alla creazione è immutabile anche tramite API; la duplicazione lo conserva. Gli snapshot precedenti si classificano dalla struttura (identità pizza, gruppi di selezione, altrimenti prodotto), senza usare nomi commerciali o riscrivere gli ordini storici. Il Panino riceve rimozioni della ricetta ed extra correnti dal Magazzino, senza impasti e formati; la proiezione cliente omette dosi e scorte.
+`IndividualProduct.productType` distingue Pizza, Panino, Prodotto, Box e Menu. Il tipo scelto alla creazione è immutabile anche tramite API; la duplicazione lo conserva. Gli snapshot precedenti si classificano dalla struttura (identità pizza, gruppi di selezione, altrimenti prodotto), senza usare nomi commerciali o riscrivere gli ordini storici. Il Panino riceve rimozioni della ricetta, extra correnti dal Magazzino e l’eventuale scelta di pane dedicato o impasto pizza configurata per la sede; la proiezione cliente omette dosi e scorte.
 
 Il salvataggio automatico della bozza conserva anche nomi di prodotto, gruppo e scelta ancora vuoti, senza completarli automaticamente. Pubblicazione e configurazione diretta della sede richiedono i nomi compilati; prezzi e riferimenti restano validati anche durante il salvataggio della bozza.
 

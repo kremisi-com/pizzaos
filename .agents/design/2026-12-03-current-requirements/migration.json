@@ -1,0 +1,34 @@
+{
+  "observedAt": "2026-12-03T20:03:12.219Z",
+  "target": "existing pizzaos_test, PG18, direct owner connection",
+  "productionChanged": false,
+  "before": {
+    "database": "pizzaos_test",
+    "mode": "entities",
+    "writes_paused": false,
+    "records": 133,
+    "fingerprint": "11de98c558f4355d92656ce05de0b496",
+    "orders": 0,
+    "groups": 0,
+    "jobs": 0,
+    "images": 46
+  },
+  "after": {
+    "database": "pizzaos_test",
+    "mode": "entities",
+    "writes_paused": false,
+    "records": 133,
+    "fingerprint": "11de98c558f4355d92656ce05de0b496",
+    "orders": 0,
+    "groups": 0,
+    "jobs": 0,
+    "images": 46
+  },
+  "privileges": {
+    "contacts_access": true,
+    "entity_access": true,
+    "can_change_writer": false,
+    "can_change_realtime_marker": false
+  },
+  "result": "PASS"
+}

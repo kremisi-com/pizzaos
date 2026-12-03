@@ -1,5 +1,7 @@
 # Ordine di gruppo
 
+La verifica automatica dipende da identità, revisione e condizioni effettive del gruppo, non dall'identità degli oggetti riletti. Una risposta identica arrivata durante il controllo finale conserva il singolo invio; una revisione o un catalogo cambiati lo invalidano. Copertura delle due condizioni in `persistent-group.test.tsx`, con risposta finale trattenuta e rilettura concorrente.
+
 Il checkout dell'organizzatore riceve `CustomerContactApi` dalla composizione: legge il telefono account, senza campo modificabile o nuovo salvataggio al checkout. Se manca rimanda al completamento dopo accesso; la modifica resta nel profilo e il recupero usa il contatto originale. Il pannello promozioni resta compatto con codici e scelta premio, mentre il wallet completo è nel profilo della sede. Copertura: `customer-contact-checkout.contract.test.tsx` e `checkout-profile-promotions.contract.test.tsx`.
 
 Dopo l'invio finale riuscito, l'organizzatore vede la [pagina di conferma condivisa](../order-confirmation/README.md) al posto del checkout. Anticipi, pagamenti pendenti e recuperi mantengono la presentazione esistente. L'eventuale richiesta notifiche è un modale sopra pagina e navigazione.

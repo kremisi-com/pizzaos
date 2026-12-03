@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { FastifyInstance } from "fastify";
-import { planProductClassification, resolveMenuComposition } from "@pizzaos/domain";
+import { resolveMenuComposition } from "@pizzaos/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import { materializePizzaMenu, type GroupSnapshot, type IndividualCheckoutResult, type IndividualOrder, type IndividualProduct, type IndividualQuote, type IndividualStore, type MenuDraft, type MenuWorkspace, type PizzaComponent } from "@pizzaos/domain";
 import { createDiagnostics } from "./diagnostics";
@@ -484,10 +484,10 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     const pizzaId = "pizza-rimozioni";
     candidate.products.push({ ...structuredClone(generic), id: pizzaId });
     candidate.sections[0].productIds.push(pizzaId);
-    const store = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    const plan = planProductClassification(candidate, pizzaId, true, store.ingredients);
-    expect(plan.errors).toEqual([]);
-    const saved = await f.save(plan.draft!);
+    candidate.pizzaCatalog!.tastes.push({ ...candidate.pizzaCatalog!.tastes[0], id: pizzaId,
+      name: generic.name, priceCents: generic.priceCents,
+      customizations: { options: generic.options, groups: generic.groups } });
+    const saved = await f.save(candidate);
     expect(saved.statusCode, saved.body).toBe(200);
     expect((await f.publish(candidate.id)).statusCode).toBe(200);
     await setTomatoStock(0);
@@ -501,16 +501,13 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect(resolveMenuComposition(clientPizza, selections).valid).toBe(true);
   });
 
-  it("pubblica un nuovo prodotto vuoto classificato pizza a partire dagli standard", async () => {
+  it("pubblica una nuova pizza con la ricetta degli standard", async () => {
     const f = fixture();
     const candidate = draft();
     candidate.pizzaCatalog!.defaults = { doughId: "classico", baseId: "rossa", formatId: "tonda" };
-    candidate.products.push({ id: "nuova", name: "Nuova pizza", description: "", priceCents: 600, available: true, allergens: [], ingredients: {}, options: [] });
+    candidate.pizzaCatalog!.tastes.push({ ...candidate.pizzaCatalog!.tastes[0], id: "nuova", name: "Nuova pizza", includedToppingIds: [] });
     candidate.sections[0].productIds.push("nuova");
-    const store = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    const plan = planProductClassification(candidate, "nuova", true, store.ingredients, { newProduct: true });
-    expect(plan.errors).toEqual([]);
-    const saved = await f.save(plan.draft!);
+    const saved = await f.save(candidate);
     expect(saved.statusCode, saved.body).toBe(200);
     const published = await f.publish(candidate.id);
     expect(published.statusCode, published.body).toBe(200);
@@ -524,7 +521,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect((await f.quote(product)).statusCode).toBe(409);
   });
 
-  it.each(["residuo conversione", "defaults vuoti espliciti", "extra inutilizzato senza prezzo", "extra inutilizzato senza dose", "firma extra inutilizzato superata"])("pubblica un menu ordinario dopo on/off senza catalogo iniziale: %s", async (residual) => {
+  it.each(["senza catalogo pizza", "defaults vuoti espliciti", "extra inutilizzato senza prezzo", "extra inutilizzato senza dose", "firma extra inutilizzato superata"])("pubblica un menu ordinario senza dipendere dagli extra pizza: %s", async (residual) => {
     const f = fixture();
     if (residual === "extra inutilizzato senza prezzo") await configureLatte(f, { enabled: true, priceCents: null, dose: 2 });
     if (residual === "extra inutilizzato senza dose") await configureLatte(f, { enabled: true, priceCents: 150, dose: null });
@@ -533,12 +530,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
       id: "ordinario", name: "Menu ordinario", sections: [{ id: "bevande", name: "Bevande", productIds: ["acqua"] }],
       products: [{ id: "acqua", name: "Acqua", description: "", priceCents: 200, available: true, allergens: [], ingredients: {}, options: [] }]
     };
-    const store = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    const asPizza = planProductClassification(candidate, "acqua", true, store.ingredients);
-    expect(asPizza.errors).toEqual([]);
-    const asOrdinary = planProductClassification(asPizza.draft!, "acqua", false, store.ingredients);
-    expect(asOrdinary.errors).toEqual([]);
-    const finalDraft = asOrdinary.draft!;
+    const finalDraft = candidate;
     if (residual === "defaults vuoti espliciti") finalDraft.pizzaCatalog = { doughs: [], bases: [], formats: [], toppings: [], tastes: [], formulas: [], defaults: { doughId: "", baseId: "", formatId: "" } };
     expect(finalDraft.products.some((product) => product.pizza)).toBe(false);
     const saved = await f.save(finalDraft);
@@ -553,16 +545,14 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect(quote.json<IndividualQuote>().lines[0].unitCents).toBe(200);
   });
 
-  it("conserva gli allergeni dichiarati senza food anche nel preventivo dopo conversione e pubblicazione", async () => {
+  it("conserva gli allergeni dichiarati senza food anche nel preventivo della pizza pubblicata", async () => {
     const f = fixture();
     const candidate = draft();
     candidate.pizzaCatalog!.defaults = { doughId: "classico", baseId: "rossa", formatId: "tonda" };
-    candidate.products.push({ id: "allergene", name: "Pizza con allergene dichiarato", description: "", priceCents: 600, available: true, allergens: ["Glutine"], ingredients: { farina: 2, pomodoro: 1 }, options: [] });
+    candidate.pizzaCatalog!.tastes.push({ ...candidate.pizzaCatalog!.tastes[0], id: "allergene",
+      name: "Pizza con allergene dichiarato", allergens: ["Glutine"], includedToppingIds: [] });
     candidate.sections[0].productIds.push("allergene");
-    const store = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    const plan = planProductClassification(candidate, "allergene", true, store.ingredients);
-    expect(plan.errors).toEqual([]);
-    const saved = await f.save(plan.draft!);
+    const saved = await f.save(candidate);
     expect(saved.statusCode, saved.body).toBe(200);
     const published = await f.publish(candidate.id);
     expect(published.statusCode, published.body).toBe(200);
@@ -675,7 +665,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect((await f.quote(updated)).statusCode).toBe(409);
   });
 
-  it("converte, salva e pubblica scelte obbligatorie con ripetizioni e prezzi conservando il prodotto normale", async () => {
+  it("salva e pubblica una pizza con scelte obbligatorie e ripetizioni conservando il prodotto normale", async () => {
     const f = fixture();
     const candidate = draft();
     candidate.pizzaCatalog!.defaults = { doughId: "classico", baseId: "rossa", formatId: "tonda" };
@@ -688,11 +678,10 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     const ordinary: IndividualProduct = { id: "acqua", name: "Acqua", description: "", priceCents: 200, available: true, allergens: [], ingredients: {}, options: [] };
     candidate.products = [generic, ordinary];
     candidate.sections[0].productIds.push(generic.id, ordinary.id);
-    const store = await publicStore(f);
-    const plan = planProductClassification(candidate, generic.id, true, store.ingredients);
-    expect(plan.errors).toEqual([]);
-    expect(plan.draft).toBeDefined();
-    const saved = await f.save(plan.draft!);
+    candidate.pizzaCatalog!.tastes.push({ ...candidate.pizzaCatalog!.tastes[0], id: generic.id,
+      name: generic.name, priceCents: generic.priceCents, allergens: generic.allergens,
+      customizations: { options: generic.options, groups: generic.groups } });
+    const saved = await f.save(candidate);
     expect(saved.statusCode, saved.body).toBe(200);
     expect((await publicStore(f)).products.some((product) => product.id === generic.id)).toBe(false);
     const published = await f.publish(candidate.id);

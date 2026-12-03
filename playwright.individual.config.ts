@@ -2,9 +2,9 @@ import { defineConfig } from "@playwright/test";
 
 process.env.PIZZAOS_E2E_CLIENT_URL = "http://127.0.0.1:3101";
 process.env.PIZZAOS_E2E_ADMIN_URL = "http://127.0.0.1:3102";
-const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3104", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters" };
+const common = { PIZZAOS_SERVICE_URL: "http://127.0.0.1:3104", PIZZAOS_PROXY_SECRET: "individual-e2e-proxy-secret-32-characters", PIZZAOS_BUILD_DIRECTORY: ".next-individual-e2e" };
 export default defineConfig({
-  testDir: "./tests/e2e", testMatch: "individual-ordering.spec.ts", workers: 1,
+  testDir: "./tests/e2e", testMatch: "individual-ordering.spec.ts", outputDir: "test-results/individual-ordering", workers: 1,
   timeout: 60_000, expect: { timeout: 15_000 },
   use: { trace: "retain-on-failure" },
   webServer: [

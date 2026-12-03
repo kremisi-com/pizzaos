@@ -50,6 +50,33 @@ function ports(group: GroupSnapshot = initial) {
 
 describe("carrello condiviso persistente", () => {
 
+  it.each([false, true])("una rilettura concorrente con revisione nuova=%s non perde il controllo finale", async changed => {
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(individualApi.catalog).mockImplementation(async () => structuredClone(store));
+    vi.mocked(api.checkout).mockImplementation(() => new Promise(() => {}));
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    let finishRead: ((value: GroupSnapshot) => void) | undefined;
+    vi.mocked(api.read).mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
+    await waitFor(() => expect(finishRead).toBeDefined());
+    let finishQuote: ((value: typeof baseline) => void) | undefined;
+    vi.mocked(api.quote).mockImplementationOnce(() => new Promise(resolve => { finishQuote = resolve; }));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(finishQuote).toBeDefined());
+    const revision = changed ? 3 : 2;
+    vi.mocked(api.quote).mockResolvedValue({ ...baseline, revision });
+    await act(async () => { finishRead?.({ ...structuredClone(initial), revision }); });
+    await act(async () => { finishQuote?.(baseline); });
+    if (changed) {
+      await waitFor(() => expect(api.quote).toHaveBeenLastCalledWith("group", expect.objectContaining({ revision: 3 })));
+      expect(api.checkout).not.toHaveBeenCalled();
+    } else await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+  });
+
   it.each([
     { name: "aumento del totale", totalCents: 1700, prepaidCents: 800, remainingCents: 900 },
     { name: "riduzione del totale", totalCents: 1500, prepaidCents: 800, remainingCents: 700 },

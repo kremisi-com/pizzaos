@@ -17,40 +17,13 @@
     "jsx": "preserve"
   },
   "include": [
+    "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next-active-group-ui-build/types/**/*.ts",
-    ".next-box-layout-build/types/**/*.ts",
-    ".next-box-layout-e2e/types/**/*.ts",
-    ".next-cart-button-check/types/**/*.ts",
-    ".next-cart-layout-isolated/types/**/*.ts",
-    ".next-checkout-alignment-build/types/**/*.ts",
-    ".next-checkout-alignment-e2e/types/**/*.ts",
-    ".next-client-cart-build/types/**/*.ts",
-    ".next-client-cart-e2e/types/**/*.ts",
-    ".next-client-cart-regression/types/**/*.ts",
-    ".next-client-menu-warnings-check/types/**/*.ts",
-    ".next-client-ui-check/types/**/*.ts",
-    ".next-connection-build/types/**/*.ts",
-    ".next-connection-e2e/types/**/*.ts",
-    ".next-customer-orders-build/types/**/*.ts",
-    ".next-customer-orders-e2e/types/**/*.ts",
-    ".next-group-e2e/types/**/*.ts",
-    ".next-menu-kitchen-notice-e2e/types/**/*.ts",
-    ".next-menu-ordering-e2e/types/**/*.ts",
-    ".next-order-calendar-e2e/types/**/*.ts",
-    ".next-poc-e2e/types/**/*.ts",
-    ".next-session-demo/types/**/*.ts",
-    ".next-shared-cart-client-build/types/**/*.ts",
-    ".next-shared-cart-individual-e2e/types/**/*.ts",
-    ".next-single-extra-build/types/**/*.ts",
-    ".next-single-extra-e2e/types/**/*.ts",
-    ".next-stock-policy-e2e/types/**/*.ts",
-    ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-realtime-e2e/types/**/*.ts"
+    ".next/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".next-*"
   ]
 }

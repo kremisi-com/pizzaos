@@ -327,17 +327,22 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     catch { throw new Error("Non è stato possibile copiare il link. Selezionalo e copialo per condividerlo."); }
   }
 
+  const quoteGroupId = group?.id;
+  const quoteGroupRevision = group?.revision;
+  const quoteGroupReady = group?.role === "host" && !group.checkoutPending && !["submitted", "cancelled"].includes(group.status)
+    && group.participants.some(person => person.lines.length > 0);
+  const quoteAccountId = session?.actor?.id;
+  const quoteStoreAcceptingOrders = store?.acceptingOrders;
   useEffect(() => {
-    if (view !== "checkout" || group?.role !== "host" || !session?.actor || sessionLoading || sessionError ||
-      !store?.acceptingOrders || !group.participants.some(person => person.lines.length) ||
-      group.checkoutPending || localPending || ["submitted", "cancelled"].includes(group.status) ||
+    if (view !== "checkout" || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
+      !quoteStoreAcceptingOrders || localPending ||
       fulfillment.slotId === "" || fulfillment.flexibleSlotId === "" ||
       (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
     const request = ++quoteRequest.current;
     let active = true;
     setQuote(null); setError(""); setOutsideDeliveryArea(false);
     const timer = setTimeout(() => {
-      void api.quote(group.id, { revision: group.revision, fulfillment }).then(next => {
+      void api.quote(quoteGroupId, { revision: quoteGroupRevision, fulfillment }).then(next => {
         if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) setQuote(next);
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
@@ -346,7 +351,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       });
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [api, view, group, session?.actor, sessionLoading, sessionError, store, fulfillment, localPending, quoteRetry]);
+  }, [api, view, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
 
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);

@@ -24,6 +24,7 @@ async function verifyDatabase() {
 
 try {
   await verifyDatabase();
+  await runPnpm(["exec", "node", "--test", "scripts/next-type-state.test.mjs"]);
   for (const app of ["landing", "client", "admin"]) await runPnpm(["--filter", `@pizzaos/${app}`, "exec", "next", "typegen"]);
   for (const args of [["lint"], ["typecheck"], ["exec", "tsc", "--project", "tests/fixtures/tsconfig.json", "--noEmit"], ["architecture:check"]]) await runPnpm(args);
   const evidence = new URL("../.codex/evidence/", import.meta.url);
