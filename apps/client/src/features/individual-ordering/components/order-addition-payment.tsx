@@ -1,24 +1,28 @@
 "use client";
 
-import type { IndividualAdditionQuote, IndividualAdditionRequest, IndividualApi, IndividualLine, IndividualOrder, IndividualProduct } from "@pizzaos/domain";
+import { productType, type IndividualAdditionQuote, type IndividualAdditionRequest, type IndividualApi, type IndividualLine, type IndividualOrder, type IndividualProduct } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isIndividualCart, copyIndividualCart } from "../draft";
+import { CartProductRow, OrderActionDock } from "../../cart";
+import { MealCompositionDetails, MenuLineDetails } from "../../menu";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
-import { CheckoutSummary } from "./checkout-presentation";
 import styles from "./order-modification.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 interface Attempt { customerId: string; input: IndividualAdditionRequest; }
 
 /** Shared canonical delta payment. An uncertain request retains its original payload. */
-export function OrderAdditionPayment({ api, order, lines, products = [], disabled = false, revision = "", onChanged, onApplied, onLocked, onBusyChange, beforeSubmit }: {
+export function OrderAdditionPayment({ api, order, lines, products = [], disabled = false, revision = "", dock = false, onChanged, onApplied, onLocked, onBusyChange, beforeSubmit }: {
   api: IndividualApi; order: IndividualOrder; lines: IndividualLine[]; disabled?: boolean; revision?: string;
   onChanged: () => Promise<void>; onApplied: () => void; onLocked?: (locked: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
   beforeSubmit?: () => boolean;
   products?: readonly IndividualProduct[];
+  dock?: boolean;
 }) {
-  const [quote, setQuote] = useState<IndividualAdditionQuote | null>(null);
+  const [verified, setVerified] = useState<{ signature: string; value: IndividualAdditionQuote } | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
@@ -31,12 +35,12 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
   const attemptRef = useRef<Attempt | null>(null);
   const confirm = useRef<ConfirmIndividualPayment | null>(null);
   const onReady = useCallback((value: ConfirmIndividualPayment | null) => { confirm.current = value; setReady(Boolean(value)); }, []);
-  const pending = order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
+  const pending = order.additions?.find(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
   const signature = JSON.stringify([lines, order.revision, revision]);
+  const quote = verified?.signature === signature ? verified.value : null;
   const keyName = `pizzaos.individual-addition-request.${order.id}`;
 
   useEffect(() => { current.current = true; return () => { current.current = false; }; }, []);
-  useEffect(() => { request.current++; setQuote(null); }, [signature]);
   useEffect(() => {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(keyName) ?? "null");
@@ -52,21 +56,27 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
       }
     } catch { /* The in-memory attempt remains available when storage is denied. */ }
   }, [keyName, order.customerId, order.storeId]);
+  useEffect(() => {
+    const generation = ++request.current;
+    setVerified(null);
+    if (disabled || pending || attemptRef.current || !lines.length || !api.additionQuote) {
+      setVerifying(false); return;
+    }
+    let active = true;
+    setVerifying(true); setError("");
+    void api.additionQuote(order.id, lines).then(value => {
+      if (active && generation === request.current) setVerified({ signature, value });
+    }).catch(failure => {
+      if (active) setError(failure instanceof Error ? failure.message : "Non è stato possibile verificare l'aggiunta.");
+    }).finally(() => { if (active) setVerifying(false); });
+    return () => { active = false; };
+  }, [api, order.id, lines, signature, disabled, pending, attempt, retry]);
   useEffect(() => { onLocked?.(busy || Boolean(pending) || Boolean(attempt)); }, [busy, pending, attempt, onLocked]);
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
   function forget() {
     attemptRef.current = null; setAttempt(null);
     try { localStorage.removeItem(keyName); localStorage.removeItem(`pizzaos.individual-addition.${order.id}`); } catch { /* No payment credentials are stored. */ }
-  }
-  async function verify() {
-    if (inFlight.current || disabled || pending || attemptRef.current || !lines.length || !api.additionQuote) return;
-    if (beforeSubmit && !beforeSubmit()) return;
-    inFlight.current = true; setBusy(true); setError(""); setQuote(null);
-    const generation = ++request.current;
-    try { const next = await api.additionQuote(order.id, lines); if (current.current && generation === request.current) setQuote(next); }
-    catch (failure) { if (current.current && generation === request.current) setError(failure instanceof Error ? failure.message : "Non è stato possibile verificare l'aggiunta."); }
-    finally { inFlight.current = false; if (current.current) setBusy(false); }
   }
   async function settle(resume: boolean) {
     if (inFlight.current || !api.additions || (!resume && (!quote || disabled || pending || attemptRef.current))) return;
@@ -89,7 +99,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
       if (result.order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment))) {
         setNotice("Pagamento dell'aggiunta in verifica. Non inviare un'altra aggiunta.");
       } else {
-        forget(); setQuote(null);
+        forget(); setVerified(null);
         if (result.order.additions?.at(-1)?.applied) { onApplied(); return; }
         setNotice("L'aggiunta non è stata applicata. L'ordine originale resta invariato.");
       }
@@ -97,17 +107,39 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Verifica lo stato del pagamento prima di riprovare.");
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition"].includes(code)) { forget(); setQuote(null); }
+      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition"].includes(code)) { forget(); setVerified(null); }
       await onChanged().catch(() => undefined);
     } finally { inFlight.current = false; if (current.current) { setBusy(false); setConfirming(false); } }
   }
-  return <section className={styles.payment} aria-label="Conferma aggiunta" aria-busy={busy}>
+  const summaryLines = attempt?.input.lines ?? pending?.lines ?? lines;
+  const canonical = quote ?? (pending ? { quote: pending.quote, deltaCents: pending.deltaCents } : null);
+  const newLines = canonical?.quote.lines.slice(-summaryLines.length);
+  const action = pending || attempt
+    ? <button type="button" disabled={busy} onClick={() => void settle(true)}>Recupera pagamento aggiunta</button>
+    : <button type="button" disabled={disabled || busy || !quote || (order.method === "card" && !ready)} onClick={() => void settle(false)}>{order.method === "card" ? `Conferma e paga aggiunta${quote ? ` · ${money(quote.deltaCents)}` : ""}` : `Conferma aggiunta${quote ? ` ${money(quote.deltaCents)}` : ""} in contanti`}</button>;
+  return <section className={styles.payment} aria-label="Conferma aggiunta" aria-busy={busy || verifying}>
+    {summaryLines.length > 0 && <section className={styles.additionSummary} aria-label="Riepilogo da confermare">
+      <h2>Riepilogo da confermare</h2>
+      {summaryLines.map((line, index) => {
+        const product = products.find(item => item.id === line.productId);
+        const priced = newLines?.[index];
+        const name = priced?.name ?? product?.name ?? "Prodotto non più nel menu";
+        return <CartProductRow key={`${line.productId}-${index}`} name={name} title={`${line.quantity} × ${name}`} quantity={line.quantity}
+          amount={priced ? priced.unitCents * priced.quantity : null} details={<>
+            {priced ? <><MealCompositionDetails composition={priced.composition} compactBox={Boolean(product && productType(product) === "box")} />
+              {Boolean(priced.composition?.choices.length) && <p>{priced.composition?.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</p>}</>
+              : <MenuLineDetails product={product} line={line} products={products} avoid={[]} />}
+            {line.notes && <p>{line.notes}</p>}
+          </>} />;
+      })}
+    </section>}
+    {canonical && <div className={styles.totals}><p><span>Da aggiungere</span><strong>{money(canonical.deltaCents)}</strong></p><p><span>Nuovo totale ordine</span><strong>{money(canonical.quote.totalCents)}</strong></p></div>}
+    {verifying && <p className={styles.progress} role="status">Aggiornamento del totale…</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
+    {error && !pending && !attempt && <button className={styles.retry} type="button" disabled={disabled || busy || verifying} onClick={() => setRetry(value => value + 1)}>Riprova</button>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {!pending && !attempt && <button type="button" disabled={disabled || busy || !lines.length} onClick={() => void verify()}>Verifica totale aggiunta</button>}
-    {quote && <CheckoutSummary quote={quote.quote} products={products}><div className={styles.totals}><p><span>Da aggiungere</span><strong>{money(quote.deltaCents)}</strong></p><p><span>Nuovo totale ordine</span><strong>{money(quote.quote.totalCents)}</strong></p></div></CheckoutSummary>}
     {(quote || pending || attempt || confirming) && order.method === "card" && <IndividualStripeFields onReady={onReady} />}
-    {quote && !pending && !attempt && <button type="button" disabled={disabled || busy || (order.method === "card" && !ready)} onClick={() => void settle(false)}>{order.method === "card" ? `Conferma e paga aggiunta ${money(quote.deltaCents)}` : `Conferma aggiunta ${money(quote.deltaCents)} in contanti`}</button>}
-    {(pending || attempt) && <><p className={styles.notice}>L&apos;aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato.</p><button type="button" disabled={busy} onClick={() => void settle(true)}>Recupera pagamento aggiunta</button></>}
+    {(pending || attempt) && <p className={styles.notice}>L&apos;aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato.</p>}
+    {dock ? <OrderActionDock label="Da aggiungere" amount={canonical?.deltaCents ?? null}>{action}</OrderActionDock> : action}
   </section>;
 }

@@ -23,6 +23,8 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   const [paying, setPaying] = useState(false);
   const [savedAttempt, setSavedAttempt] = useState(false);
   const [reload, setReload] = useState(0);
+  const [loadedContext, setLoadedContext] = useState("");
+  const contextRevision = JSON.stringify([draft.id, refreshVersion, reload]);
   const [exiting, setExiting] = useState(false);
   const generation = useRef(0);
   const cartRef = useRef(cart);
@@ -40,11 +42,11 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
       if (session.actor?.id !== draft.customerId || !current) {
         setValid(false); setOrder(null); setStore(null); setError("Accedi con lo stesso account per riprendere la modifica ordine."); return;
       }
-      setOrder(current); setStore(catalog); setValid(true); setError("");
+      setOrder(current); setStore(catalog); setValid(true); setLoadedContext(contextRevision); setError("");
     }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare l'ordine."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, draft.orderId, draft.customerId, draft.cart.storeId, refreshVersion, reload]);
+  }, [api, draft.orderId, draft.customerId, draft.cart.storeId, contextRevision, refreshVersion, reload]);
   useEffect(() => {
     function sync() {
       try {
@@ -62,7 +64,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   }, [draft.id, draft.orderId]);
   const refresh = useCallback(async () => { setReload(value => value + 1); }, []);
   const recovering = savedAttempt || Boolean(order?.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
-  const editable = valid && !loading && !error && !blocked && !recovering && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+  const editable = valid && !loading && loadedContext === contextRevision && !error && !blocked && !recovering && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
   function change(next: IndividualCart) {
     if (!editable || locked) return;
     try { writeOrderModification(localStorage, { ...draft, cart: next }); cartRef.current = next; setCart(next); generation.current++; }
@@ -84,6 +86,12 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     <p>I prodotti già inviati restano invariati. Puoi aggiungere prodotti prima dell&apos;accettazione; l&apos;eventuale pagamento aggiuntivo deve essere confermato.</p>
     <button type="button" disabled={exiting || paying} onClick={() => exit()}>Annulla modifica ordine</button>
   </div>;
+  const checkoutHeader = <header className={styles.checkoutHeader}>
+    <a className={styles.backLink} href="/ordina/carrello">← Carrello</a>
+    <h1>Modifica ordine</h1>
+    <p>I prodotti già inviati restano invariati.</p>
+    <button className={styles.cancelLink} type="button" disabled={exiting || paying} onClick={() => exit()}>Annulla modifica ordine</button>
+  </header>;
   const purchased = order && valid ? <section className={styles.purchased} aria-label="Prodotti già inviati">
     <h2>Riepilogo ordine</h2><p>I prodotti già inviati non possono essere modificati.</p>
     {order.quote.lines.map((line, index) => <CartProductRow key={`${line.productId}-${index}`} name={line.name}
@@ -93,7 +101,8 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   </section> : null;
 
   return <main className={styles.page}>
-    {view !== "cart" && view !== "all" && <div className={styles.content}>{context}</div>}
+    {view === "checkout" && <div className={styles.content}>{checkoutHeader}</div>}
+    {view === "menu" && <div className={styles.content}>{context}</div>}
     {loading && <p className={styles.content} role="status">Caricamento dell&apos;ordine…</p>}
     {error && <div className={styles.content}><p className={styles.error} role="alert">{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Riprova</button></div>}
     {blocked && <p className={styles.content} role="alert">Concludi il flusso del gruppo prima di modificare l&apos;ordine.</p>}
@@ -106,9 +115,10 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
         onAdd={line => change({ ...cartRef.current, lines: appendMenuLine(cartRef.current.lines, line) })} />}
       <MenuCartEntry count={cart.lines.reduce((sum, line) => sum + line.quantity, 0) + (order?.quote.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0)} />
     </div>}
-    {(view === "checkout" || view === "all") && <div className={styles.content}>{view === "checkout" && <h1>Modifica ordine</h1>}
-      <a className={styles.link} href="/ordina/carrello">Carrello</a>
+    {(view === "checkout" || view === "all") && <div className={`${styles.content} ${styles.checkoutContent}`}>
+      {view === "all" && <a className={styles.backLink} href="/ordina/carrello">← Carrello</a>}
       {order && valid && <OrderAdditionPayment api={api} order={order} lines={cart.lines} products={store?.products} disabled={!editable}
+        dock={view === "checkout"}
         revision={JSON.stringify([refreshVersion, generation.current, store?.products, store?.menu])} onChanged={refresh} onLocked={setLocked} onBusyChange={setPaying} beforeSubmit={currentModification} onApplied={() => exit(true)} />}
     </div>}
   </main>;

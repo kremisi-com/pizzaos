@@ -130,10 +130,9 @@ function deferred<T>() {
 
 function unusable(button: HTMLElement | null) { return button === null || (button as HTMLButtonElement).disabled; }
 async function verifyQuote(confirmName = /Conferma aggiunta .* in contanti/) {
-  const button = await screen.findByRole("button", { name: "Verifica totale aggiunta" });
+  const button = await screen.findByRole("button", { name: confirmName });
   await waitFor(() => expect(button).toHaveProperty("disabled", false));
-  fireEvent.click(button);
-  return screen.findByRole("button", { name: confirmName });
+  return button;
 }
 
 beforeEach(() => { cleanup(); window.localStorage.clear(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
@@ -214,6 +213,38 @@ describe("persistenza pubblica della composizione aggiunte", () => {
 });
 
 describe("schermata pubblica modifica ordine", () => {
+  it("mostra subito le aggiunte e le note e verifica automaticamente senza spostare il focus", async () => {
+    const { api, quote } = fixture(); const { draft } = seed();
+    const reading = deferred<IndividualAdditionQuote>();
+    vi.mocked(api.additionQuote!).mockReturnValueOnce(reading.promise);
+    render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={vi.fn()} />);
+    const summary = await screen.findByRole("region", { name: "Riepilogo da confermare" });
+    expect(within(summary).getByText("2 × Bibita")).toBeTruthy();
+    expect(within(summary).getByText("Senza ghiaccio")).toBeTruthy();
+    expect(within(summary).queryByText(/Pizza acquistata/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Verifica totale aggiunta" })).toBeNull();
+    const back = screen.getByRole("link", { name: /← Carrello/ });
+    back.focus();
+    expect(screen.getByRole("button", { name: /Conferma aggiunta/ })).toHaveProperty("disabled", true);
+    await act(async () => { reading.resolve(quote); await reading.promise; });
+    await verifyQuote();
+    expect(document.activeElement).toBe(back);
+    expect(api.additionQuote).toHaveBeenCalledTimes(1);
+    expect(api.additions).not.toHaveBeenCalled();
+  });
+
+  it("un errore di verifica conserva il riepilogo e Riprova aggiorna il totale senza inviare aggiunte", async () => {
+    const { api } = fixture(); const { draft } = seed();
+    vi.mocked(api.additionQuote!).mockRejectedValueOnce(new Error("Verifica non disponibile"));
+    render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={vi.fn()} />);
+    await screen.findByText("Verifica non disponibile");
+    expect(screen.getByText("2 × Bibita")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Conferma aggiunta/ })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    await verifyQuote();
+    expect(api.additionQuote).toHaveBeenCalledTimes(2);
+    expect(api.additions).not.toHaveBeenCalled();
+  });
   it("presenta snapshot acquistati in sola lettura e controlli solo per le righe nuove", async () => {
     const { api } = fixture(); const { draft, raw } = seed();
     render(<OrderModificationScreen api={api} draft={draft} view="cart" onExit={vi.fn()} />);
@@ -259,7 +290,7 @@ describe("schermata pubblica modifica ordine", () => {
     render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} />);
     const confirm = await verifyQuote();
     expect(api.additionQuote).toHaveBeenCalledWith("ordine", additions);
-    expect(screen.getByText("Da aggiungere")).toBeTruthy();
+    expect(screen.getAllByText("Da aggiungere").length).toBeGreaterThan(0);
     expect(screen.getByText("Nuovo totale ordine")).toBeTruthy();
     expect(screen.getAllByText(/6,00/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/22,00/).length).toBeGreaterThan(0);
@@ -374,13 +405,15 @@ describe("schermata pubblica modifica ordine", () => {
     render(<OrderModificationScreen api={api} draft={draft} view="all" onExit={vi.fn()} />);
     await verifyQuote();
     const increase = screen.getByRole("button", { name: "Aumenta quantità Bibita" });
+    const updated = deferred<IndividualAdditionQuote>();
+    vi.mocked(api.additionQuote!).mockReturnValueOnce(updated.promise);
     await waitFor(() => expect(increase).toHaveProperty("disabled", false));
     fireEvent.click(increase);
     await waitFor(() => expect(readOrderModification(window.localStorage)?.cart.lines[0].quantity).toBe(3));
     expect(unusable(screen.queryByRole("button", { name: /Conferma aggiunta/ }))).toBe(true);
     expect(api.additions).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Verifica totale aggiunta" }));
     await waitFor(() => expect(api.additionQuote).toHaveBeenLastCalledWith("ordine", [{ ...additions[0], quantity: 3 }]));
+    await act(async () => { updated.resolve(fixture().quote); await updated.promise; });
   });
 
   it("recupera un'aggiunta carta pending con reconcile senza duplicare le aggiunte", async () => {
@@ -422,11 +455,10 @@ describe("schermata pubblica modifica ordine", () => {
   it("refreshVersion invalida anche una quote ancora in volo", async () => {
     const { api, quote } = fixture(); const { draft } = seed(); const onExit = vi.fn();
     const reading = deferred<IndividualAdditionQuote>();
+    const updated = deferred<IndividualAdditionQuote>();
     vi.mocked(api.additionQuote!).mockReturnValueOnce(reading.promise);
+    vi.mocked(api.additionQuote!).mockReturnValueOnce(updated.promise);
     const page = render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} refreshVersion={0} />);
-    const button = await screen.findByRole("button", { name: "Verifica totale aggiunta" });
-    await waitFor(() => expect(button).toHaveProperty("disabled", false));
-    fireEvent.click(button);
     await waitFor(() => expect(api.additionQuote).toHaveBeenCalled());
     const reads = vi.mocked(api.orders).mock.calls.length;
     page.rerender(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} refreshVersion={1} />);
@@ -435,6 +467,8 @@ describe("schermata pubblica modifica ordine", () => {
     expect(unusable(screen.queryByRole("button", { name: /Conferma aggiunta/ }))).toBe(true);
     expect(api.additions).not.toHaveBeenCalled();
     expect(readOrderModification(window.localStorage)?.cart.lines).toEqual(additions);
+    await act(async () => { updated.resolve(quote); await updated.promise; });
+    await verifyQuote();
   });
 
   it.each(["accepted", "cancelled", "completed", "missing", "account", "group"] as const)("dopo quote impedisce invii quando il contesto diventa %s, consentendo uscita", async context => {

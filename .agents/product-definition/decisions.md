@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Checkout delle aggiunte — 3 dicembre 2026
+
+Andrea approva il riepilogo immediato delle sole nuove aggiunte, il calcolo automatico del totale e una sola azione principale in fondo per confermare e pagare il delta, oppure confermarlo in contanti. Il ritorno al carrello resta secondario nell'intestazione; l'avviso sui prodotti già inviati diventa compatto e conserva l'annullamento della modifica. Un errore di verifica offre Riprova mantenendo le righe visibili. Questa scelta sostituisce la verifica manuale delle aggiunte, escluse dalla precedente decisione sulla verifica implicita del checkout. Non cambia le regole economiche o il recupero dei tentativi pendenti. [Flusso corrente](flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello). La conferma non attesta un rilascio online.
+
 ## Prezzo degli impasti gratuiti — 3 dicembre 2026
 
 Andrea richiede di lasciare vuoto il prezzo degli impasti gratuiti, senza «Incluso», e mostrare soltanto i supplementi. [Flusso proprietario](flows/menu-ordering.md).

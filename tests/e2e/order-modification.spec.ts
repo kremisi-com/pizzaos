@@ -57,8 +57,19 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
   await page.getByRole("button", { name: "Carrello", exact: true }).click();
   await page.getByRole("link", { name: /Vai al checkout/ }).click();
-  await page.getByRole("button", { name: "Verifica totale aggiunta", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Verifica totale aggiunta", exact: true })).toHaveCount(0);
+  const summary = page.getByRole("region", { name: "Riepilogo da confermare" });
+  await expect(summary.getByRole("heading", { name: "1 × Pizza", exact: true })).toBeVisible();
   await expect(page.getByText("Nuovo totale ordine", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Nota già inviata", { exact: true })).toHaveCount(0);
+  for (const width of [375, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const confirm = page.getByRole("button", { name: /Conferma aggiunta .* in contanti/ });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`modifica-checkout-${width}.png`), fullPage: true });
+  }
   const applied = page.waitForResponse(response => response.url().endsWith(`/orders/${order.id}/additions`) && response.request().method() === "POST");
   await page.getByRole("button", { name: /Conferma aggiunta .* in contanti/ }).click();
   const response = await applied;

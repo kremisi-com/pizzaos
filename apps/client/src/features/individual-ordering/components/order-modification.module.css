@@ -20,3 +20,15 @@
 .error, .notice { padding: 16px; border-radius: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .error { background: var(--pizzaos-color-critical-soft); color: var(--pizzaos-color-critical-foreground); }
 .notice { background: var(--pizzaos-color-warning-soft); color: var(--pizzaos-color-warning-foreground); }
+.checkoutHeader { display: grid; gap: 12px; }
+.checkoutHeader h1 { margin: 4px 0 0; font-size: 1.8rem; line-height: 1.2; }
+.checkoutHeader p { margin: 0; color: var(--pizzaos-color-foreground-muted); font-size: .85rem; line-height: 1.5; }
+.backLink, .cancelLink { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--pizzaos-color-foreground); font: inherit; font-size: .85rem; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cancelLink { color: var(--pizzaos-color-foreground-muted); font-size: .8rem; }
+.checkoutContent { padding-top: 0; }
+.additionSummary { min-width: 0; }
+.additionSummary > h2 { margin: 0; padding-block: 16px; border-block: 1px solid var(--pizzaos-color-border); font-size: 1.05rem; }
+.additionSummary article { padding-inline: 0; }
+.additionSummary article > div > div p { color: var(--pizzaos-color-foreground-muted); font-size: .85rem; line-height: 1.5; }
+.progress { margin: 0; color: var(--pizzaos-color-foreground-muted); font-size: .85rem; }
+.payment .retry { justify-self: start; background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); border-color: var(--pizzaos-color-border); }
