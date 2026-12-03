@@ -4,8 +4,14 @@ import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@piz
 import { IndividualOperationsShell } from "../composition/individual-operations-shell";
 import { AdminToastProvider } from "../composition/admin-toast";
 
-const { create } = vi.hoisted(() => ({ create: vi.fn() }));
+const { create, refresh } = vi.hoisted(() => ({ create: vi.fn(), refresh: { current: undefined as (() => void) | undefined } }));
 vi.mock("../composition/api/individual-api", () => ({ createIndividualApi: create }));
+vi.mock("../composition/use-pilot-updates", () => ({
+  usePilotUpdates: (_scopes: unknown, onSignals: (signals: readonly unknown[]) => void) => {
+    refresh.current = () => onSignals([]);
+    return "live";
+  }
+}));
 
 function reorderObjectKeys<T>(value: T): T {
   if (Array.isArray(value)) return value.map(item => reorderObjectKeys(item)) as T;
@@ -17,7 +23,7 @@ function reorderObjectKeys<T>(value: T): T {
 
 const conflict = () => Object.assign(new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica."), { code: "revision_conflict" });
 
-function fixture(initial: Partial<IndividualStore> = {}, response: (store: IndividualStore) => IndividualStore = store => store) {
+function fixture(initial: Partial<IndividualStore> = {}, response: (store: IndividualStore) => IndividualStore = store => store, otherStores: IndividualStore[] = []) {
   let current: IndividualStore = {
     id: "roma", name: "Roma", address: "Via Roma 10", latitude: 41.9, longitude: 12.5,
     configurationRevision: "original", acceptingOrders: true,
@@ -26,7 +32,11 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
   };
   const unexpected = async (): Promise<never> => { throw new Error("Operazione imprevista"); };
   const saveStore = vi.fn<IndividualApi["saveStore"]>(unexpected);
-  const catalog = vi.fn<IndividualApi["catalog"]>(async () => structuredClone(current));
+  const catalog = vi.fn<IndividualApi["catalog"]>(async storeId => {
+    const found = storeId === current.id ? current : otherStores.find(store => store.id === storeId);
+    if (!found) throw new Error("Sede fixture inesistente");
+    return structuredClone(found);
+  });
   const saveInventory = vi.fn<InventoryApi["saveInventory"]>(async (storeId, mutation) => {
     expect(storeId).toBe(current.id);
     const next = structuredClone(current);
@@ -72,8 +82,8 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
     return response(structuredClone(current));
   });
   const api: IndividualApi & InventoryApi & StoreProfileApi = {
-    session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma"] }),
-    stores: async () => [structuredClone(current)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile,
+    session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma", ...otherStores.map(store => store.id)] }),
+    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile,
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);
@@ -85,7 +95,7 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
 }
 
 beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, "", "/operazioni/magazzino"); });
-afterEach(() => { cleanupDom(); vi.clearAllMocks(); });
+afterEach(() => { cleanupDom(); vi.clearAllMocks(); vi.restoreAllMocks(); refresh.current = undefined; });
 
 async function changeStock(value: string) {
   const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
@@ -311,6 +321,217 @@ describe("salvataggio configurazione dalla bozza operatore", () => {
     await domScreen.findByRole("button", { name: "Riprova salvataggio" });
     expect(name.value).toBe("Bozza locale");
     expect(f.saveProfile).toHaveBeenCalledTimes(1);
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+  });
+});
+
+describe("autosalvataggio: conflitti e risposte incerte", () => {
+  it("ferma la coda quando il canonico modifica lo stesso nome digitato durante la scrittura", async () => {
+    const f = fixture();
+    let finish!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    const name = domScreen.getByLabelText<HTMLInputElement>("Nome ingrediente 1");
+    domFireEvent.change(name, { target: { value: "Farina 00" } });
+    domFireEvent.blur(name);
+    const confirmed = f.snapshot();
+    confirmed.ingredients[0] = { ...confirmed.ingredients[0], name: "Integrale", stock: 12 };
+    confirmed.configurationRevision = "remote-name";
+    f.change(confirmed);
+    finish(reorderObjectKeys(confirmed));
+    await domScreen.findByRole("button", { name: "Riprova salvataggio" });
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(name.value).toBe("Farina 00");
+    expect(f.snapshot().ingredients[0]).toMatchObject({ name: "Integrale", stock: 12 });
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+  });
+});
+
+describe("autosalvataggio: riconciliazione e isolamento dell'editor", () => {
+  it("rilegge prima del retry e riconosce una scrittura applicata con risposta perduta senza duplicarla", async () => {
+    const f = fixture();
+    await domScreen.findByLabelText("Scorta Farina");
+    f.saveInventory.mockImplementationOnce(async () => {
+      const saved = f.snapshot();
+      saved.ingredients[0].stock = 12;
+      saved.configurationRevision = "committed-without-response";
+      f.change(saved);
+      throw Object.assign(new Error("Esito del salvataggio non verificabile."), { uncertain: true });
+    });
+    const stock = await changeStock("12");
+    const retry = await domScreen.findByRole("button", { name: "Riprova salvataggio" });
+    const reads = f.catalog.mock.calls.length;
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+    domFireEvent.click(retry);
+    await domWaitFor(() => expect(f.catalog.mock.calls.length).toBeGreaterThan(reads));
+    await domWaitFor(() => expect(domScreen.queryByRole("button", { name: "Riprova salvataggio" })).toBeNull());
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(stock.value).toBe("12");
+    expect(f.snapshot().ingredients[0].stock).toBe(12);
+  });
+
+  it("una nuova modifica durante un errore incerto riconcilia la precedente prima di scrivere", async () => {
+    const f = fixture();
+    await domScreen.findByLabelText("Scorta Farina");
+    f.saveInventory.mockImplementationOnce(async () => {
+      const saved = f.snapshot();
+      saved.ingredients[0].stock = 12;
+      saved.configurationRevision = "committed-without-response";
+      f.change(saved);
+      throw Object.assign(new Error("Esito del salvataggio non verificabile."), { uncertain: true });
+    });
+    await changeStock("12");
+    await domScreen.findByRole("button", { name: "Riprova salvataggio" });
+    const reads = f.catalog.mock.calls.length;
+    const name = domScreen.getByLabelText<HTMLInputElement>("Nome ingrediente 1");
+    domFireEvent.change(name, { target: { value: "Farina 00" } });
+    domFireEvent.blur(name);
+    await domWaitFor(() => expect(f.catalog.mock.calls.length).toBeGreaterThan(reads));
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(2));
+    expect(f.catalog.mock.invocationCallOrder[reads]).toBeLessThan(f.saveInventory.mock.invocationCallOrder[1]);
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [{ ingredientId: "farina", changes: { name: { expected: "Farina", value: "Farina 00" } } }], creations: [] }]);
+    await domWaitFor(() => expect(f.snapshot().ingredients[0]).toMatchObject({ name: "Farina 00", stock: 12 }));
+    expect(name.value).toBe("Farina 00");
+  });
+
+  it("scarta una lettura tardiva e recupera l'invalidazione senza retrocedere il salvataggio canonico", async () => {
+    const f = fixture();
+    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
+    const stale = f.snapshot();
+    let finishRead!: (store: IndividualStore) => void;
+    const reads = f.catalog.mock.calls.length;
+    f.catalog.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
+    expect(refresh.current).toBeDefined();
+    refresh.current?.();
+    await domWaitFor(() => expect(f.catalog).toHaveBeenCalledTimes(reads + 1));
+    domFireEvent.change(stock, { target: { value: "15" } });
+    domFireEvent.blur(stock);
+    await domScreen.findByText("Configurazione salvata.");
+    finishRead(stale);
+    await domWaitFor(() => expect(f.catalog.mock.calls.length).toBeGreaterThanOrEqual(reads + 2));
+    await domWaitFor(() => expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Farina").value).toBe("15"));
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(f.snapshot().ingredients[0].stock).toBe(15);
+  });
+
+  it("una risposta della sede dismessa non cambia sede, campi o toast e non riapre la vecchia coda", async () => {
+    const milano: IndividualStore = {
+      id: "milano", name: "Milano", latitude: 45.4, longitude: 9.2, acceptingOrders: true,
+      configurationRevision: "milano-original", ingredients: [{ id: "sale", name: "Sale", stock: 30 }], products: [], slots: [], deliveryBands: []
+    };
+    const f = fixture({}, store => store, [milano]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let finish!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const stock = await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    domFireEvent.change(stock, { target: { value: "15" } });
+    domFireEvent.blur(stock);
+    const selector = domScreen.getByLabelText<HTMLSelectElement>("Negozio Attivo");
+    domFireEvent.change(selector, { target: { value: "milano" } });
+    const salt = await domScreen.findByLabelText<HTMLInputElement>("Scorta Sale");
+    const saved = f.snapshot();
+    saved.ingredients[0].stock = 12;
+    saved.configurationRevision = "roma-saved-late";
+    f.change(saved);
+    finish(saved);
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(selector.value).toBe("milano");
+    expect(domScreen.getByLabelText("Scorta Sale")).toBe(salt);
+    expect(salt.value).toBe("30");
+    expect(domScreen.queryByLabelText("Scorta Farina")).toBeNull();
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+  });
+
+  it("la risposta della vecchia sede non invalida la lettura pendente della nuova sede", async () => {
+    const milano: IndividualStore = {
+      id: "milano", name: "Milano", latitude: 45.4, longitude: 9.2, acceptingOrders: true,
+      configurationRevision: "milano-original", ingredients: [{ id: "sale", name: "Sale", stock: 30 }], products: [], slots: [], deliveryBands: []
+    };
+    const f = fixture({}, store => store, [milano]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let finishSave!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finishSave = resolve; }));
+    await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    let finishRead!: (store: IndividualStore) => void;
+    f.catalog.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
+    domFireEvent.change(domScreen.getByLabelText("Negozio Attivo"), { target: { value: "milano" } });
+    await domWaitFor(() => expect(f.catalog.mock.lastCall?.[0]).toBe("milano"));
+    const saved = f.snapshot();
+    saved.ingredients[0].stock = 12;
+    saved.configurationRevision = "roma-saved-late";
+    f.change(saved);
+    finishSave(saved);
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    finishRead(structuredClone(milano));
+    const salt = await domScreen.findByLabelText<HTMLInputElement>("Scorta Sale");
+    expect(salt.value).toBe("30");
+    expect(domScreen.getByLabelText<HTMLSelectElement>("Negozio Attivo").value).toBe("milano");
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("autosalvataggio: invalidazione durante la scrittura", () => {
+  it("attende la risposta della scrittura prima di recuperare una modifica remota successiva al commit", async () => {
+    const f = fixture();
+    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
+    const reads = f.catalog.mock.calls.length;
+    let finish!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    domFireEvent.change(stock, { target: { value: "12" } });
+    domFireEvent.blur(stock);
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    expect(refresh.current).toBeDefined();
+    refresh.current?.();
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(f.catalog).toHaveBeenCalledTimes(reads);
+    const committed = f.snapshot();
+    committed.ingredients[0].stock = 12;
+    committed.configurationRevision = "committed";
+    // The response describes our commit; the subsequent read observes a newer remote name.
+    const remote = structuredClone(committed);
+    remote.ingredients[0].name = "Integrale";
+    remote.configurationRevision = "remote-after-commit";
+    f.change(remote);
+    finish(reorderObjectKeys(committed));
+    await domWaitFor(() => expect(f.catalog.mock.calls.length).toBeGreaterThan(reads));
+    await domWaitFor(() => expect(domScreen.getByLabelText<HTMLInputElement>("Nome ingrediente 1").value).toBe("Integrale"));
+    expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Integrale").value).toBe("12");
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(f.catalog).toHaveBeenCalledTimes(reads + 1);
+    expect(domScreen.queryByRole("button", { name: "Riprova salvataggio" })).toBeNull();
+  });
+});
+
+describe("autosalvataggio: editor dismesso prima della scrittura", () => {
+  it("non avvia il salvataggio Profilo se la rilettura termina dopo il cambio sede confermato", async () => {
+    window.history.replaceState(null, "", "/operazioni/profilo");
+    const milano: IndividualStore = {
+      id: "milano", name: "Milano", latitude: 45.4, longitude: 9.2, acceptingOrders: true,
+      configurationRevision: "milano-original", ingredients: [{ id: "sale", name: "Sale", stock: 30 }], products: [], slots: [], deliveryBands: []
+    };
+    const f = fixture({}, store => store, [milano]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const name = await domScreen.findByLabelText<HTMLInputElement>("Nome sede");
+    const original = f.snapshot();
+    const reads = f.catalog.mock.calls.length;
+    let finishRead!: (store: IndividualStore) => void;
+    f.catalog.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
+    domFireEvent.change(name, { target: { value: "Bozza Roma" } });
+    domFireEvent.blur(name);
+    await domWaitFor(() => expect(f.catalog).toHaveBeenCalledTimes(reads + 1));
+    expect(f.saveProfile).not.toHaveBeenCalled();
+    domFireEvent.change(domScreen.getByLabelText("Negozio Attivo"), { target: { value: "milano" } });
+    await domWaitFor(() => expect(domScreen.getByLabelText<HTMLInputElement>("Nome sede").value).toBe("Milano"));
+    finishRead(original);
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(f.saveProfile).not.toHaveBeenCalled();
+    expect(domScreen.getByLabelText<HTMLInputElement>("Nome sede").value).toBe("Milano");
+    expect(domScreen.getByLabelText<HTMLSelectElement>("Negozio Attivo").value).toBe("milano");
     expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
   });
 });

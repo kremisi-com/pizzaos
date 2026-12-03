@@ -60,6 +60,16 @@ Per il Profilo e il percorso completo di creazione/manutenzione valgono queste r
 - Una scorta 20 letta prima del completamento di un ordine non può ripristinare la scorta a 20 dopo il consumo a 19. Le validazioni delle riserve restano aggiuntive al controllo di versione.
 - Menu e calendario conservano le proprie revisioni. Le capacità residue proiettate non diventano capacità nominali quando si salvano gli altri campi.
 
+### Coda, risposte tardive ed esito incerto
+
+Profilo e Magazzino condividono il lifecycle di salvataggio admin. Un campo cambiato sia dopo l’invio nella bozza locale sia nella risposta canonica viene considerato in conflitto, salvo che i valori desiderati coincidano già. La coda si ferma conservando la bozza; non adotta il valore remoto come expected per sovrascriverlo nel tentativo seguente. Revisioni, date protette, orari derivati e capacità generate non sono modifiche utente; una modifica calendario accodata usa la revisione canonica senza perdere i giorni modificati.
+
+Un errore di trasporto, una risposta positiva illeggibile o un errore 5xx di una mutazione lasciano incerto l’esito. Il feedback usa il messaggio neutro esistente e conserva Riprova salvataggio: il sistema non dichiara che il commit sia sicuramente fallito o riuscito. Riprova e una nuova modifica eseguono prima una lettura: se tutti i valori desiderati sono già presenti, confermano senza riscrivere; se gli expected sono ancora presenti, possono reinviare con le stesse precondizioni; negli altri casi conservano il conflitto. Una verifica non disponibile non avvia una scrittura alla cieca.
+
+Una risposta di un editor dismesso non modifica selezione, catalogo o toast dell’editor corrente. Una lettura iniziata prima o durante una scrittura non può ripristinare dati precedenti al risultato confermato; le invalidazioni ricevute durante il salvataggio sono recuperate in lettura dopo la coda. La protezione è per sede: completare un’operazione nella sede precedente non annulla la lettura di quella nuova. Il successo appare solo dopo conferma e riallineamento della bozza; un conflitto nel rebase non produce un falso successo.
+
+Copertura: `autosave-controller.contract.test.ts`, `autosave-hook.contract.test.tsx`, `store-configuration-concurrency.test.tsx`, `inventory-api-uncertainty.contract.test.ts` nell’admin. Le regole per aggiungere nuove scritture sono nel workflow AGENTS.md; il modulo generico non possiede regole commerciali o persistenza.
+
 ### Scritture mirate del Magazzino
 
 Il Magazzino invia un solo batch con i campi modificati, i rispettivi valori attesi, gli ingredienti nuovi e le eventuali posizioni degli extra. Non rilegge tutta la sede prima di scrivere e non risalva i campi del Profilo o il menu. Il servizio verifica permessi, precondizioni, validità e riserve nella stessa transazione dei writer degli ordini: un solo conflitto annulla tutto il batch.

@@ -3,26 +3,32 @@ import { STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
 import { optimizeStoreLogo } from "./optimize-store-logo";
 
 export class IndividualApiError extends Error {
-  constructor(readonly code: string, message: string) { super(message); this.name = "IndividualApiError"; }
+  constructor(readonly code: string, message: string, readonly status = 0, readonly uncertain = false) { super(message); this.name = "IndividualApiError"; }
 }
 
 export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi & InventoryApi & StoreProfileApi {
   const base = "/api/pilot/v1/pilot";
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const upload = body instanceof File;
-    const response = await fetch(`${base}${path}`, {
-      method, cache: "no-store", credentials: "same-origin",
-      headers: body === undefined ? undefined : { "Content-Type": upload ? body.type : "application/json" },
-      body: upload ? body : body === undefined ? undefined : JSON.stringify(body)
-    });
-    if (!response.ok) {
-      const error: unknown = await response.json().catch(() => null);
-      const payload = error && typeof error === "object" ? error as Record<string, unknown> : {};
-      throw new IndividualApiError(typeof payload.code === "string" ? payload.code : "service_unavailable",
-        typeof payload.message === "string" ? payload.message : "Il servizio non è disponibile. Riprova tra poco.");
+    try {
+      const response = await fetch(`${base}${path}`, {
+        method, cache: "no-store", credentials: "same-origin",
+        headers: body === undefined ? undefined : { "Content-Type": upload ? body.type : "application/json" },
+        body: upload ? body : body === undefined ? undefined : JSON.stringify(body)
+      });
+      if (!response.ok) {
+        const error: unknown = await response.json().catch(() => null);
+        const payload = error && typeof error === "object" ? error as Record<string, unknown> : {};
+        throw new IndividualApiError(typeof payload.code === "string" ? payload.code : "service_unavailable",
+          response.status < 500 && typeof payload.message === "string" ? payload.message : "Il servizio non è disponibile. Riprova tra poco.",
+          response.status, method !== "GET" && response.status >= 500);
+      }
+      if (response.status === 204) return undefined as T;
+      return await response.json() as T;
+    } catch (failure) {
+      if (failure instanceof IndividualApiError) throw failure;
+      throw new IndividualApiError("service_unavailable", "Il servizio non è disponibile. Riprova tra poco.", 0, method !== "GET");
     }
-    if (response.status === 204) return undefined as T;
-    return response.json() as Promise<T>;
   }
   const id = encodeURIComponent;
   const menu = (storeId: string) => `/stores/${id(storeId)}/menu-admin`;

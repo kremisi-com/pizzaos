@@ -229,3 +229,44 @@ test("due sessioni conservano campi indipendenti dello stesso ingrediente e rifi
     expect(afterConflict.ingredients.find(item => item.id === "dough")).toMatchObject({ name: renamed, stock: stockBefore - 2 });
   } finally { await other.close(); }
 });
+
+test("riconcilia una risposta inventario perduta dopo il commit senza ripetere la scrittura", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
+  const path = `${adminOrigin}/api/pilot/v1/pilot/stores/roma`;
+  const loaded = await context.request.get(path);
+  expect(loaded.ok(), await loaded.text()).toBe(true);
+  const store = await loaded.json() as IndividualStore;
+  const ingredient = store.ingredients.find(item => item.stock !== null);
+  if (!ingredient || ingredient.stock === null) throw new Error("Il fixture richiede un ingrediente con scorta tracciata.");
+  const desired = String(ingredient.stock + 3);
+  await page.goto(`${adminOrigin}/operazioni/magazzino`);
+  const stock = page.getByLabel(`Scorta ${ingredient.name}`, { exact: true });
+  let inventoryWrites = 0;
+  await page.route("**/api/pilot/v1/pilot/stores/roma/inventory", async route => {
+    if (route.request().method() !== "PUT") { await route.continue(); return; }
+    inventoryWrites += 1;
+    if (inventoryWrites === 1) {
+      const committed = await route.fetch();
+      expect(committed.ok(), await committed.text()).toBe(true);
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  await stock.fill(desired);
+  await stock.press("Tab");
+  const retry = page.getByRole("button", { name: "Riprova salvataggio", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(stock).toHaveValue(desired);
+  await expect(page.getByText("Configurazione salvata.", { exact: true })).toHaveCount(0);
+  expect(inventoryWrites).toBe(1);
+  const canonical = await (await context.request.get(path)).json() as IndividualStore;
+  expect(canonical.ingredients.find(item => item.id === ingredient.id)?.stock).toBe(Number(desired));
+  const reconciled = page.waitForResponse(response => response.url() === path && response.request().method() === "GET");
+  await retry.click();
+  expect((await reconciled).ok()).toBe(true);
+  await expect(retry).toHaveCount(0);
+  await expect(stock).toHaveValue(desired);
+  expect(inventoryWrites).toBe(1);
+  await page.reload();
+  await expect(page.getByLabel(`Scorta ${ingredient.name}`, { exact: true })).toHaveValue(desired);
+  expect(inventoryWrites).toBe(1);
+});

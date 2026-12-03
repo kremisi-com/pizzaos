@@ -16,30 +16,16 @@ import { StoreHeaderField } from "./store-header-field";
 import { StoreClientPaletteField } from "./store-client-palette-field";
 import { StoreLogoField } from "./store-logo-field";
 import { useUnsavedChanges } from "../../unsaved-changes";
-import { sameStoreValue, storeValueSnapshot } from "../store-comparison";
-import { rebaseIngredients } from "../inventory-changes";
+import { sameStoreValue } from "../store-comparison";
+import { classifyStoreFailure, rebaseSavedStore, withIngredientFood } from "../store-draft";
+import { useAutosaveController, type Reconciliation } from "../../autosave";
+import { useAdminToast } from "../../notifications";
 import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
 
-function withIngredientFood(store: IndividualStore): IndividualStore {
-  return { ...store, ingredients: store.ingredients.map(ingredient => ({ ...ingredient, food: ingredient.food ?? { contains: [], mayContain: [] } })) };
-}
-
-const storeSnapshot = storeValueSnapshot;
-
-function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, saved: IndividualStore): IndividualStore {
-  const next = { ...local };
-  function apply<K extends keyof IndividualStore>(key: K) {
-    if (sameStoreValue(local[key], submitted[key])) next[key] = saved[key];
-  }
-  (Object.keys({ ...local, ...saved }) as (keyof IndividualStore)[]).forEach(apply);
-  next.ingredients = rebaseIngredients(local.ingredients, submitted.ingredients, saved.ingredients);
-  if (next.orderSchedule && saved.orderSchedule) {
-    next.orderSchedule = { ...next.orderSchedule, revision: saved.orderSchedule.revision };
-  }
-  return next;
-}
+interface ConfigurationDraft { store: IndividualStore; confirmation?: string; }
+interface ConfigurationChange { draft: IndividualStore; original: IndividualStore; confirmation?: string; recordedConfirmation?: string; }
 
 interface StoreConfigurationProps {
   store: IndividualStore;
@@ -55,6 +41,8 @@ interface StoreConfigurationProps {
   onUploadLogo?: StoreLogoApi["uploadLogo"];
   ingredientRemovalApi?: IngredientRemovalApi;
   onIngredientRemoved?: (store: IndividualStore) => void;
+  onReconcile?: (draft: IndividualStore, original: IndividualStore) => Promise<Reconciliation<IndividualStore>>;
+  onSaved?: () => void;
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) => Promise<IndividualStore | boolean | void>;
 }
 
@@ -62,22 +50,77 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
+function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
-  const [draft, setDraft] = useState(() => isNew || section === "inventory" ? withIngredientFood(store) : store);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
-  const baseline = useRef(store);
   const observedStore = useRef(store);
-  const savedAddressConfirmation = useRef<string | undefined>(undefined);
   const form = useRef<HTMLFormElement>(null);
   const editingText = useRef(false);
-  const inFlight = useRef(false);
-  const [queued, setQueued] = useState<{ draft: IndividualStore; addressConfirmation?: string } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const draftRef = useRef(store);
+  const notify = useAdminToast();
+  const pendingSuccess = useRef(false);
+  const [initial] = useState<ConfigurationDraft>(() => ({ store }));
+  const { controller, snapshot } = useAutosaveController<ConfigurationDraft, ConfigurationChange>(initial, {
+    same: (left, right) => left.confirmation === right.confirmation && sameStoreValue(
+      isNew || section === "inventory" ? withIngredientFood(left.store) : left.store,
+      isNew || section === "inventory" ? withIngredientFood(right.store) : right.store
+    ),
+    canSave: () => automatic && draftRef.current.ingredients.every(ingredient => ingredient.name.trim().length > 0) && form.current?.checkValidity() === true,
+    classify: classifyStoreFailure,
+    changes: (baseline, queued) => {
+      const confirmation = queued.confirmation !== baseline.confirmation ? queued.confirmation : undefined;
+      if (sameStoreValue(section === "inventory" ? withIngredientFood(baseline.store) : baseline.store, section === "inventory" ? withIngredientFood(queued.store) : queued.store) && !confirmation) return null;
+      const draft = { ...queued.store, configurationRevision: baseline.store.configurationRevision,
+        ...(queued.store.orderSchedule && baseline.store.orderSchedule ? {
+          orderSchedule: { ...queued.store.orderSchedule, revision: baseline.store.orderSchedule.revision }
+        } : {}) };
+      return { draft, original: baseline.store, confirmation, recordedConfirmation: queued.confirmation };
+    },
+    save: async change => {
+      const result = await onSave(change.draft, change.original, change.confirmation);
+      if (result === false) return false;
+      pendingSuccess.current = true;
+      const saved = typeof result === "object" && result ? result : change.draft;
+      return { store: saved, confirmation: change.recordedConfirmation };
+    },
+    rebase: (local, submitted, saved) => ({
+      store: rebaseSavedStore(local.store, submitted.store, saved.store),
+      confirmation: local.confirmation === submitted.confirmation ? saved.confirmation : local.confirmation
+    }),
+    ...(onReconcile ? { reconcile: async (baseline: ConfigurationDraft, submitted: ConfigurationDraft) => {
+      const result = await onReconcile(submitted.store, baseline.store);
+      if (result.kind === "confirmed") pendingSuccess.current = true;
+      return result.kind === "confirmed" ? { kind: "confirmed" as const, value: {
+        store: result.value,
+        confirmation: submitted.confirmation
+      } } : result;
+    } } : {})
+  });
+  const draft = useMemo(() => isNew || section === "inventory" ? withIngredientFood(snapshot.draft.store) : snapshot.draft.store, [snapshot.draft.store, isNew, section]);
+  const baseline = snapshot.baseline.store;
+  const queued = snapshot.queued;
+  const failed = ["failed", "conflict", "uncertain"].includes(snapshot.state);
+  draftRef.current = draft;
+  function setDraft(update: IndividualStore | ((current: IndividualStore) => IndividualStore)) {
+    const current = controller.getSnapshot().draft;
+    const next = typeof update === "function" ? update(current.store) : update;
+    draftRef.current = next;
+    controller.setDraft({ ...current, store: next });
+  }
+  function queueSave(next: IndividualStore, confirmation = confirmedAddress?.confirmation) {
+    controller.enqueue({ store: next, confirmation });
+  }
+  useEffect(() => {
+    if (failed) pendingSuccess.current = false;
+    if (snapshot.error instanceof Error) notify(snapshot.error.message, "error");
+  }, [snapshot.error, failed, notify]);
+  useEffect(() => {
+    if (pendingSuccess.current && snapshot.state === "idle" && !snapshot.hasUnsavedChanges) {
+      pendingSuccess.current = false;
+      onSaved?.();
+    }
+  }, [snapshot.state, snapshot.hasUnsavedChanges, onSaved]);
   const [inventoryFilters, setInventoryFilters] = useState(initialInventoryFilters);
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
   const [removingIngredientId, setRemovingIngredientId] = useState<string | null>(null);
@@ -95,59 +138,22 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const visibleIngredientIds = new Set(draft.ingredients.filter(ingredient =>
     ingredient.id === editingIngredientId || matchesInventoryFilters(ingredient, inventoryFilters, usedIngredients, duplicateIds)).map(ingredient => ingredient.id));
 
-  useEffect(() => {
-    if (!automatic || !queued || failed || inFlight.current || !form.current?.checkValidity()) return;
-    const addressConfirmation = queued.addressConfirmation !== savedAddressConfirmation.current ? queued.addressConfirmation : undefined;
-    const comparable = section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
-    if (storeSnapshot(queued.draft) === storeSnapshot(comparable) && !addressConfirmation) return;
-    const submitted = queued;
-    // Revisions belong to the last canonical response, including events queued before React renders it.
-    const submittedDraft: IndividualStore = { ...submitted.draft, configurationRevision: baseline.current.configurationRevision,
-      ...(submitted.draft.orderSchedule && baseline.current.orderSchedule ? {
-        orderSchedule: { ...submitted.draft.orderSchedule, revision: baseline.current.orderSchedule.revision }
-      } : {}) };
-    inFlight.current = true;
-    setSaving(true);
-    void onSave(submittedDraft, baseline.current, addressConfirmation).then(result => {
-      if (result === false) { setFailed(true); return; }
-      const saved = typeof result === "object" ? result : submittedDraft;
-      const displayed = section === "inventory" ? withIngredientFood(saved) : saved;
-      const rebased = rebaseSavedStore(draftRef.current, submitted.draft, displayed);
-      baseline.current = saved;
-      if (addressConfirmation) savedAddressConfirmation.current = addressConfirmation;
-      draftRef.current = rebased;
-      setDraft(rebased);
-      setQueued(current => current === submitted || !current ? null : {
-        ...current, draft: rebaseSavedStore(current.draft, submitted.draft, displayed)
-      });
-    }).catch(() => setFailed(true)).finally(() => {
-      inFlight.current = false;
-      setSaving(false);
-    });
-  }, [automatic, queued, failed, saving, onSave, section]);
-
-  function queueSave(next: IndividualStore, addressConfirmation = confirmedAddress?.confirmation) {
-    setFailed(false);
-    setQueued({ draft: next, addressConfirmation });
-  }
-  const [address, setAddress] = useState(store.address ?? "");
-  const comparableBaseline = isNew || section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
-  const unsaved = saving || failed || busy || storeSnapshot(draft) !== storeSnapshot(comparableBaseline)
-    || address.trim() !== (baseline.current.address ?? "").trim();
+  const [address, setAddressState] = useState(store.address ?? "");
+  const addressRef = useRef(address);
+  addressRef.current = address;
+  function setAddress(value: string) { addressRef.current = value; setAddressState(value); }
+  const unsaved = snapshot.hasUnsavedChanges || busy || address.trim() !== (baseline.address ?? "").trim();
   useUnsavedChanges(unsaved || removingIngredientId !== null);
   useEffect(() => {
-    if (isNew || unsaved || inFlight.current || observedStore.current === store) return;
-    // A queued passive effect may run after an input event has already changed
-    // the draft ref. Recheck that live draft before applying a remote baseline.
-    const currentBaseline = section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
-    if (editingText.current || storeSnapshot(draftRef.current) !== storeSnapshot(currentBaseline)) return;
-    observedStore.current = store;
-    baseline.current = store;
+    if (isNew || busy || unsaved || observedStore.current === store || editingText.current) return;
+    if (addressRef.current.trim() !== (controller.getSnapshot().baseline.store.address ?? "").trim()) return;
     const next = section === "inventory" ? withIngredientFood(store) : store;
+    if (!controller.receiveRemote({ store, confirmation: controller.getSnapshot().baseline.confirmation })) return;
+    observedStore.current = store;
     draftRef.current = next;
-    setDraft(current => storeSnapshot(current) === storeSnapshot(next) ? current : next);
-    setAddress(store.address ?? "");
-  }, [store, isNew, section, unsaved]);
+    addressRef.current = store.address ?? "";
+    setAddressState(store.address ?? "");
+  }, [store, isNew, section, busy, unsaved, controller]);
   const needsConfirmation = (isNew || address.trim() !== (store.address ?? "")) && !confirmedAddress;
   const update = <K extends keyof IndividualStore>(key: K, value: IndividualStore[K], immediate = false) => {
     const next = { ...draftRef.current, [key]: value, ...(key === "logoImageId" ? { logoCrop: null } : {}) };
@@ -269,7 +275,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         <div className={`${styles.repeatRow} ${styles.ingredientRow}`}>
           <label>Nome ingrediente {index + 1}<input required value={ingredient.name} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
           <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="1" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
-          <button className={styles.secondary} type="button" disabled={automatic && Boolean(ingredientRemovalApi) && (unsaved || queued !== null)}
+          <button className={styles.secondary} type="button" disabled={automatic && Boolean(ingredientRemovalApi) && (unsaved || queued)}
             onClick={() => {
               if (automatic && ingredientRemovalApi) setRemovingIngredientId(ingredient.id);
               else update("ingredients", draft.ingredients.filter((_, i) => i !== index));
@@ -340,12 +346,10 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     {removingIngredientId && ingredientRemovalApi && <IngredientRemovalDialog api={ingredientRemovalApi} storeId={draft.id} ingredientId={removingIngredientId}
       onClose={() => setRemovingIngredientId(null)} onRemoved={saved => {
         const next = withIngredientFood(saved);
-        baseline.current = saved;
+        pendingSuccess.current = false;
         observedStore.current = store;
         draftRef.current = next;
-        setQueued(null);
-        setFailed(false);
-        setDraft(next);
+        controller.reset({ store: saved, confirmation: controller.getSnapshot().baseline.confirmation });
         setRemovingIngredientId(null);
         onIngredientRemoved?.(saved);
       }} />}

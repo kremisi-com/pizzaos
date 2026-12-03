@@ -1,0 +1,97 @@
+{
+  "observedAt": "2026-12-03T17:49:38.629780+00:00",
+  "sourceBase": "555e67d",
+  "environment": "isolated managed worktree, Node24",
+  "checks": [
+    {
+      "check": "admin-tests",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": 384,
+      "log": ".codex/checks/save-phase3-tests-final.log",
+      "sha256": "737f32e31ee5d7ba91e966dfb7143b6a40d53295cc1ddd09b7b8e9cc50d6071b"
+    },
+    {
+      "check": "admin-lint-types",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": null,
+      "log": ".codex/checks/save-phase3-lint-types-final.log",
+      "sha256": "0e3a6a7d683b2a63c46e5739c5d9b2cfef89c5517883db42e674ee2302a5dd20"
+    },
+    {
+      "check": "admin-build",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": null,
+      "log": ".codex/checks/save-phase3-build-final.log",
+      "sha256": "edd4df2fcaaf1d9174c6a60ec6832128947ced22c44c02b18b3c83a033ffb568"
+    },
+    {
+      "check": "architecture",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": 4,
+      "log": ".codex/checks/save-phase3-architecture.log",
+      "sha256": "8d427c12b1df16f9c31226b859653c73f7c11c23599b6daecc1d63d6a88055db"
+    },
+    {
+      "check": "browser-inventory",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": 5,
+      "log": ".codex/checks/save-phase3-browser-inventory.log",
+      "sha256": "d9f2971b0a763a2cbeb52fe5d8e2c953f385b0672803348392a99e377c9786de"
+    },
+    {
+      "check": "browser-calendar",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": 2,
+      "log": ".codex/checks/save-phase3-browser-order-calendar.log",
+      "sha256": "07911f4e62e856fe9b340903457e24296eaa4cec113be70cfa6852234a024759"
+    },
+    {
+      "check": "browser-navigation-removal",
+      "result": "PASS",
+      "exitCode": 0,
+      "passedTests": 3,
+      "log": ".codex/checks/save-phase3-browser-navigation-removal.log",
+      "sha256": "60d862a43ccc78131d6697c8f98bd0454d7af382aa18dab215e5ed8f68627e91"
+    }
+  ],
+  "adminTests": 384,
+  "browserTests": 10,
+  "independentReview": "No concrete defects remaining; independent contract tests red before implementation",
+  "migration": "Existing pilot schema rerun succeeded; no new DDL or data conversion required",
+  "limits": [
+    "Browser fixtures isolate providers. No online claim from local checks.",
+    "Pre-existing Box overlap excluded by explicit user choice; original verify:web failure remains recorded in phase02.",
+    "Earlier phase02 matrix ran in shared checkout; this phase03 used an isolated worktree."
+  ],
+  "rebasedCandidate": "9c5f8e62c7a82b93e5dcb9976af7fce62dc0e04c",
+  "rebasedOnto": "a02d5b255c9c7238825a42a4bff3f708c74e81da",
+  "afterRebase": [
+    {
+      "check": "admin-tests",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-tests.log",
+      "sha256": "40695f1fc3a30155950b270688897cd408a17a82991d584992d02e647c2ea63a"
+    },
+    {
+      "check": "admin-build",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-build.log",
+      "sha256": "edd4df2fcaaf1d9174c6a60ec6832128947ced22c44c02b18b3c83a033ffb568"
+    },
+    {
+      "check": "admin-lint-types-architecture",
+      "result": "PASS",
+      "exitCode": 0,
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\save-phase3-rebased-static.log",
+      "sha256": "17062ccab3ddbe822674da4d29d061b01173d85b5ff63af941a64418da9233cc"
+    }
+  ]
+}

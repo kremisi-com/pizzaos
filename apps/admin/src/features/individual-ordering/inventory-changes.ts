@@ -3,6 +3,16 @@ import { sameStoreValue } from "./store-comparison";
 
 const emptyFood = { contains: [], mayContain: [] };
 
+export function storeConflict(): Error & { code: "revision_conflict" } {
+  return Object.assign(new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica."), { code: "revision_conflict" as const });
+}
+
+export function rebaseStoreValue<T>(local: T, submitted: T, saved: T): T {
+  if (sameStoreValue(local, submitted)) return saved;
+  if (!sameStoreValue(saved, submitted) && !sameStoreValue(saved, local)) throw storeConflict();
+  return local;
+}
+
 function details(ingredient: IndividualIngredient): InventoryExtraDetails | null {
   return ingredient.extra ? {
     enabled: ingredient.extra.enabled, priceCents: ingredient.extra.priceCents, dose: ingredient.extra.dose
@@ -48,15 +58,18 @@ export function rebaseIngredients(local: readonly IndividualIngredient[], submit
       if (!before) result.push(ingredient);
       else if (!sameStoreValue(ingredient, before)) {
         // Keep the old baseline and draft; never turn a remote deletion into a creation.
-        throw new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
+        throw storeConflict();
       }
       continue;
     }
     if (!before) { result.push(ingredient); continue; }
     const next = { ...canonical };
-    if (!sameStoreValue(ingredient.name, before.name)) next.name = ingredient.name;
-    if (!sameStoreValue(ingredient.stock, before.stock)) next.stock = ingredient.stock;
+    next.name = rebaseStoreValue(ingredient.name, before.name, canonical.name);
+    next.stock = rebaseStoreValue(ingredient.stock, before.stock, canonical.stock);
+    rebaseStoreValue(ingredient.food ?? emptyFood, before.food ?? emptyFood, canonical.food ?? emptyFood);
     if (!sameStoreValue(ingredient.food ?? emptyFood, before.food ?? emptyFood)) next.food = ingredient.food;
+    rebaseStoreValue(details(ingredient), details(before), details(canonical));
+    rebaseStoreValue(ingredient.extra?.order ?? null, before.extra?.order ?? null, canonical.extra?.order ?? null);
     const extra = sameStoreValue(details(ingredient), details(before)) ? details(canonical) : details(ingredient);
     const order = ingredient.extra?.order === before.extra?.order ? canonical.extra?.order : ingredient.extra?.order;
     next.extra = extra === null ? undefined : { ...extra, ...(order === undefined ? {} : { order }) };

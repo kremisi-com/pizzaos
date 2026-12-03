@@ -1,0 +1,20 @@
+{
+  "observedAt": "2026-12-03T17:48:44.196Z",
+  "migration": "PASS",
+  "before": {
+    "database": "pizzaos_test",
+    "owner": "pizzaos_owner",
+    "mode": "entities",
+    "writes_paused": false
+  },
+  "after": {
+    "database": "pizzaos_test",
+    "mode": "entities",
+    "writes_paused": false,
+    "contacts_access": true,
+    "entity_access": true,
+    "can_change_writer": false,
+    "can_change_realtime_marker": false
+  },
+  "scope": "Existing test database schema only; no conversion, bootstrap, menu publication or production database changes"
+}
