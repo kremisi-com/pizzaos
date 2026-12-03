@@ -18,4 +18,4 @@ Imposta ordine extra usa drag/drop, controlli tastiera e autosalvataggio revisio
 
 ## Evidenza online
 
-Contenuto mozzarella verificato nel client pubblico, senza inviare ordini o pagamenti. La verifica locale del nuovo pulsante non costituisce prova del suo deploy online; pubblicazione applicativa e riscontro online vanno registrati solo dopo l’effettivo rilascio.
+Contenuto mozzarella verificato nel client pubblico, senza inviare ordini o pagamenti. Dopo il push di bfd5f6cae9ff764127fa78ccfc4c73b1f303d8ab, Vercel mostra Ready in Production per admin (6Lu3kBDuAe8ELSKmgeozQXkdq2zn) e servizio (93QG8AssMg1EK4Yn22SXTqmL8p4H), entrambi sul medesimo commit. Nel browser autenticato https://admin.pizzaos.app/operazioni/magazzino il pulsante apre il dialog con lista e comandi di ordinamento, inclusa Mozzarella senza lattosio; Chiudi restituisce il focus. Nessun riordino commerciale applicato online: la persistenza e propagazione sono attestate dalla prova integrata isolata. [Registro rilascio](../../../services/checkout-api/online-deployment.md#extra-e-ordinamento-dal-magazzino--3-dicembre-2026).

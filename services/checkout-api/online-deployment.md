@@ -204,3 +204,12 @@ Questa prova attesta il flusso HTTP sul sottodominio con quote non pagate. Non a
 Sul solo database test corrente `calm-glitter-31577798` / `br-rough-butterfly-bgla1pdz` / `pizzaos_test`, una query di sola lettura ha rilevato l'assenza di `public.customer_ordering_contacts`, già prevista da `src/schema.sql`. Questo impediva la lettura/scrittura del contatto account richiesta dal checkout. Applicato soltanto il `CREATE TABLE IF NOT EXISTS` del repository, con chiave `customer_id` e telefono non vuoto di massimo 100 caratteri. Non sono state eseguite la migrazione generale, la conversione della persistenza per entità o modifiche ai contatti storici.
 
 Verifica successiva: tabella presente e privilegi `SELECT`, `INSERT`, `UPDATE` effettivi per `pizzaos_test_app`. Nessun dato personale letto o inserito per la diagnosi. Questa evidenza attesta schema e permessi; non equivale a una conferma d'ordine online né al rilascio del nuovo passaggio telefono dopo accesso.
+
+
+## Extra e ordinamento dal Magazzino — 3 dicembre 2026
+
+Commit `bfd5f6cae9ff764127fa78ccfc4c73b1f303d8ab`, inviato e verificato su origin/main. Rilasci automatici Production osservati Ready nel pannello Vercel: [admin](https://vercel.com/kremisis-projects/pizzaos-admin/6Lu3kBDuAe8ELSKmgeozQXkdq2zn), [servizio](https://vercel.com/kremisis-projects/pizzaos-api/93QG8AssMg1EK4Yn22SXTqmL8p4H), entrambi sul commit indicato.
+
+Sul dominio admin il pulsante **Imposta ordine extra** apre il dialog con l’elenco degli ingredienti Possibile extra e i controlli su/giù; chiusura e focus verificati. L’ordine commerciale corrente non è stato modificato nella prova online. La persistenza via drag/drop e l’ordine nella scheda cliente senza pubblicazione sono verificati localmente dalla suite Playwright, tre casi passati. La mozzarella senza lattosio a 130 centesimi e la rimozione del gruppo Varianti dal menu della sede sono [aggiornamenti di contenuti verificati separatamente](data/menu-extras-2026-12-03.md). Nessun ordine o pagamento inviato.
+
+Controlli e limiti delle suite complete sono nel [riesame](../../.agents/design/2026-12-03-inventory-extra-order/REVIEW.md); la prova non attesta il lavoro concorrente sulla persistenza per entità, escluso dal commit.
