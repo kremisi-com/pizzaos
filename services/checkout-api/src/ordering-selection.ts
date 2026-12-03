@@ -1,0 +1,118 @@
+import type { IndividualCart } from "@pizzaos/domain";
+
+/** Server-only selection of entities; absence never means "load the whole system". */
+export interface OrderingRequestSelection {
+  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests";
+  key: string;
+}
+export interface OrderingCreatedEntity {
+  collection: "orders" | "groups" | "additions" | "participants" | "payments";
+  id: string;
+  ownerId?: string;
+}
+export interface OrderingReservationPlan {
+  configurationRevision: string;
+  ingredientIds: readonly string[];
+  slotIds: readonly string[];
+  reservationOwnerIds?: readonly string[];
+  couponIds?: readonly string[];
+  walletCustomerId?: string;
+}
+interface SelectionIdentity {
+  /** Domain clock snapshot for calendar/rate/queue selection, independent of host time. */
+  at?: string;
+  actorId?: string;
+  actorEmail?: string;
+  /** Canonical actor:<id>/guest:<capability digest> keys, never raw capability values. */
+  principals?: readonly string[];
+  requests?: readonly OrderingRequestSelection[];
+  creates?: readonly OrderingCreatedEntity[];
+  plan?: OrderingReservationPlan;
+}
+export type OrderingSelection = SelectionIdentity & (
+  | { kind: "identity"; operation: "session"; superadmin?: boolean }
+  | { kind: "preferences"; operation: "read" | "save"; customerId: string }
+  | { kind: "site"; operation: "lookup"; subdomain: string }
+  | { kind: "stores"; operation: "catalogs"; storeIds?: readonly string[] }
+  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }
+  | { kind: "pricing"; operation: "quote" | "preflight"; storeId: string; cart?: IndividualCart; groupId?: string }
+  | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
+  | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; providerIds?: readonly string[] }
+  | { kind: "orders"; operation: "history"; storeId?: string; customerStoreId?: string }
+  | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
+  | { kind: "group"; operation: "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
+  | { kind: "groups"; operation: "operations"; storeId: string }
+  | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet"; storeId: string; customerId?: string; couponId?: string; couponCode?: string }
+  | { kind: "email"; operation: "claim" | "finalize" | "status"; orderId: string; recipientHash: string; messageId?: string }
+  | { kind: "email-list"; operation: "overview"; storeId: string }
+  | { kind: "push"; operation: "configuration" | "subscribe" | "unsubscribe" | "deactivate-session" | "claim" | "finalize"; storeId?: string; customerId?: string; sessionId?: string; origin?: string; endpointHash?: string; subscriptionId?: string; messageId?: string }
+  | { kind: "delivery"; operation: "session" | "deliveries" | "riders" | "invite" | "activate" | "assignments" | "assign" | "failure"; storeId?: string; orderId?: string; riderId?: string; riderEmail?: string }
+  | { kind: "analytics"; operation: "report"; storeId: string; from?: string; through?: string }
+  | { kind: "provider"; operation: "lookup"; providerId?: string; referencedId?: string }
+  | { kind: "maintenance"; operation: "order-targets" | "group-targets" | "email-targets" | "group-cleanup" | "bootstrap" | "import" | "cleanup"; storeId?: string }
+);
+
+export interface OrderingSlotOccupation {
+  slotId: string;
+  startsAt: string;
+  endsAt?: string;
+  count: number;
+  activeCount: number;
+}
+export interface OrderingAvailability {
+  storeId: string;
+  ingredientIds: ReadonlySet<string>;
+  slotIds: ReadonlySet<string>;
+  /** Complete counter query range: an absent new occurrence inside it is known to have count zero. */
+  coveredSlotRange?: { from: string; through: string };
+  reservedIngredients: Readonly<Record<string, number>>;
+  ownReservations: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  slotOccupancy: Readonly<Record<string, number>>;
+  occupiedSlots: readonly OrderingSlotOccupation[];
+}
+export interface OrderingCouponUsage {
+  reserved: number;
+  consumed: number;
+  personalReserved: number;
+  personalConsumed: number;
+}
+export interface OrderingBenefitContext {
+  storeId: string;
+  customerId?: string;
+  couponUsage: Readonly<Record<string, OrderingCouponUsage>>;
+  wallets: Readonly<Record<string, { balancePoints: number; heldPoints: number }>>;
+}
+export interface OrderingQueueContext {
+  kind: "email" | "push";
+  id: string;
+  headId: string | null;
+  pendingCount: number;
+  nextPosition: number;
+  membershipGeneration: number;
+  orderId?: string;
+  recipientHash?: string;
+  subscriptionId?: string;
+  nextAttemptAt?: string | null;
+  leaseUntil?: string | null;
+  active?: boolean;
+}
+/** Materialized local facts. Callers must never infer absence outside the loaded sets. */
+export interface OrderingContext {
+  selection: OrderingSelection;
+  loadedOrderIds: ReadonlySet<string>;
+  loadedGroupIds: ReadonlySet<string>;
+  createdOrderIds: ReadonlySet<string>;
+  createdGroupIds: ReadonlySet<string>;
+  availability?: OrderingAvailability;
+  availabilityByStore?: Readonly<Record<string, OrderingAvailability>>;
+  benefits?: OrderingBenefitContext;
+  benefitsByStore?: Readonly<Record<string, OrderingBenefitContext>>;
+  pendingCheckoutOrderIds?: readonly string[];
+  pendingIndividualCheckoutOrderIds?: readonly string[];
+  activeGroupIds?: readonly string[];
+  queues?: Readonly<Record<string, OrderingQueueContext>>;
+}
+
+export function orderingSelectionError(): Error & { code: "service_unavailable"; statusCode: 503 } {
+  return Object.assign(new Error("Contesto transazionale incompleto."), { code: "service_unavailable" as const, statusCode: 503 as const });
+}

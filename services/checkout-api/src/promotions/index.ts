@@ -5,6 +5,9 @@ import type { OrderingRepository, OrderingServiceOptions, OrderingState } from "
 import { createOperationalServices } from "../pilot-extensions";
 import { OrderingError } from "../ordering-service";
 import { normalizePromotionSelection } from "./selection";
+import { scopedBenefits, selectionAt } from "../ordering-scope";
+import { orderingSelectionError } from "../ordering-selection";
+import { readOrdering } from "../ordering-read";
 
 export interface PromotionsService {
   configuration(actor: IndividualActor | null, storeId: string): ReturnType<PromotionsApi["configuration"]>;
@@ -21,7 +24,10 @@ const defaults = (): PromotionProgram => ({ enabled: true, pointsPerEuro: 1, rew
 function data(state: State) { return state.promotions ??= { programs: {}, coupons: {}, terms: {}, movements: [] }; }
 function program(state: State, storeId: string) {
   const programs = data(state).programs;
-  if (!Object.hasOwn(programs, storeId)) programs[storeId] = defaults();
+  if (!Object.hasOwn(programs, storeId)) {
+    if (state.__context) return defaults();
+    programs[storeId] = defaults();
+  }
   return programs[storeId];
 }
 function coupons(state: State, storeId: string) { const records = data(state).coupons; return Object.hasOwn(records, storeId) ? records[storeId] : []; }
@@ -63,12 +69,27 @@ function validateCoupon(value: unknown): asserts value is PromotionCouponInput {
 }
 function wallet(state: State, storeId: string, customerId: string): LoyaltyWallet {
   const movements = data(state).movements.filter(item => item.storeId === storeId && item.customerId === customerId);
+  const scoped = scopedBenefits(state, storeId);
+  if (scoped) {
+    const balance = scoped.wallets[customerId];
+    if (!balance) throw orderingSelectionError();
+    return { storeId, program: program(state, storeId), balancePoints: balance.balancePoints, heldPoints: balance.heldPoints,
+      availablePoints: balance.balancePoints - balance.heldPoints,
+      movements: movements.map(({ id, orderId, kind, points, status, createdAt }) => ({ id, orderId, kind, points, status, createdAt })) };
+  }
   const balancePoints = movements.reduce((sum, item) => sum + (item.kind === "earn" && item.status === "posted" ? item.points : item.kind === "reward" && item.status === "spent" ? -item.points : 0), 0);
   const heldPoints = movements.reduce((sum, item) => sum + (item.kind === "reward" && item.status === "reserved" ? item.points : 0), 0);
   return { storeId, program: program(state, storeId), balancePoints, heldPoints, availablePoints: balancePoints - heldPoints,
     movements: movements.map(({ id, orderId, kind, points, status, createdAt }) => ({ id, orderId, kind, points, status, createdAt })) };
 }
 function usage(state: State, storeId: string, couponId: string, customerId?: string) {
+  const scoped = scopedBenefits(state, storeId);
+  if (scoped) {
+    const value = scoped.couponUsage[couponId];
+    if (!value || customerId !== undefined && scoped.customerId !== customerId) throw orderingSelectionError();
+    return { couponId, reserved: customerId === undefined ? value.reserved : value.personalReserved,
+      consumed: customerId === undefined ? value.consumed : value.personalConsumed };
+  }
   let reserved = 0; let consumed = 0;
   for (const order of Object.values(state.orders)) {
     if (order.storeId !== storeId || (customerId !== undefined && order.customerId !== customerId) || order.status === "cancelled" || !order.quote.promotions?.coupons.some(item => item.id === couponId)) continue;
@@ -120,10 +141,16 @@ function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, use
   const fingerprint = createHash("sha256").update(JSON.stringify({ base: quote.fingerprint, selection, config, selected, ...(selection.redeemReward ? { availablePoints: balance.availablePoints } : {}), promotions })).digest("hex");
   return { ...quote, subtotalCents: netSubtotalCents, totalCents: netSubtotalCents + quote.deliveryCents, promotions, fingerprint };
 }
-function journal(state: State, previous: Map<string, IndividualOrder["status"]>, now: Date) {
-  const ledger = data(state);
+function journal(state: State, previous: Map<string, IndividualOrder>, now: Date) {
   for (const order of Object.values(state.orders)) {
-    if (!previous.has(order.id)) { const config = program(state, order.storeId); ledger.terms[order.id] = { storeId: order.storeId, customerId: order.customerId, enabled: config.enabled, rate: config.pointsPerEuro }; }
+    const old = previous.get(order.id);
+    const economic = (value: IndividualOrder) => JSON.stringify([value.status, value.quote.subtotalCents, value.quote.promotions, value.settlement?.refundedProductCents]);
+    if (old && economic(old) === economic(order)) continue;
+    const ledger = data(state);
+    if (!old) {
+      if (state.__context && !state.__context.createdOrderIds.has(order.id)) throw orderingSelectionError();
+      const config = program(state, order.storeId); ledger.terms[order.id] = { storeId: order.storeId, customerId: order.customerId, enabled: config.enabled, rate: config.pointsPerEuro };
+    }
     const terms = ledger.terms[order.id]; if (!terms) continue;
     const points = order.quote.promotions?.redeemedPoints ?? 0;
     if (points > 0) {
@@ -136,7 +163,7 @@ function journal(state: State, previous: Map<string, IndividualOrder["status"]>,
       const netProducts = Math.max(0, order.quote.subtotalCents - (order.settlement?.refundedProductCents ?? 0));
       const earnedPoints = multiplyFloor(netProducts, terms.rate, 100);
       if (earned && order.settlement) earned.points = earnedPoints;
-      else if (!earned && previous.get(order.id) !== "completed") {
+      else if (!earned && old?.status !== "completed") {
         ledger.movements.push({ ...terms, id: `earn:${order.id}`, orderId: order.id, kind: "earn", points: earnedPoints, status: "posted", createdAt: now.toISOString() });
       }
     }
@@ -144,10 +171,10 @@ function journal(state: State, previous: Map<string, IndividualOrder["status"]>,
 }
 export function createPromotionsOrderingServices(options: OrderingServiceOptions) {
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID;
-  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: work => options.repository.transact(async state => {
-    const previous = new Map(Object.values(state.orders).map(order => [order.id, order.status]));
-    const result = await work(state); journal(state, previous, now()); return result;
-  }) };
+  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
+    const previous = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
+    const result = await work(state, context); journal(state, previous, now()); return result;
+  }, selection) };
   const operational = createOperationalServices({ ...options, repository: decorated, priceQuote: (state, cart, quote, user) => pricing(state, cart, quote, user, now()) });
   const repository = operational.repository;
   function operator(state: State, input: IndividualActor | null, storeId: string) {
@@ -155,12 +182,12 @@ export function createPromotionsOrderingServices(options: OrderingServiceOptions
     if (!options.superadminEmails.some(email => email.trim().toLowerCase() === user.email.trim().toLowerCase()) && !state.memberships.some(item => item.storeId === storeId && item.email.toLowerCase() === user.email.trim().toLowerCase())) fail("forbidden", "Non hai accesso a questa sede.");
   }
   const promotions: PromotionsService = {
-    configuration: (user, storeId) => repository.transact(state => { operator(state, user, storeId); return structuredClone({ program: program(state, storeId), coupons: coupons(state, storeId), usage: coupons(state, storeId).map(item => usage(state, storeId, item.id)) }); }),
+    configuration: (user, storeId) => readOrdering(repository, state => { operator(state, user, storeId); return structuredClone({ program: program(state, storeId), coupons: coupons(state, storeId), usage: coupons(state, storeId).map(item => usage(state, storeId, item.id)) }); }, selectionAt({ kind: "promotions", operation: "configuration", storeId, actorId: user?.id, actorEmail: user?.email }, now)),
     saveProgram: (user, storeId, input) => repository.transact(state => {
       operator(state, user, storeId); validateProgram(input); const current = program(state, storeId);
       if (input.revision !== current.revision) fail("revision_conflict", "La configurazione è cambiata.");
       const saved = { ...input, revision: current.revision + 1 }; data(state).programs[storeId] = saved; return structuredClone(saved);
-    }),
+    }, selectionAt({ kind: "promotions", operation: "save-program", storeId, actorId: user?.id, actorEmail: user?.email }, now)),
     saveCoupon: (user, storeId, input) => repository.transact(state => {
       operator(state, user, storeId); validateCoupon(input); const catalog = store(state, storeId);
       if (input.productIds.some(productId => !catalog.products.some(product => product.id === productId))) invalid();
@@ -171,8 +198,8 @@ export function createPromotionsOrderingServices(options: OrderingServiceOptions
       const saved: PromotionCoupon = { ...structuredClone(input), code, id: current?.id ?? id(), revision: current ? current.revision + 1 : 0 };
       identifier(saved.id); if (!current && list.some(item => item.id === saved.id)) invalid();
       data(state).coupons[storeId] = current ? list.map(item => item.id === current.id ? saved : item) : [...list, saved]; return structuredClone(saved);
-    }),
-    wallet: async (input, storeId) => { const user = actor(input); return repository.transact(state => { store(state, storeId); return structuredClone(wallet(state, storeId, user.id)); }); }
+    }, selectionAt({ kind: "promotions", operation: "save-coupon", storeId, actorId: user?.id, actorEmail: user?.email, couponId: input.id, couponCode: input.code }, now)),
+    wallet: async (input, storeId) => { const user = actor(input); return readOrdering(repository, state => { store(state, storeId); return structuredClone(wallet(state, storeId, user.id)); }, selectionAt({ kind: "promotions", operation: "wallet", storeId, customerId: user.id, actorId: user.id, actorEmail: user.email }, now)); }
   };
   return { ...operational, promotions };
 }

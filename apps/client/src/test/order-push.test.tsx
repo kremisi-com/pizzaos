@@ -46,7 +46,10 @@ describe("invito notifiche ordine", () => {
     service.subscribe.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
     renderDom(<OrderPushPrompt {...props} api={service} />);
     expect(await screen.findByText(invitation)).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Notifiche ordine" }).getAttribute("aria-modal")).toBe("true");
+    // Text exists while the native dialog is still closed; wait for showModal's
+    // accessible result before asserting modal focus and page scroll locking.
+    const prompt = await screen.findByRole("dialog", { name: "Notifiche ordine" });
+    expect(prompt.getAttribute("aria-modal")).toBe("true");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ok" }));
     expect(document.body.style.overflow).toBe("hidden");
     expect(native.requestPermission).not.toHaveBeenCalled();

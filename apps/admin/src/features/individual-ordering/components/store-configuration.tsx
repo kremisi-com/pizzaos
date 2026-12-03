@@ -133,6 +133,10 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   useUnsavedChanges(unsaved || removingIngredientId !== null);
   useEffect(() => {
     if (isNew || unsaved || inFlight.current || observedStore.current === store) return;
+    // A queued passive effect may run after an input event has already changed
+    // the draft ref. Recheck that live draft before applying a remote baseline.
+    const currentBaseline = section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
+    if (editingText.current || storeSnapshot(draftRef.current) !== storeSnapshot(currentBaseline)) return;
     observedStore.current = store;
     baseline.current = store;
     const next = section === "inventory" ? withIngredientFood(store) : store;

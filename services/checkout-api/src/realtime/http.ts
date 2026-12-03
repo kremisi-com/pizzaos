@@ -2,16 +2,18 @@ import { randomBytes } from "node:crypto";
 import { createRealtime, rawSql } from "@neon/realtime/server";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import type { Pool } from "pg";
-import type { IndividualActor, IndividualStore, UpdateScope, UpdateScopeKind, UpdateSignal } from "@pizzaos/domain";
+import type { IndividualActor, PromotionCoupon, UpdateScope, UpdateScopeKind, UpdateSignal } from "@pizzaos/domain";
 import { nextCalendarDay, upcomingOrderSlots } from "../order-calendar";
 import { emptyOrderingState } from "../postgres-repository";
-import type { OrderingState } from "../ordering-contract";
+import type { OrderingRepository, OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
-import { orderingSubdomainForOrigin } from "../ordering-sites";
+import { findOrderingSite, orderingSubdomainForOrigin } from "../ordering-sites";
+import { readOrdering } from "../ordering-read";
+import { groupStoreId } from "../group/group-service";
 import { digest } from "./projection";
 
 export interface RealtimeHttpOptions {
-  pool: Pool; url: string; secret: string; database: string; superadminEmails: string[];
+  pool: Pool; repository: OrderingRepository; url: string; secret: string; database: string; superadminEmails: string[];
   authenticate(request: FastifyRequest): Promise<IndividualActor | null>;
   orderingDomain?: string; origins: string[];
 }
@@ -55,7 +57,7 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
     const riderRequest = request.routeOptions.url?.includes("/rider/") === true;
     const subdomain = !options.origins.includes(origin) ? orderingSubdomainForOrigin(origin, options.orderingDomain) : undefined;
     if (!options.origins.includes(origin) && !subdomain) throw new OrderingError("forbidden", "Origine non consentita.");
-    const tenant = subdomain ? (await options.pool.query<{ id: string }>("SELECT key AS id FROM individual_ordering_state, jsonb_each(snapshot->'stores') WHERE value->>'orderingSubdomain'=$1", [subdomain])).rows[0]?.id : undefined;
+    const tenant = subdomain ? (await findOrderingSite({ domain: options.orderingDomain ?? "", origins: options.origins, repository: options.repository }, subdomain))?.storeId : undefined;
     if (subdomain && !tenant) throw new OrderingError("not_found", "Sede non disponibile.");
     const subjects = actor ? [`id:${actor.id}`, `email:${actor.email.toLowerCase()}`] : [];
     const isSuper = !!actor && superadmins.has(actor.email.toLowerCase());
@@ -66,12 +68,14 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
       const id = input.id === "self" ? kind === "rider" ? actor ? digest(["rider", actor.email.trim().toLowerCase()]) : "" : kind === "customer" ? actor?.id ?? guestId : "" : input.id;
       if (!id || (riderRequest && kind !== "rider") || (tenant && (kind === "store" || (kind === "public-store" && id !== tenant)))) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       if (tenant && kind === "group") {
-        const own = await options.pool.query("SELECT 1 FROM individual_ordering_state WHERE snapshot->'groups'->$1->>'storeId'=$2", [id,tenant]);
-        if (!own.rowCount) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
+        const own = await readOrdering(options.repository, state => groupStoreId(state, id) === tenant,
+          { kind: "group", operation: "read", groupId: id });
+        if (!own) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       }
       if (kind === "public-store") {
-        const found = await options.pool.query("SELECT 1 FROM individual_ordering_state WHERE snapshot->'stores' ? $1", [id]);
-        if (!found.rowCount) throw new OrderingError("not_found", "Sede non disponibile.");
+        const found = await readOrdering(options.repository, state => Object.hasOwn(state.stores, id),
+          { kind: "store", operation: "catalog", storeId: id });
+        if (!found) throw new OrderingError("not_found", "Sede non disponibile.");
       } else if (kind === "customer" && id === (actor?.id ?? guestId)) {
         // Self context is subscribable before the first order/group exists.
       } else if (kind === "rider" && actor && id === digest(["rider", actor.email.trim().toLowerCase()])) {
@@ -99,8 +103,12 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
     const now = Date.now();
     let nextBoundaryAt: number | undefined;
     if (storeIds.length) {
-      const rows = await options.pool.query<{ store: IndividualStore; calendars: OrderingState["protectedOrderCalendars"]; coupons: {startsAt?: string; endsAt?: string}[] | null }>("SELECT value AS store, jsonb_build_object(key,snapshot->'protectedOrderCalendars'->key) AS calendars,snapshot->'promotions'->'coupons'->key AS coupons FROM individual_ordering_state,jsonb_each(snapshot->'stores') WHERE key=ANY($1::text[])", [storeIds]);
-      const boundaries = rows.rows.flatMap(({store,calendars,coupons}) => [
+      type CalendarReadState = OrderingState & { promotions?: { coupons?: Record<string, Pick<PromotionCoupon, "startsAt" | "endsAt">[]> } };
+      const rows = await readOrdering(options.repository, (state: CalendarReadState) => storeIds.flatMap(id => {
+        const store = state.stores[id];
+        return store ? [{ store, calendars: state.protectedOrderCalendars, coupons: state.promotions?.coupons?.[id] ?? [] }] : [];
+      }), { kind: "stores", operation: "catalogs", storeIds });
+      const boundaries = rows.flatMap(({store,calendars,coupons}) => [
         nextCalendarDay(store.timeZone ?? "Europe/Rome", now),
         ...upcomingOrderSlots({...emptyOrderingState(), protectedOrderCalendars: calendars},store,now).flatMap(slot => [Date.parse(slot.startsAt), slot.endsAt ? Date.parse(slot.endsAt) : NaN]),
         ...(coupons ?? []).flatMap(coupon => [Date.parse(coupon.startsAt ?? ""),Date.parse(coupon.endsAt ?? "")])

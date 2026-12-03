@@ -50,7 +50,7 @@ for (const width of [390, 1280]) {
         if (product.productType === "box" || product.productType === "meal") {
           if (product.productType === "box") await dialog.getByRole("checkbox", { name: "Bibita" }).click();
           else await dialog.getByRole("radiogroup", { name: "Bibita" }).getByText("Bibita", { exact: true }).click();
-          if (product.productType === "box") await dialog.getByRole("button", { name: /Personalizza Scelta/ }).click();
+          await dialog.getByRole("button", { name: /personalizza scelta/i }).click();
           const nested = page.getByRole("dialog", { name: "Bibita", exact: true });
           await expect(nested.locator('img[src*="/menu-images/foto-bibita"]')).toBeVisible();
           await page.keyboard.press("Escape");

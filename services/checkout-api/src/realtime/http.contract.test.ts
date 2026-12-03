@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { registerRealtimeRoutes } from "./http";
+import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "../entity-ordering-repository";
 
 const schema = `realtime_http_contract_${randomUUID().replaceAll("-", "")}`;
 const secret = `nrt_live_1${Buffer.alloc(32, 7).toString("base64url")}`;
@@ -25,9 +26,13 @@ beforeAll(async () => {
   await admin.query(`CREATE SCHEMA ${schema}`);
   pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema},public` });
   await pool.query(await readFile(new URL("../schema.sql", import.meta.url), "utf8"));
+  await pool.query(entityOrderingSchemaSql);
+  const preview = await convertOrderingStorage(pool, { environment: "test", apply: false });
+  await convertOrderingStorage(pool, { environment: "test", apply: true, expectedSourceHash: preview.sourceHash });
+  await activateOrderingEntityStorage(pool, { environment: "test", expectedSourceHash: preview.sourceHash, writersStopped: true });
   app = Fastify();
   await registerRealtimeRoutes(app, {
-    pool, url: "https://realtime.example.test", secret, database: "pizzaos_individual_test",
+    pool, repository: createEntityOrderingRepository(pool), url: "https://realtime.example.test", secret, database: "pizzaos_individual_test",
     superadminEmails: [], origins: [origin], orderingDomain: "pizzaos.app",
     authenticate: async () => authenticated ? actor : null,
   });

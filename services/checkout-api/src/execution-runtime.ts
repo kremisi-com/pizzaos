@@ -1,9 +1,9 @@
-import { createOrderPushService, withOrderPush } from "./order-push";
+import { createOrderPushService } from "./order-push";
 import { createWebPushSender, readOrderPushConfiguration } from "./order-push/sender";
 import { Pool } from "pg";
 import Stripe from "stripe";
 import { createOrderingAuth } from "./auth-runtime";
-import { createPostgresOrderingRepository } from "./postgres-repository";
+import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { createStripeOrderingPayments } from "./stripe-payments";
 import { createGroupOrderingService } from "./group/group-service";
 import { createOperationalEmailServices, readOperationalEmailConfiguration } from "./operational-emails";
@@ -12,8 +12,6 @@ import { createGeoapifyStoreGeocoder } from "./store-address";
 import { createRuntimeDiagnostics } from "./sentry-reporter";
 import type { Diagnostics } from "./diagnostics";
 import { createPostgresMenuImages } from "./menu-images";
-import { projectRealtimeChanges } from "./realtime/repository";
-import { createRuntimeJobHooks } from "./jobs/admission";
 import { createWorkflowAdmission } from "./jobs/workflow-admission";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
@@ -23,16 +21,14 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
-    await pool.query("SELECT snapshot_version FROM individual_ordering_state LIMIT 1");
+    const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission());
+    if (!repository.read) throw new Error("Letture canoniche non configurate.");
+    await repository.read(() => true, { kind: "identity", operation: "session" });
     const stripe = new Stripe(config.stripeSecretKey);
     const email = readOperationalEmailConfiguration(env);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
-    const jobs = createRuntimeJobHooks({ admission: createWorkflowAdmission() });
-    const operational = createOperationalEmailServices({ repository: withOrderPush(createPostgresOrderingRepository(pool, { async beforeCommit(connection, context) {
-      await projectRealtimeChanges(connection, context);
-      await jobs.beforeCommit(connection, context);
-    } })), payments: createStripeOrderingPayments(stripe, reporting),
+    const operational = createOperationalEmailServices({ repository, payments: createStripeOrderingPayments(stripe, reporting),
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });

@@ -29,3 +29,7 @@ Il vecchio piano di attesa del reset Free è [archiviato](../../.agents/archive/
 Correlare errori con la [diagnostica](observability.md). Un pagamento incerto si recupera sullo stesso tentativo; un rimborso fallito si ritenta dalla gestione ordine; email e job automatici non autorizzano duplicazioni manuali. Un conflitto configurazione richiede rilettura e revisione della bozza.
 
 Backup con ripristino provato, retention, alert recapitati, supporto e D16/D31 restano criteri aperti prima dell'uso commerciale. Il ripristino della connessione dopo una quota non è una prova di ripristino da backup.
+
+## Writer per entità
+
+Per conversione, pausa, recupero dei Workflow e riapertura usare il [runbook del cambio writer](entity-storage-cutover.md). È una migrazione di struttura nello stesso PostgreSQL18 test; non ripetere il precedente trasferimento tra progetti. Il gate della candidata e il verbale online restano obbligatori.

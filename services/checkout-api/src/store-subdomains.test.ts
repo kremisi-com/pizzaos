@@ -29,9 +29,8 @@ vi.mock("pg", async importOriginal => {
     }
   };
 });
-vi.mock("./postgres-repository", async importOriginal => ({
-  ...await importOriginal<typeof import("./postgres-repository")>(),
-  createPostgresOrderingRepository: () => database.repository
+vi.mock("./ordering-runtime-repository", () => ({
+  createOrderingRuntimeRepository: () => database.repository
 }));
 
 const owner = { id: "owner", name: "Titolare", email: "owner@example.test" };
@@ -66,6 +65,10 @@ async function fixture() {
   };
   let pending = Promise.resolve();
   database.repository = {
+    async read(work) {
+      await pending;
+      return structuredClone(await work(structuredClone(state)));
+    },
     transact(work) {
       const transaction = pending.then(async () => {
         const candidate = structuredClone(state);

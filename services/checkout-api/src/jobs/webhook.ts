@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import type { GroupOrderingService } from "../group/group-service";
 import { record } from "./planner";
+import { readOrdering } from "../ordering-read";
 
 export interface VerifiedStripeEvent {
   id: string;
@@ -25,7 +26,7 @@ export function createTargetedStripeWebhook(options: {
     const paymentId = typeof remote.payment_intent === "string" ? remote.payment_intent
       : String(remote.id ?? "").startsWith("pi_") ? String(remote.id) : undefined;
     const referencedId = record(remote.metadata).individualOrderId;
-    const targets = await options.repository.transact(state => {
+    const targets = await readOrdering(options.repository, state => {
       const orders = Object.values(state.orders).filter(order => order.id === referencedId
         || paymentId && (order.providerIntentId === paymentId || order.additions?.some(addition => addition.providerIntentId === paymentId))).map(order => order.id);
       const groups = Object.entries(record(record(state).groups)).flatMap(([id, value]) => {
@@ -36,7 +37,7 @@ export function createTargetedStripeWebhook(options: {
         return selected.length || orders.includes(String(group.orderId)) ? [{ id, paymentIds: selected.map(payment => String(payment.id)) }] : [];
       });
       return { orders, groups };
-    });
+    }, { kind: "provider", operation: "lookup", providerId: paymentId, referencedId: typeof referencedId === "string" ? referencedId : undefined });
     for (const id of targets.orders) await options.service.reconcileJob(id);
     for (const group of targets.groups) {
       for (const id of group.paymentIds) await options.groups.reconcileJob("group-payment", group.id, id);

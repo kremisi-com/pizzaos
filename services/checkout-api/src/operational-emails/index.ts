@@ -9,10 +9,13 @@ import { validFrom, validRecipient } from "./validation";
 import { readOrdering } from "../ordering-read";
 import type { OperationalEmailOptions, OperationalEmailService } from "./contract";
 import type { JobOutcome } from "../jobs/contract";
+import { orderingSelectionError } from "../ordering-selection";
+import { selectionAt } from "../ordering-scope";
 export type { OperationalEmailMessage, OperationalEmailSender, OperationalEmailOptions, OperationalEmailService } from "./contract";
 export { createSmtpOperationalEmailSender, readOperationalEmailConfiguration } from "./smtp";
 interface RecordEntry extends OperationalEmailDelivery {
   storeId: string; key: string; sequence: number; subject: string; text: string; messageId: string;
+  queuePosition?: number;
   claim: string | null; leaseUntil: string | null;
 }
 interface State extends OrderingState {
@@ -31,13 +34,21 @@ function data(state: State) { return state.operationalEmails ??= { messages: [],
 function revision(state: State, storeId: string) { const values = data(state).revisions; return Object.hasOwn(values, storeId) ? values[storeId] : 0; }
 function changed(state: State, record: RecordEntry, date: string) { record.updatedAt = date; data(state).revisions[record.storeId] = revision(state, record.storeId) + 1; }
 export function emailRecipientHash(recipient: string): string { return createHash("sha256").update(recipient.trim().toLowerCase()).digest("hex"); }
+function nextSequence(state: State, orderId: string, recipient: string): number {
+  if (!state.__context) return ++data(state).sequence;
+  const queueId = createHash("sha256").update(JSON.stringify([orderId, emailRecipientHash(recipient)])).digest("hex");
+  const queue = state.__context.queues?.[`email:${queueId}`];
+  if (!queue) throw orderingSelectionError();
+  return queue.nextPosition++;
+}
 function enqueue(state: State, order: IndividualOrder, event: OperationalEmailEvent, scope: string, date: string, refund?: RefundSnapshot) {
   const outbox = data(state); const key = JSON.stringify([order.id, event, scope]);
   if (outbox.messages.some(record => record.key === key)) return;
   const hash = createHash("sha256").update(key).digest("hex");
+  const sequence = nextSequence(state, order.id, order.contact.email);
   const record: RecordEntry = { id: `email-${hash}`, key, storeId: order.storeId, orderId: order.id, event,
     recipient: order.contact.email.trim().toLowerCase(), subject: `${titles[event]} · ${order.id}`, text: emailText(order, titles[event], date, state.stores[order.storeId].timeZone ?? "Europe/Rome", refund), messageId: `<${hash}@pizzaos.invalid>`,
-    sequence: ++outbox.sequence, status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
+    sequence, ...(state.__context ? { queuePosition: sequence } : {}), status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
   outbox.messages.push(record); changed(state, record, date);
 }
 function journal(state: State, previous: Map<string, IndividualOrder>, date: string) {
@@ -47,10 +58,11 @@ function journal(state: State, previous: Map<string, IndividualOrder>, date: str
     const key = JSON.stringify(["group", notification.id, event, notification.attempt]);
     if (outbox.messages.some(record => record.key === key)) continue;
     const hash = createHash("sha256").update(key).digest("hex");
+    const sequence = nextSequence(state, notification.groupId, notification.payer.email);
     const record: RecordEntry = { id: `email-${hash}`, key, storeId: notification.storeId, orderId: notification.groupId, event,
       recipient: notification.payer.email.trim().toLowerCase(), subject: `${titles[event]} · ${notification.groupId}`,
       text: groupPaymentEmailText(notification, titles[event], state.stores[notification.storeId].timeZone ?? "Europe/Rome"), messageId: `<${hash}@pizzaos.invalid>`,
-      sequence: ++outbox.sequence, status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
+      sequence, ...(state.__context ? { queuePosition: sequence } : {}), status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
     outbox.messages.push(record); changed(state, record, date);
   }
   for (const order of Object.values(state.orders)) {
@@ -88,10 +100,10 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
   const base = bounded(email.retryBaseMs, 5000, 86_400_000, "retryBaseMs");
   const max = bounded(email.maxRetryMs, 900_000, 86_400_000, "maxRetryMs");
   const batch = bounded(email.batchSize, 10, 100, "batchSize");
-  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: work => options.repository.transact(async state => {
+  const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
     const previous = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
-    const result = await work(state); journal(state, previous, now().toISOString()); return result;
-  }) };
+    const result = await work(state, context); journal(state, previous, now().toISOString()); return result;
+  }, selection) };
   const services = createPromotionsOrderingServices({ ...options, repository: decorated });
   const repository = services.repository;
   const emails: OperationalEmailService = {
@@ -102,17 +114,17 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
       const normalized = actor.email.trim().toLowerCase();
       if (!options.superadminEmails.some(item => item.trim().toLowerCase() === normalized) && !state.memberships.some(item => item.storeId === storeId && item.email.trim().toLowerCase() === normalized)) throw new OrderingError("forbidden", "Non hai accesso a questa sede.");
       return { revision: state.operationalEmails?.revisions[storeId] ?? 0, messages: (state.operationalEmails?.messages ?? []).filter(record => record.storeId === storeId).sort((a, b) => a.sequence - b.sequence).map(({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError }) => structuredClone({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError })) };
-    }),
+    }, selectionAt({ kind: "email-list", operation: "overview", storeId, actorId: actor?.id, actorEmail: actor?.email }, now)),
     async dispatchFor(orderId, recipientHash): Promise<JobOutcome> {
       await dispatch({ orderId, recipientHash });
       return repository.transact((state: State) => {
         const next = data(state).messages.filter(record => record.orderId === orderId && emailRecipientHash(record.recipient) === recipientHash && record.status !== "sent")
-          .sort((left, right) => left.sequence - right.sequence)[0];
+          .sort((left, right) => (left.queuePosition ?? left.sequence) - (right.queuePosition ?? right.sequence))[0];
         if (!next) return { status: "done" };
         if (next.status === "blocked") return { status: "blocked", code: next.lastError?.code ?? "email_blocked" };
         const nextAttemptAt = Math.max(now().getTime(), Date.parse(next.nextAttemptAt ?? "") || 0, Date.parse(next.leaseUntil ?? "") || 0);
         return { status: "wait", nextAttemptAt: new Date(nextAttemptAt).toISOString() };
-      });
+      }, selectionAt({ kind: "email", operation: "status", orderId, recipientHash }, now));
     },
     dispatch: () => dispatch()
   };
@@ -132,7 +144,7 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
             return structuredClone(candidate);
           }
           return null;
-        });
+        }, selectionAt(scope ? { kind: "email", operation: "claim", orderId: scope.orderId, recipientHash: scope.recipientHash } : { kind: "maintenance", operation: "email-targets" }, now));
         if (!record) break; attempted.add(record.id);
         let error: OperationalEmailErrorCode | null = null;
         let failure: unknown;
@@ -153,7 +165,7 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
             current.nextAttemptAt = new Date(instant.getTime() + Math.min(max, base * 2 ** Math.min(current.attempts - 1, 30))).toISOString();
           } else { current.status = "sent"; current.sentAt = date; current.lastError = null; current.nextAttemptAt = null; }
           changed(state, current, date); return true;
-        });
+        }, selectionAt({ kind: "email", operation: "finalize", orderId: record.orderId, recipientHash: emailRecipientHash(record.recipient), messageId: record.id }, now));
         if (finalized) {
           if (!error) counts.sent++; else if (error === "smtp_unavailable") counts.failed++; else counts.blocked++;
           if (error) options.diagnostics?.report(failure ?? new Error(), { operation: "email_dispatch", code: "email_delivery_failed",

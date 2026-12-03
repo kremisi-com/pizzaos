@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { planIsolatedDemoMenu, type IsolatedDemoMenuSource } from "./isolated-demo-menu";
-import { createPostgresOrderingRepository } from "./postgres-repository";
-import type { OrderingState } from "./ordering-contract";
+import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { createMaintenanceWorkflowAdmission } from "./maintenance-workflow-admission";
+import { readOrdering } from "./ordering-read";
 
 const args = process.argv.slice(2);
 const file = args.find(arg => !arg.startsWith("--"));
@@ -18,12 +19,13 @@ try {
   const database = (await pool.query<{ name: string }>("SELECT current_database() AS name")).rows[0]?.name;
   if (database !== "pizzaos_test" || database !== source.database) throw new Error("Database di test non corrispondente.");
   const applied = args.includes("--apply");
-  const report = applied ? await createPostgresOrderingRepository(pool).transact(snapshot => {
+  const repository = createOrderingRuntimeRepository(pool, createMaintenanceWorkflowAdmission());
+  const report = applied ? await repository.transact(snapshot => {
     const result = planIsolatedDemoMenu(snapshot, source);
     Object.assign(snapshot, result.state);
     return result.report;
-  }) : planIsolatedDemoMenu((await pool.query<{ snapshot: OrderingState }>(
-    "SELECT snapshot FROM individual_ordering_state WHERE id = 1"
-  )).rows[0].snapshot, source).report;
+  }, { kind: "store", operation: "save-draft", storeId: source.storeId })
+    : await readOrdering(repository, snapshot => planIsolatedDemoMenu(snapshot, source).report,
+      { kind: "store", operation: "workspace", storeId: source.storeId });
   process.stdout.write(JSON.stringify({ database, applied, ...report }, null, 2) + "\n");
 } finally { await pool.end(); }

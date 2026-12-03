@@ -15,8 +15,8 @@ export interface RuntimeAdmissionOptions { admission: DurableAdmission; now?: ()
 export function createRuntimeJobHooks(options: RuntimeAdmissionOptions) {
   return {
     async beforeCommit(connection: Pick<PoolClient, "query">, context: { before: OrderingState; after: OrderingState; now: Date }): Promise<void> {
-      const before = new Map(planRuntimeJobs(record(context.before), context.now).map(job => [job.key, job]));
-      const after = planRuntimeJobs(record(context.after), context.now);
+      const before = new Map(planRuntimeJobs(record(context.before), context.now, context.before.__context?.queues).map(job => [job.key, job]));
+      const after = planRuntimeJobs(record(context.after), context.now, context.after.__context?.queues);
       const keys = new Set(after.map(job => job.key));
       const removed = [...before.keys()].filter(key => !keys.has(key));
       if (removed.length) await connection.query("UPDATE runtime_jobs SET status = 'obsolete', updated_at = now() WHERE key = ANY($1::text[]) AND status IN ('pending','running')", [removed]);

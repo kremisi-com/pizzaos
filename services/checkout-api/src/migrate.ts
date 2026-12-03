@@ -1,9 +1,34 @@
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
+import { configureOrderingApplicationRole, entityOrderingSchemaSql } from "./entity-ordering-repository";
 
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL obbligatoria.");
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-try {
-  await pool.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
-  process.stdout.write("Schema PizzaOS aggiornato.\n");
-} finally { await pool.end(); }
+async function main(): Promise<void> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL obbligatoria.");
+  if (new URL(url).hostname.includes("-pooler")) throw new Error("La migrazione richiede una connessione PostgreSQL diretta.");
+  const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8");
+  const pool = new Pool({ connectionString: url });
+  try {
+    const connection = await pool.connect();
+    try {
+      await connection.query("BEGIN");
+      await connection.query(schema);
+      await connection.query(entityOrderingSchemaSql);
+      if (process.env.PIZZAOS_DATABASE_APPLICATION_ROLE !== undefined) {
+        await configureOrderingApplicationRole(connection, process.env.PIZZAOS_DATABASE_APPLICATION_ROLE);
+      }
+      await connection.query("COMMIT");
+      process.stdout.write("Schema PizzaOS aggiornato.\n");
+    } catch (error) {
+      await connection.query("ROLLBACK");
+      throw error;
+    } finally { connection.release(); }
+  } finally { await pool.end(); }
+}
+
+main().catch((error: unknown) => {
+  const code = error !== null && typeof error === "object" && "code" in error && typeof error.code === "string"
+    && /^[a-z_]{1,60}$/.test(error.code) ? error.code : "storage_migration_failed";
+  process.stderr.write(`Migrazione non completata (${code}). Verifica connessione diretta e privilegi dei ruoli.\n`);
+  process.exitCode = 1;
+});

@@ -23,8 +23,8 @@ test("totale e prossimo passo restano fissi e il contenuto finale è raggiungibi
   await page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true }).click();
   const summary = page.getByRole("region", { name: "Riepilogo da confermare", exact: true });
   await expect(summary).toBeFocused();
-  await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeDisabled();
-  await expect(dock).toContainText(/Inserisci il telefono/);
+  await expect(page.getByRole("textbox", { name: "Telefono", exact: true })).toHaveCount(0);
+  await expect(dock).not.toContainText(/Completa il telefono/);
   await expect(page.getByText(/3331234567/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeEnabled();
   await mkdir(".codex/evidence", { recursive: true });

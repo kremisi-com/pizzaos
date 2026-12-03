@@ -40,7 +40,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });
     registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate: auth.authenticate });
-    if (config.realtime) registerRealtimeRoutes(app, { pool, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain });
+    if (config.realtime) registerRealtimeRoutes(app, { pool, repository: operational.repository, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain });
     app.addHook("onClose", context.close);
     await app.ready();
     return { app, diagnostics: reporting,

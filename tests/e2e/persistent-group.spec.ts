@@ -70,7 +70,9 @@ async function rename(page: Page, name: string) {
 }
 async function checkout(page: Page) {
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await expect(page.getByLabel(/Telefono per l[’']ordine/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Telefono per l[’']ordine/ })).toHaveAttribute("href", "/ordina/profilo");
+  await expect(page.getByText(/3331234567/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /Telefono per l[’']ordine/ })).toHaveCount(0);
 }
 
 async function expectFixedAction(page: Page, finalContent?: Locator) {
@@ -287,8 +289,8 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
     await dock.getByRole("button", { name: "Verifica totale gruppo", exact: true }).click();
     const summary = page.getByRole("region", { name: "Riepilogo da confermare", exact: true });
     await expect(summary).toBeFocused();
-    await expect(dock.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toBeDisabled();
-    await expect(dock).toContainText(/telefono/i);
+    await expect(page.getByRole("textbox", { name: /Telefono per l[’']ordine/ })).toHaveCount(0);
+    await expect(dock).not.toContainText(/Completa il telefono/);
     await expect(page.getByText(/3331234567/)).toBeVisible();
     await expect(dock.getByRole("button", { name: "Conferma ordine di gruppo", exact: true })).toBeEnabled();
     for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {

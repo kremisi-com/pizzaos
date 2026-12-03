@@ -77,7 +77,7 @@ test("la pubblicazione rende ordinabile la pizza componibile e la cucina riceve 
     const quote = await quoting;
     expect(quote.ok(), await quote.text()).toBe(true);
     expect((await quote.json() as IndividualQuote).totalCents).toBe(1550);
-    await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
+    await expect(page.getByText(/3331234567/)).toBeVisible();
     await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const confirming = page.waitForResponse((response) => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();

@@ -4,6 +4,8 @@
 
 Il parser puro pubblico `parseOrderingStorageArguments(args: readonly string[]): OrderingStorageCommand` è in `ordering-storage-command.ts`; risultato `{operation:'preview'|'apply'|'activate',expectedSourceHash?:string,writersStopped:boolean}`. Errore input espone code invalid_storage_arguments. Parser non legge env o rete.
 
+Il ciclo di rilascio aggiunge operation `pause`, `resume`, `rollback` e flag omonimi `--pause`, `--resume`, `--rollback`. Tutte le operation nonpreview sono mutuamente esclusive. Pause non accetta hash o writers-stopped. Resume richiede hash e non accetta writers-stopped. Rollback richiede hash+writestopped e resta sospeso: nessun resume automatico. `--activate` usa keepWritesPaused=true nel comando operativo per conservare la pausa durante Ready/bootstrap; solo `--resume` riapre e chiude la finestra di rollback. Il risultato del parser conserva gli stessi campi e aggiunge soltanto i valori operation documentati.
+
 Il comando eseguibile `convert-ordering-storage.ts` richiede PIZZAOS_ENVIRONMENT=test e DATABASE_URL per database pizzaos_test oppure pizzaos_individual_test; non passa credenziali negli argomenti o log. Non cambia schema automaticamente; migrate è separato. Output JSON solo report aggregato (hash/conteggi/stato), errori sanitizzati senza URL/query/stack grezzo. Esito nonzero su input/ambiente/hash/fence non validi, nessuna attivazione automatica dopo --apply.
 
 La precondizione writers-stopped non attesta da sola workflow fermati: invocazione online dipende dal runbook, inventario run, freeze e prova recupero. Nessun comando ripristina automaticamente lo snapshot congelato dopo nuove scritture.

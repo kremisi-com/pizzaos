@@ -1,8 +1,15 @@
 import type { PoolClient } from "pg";
 import { deriveRealtimeProjection, stable } from "./projection";
+import { projectEntityRealtimeChanges } from "./entity-repository";
+import type { OrderingState } from "../ordering-contract";
+export { entityRealtimeSchemaSql, seedEntityRealtimeState, reconcileEntityRealtimeState, isEntityRealtimeStateInitialized } from "./entity-repository";
 
 /** Applied before COMMIT after every domain decorator has finished. No publish-after-commit gap. */
 export async function projectRealtimeChanges(connection: PoolClient, state: { before: object; after: object }): Promise<void> {
+  if ("__context" in state.after) {
+    await projectEntityRealtimeChanges(connection, state as { before: OrderingState; after: OrderingState });
+    return;
+  }
   const before = deriveRealtimeProjection({ ...state.before });
   const after = deriveRealtimeProjection({ ...state.after });
   const key = (row: { scopeKind: string; scopeId: string; topic: string }) => stable([row.scopeKind, row.scopeId, row.topic]);

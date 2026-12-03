@@ -4,6 +4,7 @@ import { readOrdering } from "../ordering-read";
 import { PilotAnalyticsError } from "./error";
 import type { AnalyticsState } from "./journal";
 import { analyticsRange } from "./period";
+import { selectionAt } from "../ordering-scope";
 
 export { PilotAnalyticsError } from "./error";
 export { withPilotAnalytics } from "./repository";
@@ -59,7 +60,7 @@ export function createPilotAnalyticsService(options: PilotAnalyticsOptions): Pil
           cancelledOrders: entries.filter((entry) => entry.status === "cancelled").length,
           topProducts: [...products.values()].sort((left, right) => right.quantity - left.quantity || left.productId.localeCompare(right.productId))
         };
-      });
+      }, selectionAt({ kind: "analytics", operation: "report", storeId: query.storeId, actorId: actor.id, actorEmail: actor.email }, now));
     }
   };
 }

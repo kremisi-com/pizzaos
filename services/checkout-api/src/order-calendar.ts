@@ -1,5 +1,5 @@
 import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
-import type { IndividualOrder, IndividualSlot, IndividualStore, WeeklyOrderSchedule } from "@pizzaos/domain";
+import type { IndividualSlot, IndividualStore, WeeklyOrderSchedule } from "@pizzaos/domain";
 import type { OrderingState } from "./ordering-contract";
 
 const dayMs = 86_400_000;
@@ -94,11 +94,11 @@ function daySlots(schedule: WeeklyOrderSchedule, day: number, formatter: Intl.Da
   });
 }
 
-export function activateOrderCalendar(state: OrderingState, store: IndividualStore, instant: number, occupied: IndividualOrder[]) {
+export function activateOrderCalendar(state: OrderingState, store: IndividualStore, instant: number, occupiedStartsAt: readonly string[]) {
   if (store.orderSchedule) return;
   const formatter = orderDateFormatter(store.timeZone ?? "Europe/Rome");
   const today = localDay(instant, formatter);
-  const booked = new Set(occupied.map(order => localDay(Date.parse(order.quote.slotStartsAt), formatter)));
+  const booked = new Set(occupiedStartsAt.map(startsAt => localDay(Date.parse(startsAt), formatter)));
   const protectedDates: Record<string, IndividualSlot[]> = {};
   for (const slot of store.slots) {
     const date = localDay(Date.parse(slot.startsAt), formatter);
@@ -108,14 +108,14 @@ export function activateOrderCalendar(state: OrderingState, store: IndividualSto
   store.orderSchedule = createDefaultWeeklyOrderSchedule();
 }
 
-export function protectCalendarChanges(state: OrderingState, store: IndividualStore, next: IndividualStore, instant: number, occupied: IndividualOrder[]) {
+export function protectCalendarChanges(state: OrderingState, store: IndividualStore, next: IndividualStore, instant: number, occupiedStartsAt: readonly string[]) {
   if (!store.orderSchedule || !next.orderSchedule) return;
   const zone = store.timeZone ?? "Europe/Rome";
   const formatter = orderDateFormatter(zone);
   const today = localDay(instant, formatter);
   const existing = state.protectedOrderCalendars?.[store.id] ?? {};
   const protectedDates = Object.fromEntries(Object.entries(existing).filter(([date]) => date >= today));
-  const booked = new Set(occupied.map(order => localDay(Date.parse(order.quote.slotStartsAt), formatter)));
+  const booked = new Set(occupiedStartsAt.map(startsAt => localDay(Date.parse(startsAt), formatter)));
   for (const date of booked) {
     if (date < today || Object.hasOwn(protectedDates, date)) continue;
     const day = midnight(date);

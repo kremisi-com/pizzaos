@@ -59,3 +59,39 @@ describe('contratto pubblico del parser puro storage', () => {
     expect(Pool).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe('estensione del parser per pausa e finestra di recupero', () => {
+  for (const [args, expected] of [
+    [['--pause'], { operation: 'pause', writersStopped: false }],
+    [['--resume', `--expected-source-hash=${hash}`], { operation: 'resume', expectedSourceHash: hash, writersStopped: false }],
+    [['--rollback', '--writers-stopped', `--expected-source-hash=${hash}`], { operation: 'rollback', expectedSourceHash: hash, writersStopped: true }],
+  ] as const) {
+    it(`interpreta ${expected.operation} senza cambiare implicitamente operation`, () => {
+      expect(parseOrderingStorageArguments(args)).toEqual(expected);
+      expect(Pool).not.toHaveBeenCalled();
+    });
+  }
+  const operations = ['--apply', '--activate', '--pause', '--resume', '--rollback'];
+  for (let first = 0; first < operations.length; first += 1) {
+    for (let second = first + 1; second < operations.length; second += 1) {
+      const pair = [operations[first]!, operations[second]!, `--expected-source-hash=${hash}`, '--writers-stopped'];
+      it(`rifiuta operation contemporanee ${pair[0]} ${pair[1]}`, () => {
+        expect(() => parseOrderingStorageArguments(pair)).toThrow(expect.objectContaining({ code: 'invalid_storage_arguments' }));
+      });
+    }
+  }
+  const invalid = [
+    ['--pause', `--expected-source-hash=${hash}`], ['--pause', '--writers-stopped'], ['--pause', '--pause'],
+    ['--resume'], ['--resume', `--expected-source-hash=${hash}`, '--writers-stopped'],
+    ['--resume', '--resume', `--expected-source-hash=${hash}`],
+    ['--rollback'], ['--rollback', `--expected-source-hash=${hash}`], ['--rollback', '--writers-stopped'],
+    ['--rollback', '--rollback', '--writers-stopped', `--expected-source-hash=${hash}`],
+    ['--resume', '--expected-source-hash=bad'], ['--rollback', '--writers-stopped', `--expected-source-hash=${hash.toUpperCase()}`],
+  ];
+  for (const [index, args] of invalid.entries()) {
+    it(`rifiuta precondizioni o duplicati lifecycle ${index + 1}`, () => {
+      expect(() => parseOrderingStorageArguments(args)).toThrow(expect.objectContaining({ code: 'invalid_storage_arguments' }));
+      expect(Pool).not.toHaveBeenCalled();
+    });
+  }
+});

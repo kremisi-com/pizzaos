@@ -23,6 +23,8 @@ export interface OrderingRepositoryHooks {
   beforeCommit?(connection: PoolClient, context: OrderingTransactionContext): Promise<void>;
   /** Opt-in local diagnostics. Contains durations only, never domain data or SQL parameters. */
   observePhase?(phase: string, elapsedMs: number): void;
+  /** Opt-in entity-adapter evidence: actual rows transferred per batch, without identifiers or payloads. */
+  observeEntityBatch?(batch: { operation: "read" | "write"; entityKind: string; rows: number }): void;
 }
 export function createPostgresOrderingRepository(pool: Pool, hooks: OrderingRepositoryHooks = {}): OrderingRepository {
   let lastRead: { version: string; json: string } | undefined;

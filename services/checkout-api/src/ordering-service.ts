@@ -26,6 +26,9 @@ import { validStoredLogo } from "./store-logo-image";
 import type { JobOutcome } from "./jobs/contract";
 import { paymentRetryDelay } from "./jobs/retry";
 import { readOrdering } from "./ordering-read";
+import { orderingCommercialRevision, scopedAvailability, selectionAt } from "./ordering-scope";
+import { orderingSelectionError } from "./ordering-selection";
+import type { OrderingReservationPlan, OrderingSelection } from "./ordering-selection";
 
 interface Reservation { ingredients: Record<string, number>; slotId: string; }
 interface State extends OrderingState {
@@ -88,6 +91,7 @@ function getStore(state: OrderingState, id: string): IndividualStore {
 }
 function getOrder(state: OrderingState, id: string): IndividualOrder {
   text(id);
+  if (state.__context && !state.__context.loadedOrderIds.has(id) && !state.__context.createdOrderIds.has(id)) throw orderingSelectionError();
   const order = Object.hasOwn(state.orders, id) ? state.orders[id] : undefined;
   if (!order) fail("not_found", "Ordine non trovato.");
   return order;
@@ -284,6 +288,15 @@ function reservations(state: State): Record<string, Reservation> { return state.
 function activeReservation(order: IndividualOrder): boolean { return !order.reservationReleased && order.status !== "completed" && order.status !== "cancelled"; }
 function slotOccupied(order: IndividualOrder): boolean { return order.status !== "cancelled" && order.payment !== "failed"; }
 function ingredientsReserved(state: State, storeId: string, excluded: string[] = []): Record<string, number> {
+  const scoped = scopedAvailability(state, storeId);
+  if (scoped) {
+    const reserved = { ...scoped.reservedIngredients };
+    for (const ownerId of excluded) for (const [ingredientId, quantity] of Object.entries(scoped.ownReservations[ownerId] ?? {})) {
+      reserved[ingredientId] = (reserved[ingredientId] ?? 0) - quantity;
+      if (reserved[ingredientId] < 0) throw orderingSelectionError();
+    }
+    return reserved;
+  }
   const result: Record<string, number> = {};
   const include = (recipe: Record<string, number>) => {
     for (const [id, quantity] of Object.entries(recipe)) result[id] = (result[id] ?? 0) + quantity;
@@ -301,6 +314,11 @@ function ingredientsReserved(state: State, storeId: string, excluded: string[] =
   return result;
 }
 function slotCount(state: State, storeId: string, slotId: string): number {
+  const scoped = scopedAvailability(state, storeId);
+  if (scoped) {
+    if (!scoped.slotIds.has(slotId)) throw orderingSelectionError();
+    return scoped.slotOccupancy[slotId] ?? 0;
+  }
   return Object.values(state.orders).filter(order => order.storeId === storeId && order.quote.slotId === slotId && slotOccupied(order)).length;
 }
 function changed(order: IndividualOrder): void { order.revision += 1; }
@@ -311,15 +329,21 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   const reservationMs = options.reservationMs ?? 10 * 60_000;
   if (!Number.isSafeInteger(reservationMs) || reservationMs <= 0) fail("invalid_input", "Durata riserva non valida.");
   const superadmins = new Set(options.superadminEmails.map(value => email(value)));
-  const transact = <T>(work: (state: State) => T | Promise<T>) => options.repository.transact(state => work(state));
-  const read = <T>(work: (state: State) => T | Promise<T>) => readOrdering(options.repository, work);
+  const transact = <T>(work: (state: State) => T | Promise<T>, selection: OrderingSelection) => options.repository.transact(state => work(state), selectionAt(selection, now));
+  const read = <T>(work: (state: State) => T | Promise<T>, selection: OrderingSelection) => readOrdering(options.repository, work, selectionAt(selection, now));
   async function readCatalog<T>(storeIds: string[] | undefined, work: (state: State) => T): Promise<T> {
+    const selection: OrderingSelection = { kind: "stores", operation: "catalogs", storeIds };
     const result = await read(state => {
       const stores = storeIds ? storeIds.flatMap(storeId => Object.hasOwn(state.stores, storeId) ? [state.stores[storeId]] : []) : Object.values(state.stores);
-      if (options.activateOrderCalendar && stores.some(store => !store.orderSchedule)) return { requiresWrite: true } as const;
+      const missingCalendars = options.activateOrderCalendar ? stores.filter(store => !store.orderSchedule).map(store => store.id) : [];
+      if (missingCalendars.length) return { requiresWrite: true, storeIds: missingCalendars } as const;
       return { requiresWrite: false, value: work(state) } as const;
-    });
-    return result.requiresWrite ? transact(work) : result.value;
+    }, selection);
+    if (!result.requiresWrite) return result.value;
+    for (const storeId of result.storeIds) await transact(state => {
+      ensureCalendar(state, getStore(state, storeId), now().getTime());
+    }, { kind: "store", operation: "save", storeId });
+    return read(work, selection);
   }
   const inFlight = new Map<string, Promise<IndividualCheckoutResult>>();
   const refundInFlight = new Map<string, Promise<void>>();
@@ -342,10 +366,18 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
   function ensureCalendar(state: State, store: IndividualStore, instant: number) {
     if (options.activateOrderCalendar && !store.orderSchedule) {
-      activateOrderCalendar(state, store, instant, occupiedOrders(state, store.id));
+      const scoped = scopedAvailability(state, store.id);
+      activateOrderCalendar(state, store, instant, scoped ? scoped.occupiedSlots.map(slot => slot.startsAt) : occupiedOrders(state, store.id).map(order => order.quote.slotStartsAt));
     }
   }
   function remainingSlots(state: State, store: IndividualStore, instant: number) {
+    const scoped = scopedAvailability(state, store.id);
+    if (scoped) return upcomingOrderSlots(state, store, instant).map(slot => {
+      const range = scoped.coveredSlotRange;
+      const covered = range && Date.parse(slot.startsAt) >= Date.parse(range.from) && Date.parse(slot.startsAt) <= Date.parse(range.through);
+      if (!scoped.slotIds.has(slot.id) && !covered) throw orderingSelectionError();
+      return { ...slot, capacity: Math.max(0, slot.capacity - (scoped.slotOccupancy[slot.id] ?? 0)) };
+    });
     const occupied = new Map<string, number>();
     for (const order of occupiedOrders(state, store.id)) {
       occupied.set(order.quote.slotId, (occupied.get(order.quote.slotId) ?? 0) + 1);
@@ -427,6 +459,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     });
     const reserved = ingredientsReserved(state, store.id, context?.reservationIds);
     for (const [ingredientId, quantity] of Object.entries(recipe)) {
+      const scoped = scopedAvailability(state, store.id);
+      if (scoped && !scoped.ingredientIds.has(ingredientId)) throw orderingSelectionError();
       const ingredient = store.ingredients.find(item => item.id === ingredientId);
       if (!ingredient) fail("inventory_changed", "Ingrediente non più disponibile.");
       if (bypassStock(ingredient, store)) continue;
@@ -469,7 +503,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const totalCents = subtotalCents + deliveryCents;
     if (!Number.isSafeInteger(totalCents)) fail("invalid_input", "Totale non valido.");
     const details = { subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
-      ...(slot.endsAt ? { slotEndsAt: slot.endsAt, slotTimeZone: slot.timeZone } : {}), lines };
+      ...(slot.endsAt ? { slotEndsAt: slot.endsAt, ...(slot.timeZone !== undefined ? { slotTimeZone: slot.timeZone } : {}) } : {}), lines };
     return { quote: { ...details, fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu ? { menu: store.menu.id } : {}) }) }, recipe: trackedRecipe(recipe, store) };
   }
   function submitted(order: IndividualOrder) {
@@ -536,7 +570,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   async function refundAddition(orderId: string, additionId: string): Promise<void> {
     const existing = additionRefundInFlight.get(additionId); if (existing) return existing;
     const task = (async () => {
-      const original = await transact(state => copy(getAddition(getOrder(state, orderId), additionId)));
+      const original = await transact(state => copy(getAddition(getOrder(state, orderId), additionId)), { kind: "order", operation: "refund", orderId, additionId });
       if (original.payment !== "refund_pending" || !original.providerIntentId) return;
       let remote: ProviderRefund;
       try {
@@ -550,7 +584,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (addition.payment === "refund_pending" && addition.refundAttempt === original.refundAttempt && addition.refundId === null) {
               addition.payment = "refund_failed"; changed(order);
             }
-          });
+          }, { kind: "order", operation: "refund", orderId, additionId });
         }
         return;
       }
@@ -559,7 +593,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (addition.payment !== "refund_pending" || addition.refundAttempt !== original.refundAttempt) return;
         const status = remote.status === "succeeded" ? "refunded" : remote.status === "failed" ? "refund_failed" : "refund_pending";
         if (addition.refundId !== remote.id || addition.payment !== status) { addition.refundId = remote.id; addition.payment = status; changed(order); }
-      });
+      }, { kind: "order", operation: "refund", orderId, additionId });
       if (remote.status === "failed") options.diagnostics?.report(new Error(), { operation: "addition_refund", orderId, additionId, provider: "stripe", code: "refund_failed", category: "operational" });
     })();
     additionRefundInFlight.set(additionId, task);
@@ -571,10 +605,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const original = await transact(state => {
         const order = getOrder(state, orderId); const addition = getAddition(order, additionId);
         return { order: copy(order), addition: copy(addition), cancellationConfirmed: providerCancellationConfirmed(state, addition.providerIntentId) };
-      });
+      }, { kind: "order", operation: "reconcile", orderId, additionId });
       const addition = original.addition;
       if (addition.payment === "refund_pending") {
-        await refundAddition(orderId, additionId); return { order: await transact(state => copy(getOrder(state, orderId))) };
+        await refundAddition(orderId, additionId); return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId, additionId }) };
       }
       if (addition.method === "cash" || ["refunded", "refund_failed"].includes(addition.payment)
         || (addition.payment === "failed" && (!addition.providerIntentId || original.cancellationConfirmed && !forceRead))
@@ -585,9 +619,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           await transact(state => {
             const order = getOrder(state, orderId); const current = getAddition(order, additionId);
             if (!current.providerIntentId && unresolvedAddition(current)) { current.payment = "failed"; current.reservationReleased = true; current.reservationExpiresAt = null; changed(order); }
-          });
+          }, { kind: "order", operation: "reconcile", orderId, additionId });
         }
-        return { order: await transact(state => copy(getOrder(state, orderId))) };
+        return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId, additionId }) };
       };
       let remote: ProviderPayment;
       try {
@@ -601,7 +635,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             const current = getAddition(getOrder(state, orderId), additionId);
             if (current.providerIntentId !== observed.id) fail("service_unavailable", "Tentativo aggiunta incoerente.");
             observeProviderCancellation(state, observed);
-          });
+          }, { kind: "order", operation: "reconcile", orderId, additionId });
         }
         try { remote = await options.payments.cancel(remote.id); }
         catch (error) { return handleProviderFailure(error); }
@@ -626,10 +660,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (JSON.stringify(order) !== before) changed(order);
         return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret } : {}) };
-      });
+      }, { kind: "order", operation: "reconcile", orderId, additionId });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
       await refundAddition(orderId, additionId);
-      return { ...result, order: await transact(state => copy(getOrder(state, orderId))) };
+      return { ...result, order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId, additionId }) };
     })();
     additionInFlight.set(additionId, task);
     try { return await task; } finally { if (additionInFlight.get(additionId) === task) additionInFlight.delete(additionId); }
@@ -639,14 +673,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const order = getOrder(state, orderId);
       return (order.additions ?? []).filter(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
         || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition, forceRead))).map(addition => addition.id);
-    });
+    }, { kind: "order", operation: "reconcile", orderId });
     let clientSecret: string | undefined;
     for (const additionId of additionIds) {
       const result = await additionPayment(orderId, additionId, forceRead); clientSecret ??= result.clientSecret;
     }
-    const settled = await transact(state => copy(getOrder(state, orderId)));
+    const settled = await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId });
     if (settled.settlement && settled.status === "cancelled") await groupCallbacks.refundOrder?.(orderId);
-    return { order: await transact(state => copy(getOrder(state, orderId))), ...(clientSecret ? { clientSecret } : {}) };
+    return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }), ...(clientSecret ? { clientSecret } : {}) };
   }
   async function applyPayment(orderId: string, payment: ProviderPayment): Promise<IndividualCheckoutResult> {
     return transact(state => {
@@ -667,12 +701,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
       if (JSON.stringify(order) !== before) changed(order);
       return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret } : {}) };
-    });
+    }, { kind: "order", operation: "reconcile", orderId, providerIds: [payment.id] });
   }
   async function refundOrder(orderId: string): Promise<void> {
     const existing = refundInFlight.get(orderId); if (existing) return existing;
     const task = (async () => {
-      const original = await transact(state => copy(getOrder(state, orderId)));
+      const original = await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "refund", orderId });
       if (original.settlement) { await groupCallbacks.refundOrder?.(orderId); return; }
       if (original.payment !== "refund_pending" || !original.providerIntentId) return;
       let result: ProviderRefund;
@@ -687,7 +721,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (order.payment === "refund_pending" && order.refundAttempt === original.refundAttempt && order.refundId === null) {
               order.payment = "refund_failed"; changed(order);
             }
-          });
+          }, { kind: "order", operation: "refund", orderId });
         }
         return;
       }
@@ -696,7 +730,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (order.payment !== "refund_pending" || order.refundAttempt !== original.refundAttempt) return;
         const payment = result.status === "succeeded" ? "refunded" : result.status === "failed" ? "refund_failed" : "refund_pending";
         if (order.refundId !== result.id || order.payment !== payment) { order.refundId = result.id; order.payment = payment; changed(order); }
-      });
+      }, { kind: "order", operation: "refund", orderId });
       if (result.status === "failed") options.diagnostics?.report(new Error(), { operation: "refund", orderId, provider: "stripe", code: "refund_failed", category: "operational" });
     })();
     refundInFlight.set(orderId, task);
@@ -708,12 +742,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const snapshot = await transact(state => {
         const order = getOrder(state, orderId);
         return { order: copy(order), cancellationConfirmed: providerCancellationConfirmed(state, order.providerIntentId) };
-      });
+      }, { kind: "order", operation: "reconcile", orderId });
       const original = snapshot.order;
       if (original.method === "cash" || (original.payment === "paid" && !original.providerIntentId) || ((original.settlement?.remainingCents ?? original.quote.totalCents) === 0 && !original.providerIntentId) || ["refunded", "refund_failed"].includes(original.payment)) return { order: original };
       if (original.payment === "failed" && snapshot.cancellationConfirmed && !forceRead) return { order: original };
       if (original.payment === "refund_pending") {
-        await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId))) };
+        await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }) };
       }
       let remote: ProviderPayment;
       try {
@@ -728,13 +762,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
               order.status = "cancelled"; order.payment = "failed"; if (order.settlement) restorePrepaid(state, order); release(order); changed(order);
             }
             return { order: copy(order) };
-          });
+          }, { kind: "order", operation: "reconcile", orderId });
         }
         return { order: original };
       }
       const result = await applyPayment(orderId, remote);
       if (result.order.payment === "refund_pending") {
-        await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId))) };
+        await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }) };
       }
       return result;
     })();
@@ -746,7 +780,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const order = getOrder(state, orderId);
       if (deadlineExpired(order)) cancelOrder(state, order);
       return copy(order);
-    });
+    }, { kind: "order", operation: "reconcile", orderId });
     if (original.payment === "refund_pending") await refundOrder(orderId);
     if (original.status === "pending_payment" && original.reservationExpiresAt && Date.parse(original.reservationExpiresAt) <= now().getTime()) {
       // Never release a reservation while the provider can still settle the charge.
@@ -879,11 +913,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           changed(order);
         }
         return { expired: false, order: copy(order) };
-      });
+      }, { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
       await settleAdditions(orderId);
       if (result.expired && input.action !== "cancel") fail("invalid_transition", "L'ordine è scaduto ed è stato annullato.");
-      return transact(state => copy(getOrder(state, orderId)));
+      return transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
   }
   const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
   function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor) {
@@ -909,6 +943,28 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     for (const locked of context.lockedLines) for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = (recipe[key] ?? 0) + quantity;
     if (context.reservationIds.length) state.groupReservations[context.reservationIds[0]] = { storeId: order.storeId, recipe };
   }
+  function verifyReservationPlan(state: State, recipe: Record<string, number>, slotId?: string): void {
+    const plan = state.__context?.selection.plan;
+    if (!plan) return;
+    if (Object.keys(recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId))
+      || slotId !== undefined && !plan.slotIds.includes(slotId)) {
+      fail("price_changed", "La disponibilità è cambiata: controlla e conferma nuovamente.");
+    }
+  }
+  async function checkoutPlan(cart: IndividualCart, user: IndividualActor, context?: GroupCanonicalContext): Promise<OrderingReservationPlan> {
+    return read(state => {
+      if (!context) assertIndividualCartState(state, { actor: user }, cart.storeId);
+      const selectedBenefits = cart.benefits && (cart.benefits.couponCodes.length > 0 || cart.benefits.redeemReward);
+      const pending = state.__context ? (state.__context.pendingCheckoutOrderIds ?? []).length > 0
+        : Object.values(state.orders).some(order => order.customerId === user.id && order.storeId === cart.storeId && order.status === "pending_payment");
+      if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
+      const canonical = context ? groupQuoteIn(state, cart, context, user) : quoteIn(state, cart);
+      const quote = context ? canonical.quote : flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, canonical.quote, user) : canonical.quote);
+      return { configurationRevision: orderingCommercialRevision(getStore(state, cart.storeId)), ingredientIds: Object.keys(canonical.recipe), slotIds: [quote.slotId],
+        reservationOwnerIds: context?.reservationIds, couponIds: quote.promotions?.coupons.map(coupon => coupon.id),
+        walletCustomerId: quote.promotions?.redeemedPoints ? user.id : undefined };
+    }, { kind: "pricing", operation: "preflight", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals: [`actor:${user.id}`], groupId: context?.groupId });
+  }
   async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext): Promise<IndividualCheckoutResult> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Checkout non valido.");
@@ -917,6 +973,26 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (Object.keys(input).some(key => options.priceQuote ? !["cart", "phone", "fingerprint", "method", "idempotencyKey"].includes(key) : /coupon|reward|subscription|group/i.test(key))) fail("invalid_input", "Campi checkout non validi.");
       const request = { cart: cleanCart(input.cart), phone: input.phone.trim(), fingerprint: input.fingerprint, method: input.method };
       const requestHash = hash(request); const key = JSON.stringify([user.id, input.idempotencyKey]);
+      const lookupSelection: OrderingSelection = { kind: "checkout", operation: "lookup", storeId: input.cart.storeId,
+        actorId: user.id, actorEmail: user.email, requests: [{ collection: "idempotency", key }] };
+      const original = () => read(state => {
+        const previous = state.idempotency[key];
+        if (!previous) return undefined;
+        if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
+        return copy(getOrder(state, previous.orderId));
+      }, lookupSelection);
+      const previous = await original();
+      if (previous) return previous.method === "card" && previous.status === "pending_payment" ? paymentOrder(previous.id) : { order: previous };
+      let plan: OrderingReservationPlan;
+      try { plan = await checkoutPlan(input.cart, user, context); }
+      catch (error) {
+        const recovered = await original();
+        if (recovered) return recovered.method === "card" && recovered.status === "pending_payment" ? paymentOrder(recovered.id) : { order: recovered };
+        throw error;
+      }
+      const createdOrderId = id();
+      const checkoutSelection: OrderingSelection = { ...lookupSelection, kind: "checkout", operation: "reserve", cart: input.cart,
+        groupId: context?.groupId, principals: [`actor:${user.id}`], plan, creates: [{ collection: "orders", id: createdOrderId }] };
       const order = await transact(state => {
         const previous = state.idempotency[key];
         if (previous) {
@@ -924,19 +1000,21 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           return copy(getOrder(state, previous.orderId));
         }
         if (!context) assertIndividualCartState(state, { actor: user }, input.cart.storeId);
-        const pending = Object.values(state.orders).find(item => item.customerId === user.id && item.storeId === input.cart.storeId && item.status === "pending_payment");
+        const pending = state.__context ? (state.__context.pendingCheckoutOrderIds ?? []).length > 0
+          : Object.values(state.orders).some(item => item.customerId === user.id && item.storeId === input.cart.storeId && item.status === "pending_payment");
         const selectedBenefits = input.cart.benefits && (input.cart.benefits.couponCodes.length > 0 || input.cart.benefits.redeemReward);
         if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         const canonical = context ? groupQuoteIn(state, input.cart, context, user) : quoteIn(state, input.cart);
         const recipe = canonical.recipe;
         const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote);
+        verifyReservationPlan(state, recipe, quote.slotId);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
         if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid("Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
         if (pending) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
         const createdAt = now().toISOString();
         const created: IndividualOrder = {
-          id: id(), storeId: input.cart.storeId, customerId: user.id, cart: request.cart, quote,
+          id: createdOrderId, storeId: input.cart.storeId, customerId: user.id, cart: request.cart, quote,
           contact: { name: user.name, email: user.email, phone: request.phone },
           status: "pending_payment", payment: input.method === "cash" && remainingCents > 0 ? "cash_due" : "processing", method: input.method,
           ...(context ? { settlement: { groupId: context.groupId, prepaidCents: context.prepaidCents, remainingCents, paidCents: context.prepaidCents, cashDueCents: input.method === "cash" ? remainingCents : 0, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 } } : {}),
@@ -952,7 +1030,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (input.method === "cash" || remainingCents === 0) { if (remainingCents === 0 || input.method === "card") created.payment = "paid"; if (created.settlement && input.method === "card") created.settlement.paidCents += remainingCents; submitted(created); }
         changed(created);
         return copy(created);
-      });
+      }, checkoutSelection);
       return order.method === "card" && order.status === "pending_payment" ? paymentOrder(order.id) : { order };
   }
   const groupCapability: GroupOrderingCapability = {
@@ -973,7 +1051,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           addition.payment = addition.method === "cash" ? "refunded" : "refund_pending";
         }
         if (additions.length) changed(order); const additionIds = additions.map(addition => addition.id); requests[key] = { fingerprint, additionIds }; return additionIds;
-      });
+      }, { kind: "order", operation: "refund", orderId, actorId: actor.id, actorEmail: actor.email, requests: [{ collection: "groupAdditionRefundRequests", key: hash([actor.id, idempotencyKey]) }] });
       for (const additionId of ids) await refundAddition(orderId, additionId);
     },
     attach: callbacks => { groupCallbacks.refundOrder = callbacks.refundOrder; }
@@ -1002,7 +1080,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const plan = ingredientRemovalPlan(store, workspace(state, store), ingredientId);
           if (!plan) fail("not_found", "Ingrediente non trovato.");
           return plan;
-        });
+        }, { kind: "store", operation: "ingredient-preview", storeId, ingredientId, actorId: actor?.id, actorEmail: actor?.email });
       },
       remove(actor, storeId, ingredientId, request) {
         return transact(state => {
@@ -1055,13 +1133,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           state.stores[storeId] = next;
           saveMenuWorkspace(state, storeId, current, menus.slice(1));
           return visibleStore(state, next, actor);
-        });
+        }, { kind: "store", operation: "ingredient-remove", storeId, ingredientId, actorId: actor?.id, actorEmail: actor?.email });
       }
     },
     group: groupCapability,
     menu: {
       workspace(actor, storeId) {
-        return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); });
+        return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       saveDraft(actor, storeId, revision, draft) {
         return transact(state => {
@@ -1082,7 +1160,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const drafts = previous < 0 ? [...current.drafts, copy(draft)] : current.drafts.map(item => item.id === draft.id ? copy(draft) : item);
           saveMenuWorkspace(state, storeId, current, drafts);
           return copy(workspace(state, store));
-        });
+        }, { kind: "store", operation: "save-draft", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       removeDraft(actor, storeId, revision, draftId) {
         return transact(state => {
@@ -1095,7 +1173,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (drafts.length === current.drafts.length) fail("not_found", "Bozza del menu non trovata.");
           saveMenuWorkspace(state, storeId, current, drafts);
           return copy(workspace(state, store));
-        });
+        }, { kind: "store", operation: "remove-draft", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       publish(actor, storeId, revision, draftId) {
         return transact(state => {
@@ -1121,7 +1199,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (current.published.products.length) drafts.push(current.published);
           saveMenuWorkspace(state, storeId, current, drafts);
           return copy(workspace(state, store));
-        });
+        }, { kind: "store", operation: "publish", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       imageAccess(actor, storeId, imageId) {
         return read(state => {
@@ -1132,11 +1210,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (!member(state, actor, storeId)) fail("not_found", "Foto non trovata.");
           } else operator(state, actor, storeId);
           return "private";
-        });
+        }, { kind: "store", operation: "access", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       preferences(actor) {
         const { id } = authenticated(actor);
-        return read(state => copy(state.foodPreferences && Object.hasOwn(state.foodPreferences, id) ? state.foodPreferences[id] : { avoid: [] }));
+        return read(state => copy(state.foodPreferences && Object.hasOwn(state.foodPreferences, id) ? state.foodPreferences[id] : { avoid: [] }), { kind: "preferences", operation: "read", customerId: id });
       },
       savePreferences(actor, value) {
         const { id } = authenticated(actor);
@@ -1146,18 +1224,18 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (preferences.avoid.length) (state.foodPreferences ??= {})[id] = preferences;
           else if (state.foodPreferences) delete state.foodPreferences[id];
           return copy(preferences);
-        });
+        }, { kind: "preferences", operation: "save", customerId: id });
       }
     },
     async session(actor) {
       if (!actor) return { actor: null, superadmin: false, storeIds: [] };
       authenticated(actor);
       return read(state => ({ actor: copy(actor), superadmin: isSuper(actor), storeIds: isSuper(actor) ? Object.keys(state.stores)
-        : state.memberships.filter(item => item.email.toLowerCase() === actor.email.trim().toLowerCase()).map(item => item.storeId) }));
+        : state.memberships.filter(item => item.email.toLowerCase() === actor.email.trim().toLowerCase()).map(item => item.storeId) }), { kind: "identity", operation: "session", actorId: actor.id, actorEmail: actor.email, superadmin: isSuper(actor) });
     },
     async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
-    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }); },
+    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals: actor ? [`actor:${actor.id}`] : [] }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);
@@ -1167,10 +1245,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           ? order.customerId === user.id && (customerStoreId === undefined || order.storeId === customerStoreId)
           : order.storeId === storeId)
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(copy);
-      });
+      }, { kind: "orders", operation: "history", storeId, customerStoreId, actorId: user.id, actorEmail: user.email });
     },
     async reconcile(actor, orderId) {
-      await transact(state => viewer(state, actor, getOrder(state, orderId)));
+      await transact(state => viewer(state, actor, getOrder(state, orderId)), { kind: "order", operation: "authorize", orderId, actorId: actor?.id, actorEmail: actor?.email });
       await expireOrder(orderId);
       const original = await paymentOrder(orderId, true);
       const additions = await settleAdditions(orderId, true);
@@ -1186,16 +1264,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)) fail("invalid_transition", "La preparazione è iniziata: le note non sono più modificabili.");
         if (order.notes !== notes) { order.notes = notes; changed(order); }
         return copy(order);
-      });
+      }, { kind: "order", operation: "notes", orderId, actorId: user.id, actorEmail: user.email });
     },
     async additionQuote(actor, orderId, lines) {
-      await transact(state => customerBeforeAcceptance(actor, getOrder(state, orderId)));
+      await transact(state => customerBeforeAcceptance(actor, getOrder(state, orderId)), { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
       await expireOrder(orderId);
       return transact(state => {
         const order = getOrder(state, orderId); customerBeforeAcceptance(actor, order);
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica.");
         return copy(additionQuoteIn(state, order, lines).result);
-      });
+      }, { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
     },
     async additions(actor, orderId, input) {
       const user = authenticated(actor);
@@ -1206,6 +1284,23 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       validCart(linesCart);
       const lines = cleanCart(linesCart).lines;
       const requestHash = hash({ lines, fingerprint: input.fingerprint }); const key = JSON.stringify([user.id, orderId, input.idempotencyKey]);
+      const plannedAdditionId = id();
+      const additionPlan = await read(state => {
+        const order = getOrder(state, orderId);
+        if (order.customerId !== user.id) fail("forbidden", "Solo il cliente può aggiungere prodotti al proprio ordine.");
+        const previous = state.additionIdempotency?.[key];
+        if (previous) {
+          if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un'aggiunta diversa.");
+          return undefined;
+        }
+        customerBeforeAcceptance(user, order);
+        if (deadlineExpired(order)) return undefined;
+        if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
+        const priced = additionQuoteIn(state, order, lines);
+        return { configurationRevision: orderingCommercialRevision(getStore(state, order.storeId)), ingredientIds: Object.keys(priced.recipe), slotIds: [] };
+      }, { kind: "order", operation: "addition-quote", orderId, actorId: user.id, actorEmail: user.email, requests: [{ collection: "additionIdempotency", key }] });
+      const additionSelection: OrderingSelection = { kind: "order", operation: "addition", orderId, actorId: user.id, actorEmail: user.email,
+        requests: [{ collection: "additionIdempotency", key }], creates: [{ collection: "additions", id: plannedAdditionId, ownerId: orderId }], plan: additionPlan };
       const additionId = await transact(state => {
         const order = getOrder(state, orderId);
         if (order.customerId !== user.id) fail("forbidden", "Solo il cliente può aggiungere prodotti al proprio ordine.");
@@ -1218,9 +1313,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (deadlineExpired(order)) return null;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);
+        verifyReservationPlan(state, recipe);
         if (input.fingerprint !== result.fingerprint) fail("price_changed", "Il prezzo dell'aggiunta è cambiato: riconferma il riepilogo.");
         const addition: IndividualAddition = {
-          id: id(), lines, quote: result.quote, deltaCents: result.deltaCents, method: order.method,
+          id: plannedAdditionId, lines, quote: result.quote, deltaCents: result.deltaCents, method: order.method,
           payment: order.method === "cash" ? "cash_due" : "processing", applied: false,
           providerIntentId: null, refundId: null, refundAttempt: 0,
           reservationExpiresAt: new Date(now().getTime() + reservationMs).toISOString(), reservationReleased: false, createdAt: now().toISOString()
@@ -1232,7 +1328,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         state.additionIdempotency[key] = { hash: requestHash, orderId: order.id, additionId: addition.id };
         if (order.method === "cash") mergeAddition(state, order, addition);
         changed(order); return addition.id;
-      });
+      }, additionSelection);
       if (additionId === null) { await expireOrder(orderId); fail("invalid_transition", "L'ordine è scaduto ed è stato annullato."); }
       return additionPayment(orderId, additionId);
     },
@@ -1248,7 +1344,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           fail("forbidden", "Non hai accesso a questa sede.");
         }
         return storeLocationKey(existing);
-      });
+      }, { kind: "store", operation: "access", storeId, actorId: user.id, actorEmail: user.email });
       const geocoding = options.storeGeocoding;
       if (!geocoding) fail("service_unavailable", "Ricerca indirizzi non configurata.");
       try {
@@ -1271,7 +1367,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         await transact(state => {
           if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
           else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
-        });
+        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
         // Media are immutable. Release the ordering lock before using another pool connection.
         const image = await options.storeImages?.get(input.id, input.logoImageId);
         if (!image) invalid("Il logo selezionato non appartiene a questa sede.");
@@ -1282,7 +1378,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         await transact(state => {
           if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
           else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
-        });
+        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
         // Media are immutable. Release the ordering lock before using another pool connection.
         const image = await options.storeImages?.get(input.id, input.headerImageId);
         if (!image) invalid("L’immagine header selezionata non appartiene a questa sede.");
@@ -1358,7 +1454,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
         }
         const instant = now().getTime();
-        const occupied = occupiedOrders(state, input.id);
+        const availability = scopedAvailability(state, input.id);
+        const occupied = availability ? [] : occupiedOrders(state, input.id);
+        const occupiedStartsAt = availability ? availability.occupiedSlots.map(slot => slot.startsAt) : occupied.map(order => order.quote.slotStartsAt);
         if (existing) ensureCalendar(state, existing, instant);
         const currentSchedule = existing?.orderSchedule;
         if (input.orderSchedule !== undefined || currentSchedule || options.activateOrderCalendar) {
@@ -1369,9 +1467,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (submittedSchedule.revision !== schedule.revision) fail("revision_conflict", "Il calendario è cambiato. Ricarica la sede e ripeti la modifica.");
             schedule = { ...submittedSchedule, revision: schedule.revision + 1 };
           }
-          if (existing && !currentSchedule) activateOrderCalendar(state, existing, instant, occupied);
+          if (existing && !currentSchedule) activateOrderCalendar(state, existing, instant, occupiedStartsAt);
           next = { ...next, orderSchedule: schedule, slots: existing?.slots ?? [] };
         } else {
+          for (const occupiedSlot of availability?.occupiedSlots ?? []) {
+            const slot = input.slots.find(item => item.id === occupiedSlot.slotId);
+            if (!slot && occupiedSlot.activeCount > 0) fail("slot_unavailable", "Non puoi eliminare una fascia con ordini attivi.");
+            if (slot && (slot.capacity < occupiedSlot.count || occupiedSlot.activeCount > 0 && Date.parse(slot.startsAt) !== Date.parse(occupiedSlot.startsAt))) fail("slot_unavailable", "La nuova fascia non copre gli ordini già ricevuti.");
+          }
           for (const order of occupied) {
             const slot = input.slots.find(item => item.id === order.quote.slotId);
             const active = activeReservation(order);
@@ -1392,7 +1495,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           for (const product of next.products) validateProductType(product, next.products, invalid, true);
         }
         if (next.menu) validateMenuDraft({ ...next.menu, products: next.products }, next, invalid, true, false);
-        if (existing) protectCalendarChanges(state, existing, next, instant, occupied);
+        if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
         const saved = copy(next);
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
         delete saved.protectedOrderDates;
@@ -1404,7 +1507,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           saveMenuWorkspace(state, input.id, current, current.drafts);
         }
         return visibleStore(state, saved, user);
-      });
+      }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
     },
     async invite(actor, storeId, invitedEmail) {
       const user = authenticated(actor); const normalized = email(invitedEmail);
@@ -1412,10 +1515,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await transact(state => {
         getStore(state, storeId);
         if (!state.memberships.some(item => item.storeId === storeId && item.email === normalized)) state.memberships.push({ storeId, email: normalized });
-      });
+      }, { kind: "store", operation: "invite", storeId, actorId: user.id, actorEmail: user.email });
     },
     async reconcileJob(orderId, attempt = 0): Promise<JobOutcome> {
-      const exists = await read(state => Object.hasOwn(state.orders, orderId));
+      const exists = await read(state => Object.hasOwn(state.orders, orderId), { kind: "order", operation: "reconcile", orderId });
       if (!exists) return { status: "done" };
       await paymentOrder(orderId);
       await expireOrder(orderId);
@@ -1433,12 +1536,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (order.status === "awaiting_acceptance" && order.acceptanceDeadline) return { status: "wait", nextAttemptAt: order.acceptanceDeadline };
         return { status: "done" };
-      });
+      }, { kind: "order", operation: "reconcile", orderId });
     },
     async tick() {
       const ids = await transact(state => Object.values(state.orders).filter(order => order.status === "pending_payment" || deadlineExpired(order) || order.payment === "refund_pending"
         || (order.status === "cancelled" && order.method === "card" && failedPaymentNeedsReconciliation(state, order))
-        || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition)))).map(order => order.id));
+        || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition)))).map(order => order.id), { kind: "maintenance", operation: "order-targets" });
       for (const orderId of ids) {
         try { await paymentOrder(orderId); await expireOrder(orderId); await settleAdditions(orderId); }
         catch (error) { options.diagnostics?.report(error, { operation: "order_tick", orderId }); }

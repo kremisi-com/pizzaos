@@ -6,6 +6,7 @@ import type { Diagnostics } from "../diagnostics";
 import { OrderingError } from "../ordering-service";
 import type { OrderPushPayload } from "./payload";
 import type { OrderPushSubscription, OrderPushState } from "./contract";
+import { selectionAt } from "../ordering-scope";
 export type { OrderPushPayload } from "./payload";
 export type { OrderPushState, OrderPushSubscription, OrderPushMessage } from "./contract";
 
@@ -86,13 +87,13 @@ function journal(state: OrderingState, before: Map<string, IndividualOrder>, sub
 }
 /** Journals only newly observed canonical transitions inside the repository's original transaction. */
 export function withOrderPush(repository: OrderingRepository, now: () => Date = () => new Date()): OrderingRepository {
-  return { read: repository.read?.bind(repository), transact: work => repository.transact(async state => {
+  return { read: repository.read?.bind(repository), transact: (work, selection) => repository.transact(async (state, context) => {
     const before = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
     const subscribers = structuredClone(state.orderPush?.subscriptions ?? []);
-    const result = await work(state);
+    const result = await work(state, context);
     journal(state, before, subscribers, now().toISOString());
     return result;
-  }) };
+  }, selection) };
 }
 export function createOrderPushService(options: OrderPushOptions) {
   const { repository } = options; const now = options.now ?? (() => new Date());
@@ -112,13 +113,13 @@ export function createOrderPushService(options: OrderPushOptions) {
         return { enabled: !!options.configuration, publicKey: options.configuration?.publicKey ?? null,
           subscribed: !!endpoint && !!options.configuration && !!state.orderPush?.subscriptions.some(item => item.active && item.customerId === actor.id && item.sessionId === context.sessionId
             && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) };
-      });
+      }, selectionAt({ kind: "push", operation: "configuration", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: endpoint ? digest(endpoint) : undefined }, now));
     },
     async subscribe(context: PushContext, storeId: string, subscription: PushSubscriptionData): Promise<{ id: string }> {
       const actor = await active(context); validatePushSubscription(subscription);
       if (!options.configuration) throw new OrderingError("service_unavailable", "Notifiche temporaneamente non disponibili.");
       // Check old session outside the ordering lock; authorization is checked again by the sender before every delivery.
-      const conflicts = await repository.transact(state => (state.orderPush?.subscriptions ?? []).filter(item => item.active && item.subscription.endpoint === subscription.endpoint && item.customerId !== actor.id));
+      const conflicts = await repository.transact(state => (state.orderPush?.subscriptions ?? []).filter(item => item.active && item.subscription.endpoint === subscription.endpoint && item.customerId !== actor.id), selectionAt({ kind: "push", operation: "subscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(subscription.endpoint) }, now));
       for (const conflict of conflicts) if (await options.isSessionActive(conflict.sessionId, conflict.customerId)) throw new OrderingError("forbidden", "Questo dispositivo è già collegato a un altro account.");
       return repository.transact(state => {
         storeExists(state, storeId); const data = pushData(state);
@@ -133,7 +134,7 @@ export function createOrderPushService(options: OrderPushOptions) {
         const id = randomUUID();
         data.subscriptions.push({ id, customerId: actor.id, storeId, origin: context.origin, sessionId: context.sessionId, subscription: structuredClone(subscription), active: true, createdAt: now().toISOString() });
         return { id };
-      });
+      }, selectionAt({ kind: "push", operation: "subscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(subscription.endpoint) }, now));
     },
     async unsubscribe(context: PushContext, storeId: string, endpoint: string): Promise<void> {
       const actor = await active(context);
@@ -141,14 +142,14 @@ export function createOrderPushService(options: OrderPushOptions) {
         storeExists(state, storeId);
         for (const item of state.orderPush?.subscriptions ?? []) if (item.customerId === actor.id && item.sessionId === context.sessionId && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) item.active = false;
         for (const message of state.orderPush?.messages ?? []) if (message.status === "pending" && !state.orderPush?.subscriptions.some(item => item.id === message.subscriptionId && item.active)) message.status = "skipped";
-      });
+      }, selectionAt({ kind: "push", operation: "unsubscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(endpoint) }, now));
     },
     async deactivateSession(sessionId: string): Promise<void> {
       await repository.transact(state => {
         const subscriptions = state.orderPush?.subscriptions ?? [];
         for (const item of subscriptions) if (item.sessionId === sessionId) item.active = false;
         for (const message of state.orderPush?.messages ?? []) if (message.status === "pending" && subscriptions.some(item => item.id === message.subscriptionId && item.sessionId === sessionId)) message.status = "skipped";
-      });
+      }, selectionAt({ kind: "push", operation: "deactivate-session", sessionId }, now));
     },
     async dispatchFor(subscriptionId: string): Promise<JobOutcome> {
       const claimed = await repository.transact(state => {
@@ -161,7 +162,7 @@ export function createOrderPushService(options: OrderPushOptions) {
         if (!options.configuration) return { blocked: true };
         message.claim = randomUUID(); message.leaseUntil = new Date(instant + 60_000).toISOString(); message.attempts++;
         return { message: structuredClone(message), subscription: structuredClone(subscription) };
-      });
+      }, selectionAt({ kind: "push", operation: "claim", subscriptionId }, now));
       if (!claimed) return { status: "done" };
       if ("wait" in claimed && claimed.wait) return { status: "wait", nextAttemptAt: claimed.wait };
       if (!("message" in claimed) || !claimed.message || !claimed.subscription) return { status: "blocked", code: "push_not_configured" };
@@ -194,7 +195,7 @@ export function createOrderPushService(options: OrderPushOptions) {
         else { message.lastError = status === 429 ? "push_rate_limited" : "push_delivery_failed"; message.nextAttemptAt = new Date(now().getTime() + Math.max(retryAfterMs, Math.min(900_000, 5000 * 2 ** Math.min(8, message.attempts - 1)))).toISOString(); }
         const next = nextMessage(state, subscriptionId);
         return next ? { status: "wait", nextAttemptAt: next.nextAttemptAt ?? now().toISOString() } : { status: "done" };
-      });
+      }, selectionAt({ kind: "push", operation: "finalize", subscriptionId, messageId: claimed.message.id }, now));
     }
   };
 }

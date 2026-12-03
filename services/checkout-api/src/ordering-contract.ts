@@ -4,11 +4,15 @@ import type { StoreAddressGeocoder } from "./store-address";
 import type { Diagnostics } from "./diagnostics";
 import type { MenuImages } from "./menu-images";
 import type { JobOutcome } from "./jobs/contract";
+import type { OrderingContext, OrderingSelection } from "./ordering-selection";
+export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from "./ordering-selection";
 
 /** Frozen legacy evidence retained for the entity-storage migration; no runtime producer. */
 export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
 export interface OrderingState {
+  /** Local transaction metadata, non-enumerable and never part of durable state or DTOs. */
+  readonly __context?: OrderingContext;
   /** Private durable evidence from an authoritative provider cancellation, keyed by intent ID. */
   providerCancellationConfirmations?: Record<string, true>;
   orderPush?: import("./order-push/contract").OrderPushState;
@@ -33,9 +37,9 @@ export interface GroupPaymentNotification {
 }
 /** Write transactions serialize mutations; a thrown callback rolls back changes. */
 export interface OrderingRepository {
-  transact<T>(work: (state: OrderingState) => T | Promise<T>): Promise<T>;
+  transact<T>(work: (state: OrderingState, context?: OrderingContext) => T | Promise<T>, selection?: OrderingSelection): Promise<T>;
   /** Detached committed read, without write locks or mutation decorators. Optional on in-memory fixtures. */
-  read?<T>(work: (state: OrderingState) => T | Promise<T>): Promise<T>;
+  read?<T>(work: (state: OrderingState, context?: OrderingContext) => T | Promise<T>, selection?: OrderingSelection): Promise<T>;
 }
 export interface ProviderPayment {
   id: string;

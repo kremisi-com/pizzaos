@@ -1,6 +1,6 @@
 - [x] **resource-transactions**: contratti e test indipendenti per transazioni su risorse esplicite, letture coerenti, atomicità degli effetti e rollback.
 - [x] **events-retirement**: ritirare il contratto inutilizzato su approvazione di Andrea, conservare revisioni e dati legacy congelati.
-- [ ] **commerce-storage**: storage per entità e invarianti di ordini/gruppi/quote, pagamenti, richieste, disponibilità e benefici; aggiornare i chiamanti canonici.
-- [ ] **transactional-effects**: integrare outbox/journal/delivery/Realtime/job mirati, ammissione e revoche senza scansioni globali.
+- [x] **commerce-storage**: storage per entità e invarianti di ordini/gruppi/quote, pagamenti, richieste, disponibilità e benefici; aggiornare i chiamanti canonici.
+- [x] **transactional-effects**: integrare outbox/journal/delivery/Realtime/job mirati, ammissione e revoche senza scansioni globali.
 - [ ] **migration-recovery**: conversione/confronto, inventario writer e SQL diretti, comandi dry-run/apply, recupero e workflow esistenti.
 - [ ] **acceptance**: regressioni complete, contesa e crescita dei dati, prove cloud secondo le scelte di Andrea, documentazione e verifica del push.

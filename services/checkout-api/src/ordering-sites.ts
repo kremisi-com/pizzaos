@@ -2,6 +2,7 @@ import { orderingSubdomainForHost, type StoreClientPalette, type StoreLogoCrop }
 import type { FastifyRequest } from "fastify";
 import { groupStoreId } from "./group/group-service";
 import type { OrderingRepository } from "./ordering-contract";
+import { readOrdering } from "./ordering-read";
 import { OrderingError } from "./ordering-service";
 
 export interface OrderingSites {
@@ -32,7 +33,7 @@ export function orderingSubdomainForOrigin(origin: string, domain: string | unde
 }
 
 export function findOrderingSite(sites: OrderingSites, subdomain: string): Promise<OrderingSite | null> {
-  return sites.repository.transact(state => {
+  return readOrdering(sites.repository, state => {
     const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain);
     return store ? { storeId: store.id, name: store.name,
       ...(store.headerImageId !== undefined ? { headerImageId: store.headerImageId } : {}),
@@ -40,7 +41,7 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
       ...(store.clientPalette !== undefined ? { clientPalette: store.clientPalette } : {}),
       ...(store.logoBackgroundColor !== undefined ? { logoBackgroundColor: store.logoBackgroundColor } : {}),
       ...(store.logoCrop !== undefined ? { logoCrop: store.logoCrop } : {}) } : null;
-  });
+  }, { kind: "site", operation: "lookup", subdomain });
 }
 
 const pilot = "/v1/pilot";
@@ -97,13 +98,13 @@ export async function authorizeOrderingSiteRoute(
     return;
   }
   if (id && groupRoutes.has(route)) {
-    if (!await sites.repository.transact(state => groupStoreId(state, id) === site.storeId)) throw unavailable();
+    if (!await readOrdering(sites.repository, state => groupStoreId(state, id) === site.storeId, { kind: "group", operation: "read", groupId: id })) throw unavailable();
     return;
   }
   if (id && orderRoutes.has(route)) {
     if (route.endsWith("/actions") && (request.body as { action: string }).action !== "cancel") throw unavailable();
-    const order = await sites.repository.transact(state => Object.hasOwn(state.orders, id)
-      ? { storeId: state.orders[id].storeId, customerId: state.orders[id].customerId } : null);
+    const order = await readOrdering(sites.repository, state => Object.hasOwn(state.orders, id)
+      ? { storeId: state.orders[id].storeId, customerId: state.orders[id].customerId } : null, { kind: "order", operation: "read", orderId: id });
     if (order?.storeId !== site.storeId) throw unavailable();
     const actor = await customerId();
     if (!actor) throw new OrderingError("unauthorized", "Accedi per continuare.");

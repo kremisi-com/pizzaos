@@ -1,5 +1,5 @@
 export interface OrderingStorageCommand {
-  operation: "preview" | "apply" | "activate";
+  operation: "preview" | "apply" | "activate" | "pause" | "resume" | "rollback";
   expectedSourceHash?: string;
   writersStopped: boolean;
 }
@@ -13,14 +13,18 @@ export function parseOrderingStorageArguments(args: readonly string[]): Ordering
   if (!Array.isArray(args)) invalid();
   const command: OrderingStorageCommand = { operation: "preview", writersStopped: false };
   const seen = new Set<string>();
+  const operations = new Map<string, OrderingStorageCommand["operation"]>([
+    ["--apply", "apply"], ["--activate", "activate"], ["--pause", "pause"], ["--resume", "resume"], ["--rollback", "rollback"]
+  ]);
   for (const argument of args) {
     if (typeof argument !== "string") invalid();
     const key = argument.split("=", 1)[0];
     if (seen.has(key)) invalid();
     seen.add(key);
-    if (argument === "--apply" || argument === "--activate") {
+    const operation = operations.get(argument);
+    if (operation) {
       if (command.operation !== "preview") invalid();
-      command.operation = argument === "--apply" ? "apply" : "activate";
+      command.operation = operation;
     } else if (argument === "--writers-stopped") command.writersStopped = true;
     else if (argument.startsWith("--expected-source-hash=")) {
       const value = argument.slice("--expected-source-hash=".length);
@@ -28,7 +32,9 @@ export function parseOrderingStorageArguments(args: readonly string[]): Ordering
       command.expectedSourceHash = value;
     } else invalid();
   }
-  if (command.operation !== "preview" && !command.expectedSourceHash) invalid();
-  if (command.operation === "activate" && !command.writersStopped || command.operation !== "activate" && command.writersStopped) invalid();
+  if (command.operation !== "preview" && command.operation !== "pause" && !command.expectedSourceHash) invalid();
+  if (command.operation === "pause" && command.expectedSourceHash) invalid();
+  const stoppedRequired = command.operation === "activate" || command.operation === "rollback";
+  if (stoppedRequired !== command.writersStopped) invalid();
   return command;
 }

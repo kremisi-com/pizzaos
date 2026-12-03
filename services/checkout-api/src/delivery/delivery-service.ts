@@ -9,9 +9,10 @@ import type {
   RiderDelivery,
   RiderSession
 } from "@pizzaos/domain";
-import type { OrderingRepository, OrderingState } from "../ordering-contract";
+import type { OrderingRepository, OrderingSelection, OrderingState } from "../ordering-contract";
 import { randomUUID } from "node:crypto";
 import { readOrdering } from "../ordering-read";
+import { selectionAt } from "../ordering-scope";
 
 export interface DeliveryData {
   riders: Record<string, DeliveryRider>;
@@ -148,8 +149,8 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
   const now = options.now ?? (() => new Date());
   const id = options.id ?? randomUUID;
   const superadminEmails = new Set(options.superadminEmails.map(normalizedEmail));
-  const transact = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>): Promise<T> => options.repository.transact(work);
-  const read = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>): Promise<T> => readOrdering(options.repository, work);
+  const transact = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>, selection: OrderingSelection): Promise<T> => options.repository.transact(work, selectionAt(selection, now));
+  const read = <T>(work: (state: DeliveryOrderingState) => T | Promise<T>, selection: OrderingSelection): Promise<T> => readOrdering(options.repository, work, selectionAt(selection, now));
 
   function operator(state: DeliveryOrderingState, actor: IndividualActor, storeId: string): void {
     identifier(storeId);
@@ -166,7 +167,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
       const order = getOrder(state, orderId);
       requireAssignment(state, user, order);
       if (!isRiderProgressAllowed(state, user, order, action)) fail("invalid_transition", "La consegna richiede l'intervento del ristorante o non consente questo passaggio.");
-    });
+    }, { kind: "order", operation: "authorize", orderId, actorId: user.id, actorEmail: user.email });
     // The canonical gateway must repeat the guard under its write lock.
     // This preliminary read never grants permission across a reassignment race.
     await options.progress(user, orderId, action);
@@ -178,7 +179,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
       const user = authenticated(actor);
       return read(state => ({ actor: structuredClone(user), storeIds: [...new Set(Object.values(state.delivery?.riders ?? {})
         .filter(rider => rider.active && normalizedEmail(rider.email) === normalizedEmail(user.email))
-        .map(rider => rider.storeId))].sort() }));
+        .map(rider => rider.storeId))].sort() }), { kind: "delivery", operation: "session", actorId: user.id, actorEmail: user.email });
     },
 
     async deliveries(actor) {
@@ -187,7 +188,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         .filter(order => actionable(order) && ownsAssignment(state, user, order))
         .sort((first, second) => first.quote.slotStartsAt.localeCompare(second.quote.slotStartsAt) || first.id.localeCompare(second.id))
         .filter(actionable)
-        .map(order => toRiderDelivery(state, order)));
+        .map(order => toRiderDelivery(state, order)), { kind: "delivery", operation: "deliveries", actorId: user.id, actorEmail: user.email });
     },
 
     async riders(actor, storeId) {
@@ -196,7 +197,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         operator(state, user, storeId);
         return structuredClone(Object.values(state.delivery?.riders ?? {}).filter(rider => rider.storeId === storeId)
           .sort((first, second) => first.name.localeCompare(second.name, "it") || first.id.localeCompare(second.id)));
-      });
+      }, { kind: "delivery", operation: "riders", actorId: user.id, actorEmail: user.email, storeId });
     },
 
     async inviteRider(actor, storeId, inputEmail, inputName) {
@@ -214,7 +215,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         const rider: DeliveryRider = { id: riderId, storeId, email, name, active: true };
         data.riders[riderId] = rider;
         return structuredClone(rider);
-      });
+      }, { kind: "delivery", operation: "invite", actorId: user.id, actorEmail: user.email, storeId, riderEmail: email });
     },
 
     async setRiderActive(actor, storeId, riderId, active) {
@@ -228,7 +229,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         if (rider.storeId !== storeId) fail("forbidden", "Il rider appartiene a un'altra sede.");
         rider.active = active;
         return structuredClone(rider);
-      });
+      }, { kind: "delivery", operation: "activate", actorId: user.id, actorEmail: user.email, storeId, riderId });
     },
 
     async assignments(actor, storeId) {
@@ -240,7 +241,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
           .sort((first, second) => first.orderId.localeCompare(second.orderId))
           .map(assignment => ({ orderId: assignment.orderId, riderId: assignment.riderId,
             issue: structuredClone(lookup(state.delivery?.issues, assignment.orderId) ?? null) }));
-      });
+      }, { kind: "delivery", operation: "assignments", actorId: user.id, actorEmail: user.email, storeId });
     },
 
     async assign(actor, orderId, riderId) {
@@ -258,7 +259,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         data.assignments[orderId] = { orderId, riderId, assignedAt: now().toISOString() };
         delete data.issues[orderId];
         changed(order);
-      });
+      }, { kind: "delivery", operation: "assign", actorId: user.id, actorEmail: user.email, orderId, riderId });
     },
 
     dispatch(actor, orderId) { return progress(actor, orderId, "dispatch"); },
@@ -275,7 +276,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         if (lookup(data.issues, orderId)?.note === note) return;
         data.issues[orderId] = { note, reportedAt: now().toISOString() };
         changed(order);
-      });
+      }, { kind: "delivery", operation: "failure", actorId: user.id, actorEmail: user.email, orderId });
     }
   };
 }

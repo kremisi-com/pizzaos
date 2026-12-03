@@ -1,0 +1,1618 @@
+{
+  "model": "entities",
+  "certified": false,
+  "revision": "521bb6f1592e9274a8927490baf74e0a681b1a4b",
+  "dirty": true,
+  "node": "v24.22.3",
+  "postgres": "18.7 (Debian 18.7-1.pgdg13+5)",
+  "configuration": {
+    "durationSeconds": 10,
+    "poolSize": 25
+  },
+  "probes": {
+    "sameStore": {
+      "committedWhilePeerPaused": true
+    },
+    "differentStores": {
+      "committedWhilePeerPaused": true
+    },
+    "sameEntity": {
+      "blockedUntilRelease": true
+    },
+    "maximumConcurrentTransactions": 2
+  },
+  "runs": [
+    {
+      "profile": {
+        "id": "baseline",
+        "stores": 2,
+        "sessions": 20,
+        "writesPerSecond": 4,
+        "hotStoreWritesPerSecond": 2
+      },
+      "historyMultiplier": 1,
+      "history": {
+        "orders": 1000,
+        "groups": 100,
+        "emails": 5000
+      },
+      "identityCounts": {
+        "operator": 2,
+        "rider": 2,
+        "customer": 12,
+        "guest": 4
+      },
+      "reads": {
+        "started": 60,
+        "completed": 60,
+        "failed": 0
+      },
+      "writes": {
+        "offered": 40,
+        "started": 40,
+        "completed": 40,
+        "failed": 0,
+        "elapsedMs": 9883.2617,
+        "throughputPerSecond": 4.047246871951191,
+        "maximumInFlight": 1,
+        "completedOfferedLoad": true
+      },
+      "timings": {
+        "business.checkout": {
+          "count": 40,
+          "minMs": 116.53849999999875,
+          "p50Ms": 131.8039000000008,
+          "p95Ms": 175.3817999999992,
+          "maxMs": 202.8091000000004
+        },
+        "business.read": {
+          "count": 60,
+          "minMs": 13.449900000001435,
+          "p50Ms": 52.52839999999924,
+          "p95Ms": 165.05539999999928,
+          "maxMs": 170.73059999999987
+        },
+        "business.note": {
+          "count": 1,
+          "minMs": 28.76050000000032,
+          "p50Ms": 28.76050000000032,
+          "p95Ms": 28.76050000000032,
+          "maxMs": 28.76050000000032
+        },
+        "scheduler.lag": {
+          "count": 40,
+          "minMs": 0,
+          "p50Ms": 4.575600000000122,
+          "p95Ms": 11.831700000000637,
+          "maxMs": 12.33929999999964
+        },
+        "repository.acquireConnection": {
+          "count": 285,
+          "minMs": 0.013299999999617285,
+          "p50Ms": 0.025500000001557055,
+          "p95Ms": 21.988799999999173,
+          "maxMs": 32.3744999999999
+        },
+        "repository.resourcesLockSql": {
+          "count": 428,
+          "minMs": 0.533900000000358,
+          "p50Ms": 0.6268000000000029,
+          "p95Ms": 1.3395000000000437,
+          "maxMs": 9.141099999999824
+        },
+        "repository.sqlClient": {
+          "count": 7018,
+          "minMs": 0.4349999999994907,
+          "p50Ms": 0.576600000000326,
+          "p95Ms": 2.3405000000002474,
+          "maxMs": 12.508599999999205
+        },
+        "repository.serializationCpu": {
+          "count": 313,
+          "minMs": 0.0010999999994965037,
+          "p50Ms": 0.005499999999301508,
+          "p95Ms": 1.940599999999904,
+          "maxMs": 2.8509999999987485
+        },
+        "repository.cloneCpu": {
+          "count": 2085,
+          "minMs": 0.001799999998183921,
+          "p50Ms": 0.01239999999961583,
+          "p95Ms": 0.056300000000192085,
+          "maxMs": 0.12509999999929278
+        },
+        "repository.domain": {
+          "count": 285,
+          "minMs": 0.007799999999406282,
+          "p50Ms": 0.1176000000014028,
+          "p95Ms": 0.9126999999989494,
+          "maxMs": 1.2471999999997934
+        },
+        "repository.admission": {
+          "count": 42,
+          "minMs": 0.10939999999936845,
+          "p50Ms": 1.7746999999999389,
+          "p95Ms": 2.4254000000000815,
+          "maxMs": 2.7391999999999825
+        },
+        "repository.realtime": {
+          "count": 42,
+          "minMs": 2.004700000000412,
+          "p50Ms": 5.764900000000125,
+          "p95Ms": 7.745600000000195,
+          "maxMs": 8.83389999999963
+        },
+        "repository.commitSql": {
+          "count": 285,
+          "minMs": 0.3876000000000204,
+          "p50Ms": 1.347099999999955,
+          "p95Ms": 4.323400000001129,
+          "maxMs": 8.75460000000021
+        },
+        "repository.readSqlAndDecode": {
+          "count": 5769,
+          "minMs": 0.44349999999940337,
+          "p50Ms": 0.5745000000006257,
+          "p95Ms": 2.4534999999996217,
+          "maxMs": 12.508599999999205
+        },
+        "repository.writeSqlAndDecode": {
+          "count": 821,
+          "minMs": 0.4349999999994907,
+          "p50Ms": 0.5434999999997672,
+          "p95Ms": 0.8502000000007683,
+          "maxMs": 3.443300000000818
+        }
+      },
+      "rows": {
+        "read.memberships": {
+          "batches": 380,
+          "rows": 344,
+          "maxBatchRows": 1
+        },
+        "read.riders": {
+          "batches": 12,
+          "rows": 12,
+          "maxBatchRows": 1
+        },
+        "read.delivery-riders": {
+          "batches": 12,
+          "rows": 12,
+          "maxBatchRows": 1
+        },
+        "read.stores": {
+          "batches": 336,
+          "rows": 336,
+          "maxBatchRows": 1
+        },
+        "read.group-memberships": {
+          "batches": 294,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.ingredient": {
+          "batches": 336,
+          "rows": 672,
+          "maxBatchRows": 2
+        },
+        "read.menuDrafts": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.groupContexts": {
+          "batches": 294,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-programs": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.coupon": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.calendar": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stock-totals": {
+          "batches": 336,
+          "rows": 507,
+          "maxBatchRows": 2
+        },
+        "read.assignments": {
+          "batches": 6,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.slot-totals": {
+          "batches": 336,
+          "rows": 507,
+          "maxBatchRows": 2
+        },
+        "read.coupon-totals": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.pending-checkouts": {
+          "batches": 246,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.wallet-totals": {
+          "batches": 246,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.idempotency": {
+          "batches": 123,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orders": {
+          "batches": 166,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.queues": {
+          "batches": 126,
+          "rows": 126,
+          "maxBatchRows": 1
+        },
+        "write.idempotency": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails-messages": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 42,
+          "rows": 42,
+          "maxBatchRows": 1
+        },
+        "write.promotions-terms": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.reservations": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails": {
+          "batches": 82,
+          "rows": 82,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        }
+      },
+      "targetNoteRows": {
+        "read.orders": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.memberships": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.queues": {
+          "batches": 3,
+          "rows": 3,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 1,
+          "rows": 1,
+          "maxBatchRows": 1
+        }
+      },
+      "errors": {}
+    },
+    {
+      "profile": {
+        "id": "baseline",
+        "stores": 2,
+        "sessions": 20,
+        "writesPerSecond": 4,
+        "hotStoreWritesPerSecond": 2
+      },
+      "historyMultiplier": 5,
+      "history": {
+        "orders": 5000,
+        "groups": 500,
+        "emails": 25000
+      },
+      "identityCounts": {
+        "operator": 2,
+        "rider": 2,
+        "customer": 12,
+        "guest": 4
+      },
+      "reads": {
+        "started": 60,
+        "completed": 60,
+        "failed": 0
+      },
+      "writes": {
+        "offered": 40,
+        "started": 40,
+        "completed": 40,
+        "failed": 0,
+        "elapsedMs": 9920.8468,
+        "throughputPerSecond": 4.031913888641038,
+        "maximumInFlight": 2,
+        "completedOfferedLoad": true
+      },
+      "timings": {
+        "business.checkout": {
+          "count": 40,
+          "minMs": 118.87090000000171,
+          "p50Ms": 150.57040000000416,
+          "p95Ms": 205.92750000000524,
+          "maxMs": 368.83610000000044
+        },
+        "business.read": {
+          "count": 60,
+          "minMs": 9.081599999997707,
+          "p50Ms": 47.23539999999775,
+          "p95Ms": 174.72009999999864,
+          "maxMs": 178.43740000000253
+        },
+        "business.note": {
+          "count": 1,
+          "minMs": 31.154300000001967,
+          "p50Ms": 31.154300000001967,
+          "p95Ms": 31.154300000001967,
+          "maxMs": 31.154300000001967
+        },
+        "scheduler.lag": {
+          "count": 40,
+          "minMs": 0,
+          "p50Ms": 6.860599999999977,
+          "p95Ms": 12.426800000001094,
+          "maxMs": 13.320899999998801
+        },
+        "repository.acquireConnection": {
+          "count": 285,
+          "minMs": 0.012599999994563404,
+          "p50Ms": 0.027500000003783498,
+          "p95Ms": 20.517100000004575,
+          "maxMs": 38.71230000000651
+        },
+        "repository.resourcesLockSql": {
+          "count": 428,
+          "minMs": 0.5374999999985448,
+          "p50Ms": 0.7155999999959022,
+          "p95Ms": 2.595900000000256,
+          "maxMs": 18.404099999999744
+        },
+        "repository.sqlClient": {
+          "count": 7022,
+          "minMs": 0.4297000000005937,
+          "p50Ms": 0.668599999997241,
+          "p95Ms": 2.425600000002305,
+          "maxMs": 18.404099999999744
+        },
+        "repository.serializationCpu": {
+          "count": 313,
+          "minMs": 0.0011999999987892807,
+          "p50Ms": 0.006799999995564576,
+          "p95Ms": 1.986400000001595,
+          "maxMs": 2.9328999999997905
+        },
+        "repository.cloneCpu": {
+          "count": 2085,
+          "minMs": 0.001799999998183921,
+          "p50Ms": 0.01579999999376014,
+          "p95Ms": 0.05919999999605352,
+          "maxMs": 0.14249999999447027
+        },
+        "repository.domain": {
+          "count": 285,
+          "minMs": 0.007400000002235174,
+          "p50Ms": 0.12279999999736901,
+          "p95Ms": 0.9868999999962398,
+          "maxMs": 1.2582000000038533
+        },
+        "repository.admission": {
+          "count": 42,
+          "minMs": 0.21340000000054715,
+          "p50Ms": 2.1313000000009197,
+          "p95Ms": 3.7245000000039,
+          "maxMs": 11.372799999997369
+        },
+        "repository.realtime": {
+          "count": 42,
+          "minMs": 2.1947999999974854,
+          "p50Ms": 7.663400000004913,
+          "p95Ms": 10.037899999995716,
+          "maxMs": 34.60319999999774
+        },
+        "repository.commitSql": {
+          "count": 285,
+          "minMs": 0.379399999997986,
+          "p50Ms": 1.4050999999963096,
+          "p95Ms": 4.758999999998196,
+          "maxMs": 24.285900000002584
+        },
+        "repository.readSqlAndDecode": {
+          "count": 5769,
+          "minMs": 0.4330000000045402,
+          "p50Ms": 0.6684000000022934,
+          "p95Ms": 2.5196999999971013,
+          "maxMs": 16.830999999998312
+        },
+        "repository.writeSqlAndDecode": {
+          "count": 825,
+          "minMs": 0.4297000000005937,
+          "p50Ms": 0.6325999999971827,
+          "p95Ms": 1.141700000000128,
+          "maxMs": 14.41070000000036
+        }
+      },
+      "rows": {
+        "read.memberships": {
+          "batches": 380,
+          "rows": 344,
+          "maxBatchRows": 1
+        },
+        "read.stores": {
+          "batches": 336,
+          "rows": 336,
+          "maxBatchRows": 1
+        },
+        "read.ingredient": {
+          "batches": 336,
+          "rows": 672,
+          "maxBatchRows": 2
+        },
+        "read.menuDrafts": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-programs": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.riders": {
+          "batches": 12,
+          "rows": 12,
+          "maxBatchRows": 1
+        },
+        "read.coupon": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.calendar": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.group-memberships": {
+          "batches": 294,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stock-totals": {
+          "batches": 336,
+          "rows": 293,
+          "maxBatchRows": 1
+        },
+        "read.groupContexts": {
+          "batches": 294,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-riders": {
+          "batches": 12,
+          "rows": 12,
+          "maxBatchRows": 1
+        },
+        "read.slot-totals": {
+          "batches": 336,
+          "rows": 293,
+          "maxBatchRows": 1
+        },
+        "read.coupon-totals": {
+          "batches": 336,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.assignments": {
+          "batches": 6,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.pending-checkouts": {
+          "batches": 246,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.wallet-totals": {
+          "batches": 246,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.idempotency": {
+          "batches": 123,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orders": {
+          "batches": 166,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 84,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 84,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.queues": {
+          "batches": 126,
+          "rows": 126,
+          "maxBatchRows": 1
+        },
+        "write.idempotency": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails-messages": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 42,
+          "rows": 42,
+          "maxBatchRows": 1
+        },
+        "write.promotions-terms": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.reservations": {
+          "batches": 41,
+          "rows": 41,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails": {
+          "batches": 82,
+          "rows": 82,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        }
+      },
+      "targetNoteRows": {
+        "read.orders": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.memberships": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.queues": {
+          "batches": 3,
+          "rows": 3,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 1,
+          "rows": 1,
+          "maxBatchRows": 1
+        }
+      },
+      "errors": {}
+    },
+    {
+      "profile": {
+        "id": "target100",
+        "stores": 100,
+        "sessions": 1000,
+        "writesPerSecond": 20,
+        "hotStoreWritesPerSecond": 5
+      },
+      "historyMultiplier": 1,
+      "history": {
+        "orders": 1000,
+        "groups": 100,
+        "emails": 5000
+      },
+      "identityCounts": {
+        "operator": 100,
+        "rider": 100,
+        "customer": 600,
+        "guest": 200
+      },
+      "reads": {
+        "started": 1200,
+        "completed": 1200,
+        "failed": 0
+      },
+      "writes": {
+        "offered": 200,
+        "started": 200,
+        "completed": 200,
+        "failed": 0,
+        "elapsedMs": 10081.979500000001,
+        "throughputPerSecond": 19.83737419819193,
+        "maximumInFlight": 6,
+        "completedOfferedLoad": true
+      },
+      "timings": {
+        "business.checkout": {
+          "count": 200,
+          "minMs": 132.70730000000913,
+          "p50Ms": 169.7320000000036,
+          "p95Ms": 228.20679999999993,
+          "maxMs": 282.30560000000696
+        },
+        "business.read": {
+          "count": 1200,
+          "minMs": 7.67939999999362,
+          "p50Ms": 3312.611100000002,
+          "p95Ms": 5976.879700000005,
+          "maxMs": 6454.722799999996
+        },
+        "business.note": {
+          "count": 1,
+          "minMs": 29.437200000000303,
+          "p50Ms": 29.437200000000303,
+          "p95Ms": 29.437200000000303,
+          "maxMs": 29.437200000000303
+        },
+        "scheduler.lag": {
+          "count": 200,
+          "minMs": 0,
+          "p50Ms": 0,
+          "p95Ms": 0.7482000000018161,
+          "maxMs": 3.4882999999972526
+        },
+        "repository.acquireConnection": {
+          "count": 3205,
+          "minMs": 0.007799999992130324,
+          "p50Ms": 204.1877999999997,
+          "p95Ms": 4037.2244999999966,
+          "maxMs": 4419.3096000000005
+        },
+        "repository.resourcesLockSql": {
+          "count": 3212,
+          "minMs": 0.5124999999970896,
+          "p50Ms": 2.118800000011106,
+          "p95Ms": 9.529900000001362,
+          "maxMs": 16.56479999999283
+        },
+        "repository.sqlClient": {
+          "count": 49774,
+          "minMs": 0.3637999999918975,
+          "p50Ms": 1.0038999999960652,
+          "p95Ms": 9.57850000000326,
+          "maxMs": 22.146099999998114
+        },
+        "repository.serializationCpu": {
+          "count": 1809,
+          "minMs": 0.0013999999937368557,
+          "p50Ms": 0.007400000002235174,
+          "p95Ms": 1.9388999999937369,
+          "maxMs": 5.737699999997858
+        },
+        "repository.cloneCpu": {
+          "count": 18251,
+          "minMs": 0.0017000000007101335,
+          "p50Ms": 0.010300000001734588,
+          "p95Ms": 0.055999999996856786,
+          "maxMs": 0.4518000000025495
+        },
+        "repository.domain": {
+          "count": 3205,
+          "minMs": 0.005800000006274786,
+          "p50Ms": 0.09369999999762513,
+          "p95Ms": 0.8754999999946449,
+          "maxMs": 1.257500000006985
+        },
+        "repository.admission": {
+          "count": 202,
+          "minMs": 0.09739999999874271,
+          "p50Ms": 2.2216999999945983,
+          "p95Ms": 4.188900000008289,
+          "maxMs": 18.437200000000303
+        },
+        "repository.realtime": {
+          "count": 202,
+          "minMs": 2.1114999999990687,
+          "p50Ms": 8.5737999999983,
+          "p95Ms": 12.614900000000489,
+          "maxMs": 19.329299999997602
+        },
+        "repository.commitSql": {
+          "count": 3205,
+          "minMs": 0.34199999998963904,
+          "p50Ms": 2.100399999995716,
+          "p95Ms": 11.507100000002538,
+          "maxMs": 21.795500000000175
+        },
+        "repository.readSqlAndDecode": {
+          "count": 42341,
+          "minMs": 0.3717000000033295,
+          "p50Ms": 1.3193999999930384,
+          "p95Ms": 9.702899999996589,
+          "maxMs": 22.146099999998114
+        },
+        "repository.writeSqlAndDecode": {
+          "count": 4221,
+          "minMs": 0.3637999999918975,
+          "p50Ms": 0.6441999999951804,
+          "p95Ms": 2.2846999999892432,
+          "maxMs": 6.641299999988405
+        }
+      },
+      "rows": {
+        "read.memberships": {
+          "batches": 3608,
+          "rows": 3008,
+          "maxBatchRows": 1
+        },
+        "read.riders": {
+          "batches": 400,
+          "rows": 400,
+          "maxBatchRows": 1
+        },
+        "read.delivery-riders": {
+          "batches": 400,
+          "rows": 400,
+          "maxBatchRows": 1
+        },
+        "read.group-memberships": {
+          "batches": 2006,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.groupContexts": {
+          "batches": 2006,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stores": {
+          "batches": 2806,
+          "rows": 2806,
+          "maxBatchRows": 1
+        },
+        "read.ingredient": {
+          "batches": 2806,
+          "rows": 5612,
+          "maxBatchRows": 2
+        },
+        "read.menuDrafts": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-programs": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.coupon": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.calendar": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stock-totals": {
+          "batches": 2806,
+          "rows": 607,
+          "maxBatchRows": 1
+        },
+        "read.slot-totals": {
+          "batches": 2806,
+          "rows": 607,
+          "maxBatchRows": 1
+        },
+        "read.coupon-totals": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.assignments": {
+          "batches": 200,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.pending-checkouts": {
+          "batches": 1206,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.wallet-totals": {
+          "batches": 1206,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.idempotency": {
+          "batches": 603,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orders": {
+          "batches": 806,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.queues": {
+          "batches": 606,
+          "rows": 606,
+          "maxBatchRows": 1
+        },
+        "write.idempotency": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails-messages": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 202,
+          "rows": 202,
+          "maxBatchRows": 1
+        },
+        "write.promotions-terms": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.reservations": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails": {
+          "batches": 402,
+          "rows": 402,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        }
+      },
+      "targetNoteRows": {
+        "read.orders": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.memberships": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.queues": {
+          "batches": 3,
+          "rows": 3,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 1,
+          "rows": 1,
+          "maxBatchRows": 1
+        }
+      },
+      "errors": {}
+    },
+    {
+      "profile": {
+        "id": "target100",
+        "stores": 100,
+        "sessions": 1000,
+        "writesPerSecond": 20,
+        "hotStoreWritesPerSecond": 5
+      },
+      "historyMultiplier": 5,
+      "history": {
+        "orders": 5000,
+        "groups": 500,
+        "emails": 25000
+      },
+      "identityCounts": {
+        "operator": 100,
+        "rider": 100,
+        "customer": 600,
+        "guest": 200
+      },
+      "reads": {
+        "started": 1200,
+        "completed": 1200,
+        "failed": 0
+      },
+      "writes": {
+        "offered": 200,
+        "started": 200,
+        "completed": 200,
+        "failed": 0,
+        "elapsedMs": 10096.98030000001,
+        "throughputPerSecond": 19.807902368592302,
+        "maximumInFlight": 6,
+        "completedOfferedLoad": true
+      },
+      "timings": {
+        "business.checkout": {
+          "count": 200,
+          "minMs": 139.8131999999896,
+          "p50Ms": 170.09130000000005,
+          "p95Ms": 250.25309999998717,
+          "maxMs": 288.54580000000715
+        },
+        "business.read": {
+          "count": 1200,
+          "minMs": 8.073700000008103,
+          "p50Ms": 3248.251099999994,
+          "p95Ms": 5867.443499999994,
+          "maxMs": 6356.454599999997
+        },
+        "business.note": {
+          "count": 1,
+          "minMs": 30.692500000004657,
+          "p50Ms": 30.692500000004657,
+          "p95Ms": 30.692500000004657,
+          "maxMs": 30.692500000004657
+        },
+        "scheduler.lag": {
+          "count": 200,
+          "minMs": 0,
+          "p50Ms": 0,
+          "p95Ms": 0.6024000000033993,
+          "maxMs": 3.7422000000078697
+        },
+        "repository.acquireConnection": {
+          "count": 3205,
+          "minMs": 0.007299999997485429,
+          "p50Ms": 180.81690000000526,
+          "p95Ms": 3990.0129000000015,
+          "maxMs": 4378.887099999993
+        },
+        "repository.resourcesLockSql": {
+          "count": 3212,
+          "minMs": 0.4820000000036089,
+          "p50Ms": 2.1278000000020256,
+          "p95Ms": 8.235000000000582,
+          "maxMs": 20.040399999998044
+        },
+        "repository.sqlClient": {
+          "count": 49774,
+          "minMs": 0.3684999999968568,
+          "p50Ms": 1.0913000000000466,
+          "p95Ms": 9.567999999999302,
+          "maxMs": 30.576499999995576
+        },
+        "repository.serializationCpu": {
+          "count": 1809,
+          "minMs": 0.0013999999937368557,
+          "p50Ms": 0.007700000001932494,
+          "p95Ms": 1.8895999999949709,
+          "maxMs": 2.59780000000319
+        },
+        "repository.cloneCpu": {
+          "count": 18251,
+          "minMs": 0.001600000003236346,
+          "p50Ms": 0.01029999999445863,
+          "p95Ms": 0.055099999997764826,
+          "maxMs": 0.21580000000540167
+        },
+        "repository.domain": {
+          "count": 3205,
+          "minMs": 0.004799999995157123,
+          "p50Ms": 0.09230000000388827,
+          "p95Ms": 0.8752999999996973,
+          "maxMs": 1.2770000000018626
+        },
+        "repository.admission": {
+          "count": 202,
+          "minMs": 0.18330000000423752,
+          "p50Ms": 2.178199999994831,
+          "p95Ms": 4.351999999998952,
+          "maxMs": 6.937199999985751
+        },
+        "repository.realtime": {
+          "count": 202,
+          "minMs": 2.2687000000005355,
+          "p50Ms": 7.632199999992736,
+          "p95Ms": 13.280100000003586,
+          "maxMs": 32.25850000001083
+        },
+        "repository.commitSql": {
+          "count": 3205,
+          "minMs": 0.3704999999899883,
+          "p50Ms": 2.0111999999935506,
+          "p95Ms": 10.906999999991967,
+          "maxMs": 22.26789999999164
+        },
+        "repository.readSqlAndDecode": {
+          "count": 42341,
+          "minMs": 0.3866999999881955,
+          "p50Ms": 1.4786000000021886,
+          "p95Ms": 9.76589999999851,
+          "maxMs": 30.576499999995576
+        },
+        "repository.writeSqlAndDecode": {
+          "count": 4221,
+          "minMs": 0.3684999999968568,
+          "p50Ms": 0.6559999999881256,
+          "p95Ms": 2.2796999999991385,
+          "maxMs": 19.263000000006286
+        }
+      },
+      "rows": {
+        "read.memberships": {
+          "batches": 3608,
+          "rows": 3008,
+          "maxBatchRows": 1
+        },
+        "read.riders": {
+          "batches": 400,
+          "rows": 400,
+          "maxBatchRows": 1
+        },
+        "read.delivery-riders": {
+          "batches": 400,
+          "rows": 400,
+          "maxBatchRows": 1
+        },
+        "read.group-memberships": {
+          "batches": 2006,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.groupContexts": {
+          "batches": 2006,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stores": {
+          "batches": 2806,
+          "rows": 2806,
+          "maxBatchRows": 1
+        },
+        "read.ingredient": {
+          "batches": 2806,
+          "rows": 5612,
+          "maxBatchRows": 2
+        },
+        "read.menuDrafts": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-programs": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.coupon": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.calendar": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.stock-totals": {
+          "batches": 2806,
+          "rows": 607,
+          "maxBatchRows": 1
+        },
+        "read.slot-totals": {
+          "batches": 2806,
+          "rows": 607,
+          "maxBatchRows": 1
+        },
+        "read.coupon-totals": {
+          "batches": 2806,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.assignments": {
+          "batches": 200,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.pending-checkouts": {
+          "batches": 1206,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.wallet-totals": {
+          "batches": 1206,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.idempotency": {
+          "batches": 603,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orders": {
+          "batches": 806,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 404,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 404,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.queues": {
+          "batches": 606,
+          "rows": 606,
+          "maxBatchRows": 1
+        },
+        "write.idempotency": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails-messages": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 202,
+          "rows": 202,
+          "maxBatchRows": 1
+        },
+        "write.promotions-terms": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.reservations": {
+          "batches": 201,
+          "rows": 201,
+          "maxBatchRows": 1
+        },
+        "write.operationalEmails": {
+          "batches": 402,
+          "rows": 402,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        }
+      },
+      "targetNoteRows": {
+        "read.orders": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.reservations": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.groupCheckouts": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.promotions-terms": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.promotions-movements": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.analytics-entries": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.operationalEmails-messages": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.orderPush-messages": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.orderPush-subscriptions": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-assignments": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.delivery-issues": {
+          "batches": 2,
+          "rows": 0,
+          "maxBatchRows": 0
+        },
+        "read.memberships": {
+          "batches": 2,
+          "rows": 2,
+          "maxBatchRows": 1
+        },
+        "read.queues": {
+          "batches": 3,
+          "rows": 3,
+          "maxBatchRows": 1
+        },
+        "write.orders": {
+          "batches": 1,
+          "rows": 1,
+          "maxBatchRows": 1
+        }
+      },
+      "errors": {}
+    }
+  ]
+}

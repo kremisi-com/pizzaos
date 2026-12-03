@@ -1,10 +1,24 @@
-import { expect, test } from "@playwright/test";
-import { formatOrderWindow, type IndividualStore } from "@pizzaos/domain";
+import { expect, test, type Page } from "@playwright/test";
+import type { IndividualStore } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3101";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3102";
 const storeApi = "/api/pilot/v1/pilot/stores/roma";
 test.use({ actionTimeout: 15_000 });
+
+async function scheduledSlot(page: Page, store: IndividualStore, slot: IndividualStore["slots"][number]) {
+  const timeZone = slot.timeZone ?? store.timeZone ?? "Europe/Rome";
+  const day = new Intl.DateTimeFormat("it-IT", { timeZone, day: "numeric", month: "long" }).format(new Date(slot.startsAt));
+  const time = new Intl.DateTimeFormat("it-IT", { timeZone, hour: "2-digit", minute: "2-digit" });
+  const window = `${time.format(new Date(slot.startsAt))}${slot.endsAt ? `–${time.format(new Date(slot.endsAt))}` : ""}`;
+  await page.getByRole("combobox", { name: "Quando?", exact: true }).selectOption({ label: "Scegli orario" });
+  await page.getByRole("button", { name: "Cambia data", exact: true }).click();
+  const calendar = page.getByRole("dialog", { name: "Cambia data", exact: true });
+  await calendar.getByRole("button", { name: new RegExp(`(?:^|\\s)${day}$`) }).click();
+  await expect(calendar).toHaveCount(0);
+  return page.getByRole("radiogroup", { name: "Fasce orarie", exact: true })
+    .getByRole("radio", { name: new RegExp(`^${window}(?:\\s*Al completo)?$`) });
+}
 
 test("la settimana tipo del Profilo governa entrambi i checkout", async ({ browser, page, context }, testInfo) => {
   const admin = await browser.newContext({ viewport: { width: 1536, height: 1000 } });
@@ -62,14 +76,13 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     const other = store.slots.find(slot => slot.capacity > 1 && Date.parse(slot.startsAt) > Date.parse(exclusive?.startsAt ?? ""));
     expect(exclusive).toBeDefined();
     expect(other).toBeDefined();
-    const exclusiveLabel = formatOrderWindow(exclusive!.startsAt, exclusive!.endsAt, exclusive!.timeZone);
 
     await page.goto(`${clientOrigin}/ordina`);
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
-    await page.getByLabel("Quando?").selectOption(exclusive!.id);
+    await (await scheduledSlot(page, store, exclusive!)).check();
     await page.getByRole("button", { name: "Verifica disponibilità e totale" }).click();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
@@ -81,7 +94,10 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
-    await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
+    const fullIndividualSlot = await scheduledSlot(page, store, exclusive!);
+    await expect(fullIndividualSlot).toBeDisabled();
+    await expect(fullIndividualSlot).toHaveAccessibleName(/Al completo$/);
+    await page.getByRole("combobox", { name: "Quando?", exact: true }).selectOption({ label: "Appena possibile" });
     await page.getByRole("link", { name: "← Carrello", exact: true }).click();
     await page.getByRole("button", { name: "Svuota carrello", exact: true }).click();
     await page.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
@@ -92,14 +108,17 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
-    await expect(page.getByRole("option", { name: `${exclusiveLabel} · Al completo`, exact: true })).toHaveJSProperty("disabled", true);
-    await page.getByLabel("Quando?").selectOption(other!.id);
+    const fullGroupSlot = await scheduledSlot(page, store, exclusive!);
+    await expect(fullGroupSlot).toBeDisabled();
+    await expect(fullGroupSlot).toHaveAccessibleName(/Al completo$/);
+    await (await scheduledSlot(page, store, other!)).check();
     await page.getByRole("button", { name: "Verifica totale gruppo" }).click();
     await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
     await expect(page.getByText(/^Orario:/)).toHaveCount(0);
     await expect(page.getByText(/3331234567/)).toBeVisible();
     await page.getByRole("button", { name: "Conferma ordine di gruppo" }).click();
-    await expect(page.getByText("Ordine di gruppo inviato.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Segui l'ordine", exact: true })).toBeVisible();
   } finally {
     await admin.close();
   }

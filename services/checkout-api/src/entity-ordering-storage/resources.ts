@@ -1,0 +1,137 @@
+import { createHash } from "node:crypto";
+import type { OrderingSql } from "./sql";
+import type { EntityRef, JsonDocument } from "../persistence";
+import type { OrderingSelection } from "../ordering-selection";
+import { orderingSelectionError } from "../ordering-selection";
+import { compositeId, key, mapRef } from "./records";
+import type { MaterializedOrdering } from "./materialize";
+
+export interface OrderingResource { ref: EntityRef; mode: "shared" | "exclusive"; }
+const object = (value: unknown): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonDocument : {};
+const array = (value: unknown): JsonDocument[] => Array.isArray(value) ? value.map(object) : [];
+export function recoversOrderingRequest(materialized: MaterializedOrdering): boolean {
+  const { state, context: { selection } } = materialized; const raw = state as unknown as JsonDocument;
+  if (selection.kind === "checkout") return (selection.requests ?? []).some(request => request.collection === "idempotency" && Object.hasOwn(state.idempotency, request.key));
+  if (selection.kind === "order" && selection.operation === "addition") return (selection.requests ?? []).some(request => request.collection === "additionIdempotency" && Object.hasOwn(object(raw.additionIdempotency), request.key));
+  if (selection.kind === "group" && selection.operation === "pay-share" && selection.paymentRequestKey && selection.actorId) return array(object(object(raw.groups)[selection.groupId]).payments).some(payment => payment.kind === "share" && object(payment.actor).id === selection.actorId && payment.clientKey === selection.paymentRequestKey);
+  return false;
+}
+export function selectionIsValid(input: OrderingSelection | undefined): asserts input is OrderingSelection {
+  if (!input || typeof input !== "object" || typeof input.kind !== "string" || typeof input.operation !== "string") throw orderingSelectionError();
+  const operations: Record<string, readonly string[]> = {
+    identity: ["session"], preferences: ["read", "save"], site: ["lookup"], stores: ["catalogs"],
+    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "ingredient-preview", "ingredient-remove", "access", "invite"],
+    pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
+    orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
+    group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],
+    groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
+    push: ["configuration", "subscribe", "unsubscribe", "deactivate-session", "claim", "finalize"],
+    delivery: ["session", "deliveries", "riders", "invite", "activate", "assignments", "assign", "failure"], analytics: ["report"], provider: ["lookup"],
+    maintenance: ["order-targets", "group-targets", "email-targets", "group-cleanup", "bootstrap", "import", "cleanup"]
+  };
+  if (!operations[input.kind]?.includes(input.operation)) throw orderingSelectionError();
+  const required: Partial<Record<OrderingSelection["kind"], readonly string[]>> = { preferences: ["customerId"], site: ["subdomain"], store: ["storeId"], pricing: ["storeId"], checkout: ["storeId"], order: ["orderId"], "group-context": ["storeId"], group: ["groupId"], groups: ["storeId"], promotions: ["storeId"], email: ["orderId", "recipientHash"], "email-list": ["storeId"], analytics: ["storeId"] };
+  const values = input as unknown as Record<string, unknown>;
+  for (const field of required[input.kind] ?? []) if (typeof values[field] !== "string" || !values[field]) throw orderingSelectionError();
+  for (const field of ["requests", "creates", "principals"]) if (values[field] !== undefined && !Array.isArray(values[field])) throw orderingSelectionError();
+  if (input.plan && (!Array.isArray(input.plan.ingredientIds) || !Array.isArray(input.plan.slotIds) || typeof input.plan.configurationRevision !== "string")) throw orderingSelectionError();
+}
+/** Planning reads may discover identities; authoritative callbacks are never replayed. */
+export function orderingResources(materialized: MaterializedOrdering): OrderingResource[] {
+  const { state, context } = materialized; const selection = context.selection;
+  const resources = new Map<string, OrderingResource>();
+  function add(ref: EntityRef, mode: "shared" | "exclusive" = "exclusive") {
+    const current = resources.get(key(ref)); if (!current || mode === "exclusive") resources.set(key(ref), { ref, mode });
+  }
+  const raw = state as unknown as JsonDocument;
+  const stores = object(raw.stores); const groups = object(raw.groups); const orders = object(raw.orders);
+  if (recoversOrderingRequest(materialized)) {
+    for (const request of selection.requests ?? []) add(mapRef(request.collection, request.key));
+    if (selection.kind === "order") add(mapRef("orders", selection.orderId));
+    if (selection.kind === "group") add(mapRef("groups", selection.groupId));
+    return [...resources.values()].sort((left, right) => key(left.ref).localeCompare(key(right.ref)));
+  }
+  const storeScopes = new Set([...Object.keys(stores), ...Object.values(orders).flatMap(order => typeof object(order).storeId === "string" ? [String(object(order).storeId)] : []), ...("storeId" in selection && selection.storeId ? [selection.storeId] : [])]);
+  for (const storeId of storeScopes) {
+    const maintenanceEdit = selection.kind === "maintenance" && ["cleanup", "import"].includes(selection.operation);
+    const edit = maintenanceEdit || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
+    add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
+    add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
+    add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon"].includes(selection.operation) ? "exclusive" : "shared");
+    if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
+    if (maintenanceEdit) add(mapRef("menuDrafts", storeId));
+    for (const principal of ["checkout", "group", "group-context"].includes(selection.kind) ? [...new Set([...(selection.principals ?? []), ...(selection.actorId ? [`actor:${selection.actorId}`] : [])])] : []) {
+      add({ namespace: "ordering-cart-context", id: compositeId(principal, storeId) });
+      // The persisted pointer key uses the original group's hash convention.
+      const pointer = requirePointer(principal, storeId);
+      add(mapRef("groupContexts", pointer));
+      if (selection.kind === "group-context" && ["create", "join"].includes(selection.operation) || selection.kind === "group" && selection.operation === "join") add(mapRef("groupLimits", `${selection.operation}:${principal}`));
+    }
+    if ((selection.kind === "group-context" && ["create", "join"].includes(selection.operation) || selection.kind === "group" && selection.operation === "join") && selection.networkKey) add(mapRef("groupLimits", `${selection.operation}-network:${selection.networkKey}`));
+  }
+  for (const request of selection.requests ?? []) add(mapRef(request.collection, request.key));
+  for (const orderId of context.loadedOrderIds) add(mapRef("orders", orderId));
+  for (const groupId of context.loadedGroupIds) add(mapRef("groups", groupId));
+  for (const created of selection.creates ?? []) {
+    if (created.collection === "orders" || created.collection === "groups") add(mapRef(created.collection, created.id));
+    else if (created.ownerId) add(mapRef(created.collection === "additions" ? "orders" : "groups", created.ownerId));
+  }
+  const noEffects = selection.kind === "order" && ["notes", "read", "authorize", "addition-quote"].includes(selection.operation)
+    || selection.kind === "group" && ["read", "rename", "edit", "quote", "close"].includes(selection.operation);
+  if (!noEffects) for (const queue of Object.values(context.queues ?? {})) add({ namespace: `ordering-queue-${queue.kind}`, id: queue.id });
+  const economicOrder = selection.kind === "order" && !["notes", "read", "authorize", "addition-quote"].includes(selection.operation);
+  const economicGroup = selection.kind === "group" && !["read", "rename", "edit", "close", "quote"].includes(selection.operation);
+  const economic = economicOrder || economicGroup || selection.kind === "checkout" && selection.operation === "reserve";
+  if (selection.plan) {
+    const storeId = "storeId" in selection && selection.storeId ? selection.storeId : Object.keys(stores)[0];
+    if (!storeId) throw orderingSelectionError();
+    for (const id of selection.plan.ingredientIds) add({ namespace: "ordering-stock", id: compositeId(storeId, id) });
+    for (const id of selection.plan.slotIds) add({ namespace: "ordering-slot", id: compositeId(storeId, id) });
+    for (const id of selection.plan.couponIds ?? []) add({ namespace: "ordering-coupon-use", id: compositeId(storeId, id) });
+    if (selection.plan.walletCustomerId) add({ namespace: "ordering-wallet", id: compositeId(storeId, selection.plan.walletCustomerId) });
+  }
+  if (economic) {
+    for (const [orderId, inputOrder] of Object.entries(orders)) {
+      const order = object(inputOrder); const storeId = String(order.storeId); const quote = object(order.quote);
+      const ownIds = [orderId, ...array(order.additions).map(addition => String(addition.id))];
+      for (const ownerId of ownIds) for (const ingredientId of Object.keys(object(object(object(raw.reservations)[ownerId]).ingredients))) add({ namespace: "ordering-stock", id: compositeId(storeId, ingredientId) });
+      if (typeof quote.slotId === "string") add({ namespace: "ordering-slot", id: compositeId(storeId, quote.slotId) });
+      for (const coupon of array(object(quote.promotions).coupons)) if (typeof coupon.id === "string") add({ namespace: "ordering-coupon-use", id: compositeId(storeId, coupon.id) });
+      if (typeof order.customerId === "string") add({ namespace: "ordering-wallet", id: compositeId(storeId, order.customerId) });
+    }
+    for (const group of Object.values(groups).map(object)) for (const payment of array(group.payments)) {
+      const reservation = object(object(raw.groupReservations)[String(payment.id)]);
+      for (const ingredientId of Object.keys(object(reservation.recipe))) add({ namespace: "ordering-stock", id: compositeId(String(group.storeId), ingredientId) });
+    }
+  }
+  for (const order of Object.values(orders).map(object)) if (typeof order.customerId === "string" && typeof order.storeId === "string") add({ namespace: "ordering-push-recipients", id: compositeId(order.customerId, order.storeId) }, "shared");
+  for (const rider of Object.values(object(object(raw.delivery).riders)).map(object)) if (typeof rider.id === "string") add({ namespace: "ordering-rider", id: rider.id }, selection.kind === "delivery" && selection.operation === "activate" && selection.riderId === rider.id ? "exclusive" : "shared");
+  if (selection.kind === "preferences") add(mapRef("foodPreferences", selection.customerId));
+  if (selection.kind === "delivery" && ["invite", "activate"].includes(selection.operation) && selection.storeId) add({ namespace: "ordering-rider-list", id: selection.storeId });
+  if (selection.kind === "push") {
+    if (selection.endpointHash) add({ namespace: "ordering-push-endpoint", id: selection.endpointHash });
+    if (selection.customerId && selection.storeId) add({ namespace: "ordering-push-recipients", id: compositeId(selection.customerId, selection.storeId) });
+    if (selection.sessionId) add({ namespace: "ordering-push-session", id: selection.sessionId });
+    for (const subscriber of array(object(raw.orderPush).subscriptions)) if (typeof subscriber.id === "string") { add({ namespace: "ordering-subscription", id: subscriber.id }); add({ namespace: "ordering-queue-push", id: subscriber.id }); }
+  }
+  return [...resources.values()].sort((left, right) => Buffer.compare(Buffer.from(left.ref.namespace), Buffer.from(right.ref.namespace)) || Buffer.compare(Buffer.from(left.ref.id), Buffer.from(right.ref.id)));
+}
+const requirePointer = (principal: string, storeId: string) => createHash("sha256").update(JSON.stringify([principal, storeId])).digest("hex");
+
+export async function acquireOrderingResources(connection: OrderingSql, resources: readonly OrderingResource[]) {
+  if (!resources.length) return;
+  const refs = [resources.map(resource => resource.ref.namespace), resources.map(resource => resource.ref.id)];
+  await connection.query(`INSERT INTO ordering_entity_resources(namespace,id) SELECT namespace,id FROM unnest($1::text[],$2::text[]) AS refs(namespace,id)
+    ORDER BY namespace COLLATE "C",id COLLATE "C" ON CONFLICT DO NOTHING`, refs);
+  for (let start = 0; start < resources.length;) {
+    const mode = resources[start].mode; let end = start + 1;
+    while (end < resources.length && resources[end].mode === mode) end++;
+    const batch = resources.slice(start, end); const clause = mode === "shared" ? "FOR SHARE" : "FOR UPDATE";
+    await connection.query(`SELECT namespace,id FROM ordering_entity_resources WHERE (namespace,id) IN (SELECT * FROM unnest($1::text[],$2::text[])) ORDER BY namespace COLLATE "C",id COLLATE "C" ${clause}`, [batch.map(resource => resource.ref.namespace), batch.map(resource => resource.ref.id)]);
+    start = end;
+  }
+}
+export function resourcesCover(held: readonly OrderingResource[], required: readonly OrderingResource[]): boolean {
+  const modes = new Map(held.map(resource => [key(resource.ref), resource.mode]));
+  return required.every(resource => modes.get(key(resource.ref)) === "exclusive" || resource.mode === "shared" && modes.get(key(resource.ref)) === "shared");
+}

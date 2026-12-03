@@ -26,6 +26,10 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+test.afterEach(async ({ context }) => {
+  await context.unrouteAll({ behavior: "wait" });
+});
+
 test("il superadmin pubblica Roma e il link apre menu e gruppo della stessa sede", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
   await page.goto(`${admin}/operazioni`);

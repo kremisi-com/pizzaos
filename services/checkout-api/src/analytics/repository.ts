@@ -6,10 +6,10 @@ import type { AnalyticsState } from "./journal";
 export function withPilotAnalytics(repository: OrderingRepository, now: () => Date = () => new Date()): OrderingRepository {
   return {
     read: repository.read?.bind(repository),
-    transact(work) {
-      return repository.transact(async (state: AnalyticsState) => {
+    transact(work, selection) {
+      return repository.transact(async (state: AnalyticsState, context) => {
         const previous = new Map(Object.values(state.orders).map((order) => [order.id, order.status]));
-        const value = await work(state);
+        const value = await work(state, context);
         for (const order of Object.values(state.orders)) {
           const recorded = state.analytics?.entries[order.id];
           if (recorded && order.settlement && recorded.status === "completed") {
@@ -37,7 +37,7 @@ export function withPilotAnalytics(repository: OrderingRepository, now: () => Da
           };
         }
         return value;
-      });
+      }, selection);
     }
   };
 }

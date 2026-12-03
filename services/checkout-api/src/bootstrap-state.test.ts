@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootstrapRuntimeState } from "./bootstrap-state";
+import { activateOrderingEntityStorage, convertOrderingStorage, entityOrderingSchemaSql } from "./entity-ordering-repository";
 
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL;
 if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test") throw new Error("Bootstrap tests require the dedicated pizzaos_individual_test database.");
@@ -19,14 +20,17 @@ describe.skipIf(!databaseUrl)("runtime bootstrap atomicity on PostgreSQL18", () 
   let pool: Pool;
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema},public` });
-    await pool.query(`CREATE SCHEMA ${schema}`);
-    await pool.query("CREATE TABLE individual_ordering_state (id integer primary key, snapshot jsonb not null)");
-    await pool.query(await readFile(new URL("./realtime/schema.sql", import.meta.url), "utf8"));
-    await pool.query(await readFile(new URL("./jobs/schema.sql", import.meta.url), "utf8"));
   });
   beforeEach(async () => {
-    await pool.query("TRUNCATE individual_ordering_state,realtime_grants,realtime_revisions,runtime_jobs,runtime_job_dispatches");
-    await pool.query("INSERT INTO individual_ordering_state VALUES (1,$1)", [JSON.stringify(snapshot)]);
+    // Reset only this test's schema, never bypass the active writer's snapshot fence.
+    await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await pool.query(`CREATE SCHEMA ${schema}`);
+    await pool.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
+    await pool.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES (1,$1)", [JSON.stringify(snapshot)]);
+    await pool.query(entityOrderingSchemaSql);
+    const preview = await convertOrderingStorage(pool, { environment: "test", apply: false });
+    await convertOrderingStorage(pool, { environment: "test", apply: true, expectedSourceHash: preview.sourceHash });
+    await activateOrderingEntityStorage(pool, { environment: "test", expectedSourceHash: preview.sourceHash, writersStopped: true });
   });
   afterAll(async () => { await pool.query(`DROP SCHEMA ${schema} CASCADE`); await pool.end(); });
 

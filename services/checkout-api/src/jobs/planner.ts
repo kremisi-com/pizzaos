@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { RuntimeJobKind, RuntimeJobSpec } from "./contract";
+import type { OrderingQueueContext } from "../ordering-selection";
 
 type Row = Readonly<Record<string, unknown>>;
 export function record(value: unknown): Row { return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Row : {}; }
@@ -21,7 +22,7 @@ function due(instant: number, dates: unknown[]): string {
 function retryAt(instant: number, dates: unknown[] = []): string { return due(instant, [new Date(instant + 30_000).toISOString(), ...dates]); }
 
 /** Pure work projection. Cosmetic state never changes an economic job generation. */
-export function planRuntimeJobs(snapshot: Row, now: Date): RuntimeJobSpec[] {
+export function planRuntimeJobs(snapshot: Row, now: Date, queueMetadata?: Readonly<Record<string, OrderingQueueContext>>): RuntimeJobSpec[] {
   const instant = now.getTime();
   if (!Number.isFinite(instant)) throw new Error("Data pianificazione non valida.");
   const jobs: RuntimeJobSpec[] = [];
@@ -64,6 +65,16 @@ export function planRuntimeJobs(snapshot: Row, now: Date): RuntimeJobSpec[] {
       if (Object.keys(order).length) add("group-settlement", id, now.toISOString(),
         [order.status, order.submittedAt, paymentState(order), order.settlement, rows(order.additions).map(paymentState), payments.map(paymentState)], orderId);
     }
+  }
+  if (queueMetadata !== undefined) {
+    for (const queue of Object.values(queueMetadata)) {
+      if (!queue.headId || queue.pendingCount === 0 || queue.kind === "push" && queue.active === false) continue;
+      const next = Math.max(instant, Date.parse(queue.nextAttemptAt ?? "") || 0, Date.parse(queue.leaseUntil ?? "") || 0);
+      if (queue.kind === "email" && queue.orderId && queue.recipientHash) add("email", queue.orderId, new Date(next).toISOString(), queue.membershipGeneration, queue.recipientHash);
+      else if (queue.kind === "push" && queue.subscriptionId) add("push", queue.subscriptionId, new Date(next).toISOString(), queue.membershipGeneration);
+      else throw new Error("Metadati della coda durevole incompleti.");
+    }
+    return jobs.sort((left, right) => left.key.localeCompare(right.key));
   }
   const emailQueues = new Map<string, Row[]>();
   for (const message of rows(record(snapshot.operationalEmails).messages)) {

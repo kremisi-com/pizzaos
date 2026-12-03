@@ -77,7 +77,15 @@ test("gusti e formule usano la scheda PoC, il prezzo server e l'ordine cucina", 
       await expect(panel).toHaveCSS("background-image", "none");
       const notes = dialog.getByRole("textbox", { name: "Messaggio opzionale" });
       await notes.scrollIntoViewIfNeeded();
-      await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await notes.evaluate(element => {
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) {
+            parent.scrollTop = parent.scrollHeight;
+            return;
+          }
+        }
+        throw new Error("Scorrimento del dettaglio non disponibile");
+      });
       const notesBox = await notes.boundingBox();
       const panelBox = await panel.boundingBox();
       expect(notesBox!.y + notesBox!.height).toBeLessThanOrEqual(panelBox!.y);
@@ -110,7 +118,7 @@ test("gusti e formule usano la scheda PoC, il prezzo server e l'ordine cucina", 
     const quote = await response.json() as IndividualQuote;
     expect(quote.totalCents).toBe(780);
     expect(quote.lines[0].composition?.choices).toContainEqual(expect.objectContaining({ name: "Olive", quantity: 1 }));
-    await page.getByLabel(/Telefono per l.ordine/).fill("3331234567");
+    await expect(page.getByText(/3331234567/)).toBeVisible();
     await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const confirming = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Conferma e invia ordine", exact: true }).click();
