@@ -1,0 +1,343 @@
+{
+  "runtimeSha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+  "complete": true,
+  "counts": {
+    "jsonVerifiedMatrixConfigurations": 24,
+    "passedIncludingLogOnly": 24,
+    "operationalExecutions": 110,
+    "baselineExecutions": 8,
+    "jsonVerifiedExecutions": 118,
+    "passedExecutionsIncludingLogOnly": 118,
+    "uniqueJsonVerifiedCases": 107,
+    "completeCurrentReports": 30,
+    "executionsIncludingSeparateChecks": 119,
+    "uniqueCasesIncludingSeparateChecks": 108
+  },
+  "reports": [
+    {
+      "name": "poc",
+      "scope": "baseline",
+      "stats": {
+        "startTime": "2026-12-03T12:16:59.538Z",
+        "duration": 16916.497000000003,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "8203565b158e88d09f37d4dd82ddcb62950332f550af18bc6afaac243bd8fb02"
+    },
+    {
+      "name": "realtime",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:17:18.663Z",
+        "duration": 28394.715,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "50720ec298d8e753a9c0dac6dca6bd30196b1c115b39b7c1174811178389881d"
+    },
+    {
+      "name": "individual",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:17:48.770Z",
+        "duration": 73642.15800000001,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "27c5b816645e4ac708bcdbae32dabbd551cccac1e70cb9345afb7d3c65368837"
+    },
+    {
+      "name": "checkout-alignment",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:39:27.971Z",
+        "duration": 82853.522,
+        "expected": 13,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "1794d8db7cbc23c07d3245f956cf92e85b74b6bae483d71a0826108847ea30e6"
+    },
+    {
+      "name": "customer-orders",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:25:21.604Z",
+        "duration": 48920.941999999995,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "bca777e558d0b95cf556c6edca3baf0902ee9e4769ce4b0afe7b481b9b2003bd"
+    },
+    {
+      "name": "group-ordering",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:43:37.000Z",
+        "duration": 152669.64099999997,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "e909627ffcfaa3760b1f4da596c28bc103d6b5b8fd64f427094df9bd6a1582f8"
+    },
+    {
+      "name": "order-calendar",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:46:13.061Z",
+        "duration": 65793.486,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "c70dc4c03b6264adda1bcd7731ea7d4d26f2cdcdb28ed7137a942140d69b0f42"
+    },
+    {
+      "name": "menu-ordering",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:57:02.538Z",
+        "duration": 209861.044,
+        "expected": 33,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "766d4aeb5d2051bbcd4684d061042dfaec6ac986575689c85ae394122f8e206f"
+    },
+    {
+      "name": "inventory-extras",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:42:05.748Z",
+        "duration": 58484.073,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "706adfaddeeba2609782ade1e8fe99fec033b1a7543de2d6393e1d4b270d143c"
+    },
+    {
+      "name": "menu-publication",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:43:06.629Z",
+        "duration": 17865.041,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "82a4f7e3d18d8a869d4383cbdfc3cb09bce12aed958d1239ef0aa01d7c90e040"
+    },
+    {
+      "name": "stock-policy",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:43:27.221Z",
+        "duration": 67349.391,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "01b11e5f7a2cb1144005720070a96ae1da8e880ca16caad3a7bb1f8dc7cedd76"
+    },
+    {
+      "name": "promotions-loyalty",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:44:38.425Z",
+        "duration": 108519.931,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "b3a7bcfad81ba21afd1fdeb77cc022f39a882121190746c03cc16c7a0dec952b"
+    },
+    {
+      "name": "operational-emails",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:46:29.369Z",
+        "duration": 55474.273,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "f13b2f2764a46f9494f80d642d00265f242471eed715c2ef627b2acd5f5c7d4d"
+    },
+    {
+      "name": "pilot-extensions",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:47:27.166Z",
+        "duration": 28352.08,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "5ef9fc8a6ded5aa6c1a95091177133ff20eaa6f14eb9ccd7211057ec48fb1e07"
+    },
+    {
+      "name": "operational-domains",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:47:57.546Z",
+        "duration": 21788.551,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "ad80ccfc32961d34c209ae4ddddde5586175faf578f325946ca42c153a270d0d"
+    },
+    {
+      "name": "store-subdomains",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:50:02.574Z",
+        "duration": 54070.467,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "9851dedd48afa869db15d9f2414681b6e04eeaa8d05707744352ab952db27a01"
+    },
+    {
+      "name": "session-demo",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:49:44.012Z",
+        "duration": 83122.059,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "0654585b86f05af744da1070d4d77e537304932ff32fc9ed8f364e41ba497460"
+    },
+    {
+      "name": "brand-alignment",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:51:09.174Z",
+        "duration": 71046.538,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "8136ee345b4426c352f9394c96a14e5e15b5a941f6fbe4a75a69b924a46cbf78"
+    },
+    {
+      "name": "store-logo",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:52:22.326Z",
+        "duration": 46146.827,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "22a7840a98663d784c87fbbd32f5c23d55b99188edff18dbf7e94e0442948891"
+    },
+    {
+      "name": "store-logo-presentation",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:53:10.481Z",
+        "duration": 27026.637,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "b9cdb21c6cb1295ba8208ae04ed087667089903cf3c91b1387550cf58074c46c"
+    },
+    {
+      "name": "store-header",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:53:39.523Z",
+        "duration": 29561.101000000002,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "cf04a9c604759d79673bc66e3c1b21c49bb298d27e3bf68d53a57fffb5e60ef3"
+    },
+    {
+      "name": "store-information",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:54:11.139Z",
+        "duration": 34320.251000000004,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "6dafe558909511114590727fcf95299c327fa170dc5ee2690101168fa1620977"
+    },
+    {
+      "name": "order-push",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:54:47.571Z",
+        "duration": 34623.824,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "be1f225bb0ab6646a748ce00c58f2de48c6e8ac8910824e3e596d64e9820d300"
+    },
+    {
+      "name": "landing-poc",
+      "scope": "operational",
+      "stats": {
+        "startTime": "2026-12-03T12:55:24.212Z",
+        "duration": 26663.635000000002,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "feba0ccd03e9f35ad7fa7498e342482ce23dd32154755dd523e765e3420376ad"
+    },
+    {
+      "name": "checkout-profile",
+      "scope": "separate",
+      "stats": {
+        "startTime": "2026-12-03T12:47:21.028Z",
+        "duration": 28280.409,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "7e8247757c8a2e0b63db8142d620999ed3afff6a2e22e8772bd5466017bda322"
+    }
+  ]
+}

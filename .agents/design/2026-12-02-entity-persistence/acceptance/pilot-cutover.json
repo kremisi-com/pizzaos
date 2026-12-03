@@ -1,0 +1,165 @@
+{
+  "runtimeSha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+  "observedAt": "2026-12-03T13:15:34.495Z",
+  "environment": "test",
+  "productionBranchTouched": false,
+  "aliases": [
+    {
+      "alias": "api.pizzaos.app",
+      "deploymentId": "dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx",
+      "projectId": "prj_01XINfSPgNT78cwfwq34z62SyDbg",
+      "state": "READY",
+      "url": "pizzaos-mjneycqyn-kremisis-projects.vercel.app",
+      "sha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+      "created": 1796303070864
+    },
+    {
+      "alias": "client.pizzaos.app",
+      "deploymentId": "dpl_GJu4eVu4BZgV99QAMLLf2zRcYeRn",
+      "projectId": "prj_0qkFSagSHGAOMNrtRIRdRlQb1GmE",
+      "state": "READY",
+      "url": "pizzaos-client-8qdn2hbmm-kremisis-projects.vercel.app",
+      "sha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+      "created": 1796303070844
+    },
+    {
+      "alias": "admin.pizzaos.app",
+      "deploymentId": "dpl_9hDX94oe2z13DrwzZ9ju8Q9LjXHG",
+      "projectId": "prj_KzbNoKFKlPO2c8VhzHi5pfDCxDuO",
+      "state": "READY",
+      "url": "pizzaos-admin-fn36xkymu-kremisis-projects.vercel.app",
+      "sha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+      "created": 1796303070839
+    },
+    {
+      "alias": "www.pizzaos.app",
+      "deploymentId": "dpl_3JWpujVco3f2CYZTRVsw16MbjuBL",
+      "projectId": "prj_yyR1GmNDbfdtbR6ssqOgqUB15Te8",
+      "state": "READY",
+      "url": "pizzaos-landing-fyqk6rpf5-kremisis-projects.vercel.app",
+      "sha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+      "created": 1796303070843
+    }
+  ],
+  "backupBranch": "br-shy-morning-bgzqtts0",
+  "convertedRecords": 584,
+  "bootstrap": {
+    "revisions": 51,
+    "grants": 68,
+    "jobs": 0
+  },
+  "storage": {
+    "at": "2026-12-03T13:15:34.495Z",
+    "control": {
+      "mode": "entities",
+      "writes_paused": false,
+      "rollback_open": false
+    },
+    "sourceHash": "f453f77659a095e254cc700e7545b1b4c994942e0d5b478712e906e0391008e4",
+    "canonicalHash": "f453f77659a095e254cc700e7545b1b4c994942e0d5b478712e906e0391008e4",
+    "matches": true,
+    "jobs": [
+      {
+        "status": "done",
+        "kind": "group-settlement",
+        "count": 4
+      },
+      {
+        "status": "done",
+        "kind": "order",
+        "count": 1
+      },
+      {
+        "status": "obsolete",
+        "kind": "email",
+        "count": 17
+      },
+      {
+        "status": "obsolete",
+        "kind": "group-checkout",
+        "count": 2
+      },
+      {
+        "status": "obsolete",
+        "kind": "group-payment",
+        "count": 2
+      },
+      {
+        "status": "obsolete",
+        "kind": "order",
+        "count": 15
+      },
+      {
+        "status": "obsolete",
+        "kind": "push",
+        "count": 1
+      }
+    ],
+    "probeRecords": 0
+  },
+  "browserSdk": {
+    "deploymentId": "dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx",
+    "sourceSha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+    "mutations": 0,
+    "browserSdk": true,
+    "productUi": false,
+    "certified": false,
+    "contexts": 20,
+    "samples": [],
+    "errors": 0,
+    "renewed": true,
+    "recovery": "live"
+  },
+  "concurrency": {
+    "at": "2026-12-03T13:13:03.846Z",
+    "applicationRole": true,
+    "disjointCommittedBeforePeerRelease": true,
+    "commitsVisibleAcrossPools": true,
+    "probeRecordsRemoved": true,
+    "canonicalRestored": true,
+    "sourceUnchanged": true,
+    "fullStateMatchesFrozenSource": true
+  },
+  "workflows": {
+    "deploymentId": "dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx",
+    "sourceSha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+    "publicAlias": true,
+    "orphan": {
+      "status": "completed",
+      "deploymentId": "dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx"
+    },
+    "targetedJob": {
+      "status": "done",
+      "attempts": 1,
+      "lastErrorCode": null,
+      "child": {
+        "status": "completed",
+        "deploymentId": "dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx"
+      }
+    }
+  },
+  "productUi": {
+    "sha": "4d327bbcebf7cdd619b3d268c7f910ea5810714a",
+    "productUi": true,
+    "mutations": 0,
+    "checks": [
+      {
+        "surface": "client",
+        "document": 200,
+        "authenticatedRead": true,
+        "pageErrors": 0
+      },
+      {
+        "surface": "admin",
+        "document": 200,
+        "authenticatedRead": true,
+        "pageErrors": 0
+      }
+    ]
+  },
+  "limits": [
+    "No new Stripe/3DS/SMTP delivery certification",
+    "100-store measurements are local server diagnostics, not cloud capacity certification",
+    "SDK smoke has no economic mutations and is not an hour soak"
+  ]
+}

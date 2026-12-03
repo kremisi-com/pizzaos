@@ -2,7 +2,7 @@
 
 ## Stato
 
-Implementazione in corso, debito NON ancora chiuso. Writer ed effetti sono implementati; la copia cloud ha superato conversione/recupero e prove HTTP/Workflow. Il pilota pubblico non è ancora migrato e il gate integrato resta aperto. L'aggiornamento del 3 dicembre sotto distingue le evidenze nuove dalle unità preparatorie del 2 dicembre. Base iniziale e autorizzazioni nel design. Altre chat lavorano nello stesso checkout; i loro cambiamenti sono conservati e non devono entrare nei commit di questa attività.
+Completato nel perimetro sandbox: writer per entità pubblicato, conversione confrontata, recupero pre-uso verificato e mutazioni riaperte sul pilota test. Runtime `4d327bbcebf7cdd619b3d268c7f910ea5810714a`, quattro alias Ready sulla stessa revisione. Nessun intervento sul branch di produzione separato. Le prove precedenti sotto restano evidenze delle rispettive fasi, compresi fallimenti e interruzioni. Limiti di capacità, storico e provider rimangono espliciti. Base iniziale e autorizzazioni nel design; cambiamenti delle altre chat conservati.
 
 ## Transazioni per risorse
 
@@ -24,7 +24,7 @@ Parser puro degli argomenti CLI verificato successivamente all'implementazione d
 
 ## Gate residui
 
-Restano il gate integrato senza regressioni, la verifica browser/SDK della candidata, il cambio writer del pilota con recupero e la verifica del commit/push. I limiti del benchmark100sedi restano espliciti. Il solo stato Ready o il push non certificano queste proprietà. Il parser preparatorio è stato scritto prima della verifica indipendente: non viene presentato come TDD; l'estensione del ciclo operativo è invece coperta dalle successive prove RED→GREEN.
+Nella fase preparatoria restavano il gate integrato senza regressioni, la verifica browser/SDK della candidata, il cambio writer del pilota con recupero e la verifica del commit/push; i loro esiti successivi sono registrati sotto. I limiti del benchmark100sedi restano espliciti. Il solo stato Ready o il push non certificano queste proprietà. Il parser preparatorio è stato scritto prima della verifica indipendente: non viene presentato come TDD; l'estensione del ciclo operativo è invece coperta dalle successive prove RED→GREEN.
 
 ## Aggiornamento del 3 dicembre: implementazione locale e copia cloud
 
@@ -62,4 +62,18 @@ Preparazione online: accesso CLI Kremisi ripristinato. La copia recuperabile `br
 
 Il comando integrato iniziale si è fermato alle aspettative obsolete; la chiusura è per fasi, con ripetizione delle suite interessate e completamento delle successive, non un nuovo exit0 attribuito retroattivamente a quel comando. I fallimenti restano evidenze distinte. Calendario aggiornato soltanto nel test al controllo pubblico data/fascia e alla pagina di conferma approvata. Menu: contatto salvato, personalizzazione esplicita, prefisso ricetta e reale contenitore di scroll; invarianti economici, immagini e note sopra CTA conservati. Due errori di artefatti ENOENT si sono verificati durante suite con output annidati; la ripetizione isolata usa directory unica. Sottodomini: attesa delle route in corso prima della chiusura contesto, senza ignorare errori callback,3/3. Nessuna UI commerciale o configurazione è stata cambiata per adattarla ai test.
 
-Il gate locale chiuso non attesta ancora attivazione, pubblicazione o riapertura del pilota: seguono il runbook e un verbale online separato.
+Il solo gate locale non attesta attivazione, pubblicazione o riapertura del pilota; il verbale seguente documenta quelle operazioni separatamente.
+
+## Cambio writer del pilota e verifica finale
+
+3 dicembre2026, solo database `pizzaos_test` sul branch test PG18. Sospensione iniziata intorno alle13:02UTC, riapertura alle13:12UTC (circa10minuti); letture conservate. La barriera SQL respingeva il vecchio writer con57P03. Dopo la pausa:41job terminali e116run referenziati completed, nessun pending/running o provider da drenare. Fonte uguale alla copia recuperabile verificata; conversione584record, hash completo sorgente/ripristino `f453f77659a095e254cc700e7545b1b4c994942e0d5b478712e906e0391008e4`. Attivazione in pausa, ritorno pre-uso a converted e riattivazione riusciti sul pilota stesso.
+
+Commit runtime `4d327bbcebf7cdd619b3d268c7f910ea5810714a` pubblicato e remoto verificato; API `dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx`, client/admin/landing Ready sulla stessa SHA e alias corrispondenti. Bootstrap esplicito del World della candidata prima in anteprima, poi applicato:51revisioni,68grant,0job/0ammissioni da recuperare. Nessuna riattivazione dello storico terminale. Resume chiude la finestra di ritorno allo snapshot; modalità finale entities, writes_paused=false, rollback_open=false.
+
+Ruolo app: scritture canoniche e lock condiviso consentiti, modifica del controllo e cancellazione ricevute negate. Due pool sul pilota: preferenze sintetiche disgiunte committano mentre la callback del peer è sospesa; visibili dall'altro pool, poi rimosse tramite lo stesso writer. Confronto amministrativo completo dopo cleanup e dopo le letture UI ancora uguale alla fonte congelata;0record di prova residui. La fonte non è stata riscritta. Il primo probe tentava di hashare anche il contesto non enumerabile del reader amministrativo: rifiuto prima delle scritture; corretto il solo harness per confrontare i dati persistibili. Anche il primo probe di pausa usava una selezione inesistente, corretta al contratto pubblico stores/catalogs prima della verifica riuscita.
+
+HTTP pubblico dopo resume: health200, cataloghi200/2sedi, senza proxy403, eventi404. Workflow della SHA pubblicata: orphan completed; nuovo job tecnico su ordine inesistente done/1tentativo/nessun errore, child della medesima candidata. È una prova di ammissione/esecuzione senza chiamate economiche, non un nuovo acquisto. Job finali:5done/37obsolete, nessun pending/running.
+
+SDK sul pilota:20contesti browser,2scope pubblici, rinnovi e recupero socket verificati, zero errori;0mutazioni economiche e nessuna nuova ora di soak. UI reale: cliente autenticato legge lo storico e operatore apre le operazioni, entrambe200/zero pageerror; sessioni tecniche rimosse. Il nuovo checkout HTTP doppio/completamento è provato sulla copia cloud, come registrato nel rehearsal. Stripe/3DS, SMTP/inbox, dispositivi fisici e capacità100sedi cloud non sono ricertificati da queste prove; non vengono riusati i risultati del1dicembre come prova della nuova versione.
+
+[Dati aggregati del rilascio](acceptance/pilot-cutover.json), [matrice browser](acceptance/browser-results.json), [misure locali e limiti](acceptance/LOCAL_RESULTS.md), [contratto con lo storico](HISTORY_BOUNDARY.md). Fonte congelata e backup restano evidenze non autorevoli; dismissione/retention richiedono il successivo lavoro dello storico, senza duplicazione permanente di writer.

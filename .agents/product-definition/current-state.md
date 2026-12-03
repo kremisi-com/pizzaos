@@ -42,7 +42,9 @@ Il percorso cliente → admin → rider con Stripe/3DS ed email è stato provato
 
 ## Criteri ancora da chiudere
 
-Nel perimetro web sandbox sono verificati flussi locali completi, acquisti/rimborsi nativi e la nuova ora SDK/UI della candidata. Restano le prove su dispositivi fisici distinti, la validazione commerciale dei menu da parte del gestore e la ricezione Web Push reale. Limiti di capacità: due sedi/venti sessioni; snapshot con lock globale sulle mutazioni e storico non paginato. [Audit](../design/2026-11-30-neon-realtime/audit.md) e [roadmap](roadmap.md).
+Le prove economiche e l'ora SDK/UI sopra restano attribuite alla versione indicata. Il 3 dicembre il writer per entità `4d327bb` è pubblicato nel pilota test dopo conversione lossless e recupero pre-uso verificato: le mutazioni non leggono/riscrivono lo snapshot globale e usano risorse concorrenti, con job/segnali atomici. Gate locale2663test,24configurazioni browser/118esecuzioni e controllo profilo separato; sul pilota HTTP, Workflow, concorrenza fra pool, SDK20contesti e letture UI autenticate verificati. [Esiti e limiti](../design/2026-12-02-entity-persistence/REVIEW.md). La misura100sedi/1000identità è server locale, non una certificazione100sedi cloud; nessuna nuova ora di soak o prova Stripe/SMTP viene dedotta.
+
+Restano storico non paginato, archiviazione/retention, capacità cloud da misurare, prove su dispositivi fisici distinti, validazione commerciale dei menu dal gestore e ricezione Web Push reale. Fonte congelata e copia recuperabile sono evidenze, non altri writer; [confini per lo storico](../design/2026-12-02-entity-persistence/HISTORY_BOUNDARY.md). [Audit storico](../design/2026-11-30-neon-realtime/audit.md) e [roadmap](roadmap.md).
 
 Prima di utenti e pagamenti reali restano D16/D31, conservazione dei dati, backup con ripristino provato, monitoraggio/alert e supporto. Sono requisiti di esercizio ancora aperti; questa attività non li dichiara risolti.
 

@@ -2,6 +2,12 @@
 
 ## Ultimo stato registrato
 
+Il 3 dicembre 2026 il pilota test passa al writer per entità del runtime `4d327bbcebf7cdd619b3d268c7f910ea5810714a`. API `dpl_CKFA9QHpsfUH9gcy1ySS735P7gSx`; tutti quattro gli alias Ready sulla stessa SHA. Conversione lossless584record, copia recuperabile confrontata su15tabelle, ritorno pre-uso verificato e resume dopo bootstrap51revisioni/68grant/0job. Modalità finale entities con mutazioni aperte e vecchio writer respinto; nessun intervento sul branch di produzione separato. Si tratta dello storage nello stesso PG18, non del vecchio trasferimento PG17→18.
+
+Gate locale per fasi:2663test e24configurazioni browser/118esecuzioni, zero skip/flaky; profilo telefono separato1/1. Sul pilota: concorrenza disgiunta fra due pool, stato completo conservato dopo cleanup, HTTP/proxy, Workflow mirato e SDK20contesti con rinnovo/riconnessione passati. Letture UI autenticate cliente/admin verificate. Sospensione circa10minuti; nessun lavoro precedente pendente. Il nuovo checkout contanti con doppio invio e completamento è provato sulla copia cloud. Le prove Stripe/3DS/SMTP e l'ora di carico del1dicembre sotto restano della versione indicata; non certificano questo rilascio. [Verbale e limiti](../../.agents/design/2026-12-02-entity-persistence/REVIEW.md), [dati aggregati](../../.agents/design/2026-12-02-entity-persistence/acceptance/pilot-cutover.json).
+
+## Evidenza del runtime del 1 dicembre
+
 Runtime `f4faf8a3da9940a19c8d5461a63cf549abd78c5d`, verificato il 1 dicembre2026 nel sandbox pubblico con Stripe test. Il successivo commit di sola documentazione/evidenze mantiene identici i sorgenti del runtime; gli alias vengono ricontrollati sul commit finale dopo il suo push. Ready o health da soli non sostituiscono le prove operative sotto.
 
 | Superficie | Deployment del runtime verificato | Riscontro |
