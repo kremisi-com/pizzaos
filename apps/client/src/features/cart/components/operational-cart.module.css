@@ -1,1 +1,10 @@
 .screen { min-height: 0; padding-bottom: 24px; --order-dock-width: 520px; }
+
+:global(body):has(.emptyScreen) {
+  --client-page-min-height: 100dvh;
+  background: var(--pizzaos-color-background);
+}
+:global(body) > :global(main):has(.emptyScreen) { display: grid; }
+:global(main) > :has(.emptyScreen) { display: flex; flex-direction: column; }
+.screen.emptyScreen { flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }
+.emptyScreen > :last-child { flex: 1; padding-block: clamp(16px, 5svh, 60px); }

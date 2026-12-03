@@ -6,6 +6,8 @@ Specifica del flusso individuale persistente, basata sul primo incremento D49-D5
 
 ## Incrementi integrati e responsabilità
 
+Quando il cliente apre `/ordina/carrello` senza prodotti nel carrello individuale, lo sfondo conserva la tonalità superiore su tutta l'altezza e «Powered by PizzaOS» è leggibile sopra la navigazione senza scorrere. L'intestazione e l'azione «Sfoglia il menu» restano disponibili. Su viewport insufficienti o con testo ingrandito è possibile scorrere per raggiungere tutto il contenuto. Copertura verificata localmente: `tests/e2e/individual-cart.spec.ts` a 375×667, 390×740, 390×844 e 1280×800; nessuna nuova evidenza online implicita.
+
 Il servizio `services/checkout-api` possiede prezzi, riserve, ordini, pagamenti e transizioni; client e admin possiedono presentazione e interazioni tramite contratti pubblici. Il percorso di base sotto resta valido e si combina con:
 
 - [Ordine di gruppo](group-ordering.md): carrello condiviso senza scadenza, anticipi per partecipante e saldo finale del creatore, secondo l'approvazione del 27 novembre che aggiorna D61-D63.

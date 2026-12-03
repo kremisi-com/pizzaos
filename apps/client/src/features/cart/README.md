@@ -1,5 +1,7 @@
 # Cart
 
+Il carrello operativo individuale vuoto estende la tonalità di fondo a tutta l'altezza disponibile e mostra «Powered by PizzaOS» sopra la navigazione senza scorrere nelle viewport ordinarie. Lo stato vuoto occupa lo spazio residuo dopo intestazione e footer; con altezze insufficienti o testo ingrandito il contenuto resta scorribile. La regressione `tests/e2e/individual-cart.spec.ts` verifica sfondo e footer a 375×667, 390×740, 390×844 e 1280×800.
+
 Il carrello operativo attende il catalogo della sede prima di presentare righe, avvisi e checkout. Durante il caricamento non interpreta i dati mancanti come rimozioni. Un prodotto realmente assente mostra l'avviso italiano esistente anche nel titolo e nelle note, mai l'ID tecnico; quantità, note e rimozione restano disponibili. Test differiti e recupero dopo errore in `individual-cart.test.tsx`, prova browser con catalogo rallentato in `tests/e2e/individual-cart.spec.ts`.
 
 `IndividualCartScreen` riceve opzionalmente la presentazione `modification`: intestazione del contesto e righe già inviate in sola lettura. Le sue callback continuano a modificare soltanto la composizione delle nuove righe fornita dal chiamante; gestione e conservazione del carrello standard appartengono alla feature `individual-ordering`. Il dock distingue l'importo **Da aggiungere**. [Flusso corrente](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello).

@@ -35,7 +35,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
     else if (next > 0 && next <= 100) onChange({ ...cart, lines: cart.lines.map((line, i) => i === index ? { ...line, quantity: next } : line) });
   }
 
-  return <div className={`${styles.screen} ${liveStyles.screen}`}>
+  return <div className={`${styles.screen} ${liveStyles.screen} ${!visibleCount && !modification ? liveStyles.emptyScreen : ""}`}>
     <header className={styles.hero}>
       <div className={styles.heroTopRow}><a className={styles.backButton} href="/ordina#il-menu">← Menu</a></div>
       <h1 className={styles.heroTitle}>{modification ? "Modifica ordine" : "Carrello"}</h1>

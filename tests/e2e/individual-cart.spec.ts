@@ -5,6 +5,29 @@ import type { IndividualCart, IndividualCheckoutResult, IndividualStore } from "
 // Uses the isolated individual ordering harness and its public Roma/Pizza fixture.
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3741";
 
+test("il carrello vuoto mostra sfondo uniforme e Powered senza scroll", async ({ page }) => {
+  await page.goto(`${clientOrigin}/ordina/carrello`);
+  await expect(page.getByText("Carrello vuoto", { exact: true })).toBeVisible();
+  for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 740 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    const footer = page.getByRole("contentinfo");
+    const navigation = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+    const footerBox = await footer.boundingBox();
+    const navigationBox = await navigation.boundingBox();
+    if (!footerBox || !navigationBox) throw new Error("Footer o navigazione senza dimensioni");
+    const linkBox = await footer.getByRole("link", { name: "PizzaOS", exact: true }).boundingBox();
+    if (!linkBox) throw new Error("Attribuzione senza dimensioni");
+    expect(linkBox.y).toBeGreaterThan(0);
+    expect(linkBox.y + linkBox.height).toBeLessThan(navigationBox.y);
+    const background = await page.getByText("Carrello vuoto", { exact: true }).evaluate(element => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
+    await expect(page.locator("body")).toHaveCSS("background-color", background);
+    await expect(page.locator("body")).toHaveCSS("background-image", "none");
+    await mkdir(".codex/evidence", { recursive: true });
+    await page.screenshot({ path: `.codex/evidence/empty-cart-${viewport.width}x${viewport.height}.png` });
+  }
+});
+
 test("il carrello attende un catalogo lento senza mostrare identificativi o false indisponibilità", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina`);
