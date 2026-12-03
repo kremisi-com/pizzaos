@@ -47,6 +47,13 @@ function ports(orders: IndividualOrder[] = []) {
   return { api, onReorder };
 }
 
+function finishRotation(button: HTMLElement) {
+  const icon = button.querySelector("svg")!;
+  // React selects the WebKit event in jsdom, which has no native AnimationEvent.
+  fireEvent.animationIteration(icon);
+  fireEvent(icon, new Event("webkitAnimationIteration", { bubbles: true }));
+}
+
 function cannotClick(button: HTMLElement | null) {
   return button === null || (button as HTMLButtonElement).disabled;
 }
@@ -128,11 +135,54 @@ describe("pagina ordini operativa: contratto pubblico", () => {
     const { api, onReorder } = ports([orderFixture()]);
     const page = render(<OperationalOrdersScreen api={api} onReorder={onReorder} refreshVersion={0} />);
     await screen.findAllByText(/Pizza acquistata/);
-    fireEvent.click(screen.getByRole("button", { name: /aggiorna/i }));
+    const refresh = screen.getByRole("button", { name: "Aggiorna ordini" });
+    finishRotation(refresh);
+    fireEvent.click(refresh);
     await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(2));
     page.rerender(<OperationalOrdersScreen api={api} onReorder={onReorder} refreshVersion={1} />);
     await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(3));
     for (const args of vi.mocked(api.orders).mock.calls) expect(args).toEqual([]);
+  });
+
+  it("mostra solo l'icona nello Storico e completa il giro anche dopo una risposta rapida", async () => {
+    const { api, onReorder } = ports();
+    render(<OperationalOrdersScreen api={api} onReorder={onReorder} />);
+    await screen.findByText("Non hai ancora inviato ordini.");
+    const refresh = screen.getByRole("button", { name: "Aggiorna ordini" });
+    expect(screen.getByRole("region", { name: "Storico" }).contains(refresh)).toBe(true);
+    expect(refresh.textContent).toBe("");
+    expect(refresh.getAttribute("aria-busy")).toBe("true");
+    expect(cannotClick(refresh)).toBe(true);
+    finishRotation(refresh);
+    expect(refresh.getAttribute("aria-busy")).toBe("false");
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(2));
+    expect(refresh.getAttribute("aria-busy")).toBe("true");
+    finishRotation(refresh);
+    expect(cannotClick(refresh)).toBe(false);
+  });
+
+  it("continua a girare per letture automatiche sovrapposte e si ferma dopo un errore", async () => {
+    const { api, onReorder } = ports([orderFixture()]);
+    const page = render(<OperationalOrdersScreen api={api} onReorder={onReorder} refreshVersion={0} />);
+    await screen.findAllByText(/Pizza acquistata/);
+    const refresh = screen.getByRole("button", { name: "Aggiorna ordini" });
+    finishRotation(refresh);
+    const first = deferred<IndividualOrder[]>();
+    const second = deferred<IndividualOrder[]>();
+    vi.mocked(api.orders).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    page.rerender(<OperationalOrdersScreen api={api} onReorder={onReorder} refreshVersion={1} />);
+    page.rerender(<OperationalOrdersScreen api={api} onReorder={onReorder} refreshVersion={2} />);
+    second.reject(new Error("Aggiornamento non disponibile"));
+    await screen.findByRole("alert");
+    finishRotation(refresh);
+    expect(refresh.getAttribute("aria-busy")).toBe("true");
+    first.resolve([orderFixture()]);
+    await first.promise;
+    finishRotation(refresh);
+    expect(refresh.getAttribute("aria-busy")).toBe("false");
+    expect(screen.getAllByText(/Pizza acquistata/)).toBeTruthy();
   });
 
   it("conserva l'elenco visibile quando un aggiornamento fallisce", async () => {

@@ -6,6 +6,8 @@ Owns customer order presentation. `OperationalOrdersScreen`, exported from `inde
 
 `/ordina/ordini` reuses the POC header and compact history styles, without GPS tracking, estimated arrival, feedback or a notification centre. Guest, loading, empty, transient failure and expired-session states are explicit. Refresh preserves note drafts and the last successful read; request generations discard stale results.
 
+L'aggiornamento manuale usa una piccola icona secondary a destra di «Storico», con nome accessibile «Aggiorna ordini». La stessa icona ruota durante le riletture automatiche e manuali: completa almeno un giro, continua finché tutte le letture sono terminate e si ferma anche dopo errori. Durante l'aggiornamento o un comando il pulsante è disabilitato; con movimento ridotto l'indicatore conserva lo stato accessibile senza rotazione. Snapshot dell’incremento verificato localmente con lint, typecheck, 532 test client, build di produzione e quattro scenari Playwright sulla build isolata; nessuna nuova verifica online.
+
 Le schede operative mostrano data e ora di creazione al posto del codice, nel formato `2 dicembre 2026 - 16:43` e nel fuso già previsto dalla sede. La data non si ripete sotto i prodotti. Il codice completo compare nei dettagli sotto «Codice Ordine:».
 
 The separate demo `OrdersScreen` continues to use local orders, notifications, deterministic progression, simulated tracking and feedback. `orders-model` belongs to that demo; it is not used by the persistent screen.

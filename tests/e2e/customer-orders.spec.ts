@@ -4,6 +4,54 @@ import type { IndividualCheckoutResult } from "@pizzaos/domain";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3761";
 const serviceOrigin = "http://127.0.0.1:3764";
 
+test("l'icona secondary nello Storico aggiorna gli ordini e completa la rotazione", async ({ page, context }, testInfo) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${clientOrigin}/ordina/ordini`);
+  const history = page.getByRole("region", { name: "Storico", exact: true });
+  const refresh = history.getByRole("button", { name: "Aggiorna ordini", exact: true });
+  const icon = refresh.locator("svg");
+  await expect(refresh).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByText("Aggiorna ordini", { exact: true })).toHaveCount(0);
+  const title = await history.getByRole("heading", { name: "Storico", exact: true }).boundingBox();
+  const bounds = await icon.boundingBox();
+  expect(title).not.toBeNull();
+  expect(bounds).not.toBeNull();
+  expect(Math.abs(bounds!.y + bounds!.height / 2 - title!.y - title!.height / 2)).toBeLessThan(2);
+  expect(bounds!.x).toBeGreaterThan(title!.x + title!.width);
+  expect(await icon.evaluate(element => {
+    const style = getComputedStyle(element);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--pizzaos-color-secondary)";
+    element.parentElement!.append(probe);
+    const matches = style.color === getComputedStyle(probe).color
+      && Math.abs(parseFloat(style.width) - parseFloat(getComputedStyle(element.parentElement!).fontSize)) < 0.1;
+    probe.remove();
+    return matches;
+  })).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("orders-refresh-mobile.png"), fullPage: true });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/pilot/v1/pilot/orders*", async route => { await pending; await route.continue(); });
+  const request = page.waitForRequest(request => request.url().includes("/api/pilot/v1/pilot/orders"));
+  await refresh.click();
+  await request;
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveAttribute("aria-busy", "true");
+  await expect(icon).toHaveCSS("animation-duration", "0.6s");
+  await expect.poll(() => icon.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
+  release();
+  await expect(refresh).toBeEnabled();
+  await expect(refresh).toHaveAttribute("aria-busy", "false");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await refresh.click();
+  await expect(icon).toHaveCSS("transform", "none");
+  await expect(refresh).toBeEnabled();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(refresh).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("orders-refresh-desktop.png"), fullPage: true });
+});
+
 test("la persona in copertina apre il login ospite e il profilo autenticato", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina`);

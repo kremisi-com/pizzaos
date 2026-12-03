@@ -59,6 +59,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
   const [contacts, setContacts] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone">[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [reordered, setReordered] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -68,6 +69,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
   const mounted = useRef(false);
   const commandInFlight = useRef(false);
   const lastRefresh = useRef(refreshVersion);
+  const pendingReads = useRef(new Set<symbol>());
 
   const expireSession = useCallback(() => {
     account.current = null; requestVersion.current++;
@@ -78,6 +80,9 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
     const actorId = account.current;
     if (!actorId) return;
     const version = ++requestVersion.current;
+    const read = Symbol();
+    pendingReads.current.add(read);
+    setRefreshing(true);
     try {
       const next = await api.orders();
       if (mounted.current && version === requestVersion.current && actorId === account.current) {
@@ -91,6 +96,8 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
         if (accessError(failure)) expireSession();
         setError(errorMessage(failure));
       }
+    } finally {
+      pendingReads.current.delete(read);
     }
   }, [api, expireSession]);
   const load = useCallback(async () => {
@@ -110,8 +117,9 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
     } finally { if (mounted.current) setLoaded(true); }
   }, [api, readOrders, expireSession]);
   useEffect(() => {
+    const reads = pendingReads.current;
     mounted.current = true; void load();
-    return () => { mounted.current = false; account.current = null; };
+    return () => { mounted.current = false; account.current = null; reads.clear(); };
   }, [load]);
   useEffect(() => {
     if (!session?.actor) return;
@@ -208,7 +216,6 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
       <a href="/ordina" className={poc.backLink}>← Home</a>
       {session?.actor && <span className={poc.orderCount}>{orders.length} {orders.length === 1 ? "ordine" : "ordini"}</span>}
     </div><h1 id="customer-orders-title" className={poc.title}>Ordini passati</h1><p className={poc.subtitle}>Riordina in un tap o rivedi i dettagli del tuo storico.</p>
-      {session?.actor && <div className={styles.actions}><Button variant="secondary" disabled={busy} onClick={() => void readOrders()}>Aggiorna ordini</Button></div>}
     </header>
     {!loaded && <p className={styles.message} role="status">Caricamento degli ordini…</p>}
     {error && <div className={styles.error} role="alert"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void load()}>Riprova</Button></div>}
@@ -225,7 +232,21 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
           <div className={styles.total}><span>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span><strong>{money(order.quote.totalCents)}</strong></div>
           <details open><summary>Vedi dettagli</summary>{details(order)}</details>
         </article>)}
-        <section className={poc.historySection} aria-label="Storico"><h2 className={poc.sectionLabel}>Storico</h2>
+        <section className={poc.historySection} aria-label="Storico">
+          <div className={`${poc.sectionLabel} ${styles.historyHeading}`}>
+            <h2>Storico</h2>
+            <button type="button" className={styles.refreshButton} aria-label="Aggiorna ordini" aria-busy={refreshing}
+              disabled={busy || refreshing} onClick={() => {
+                if (!commandInFlight.current && pendingReads.current.size === 0) void readOrders();
+              }}>
+              <svg className={refreshing ? styles.refreshing : undefined} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                onAnimationIteration={() => { if (pendingReads.current.size === 0) setRefreshing(false); }}>
+                <path d="M20 7v5h-5M4 17v-5h5" />
+                <path d="M6.1 7a7 7 0 0 1 11.55-1.6L20 8M4 16l2.35 2.6A7 7 0 0 0 17.9 17" />
+              </svg>
+            </button>
+          </div>
           {loaded && orders.length === 0 && !error && <p className={poc.emptyState}>Non hai ancora inviato ordini.</p>}
           {loaded && orders.length > 0 && history.length === 0 && <p className={poc.emptyState}>Nessun ordine nello storico.</p>}
           <ul className={poc.historyList}>{history.map(order => <li key={order.id} className={poc.historyItem}>
