@@ -28,10 +28,10 @@ test("sceglie sfondo, trascina e ingrandisce il crop, poi lo ritrova nel client"
     context.fillStyle = "#003d59"; context.fillRect(320, 0, 160, 320);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  const initialSave = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const initialSave = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") });
   expect((await initialSave).ok()).toBe(true);
-  const colorSave = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const colorSave = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByLabel("Codice colore dello sfondo", { exact: true }).fill("#6c1481");
   await page.getByLabel("Codice colore dello sfondo", { exact: true }).blur();
   expect((await colorSave).ok()).toBe(true);
@@ -50,7 +50,7 @@ test("sceglie sfondo, trascina e ingrandisce il crop, poi lo ritrova nel client"
   await page.mouse.move(box!.x + box!.width / 2 + 30, box!.y + box!.height / 2 + 15, { steps: 5 });
   await page.mouse.up();
   await page.screenshot({ path: ".codex/evidence/logo-presentation/admin-editor.png" });
-  const cropSave = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT" && response.request().postDataJSON().logoCrop?.zoom === 2);
+  const cropSave = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT" && response.request().postDataJSON().logoCrop?.zoom === 2);
   await editor.getByRole("button", { name: "Applica ritaglio", exact: true }).click();
   const saved = await cropSave; expect(saved.ok()).toBe(true);
   const crop = saved.request().postDataJSON().logoCrop as { x: number; y: number; zoom: number };
@@ -70,7 +70,7 @@ test("sceglie sfondo, trascina e ingrandisce il crop, poi lo ritrova nel client"
   expect(mobileDialog!.x + mobileDialog!.width).toBeLessThanOrEqual(391);
   await page.screenshot({ path: ".codex/evidence/logo-presentation/admin-editor-mobile.png" });
   await editor.getByRole("button", { name: "Annulla", exact: true }).click();
-  const siteSave = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT" && response.request().postDataJSON().orderingSubdomain === "roma-logo");
+  const siteSave = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT" && response.request().postDataJSON().orderingSubdomain === "roma-logo");
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("roma-logo");
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
   expect((await siteSave).ok()).toBe(true);

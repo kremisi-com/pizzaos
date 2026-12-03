@@ -8,19 +8,19 @@ test("salva gli extra del Magazzino quando il campo perde il focus", async ({ co
   await page.goto(`${adminOrigin}/operazioni/magazzino`);
   const stock = page.getByLabel("Scorta Impasto", { exact: true });
   await stock.fill("15");
-  const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
+  const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
   await stock.press("Tab");
   const response = await saved;
   expect(response.ok(), await response.text()).toBe(true);
   await page.reload();
   await expect(page.getByLabel("Scorta Impasto", { exact: true })).toHaveValue("15");
-  const enabled = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
+  const enabled = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
   await page.getByLabel("Possibile extra Impasto", { exact: true }).check();
   expect((await enabled).ok()).toBe(true);
   for (const label of ["Prezzo extra Impasto in euro", "Dose per aggiunta Impasto"]) {
     const field = page.getByLabel(label, { exact: true });
     await field.fill("1");
-    const savedExtra = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
+    const savedExtra = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
     await page.getByRole("heading", { name: "Magazzino ingredienti", exact: true }).click();
     const response = await savedExtra;
     expect(response.ok(), await response.text()).toBe(true);
@@ -129,7 +129,7 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   const beforeDrop = await (await context.request.get(path)).json() as IndividualStore;
   expect(beforeDrop.configurationRevision).toBe(beforeDrag.configurationRevision);
   await page.screenshot({ path: "test-results/inventory-extras/extra-order-drag.png" });
-  const saving = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
+  const saving = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
   await page.mouse.up();
   expect((await saving).ok()).toBe(true);
   await expect(rows.first()).toContainText("Olive");
@@ -175,4 +175,57 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   expect((await close.boundingBox())?.y).toBe(beforeScroll?.y);
   await close.click();
+});
+
+test("due sessioni conservano campi indipendenti dello stesso ingrediente e rifiutano il conflitto scorta", async ({ browser, context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
+  const other = await browser.newContext();
+  await other.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin }]);
+  const path = `${adminOrigin}/api/pilot/v1/pilot/stores/roma`;
+  try {
+    const initial = await (await context.request.get(path)).json() as IndividualStore;
+    const index = initial.ingredients.findIndex(item => item.id === "dough");
+    expect(index).toBeGreaterThanOrEqual(0);
+    const stockBefore = initial.ingredients[index].stock;
+    if (stockBefore === null || stockBefore < 2) throw new Error("Il fixture richiede una scorta tracciata disponibile.");
+    const originalName = initial.ingredients[index].name;
+    const renamed = `${originalName} 00`;
+    const remote = await other.newPage();
+    await page.goto(`${adminOrigin}/operazioni/magazzino`);
+    await remote.goto(`${adminOrigin}/operazioni/magazzino`);
+    const localName = page.getByLabel(`Nome ingrediente ${index + 1}`, { exact: true });
+    // Keep a local edit open while the other session saves another field of the same ingredient.
+    await localName.fill(renamed);
+    const remoteStock = remote.getByLabel(`Scorta ${originalName}`, { exact: true });
+    await remoteStock.fill(String(stockBefore - 1));
+    const consumed = remote.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
+    await remoteStock.press("Tab");
+    const consumedResponse = await consumed;
+    expect(consumedResponse.ok(), await consumedResponse.text()).toBe(true);
+    const renameSave = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
+    await localName.press("Tab");
+    const renamedResponse = await renameSave;
+    expect(renamedResponse.ok(), await renamedResponse.text()).toBe(true);
+    const afterRename = await (await context.request.get(path)).json() as IndividualStore;
+    expect(afterRename.ingredients.find(item => item.id === "dough")).toMatchObject({ name: renamed, stock: stockBefore - 1 });
+    await expect(page.getByLabel(`Scorta ${renamed}`, { exact: true })).toHaveValue(String(stockBefore - 1));
+
+    // Both sessions now edit stock from the same baseline; only the remote write may win.
+    await remote.reload();
+    const localStock = page.getByLabel(`Scorta ${renamed}`, { exact: true });
+    await localStock.fill(String(stockBefore + 5));
+    const winningStock = remote.getByLabel(`Scorta ${renamed}`, { exact: true });
+    await winningStock.fill(String(stockBefore - 2));
+    const winner = remote.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
+    await winningStock.press("Tab");
+    const winnerResponse = await winner;
+    expect(winnerResponse.ok(), await winnerResponse.text()).toBe(true);
+    const conflict = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
+    await localStock.press("Tab");
+    expect((await conflict).status()).toBe(409);
+    await expect(page.getByRole("button", { name: "Riprova salvataggio", exact: true })).toBeVisible();
+    await expect(localStock).toHaveValue(String(stockBefore + 5));
+    const afterConflict = await (await context.request.get(path)).json() as IndividualStore;
+    expect(afterConflict.ingredients.find(item => item.id === "dough")).toMatchObject({ name: renamed, stock: stockBefore - 2 });
+  } finally { await other.close(); }
 });

@@ -54,6 +54,11 @@ afterEach(() => {
 });
 
 describe("runtime configuration public contract", () => {
+  it("keeps Google delivery search separate from Geoapify store geocoding", () => {
+    const env = { ...validEnvironment(), GOOGLE_MAPS_API_KEY: "  google-test-key  ", GEOAPIFY_API_KEY: "geoapify-test-key" };
+    expect(readRuntimeConfiguration(env)).toMatchObject({ googleMapsApiKey: "google-test-key", geoapifyApiKey: "geoapify-test-key" });
+    expect(readRuntimeConfiguration(validEnvironment()).googleMapsApiKey).toBeUndefined();
+  });
   it("returns provider configuration, canonical origins and normalized superadmins", () => {
     const env = validEnvironment();
     expect(readRuntimeConfiguration(env)).toEqual({

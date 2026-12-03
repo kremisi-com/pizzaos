@@ -144,8 +144,7 @@ export function DeliveryAddressField({ storeId, address, search, onChange, disab
       setOpen(true);
     }}>Riprova ricerca</button>}
     {(suggestions.length > 0 || hasDeliveryPoint(address)) && <p className={styles.credit}>
-      Ricerca con <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>
-      {" · © "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
+      <span translate="no">Google Maps</span>
     </p>}
   </div>;
 }

@@ -1,33 +1,43 @@
-# Port proposto, da approvare prima dell'implementazione
+# Contratti pubblici della fase 02
 
-Tipi richiamati: IndividualIngredient e IndividualStore dal contratto domain esistente. Omissione = campo non modificato; null è un valore esplicito dove ammesso. La configurazione extra commerciale esclude order: l'ordine usa un comando separato.
+Affinamento del piano approvato: il form può accodare modifiche a più ingredienti prima di ricevere una risposta. Un unico comando batch mantiene l'atomicità, evitando applicazioni parziali fra singole chiamate. Non richiede una nuova lettura prima di scrivere.
 
 ```ts
+import type { IndividualIngredient, IndividualStore, MenuFoodInformation } from "@pizzaos/domain";
 type ExpectedChange<T> = { expected: T; value: T };
-type ExtraDetails = Omit<NonNullable<IndividualIngredient['extra']>, 'order'>;
+type InventoryExtraDetails = Omit<NonNullable<IndividualIngredient['extra']>, 'order'>;
 interface IngredientChanges {
   name?: ExpectedChange<string>;
   stock?: ExpectedChange<number | null>;
-  food?: ExpectedChange<IndividualIngredient['food']>;
-  extra?: ExpectedChange<ExtraDetails | undefined>;
+  food?: ExpectedChange<MenuFoodInformation>;
+  extra?: ExpectedChange<InventoryExtraDetails | null>;
+}
+interface InventoryMutation {
+  updates: readonly { ingredientId: string; changes: IngredientChanges }[];
+  creations: readonly IndividualIngredient[];
+  extraOrder?: readonly { ingredientId: string; expected: number | null; value: number }[];
 }
 interface InventoryApi {
-  /** Legge dati operatore correnti, soggetti ai permessi della sede. */
-  inventory(storeId: string): Promise<IndividualIngredient[]>;
-  /** Tutti i campi attesi devono coincidere; scrittura interamente atomica. */
-  updateIngredient(storeId: string, ingredientId: string,
-    changes: IngredientChanges): Promise<IndividualIngredient>;
-  /** ID già presente rifiutato, nessuna sovrascrittura. */
-  createIngredient(storeId: string, ingredient: IndividualIngredient): Promise<IndividualIngredient>;
-  /** Batch atomico, non modifica i dati commerciali degli extra. */
-  orderExtras(storeId: string, changes: readonly {
-    ingredientId: string; expected: number | null; value: number;
-  }[]): Promise<IndividualIngredient[]>;
+  /** Tutte le precondizioni e invarianti verificate nella stessa transazione. */
+  saveInventory(storeId: string, mutation: InventoryMutation): Promise<IndividualStore>;
+}
+type StoreProfileInput = Omit<IndividualStore, 'ingredients' | 'products' | 'menu'>;
+interface StoreProfileApi {
+  /** Conserva ingredienti, prodotti e menu correnti; usa la revisione sede attuale. */
+  saveProfile(store: StoreProfileInput, addressConfirmation?: string): Promise<IndividualStore>;
 }
 ```
 
-Per il trasporto HTTP definire uno schema JSON esplicito per cancellare valori opzionali (null nel contratto wire), senza affidarsi a undefined serializzato. food mancante e liste vuote seguono la normalizzazione corrente dichiarata; gli esempi di equivalenza vanno fissati prima dei test.
+Port server: `service.inventory.save(actor, storeId, mutation)` e `service.profile.save(actor, store, confirmation?)`; i metodi server ricevono l'attore verificato. Le capability sono disponibili sul servizio reale; i fixture senza feature possono ometterle. I port browser vengono esportati dall'entry point domain e implementati dall'adapter admin.
 
-Precondizioni: operatore autorizzato, ingredienti esistenti per update/batch, almeno un campo ammesso, input valido. Valori attesi confrontati semanticamente nel server. Postcondizioni: campi estranei conservati; risposta canonica; riserve protette; eventi dopo commit. Errori: forbidden/unauthorized, not_found, invalid_input, revision_conflict e inventory_changed secondo semantica corrente. Il conflitto non scrive parzialmente.
+HTTP: PUT `/v1/pilot/stores/:id/inventory`, body InventoryMutation; PUT `/v1/pilot/stores/:id/profile`, body StoreProfileInput con addressConfirmation opzionale. Identità e sede autorizzate su ogni richiesta; le route non sono esposte sul dominio rider/cliente. La lettura resta `catalog`. Risposta IndividualStore canonica operatore; il frontend conserva modifiche locali accodate. I token operatore non sono pubblici.
 
-IngredientRemovalApi resta il contratto di rimozione. Il salvataggio del Profilo deve avere un contratto che escluda ingredienti; creare una sede resta separato. Gli endpoint e lo schema completo del Profilo vanno definiti nell'incremento prima di implementare i test: la migrazione non è completa finché un writer completo può ripristinare il Magazzino. Nessun nuovo campo operatore esposto ai clienti.
+Omissione = nessuna modifica; null esplicito solo dove ammesso. food assente è equivalente a `{contains:[],mayContain:[]}`; non generare modifiche per sole normalizzazioni. Un ingrediente modificato può normalizzare la propria dichiarazione assente senza toccare altri ingredienti. extra assente è null; expected/value riguardano dati commerciali senza order e non sovrascrivono order. Le posizioni assenti sono null nel comando, mai undefined sul wire. L'ordine batch è indipendente dai dati commerciali.
+
+Tutti i campi attesi devono coincidere semanticamente. Esempio: nome Farina → Farina 00 con scorta consumata 20 → 19 riesce e conserva 19. Scorta attesa 20, corrente 19, proposta 25 fallisce con revision_conflict e non scrive. Array mantengono l'ordine. Un batch con un solo conflitto non modifica nessuna voce. Ingredienti duplicati nel batch, campi sconosciuti, aggiornamenti senza campi o valori fuori contratto sono invalid_input, senza coercizione di stringhe/numeri/booleani.
+
+Creazione con ID già presente restituisce revision_conflict senza sovrascrivere. Creazioni senza nome o con ingredienti invalidi sono invalid_input. La rimozione resta IngredientRemovalApi; non è accettata da questo comando. Un risultato sotto riserva è inventory_changed e non scrive. Permessi: unauthorized/forbidden; riferimento inesistente: not_found. Gli extra restano soggetti alle validazioni commerciali attuali.
+
+Profilo non accetta ingredients/products/menu: eventuali chiavi aggiuntive sono rifiutate. Conserva revisione globale, token indirizzo, calendario e verifiche media attuali. Il vecchio saveStore conserva la verifica globale (nessun writer obsoleto diventa sicuro solo perché è vecchio); il nuovo admin usa il Profilo dedicato. Creazione sede e fixture/import espliciti mantengono saveStore. Nessun fallback silenzioso ai vecchi salvataggi da Magazzino o Profilo.
+
+Errori conservano la bozza, senza retry automatico con valori expected nuovi. L'esito incerto conserva la bozza per riconciliazione esplicita, completata dal lifecycle della fase 03.

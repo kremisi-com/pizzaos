@@ -295,6 +295,23 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       throw new OrderingError("invalid_input", "Ritaglio del logo non valido.");
     }
   }
+  if (service.inventory) {
+    const inventory = service.inventory;
+    app.put<{ Params: { id: string }; Body: import("@pizzaos/domain").InventoryMutation }>("/v1/pilot/stores/:id/inventory", async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      return inventory.save(await options.authenticate(request), request.params.id, request.body);
+    });
+  }
+  if (service.profile) {
+    const profile = service.profile;
+    app.put<{ Params: { id: string }; Body: import("@pizzaos/domain").StoreProfileInput & { addressConfirmation?: string } }>("/v1/pilot/stores/:id/profile", async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      if (!request.body || typeof request.body !== "object" || Array.isArray(request.body)) throw new OrderingError("invalid_input", "Profilo non valido.");
+      if (request.params.id !== request.body.id) throw new OrderingError("invalid_input", "La sede non corrisponde.");
+      const { addressConfirmation, ...configuration } = request.body;
+      return profile.save(await options.authenticate(request), configuration, addressConfirmation);
+    });
+  }
   app.put<{ Params: { id: string }; Body: IndividualStore & { addressConfirmation?: string } }>("/v1/pilot/stores/:id", { preValidation: rawLogoPresentation, schema: { body: store } }, async (request, reply) => {
     if (request.params.id !== request.body.id) return reply.code(400).send({ code: "invalid_input", message: "La sede non corrisponde." });
     const { addressConfirmation, ...configuration } = request.body;

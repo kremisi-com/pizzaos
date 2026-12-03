@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IndividualApi, IndividualStore } from "@pizzaos/domain";
+import type { IndividualApi, IndividualStore, InventoryApi, InventoryMutation, StoreProfileApi } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import { IndividualOperationsShell } from "../composition/individual-operations-shell";
 import { AdminToastProvider } from "../composition/admin-toast";
@@ -15,6 +15,8 @@ function reorderObjectKeys<T>(value: T): T {
   return value;
 }
 
+const conflict = () => Object.assign(new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica."), { code: "revision_conflict" });
+
 function fixture(initial: Partial<IndividualStore> = {}, response: (store: IndividualStore) => IndividualStore = store => store) {
   let current: IndividualStore = {
     id: "roma", name: "Roma", address: "Via Roma 10", latitude: 41.9, longitude: 12.5,
@@ -23,159 +25,292 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
     ...initial
   };
   const unexpected = async (): Promise<never> => { throw new Error("Operazione imprevista"); };
-  const saveStore = vi.fn<IndividualApi["saveStore"]>(async input => {
-    current = { ...input, configurationRevision: "saved" };
+  const saveStore = vi.fn<IndividualApi["saveStore"]>(unexpected);
+  const catalog = vi.fn<IndividualApi["catalog"]>(async () => structuredClone(current));
+  const saveInventory = vi.fn<InventoryApi["saveInventory"]>(async (storeId, mutation) => {
+    expect(storeId).toBe(current.id);
+    const next = structuredClone(current);
+    for (const update of mutation.updates) {
+      const ingredient = next.ingredients.find(item => item.id === update.ingredientId);
+      if (!ingredient) throw conflict();
+      for (const key of ["name", "stock", "food", "extra"] as const) {
+        const change = update.changes[key];
+        if (!change) continue;
+        let actual: unknown = ingredient[key];
+        if (key === "food") actual ??= { contains: [], mayContain: [] };
+        if (key === "extra") {
+          const extra = ingredient.extra;
+          actual = extra ? Object.fromEntries(Object.entries(extra).filter(([field]) => field !== "order")) : null;
+        }
+        try { expect(actual).toEqual(change.expected); } catch { throw conflict(); }
+      }
+      if (update.changes.name) ingredient.name = update.changes.name.value;
+      if (update.changes.stock) ingredient.stock = update.changes.stock.value;
+      if (update.changes.food) ingredient.food = update.changes.food.value;
+      if (update.changes.extra) {
+        const value = update.changes.extra.value;
+        ingredient.extra = value === null ? undefined : { ...value, ...(ingredient.extra?.order === undefined ? {} : { order: ingredient.extra.order }) };
+      }
+    }
+    for (const creation of mutation.creations) {
+      if (next.ingredients.some(item => item.id === creation.id)) throw conflict();
+      next.ingredients.push(structuredClone(creation));
+    }
+    for (const change of mutation.extraOrder ?? []) {
+      const ingredient = next.ingredients.find(item => item.id === change.ingredientId);
+      if (!ingredient?.extra || (ingredient.extra.order ?? null) !== change.expected) throw conflict();
+      ingredient.extra.order = change.value;
+    }
+    current = { ...next, configurationRevision: "saved" };
     return response(structuredClone(current));
   });
-  const api: IndividualApi = {
+  const saveProfile = vi.fn<StoreProfileApi["saveProfile"]>(async input => {
+    expect(input).not.toHaveProperty("ingredients");
+    expect(input).not.toHaveProperty("products");
+    expect(input).not.toHaveProperty("menu");
+    current = { ...current, ...input, configurationRevision: "saved" };
+    return response(structuredClone(current));
+  });
+  const api: IndividualApi & InventoryApi & StoreProfileApi = {
     session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma"] }),
-    stores: async () => [structuredClone(current)], catalog: async () => structuredClone(current),
-    orders: async () => [], saveStore,
+    stores: async () => [structuredClone(current)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile,
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);
   renderDom(<AdminToastProvider><IndividualOperationsShell /></AdminToastProvider>);
-  return { saveStore, change: (change: Partial<IndividualStore>) => { current = { ...current, ...change }; } };
+  return { saveStore, saveInventory, saveProfile, catalog,
+    change: (change: Partial<IndividualStore>) => { current = { ...current, ...change }; },
+    snapshot: () => structuredClone(current)
+  };
 }
 
-beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, "", "/operazioni/profilo"); });
+beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, "", "/operazioni/magazzino"); });
 afterEach(() => { cleanupDom(); vi.clearAllMocks(); });
 
+async function changeStock(value: string) {
+  const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
+  domFireEvent.change(stock, { target: { value } });
+  domFireEvent.blur(stock);
+  return stock;
+}
+
+function stockMutation(expected: number | null, value: number | null): InventoryMutation {
+  return { updates: [{ ingredientId: "farina", changes: { stock: { expected, value } } }], creations: [] };
+}
+
 describe("salvataggio configurazione dalla bozza operatore", () => {
-  it("salva dopo una rilettura con le sole chiavi degli ingredienti riordinate", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
-    const f = fixture();
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    domFireEvent.change(stock, { target: { value: "12" } });
-    f.change({ ingredients: [{ stock: 10, name: "Farina", id: "farina" }], contactPhone: "0612345", configurationRevision: "remote" });
+  it("conserva il successo già mostrato quando un campo invariato perde di nuovo il focus", async () => {
+    const f = fixture({}, reorderObjectKeys);
+    const stock = await changeStock("12");
+    const success = await domScreen.findByText("Configurazione salvata.");
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    stock.focus();
     domFireEvent.blur(stock);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(1));
-    expect(f.saveStore.mock.lastCall?.[0]).toMatchObject({
-      configurationRevision: "remote", contactPhone: "0612345", ingredients: [{ id: "farina", name: "Farina", stock: 12 }]
-    });
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(domScreen.getByText("Configurazione salvata.")).toBe(success);
+    expect(stock.value).toBe("12");
+    expect(domScreen.queryByRole("button", { name: "Riprova salvataggio" })).toBeNull();
+  });
+
+  it("invia solo la scorta cambiata senza rileggere il catalogo o riscrivere la sede", async () => {
+    const f = fixture();
+    await domScreen.findByLabelText("Scorta Farina");
+    const reads = f.catalog.mock.calls.length;
+    f.change({ ingredients: [{ stock: 10, name: "Farina", id: "farina" }], contactPhone: "0612345", configurationRevision: "remote" });
+    const stock = await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    expect(f.saveInventory).toHaveBeenCalledWith("roma", stockMutation(10, 12));
+    expect(f.catalog).toHaveBeenCalledTimes(reads);
+    expect(f.saveStore).not.toHaveBeenCalled();
     await domScreen.findByText("Configurazione salvata.");
+    expect(f.snapshot()).toMatchObject({ contactPhone: "0612345", ingredients: [{ stock: 12 }] });
     expect(domScreen.getByLabelText("Scorta Farina")).toBe(stock);
     expect(stock.value).toBe("12");
   });
 
   it("usa la risposta canonica con chiavi riordinate nei salvataggi consecutivi", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
     const f = fixture({}, reorderObjectKeys);
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    domFireEvent.change(stock, { target: { value: "12" } });
-    domFireEvent.blur(stock);
+    const stock = await changeStock("12");
     await domScreen.findByText("Configurazione salvata.");
     domFireEvent.change(stock, { target: { value: "15" } });
     domFireEvent.blur(stock);
     stock.focus();
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(2));
-    expect(f.saveStore.mock.lastCall?.[0]).toMatchObject({ configurationRevision: "saved", ingredients: [{ stock: 15 }] });
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(2));
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", stockMutation(12, 15)]);
     expect(domScreen.getByLabelText("Scorta Farina")).toBe(stock);
     expect(stock.value).toBe("15");
     expect(document.activeElement).toBe(stock);
   });
 
-  it("conserva la modifica in coda quando la prima risposta riordina le chiavi", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
-    const f = fixture();
+  it("conserva modifiche in coda e scorte remote indipendenti nella risposta canonica", async () => {
+    const f = fixture({ ingredients: [{ id: "farina", name: "Farina", stock: 10 }, { id: "latte", name: "Latte", stock: 20 }] });
     let finish!: (store: IndividualStore) => void;
-    f.saveStore.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    domFireEvent.change(stock, { target: { value: "12" } });
-    domFireEvent.blur(stock);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(1));
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const stock = await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
     expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
     domFireEvent.change(stock, { target: { value: "15" } });
     domFireEvent.blur(stock);
+    const name = domScreen.getByLabelText<HTMLInputElement>("Nome ingrediente 2");
+    domFireEvent.change(name, { target: { value: "Latte intero" } });
+    domFireEvent.blur(name);
     stock.focus();
-    expect(f.saveStore).toHaveBeenCalledTimes(1);
-    const saved = { ...f.saveStore.mock.calls[0][0], configurationRevision: "first-saved", contactPhone: "0612345" };
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    const saved = f.snapshot();
+    saved.configurationRevision = "first-saved";
+    saved.ingredients[0].stock = 12;
+    saved.ingredients[1].stock = 19;
     f.change(saved);
     finish(reorderObjectKeys(saved));
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(2));
-    expect(f.saveStore.mock.lastCall?.[0]).toMatchObject({
-      configurationRevision: "first-saved", contactPhone: "0612345", ingredients: [{ id: "farina", name: "Farina", stock: 15 }]
-    });
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(2));
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [
+      { ingredientId: "farina", changes: { stock: { expected: 12, value: 15 } } },
+      { ingredientId: "latte", changes: { name: { expected: "Latte", value: "Latte intero" } } }
+    ], creations: [] }]);
     await domScreen.findByText("Configurazione salvata.");
+    expect(f.snapshot().ingredients).toMatchObject([{ stock: 15 }, { name: "Latte intero", stock: 19 }]);
+    expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Latte intero").value).toBe("19");
     expect(domScreen.getByLabelText("Scorta Farina")).toBe(stock);
-    expect(stock.value).toBe("15");
     expect(document.activeElement).toBe(stock);
   });
 
-  it("protegge una variazione reale della scorta anche con chiavi riordinate", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
+  it("conserva il consumo remoto della scorta rinominando lo stesso ingrediente", async () => {
     const f = fixture();
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    domFireEvent.change(stock, { target: { value: "12" } });
+    const name = await domScreen.findByLabelText("Nome ingrediente 1");
+    const reads = f.catalog.mock.calls.length;
+    f.change({ ingredients: [{ stock: 9, name: "Farina", id: "farina" }] });
+    domFireEvent.change(name, { target: { value: "Farina 00" } });
+    domFireEvent.blur(name);
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [{ ingredientId: "farina", changes: { name: { expected: "Farina", value: "Farina 00" } } }], creations: [] }]);
+    await domScreen.findByText("Configurazione salvata.");
+    expect(f.snapshot().ingredients[0]).toMatchObject({ name: "Farina 00", stock: 9 });
+    expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Farina 00").value).toBe("9");
+    expect(f.catalog).toHaveBeenCalledTimes(reads);
+  });
+
+  it("conserva le modifiche remote di un altro ingrediente senza includerlo nel comando", async () => {
+    const f = fixture({ ingredients: [{ id: "farina", name: "Farina", stock: 10 }, { id: "latte", name: "Latte", stock: 20 }] });
+    await domScreen.findByLabelText("Scorta Farina");
+    f.change({ ingredients: [{ id: "farina", name: "Farina", stock: 10 }, { id: "latte", name: "Latte", stock: 19 }] });
+    await changeStock("12");
+    await domScreen.findByText("Configurazione salvata.");
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", stockMutation(10, 12)]);
+    expect(f.snapshot().ingredients[1].stock).toBe(19);
+  });
+
+  it("protegge una variazione reale della scorta senza ritentare né rileggere", async () => {
+    const f = fixture();
+    await domScreen.findByLabelText("Scorta Farina");
+    const reads = f.catalog.mock.calls.length;
     f.change({ ingredients: [{ stock: 9, name: "Farina", id: "farina" }], configurationRevision: "remote" });
-    domFireEvent.blur(stock);
+    const stock = await changeStock("12");
     await domScreen.findByRole("button", { name: "Riprova salvataggio" });
-    expect(f.saveStore).not.toHaveBeenCalled();
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", stockMutation(10, 12)]);
+    expect(f.catalog).toHaveBeenCalledTimes(reads);
+    expect(f.snapshot().ingredients[0].stock).toBe(9);
     expect(stock.value).toBe("12");
     expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
   });
 
-  it("considera concorrente il riordino dell'elenco ingredienti e conserva la bozza", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
-    const farina = { id: "farina", name: "Farina", stock: 10 };
-    const latte = { id: "latte", name: "Latte", stock: 20 };
-    const f = fixture({ ingredients: [farina, latte] });
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    domFireEvent.change(stock, { target: { value: "12" } });
-    f.change({ ingredients: [latte, farina], configurationRevision: "remote" });
-    domFireEvent.blur(stock);
-    await domScreen.findByRole("button", { name: "Riprova salvataggio" });
-    expect(f.saveStore).not.toHaveBeenCalled();
-    expect(stock.value).toBe("12");
-    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
-  });
-
-  it("salva il Magazzino più volte senza rimontare i campi e conserva gli aggiornamenti indipendenti", async () => {
-    window.history.replaceState(null, "", "/operazioni/magazzino");
+  it("accoda creazione e modifica in un unico batch dopo un salvataggio pendente", async () => {
     const f = fixture();
-    const stock = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
-    expect(domScreen.queryByRole("button", { name: "Salva configurazione" })).toBeNull();
-    domFireEvent.change(stock, { target: { value: "12" } });
-    domFireEvent.blur(stock);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(1));
+    let finish!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await changeStock("12");
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    domFireEvent.click(domScreen.getByRole("button", { name: "Aggiungi ingrediente" }));
+    const name = domScreen.getByLabelText("Nome ingrediente 2");
+    domFireEvent.change(name, { target: { value: "Latte" } });
+    domFireEvent.blur(name);
+    await changeStock("15");
+    const saved = f.snapshot();
+    saved.ingredients[0].stock = 12;
+    saved.configurationRevision = "saved";
+    f.change(saved);
+    finish(reorderObjectKeys(saved));
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(2));
+    const mutation = f.saveInventory.mock.lastCall![1];
+    expect(mutation.updates).toEqual(stockMutation(12, 15).updates);
+    expect(mutation.creations).toHaveLength(1);
+    expect(mutation.creations[0]).toMatchObject({ name: "Latte" });
+    expect(mutation.creations[0].id).not.toBe("farina");
     await domScreen.findByText("Configurazione salvata.");
-    f.change({ contactPhone: "0612345", configurationRevision: "remote" });
-    domFireEvent.change(stock, { target: { value: "15" } });
-    domFireEvent.blur(stock);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(2));
-    expect(f.saveStore.mock.lastCall?.[0]).toMatchObject({
-      contactPhone: "0612345", configurationRevision: "remote", ingredients: [{ stock: 15 }]
-    });
-    expect(domScreen.getByLabelText("Scorta Farina")).toBe(stock);
-    expect(stock.value).toBe("15");
+    expect(f.snapshot().ingredients).toHaveLength(2);
+    expect(f.saveStore).not.toHaveBeenCalled();
   });
 
-  it("invia la revisione della rilettura e conserva i campi indipendenti modificati altrove", async () => {
+  it("separa il riordino extra dai dettagli commerciali e dalle scorte", async () => {
+    const f = fixture({ ingredients: [
+      { id: "farina", name: "Farina", stock: 10, extra: { enabled: true, priceCents: 100, dose: 1, order: 0 } },
+      { id: "latte", name: "Latte", stock: 20, extra: { enabled: true, priceCents: 150, dose: 2, order: 1 } }
+    ] });
+    await domScreen.findByLabelText("Scorta Farina");
+    const reads = f.catalog.mock.calls.length;
+    domFireEvent.click(domScreen.getByRole("button", { name: "Imposta ordine extra" }));
+    domFireEvent.click(domScreen.getByRole("button", { name: "Sposta su Latte" }));
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [], creations: [], extraOrder: [
+      { ingredientId: "farina", expected: 0, value: 1 }, { ingredientId: "latte", expected: 1, value: 0 }
+    ] }]);
+    await domScreen.findByText("Configurazione salvata.");
+    expect(f.catalog).toHaveBeenCalledTimes(reads);
+    domFireEvent.click(domScreen.getByRole("button", { name: "Chiudi" }));
+    const price = domScreen.getByLabelText("Prezzo extra Farina in euro");
+    domFireEvent.change(price, { target: { value: "2" } });
+    domFireEvent.blur(price);
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(2));
+    expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [{ ingredientId: "farina", changes: { extra: {
+      expected: { enabled: true, priceCents: 100, dose: 1 }, value: { enabled: true, priceCents: 200, dose: 1 }
+    } } }], creations: [] }]);
+    expect(f.snapshot().ingredients[0]).toMatchObject({ stock: 10, extra: { order: 1, priceCents: 200 } });
+  });
+
+  it("mantiene significativo l'ordine degli array allergeni nel valore atteso", async () => {
+    const f = fixture({ ingredients: [{ id: "farina", name: "Farina", stock: 10, food: { contains: ["Glutine", "Uova"], mayContain: [] } }] });
+    await domScreen.findByLabelText("Scorta Farina");
+    f.change({ ingredients: [{ id: "farina", name: "Farina", stock: 10, food: { contains: ["Uova", "Glutine"], mayContain: [] } }] });
+    const summary = domScreen.getByText("Allergeni", { selector: "summary" });
+    domFireEvent.click(summary);
+    summary.parentElement!.setAttribute("open", "");
+    const allergen = summary.parentElement!.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!;
+    domFireEvent.click(allergen);
+    await domScreen.findByRole("button", { name: "Riprova salvataggio" });
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(f.saveInventory.mock.lastCall?.[1].updates[0].changes.food?.expected.contains).toEqual(["Glutine", "Uova"]);
+    expect(f.snapshot().ingredients[0].food?.contains).toEqual(["Uova", "Glutine"]);
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+  });
+
+  it("salva il Profilo senza ingredienti, prodotti o menu e conserva le scorte correnti", async () => {
+    window.history.replaceState(null, "", "/operazioni/profilo");
     const f = fixture();
-    const name = await domScreen.findByLabelText("Nome sede");
+    const name = await domScreen.findByLabelText<HTMLInputElement>("Nome sede");
+    f.change({ ingredients: [{ id: "farina", name: "Farina", stock: 9 }], configurationRevision: "remote", contactPhone: "0612345" });
     domFireEvent.change(name, { target: { value: "Roma Centro" } });
-    f.change({ configurationRevision: "remote", contactPhone: "0612345" });
     domFireEvent.blur(name);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledWith(expect.objectContaining({
-      name: "Roma Centro", contactPhone: "0612345", configurationRevision: "remote"
-    }), undefined));
+    await domWaitFor(() => expect(f.saveProfile).toHaveBeenCalledTimes(1));
+    expect(f.saveProfile.mock.lastCall?.[0]).toMatchObject({ name: "Roma Centro", configurationRevision: "remote", contactPhone: "0612345" });
+    for (const field of ["ingredients", "products", "menu"]) expect(f.saveProfile.mock.lastCall?.[0]).not.toHaveProperty(field);
     await domScreen.findByText("Configurazione salvata.");
-    domFireEvent.change(name, { target: { value: "Roma Centro aggiornata" } });
-    domFireEvent.blur(name);
-    await domWaitFor(() => expect(f.saveStore).toHaveBeenCalledTimes(2));
-    expect(f.saveStore.mock.lastCall?.[0]).toMatchObject({ name: "Roma Centro aggiornata", contactPhone: "0612345" });
+    expect(f.snapshot().ingredients[0].stock).toBe(9);
+    expect(f.saveInventory).not.toHaveBeenCalled();
+    expect(f.saveStore).not.toHaveBeenCalled();
     expect(domScreen.getByLabelText("Nome sede")).toBe(name);
   });
 
-  it("mantiene la bozza quando il servizio rileva una modifica dopo la rilettura, senza ritentare", async () => {
+  it("mantiene la bozza quando il servizio rileva una modifica dopo la rilettura Profilo", async () => {
+    window.history.replaceState(null, "", "/operazioni/profilo");
     const f = fixture();
     const name = await domScreen.findByLabelText<HTMLInputElement>("Nome sede");
     domFireEvent.change(name, { target: { value: "Bozza locale" } });
-    f.saveStore.mockRejectedValueOnce(Object.assign(new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica."), { code: "revision_conflict" }));
+    f.saveProfile.mockRejectedValueOnce(conflict());
     domFireEvent.blur(name);
-    await domScreen.findByText("La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
+    await domScreen.findByRole("button", { name: "Riprova salvataggio" });
     expect(name.value).toBe("Bozza locale");
-    expect(f.saveStore).toHaveBeenCalledTimes(1);
+    expect(f.saveProfile).toHaveBeenCalledTimes(1);
     expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
   });
 });

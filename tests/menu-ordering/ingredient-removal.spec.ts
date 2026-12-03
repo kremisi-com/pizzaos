@@ -67,7 +67,7 @@ test("elimina un ingrediente da pubblicato e bozze senza ripristinarlo ai salvat
   expect(savedDraft.products[0].options[0].ingredients).toEqual({});
   const stock = page.getByLabel("Scorta Zucchine", { exact: true });
   await stock.fill("35");
-  const saving = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma"));
+  const saving = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
   await stock.press("Tab"); const savedStock = await saving; expect(savedStock.ok(), await savedStock.text()).toBe(true);
   await page.reload();
   await expect(page.getByLabel("Scorta Pomodoro", { exact: true })).toHaveCount(0);

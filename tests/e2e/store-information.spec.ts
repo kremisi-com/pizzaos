@@ -16,7 +16,7 @@ test("salva il Profilo e presenta le informazioni al cliente e all'ospite su des
   ]) {
     const field = page.getByLabel(label, { exact: true });
     await field.fill(value);
-    const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT", { timeout: 20_000 });
+    const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT", { timeout: 20_000 });
     await field.press("Tab");
     expect((await saved).ok()).toBe(true);
   }

@@ -1,0 +1,120 @@
+import { isDeepStrictEqual } from "node:util";
+import type { IndividualIngredient, InventoryExtraDetails, InventoryMutation } from "@pizzaos/domain";
+import { validateMenuFood } from "./menu-catalog";
+
+type Reject = (message: string) => never;
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function fields(value: unknown, allowed: string[], required: string[], invalid: Reject): asserts value is Record<string, unknown> {
+  if (!record(value) || Object.keys(value).some(key => !allowed.includes(key)) || required.some(key => !Object.hasOwn(value, key))) invalid("Campi del Magazzino non validi.");
+}
+function id(value: unknown, invalid: Reject): asserts value is string {
+  if (typeof value !== "string" || !value.trim() || value.length > 200 || ["__proto__", "constructor", "prototype"].includes(value)) invalid("Identificatore ingrediente non valido.");
+}
+function name(value: unknown, invalid: Reject): void {
+  if (typeof value !== "string" || !value.trim() || value.length > 200) invalid("Nome ingrediente non valido.");
+}
+function whole(value: unknown, minimum: number, invalid: Reject): void {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > 100000000) invalid("Valore del Magazzino non valido.");
+}
+function stock(value: unknown, invalid: Reject): void { if (value !== null) whole(value, 0, invalid); }
+function extra(value: unknown, invalid: Reject, withOrder = false): void {
+  if (value === null && !withOrder) return;
+  fields(value, ["enabled", "priceCents", "dose", ...(withOrder ? ["order"] : [])], ["enabled", "priceCents", "dose"], invalid);
+  if (typeof value.enabled !== "boolean") invalid("Configurazione extra non valida.");
+  stock(value.priceCents, invalid);
+  if (value.dose !== null) whole(value.dose, 1, invalid);
+  if (Object.hasOwn(value, "order")) whole(value.order, 0, invalid);
+}
+function ingredient(value: unknown, invalid: Reject): void {
+  fields(value, ["id", "name", "stock", "food", "extra"], ["id", "name", "stock"], invalid);
+  id(value.id, invalid); name(value.name, invalid); stock(value.stock, invalid);
+  if (Object.hasOwn(value, "food")) validateMenuFood(value.food, invalid);
+  if (Object.hasOwn(value, "extra")) extra(value.extra, invalid, true);
+}
+
+/** Validates raw runtime values before HTTP schemas can strip or coerce them. */
+export function validateInventoryMutation(value: unknown, invalid: Reject): asserts value is InventoryMutation {
+  fields(value, ["updates", "creations", "extraOrder"], ["updates", "creations"], invalid);
+  if (!Array.isArray(value.updates) || value.updates.length > 1000 || !Array.isArray(value.creations) || value.creations.length > 1000) invalid("Modifiche del Magazzino non valide.");
+  const updated = new Set<string>(); const created = new Set<string>();
+  for (const update of value.updates) {
+    fields(update, ["ingredientId", "changes"], ["ingredientId", "changes"], invalid);
+    id(update.ingredientId, invalid);
+    if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
+    updated.add(update.ingredientId);
+    fields(update.changes, ["name", "stock", "food", "extra"], [], invalid);
+    if (!Object.keys(update.changes).length) invalid("Nessun campo ingrediente da modificare.");
+    for (const [key, change] of Object.entries(update.changes)) {
+      fields(change, ["expected", "value"], ["expected", "value"], invalid);
+      for (const item of [change.expected, change.value]) {
+        if (key === "name") name(item, invalid);
+        else if (key === "stock") stock(item, invalid);
+        else if (key === "food") validateMenuFood(item, invalid);
+        else extra(item, invalid);
+      }
+    }
+  }
+  for (const creation of value.creations) {
+    ingredient(creation, invalid);
+    const creationId = (creation as IndividualIngredient).id;
+    if (created.has(creationId) || updated.has(creationId)) invalid("Ingrediente duplicato.");
+    created.add(creationId);
+  }
+  if (Object.hasOwn(value, "extraOrder")) {
+    if (!Array.isArray(value.extraOrder) || value.extraOrder.length > 1000) invalid("Ordine extra non valido.");
+    const ordered = new Set<string>();
+    for (const entry of value.extraOrder) {
+      fields(entry, ["ingredientId", "expected", "value"], ["ingredientId", "expected", "value"], invalid);
+      id(entry.ingredientId, invalid);
+      if (ordered.has(entry.ingredientId)) invalid("Ingrediente duplicato nell'ordine extra.");
+      ordered.add(entry.ingredientId);
+      stock(entry.expected, invalid); whole(entry.value, 0, invalid);
+    }
+  }
+}
+
+function commercialExtra(value: IndividualIngredient["extra"]): InventoryExtraDetails | null {
+  if (!value) return null;
+  return { enabled: value.enabled, priceCents: value.priceCents, dose: value.dose };
+}
+
+export function applyInventoryMutation(current: IndividualIngredient[], mutation: InventoryMutation, invalid: Reject, conflict: Reject, missing: Reject): IndividualIngredient[] {
+  const result = structuredClone(current);
+  const get = (ingredientId: string) => result.find(item => item.id === ingredientId) ?? missing("Ingrediente non trovato.");
+  for (const update of mutation.updates) {
+    const item = get(update.ingredientId);
+    const changes = update.changes;
+    if (changes.name) {
+      if (item.name !== changes.name.expected) conflict("Il nome dell'ingrediente è cambiato.");
+      item.name = changes.name.value;
+    }
+    if (changes.stock) {
+      if (item.stock !== changes.stock.expected) conflict("La scorta dell'ingrediente è cambiata.");
+      item.stock = changes.stock.value;
+    }
+    if (changes.food) {
+      if (!isDeepStrictEqual(item.food ?? { contains: [], mayContain: [] }, changes.food.expected)) conflict("Le informazioni alimentari sono cambiate.");
+      item.food = structuredClone(changes.food.value);
+    }
+    if (changes.extra) {
+      if (!isDeepStrictEqual(commercialExtra(item.extra), changes.extra.expected)) conflict("La configurazione extra è cambiata.");
+      if (changes.extra.value === null) delete item.extra;
+      else item.extra = { ...structuredClone(changes.extra.value), ...(item.extra?.order !== undefined ? { order: item.extra.order } : {}) };
+    }
+  }
+  for (const creation of mutation.creations) {
+    if (result.some(item => item.id === creation.id)) conflict("L'identificatore ingrediente è già presente.");
+    result.push(structuredClone(creation));
+  }
+  for (const entry of mutation.extraOrder ?? []) {
+    const item = get(entry.ingredientId);
+    const original = current.find(ingredient => ingredient.id === entry.ingredientId);
+    if ((original?.extra?.order ?? null) !== entry.expected) conflict("L'ordine degli extra è cambiato.");
+    if (!item.extra) invalid("L'ingrediente non è configurato come extra.");
+    item.extra.order = entry.value;
+  }
+  if (result.length > 1000) invalid("Troppi ingredienti nel Magazzino.");
+  return result;
+}

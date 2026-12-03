@@ -76,6 +76,12 @@ export interface GroupOrderingCapability {
   attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
 }
 export interface OrderingService {
+  inventory?: {
+    save(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").InventoryMutation): Promise<IndividualStore>;
+  };
+  profile?: {
+    save(actor: IndividualActor | null, store: import("@pizzaos/domain").StoreProfileInput, addressConfirmation?: string): Promise<IndividualStore>;
+  };
   ingredients?: {
     preview(actor: IndividualActor | null, storeId: string, ingredientId: string): Promise<import("@pizzaos/domain").IngredientRemovalPlan>;
     remove(actor: IndividualActor | null, storeId: string, ingredientId: string, request: import("@pizzaos/domain").IngredientRemovalRequest): Promise<IndividualStore>;

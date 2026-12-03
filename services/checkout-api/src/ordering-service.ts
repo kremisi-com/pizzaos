@@ -1,4 +1,6 @@
 import { isStoreClientPalette } from "./store-client-palette";
+import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
+import { validateStoreProfileInput } from "./store-profile";
 import { ingredientRemovalPlan, ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
 import { validStoredHeader } from "./store-header-image";
 import { prepareSandwichMenu } from "./sandwich-bread";
@@ -1078,7 +1080,201 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     (state.menuDrafts ??= {})[storeId] = { revision: current.revision + 1, drafts };
   }
 
+  async function saveStoreConfiguration(actor: IndividualActor | null, submitted: IndividualStore | import("@pizzaos/domain").StoreProfileInput, confirmation?: string, profileOnly = false): Promise<IndividualStore> {
+      let input = submitted as IndividualStore;
+      const user = authenticated(actor);
+      if (!record(input)) fail("invalid_input", "Configurazione sede non valida.");
+      text(input.id);
+      if (input.logoImageId !== undefined && input.logoImageId !== null) {
+        identifier(input.logoImageId);
+        await transact(state => {
+          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
+          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
+        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
+        // Media are immutable. Release the ordering lock before using another pool connection.
+        const image = await options.storeImages?.get(input.id, input.logoImageId);
+        if (!image) invalid("Il logo selezionato non appartiene a questa sede.");
+        if (!await validStoredLogo(image)) invalid("Il logo selezionato non è valido. Caricalo dal Profilo.");
+      }
+      if (input.headerImageId !== undefined && input.headerImageId !== null) {
+        identifier(input.headerImageId);
+        await transact(state => {
+          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
+          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
+        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
+        // Media are immutable. Release the ordering lock before using another pool connection.
+        const image = await options.storeImages?.get(input.id, input.headerImageId);
+        if (!image) invalid("L’immagine header selezionata non appartiene a questa sede.");
+        if (!await validStoredHeader(image)) invalid("L’immagine header selezionata non è valida. Caricala dal Profilo.");
+      }
+      return transact(state => {
+        const existing = Object.hasOwn(state.stores, input.id) ? state.stores[input.id] : undefined;
+        if (profileOnly) {
+          if (!existing) fail("not_found", "Sede non trovata.");
+          input = { ...input, ingredients: existing.ingredients, products: existing.products, ...(existing.menu ? { menu: existing.menu } : {}) };
+        }
+        if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
+        if (existing) operator(state, user, input.id);
+        if (Array.isArray(input.products) && input.products.some(product => record(product) && Object.hasOwn(product, "standaloneAvailable"))) {
+          invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
+        }
+        if (input.configurationRevision !== undefined) {
+          text(input.configurationRevision, 200);
+          if (!/^[a-f0-9]{64}$/.test(input.configurationRevision)) invalid("Versione della configurazione non valida.");
+        }
+        if (existing && input.configurationRevision !== storeConfigurationVersion(existing)) {
+          fail("revision_conflict", "La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
+        }
+        const subdomain = input.orderingSubdomain;
+        const currentSubdomain = existing?.orderingSubdomain;
+        if (subdomain !== undefined && subdomain !== currentSubdomain) {
+          if (!isSuper(user)) fail("forbidden", "Solo il superadmin può assegnare il sottodominio.");
+          if (!isOrderingSubdomain(subdomain)) fail("invalid_input", "Sottodominio non valido o riservato.");
+          if (currentSubdomain || Object.values(state.stores).some(store => store.orderingSubdomain === subdomain)) {
+            fail("revision_conflict", "Il sottodominio è già assegnato. Scegli un indirizzo disponibile per una sede senza sottodominio.");
+          }
+        }
+        let next = input.outOfStockBehavior === undefined && existing?.outOfStockBehavior !== undefined
+          ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
+        if (input.publicInformation === undefined && existing?.publicInformation !== undefined) {
+          next = { ...next, publicInformation: existing.publicInformation };
+        }
+        if (input.headerImageId === undefined && existing?.headerImageId !== undefined) {
+          next = { ...next, headerImageId: existing.headerImageId };
+        }
+        if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
+          next = { ...next, logoImageId: existing.logoImageId };
+        }
+        if (input.clientPalette === undefined && existing?.clientPalette !== undefined) {
+          next = { ...next, clientPalette: existing.clientPalette };
+        }
+        if (input.logoBackgroundColor === undefined && existing?.logoBackgroundColor !== undefined) {
+          next = { ...next, logoBackgroundColor: existing.logoBackgroundColor };
+        }
+        if (input.logoCrop === undefined) {
+          if (input.logoImageId !== undefined && input.logoImageId !== existing?.logoImageId) next = { ...next, logoCrop: null };
+          else if (existing?.logoCrop !== undefined) next = { ...next, logoCrop: existing.logoCrop };
+        }
+        if (confirmation !== undefined) {
+          const geocoding = options.storeGeocoding;
+          const confirmed = geocoding && readAddressConfirmation(confirmation, user.id, input.id, now().getTime(), geocoding.signingSecret);
+          if (!confirmed) fail("invalid_input", "La conferma dell’indirizzo non è valida o è scaduta. Cerca di nuovo l’indirizzo.");
+          const currentLocation = storeLocationKey(existing);
+          if (currentLocation !== confirmed.previous && currentLocation !== storeLocationKey(confirmed.location)) {
+            fail("revision_conflict", "L’indirizzo della sede è cambiato. Ricarica la sede e cerca di nuovo l’indirizzo.");
+          }
+          next = { ...next, ...confirmed.location };
+        } else if (existing?.address) {
+          if ((input.address !== undefined && input.address !== existing.address) ||
+            input.latitude !== existing.latitude || input.longitude !== existing.longitude) {
+            fail("invalid_input", "Cerca e conferma l’indirizzo prima di modificare la posizione.");
+          }
+          next = { ...next, address: existing.address };
+        } else if (input.address !== undefined) {
+          fail("invalid_input", "Cerca e conferma l’indirizzo prima di salvarlo.");
+        }
+        if (!Array.isArray(input.ingredients) || !Array.isArray(input.slots)) fail("invalid_input", "Configurazione sede incompleta.");
+        const reserved = ingredientsReserved(state, input.id);
+        for (const [ingredientId, quantity] of Object.entries(reserved)) {
+          const ingredient = input.ingredients.find(item => item.id === ingredientId);
+          if (ingredient?.stock === null) continue;
+          if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
+        }
+        const instant = now().getTime();
+        const availability = scopedAvailability(state, input.id);
+        const occupied = availability ? [] : occupiedOrders(state, input.id);
+        const occupiedStartsAt = availability ? availability.occupiedSlots.map(slot => slot.startsAt) : occupied.map(order => order.quote.slotStartsAt);
+        if (existing) ensureCalendar(state, existing, instant);
+        const currentSchedule = existing?.orderSchedule;
+        if (input.orderSchedule !== undefined || currentSchedule || options.activateOrderCalendar) {
+          const submittedSchedule = input.orderSchedule === undefined ? undefined : normalizeOrderSchedule(input.orderSchedule);
+          if (input.orderSchedule !== undefined && !submittedSchedule) fail("invalid_input", "Orari settimanali non validi o sovrapposti.");
+          let schedule = currentSchedule ?? createDefaultWeeklyOrderSchedule();
+          if (submittedSchedule && JSON.stringify(submittedSchedule.days) !== JSON.stringify(schedule.days)) {
+            if (submittedSchedule.revision !== schedule.revision) fail("revision_conflict", "Il calendario è cambiato. Ricarica la sede e ripeti la modifica.");
+            schedule = { ...submittedSchedule, revision: schedule.revision + 1 };
+          }
+          if (existing && !currentSchedule) activateOrderCalendar(state, existing, instant, occupiedStartsAt);
+          next = { ...next, orderSchedule: schedule, slots: existing?.slots ?? [] };
+        } else {
+          for (const occupiedSlot of availability?.occupiedSlots ?? []) {
+            const slot = input.slots.find(item => item.id === occupiedSlot.slotId);
+            if (!slot && occupiedSlot.activeCount > 0) fail("slot_unavailable", "Non puoi eliminare una fascia con ordini attivi.");
+            if (slot && (slot.capacity < occupiedSlot.count || occupiedSlot.activeCount > 0 && Date.parse(slot.startsAt) !== Date.parse(occupiedSlot.startsAt))) fail("slot_unavailable", "La nuova fascia non copre gli ordini già ricevuti.");
+          }
+          for (const order of occupied) {
+            const slot = input.slots.find(item => item.id === order.quote.slotId);
+            const active = activeReservation(order);
+            if (!slot && active) fail("slot_unavailable", "Non puoi eliminare una fascia con ordini attivi.");
+            if (slot && (slot.capacity < slotCount(state, input.id, slot.id) || (active && Date.parse(slot.startsAt) !== Date.parse(order.quote.slotStartsAt)))) fail("slot_unavailable", "La nuova fascia non copre gli ordini già ricevuti.");
+          }
+        }
+        if (existing?.menu) {
+          next = { ...next, menu: existing.menu, products: existing.products };
+        } else if (next.menu) {
+          next = { ...next };
+          delete next.menu;
+        }
+        validateStoreConfiguration(next);
+        if (!existing?.menu && !profileOnly) {
+          if (existing) validateImmutableProductTypes(initialMenuWorkspace(next).published, initialMenuWorkspace(existing), invalid);
+          next = { ...next, products: normalizeProductTypes(initialMenuWorkspace(next).published, next.ingredients).products };
+          for (const product of next.products) validateProductType(product, next.products, invalid, true);
+        }
+        if (next.menu) {
+          prepareSandwichMenu({ ...next.menu, products: next.products }, next.ingredients, invalid, true);
+          validateMenuDraft({ ...next.menu, products: next.products }, next, invalid, true, false);
+        }
+        if (existing) for (const draft of workspace(state, existing).drafts) {
+          prepareSandwichMenu(draft, next.ingredients, invalid);
+        }
+        if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
+        const saved = copy(next);
+        if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
+        delete saved.protectedOrderDates;
+        delete saved.configurationRevision;
+        delete saved.openingHours;
+        state.stores[input.id] = saved;
+        if (existing && !existing.menu && JSON.stringify(existing.products) !== JSON.stringify(saved.products)) {
+          const current = workspace(state, existing);
+          saveMenuWorkspace(state, input.id, current, current.drafts);
+        }
+        return visibleStore(state, saved, user);
+      }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
+      }
+
   const service: RiderOrderingService = {
+    inventory: {
+      async save(actor, storeId, mutation) {
+        const user = authenticated(actor);
+        identifier(storeId);
+        validateInventoryMutation(mutation, invalid);
+        return transact(state => {
+          const store = getStore(state, storeId);
+          operator(state, user, storeId);
+          const ingredients = applyInventoryMutation(store.ingredients, mutation, invalid,
+            message => fail("revision_conflict", message), message => fail("not_found", message));
+          const reserved = ingredientsReserved(state, storeId);
+          for (const ingredient of ingredients) {
+            if (ingredient.stock !== null && ingredient.stock < (reserved[ingredient.id] ?? 0)) {
+              fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
+            }
+          }
+          const saved = { ...store, ingredients };
+          state.stores[storeId] = saved;
+          return visibleStore(state, saved, user);
+        }, { kind: "store", operation: "save", storeId, actorId: user.id, actorEmail: user.email });
+      }
+    },
+    profile: {
+      async save(actor, input, confirmation) {
+        authenticated(actor);
+        validateStoreProfileInput(input, invalid);
+        validateStoreConfiguration({ ...input, ingredients: [], products: [] });
+        if (confirmation !== undefined) text(confirmation, 4044);
+        return saveStoreConfiguration(actor, input, confirmation, true);
+      }
+    },
     ingredients: {
       preview(actor, storeId, ingredientId) {
         return read(state => {
@@ -1369,163 +1565,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         throw new OrderingError("service_unavailable", "Ricerca indirizzi non disponibile.", { cause: error });
       }
     },
-    async saveStore(actor, input, confirmation) {
-      const user = authenticated(actor);
-      if (!record(input)) fail("invalid_input", "Configurazione sede non valida.");
-      text(input.id);
-      if (input.logoImageId !== undefined && input.logoImageId !== null) {
-        identifier(input.logoImageId);
-        await transact(state => {
-          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
-          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
-        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
-        // Media are immutable. Release the ordering lock before using another pool connection.
-        const image = await options.storeImages?.get(input.id, input.logoImageId);
-        if (!image) invalid("Il logo selezionato non appartiene a questa sede.");
-        if (!await validStoredLogo(image)) invalid("Il logo selezionato non è valido. Caricalo dal Profilo.");
-      }
-      if (input.headerImageId !== undefined && input.headerImageId !== null) {
-        identifier(input.headerImageId);
-        await transact(state => {
-          if (Object.hasOwn(state.stores, input.id)) operator(state, user, input.id);
-          else if (!isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
-        }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
-        // Media are immutable. Release the ordering lock before using another pool connection.
-        const image = await options.storeImages?.get(input.id, input.headerImageId);
-        if (!image) invalid("L’immagine header selezionata non appartiene a questa sede.");
-        if (!await validStoredHeader(image)) invalid("L’immagine header selezionata non è valida. Caricala dal Profilo.");
-      }
-      return transact(state => {
-        const existing = Object.hasOwn(state.stores, input.id) ? state.stores[input.id] : undefined;
-        if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
-        if (existing) operator(state, user, input.id);
-        if (Array.isArray(input.products) && input.products.some(product => record(product) && Object.hasOwn(product, "standaloneAvailable"))) {
-          invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
-        }
-        if (input.configurationRevision !== undefined) {
-          text(input.configurationRevision, 200);
-          if (!/^[a-f0-9]{64}$/.test(input.configurationRevision)) invalid("Versione della configurazione non valida.");
-        }
-        if (existing && input.configurationRevision !== storeConfigurationVersion(existing)) {
-          fail("revision_conflict", "La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
-        }
-        const subdomain = input.orderingSubdomain;
-        const currentSubdomain = existing?.orderingSubdomain;
-        if (subdomain !== undefined && subdomain !== currentSubdomain) {
-          if (!isSuper(user)) fail("forbidden", "Solo il superadmin può assegnare il sottodominio.");
-          if (!isOrderingSubdomain(subdomain)) fail("invalid_input", "Sottodominio non valido o riservato.");
-          if (currentSubdomain || Object.values(state.stores).some(store => store.orderingSubdomain === subdomain)) {
-            fail("revision_conflict", "Il sottodominio è già assegnato. Scegli un indirizzo disponibile per una sede senza sottodominio.");
-          }
-        }
-        let next = input.outOfStockBehavior === undefined && existing?.outOfStockBehavior !== undefined
-          ? { ...input, outOfStockBehavior: existing.outOfStockBehavior } : input;
-        if (input.publicInformation === undefined && existing?.publicInformation !== undefined) {
-          next = { ...next, publicInformation: existing.publicInformation };
-        }
-        if (input.headerImageId === undefined && existing?.headerImageId !== undefined) {
-          next = { ...next, headerImageId: existing.headerImageId };
-        }
-        if (input.logoImageId === undefined && existing?.logoImageId !== undefined) {
-          next = { ...next, logoImageId: existing.logoImageId };
-        }
-        if (input.clientPalette === undefined && existing?.clientPalette !== undefined) {
-          next = { ...next, clientPalette: existing.clientPalette };
-        }
-        if (input.logoBackgroundColor === undefined && existing?.logoBackgroundColor !== undefined) {
-          next = { ...next, logoBackgroundColor: existing.logoBackgroundColor };
-        }
-        if (input.logoCrop === undefined) {
-          if (input.logoImageId !== undefined && input.logoImageId !== existing?.logoImageId) next = { ...next, logoCrop: null };
-          else if (existing?.logoCrop !== undefined) next = { ...next, logoCrop: existing.logoCrop };
-        }
-        if (confirmation !== undefined) {
-          const geocoding = options.storeGeocoding;
-          const confirmed = geocoding && readAddressConfirmation(confirmation, user.id, input.id, now().getTime(), geocoding.signingSecret);
-          if (!confirmed) fail("invalid_input", "La conferma dell’indirizzo non è valida o è scaduta. Cerca di nuovo l’indirizzo.");
-          const currentLocation = storeLocationKey(existing);
-          if (currentLocation !== confirmed.previous && currentLocation !== storeLocationKey(confirmed.location)) {
-            fail("revision_conflict", "L’indirizzo della sede è cambiato. Ricarica la sede e cerca di nuovo l’indirizzo.");
-          }
-          next = { ...next, ...confirmed.location };
-        } else if (existing?.address) {
-          if ((input.address !== undefined && input.address !== existing.address) ||
-            input.latitude !== existing.latitude || input.longitude !== existing.longitude) {
-            fail("invalid_input", "Cerca e conferma l’indirizzo prima di modificare la posizione.");
-          }
-          next = { ...next, address: existing.address };
-        } else if (input.address !== undefined) {
-          fail("invalid_input", "Cerca e conferma l’indirizzo prima di salvarlo.");
-        }
-        if (!Array.isArray(input.ingredients) || !Array.isArray(input.slots)) fail("invalid_input", "Configurazione sede incompleta.");
-        const reserved = ingredientsReserved(state, input.id);
-        for (const [ingredientId, quantity] of Object.entries(reserved)) {
-          const ingredient = input.ingredients.find(item => item.id === ingredientId);
-          if (ingredient?.stock === null) continue;
-          if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
-        }
-        const instant = now().getTime();
-        const availability = scopedAvailability(state, input.id);
-        const occupied = availability ? [] : occupiedOrders(state, input.id);
-        const occupiedStartsAt = availability ? availability.occupiedSlots.map(slot => slot.startsAt) : occupied.map(order => order.quote.slotStartsAt);
-        if (existing) ensureCalendar(state, existing, instant);
-        const currentSchedule = existing?.orderSchedule;
-        if (input.orderSchedule !== undefined || currentSchedule || options.activateOrderCalendar) {
-          const submittedSchedule = input.orderSchedule === undefined ? undefined : normalizeOrderSchedule(input.orderSchedule);
-          if (input.orderSchedule !== undefined && !submittedSchedule) fail("invalid_input", "Orari settimanali non validi o sovrapposti.");
-          let schedule = currentSchedule ?? createDefaultWeeklyOrderSchedule();
-          if (submittedSchedule && JSON.stringify(submittedSchedule.days) !== JSON.stringify(schedule.days)) {
-            if (submittedSchedule.revision !== schedule.revision) fail("revision_conflict", "Il calendario è cambiato. Ricarica la sede e ripeti la modifica.");
-            schedule = { ...submittedSchedule, revision: schedule.revision + 1 };
-          }
-          if (existing && !currentSchedule) activateOrderCalendar(state, existing, instant, occupiedStartsAt);
-          next = { ...next, orderSchedule: schedule, slots: existing?.slots ?? [] };
-        } else {
-          for (const occupiedSlot of availability?.occupiedSlots ?? []) {
-            const slot = input.slots.find(item => item.id === occupiedSlot.slotId);
-            if (!slot && occupiedSlot.activeCount > 0) fail("slot_unavailable", "Non puoi eliminare una fascia con ordini attivi.");
-            if (slot && (slot.capacity < occupiedSlot.count || occupiedSlot.activeCount > 0 && Date.parse(slot.startsAt) !== Date.parse(occupiedSlot.startsAt))) fail("slot_unavailable", "La nuova fascia non copre gli ordini già ricevuti.");
-          }
-          for (const order of occupied) {
-            const slot = input.slots.find(item => item.id === order.quote.slotId);
-            const active = activeReservation(order);
-            if (!slot && active) fail("slot_unavailable", "Non puoi eliminare una fascia con ordini attivi.");
-            if (slot && (slot.capacity < slotCount(state, input.id, slot.id) || (active && Date.parse(slot.startsAt) !== Date.parse(order.quote.slotStartsAt)))) fail("slot_unavailable", "La nuova fascia non copre gli ordini già ricevuti.");
-          }
-        }
-        if (existing?.menu) {
-          next = { ...next, menu: existing.menu, products: existing.products };
-        } else if (next.menu) {
-          next = { ...next };
-          delete next.menu;
-        }
-        validateStoreConfiguration(next);
-        if (!existing?.menu) {
-          if (existing) validateImmutableProductTypes(initialMenuWorkspace(next).published, initialMenuWorkspace(existing), invalid);
-          next = { ...next, products: normalizeProductTypes(initialMenuWorkspace(next).published, next.ingredients).products };
-          for (const product of next.products) validateProductType(product, next.products, invalid, true);
-        }
-        if (next.menu) {
-          prepareSandwichMenu({ ...next.menu, products: next.products }, next.ingredients, invalid, true);
-          validateMenuDraft({ ...next.menu, products: next.products }, next, invalid, true, false);
-        }
-        if (existing) for (const draft of workspace(state, existing).drafts) {
-          prepareSandwichMenu(draft, next.ingredients, invalid);
-        }
-        if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
-        const saved = copy(next);
-        if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
-        delete saved.protectedOrderDates;
-        delete saved.configurationRevision;
-        delete saved.openingHours;
-        state.stores[input.id] = saved;
-        if (existing && !existing.menu && JSON.stringify(existing.products) !== JSON.stringify(saved.products)) {
-          const current = workspace(state, existing);
-          saveMenuWorkspace(state, input.id, current, current.drafts);
-        }
-        return visibleStore(state, saved, user);
-      }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
-    },
+    saveStore: saveStoreConfiguration,
     async invite(actor, storeId, invitedEmail) {
       const user = authenticated(actor); const normalized = email(invitedEmail);
       if (!isSuper(user)) fail("forbidden", "Solo il superadmin può invitare operatori.");

@@ -17,6 +17,7 @@ export interface RuntimeConfiguration {
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   geoapifyApiKey?: string;
+  googleMapsApiKey?: string;
   realtime?: { url: string; secret: string; database: string };
 }
 
@@ -71,6 +72,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
     smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"), stripeSecretKey,
     stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
     ...(geoapifyApiKey ? { geoapifyApiKey } : {}),
+    ...(env.GOOGLE_MAPS_API_KEY?.trim() ? { googleMapsApiKey: env.GOOGLE_MAPS_API_KEY.trim() } : {}),
     ...(realtime ? { realtime } : {}),
     ...(env.PIZZAOS_DEMO_PASSWORD ? { demoPassword: env.PIZZAOS_DEMO_PASSWORD } : {}),
     ...(demoHandoff ? { demoHandoff } : {})

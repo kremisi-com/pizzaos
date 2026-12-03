@@ -13,7 +13,7 @@ test("il Profilo salva la copertina e il menu cliente la mostra fino al ripristi
     return canvas.toDataURL("image/png").split(",")[1];
   });
   const upload = page.waitForResponse(response => response.url().endsWith("/stores/roma/header-images") && response.request().method() === "POST");
-  const save = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const save = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByLabel("Immagine header", { exact: true }).setInputFiles({ name: "header.png", mimeType: "image/png", buffer: Buffer.from(data, "base64") });
   const uploaded = await upload;
   expect(uploaded.ok()).toBe(true);
@@ -32,7 +32,7 @@ test("il Profilo salva la copertina e il menu cliente la mostra fino al ripristi
   expect(imageResponse.headers()["content-type"]).toBe("image/webp");
   await page.screenshot({ path: "test-results/store-header/client-mobile.png" });
   await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  const reset = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const reset = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Ripristina immagine predefinita" }).click();
   expect((await reset).ok()).toBe(true);
   await page.goto(`${client}/ordina`, { waitUntil: "domcontentloaded" });

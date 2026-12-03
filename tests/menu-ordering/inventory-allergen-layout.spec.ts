@@ -41,7 +41,7 @@ test("allergeni compatti su desktop e mobile", async ({ context, page }) => {
   const gluten = contains.getByRole("button", { name: "Glutine", exact: true });
   const selected = await gluten.getAttribute("aria-pressed");
   await gluten.focus();
-  const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma/inventory") && response.request().method() === "PUT");
   await gluten.press("Space");
   await expect(gluten).toHaveAttribute("aria-pressed", selected === "true" ? "false" : "true");
   expect((await saved).ok()).toBe(true);

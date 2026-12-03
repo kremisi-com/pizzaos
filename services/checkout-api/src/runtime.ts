@@ -5,7 +5,7 @@ import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
-import { createGeoapifyAddressAutocomplete } from "./delivery-address-autocomplete";
+import { createGoogleAddressAutocomplete } from "./delivery-address-autocomplete";
 import type { Diagnostics } from "./diagnostics";
 import { OrderingError } from "./ordering-service";
 import { createIndividualCartGuard } from "./individual-cart-context";
@@ -24,7 +24,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
     const app = buildOrderingApp({ service, ...auth, customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
-      deliveryAddressAutocomplete: config.geoapifyApiKey ? createGeoapifyAddressAutocomplete(config.geoapifyApiKey) : undefined,
+      deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       async webhook(body, signature) {
         let event: Stripe.Event;
         try { event = stripe.webhooks.constructEvent(body, signature, config.stripeWebhookSecret); }

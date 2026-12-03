@@ -1,4 +1,4 @@
-import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
+import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi, InventoryApi, StoreProfileApi } from "@pizzaos/domain";
 import { STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
 import { optimizeStoreLogo } from "./optimize-store-logo";
 
@@ -6,7 +6,7 @@ export class IndividualApiError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "IndividualApiError"; }
 }
 
-export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi {
+export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi & InventoryApi & StoreProfileApi {
   const base = "/api/pilot/v1/pilot";
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const upload = body instanceof File;
@@ -49,6 +49,10 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     additionQuote: (orderId, lines) => request(`/orders/${id(orderId)}/additions/quote`, "POST", { lines }),
     additions: (orderId, input) => request(`/orders/${id(orderId)}/additions`, "POST", input),
     searchStoreAddresses: (storeId, query) => request(`/stores/${id(storeId)}/address-search`, "POST", { query }),
+    saveInventory: (storeId, mutation) => request(`/stores/${id(storeId)}/inventory`, "PUT", mutation),
+    saveProfile: (store, addressConfirmation) => request(`/stores/${id(store.id)}/profile`, "PUT", {
+      ...store, addressConfirmation, protectedOrderDates: undefined, slots: store.orderSchedule ? [] : store.slots
+    }),
     saveStore: (store, addressConfirmation) => request(`/stores/${id(store.id)}`, "PUT", {
       ...store, addressConfirmation, menu: undefined, protectedOrderDates: undefined, slots: store.orderSchedule ? [] : store.slots
     }),

@@ -96,6 +96,8 @@ Le dosi di `pizzaRecipeSources` e il catalogo sorgente completo sono riservati a
 
 ## Import Rules
 
+`InventoryApi` espone `saveInventory` con `InventoryMutation`: aggiornamenti di campo `ExpectedChange`, creazioni e ordine extra nello stesso batch atomico. `food` e dati commerciali `extra` sono unità coerenti; `extraOrder` tratta soltanto le posizioni. Le precondizioni confrontano il dato canonico scritto, preservando gli altri campi; food assente equivale a liste vuote ed extra assente a null. `StoreProfileApi.saveProfile` usa `StoreProfileInput`, che esclude ingredienti, prodotti e menu e conserva la revisione globale della sede. Persistenza, autorizzazione, confronto e validazione rigorosa appartengono al servizio; i port non prevedono fallback a `saveStore`.
+
 Pilot extensions are public through this package entry point: `PilotAnalyticsApi` and its calendar/report types describe the five store metrics; `RiderDeliveryApi` exposes minimized own-delivery operations; `DeliveryAdminApi` describes store-operator rider management and assignment. Rider memberships are distinct from operator `IndividualSession.storeIds`. `IndividualStore.timeZone` is optional for compatibility with existing pilot stores and is validated by the owning service.
 
 - Must not import from `apps/*`.

@@ -8,9 +8,9 @@ Verify with `pnpm --filter @pizzaos/admin test`, `pnpm --filter @pizzaos/admin t
 
 `IndividualOperationsShell` possiede la selezione sede, la coda condivisa da Dashboard, Ordini e Consegne, e gli aggiornamenti. La Dashboard usa la griglia del POC con ordini, vendite e rider della sede. `PilotOperationalPanels` collega le voci Marketing, Analytics & AI, Consegne e Integrazioni agli strumenti persistenti. Marketing riceve il catalogo della sede dalla composizione e usa il port `PromotionsApi`.
 
-«Email operative» si trova in Integrazioni e riceve `OperationalEmailApi` da `api/operational-email-api.ts`. È una lettura del servizio, con revisioni push e aggiornamento operativo. Menu usa `MenuAdminApi` per bozze, immagini e pubblicazione. Magazzino e Profilo usano `IndividualApi` per le impostazioni della sede.
+«Email operative» si trova in Integrazioni e riceve `OperationalEmailApi` da `api/operational-email-api.ts`. È una lettura del servizio, con revisioni push e aggiornamento operativo. Menu usa `MenuAdminApi` per bozze, immagini e pubblicazione. Magazzino usa `InventoryApi` per batch mirati con precondizioni sui campi; Profilo usa `StoreProfileApi`, che esclude ingredienti, prodotti e menu. `IndividualApi.saveStore` resta per la creazione.
 
-Il salvataggio sede confronta la bozza con la lettura corrente e conserva i campi indipendenti. La `configurationRevision` della rilettura resta sulla richiesta: non viene sostituita dalla versione della bozza. Un conflitto atomico del servizio mantiene form e bozza senza retry automatico. Test: `src/test/store-configuration-concurrency.test.tsx`.
+Il salvataggio del Profilo confronta la bozza con la lettura corrente e conserva i campi indipendenti. La `configurationRevision` della rilettura resta sulla richiesta: non viene sostituita dalla versione della bozza. Un conflitto atomico del servizio mantiene form e bozza senza retry automatico. Test: `src/test/store-configuration-concurrency.test.tsx`.
 
 `session-mode.ts` verifies demo sessions through the service. The home mounts `AdminShell` only in demo; ordinary access keeps the operational entry point. The root layout identifies the demo and offers logout; middleware prevents that session from opening persistent operations or rider routes. No operational adapter is mounted by the demo shell. See the app README for configuration and end-to-end verification.
 
@@ -29,3 +29,5 @@ Il provider toast appartiene alla composizione; le feature richiedono notifiche 
 `use-pilot-updates` autorizza sottoscrizioni Neon per sede o rider tramite i proxy esistenti. Il package pubblico `@pizzaos/realtime` gestisce connessione, rinnovi e riconnessione; le feature ricevono soltanto invalidazioni. `UnsavedChangesProvider` protegge le navigazioni della shell operativa quando gli editor registrano testo non ancora salvato, una coda in corso o un errore.
 
 Il confronto di bozza, baseline e risposta canonica ignora l’ordine delle chiavi degli oggetti a ogni profondità, conservando quello degli array. La protezione delle revisioni e il rifiuto dei conflitti reali restano attivi. Regressioni: `store-configuration-concurrency.test.tsx`.
+
+Il Magazzino non rilegge il catalogo prima di salvare: usa i valori attesi della baseline e assume la risposta canonica del batch, preservando digitazioni successive per campo e ingrediente. Il Profilo mantiene la rilettura e il confronto revisionato dei propri campi.

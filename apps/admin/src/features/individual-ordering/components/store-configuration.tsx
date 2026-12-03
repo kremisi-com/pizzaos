@@ -17,6 +17,7 @@ import { StoreClientPaletteField } from "./store-client-palette-field";
 import { StoreLogoField } from "./store-logo-field";
 import { useUnsavedChanges } from "../../unsaved-changes";
 import { sameStoreValue, storeValueSnapshot } from "../store-comparison";
+import { rebaseIngredients } from "../inventory-changes";
 import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
@@ -33,6 +34,7 @@ function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, sa
     if (sameStoreValue(local[key], submitted[key])) next[key] = saved[key];
   }
   (Object.keys({ ...local, ...saved }) as (keyof IndividualStore)[]).forEach(apply);
+  next.ingredients = rebaseIngredients(local.ingredients, submitted.ingredients, saved.ingredients);
   if (next.orderSchedule && saved.orderSchedule) {
     next.orderSchedule = { ...next.orderSchedule, revision: saved.orderSchedule.revision };
   }
@@ -96,7 +98,8 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   useEffect(() => {
     if (!automatic || !queued || failed || inFlight.current || !form.current?.checkValidity()) return;
     const addressConfirmation = queued.addressConfirmation !== savedAddressConfirmation.current ? queued.addressConfirmation : undefined;
-    if (storeSnapshot(queued.draft) === storeSnapshot(baseline.current) && !addressConfirmation) return;
+    const comparable = section === "inventory" ? withIngredientFood(baseline.current) : baseline.current;
+    if (storeSnapshot(queued.draft) === storeSnapshot(comparable) && !addressConfirmation) return;
     const submitted = queued;
     // Revisions belong to the last canonical response, including events queued before React renders it.
     const submittedDraft: IndividualStore = { ...submitted.draft, configurationRevision: baseline.current.configurationRevision,
@@ -108,17 +111,20 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     void onSave(submittedDraft, baseline.current, addressConfirmation).then(result => {
       if (result === false) { setFailed(true); return; }
       const saved = typeof result === "object" ? result : submittedDraft;
+      const displayed = section === "inventory" ? withIngredientFood(saved) : saved;
+      const rebased = rebaseSavedStore(draftRef.current, submitted.draft, displayed);
       baseline.current = saved;
       if (addressConfirmation) savedAddressConfirmation.current = addressConfirmation;
-      setDraft(current => rebaseSavedStore(current, submitted.draft, saved));
+      draftRef.current = rebased;
+      setDraft(rebased);
       setQueued(current => current === submitted || !current ? null : {
-        ...current, draft: rebaseSavedStore(current.draft, submitted.draft, saved)
+        ...current, draft: rebaseSavedStore(current.draft, submitted.draft, displayed)
       });
     }).catch(() => setFailed(true)).finally(() => {
       inFlight.current = false;
       setSaving(false);
     });
-  }, [automatic, queued, failed, saving, onSave]);
+  }, [automatic, queued, failed, saving, onSave, section]);
 
   function queueSave(next: IndividualStore, addressConfirmation = confirmedAddress?.confirmation) {
     setFailed(false);

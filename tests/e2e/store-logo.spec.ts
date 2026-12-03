@@ -51,7 +51,7 @@ test("caricamento ottimizzato, identità del locale e footer su mobile e desktop
   expect(original.length).toBeGreaterThan(2 * 1024 * 1024);
   expect(original.length).toBeLessThan(5 * 1024 * 1024);
   const upload = page.waitForResponse(response => response.url().endsWith("/stores/roma/logo-images") && response.request().method() === "POST");
-  const save = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const save = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByLabel("Logo", { exact: true }).setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: original });
   const uploaded = await upload;
   expect(uploaded.ok()).toBe(true);
@@ -95,7 +95,7 @@ test("caricamento ottimizzato, identità del locale e footer su mobile e desktop
   await footerVisible(page);
 
   await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  const removed = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const removed = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Rimuovi logo" }).click();
   expect((await removed).ok()).toBe(true);
   await page.goto(`${assigned}/ordina`, { waitUntil: "domcontentloaded" });

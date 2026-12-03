@@ -49,14 +49,30 @@ Magazzino e Profilo salvano testi e numeri quando il campo perde il focus e sele
 
 Il confronto admin ignora l’ordine delle chiavi degli oggetti, anche annidati; l’ordine degli array resta significativo. Rilettura, risposta canonica e modifiche accodate usano la stessa equivalenza, senza cancellare la bozza o perdere il focus. La sola normalizzazione JSON del database non provoca un conflitto.
 
-La lettura operatore e il salvataggio restituiscono `configurationRevision`, un token opaco della configurazione canonica. Non è esposto ai clienti. La creazione non richiede token; l'aggiornamento di una sede esistente lo richiede. Il servizio confronta il token dentro la stessa transazione che applica la modifica.
+La lettura operatore, il salvataggio Profilo e il percorso completo di creazione/manutenzione restituiscono `configurationRevision`, un token opaco della configurazione canonica. Non è esposto ai clienti. La creazione non richiede token; l'aggiornamento di una sede esistente lo richiede. Il servizio confronta il token dentro la stessa transazione che applica la modifica.
 
-- Due modifiche indipendenti: l'admin rilegge la sede e conserva i campi aggiornati da altri che l'operatore non ha cambiato. Invia la versione di questa rilettura.
+Per il Profilo e il percorso completo di creazione/manutenzione valgono queste regole:
+
+- Due modifiche indipendenti nel Profilo: l'admin rilegge la sede e conserva i campi aggiornati da altri che l'operatore non ha cambiato. Invia la versione di questa rilettura.
 - Lo stesso campo è cambiato rispetto alla bozza: l'admin conserva la bozza e chiede di ricaricare la sede. Nessun salvataggio parziale.
 - Un altro salvataggio, una pubblicazione menu o un consumo scorte avvengono dopo la rilettura: il servizio risponde 409 `revision_conflict`; la configurazione corrente resta intatta. Non ritentare automaticamente con una nuova versione.
 - Versione assente su una sede esistente: 409. Versione malformata: 400. Rileggere la sede e riesaminare la modifica consente un nuovo invio consapevole. Un ID già esistente non è sovrascrivibile ripetendo una creazione senza token.
 - Una scorta 20 letta prima del completamento di un ordine non può ripristinare la scorta a 20 dopo il consumo a 19. Le validazioni delle riserve restano aggiuntive al controllo di versione.
 - Menu e calendario conservano le proprie revisioni. Le capacità residue proiettate non diventano capacità nominali quando si salvano gli altri campi.
+
+### Scritture mirate del Magazzino
+
+Il Magazzino invia un solo batch con i campi modificati, i rispettivi valori attesi, gli ingredienti nuovi e le eventuali posizioni degli extra. Non rilegge tutta la sede prima di scrivere e non risalva i campi del Profilo o il menu. Il servizio verifica permessi, precondizioni, validità e riserve nella stessa transazione dei writer degli ordini: un solo conflitto annulla tutto il batch.
+
+Nome, scorta, dichiarazione alimentare e configurazione commerciale extra sono unità indipendenti; l’ordine extra è separato dai dati commerciali. Esempio: rinominare Farina mentre un ordine porta la sua scorta da 20 a 19 conserva il nuovo nome e la scorta 19. Impostare invece 25 avendo letto 20, dopo il consumo a 19, produce `revision_conflict`: la scorta resta 19 e la bozza 25 resta nel form. Lo stesso vale per modifiche allo stesso campo in due sessioni. Modifiche a ingredienti diversi convivono.
+
+Il server confronta i valori senza dipendere dall’ordine delle chiavi JSON; conserva l’ordine degli array. Dichiarazione assente e liste alimentari vuote sono equivalenti e non generano modifiche implicite agli altri ingredienti. Extra assente è null; aggiornarne prezzo/dose/abilitazione conserva la posizione. Riordinare più extra è atomico e non riscrive prezzo, dose o scorta. Le scorte restano valori assoluti: null non tracciata e zero esaurita. Non sono introdotti movimenti di carico/scarico.
+
+Le risposte canoniche aggiornano la baseline per campo e ingrediente senza cancellare digitazioni successive o ripristinare consumi remoti. La creazione è inclusa nel batch solo dopo nome obbligatorio e non può sovrascrivere ID esistenti. La rimozione continua a usare il piano guidato già documentato. Un ingrediente rimosso altrove durante una modifica non viene ricreato automaticamente.
+
+Il Profilo usa un contratto dedicato che esclude ingredienti, prodotti e menu; il servizio li conserva nel commit. Restano controllo globale della revisione, conferma indirizzo, calendario e verifiche media. Il vecchio salvataggio completo rimane per creazione e strumenti espliciti, con il controllo di versione invariato: un frontend vecchio non può ripristinare uno snapshot obsoleto. Nessuna nuova tabella o conversione delle giacenze è necessaria; la migrazione riguarda contratti e chiamanti.
+
+Test: `apps/admin/src/test/store-configuration-concurrency.test.tsx`, `apps/admin/src/test/inventory-profile-api.test.ts`, `services/checkout-api/src/inventory-writes.contract.test.ts` e `tests/menu-ordering/inventory-extras.spec.ts`. Il riesame della fase distingue test locali e presenza online.
 
 ## Risultato e verifiche
 

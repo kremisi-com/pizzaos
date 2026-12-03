@@ -16,7 +16,7 @@ test("annullare l'uscita conserva il Profilo e il salvataggio pendente", async (
   let blocked: Route | undefined;
   let submitted: (() => void) | undefined;
   const pending = new Promise<void>(resolve => { submitted = resolve; });
-  await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+  await page.route("**/api/pilot/v1/pilot/stores/roma/profile", async route => {
     if (route.request().method() === "PUT") { blocked = route; submitted?.(); }
     else await route.continue();
   });
@@ -33,7 +33,7 @@ test("annullare l'uscita conserva il Profilo e il salvataggio pendente", async (
   await expect(page).toHaveURL(`${admin}/operazioni/profilo`);
   await expect(name).toHaveValue(`${originalName} centro`);
   if (!blocked) throw new Error("Il salvataggio non è stato avviato");
-  const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma") && response.request().method() === "PUT");
+  const saved = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await blocked.continue();
   expect((await saved).ok()).toBe(true);
   await expect.poll(async () => {
@@ -45,7 +45,7 @@ test("annullare l'uscita conserva il Profilo e il salvataggio pendente", async (
   expect(warnings).toHaveLength(1);
   } finally {
     await blocked?.continue().catch(() => {});
-    await page.unroute("**/api/pilot/v1/pilot/stores/roma");
+    await page.unroute("**/api/pilot/v1/pilot/stores/roma/profile");
     await saveName(context.request, originalName);
   }
 });

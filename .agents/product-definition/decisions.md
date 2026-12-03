@@ -211,7 +211,7 @@ La scelta del 20 novembre di sospendere il worker e attendere il reset gratuito 
 
 | ID | Decisione | Stato | Fonte |
 |---|---|---|---|
-| D77 | Il cliente inserisce l’indirizzo di consegna in un campo di testo con autocompletamento di vie e civici. Il client ricava il punto dall’indirizzo scelto. | DECISO | Richiesta utente del 2026-11-23. [Flusso](flows/customer-ordering-and-payment.md#indirizzo-di-consegna) |
+| D77 | Il cliente inserisce l’indirizzo di consegna in un campo di testo con autocompletamento di vie e civici. Il client ricava il punto dall’indirizzo scelto. | DECISO | Richiesta utente del 2026-11-23. Il 2026-12-03 Andrea approva il passaggio a Google Maps per gli indirizzi di consegna e la card nascosta con tastiera aperta. [Flusso](flows/customer-ordering-and-payment.md#indirizzo-di-consegna) |
 
 ## Provider per la ricerca indirizzi
 

@@ -57,3 +57,5 @@ La fase 01 mantiene il contratto. La fase 02 richiede rilascio coordinato del se
 ## Rischi e dipendenze
 
 La fase 02 è quella a maggior rischio: rimozione, ordine extra, proiezioni menu e scorte consumate dagli ordini devono restare coerenti. La fase 03 dipende dal contratto della fase 02; estrarre soltanto il lifecycle realmente comune. Calendario, indirizzi e upload conservano invarianti e token propri. L'estensione dei salvataggi mirati alle altre sezioni del Profilo è un incremento successivo: non serve riscrivere tutto per stabilizzare il Magazzino.
+
+Affinamento implementativo della fase 02: le scritture sono un batch atomico unico (`InventoryMutation`), così più modifiche accodate non producono salvataggi parziali fra richieste. I validatori/comandi sono file proprietari del servizio (`inventory.ts`, `store-profile.ts`), coerenti con gli altri moduli radice; i confini di ownership restano quelli previsti. Il server restituisce la sede canonica, con rebase granulare nel form.

@@ -4,7 +4,7 @@ Prima completare l'inventario dei writer e la revisione del contratto wire (incl
 
 Estendere il port pubblico domain; implementare comandi nel servizio usando persistence ed entity-ordering-storage esistenti. Pianificare e acquisire le risorse coinvolte con lo stesso ordine dei writer di checkout, gruppi, menu e rimozione. Rileggere sotto transazione, verificare valori attesi sui campi scritti, validare l'intero risultato e riserve, persistere solo differenze e invalidazioni atomiche. Non creare un secondo writer indipendente o un repository alternativo.
 
-I comandi restituiscono l'ingrediente canonico; l'admin aggiorna la baseline solo di quell'ingrediente e conserva le modifiche accodate. L'ordine batch lavora sulle sole posizioni. Confronti canonici come nella fase 01, senza ordinare array semanticamente ordinati. Nessun invio read-before-write ordinario dal browser per modificare una scorta.
+Il batch restituisce la sede canonica operatore; l’admin riallinea la baseline per campo e ingrediente e conserva le modifiche accodate. L'ordine batch lavora sulle sole posizioni. Confronti canonici come nella fase 01, senza ordinare array semanticamente ordinati. Nessun invio read-before-write ordinario dal browser per modificare una scorta.
 
 Proteggere il vecchio endpoint completo: richieste precedenti alla migrazione devono essere rifiutate in modo sicuro quando includono una modifica obsoleta al Magazzino. Il nuovo writer Profilo preserva ingredienti e usa le garanzie attuali per gli altri campi; non allentare la revisione globale del vecchio writer. Verificare che un aggiornamento Profilo possa ancora confliggere prudentemente con un consumo: la granularità completa del Profilo è fuori da questo incremento.
 

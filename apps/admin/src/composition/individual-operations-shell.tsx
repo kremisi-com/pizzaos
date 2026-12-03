@@ -8,7 +8,7 @@ import { rememberActiveStore, resolveActiveStore } from "./active-store";
 import { useAdminToast } from "./admin-toast";
 import { OperationalCatalog } from "../features/catalog";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
-import { StoreConfiguration, sameStoreValue, type StoreConfigurationSection } from "../features/individual-ordering";
+import { StoreConfiguration, sameStoreValue, inventoryChanges, type StoreConfigurationSection } from "../features/individual-ordering";
 import { OperationalGroupOrders, OperationalOrders } from "../features/orders";
 import { StoreSwitcher } from "../features/store-switch/components/store-switcher";
 import { AdminFrame, type AdminTab } from "./admin-frame";
@@ -249,12 +249,22 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   }
 
   async function save(draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) {
+    const mutation = !creating && tab === "inventory" ? inventoryChanges(original, draft) : null;
+    if (mutation && !mutation.updates.length && !mutation.creations.length && !mutation.extraOrder?.length) return original;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const next = creating ? draft : mergeStoreChanges(await api.catalog(original.id), original, draft);
-      const saved = await api.saveStore(next, addressConfirmation);
+      let saved: IndividualStore;
+      if (creating) saved = await api.saveStore(draft, addressConfirmation);
+      else if (mutation) {
+        saved = await api.saveInventory(original.id, mutation);
+      } else {
+        const next = mergeStoreChanges(await api.catalog(original.id), original, draft);
+        const profile = { ...next };
+        for (const field of ["ingredients", "products", "menu"]) Reflect.deleteProperty(profile, field);
+        saved = await api.saveProfile(profile, addressConfirmation);
+      }
       if (storeId !== saved.id) { setStoreId(saved.id); setQueue(null); setGroupQueue(null); }
       setCreating(false);
       setCatalog(saved);
@@ -263,7 +273,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         ? previous.map(item => item.id === saved.id ? saved : item)
         : [...previous, saved]);
       setNotice("Configurazione salvata.");
-      refresh();
+      if (tab !== "inventory") refresh();
       return saved;
     } catch (failure) {
       setError(errorText(failure));
