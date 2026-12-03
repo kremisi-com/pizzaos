@@ -6,6 +6,7 @@ import { createDiagnostics } from "./diagnostics";
 import { buildOrderingApp } from "./http-app";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingService } from "./ordering-service";
+import { planOrderingWrite } from "./entity-ordering-storage/write-plan";
 import { emailText } from "./operational-emails/snapshot";
 import { createGroupOrderingService } from "./group/group-service";
 import { registerGroupOrderingRoutes } from "./group/group-http";
@@ -87,6 +88,20 @@ function cart(bibita = "acqua", removedIngredientIds: string[] = []): Individual
 }
 
 describe("Tipi prodotto e Menu autorevole HTTP", () => {
+  it.each(["", "Panino"])("salva un nuovo panino con nome %j in un piano di persistenza canonico", async name => {
+    const f = fixture();
+    const before = f.state();
+    const item = product("nuovo", { productType: "sandwich", name, priceCents: 0, ingredients: {} });
+    const draft: MenuDraft = { id: "incompleta", name: "Menu", products: [item],
+      sections: [{ id: "prodotti", name: "Prodotti", productIds: [item.id] }] };
+    await f.save(draft);
+    const after = f.state();
+    expect(() => planOrderingWrite(before, after)).not.toThrow();
+    expect(after.menuDrafts?.roma.drafts[0].products[0]).toMatchObject({
+      id: item.id, productType: "sandwich", name, priceCents: 0, ingredients: {}
+    });
+  });
+
   it.each(["product", "group", "option"] as const)("salva il nome %s vuoto in bozza senza inventare contenuti e blocca la pubblicazione", async field => {
     const f = fixture();
     const item = product("nuovo", { name: field === "product" ? "" : "Box", productType: field === "product" ? "product" : "box",

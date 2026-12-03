@@ -96,10 +96,12 @@ describe("materializeSandwich", () => {
   });
 
   it("genera rimozioni incluse ed extra comuni abilitati, senza impasti o formati", () => {
-    const source = { ...pizza(), productType: "sandwich" as const, ingredients: { pane: 1, formaggio: 2 } };
+    const source = { ...pizza(), productType: "sandwich" as const, ingredients: { pane: 1, formaggio: 2 },
+      pizzaRecipeSources: [{ sourceId: "formaggio", ingredients: { formaggio: 2 } }] };
     const snapshot = structuredClone(source);
     const result = materializeSandwich(source, ingredients);
-    expect(result.pizza).toBeUndefined();
+    expect(Object.hasOwn(result, "pizza")).toBe(false);
+    expect(Object.hasOwn(result, "pizzaRecipeSources")).toBe(false);
     expect(result.options.filter(item => item.removesIngredientIds?.includes("pane"))).toHaveLength(1);
     expect(result.options.filter(item => item.removesIngredientIds?.includes("formaggio"))).toHaveLength(1);
     expect(result.options.some(item => item.priceCents === 150 && item.ingredients.formaggio === 2 && !item.removesIngredientIds?.length)).toBe(true);

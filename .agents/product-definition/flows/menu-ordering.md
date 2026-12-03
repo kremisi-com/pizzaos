@@ -51,6 +51,8 @@ Gli extra di Pizza e Panino si selezionano soltanto con **Incluso/Escluso**, sen
 
 ### Tipi di prodotto, Panino, Box e Menu
 
+La creazione di un Panino nella bozza avvia il salvataggio automatico anche con nome ancora vuoto, prezzo zero e ricetta vuota. Il servizio genera gli extra comuni senza aggiungere metadati pizza e conserva una bozza persistibile; il nome resta obbligatorio per pubblicare. Copertura locale: [generazione panino](../../../packages/domain/src/product-types.test.ts) e [salvataggio HTTP con piano di persistenza canonico](../../../services/checkout-api/src/product-types.acceptance.test.ts). Questa verifica non attesta un rilascio online.
+
 Nella scheda Box il cliente può scorrere tutte le alternative e raggiungere le note anche quando il contenuto supera il viewport mobile; la CTA rimane fissa. La chiusura senza conferma conserva il carrello. Regressione locale: `tests/menu-ordering/box-scroll.spec.ts`; nessuna nuova evidenza online implicita.
 
 **Pizza** mantiene le configurazioni attuali. **Panino** condivide struttura, sezioni espandibili, controlli e riepilogo del dettaglio Pizza; usa ricetta dal Magazzino, ingredienti rimovibili, note ed extra comuni delle pizze; non eredita impasti e formati. Il pane è un ingrediente della ricetta. Dettaglio e messaggi cliente usano la terminologia panino. Gli extra seguono la stessa proiezione corrente dal Magazzino delle pizze. **Prodotto** mantiene la configurazione ordinaria.

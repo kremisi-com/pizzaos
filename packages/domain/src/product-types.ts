@@ -58,7 +58,10 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
       { id: "sandwich-extras", name: "Extra", kind: "extras", min: 0, max: extras.length, allowRepeat: false,
         optionIds: extras.map(item => item.id) }
     ];
-  return { ...product, productType: "sandwich", pizza: undefined, pizzaRecipeSources: undefined,
+  const sandwich = { ...product };
+  delete sandwich.pizza;
+  delete sandwich.pizzaRecipeSources;
+  return { ...sandwich, productType: "sandwich",
     options: [...removals, ...extras], groups: groups.filter(group => group.optionIds.length > 0) };
 }
 
