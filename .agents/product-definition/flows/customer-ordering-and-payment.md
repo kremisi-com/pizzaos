@@ -139,6 +139,8 @@ D75 estende D24 con una settimana tipo per sede, nel fuso della sede. Da **Profi
 
 ### Scelta di data e orario
 
+In assenza di fasce disponibili, il messaggio che richiede di aggiornare la disponibilità è rosso e preceduto da un triangolo con punto esclamativo, sia per «Appena possibile» sia nella scelta degli orari. Il testo e le regole di disponibilità restano invariati.
+
 Il checkout operativo individuale e del gruppo presenta **Appena possibile**, **Scegli orario** e **Orario flessibile - 3% sconto**. La prima opzione conserva il testo «Prima fascia disponibile: … L'orario sarà confermato nella verifica del totale.» e non richiede una data manuale. Le altre mostrano il giorno e gli slot canonici della sede: singoli su due colonne oppure coppie non sovrapposte di finestre consecutive a tutta larghezza, senza attraversare pause o giorni diversi. Le finestre complete rimangono riconoscibili e non selezionabili; una coppia è selezionabile se almeno una finestra ha posti.
 
 Il giorno corrente nel fuso sede è la scelta iniziale. **Cambia data** apre un pannello dal basso con i giorni del catalogo, data selezionata e chiusura senza modifiche. Scegliere una data chiude il pannello, aggiorna gli slot e richiede una nuova scelta dell'orario; una selezione incompleta non consente la verifica e non equivale ad Appena possibile. Il pannello supporta tastiera, Escape e ritorno del focus al comando di apertura.

@@ -6,6 +6,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./order-slot-select.module.css";
 
+function UnavailableSlots() {
+  return <>
+    <svg className={styles.alertIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M10.3 3.9 1.8 18.1A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4m0 4h.01" />
+    </svg>
+    <span>Non ci sono fasce disponibili. Aggiorna la disponibilità prima di confermare.</span>
+  </>;
+}
+
 export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocus, detailed = false }: {
   store: IndividualStore | null;
   value: string | null;
@@ -105,9 +115,9 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
       <option value="scheduled">Scegli orario</option>
       <option value="flexible">Orario flessibile - 3% sconto</option>
     </select></label>
-    {mode === "asap" ? <p id={`${id}-preview`} className={styles.preview}>
+    {mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
     {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato nella verifica del totale.</>
-      : "Non ci sono fasce disponibili. Aggiorna la disponibilità prima di confermare."}
+      : <UnavailableSlots />}
     </p> : <>
       <div className={styles.dateRow}>
         {selectedDay && <strong>{dayLabel(selectedDay)}</strong>}
@@ -128,7 +138,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
           </label>;
         })}
       </div>
-      {!choices.length && <p className={styles.preview}>Non ci sono fasce disponibili. Aggiorna la disponibilità prima di confermare.</p>}
+      {!choices.length && <p className={`${styles.preview} ${styles.error}`}><UnavailableSlots /></p>}
     </>}
     {calendarOpen && createPortal(<dialog ref={dialogRef} className={styles.sheet} aria-labelledby={`${id}-calendar-title`} aria-modal="true"
       onCancel={event => { event.preventDefault(); setCalendarOpen(false); }} onClose={() => setCalendarOpen(false)}
