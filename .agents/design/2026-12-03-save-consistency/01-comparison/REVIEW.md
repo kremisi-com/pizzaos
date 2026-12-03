@@ -13,3 +13,5 @@ Implementato il confronto condiviso per merge, snapshot e rebase: ordine chiavi 
 ## Migrazione e online
 
 Non serve DDL o conversione dati: cambia soltanto il confronto nell'admin. Il rilascio usa il deploy Git esistente. Presenza della SHA, alias e smoke HTTP saranno registrati dopo commit/push prima di iniziare la fase 02; questo riesame locale da solo non attesta il rilascio.
+
+Presenza online verificata: commit `3c83760616ec503c7928fa20e2c025764c80a080`, admin `dpl_6nV3zg5fMeRwcvm9QdXh4rhAAvS9` e API `dpl_6MA31d2xWnsePZDGcqxTLHzwtcbH` Ready e assegnati ai domini. Accesso admin, sessione via proxy e health API: HTTP 200. [Evidenza](online.json). Sono verifiche di pubblicazione e disponibilità; la regressione funzionale è provata localmente, non mediante modifiche ai dati commerciali del pilota.

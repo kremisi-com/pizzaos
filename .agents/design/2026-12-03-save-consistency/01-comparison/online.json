@@ -1,0 +1,43 @@
+{
+  "observedAt": "2026-12-03T15:51:56.741Z",
+  "results": [
+    {
+      "surface": "admin",
+      "expectedSha": "3c83760616ec503c7928fa20e2c025764c80a080",
+      "deployment": {
+        "id": "dpl_6nV3zg5fMeRwcvm9QdXh4rhAAvS9",
+        "state": "READY",
+        "sha": "3c83760616ec503c7928fa20e2c025764c80a080",
+        "url": "pizzaos-admin-bv80seitw-kremisis-projects.vercel.app"
+      },
+      "aliasDeployment": "dpl_6nV3zg5fMeRwcvm9QdXh4rhAAvS9",
+      "aliasMatches": true
+    },
+    {
+      "surface": "api",
+      "expectedSha": "3c83760616ec503c7928fa20e2c025764c80a080",
+      "deployment": {
+        "id": "dpl_6MA31d2xWnsePZDGcqxTLHzwtcbH",
+        "state": "READY",
+        "sha": "3c83760616ec503c7928fa20e2c025764c80a080",
+        "url": "pizzaos-i8bf2uw7w-kremisis-projects.vercel.app"
+      },
+      "aliasDeployment": "dpl_6MA31d2xWnsePZDGcqxTLHzwtcbH",
+      "aliasMatches": true
+    }
+  ],
+  "http": [
+    {
+      "url": "https://admin.pizzaos.app/accesso",
+      "status": 200
+    },
+    {
+      "url": "https://admin.pizzaos.app/api/pilot/v1/pilot/session",
+      "status": 200
+    },
+    {
+      "url": "https://api.pizzaos.app/health",
+      "status": 200
+    }
+  ]
+}
