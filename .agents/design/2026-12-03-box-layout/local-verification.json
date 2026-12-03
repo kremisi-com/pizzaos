@@ -1,0 +1,58 @@
+{
+  "observedAt": "2026-12-03T18:08:08.271599+00:00",
+  "sourceBase": "50c0c0d",
+  "clientTests": 546,
+  "skipped": 0,
+  "browserFinalCasesPassed": 3,
+  "checks": [
+    {
+      "check": "before",
+      "result": "FAIL_EXPECTED",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-before.log",
+      "sha256": "4deebbfe0f9d131f7c96299cb5c0548a863218c7de59eff6ddcce28015d48eba"
+    },
+    {
+      "check": "regression-red",
+      "result": "FAIL_EXPECTED",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-regression-red.log",
+      "sha256": "4d8e8ae859bfc5b2a00a6002cf18116c9a23e50aaff3bff0b188a2c7b048abac"
+    },
+    {
+      "check": "tests",
+      "result": "PASS",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-tests.log",
+      "sha256": "547c678a0baa7c7365eb72d17658109f4d4a153780fe0b2051324a2db546e8e4"
+    },
+    {
+      "check": "lint",
+      "result": "PASS",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-lint.log",
+      "sha256": "e29193396e1958d65aa0a5b12c399f0721bdd78654db9e18139e0fb367e88d2f"
+    },
+    {
+      "check": "types",
+      "result": "PASS",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-types.log",
+      "sha256": "de18fdd17736a53df1764829aa8ba40f11ade915fcafc3537d4d599d15e60d32"
+    },
+    {
+      "check": "build",
+      "result": "PASS",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-build.log",
+      "sha256": "d7f03ee20066843e0ee53d1f2cb1efbb2247a8366c7cfe7d48fd213774e7d3f4"
+    },
+    {
+      "check": "browser",
+      "result": "FAIL_RETAINED_2_PASSED_1_TIMEOUT",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-browser.log",
+      "sha256": "4c70479f09bbad4fbe2755f261bb31e0ad46b7e4f187db6555e9f42699730bab"
+    },
+    {
+      "check": "editor-rerun",
+      "result": "PASS",
+      "log": "D:\\Projects\\github\\pizzaos\\.codex\\checks\\box-layout-editor-rerun.log",
+      "sha256": "4f434ec58af2fedf24df4e43a5d46ced9a08f7b67efc460510f4965062ac1ac6"
+    }
+  ],
+  "scope": "Local Chromium fixtures, no online assertion"
+}

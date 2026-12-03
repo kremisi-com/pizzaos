@@ -39,7 +39,7 @@ test("il configuratore box mantiene opzioni e comandi entro il dialog", async ({
       await page.getByRole("button", { name: "Aggiungi Componi la tua box (3 birre)", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: draft.products[0]!.name, exact: true });
       const header = dialog.getByRole("heading", { name: draft.products[0]!.name, exact: true });
-      const body = dialog;
+      const body = dialog.locator(":scope > div").first();
       const footer = dialog.getByRole("button", { name: /Aggiungi al carrello/ }).locator("..");
       const legend = dialog.locator("legend");
       const close = dialog.getByRole("button", { name: "Chiudi personalizzazione" });
@@ -62,11 +62,16 @@ test("il configuratore box mantiene opzioni e comandi entro il dialog", async ({
       await notes.fill("Messaggio di test");
       await body.evaluate(element => { element.scrollTop = element.scrollHeight; });
       const footerBox = (await footer.boundingBox())!;
+      const bodyBox = (await body.boundingBox())!;
+      expect(bodyBox.y + bodyBox.height).toBeLessThanOrEqual(footerBox.y);
       const notesBox = (await notes.boundingBox())!;
       expect(notesBox.y + notesBox.height).toBeLessThanOrEqual(footerBox.y);
       expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(viewport.height);
       expect((await close.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       await expect(dialog.getByRole("button", { name: /Aggiungi al carrello/ })).toBeEnabled();
+      await body.evaluate(element => { element.scrollTop = 0; });
+      expect((await footer.boundingBox())!.y).toBe(footerBox.y);
+      await body.evaluate(element => { element.scrollTop = element.scrollHeight; });
       await dialog.screenshot({ path: testInfo.outputPath(`box-${viewport.width}.png`) });
       await close.click();
     }

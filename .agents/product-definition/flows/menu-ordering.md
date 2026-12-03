@@ -234,6 +234,8 @@ Andrea approva la foto dell’articolo in cima a tutte le schede operative: Pizz
 
 Verifica locale dell’incremento copertina (2 dicembre 2026): lint e typecheck client, build isolata `.next-product-cover-build`, 414 test client (61 file, esecuzione con due worker), controlli architetturali e tre scenari browser superati: coerenza delle schede/fasi più copertine a 390 e 1280 px. La prova copertine isola foto e catalogo tramite risposte browser di test; la regressione di coerenza usa il servizio locale. Una prima esecuzione concorrente della suite client ha superato il timeout di caricamento nel test delle promozioni a totale zero; la riesecuzione completa con due worker è passata senza modifiche a quel test. Nessuna verifica del deploy online eseguita per questo incremento.
 
+Il configuratore Box mantiene il pannello di conferma al fondo del dialog, in uno spazio separato dal contenuto scorrevole. Su schermi stretti e con liste lunghe, tutte le alternative e l’intero campo note restano raggiungibili sopra il pannello, senza sovrapposizioni né scorrimento orizzontale. Il pannello segue la propria altezza effettiva e la safe area; scelte, testi e conferma della composizione restano invariati. Copertura: [layout mobile/desktop](../../../tests/menu-ordering/box-dialog-layout.spec.ts), [liste lunghe](../../../tests/menu-ordering/box-scroll.spec.ts). Prove locali e online sono registrate nel [verbale separato](../../design/2026-12-03-box-layout/REVIEW.md).
+
 
 ## Impasto delle pizze nei Menu e nelle Box
 

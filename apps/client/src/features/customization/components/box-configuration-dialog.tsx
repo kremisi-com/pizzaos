@@ -82,9 +82,9 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
 
   if (typeof document === "undefined") return null;
   const action = recovered ? "Conferma modifica" : edit ? "Aggiorna scelta" : "Aggiungi al carrello";
-  return <>{createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}
+  return <>{createPortal(<dialog ref={dialog} className={`${live.dialog} ${box.dialog}`} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <div className={live.scrollContent}><div className={styles.screen}>
+    <div className={`${live.scrollContent} ${box.scrollContent}`}><div className={`${styles.screen} ${box.screen}`}>
       <ProductDetailCover storeId={store.id} imageId={product.imageId}>
         <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}><button type="button" className={`${styles.backButton} ${live.back}`} onClick={onClose}
@@ -160,14 +160,14 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
           <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
             onChange={event => setNotes(event.target.value)} /></label>
       </section>
-      <div className={styles.stickyCtaWrapper} aria-live="polite">
+    </div></div>
+      <div className={`${styles.stickyCtaWrapper} ${box.cta}`} aria-live="polite">
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}
           aria-label={recovered ? action : `${money(preview.unitCents * count)} – ${action}`}>
           <span className={styles.ctaPrice} data-testid="customization-total-value">{money(preview.unitCents * count)}</span>
           <span className={styles.ctaDot}>·</span><span className={styles.ctaLabel}>{action}</span>
         </button>
       </div>
-    </div></div>
   </dialog>, document.body)}
     {pending && <MealChoiceDialog store={store} menu={product} initialSelection={pending} disabled={orderingDisabled} avoid={avoid}
       onClose={() => setPending(null)} onSave={selection => {
