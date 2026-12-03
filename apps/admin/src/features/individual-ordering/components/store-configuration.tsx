@@ -8,6 +8,7 @@ import { InventoryFilterToolbar } from "./inventory-filter-toolbar";
 import { IngredientUsage } from "./ingredient-usage";
 import type { MenuAdminApi } from "@pizzaos/domain";
 import { IngredientRemovalDialog } from "./ingredient-removal-dialog";
+import { InventoryExtraOrderDialog } from "./inventory-extra-order-dialog";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
 import { WeeklyOrderCalendar } from "./weekly-order-calendar";
@@ -80,6 +81,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const [inventoryFilters, setInventoryFilters] = useState(initialInventoryFilters);
   const [editingIngredientId, setEditingIngredientId] = useState<string | null>(null);
   const [removingIngredientId, setRemovingIngredientId] = useState<string | null>(null);
+  const [orderingExtras, setOrderingExtras] = useState(false);
   const usedIngredients = useMemo(() => inventoryUsage(draft), [draft]);
   const loadWorkspace = useMemo(() => {
     if (!loadMenuWorkspace) return undefined;
@@ -246,6 +248,9 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     </fieldset>}
 
     {(isNew || section === "inventory") && <>
+      {!isNew && <button className={styles.secondary} type="button" onClick={() => setOrderingExtras(true)}>Imposta ordine extra</button>}
+      {orderingExtras && <InventoryExtraOrderDialog ingredients={draft.ingredients}
+        onChange={ingredients => update("ingredients", ingredients, true)} onClose={() => setOrderingExtras(false)} />}
       <InventoryFilterToolbar filters={inventoryFilters} onChange={setInventoryFilters} count={visibleIngredientIds.size}
         total={draft.ingredients.length} allergens={draft.ingredients.flatMap(ingredient => [...(ingredient.food?.contains ?? []), ...(ingredient.food?.mayContain ?? [])])} />
       <fieldset disabled={busy && !automatic}><legend>Magazzino ingredienti</legend><p>Le quantità sono espresse nelle stesse unità delle ricette. La disponibilità per nuovi ordini tiene conto delle riserve. Una scorta vuota non è tracciata; inserisci zero solo se l’ingrediente è esaurito. Il comportamento dei prodotti esauriti si sceglie in Profilo.</p>
@@ -265,7 +270,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         <div className={styles.ingredientTools}>
         <label className={styles.check}><input type="checkbox" aria-label={`Possibile extra ${ingredient.name || index + 1}`} checked={ingredient.extra?.enabled ?? false}
           onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? {
-            ...item, extra: { enabled: event.target.checked, priceCents: item.extra?.priceCents ?? null, dose: item.extra?.dose ?? null }
+            ...item, extra: { ...item.extra, enabled: event.target.checked, priceCents: item.extra?.priceCents ?? null, dose: item.extra?.dose ?? null }
           } : item))} />Possibile extra</label>
         <IngredientUsage ingredientId={ingredient.id} store={draft} loadWorkspace={loadWorkspace} productHref={productHref} />
         </div>
@@ -273,11 +278,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
           <label>Prezzo extra {ingredient.name || index + 1} in euro<input type="number" min="0" step="0.01" placeholder="Da verificare"
             value={ingredient.extra.priceCents === null ? "" : ingredient.extra.priceCents / 100}
             onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
-              extra: { enabled: true, dose: item.extra?.dose ?? null, priceCents: event.target.value === "" ? null : Math.round(Number(event.target.value) * 100) }
+              extra: { ...item.extra, enabled: true, dose: item.extra?.dose ?? null, priceCents: event.target.value === "" ? null : Math.round(Number(event.target.value) * 100) }
             } : item))} /></label>
           <label>Dose per aggiunta {ingredient.name || index + 1}<input type="number" min="1" step="1" placeholder="Da verificare"
             value={ingredient.extra.dose ?? ""} onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
-              extra: { enabled: true, priceCents: item.extra?.priceCents ?? null, dose: event.target.value === "" ? null : Number(event.target.value) }
+              extra: { ...item.extra, enabled: true, priceCents: item.extra?.priceCents ?? null, dose: event.target.value === "" ? null : Number(event.target.value) }
             } : item))} /></label>
         </div>}
         <MenuFoodFields food={ingredient.food} onChange={food => update("ingredients", draft.ingredients.map(item =>

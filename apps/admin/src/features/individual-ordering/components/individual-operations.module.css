@@ -63,6 +63,11 @@
 @media (max-width: 650px) { .formGrid { grid-template-columns: 1fr; } .configuration { padding: 18px; } }
 
 .paletteField { margin: 22px 0; }
+.extraOrderList { display: grid; gap: 10px; padding: 0; list-style: none; }
+.extraOrderItem { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 8px; background: var(--pizzaos-color-background); cursor: grab; }
+.extraOrderItem:active { cursor: grabbing; }
+.extraOrderItem > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.extraDragHandle { font-size: 1.5rem; }
 .palettePreview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px; margin: 12px 0; border-radius: 12px; background: var(--pizzaos-color-background-accent); border: 1px solid var(--pizzaos-color-border); }
 .palettePrimary, .paletteSecondary, .paletteSelection { display: inline-flex; padding: 12px 20px; border-radius: 24px; font-weight: 650; }
 .palettePrimary { background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); }

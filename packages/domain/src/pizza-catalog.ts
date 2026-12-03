@@ -3,6 +3,7 @@ import { PIZZA_EXTRA_OFFERS, type MenuFoodInformation, type MenuOptionGroup, typ
 
 export * from "./pizza-types";
 import type { PizzaCatalog, PizzaFormula, PizzaTaste } from "./pizza-types";
+import { compareInventoryExtras, inventoryExtraKey } from "./inventory-extra-order";
 
 function copyFood(food: MenuFoodInformation): MenuFoodInformation {
   return { contains: [...food.contains], mayContain: [...food.mayContain] };
@@ -29,12 +30,12 @@ export function applyPizzaDefaults(catalog: PizzaCatalog): PizzaCatalog {
 export function syncPizzaInventory(draft: MenuDraft, ingredients: readonly IndividualIngredient[]): MenuDraft {
   const catalog = draft.pizzaCatalog;
   if (!catalog) return draft;
-  const eligible = ingredients.filter(item => item.extra?.enabled).slice().sort((a, b) => a.id.localeCompare(b.id));
+  const eligible = ingredients.filter(item => item.extra?.enabled).sort(compareInventoryExtras);
   const inventorySignature = JSON.stringify(eligible.map(item => [item.id, item.name, item.extra, item.food ?? null]));
   const allocatedIds = new Set(catalog.toppings.map(item => item.id));
-  const generated = eligible.map((item, index) => {
+  const generated = eligible.map(item => {
     const previous = catalog.toppings.find(topping => topping.inventoryIngredientId === item.id && topping.id.length <= 100);
-    const stem = item.id.length <= 90 ? `inventory:${item.id}` : `inventory:extra:${index}`;
+    const stem = item.id.length <= 90 ? `inventory:${item.id}` : `inventory:extra:${inventoryExtraKey(item.id)}`;
     let id = previous?.id ?? stem;
     let suffix = 0;
     if (!previous) while (allocatedIds.has(id)) id = `${stem}:${++suffix}`;

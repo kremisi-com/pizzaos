@@ -1,0 +1,1 @@
+export interface IngredientExtra { enabled: boolean; priceCents: number | null; dose: number | null; order?: number; }

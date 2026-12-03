@@ -9,8 +9,9 @@ export interface IndividualActor { id: string; email: string; name: string; }
 /** null means stock is not tracked; zero means explicitly exhausted. */
 export interface IndividualIngredient {
   id: string; name: string; stock: number | null; food?: MenuFoodInformation;
-  /** Commercial configuration is copied to a draft and becomes public only on publication. */
-  extra?: { enabled: boolean; priceCents: number | null; dose: number | null };
+  /** Current warehouse extra configuration, projected into the public menu without publication.
+   * order is a nonnegative integer; omitted positions follow configured positions, with ID as tie-breaker. */
+  extra?: { enabled: boolean; priceCents: number | null; dose: number | null; order?: number };
 }
 export interface IndividualOption extends MenuSpecificOption {
   pizza?: import("./pizza-types").PizzaOptionIdentity;

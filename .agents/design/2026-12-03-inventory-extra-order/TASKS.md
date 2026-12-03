@@ -1,0 +1,1 @@
+- [x] **extra-order**: ordinamento persistente, interfaccia e verifiche; aggiornamento commerciale canonico della mozzarella.

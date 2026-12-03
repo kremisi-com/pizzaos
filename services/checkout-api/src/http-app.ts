@@ -90,7 +90,8 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, stock: { type: ["integer", "null"], minimum: 0, maximum: 100000000 }, food,
     extra: { type: "object", additionalProperties: false, required: ["enabled", "priceCents", "dose"], properties: {
       enabled: { type: "boolean" }, priceCents: { type: ["integer", "null"], minimum: 0, maximum: 100000000 },
-      dose: { type: ["integer", "null"], minimum: 1, maximum: 100000000 }
+      dose: { type: ["integer", "null"], minimum: 1, maximum: 100000000 },
+      order: { type: "integer", minimum: 0, maximum: 100000000 }
     } }
   } } },
   products: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "options"], properties: {
@@ -274,6 +275,15 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const body = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) return;
     const input = body as Record<string, unknown>;
+    if (Array.isArray(input.ingredients)) for (const ingredient of input.ingredients) {
+      if (!ingredient || typeof ingredient !== "object" || Array.isArray(ingredient)) continue;
+      const extra = (ingredient as Record<string, unknown>).extra;
+      if (!extra || typeof extra !== "object" || Array.isArray(extra)) continue;
+      const order = (extra as Record<string, unknown>).order;
+      if (order !== undefined && (typeof order !== "number" || !Number.isSafeInteger(order) || order < 0)) {
+        throw new OrderingError("invalid_input", "Ordine extra non valido.");
+      }
+    }
     if (input.clientPalette !== undefined && input.clientPalette !== null && !isStoreClientPalette(input.clientPalette)) {
       throw new OrderingError("invalid_input", "Colori del client non validi.");
     }

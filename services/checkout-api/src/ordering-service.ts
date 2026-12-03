@@ -150,10 +150,11 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
     identifier(ingredient.id); text(ingredient.name); if (ingredient.stock !== null) integer(ingredient.stock);
     if (ingredient.food !== undefined) validateMenuFood(ingredient.food, invalid);
     if (ingredient.extra !== undefined) {
-      if (!record(ingredient.extra) || Object.keys(ingredient.extra).some(key => !["enabled", "priceCents", "dose"].includes(key))
+      if (!record(ingredient.extra) || Object.keys(ingredient.extra).some(key => !["enabled", "priceCents", "dose", "order"].includes(key))
         || typeof ingredient.extra.enabled !== "boolean") invalid("Configurazione extra del Magazzino non valida.");
       if (ingredient.extra.priceCents !== null) integer(ingredient.extra.priceCents);
       if (ingredient.extra.dose !== null) { integer(ingredient.extra.dose); if (ingredient.extra.dose < 1) invalid("La dose extra deve essere positiva."); }
+      if (ingredient.extra.order !== undefined) integer(ingredient.extra.order);
     }
   }
   unique(store.ingredients.map(item => item.id)); unique(store.products.map(item => item.id)); unique(store.slots.map(item => item.id));

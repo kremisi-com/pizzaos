@@ -462,3 +462,7 @@ Il target tecnico scelto nella delega è100sedi/1000sessioni/20mutazioni al seco
 ## Telefono dopo l’accesso — 3 dicembre 2026
 
 Andrea richiede di togliere l'inserimento del telefono dal checkout e conferma la raccolta subito dopo Google/email solo quando manca nell'account, anche per account già esistenti, con ritorno al carrello/percorso precedente. Ai successivi ordini si usa il numero salvato; la modifica resta nella pagina profilo. Il checkout non salva nuovamente il contatto a ogni conferma. [Accesso](flows/identity-and-access.md), [checkout](flows/customer-ordering-and-payment.md).
+
+## Extra e ordine dal Magazzino — 3 dicembre 2026
+
+Andrea conferma: mozzarella senza lattosio come extra ordinario, esclusione manuale della mozzarella standard in Ingredienti, rimozione del gruppo Varianti dal menu interessato. In Magazzino **Imposta ordine extra** consente di ordinare tramite drag e drop tutti gli ingredienti Possibile extra. Posizioni persistenti per sede, comuni alle proiezioni Pizza/Panino; autosalvataggio e disponibilità seguono i flussi esistenti. [Regole](flows/store-configuration.md#ordinamento-degli-extra-nel-magazzino).

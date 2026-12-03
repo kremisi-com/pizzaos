@@ -1,4 +1,5 @@
 import type { IndividualIngredient, IndividualProduct } from "./individual-ordering";
+import { compareInventoryExtras } from "./inventory-extra-order";
 import { menuAllergenKey, type MenuComposition, type MenuOptionGroup, type MenuSelection } from "./menu-ordering";
 import { resolveMenuComposition, type ResolvedMenuComposition } from "./menu-composition";
 
@@ -46,7 +47,7 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
     id: optionId("remove", id), name: `Senza ${inventory.get(id)?.name ?? id}`, priceCents: 0,
     ingredients: {}, removesIngredientIds: [id]
   }));
-  const extras = ingredients.filter(item => item.extra?.enabled).map(item => ({
+  const extras = ingredients.filter(item => item.extra?.enabled).sort(compareInventoryExtras).map(item => ({
     id: optionId("extra", item.id), name: item.name, priceCents: item.extra?.priceCents ?? 0,
     ingredients: { [item.id]: item.extra?.dose ?? null },
     ...(item.food ? { food: structuredClone(item.food) } : {}), available: item.stock !== 0
