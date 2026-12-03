@@ -35,7 +35,7 @@ function CustomerOrderAdditions({ api, groups, order }: { api: IndividualApi; gr
     finally { inFlight.current = false; setBusy(false); }
   }
   const pending = order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
-  return <div>{error && <p role="alert">{error}</p>}<Button variant="secondary" disabled={busy} onClick={() => void start()}>{pending ? "Recupera pagamento aggiunta" : "Aggiungi prodotti a questo ordine"}</Button></div>;
+  return <div>{error && <p role="alert">{error}</p>}<Button variant="secondary" disabled={busy} onClick={() => void start()}>{pending ? "Recupera pagamento aggiunta" : "Aggiungi prodotti"}</Button></div>;
 }
 
 export function CustomerOrdersShell() {

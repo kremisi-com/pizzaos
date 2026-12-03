@@ -21,7 +21,7 @@
 .lineHeading { display: flex; justify-content: space-between; gap: 12px; }
 .lineHeading span { white-space: nowrap; }
 .notes, .notes label { display: grid; gap: 10px; }
-.notes { margin: 16px 0; justify-items: start; }
+.notes { margin: 16px 0; }
 .notes label { width: 100%; font-weight: 600; }
 .notes textarea { box-sizing: border-box; width: 100%; min-height: 84px; padding: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-surface); border: 1px solid var(--pizzaos-color-border); border-radius: 12px; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
@@ -44,3 +44,9 @@
 @media (prefers-reduced-motion: reduce) { .refreshing { animation-name: orders-refresh-reduced; } }
 @keyframes orders-refresh-reduced { to { opacity: 1; } }
 @media (max-width: 390px) { .active { margin: 16px 12px; padding: 16px; } }
+
+.editActions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; width: 100%; }
+.editActions > * { min-width: 0; }
+.editActions > div { display: flex; flex-direction: column; }
+.editActions button { width: 100%; flex: 1; }
+.editActions:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

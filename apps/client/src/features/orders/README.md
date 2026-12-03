@@ -17,3 +17,5 @@ Run `pnpm --filter @pizzaos/client test` for model, demo and persistent screen c
 La composizione può fornire `OrderPushApi` per riprendere l’attivazione delle [push operative](../order-push/README.md) su iPhone/iPad dopo aggiunta alla Home. Il recupero è proposto solo nell’app standalone per un ordine inviato e ancora in corso; non costituisce un centro notifiche.
 
 Nello storico operativo lo stato compare nella colonna destra sotto il totale. «Riordina» è un pulsante solo testo, senza bordo e in colore secondary della sede, allineato a destra sulla stessa riga di «Vedi dettagli». Aprire i dettagli non sposta il riordino sotto il contenuto; focus da tastiera e blocchi durante comandi o pagamenti irrisolti restano disponibili.
+
+Nel dettaglio operativo, «Aggiorna note» e «Aggiungi prodotti» condividono una riga a larghezza piena; la singola azione disponibile si estende sulla riga. «Annulla ordine» occupa la riga successiva con il bordo rosso semantico, indipendente dalla palette della sede.

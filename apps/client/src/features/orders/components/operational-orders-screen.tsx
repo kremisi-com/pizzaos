@@ -162,6 +162,9 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
   function details(order: IndividualOrder) {
     const contact = contacts.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
+    const additions = (["awaiting_acceptance", "awaiting_customer"].includes(order.status)
+      || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)))
+      ? renderAdditions?.(order, readOrders) : null;
     return <div className={styles.details}>
       <p>Codice Ordine:<br />{order.id}</p>
       <p>{paymentLabels[order.payment]}</p>
@@ -181,7 +184,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
       {order.status === "awaiting_customer" && <p className={styles.message}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
       {editable ? <div className={styles.notes}><label htmlFor={`note-${order.id}`}>Note ordine {order.id}</label><textarea id={`note-${order.id}`} maxLength={1000} disabled={busy} value={notes[order.id] ?? order.notes}
         onChange={event => setNotes(current => ({ ...current, [order.id]: event.target.value }))} />
-        <Button variant="secondary" disabled={busy} onClick={() => {
+        <div className={styles.editActions}><Button variant="secondary" disabled={busy} onClick={() => {
           const submitted = notes[order.id] ?? order.notes;
           void run(async () => {
             const saved = await api.notes(order.id, submitted);
@@ -191,15 +194,14 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
             if (current[order.id] !== submitted) return current;
             const next = { ...current }; delete next[order.id]; return next;
           }); });
-        }}>Aggiorna note</Button></div> : order.notes && <p>Note: {order.notes}</p>}
-      {(["awaiting_acceptance", "awaiting_customer"].includes(order.status)
-        || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment))) && renderAdditions?.(order, readOrders)}
+        }}>Aggiorna note</Button>{additions}</div></div> : <>{order.notes && <p>Note: {order.notes}</p>}{additions}</>}
       <div className={styles.actions}>
         {order.status === "pending_payment" && order.payment !== "failed" && <>
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => api.reconcile(order.id))}>Verifica pagamento</Button>
           {order.payment === "requires_action" && <a href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a>}
         </>}
         {["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <Button variant="secondary" disabled={busy}
+          style={{ width: "100%", borderColor: "var(--pizzaos-color-critical)" }}
           onClick={() => void run(() => api.action(order.id, { action: "cancel" }))}>Annulla ordine</Button>}
       </div>
       {["accepted", "preparing", "ready", "out_for_delivery"].includes(order.status) && <p>Per chiedere l&apos;annullamento dopo l&apos;accettazione contatta il ristorante via email o WhatsApp.

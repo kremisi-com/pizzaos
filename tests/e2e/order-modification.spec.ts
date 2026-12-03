@@ -23,7 +23,7 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   const standard = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, slotId: null,
     notes: "Carrello da conservare", lines: [{ productId: "pizza", quantity: 3, optionIds: [], notes: "Nota carrello standard" }] } });
   await page.evaluate(raw => localStorage.setItem("pizzaos.individual-cart.v1", raw), standard);
-  await page.getByRole("button", { name: "Aggiungi prodotti a questo ordine", exact: true }).click();
+  await page.getByRole("button", { name: "Aggiungi prodotti", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/ordina/carrello`);
   await expect(page.getByRole("heading", { name: "Modifica ordine", exact: true })).toBeVisible();
   const purchased = page.getByRole("region", { name: "Prodotti già inviati" });
@@ -51,7 +51,7 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   expect(await page.evaluate(() => localStorage.getItem("pizzaos.individual-cart.v1"))).toBe(standard);
 
   await page.goto(`${origin}/ordina/ordini#ordine-${order.id}`);
-  await page.getByRole("button", { name: "Aggiungi prodotti a questo ordine", exact: true }).click();
+  await page.getByRole("button", { name: "Aggiungi prodotti", exact: true }).click();
   await page.getByRole("link", { name: /Sfoglia il menu/ }).click();
   await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();

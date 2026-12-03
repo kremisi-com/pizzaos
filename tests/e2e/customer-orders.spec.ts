@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { IndividualCheckoutResult } from "@pizzaos/domain";
+import type { IndividualCart, IndividualCheckoutResult, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3761";
 const serviceOrigin = "http://127.0.0.1:3764";
@@ -183,4 +183,50 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   await expect(page).toHaveURL(`${clientOrigin}/ordina/carrello`);
   const orders = await page.request.get(`${clientOrigin}/api/pilot/v1/pilot/orders`);
   expect(await orders.json()).toHaveLength(1);
+});
+
+
+test("azioni ordine affiancate e annullamento a larghezza piena con bordo rosso", async ({ page, context }, testInfo) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const base = `${clientOrigin}/api/pilot/v1/pilot`;
+  const catalog = await page.request.get(`${base}/stores/roma`);
+  expect(catalog.ok()).toBe(true);
+  const store = await catalog.json() as IndividualStore;
+  const cart: IndividualCart = { storeId: store.id, mode: "pickup", slotId: store.slots[0].id, notes: "",
+    lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
+  const quoted = await page.request.post(`${base}/quote`, { headers: { origin: clientOrigin }, data: { cart } });
+  expect(quoted.ok()).toBe(true);
+  const quote = await quoted.json() as IndividualQuote;
+  const sent = await page.request.post(`${base}/checkouts`, { headers: { origin: clientOrigin },
+    data: { cart, fingerprint: quote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: crypto.randomUUID() } });
+  expect(sent.ok()).toBe(true);
+  const { order } = await sent.json() as IndividualCheckoutResult;
+  await page.goto(`${clientOrigin}/ordina/ordini#ordine-${order.id}`);
+  await expect(page.getByRole("button", { name: "Aggiungi prodotti", exact: true })).toBeVisible();
+  for (const width of [375, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const notesButton = page.getByRole("button", { name: "Aggiorna note", exact: true });
+    const additionsButton = page.getByRole("button", { name: "Aggiungi prodotti", exact: true });
+    const cancelButton = page.getByRole("button", { name: "Annulla ordine", exact: true });
+    const noteBounds = (await notesButton.boundingBox())!;
+    const additionBounds = (await additionsButton.boundingBox())!;
+    const cancelBounds = (await cancelButton.boundingBox())!;
+    const textareaBounds = (await page.getByLabel(`Note ordine ${order.id}`, { exact: true }).boundingBox())!;
+    expect(Math.abs(noteBounds.y - additionBounds.y)).toBeLessThan(2);
+    expect(noteBounds.width).toBeCloseTo(additionBounds.width, 0);
+    expect(cancelBounds.x).toBeCloseTo(textareaBounds.x, 0);
+    expect(cancelBounds.width).toBeCloseTo(textareaBounds.width, 0);
+    expect(additionBounds.x + additionBounds.width).toBeCloseTo(cancelBounds.x + cancelBounds.width, 0);
+    expect(cancelBounds.y).toBeGreaterThan(noteBounds.y + noteBounds.height);
+    expect(await cancelButton.evaluate(element => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--pizzaos-color-critical)";
+      element.append(probe);
+      const matches = getComputedStyle(element).borderTopColor === getComputedStyle(probe).color;
+      probe.remove();
+      return matches;
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`azioni-ordine-${width}.png`), fullPage: true });
+  }
 });
