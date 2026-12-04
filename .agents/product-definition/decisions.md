@@ -504,3 +504,7 @@ Andrea approva una configurazione comune a tutti i panini di ogni bozza menu: Ne
 ## Gruppi nella tabella Ordini admin - 4 dicembre 2026
 
 Andrea approva un elenco misto nella pagina Ordini, senza i riquadri estesi dei gruppi sopra la tabella, con dettaglio selezionato a destra e Dashboard generale invariata. Prima dell'invio: ID gruppo, creatore, tipo Ordine di gruppo, stato esistente, trattini per telefono/orario mancanti e anticipi attualmente pagati con indicazione Pagato. Ricerca, filtro e paginazione comuni; contatori cucina limitati agli ordini confermati. Cronologia decrescente comune: il servizio registra la creazione per i nuovi gruppi; quelli storici senza data restano in fondo, in ordine stabile, senza date inventate. La conferma finale sostituisce la riga gruppo con il canonico e conserva la selezione. [Flusso proprietario](flows/group-ordering.md#gruppi-nella-tabella-ordini-delladmin).
+
+## Sintesi gruppi e prima riga Dashboard admin - 4 dicembre 2026
+
+Andrea richiede di rimuovere dalla Dashboard le schede estese dei gruppi e aggiungere Gruppi aperti in Ordini Live. Conferma tutti i gruppi visibili non ancora inviati, anche con raccolta chiusa, escludendo annullati e confermati. Richiede un layout piu chiaro di Richiede attenzione e altezza uniforme per le tre card della prima riga, pari alla card piu alta (Azioni rapide nel layout corrente). Aggiorna la precedente conservazione dei riquadri nella Dashboard. [Flusso proprietario](flows/group-ordering.md#sintesi-gruppi-nella-dashboard-operativa).

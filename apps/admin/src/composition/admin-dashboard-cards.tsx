@@ -7,6 +7,7 @@ interface LiveOrdersSummaryCardProps {
   readonly preparingOrdersCount: number;
   readonly outForDeliveryOrdersCount: number;
   readonly readyOrdersCount: number;
+  readonly openGroupsCount?: number;
   readonly onOpenOrders: () => void;
   readonly connection?: string;
   readonly demo?: boolean;
@@ -44,7 +45,11 @@ export function LiveOrdersSummaryCard(
       tone: "green",
       iconSrc: "/images/live-orders/check.png",
     },
-  ] as const;
+    ...(props.openGroupsCount === undefined ? [] : [{
+      id: "groups", value: props.openGroupsCount, label: "Gruppi aperti",
+      tone: "blue", iconSrc: "/images/live-orders/writing.png",
+    }]),
+  ];
 
   return (
     <article className={styles.liveOrdersPanel}>

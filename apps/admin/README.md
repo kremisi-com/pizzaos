@@ -68,7 +68,7 @@ Verifica browser: `pnpm exec playwright test --config playwright.promotions-loya
 
 ## Email operative
 
-La coda Ordini e la Dashboard mostrano i gruppi dal primo incasso come «Ordine di gruppo ancora in corso». Gli operatori consultano persone/scelte e rimborsano quote o intero gruppo; preparazione e accettazione iniziano soltanto dopo la conferma finale. Il dettaglio dell'ordine definitivo mantiene il registro pagamenti/rimborsi e i contanti realmente dovuti. [Flusso carrello condiviso](../../.agents/product-definition/flows/group-ordering.md).
+La coda Ordini mostra i gruppi dal primo incasso come «Ordine di gruppo ancora in corso» nella tabella unificata. La Dashboard li sintetizza nel conteggio «Gruppi aperti» di Ordini Live, senza schede estese. Gli operatori consultano persone/scelte e rimborsano quote o intero gruppo; preparazione e accettazione iniziano soltanto dopo la conferma finale. Il dettaglio dell'ordine definitivo mantiene il registro pagamenti/rimborsi e i contanti realmente dovuti. [Flusso carrello condiviso](../../.agents/product-definition/flows/group-ordering.md).
 
 In Integrazioni, «Email operative» mostra invii in attesa, in corso, riusciti, bloccati o in retry, con destinatario, tentativi, date ed errori sanitizzati. Il pannello si aggiorna automaticamente e offre «Aggiorna invii» per riprendere una lettura. La configurazione SMTP resta server-only e i retry sono gestiti dal servizio; il guasto email non blocca la gestione dell'ordine. [Feature e port](src/features/operational-emails/README.md).
 

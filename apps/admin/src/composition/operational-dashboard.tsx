@@ -1,4 +1,4 @@
-import type { IndividualOrder, PilotAnalyticsReport } from "@pizzaos/domain";
+import type { GroupOperationalOrder, IndividualOrder, PilotAnalyticsReport } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { operationalOrderStatusLabels } from "../features/orders";
@@ -12,9 +12,10 @@ const analyticsApi = createPilotAnalyticsApi();
 const deliveryApi = createDeliveryAdminApi();
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function OperationalDashboard({ storeId, orders, connection, refreshVersion, timeZone, onNavigate }: {
+export function OperationalDashboard({ storeId, orders, groups = [], connection, refreshVersion, timeZone, onNavigate }: {
   storeId: string;
   orders: IndividualOrder[];
+  groups?: GroupOperationalOrder[];
   connection: string;
   refreshVersion: number;
   timeZone?: string;
@@ -39,12 +40,14 @@ export function OperationalDashboard({ storeId, orders, connection, refreshVersi
   const onTheRoad = orders.filter(order => order.status === "out_for_delivery").length;
   const time = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone });
 
-  return <div className={styles.dashboardGrid}>
+  return <div className={`${styles.dashboardGrid} ${styles.operationalDashboardGrid}`}>
     <div className={styles.liveOrdersCard}>
       <LiveOrdersSummaryCard pendingOrdersCount={awaiting}
         preparingOrdersCount={orders.filter(order => order.status === "accepted" || order.status === "preparing").length}
         outForDeliveryOrdersCount={onTheRoad}
         readyOrdersCount={orders.filter(order => order.status === "ready").length}
+        openGroupsCount={groups.filter(group => (group.status === "open" || group.status === "closed")
+          && !orders.some(order => Boolean(order.submittedAt) && (order.id === group.orderId || order.settlement?.groupId === group.id))).length}
         onOpenOrders={() => onNavigate("orders")} connection={connection} />
     </div>
     <article className={styles.attentionCard}>
@@ -52,10 +55,10 @@ export function OperationalDashboard({ storeId, orders, connection, refreshVersi
         <span className={styles.attentionHeaderIcon} aria-hidden="true"><Image loading="eager" alt="" width={18} height={18} src="/images/live-orders/writing.png" /></span>
         <h3>Richiede attenzione</h3>
       </header>
-      <div className={styles.attentionAlertBox}>
-        <p><strong>{waiting}</strong> in attesa del cliente</p>
-        <p><strong>{refundFailures}</strong> rimborsi da gestire</p>
-      </div>
+      <dl className={styles.operationalAttentionList}>
+        <div><dt>in attesa del cliente</dt><dd>{waiting}</dd></div>
+        <div><dt>rimborsi da gestire</dt><dd>{refundFailures}</dd></div>
+      </dl>
     </article>
     <div className={styles.quickActionsCard}>
       <QuickActionsCard onAssignRider={() => onNavigate("delivery")} onCreateCoupon={() => onNavigate("marketing")}

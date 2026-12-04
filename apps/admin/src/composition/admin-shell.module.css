@@ -2029,3 +2029,108 @@
     padding: 0 0 16px;
   }
 }
+
+/* The operational first row shares the height of its tallest card. */
+.operationalDashboardGrid {
+  align-items: stretch;
+}
+
+.operationalDashboardGrid > .liveOrdersCard,
+.operationalDashboardGrid > .quickActionsCard {
+  display: grid;
+  min-width: 0;
+}
+
+.operationalDashboardGrid .liveOrdersPanel,
+.operationalDashboardGrid > .attentionCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.operationalDashboardGrid > .attentionCard {
+  padding: 22px 18px 18px;
+}
+
+.operationalDashboardGrid .attentionHeader {
+  margin-bottom: 18px;
+}
+
+.operationalDashboardGrid .liveOrdersKpis {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.operationalDashboardGrid .liveOrdersKpi {
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 6px;
+  text-align: center;
+}
+
+.operationalDashboardGrid .liveOrdersKpi span:last-child {
+  min-height: 2.5em;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.liveOrdersKpiblue .liveOrdersKpiIcon {
+  background: var(--pizzaos-color-info-soft);
+}
+
+.liveOrdersKpiblue .liveOrdersKpiIcon img {
+  filter: var(--admin-icon-navy);
+}
+
+.liveOrdersKpiblue span:last-child {
+  color: var(--pizzaos-color-foreground);
+}
+
+.operationalDashboardGrid .liveOrdersActions {
+  margin-top: auto;
+}
+
+.operationalAttentionList {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  margin: 0;
+}
+
+.operationalAttentionList > div {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.operationalAttentionList > div + div {
+  border-top: 1px solid var(--pizzaos-color-border);
+}
+
+.operationalAttentionList dt {
+  grid-column: 2;
+  color: var(--pizzaos-color-foreground-muted);
+  font-size: .85rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.operationalAttentionList dd {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--pizzaos-color-primary-soft);
+  color: var(--pizzaos-color-foreground);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .operationalDashboardGrid .liveOrdersKpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

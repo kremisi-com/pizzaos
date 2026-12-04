@@ -9,7 +9,7 @@ import { useAdminToast } from "./admin-toast";
 import { OperationalCatalog } from "../features/catalog";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { StoreConfiguration, sameStoreValue, inventoryChanges, reconcileStoreChanges, type StoreConfigurationSection } from "../features/individual-ordering";
-import { OperationalGroupOrders, OperationalOrders } from "../features/orders";
+import { OperationalOrders } from "../features/orders";
 import { StoreSwitcher } from "../features/store-switch/components/store-switcher";
 import { AdminFrame, type AdminTab } from "./admin-frame";
 import { createIndividualApi } from "./api/individual-api";
@@ -381,9 +381,8 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
     {!loading && !session?.actor && !loadError && <p><a href="/accesso">Accedi all’area ristorante</a></p>}
     {!loading && session?.actor && !storeId && !creating && <p>Nessuna sede assegnata.</p>}
     {storeId && tab === "dashboard" && (orders
-      ? <><OperationalGroupOrders groups={groups} products={store?.products ?? []} busy={busy} onRefund={refundGroup} />
-          {groupError && <p role="alert">{groupError}</p>}
-          <OperationalDashboard key={storeId} storeId={storeId} orders={orders} connection={connection}
+      ? <>{groupError && <p role="alert">{groupError}</p>}
+          <OperationalDashboard key={storeId} storeId={storeId} orders={orders} groups={groups} connection={connection}
           refreshVersion={refreshVersion + (topicVersions.analytics ?? 0) + (topicVersions.access ?? 0)} timeZone={timeZone} onNavigate={navigate} /></>
       : <p role="status">Caricamento degli ordini…</p>)}
     {storeId && tab === "orders" && (orders
