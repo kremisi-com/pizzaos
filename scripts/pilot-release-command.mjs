@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { parseEnv } from "node:util";
@@ -19,8 +19,9 @@ function run(command, args, { cwd = root, env = process.env } = {}) {
   });
 }
 async function vercel(args, project) {
-  return run("vercel", ["--scope", pilotTeam, ...args], { cwd: path.join(root, project.directory),
-    env: { ...process.env, VERCEL_ORG_ID: pilotTeam, VERCEL_PROJECT_ID: project.id } });
+  const environment = { ...process.env, VERCEL_ORG_ID: pilotTeam, VERCEL_PROJECT_ID: project.id };
+  delete environment.DATABASE_URL; delete environment.GH_TOKEN;
+  return run("vercel", ["--scope", pilotTeam, ...args], { cwd: root, env: environment });
 }
 async function inspect(id) {
   const response = await fetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(id)}?teamId=${pilotTeam}`, {
@@ -33,11 +34,15 @@ async function inspect(id) {
     target: data.target, ready: data.readyState === "READY" };
 }
 async function pullProject(project) {
+  // The CLI applies the project's rootDirectory itself. Building from that
+  // subdirectory would apply it twice; bind each project at the repository root.
+  await mkdir(path.join(root, ".vercel"), { recursive: true });
+  await writeFile(path.join(root, ".vercel/project.json"), JSON.stringify({ projectId: project.id, orgId: pilotTeam }));
   await vercel(["pull", "--yes", "--environment=production"], project);
-  const binding = JSON.parse(await readFile(path.join(root, project.directory, ".vercel/project.json"), "utf8"));
-  if (binding.projectId !== project.id || binding.orgId !== pilotTeam) throw new Error("Progetto collegato errato.");
+  const binding = JSON.parse(await readFile(path.join(root, ".vercel/project.json"), "utf8"));
+  if (binding.projectId !== project.id || binding.orgId !== pilotTeam || binding.settings?.rootDirectory !== project.directory) throw new Error("Progetto collegato errato.");
   if (project.name === "pizzaos-api") {
-    const configuration = parseEnv(await readFile(path.join(root, project.directory, ".vercel/.env.production.local"), "utf8"));
+    const configuration = parseEnv(await readFile(path.join(root, ".vercel/.env.production.local"), "utf8"));
     if (!process.env.DATABASE_URL || configuration.DATABASE_URL !== process.env.DATABASE_URL
       || configuration.PIZZAOS_ENVIRONMENT !== "test") throw new Error("Database del progetto non corrispondente al pilota.");
   }

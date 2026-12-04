@@ -23,7 +23,7 @@ Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e av
 
 ### Configurazione iniziale
 
-Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pizzaos/settings/environments) configurare il branch ammesso `main` e un revisore richiesto per la SHA esatta, prima di aggiungere i segreti. La revisione è necessaria finché `main` non è protetto con un flusso di review equivalente. Il nome Production identifica il target Vercel del pilota test, non il database commerciale. Le credenziali vanno configurate direttamente da Andrea nel provider, senza incollarle in chat o salvarle nel repository:
+Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pizzaos/settings/environments) configurare il branch ammesso `main` e un revisore richiesto per la SHA esatta, prima di aggiungere i segreti. La revisione è necessaria finché `main` non è protetto con un flusso di review equivalente. Il nome Production identifica il target Vercel del pilota test, non il database commerciale. Le credenziali si configurano nel provider, direttamente da Andrea o tramite strumento esplicitamente autorizzato, senza incollarle in chat o salvarle nel repository:
 
 | Segreto environment | Valore richiesto |
 | --- | --- |
