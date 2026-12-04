@@ -1,5 +1,11 @@
 # Backend pilota online
 
+## Migrazione e schema obbligatori nel rilascio — 4 dicembre 2026
+
+Il [run GitHub Actions 47412837320](https://github.com/kremisi-com/pizzaos/actions/runs/47412837320), SHA `024a5d64a85c3f83806300b598d9e41386ef8a12`, conclude con successo verify, migrate e release dopo le approvazioni Production autorizzate da Andrea. Migrazione e verifica del solo `pizzaos_test` precedono la pubblicazione; anche la build API verifica lo schema con le vere credenziali runtime Vercel. Un fallimento blocca i passaggi successivi. Credenziale owner limitata al passo di migrazione CI; i deploy Git automatici dei quattro progetti sono disabilitati.
+
+Target Production riletti dopo il rilascio: API `dpl_4Ejk5qacAvHDKw9otSzVqUFy1m1d`, admin/rider `dpl_XFCCPuHBXc2BeMepShQoEyYvoZAS`, client `dpl_5pbtuMRgSgvajx9QxkqJNJ6BMTdh`, landing `dpl_AfmNGpABcW8rbcuDPw3iEWEFTFZ3`, tutti READY/PROMOTED sulla stessa SHA. Health API e ingressi admin, rider, client e www HTTP 200. Nessun nuovo ordine, pagamento o invio effettuato da queste verifiche. La chiusura documentale successiva non modifica i sorgenti del runtime. [Riesame del gate e limiti](../../.agents/design/2026-12-04-release-schema-gate/REVIEW.md).
+
 ## Ripristino del caricamento Marketing — 4 dicembre 2026
 
 Sul runtime `5a9111b09ae9e49e34dd88919f13e7edc26abdef`, i log Vercel del pilota test mostrano HTTP 500 con PostgreSQL `42P01` su clienti, campagne, compleanno e richiesta recensione. Verificata sul target corrente `calm-glitter-31577798` / `br-rough-butterfly-bgla1pdz` / `pizzaos_test` l'assenza di `customer_profiles`, `customer_profile_audit` e `customer_engagement_documents`.
