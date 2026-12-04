@@ -17,8 +17,8 @@ Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per 
 Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e avvio manuale soltanto su `main`. I rilasci sono serializzati senza cancellare quello in corso. I quattro manifest Vercel disabilitano i deploy Git automatici: il push non può pubblicare un frontend aggirando la migrazione.
 
 1. Verifica locale in CI con Node24, PostgreSQL18 isolato, lint/tipi/test/build del servizio, contratto schema, confini architetturali e test del coordinamento.
-2. Controllo SHA corrente e confronto della connessione runtime CI con `DATABASE_URL` effettiva del progetto Vercel API, con `PIZZAOS_ENVIRONMENT=test`. `release:database` verifica endpoint/database e identità effettive, migra con owner diretto e verifica schema/permessi anche con la connessione runtime. DDL, grant e prima verifica committano nella stessa transazione con lock e timeout; un errore annulla la transazione. Nessuna conversione writer.
-3. Pull/build/prebuilt dei quattro progetti esistenti, stessa SHA e target Production del pilota, con `--skip-domain`. Credenziali owner assenti da questo job. Ogni deployment deve essere READY e appartenere a team/progetto/SHA previsti; non si pubblica durante questa fase.
+2. Controllo SHA corrente e destinazione esplicita: endpoint Neon `ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech`, database `pizzaos_test`. `release:database` confronta l'URL runtime con questi valori e verifica endpoint/database e identità effettive delle due connessioni, migra con owner diretto e verifica schema/permessi anche con la connessione runtime. DDL, grant e prima verifica committano nella stessa transazione con lock e timeout; un errore annulla la transazione. Nessuna conversione writer.
+3. Build remote dei quattro progetti esistenti, stessa SHA e target Production del pilota, con `--skip-domain`. Vercel non esporta le variabili Secret/sensitive: il backend esegue `schema:verify` nella build remota, usando la vera `DATABASE_URL` del progetto e confrontando hostname/database/ambiente/ruolo con le aspettative non segrete della CI. Non vengono modificati i segreti Vercel né usate versioni locali fittizie. Credenziali owner assenti da questo job e da Vercel. Ogni deployment deve essere READY e appartenere a team/progetto/SHA previsti; non si pubblica durante questa fase.
 4. Rilettura autorevole di tutti i deployment, verifica che la SHA sia ancora main e nuova verifica read-only di schema/permessi. Solo dopo si promuovono API, admin/rider, client e landing. Il ruolo admin database non è mai aggiunto a Vercel.
 
 ### Configurazione iniziale
@@ -28,10 +28,12 @@ Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pi
 | Segreto environment | Valore richiesto |
 | --- | --- |
 | `PIZZAOS_MIGRATION_DATABASE_URL` | Connessione PostgreSQL diretta owner del database pilota corrente `pizzaos_test`. Nessun endpoint pooled. |
-| `PIZZAOS_RUNTIME_DATABASE_URL` | Copia esatta della `DATABASE_URL` del progetto Vercel `pizzaos-api`, ruolo `pizzaos_test_app`. |
+| `PIZZAOS_RUNTIME_DATABASE_URL` | Connessione del ruolo esistente `pizzaos_test_app` allo stesso endpoint/database pilota, ottenibile da Neon senza ruotare la password. La build remota verifica indipendentemente la propria connessione effettiva. |
 | `VERCEL_TOKEN` | Token con accesso al team esistente `kremisis-projects` e ai quattro progetti del pilota. |
 
 Variabile environment non segreta `PIZZAOS_DATABASE_APPLICATION_ROLE=pizzaos_test_app`. Il segreto owner è referenziato soltanto nello step migrazione e non è presente durante installazione/build/deploy. Nessun environment o `.vercel` viene caricato come artefatto. CLI fissata a `68.6.0`, Actions fissate a SHA. Senza configurazione completa il workflow fallisce senza pubblicare; gli alias già online rimangono serviti.
+
+Le aspettative `PIZZAOS_EXPECTED_DATABASE_HOST`, `PIZZAOS_EXPECTED_DATABASE_NAME` e `PIZZAOS_EXPECTED_ENVIRONMENT` sono dichiarate nel workflow e passate come parametri non segreti alla build API. `schema:verify` richiede queste aspettative anche nell'uso amministrativo manuale; il vecchio comando `migrate` resta disponibile senza questo vincolo di ambiente. Cambiare database del pilota richiede aggiornare le aspettative e i segreti nella stessa revisione.
 
 ### Errori e recupero
 

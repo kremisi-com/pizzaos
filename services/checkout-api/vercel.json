@@ -3,7 +3,7 @@
   "version": 2,
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm lint && pnpm typecheck && pnpm build",
+  "buildCommand": "pnpm lint && pnpm typecheck && pnpm schema:verify && pnpm build",
   "regions": ["fra1"],
   "git": { "deploymentEnabled": false }
 }

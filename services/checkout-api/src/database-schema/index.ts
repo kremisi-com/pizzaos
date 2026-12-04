@@ -11,6 +11,16 @@ export interface DatabaseReleaseConfiguration {
 const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
 const failure = () => new Error("Schema o privilegi database non conformi al rilascio.");
 const validRole = (role: string) => /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(role) && role.toUpperCase() !== "PUBLIC";
+const databaseHost = (hostname: string) => hostname.endsWith(".neon.tech") ? hostname.replace(/-pooler(?=\.)/, "") : hostname;
+
+export function validateDatabaseTarget(value: string, expected: { hostname: string; database: string }): void {
+  try {
+    const url = new URL(value);
+    if (!["postgres:", "postgresql:"].includes(url.protocol) || !expected.hostname || !expected.database
+      || databaseHost(url.hostname) !== databaseHost(expected.hostname)
+      || decodeURIComponent(url.pathname) !== `/${expected.database}`) throw failure();
+  } catch { throw new Error("Il database non corrisponde alla destinazione attesa del rilascio."); }
+}
 
 export function validateReleaseConfiguration(configuration: DatabaseReleaseConfiguration): void {
   try {
@@ -21,7 +31,7 @@ export function validateReleaseConfiguration(configuration: DatabaseReleaseConfi
       && Boolean(url.hostname && url.username && url.pathname.length > 1);
     if (!postgres(owner) || !postgres(runtime) || owner.hostname.includes("-pooler")) throw failure();
     // Neon pooled/direct endpoints identify the same compute; no TLS settings are rewritten.
-    const endpoint = (url: URL) => url.hostname.replace(/-pooler(?=\.)/, "");
+    const endpoint = (url: URL) => databaseHost(url.hostname);
     if (endpoint(owner) !== endpoint(runtime) || (owner.port || "5432") !== (runtime.port || "5432")
       || decodeURIComponent(owner.pathname) !== decodeURIComponent(runtime.pathname)
       || decodeURIComponent(runtime.username) !== applicationRole || decodeURIComponent(owner.username) === applicationRole) throw failure();

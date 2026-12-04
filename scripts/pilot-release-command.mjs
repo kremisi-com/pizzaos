@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { parseEnv } from "node:util";
 import { pilotProjects, pilotTeam, stageRelease, publishRelease } from "./pilot-release.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -12,7 +11,7 @@ function run(command, args, { cwd = root, env = process.env } = {}) {
     const child = spawn(command, args, { cwd, env, shell: false, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", data => { output += data.toString(); });
-    // CLI inspect/pull output may include private configuration: never relay it to CI logs.
+    // CLI output may include private configuration: never relay it to CI logs.
     child.stderr.resume();
     child.on("error", () => reject(new Error("Comando di rilascio non disponibile.")));
     child.on("close", code => code === 0 ? resolve(output.trim()) : reject(new Error("Comando di rilascio fallito.")));
@@ -33,19 +32,17 @@ async function inspect(id) {
     projectId: data.projectId, teamId: data.teamId ?? data.ownerId, sha: data.meta?.githubCommitSha,
     target: data.target, ready: data.readyState === "READY" };
 }
-async function pullProject(project) {
+async function bindProject(project) {
   // The CLI applies the project's rootDirectory itself. Building from that
   // subdirectory would apply it twice; bind each project at the repository root.
   await mkdir(path.join(root, ".vercel"), { recursive: true });
   await writeFile(path.join(root, ".vercel/project.json"), JSON.stringify({ projectId: project.id, orgId: pilotTeam }));
-  await vercel(["pull", "--yes", "--environment=production"], project);
-  const binding = JSON.parse(await readFile(path.join(root, ".vercel/project.json"), "utf8"));
-  if (binding.projectId !== project.id || binding.orgId !== pilotTeam || binding.settings?.rootDirectory !== project.directory) throw new Error("Progetto collegato errato.");
-  if (project.name === "pizzaos-api") {
-    const configuration = parseEnv(await readFile(path.join(root, ".vercel/.env.production.local"), "utf8"));
-    if (!process.env.DATABASE_URL || configuration.DATABASE_URL !== process.env.DATABASE_URL
-      || configuration.PIZZAOS_ENVIRONMENT !== "test") throw new Error("Database del progetto non corrispondente al pilota.");
-  }
+  const response = await fetch(`https://api.vercel.com/v9/projects/${project.id}?teamId=${pilotTeam}`, {
+    headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` }, signal: AbortSignal.timeout(30000), redirect: "error"
+  });
+  if (!response.ok) throw new Error("Progetto non verificabile.");
+  const binding = await response.json();
+  if (binding.id !== project.id || binding.accountId !== pilotTeam || binding.rootDirectory !== project.directory) throw new Error("Progetto collegato errato.");
 }
 const ports = {
   async currentSha() {
@@ -53,12 +50,18 @@ const ports = {
   },
   async stage(project, sha) {
     process.stdout.write(`${project.name}: preparazione senza assegnazione domini.\n`);
-    // VERCEL_PROJECT_ID/ORG_ID select existing projects; pull never creates one.
-    await pullProject(project);
-    await vercel(["build", "--prod"], project);
-    const output = await vercel(["deploy", "--prebuilt", "--prod", "--skip-domain", "--yes",
+    await bindProject(project);
+    const buildEnvironment = project.name === "pizzaos-api" ? [
+      "--build-env", `PIZZAOS_DATABASE_APPLICATION_ROLE=${process.env.PIZZAOS_DATABASE_APPLICATION_ROLE ?? ""}`,
+      "--build-env", `PIZZAOS_EXPECTED_DATABASE_HOST=${process.env.PIZZAOS_EXPECTED_DATABASE_HOST ?? ""}`,
+      "--build-env", `PIZZAOS_EXPECTED_DATABASE_NAME=${process.env.PIZZAOS_EXPECTED_DATABASE_NAME ?? ""}`,
+      "--build-env", `PIZZAOS_EXPECTED_ENVIRONMENT=${process.env.PIZZAOS_EXPECTED_ENVIRONMENT ?? ""}`
+    ] : [];
+    // Secret variables are intentionally non-exportable. Build remotely with
+    // Vercel's real runtime credentials; the API build verifies its own schema.
+    const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id,
       "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
-      "--meta", "githubCommitRepo=pizzaos"], project);
+      "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");
     return inspect(new URL(url).hostname);
@@ -81,9 +84,7 @@ try {
   if (!process.env.VERCEL_TOKEN || !process.env.GH_TOKEN || !process.env.GITHUB_SHA
     || process.env.GITHUB_REF !== "refs/heads/main") throw new Error("Configurazione CI mancante.");
   const phase = process.argv[2];
-  if (phase === "target") {
-    await pullProject(pilotProjects[0]);
-  } else if (phase === "stage") {
+  if (phase === "stage") {
     if (await run("git", ["rev-parse", "HEAD"]) !== process.env.GITHUB_SHA) throw new Error("Checkout errato.");
     const manifest = await stageRelease(process.env.GITHUB_SHA, ports);
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));

@@ -11,6 +11,8 @@ export interface DatabaseReleaseConfiguration {
 }
 // Validazione sincrona: nessuna connessione o mutazione; errore sicuro su input invalido.
 export function validateReleaseConfiguration(configuration: DatabaseReleaseConfiguration): void;
+// Verifica hostname e nome database espliciti, prima di ogni connessione.
+export function validateDatabaseTarget(url: string, expected: { hostname: string; database: string }): void;
 // Il pool seleziona il search_path. Il chiamante possiede e chiude il pool.
 // Atomica, idempotente e serializzata per database/schema; verifica prima del commit.
 // applicationRole omesso conserva la migrazione manuale senza concessioni al ruolo.

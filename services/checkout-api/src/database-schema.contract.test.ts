@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { migrateDatabase, prepareDatabaseRelease, validateReleaseConfiguration, verifyDatabaseSchema } from "./database-schema";
+import { migrateDatabase, prepareDatabaseRelease, validateDatabaseTarget, validateReleaseConfiguration, verifyDatabaseSchema } from "./database-schema";
 import type { DatabaseReleaseConfiguration } from "./database-schema";
 
 const database = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
@@ -87,6 +87,56 @@ describe("destinazione del rilascio database", () => {
       expect(connect).not.toHaveBeenCalled();
     } finally { connect.mockRestore(); }
   });
+});
+
+describe("destinazione database attesa esplicitamente", () => {
+  const expected = { hostname: "ep-release.eu-central-1.aws.neon.tech", database: "pizzaos_test" };
+  it("accetta il target dichiarato preservando URL, credenziali e opzioni TLS", () => {
+    const configuration = { url: valid.runtimeUrl, expected: structuredClone(expected) };
+    const before = structuredClone(configuration);
+    expect(() => validateDatabaseTarget(configuration.url, configuration.expected)).not.toThrow();
+    expect(configuration).toEqual(before);
+    expect(new URL(configuration.url).searchParams.get("sslmode")).toBe("verify-full");
+  });
+  it("accetta il target diretto rispetto all'aspettativa Neon pooled dello stesso endpoint", () => {
+    expect(() => validateDatabaseTarget(valid.migrationUrl, { ...expected, hostname: "ep-release-pooler.eu-central-1.aws.neon.tech" })).not.toThrow();
+  });
+  it("accetta entrambi i protocolli PostgreSQL", () => {
+    expect(() => validateDatabaseTarget(valid.runtimeUrl.replace("postgresql:", "postgres:"), expected)).not.toThrow();
+  });
+  const invalid: [string, string, { hostname: string; database: string }][] = [
+    ["database diverso", valid.runtimeUrl.replace("pizzaos_test", "pizzaos_production"), expected],
+    ["endpoint diverso", valid.runtimeUrl.replace("ep-release-pooler.", "ep-other-pooler."), expected],
+    ["hostname con suffisso ingannevole", valid.runtimeUrl.replace(".neon.tech", ".neon.tech.attacker.example"), expected],
+    ["hostname atteso assente", valid.runtimeUrl, { ...expected, hostname: "" }],
+    ["database atteso assente", valid.runtimeUrl, { ...expected, database: "" }],
+    ["entrambe le aspettative assenti", valid.runtimeUrl, { hostname: "", database: "" }],
+    ["hostname atteso con protocollo", valid.runtimeUrl, { ...expected, hostname: `https://${expected.hostname}` }],
+    ["URL assente", "", expected],
+    ["URL malformato", "fixture-runtime-secret-not-a-url", expected],
+    ["protocollo HTTP", valid.runtimeUrl.replace("postgresql:", "https:"), expected],
+    ["protocollo file", "file:///pizzaos_test", expected],
+    ["database URL assente", valid.runtimeUrl.replace("/pizzaos_test", "/"), expected],
+    ["variante pooler non Neon", "postgresql://runtime:fixture-secret@database-pooler.internal/pizzaos_test?sslmode=verify-full", { hostname: "database.internal", database: "pizzaos_test" }]
+  ];
+  for (const [label, url, target] of invalid) {
+    it(`rifiuta ${label} senza divulgare URL o credenziali`, () => {
+      let failure: unknown;
+      try { validateDatabaseTarget(url, target); } catch (error) { failure = error; }
+      expect(failure).toBeInstanceOf(Error);
+      if (!(failure instanceof Error)) throw new Error("Validazione non fallita.");
+      expect(failure.message).not.toContain("runtime-secret");
+      expect(failure.message).not.toContain("fixture-secret");
+      expect(failure.message).not.toContain("postgresql://");
+    });
+  }
+  for (const field of ["hostname", "database"]) {
+    it(`rifiuta l'aspettativa ${field} omessa`, () => {
+      const target = structuredClone(expected);
+      Reflect.deleteProperty(target, field);
+      expect(() => validateDatabaseTarget(valid.runtimeUrl, target)).toThrow();
+    });
+  }
 });
 
 describe("migrazione e verifica autorevole prima della pubblicazione", () => {

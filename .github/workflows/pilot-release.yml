@@ -12,6 +12,11 @@ concurrency:
   group: pizzaos-pilot-release
   cancel-in-progress: false
 
+env:
+  PIZZAOS_EXPECTED_DATABASE_HOST: ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech
+  PIZZAOS_EXPECTED_DATABASE_NAME: pizzaos_test
+  PIZZAOS_EXPECTED_ENVIRONMENT: test
+
 jobs:
   verify:
     if: github.ref == 'refs/heads/main'
@@ -79,13 +84,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api repos/kremisi-com/pizzaos/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
-      - run: npm install --global vercel@68.6.0
-      - name: Verifica la destinazione effettiva del progetto API
-        run: node scripts/pilot-release-command.mjs target
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
       - name: Migra e verifica il database del runtime
         run: pnpm --filter @pizzaos/checkout-api release:database
         env:
@@ -118,7 +116,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+          PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
       - name: Ricontrolla schema e pubblica la stessa versione
         run: node scripts/pilot-release-command.mjs publish
         env:
@@ -126,3 +124,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
+          PIZZAOS_ENVIRONMENT: test

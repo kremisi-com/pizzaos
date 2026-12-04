@@ -9,3 +9,5 @@
 7. Messaggi del comando non contengono URL, password o messaggi arbitrari PostgreSQL. Successo soltanto dopo commit e verifica della connessione effettivamente usata dal runtime.
 
 Esempi: database senza tabelle -> migrazione e verifica riuscite; `customer_profiles` assente -> verifica fallisce; `customer_profiles.birth_date` text -> verifica fallisce; SELECT su engagement revocato -> verifica fallisce senza ripararlo; proprietario su database A e runtime su B -> configurazione rifiutata; migrazione ripetuta conserva un profilo esistente.
+
+8. I wrapper automatici richiedono anche hostname e nome database attesi espliciti: l'URL runtime deve corrispondere, ammettendo soltanto il suffisso Neon `-pooler` come variante dello stesso endpoint. Non è sufficiente che due URL sbagliati coincidano fra loro. L'aspettativa non modifica l'URL o TLS. Il gate della build Vercel controlla le sue vere variabili server, compreso l'ambiente atteso, senza esportare i segreti.
