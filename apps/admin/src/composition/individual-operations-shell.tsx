@@ -421,8 +421,11 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       {tab === "profile" && session.superadmin && storeId && !creating &&
         <form className={styles.operationalInvite} onSubmit={event => { event.preventDefault(); void invite(); }}>
           <h2>Invita un operatore</h2>
-          <label>Email operatore<input required type="email" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} /></label>
-          <Button type="submit" disabled={busy}>Invita operatore</Button>
+          <p id="operator-permissions">Un operatore è un collaboratore che può gestire ordini, menu, magazzino e impostazioni delle sedi assegnate e consultarne le statistiche.</p>
+          <div className={styles.operationalInviteRow}>
+            <label>Email operatore<input required type="email" aria-describedby="operator-permissions" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} /></label>
+            <Button type="submit" disabled={busy}>Invita operatore</Button>
+          </div>
         </form>}
     </div>}
     {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "integrations") &&

@@ -6,6 +6,10 @@ This module owns the admin application shell and coordination between operationa
 
 Verify with `pnpm --filter @pizzaos/admin test`, `pnpm --filter @pizzaos/admin typecheck`, and the two-host acceptance commands in the app README.
 
+Nel Profilo il modulo di invito spiega il ruolo dell'operatore e affianca il pulsante all'email, con ritorno a capo sugli spazi stretti. La didascalia è associata al campo per le tecnologie assistive; l'abilitazione resta di competenza del servizio.
+
+Verifica locale degli allineamenti: Chromium a 1254, 768 e 390 px, usando il CSS dei moduli e markup rappresentativo, conferma controlli alti 46 px, bordi coincidenti su desktop e assenza di overflow sulle tre larghezze. Non è una verifica della pagina operativa online. ESLint passa sui due componenti modificati; al controllo, lint/typecheck/build completi sono bloccati dalle modifiche concorrenti alla generazione immagini menu, estranee a questo intervento. La suite admin conta 406 test riusciti e 3 falliti, tutti in `menu-image-generation.test.tsx`.
+
 `IndividualOperationsShell` possiede la selezione sede, la coda condivisa da Dashboard, Ordini e Consegne, e gli aggiornamenti. La Dashboard usa la griglia del POC con ordini, vendite e rider della sede. `PilotOperationalPanels` collega le voci Marketing, Analytics & AI, Consegne e Integrazioni agli strumenti persistenti. Marketing riceve il catalogo della sede dalla composizione e usa il port `PromotionsApi`.
 
 «Email operative» si trova in Integrazioni e riceve `OperationalEmailApi` da `api/operational-email-api.ts`. È una lettura del servizio, con revisioni push e aggiornamento operativo. Menu usa `MenuAdminApi` per bozze, immagini e pubblicazione. Magazzino usa `InventoryApi` per batch mirati con precondizioni sui campi; Profilo usa `StoreProfileApi`, che esclude ingredienti, prodotti e menu. `IndividualApi.saveStore` resta per la creazione.
