@@ -6,7 +6,7 @@ Le [promozioni editoriali](src/store-promotions/README.md) collegano prodotti e 
 
 ## Rilascio con migrazione obbligatoria
 
-Il [workflow pilota](../../.github/workflows/pilot-release.yml) coordina API/admin/client/landing della stessa SHA: controlli, migrazione atomica e verifica del database effettivo, staging senza domini, nuova verifica e promozione. I manifest Vercel disabilitano i deploy Git automatici. La credenziale owner appartiene soltanto allo step migrazione in GitHub Actions. Configurazione iniziale dei segreti e stato di attivazione restano distinti dal codice: [runbook](pilot-operations.md#rilascio-coordinato-con-github-actions), [contratto schema](src/database-schema/README.md).
+Il [workflow pilota](../../.github/workflows/pilot-release.yml) coordina API/admin/client/landing della stessa SHA: controlli, migrazione atomica e verifica del database effettivo, staging senza domini, nuova verifica e promozione. Il push su `main` avvia il rilascio automatico dopo verifiche e migrazione riuscite, senza approvazione manuale nell'environment GitHub Production. I manifest Vercel disabilitano i deploy Git automatici. La credenziale owner appartiene soltanto allo step migrazione in GitHub Actions. Configurazione iniziale dei segreti e stato di attivazione restano distinti dal codice: [runbook](pilot-operations.md#rilascio-coordinato-con-github-actions), [contratto schema](src/database-schema/README.md).
 
 ## Profilo cliente, marketing e piani
 

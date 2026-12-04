@@ -14,7 +14,7 @@ Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per 
 
 ## Rilascio coordinato con GitHub Actions
 
-Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e avvio manuale soltanto su `main`. I rilasci sono serializzati senza cancellare quello in corso. I quattro manifest Vercel disabilitano i deploy Git automatici: il push non può pubblicare un frontend aggirando la migrazione.
+Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e avvio manuale soltanto su `main`. Il rilascio procede automaticamente attraverso `verify → migrate → release`, senza approvazione manuale nell'environment GitHub Production: un fallimento delle verifiche o della migrazione impedisce i job successivi. I rilasci sono serializzati senza cancellare quello in corso. I quattro manifest Vercel disabilitano i deploy Git automatici: il push non può pubblicare un frontend aggirando la migrazione.
 
 1. Verifica locale in CI con Node24, PostgreSQL18 isolato, lint/tipi/test/build del servizio, contratto schema, confini architetturali e test del coordinamento.
 2. Controllo SHA corrente e destinazione esplicita: endpoint Neon `ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech`, database `pizzaos_test`. `release:database` confronta l'URL runtime con questi valori e verifica endpoint/database e identità effettive delle due connessioni, migra con owner diretto e verifica schema/permessi anche con la connessione runtime. DDL, grant e prima verifica committano nella stessa transazione con lock e timeout; un errore annulla la transazione. Nessuna conversione writer.
@@ -23,7 +23,7 @@ Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e av
 
 ### Configurazione iniziale
 
-Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pizzaos/settings/environments) configurare il branch ammesso `main` e un revisore richiesto per la SHA esatta, prima di aggiungere i segreti. La revisione è necessaria finché `main` non è protetto con un flusso di review equivalente. Il nome Production identifica il target Vercel del pilota test, non il database commerciale. Le credenziali si configurano nel provider, direttamente da Andrea o tramite strumento esplicitamente autorizzato, senza incollarle in chat o salvarle nel repository:
+Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pizzaos/settings/environments) configurare il solo branch ammesso `main`, senza revisori richiesti né attesa manuale, come autorizzato da Andrea. La protezione del branch per l'environment e le dipendenze tra i job restano obbligatorie. Il nome Production identifica il target Vercel del pilota test, non il database commerciale. Le credenziali si configurano nel provider, direttamente da Andrea o tramite strumento esplicitamente autorizzato, senza incollarle in chat o salvarle nel repository:
 
 | Segreto environment | Valore richiesto |
 | --- | --- |

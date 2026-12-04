@@ -1,5 +1,7 @@
 # Backend pilota online
 
+Il 4 dicembre 2026, su richiesta esplicita di Andrea, rimossa nell'environment GitHub `Production` la regola `required_reviewers`. La rilettura API conferma la sola protezione branch e la policy esistente limitata a `main`; segreti e variabili non modificati. La sequenza `verify → migrate → release` del workflow resta invariata e procede senza approvazione manuale. Test locali del coordinamento: 84 passati, zero fallimenti o skip. Questa verifica attesta la configurazione GitHub, non un nuovo deployment completato.
+
 ## Migrazione e schema obbligatori nel rilascio — 4 dicembre 2026
 
 Il [run GitHub Actions 47412837320](https://github.com/kremisi-com/pizzaos/actions/runs/47412837320), SHA `024a5d64a85c3f83806300b598d9e41386ef8a12`, conclude con successo verify, migrate e release dopo le approvazioni Production autorizzate da Andrea. Migrazione e verifica del solo `pizzaos_test` precedono la pubblicazione; anche la build API verifica lo schema con le vere credenziali runtime Vercel. Un fallimento blocca i passaggi successivi. Credenziale owner limitata al passo di migrazione CI; i deploy Git automatici dei quattro progetti sono disabilitati.
