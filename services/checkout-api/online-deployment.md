@@ -1,5 +1,11 @@
 # Backend pilota online
 
+## Generazione delle foto del catalogo — 4 dicembre 2026
+
+Commit `a162159ab242564394a9a193148a535950a850b8` rilasciato sugli alias: API `dpl_GKjQZtmPfTGAuqFYsnYbncRLMBF9` e admin/rider `dpl_HwtmjiXvmHJ42fwRk8yMcCjPGEQo`, Ready e SHA corrispondente. Migrazione additiva delle richieste immagini applicata al solo database pilota test, privilegi applicativi SELECT/INSERT/UPDATE verificati. Nessuna modifica al catalogo nella migrazione.
+
+Dal browser admin autenticato, due generazioni reali Coca-Cola concluse tramite Workflow cloud e OpenAI: dati prodotto in 7,837 secondi e foto attuale in 8,684 secondi; anteprime WebP private rispettivamente 74.874 e 110.278 byte, renderizzate nella UI. Chiusura/riapertura del pannello durante la prima elaborazione con recupero del risultato. Nessuna applicazione delle anteprime alla bozza né pubblicazione del menu durante questa prova. Il caricamento di un nuovo file e l'applicazione con controllo revisione sono verificati localmente; client, landing e altri provider non sono ricollaudati da questo rilascio. Gate locale: 2.990 test del gate integrato, completamento separato di 138 scenari browser e successivi 55 test mirati; il primo fallimento della fixture gruppi resta distinto dal completamento. [Riesame, richieste e limiti](../../.agents/design/2026-12-04-menu-image-generation/REVIEW.md).
+
 ## Punto zero dati test — 3 dicembre 2026
 
 Alle 18:01:38 UTC è stato azzerato il solo `pizzaos_test` sul branch `br-rough-butterfly-bgla1pdz` del progetto `calm-glitter-31577798`, senza nuova copia di recupero, su richiesta di Andrea. Rimane La Pizza Speciale con configurazione, 51 prodotti pubblicati, 122 ingredienti, bozze, 46 immagini e due account staff; Napo Pizza eliminata. Ordini 22→0, gruppi 11→0, sessioni 8→0; storico cliente/economico, code, notifiche e copia congelata ripuliti. Conservazione integrale verificata prima del commit; storage entities aperto e proiezioni ricostruite. Produzione ancora senza tabelle applicative, locale/demo e provider esterni esclusi.

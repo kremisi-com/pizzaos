@@ -22,6 +22,17 @@ Il tester separato ha scritto i primi casi prima dell'implementazione e non ha l
 
 ## Evidenza online e limiti
 
-Verificati in lettura progetto Vercel `kremisis-projects/pizzaos-api`, root `services/checkout-api`, branch di produzione `main`, runtime Node24 e presenza di `OPENAI_API_KEY` come Secret in Production. Il 4 dicembre 2026 è stata applicata la sola migrazione additiva al database `pizzaos_test` sul target diretto del pilota: tabella e indici installati, permessi effettivi SELECT/INSERT/UPDATE e assenza DELETE per `pizzaos_test_app`, lettura confermata con la connessione applicativa. Nessuna modifica al catalogo o allo storico. Il primo tentativo è stato annullato interamente perché l'owner non può eseguire SET ROLE sull'app; la verifica è stata eseguita poi con la connessione app separata, senza espandere membership. Il rilascio del codice non è ancora attestato. Il nome Vercel Production identifica il pilota test, non un ambiente commerciale.
+Verificati in lettura progetto Vercel `kremisis-projects/pizzaos-api`, root `services/checkout-api`, branch di produzione `main`, runtime Node24 e presenza di `OPENAI_API_KEY` come Secret in Production. Il 4 dicembre 2026 è stata applicata la sola migrazione additiva al database `pizzaos_test` sul target diretto del pilota: tabella e indici installati, permessi effettivi SELECT/INSERT/UPDATE e assenza DELETE per `pizzaos_test_app`, lettura confermata con la connessione applicativa. Nessuna modifica al catalogo o allo storico. Il primo tentativo è stato annullato interamente perché l'owner non può eseguire SET ROLE sull'app; la verifica è stata eseguita poi con la connessione app separata, senza espandere membership. Il nome Vercel Production identifica il pilota test, non un ambiente commerciale.
 
-Nessuna nuova generazione reale attestata da questo riesame finché non registrata qui con versione e ambiente.
+Rilasciato e verificato sugli alias il commit `a162159ab242564394a9a193148a535950a850b8`: API `dpl_GKjQZtmPfTGAuqFYsnYbncRLMBF9` e admin/rider `dpl_HwtmjiXvmHJ42fwRk8yMcCjPGEQo`, entrambi Ready sulla stessa SHA. La verifica riguarda queste superfici; non attesta un nuovo collaudo di client e landing.
+
+Dal browser autenticato su `admin.pizzaos.app`, bozza esistente La Pizza Speciale, prodotto Coca-Cola, eseguite due chiamate reali OpenAI attraverso API e Workflow cloud:
+
+| Sorgente | Richiesta | Avvio → completamento UTC | Media privato |
+|---|---|---|---|
+| Dati del prodotto | `12f8ef67-35d3-46e0-b607-ad764cb8f234` | 15:28:06.110 → 15:28:13.947 | WebP, 74.874 byte |
+| Foto attuale | `99e87e62-140b-44e4-bb86-61f6b38b19e7` | 15:29:05.648 → 15:29:14.332 | WebP, 110.278 byte |
+
+Entrambe risultano `succeeded` nel database autorevole e le due anteprime sono state renderizzate e ispezionate nella UI, con fondo/accenti coerenti con la palette e bottiglia riconoscibile. Per la prima richiesta il pannello è stato chiuso durante l'elaborazione e riaperto: anteprima recuperata senza un nuovo avvio. Per la seconda è stata selezionata la foto già presente nel prodotto. Nessun caricamento di un nuovo file nella prova cloud; tale percorso è coperto dai test locali. Nessun clic su «Usa questa immagine» o «Pubblica menu»: applicazione alla bozza e conservazione del pubblicato sono provate dalla fixture locale, non da una nuova scrittura sul menu online. Le prove hanno creato soltanto due richieste e i rispettivi media privati. Non attestano latenza garantita, qualità universale dei risultati o addebito finale del provider.
+
+Billing OpenAI verificato in sola lettura prima delle prove: 46 USD di credito Free trial disponibile, scadenza visualizzata 8 dicembre 2026. Non sono stati acquistati crediti né modificati billing o permessi durante il collaudo.
