@@ -8,9 +8,9 @@
 .panel label { display: grid; gap: 7px; margin: 14px 0; font-size: .88rem; font-weight: 600; }
 .panel input, .panel select, .panel textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; min-height: 44px; border: 1px solid var(--pizzaos-color-border); border-radius: 9px; font: inherit; color: inherit; background: var(--pizzaos-color-background-accent); }
 .panel textarea { min-height: 110px; resize: vertical; }
-.panel button { min-height: 44px; padding: 10px 14px; border: 1px solid transparent; border-radius: 9px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
-.panel button:disabled { opacity: .5; cursor: not-allowed; }
-.panel .secondary { background: var(--pizzaos-color-info-soft); color: var(--pizzaos-color-info-foreground); border-color: var(--pizzaos-color-border); }
+.panel button, .actions > button { min-height: 44px; padding: 10px 14px; border: 1px solid transparent; border-radius: 9px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.panel button:disabled, .actions > button:disabled { opacity: .5; cursor: not-allowed; }
+.panel .secondary, .actions > .secondary { background: var(--pizzaos-color-info-soft); color: var(--pizzaos-color-info-foreground); border-color: var(--pizzaos-color-border); }
 .panel .check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .panel .check input { width: 18px; min-height: 18px; height: 18px; accent-color: var(--pizzaos-brand-navy); }
 .panel fieldset { border: 0; padding: 0; margin: 16px 0; min-width: 0; }
@@ -24,6 +24,6 @@
 .small { color: var(--pizzaos-color-foreground-muted); font-size: .8rem; }
 .error { padding: 12px; border-radius: 8px; color: var(--pizzaos-color-critical-foreground); background: var(--pizzaos-color-critical-soft); }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.panel :is(button,input,select,textarea):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.panel :is(button,input,select,textarea):focus-visible, .actions > button:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 @media(max-width:850px) { .grid { grid-template-columns: 1fr; } }
 @media(max-width:500px) { .panel { padding: 16px; } .columns { grid-template-columns: 1fr; } }

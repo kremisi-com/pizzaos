@@ -1,5 +1,11 @@
 # Backend pilota online
 
+## Ripristino del caricamento Marketing — 4 dicembre 2026
+
+Sul runtime `5a9111b09ae9e49e34dd88919f13e7edc26abdef`, i log Vercel del pilota test mostrano HTTP 500 con PostgreSQL `42P01` su clienti, campagne, compleanno e richiesta recensione. Verificata sul target corrente `calm-glitter-31577798` / `br-rough-butterfly-bgla1pdz` / `pizzaos_test` l'assenza di `customer_profiles`, `customer_profile_audit` e `customer_engagement_documents`.
+
+Applicati in un'unica transazione soltanto gli schemi additivi `customerProfileSchemaSql` e `engagementSchemaSql` del repository, con i relativi indici e i grant già previsti da `src/migrate.ts` per `pizzaos_test_app`. Nessuna migrazione generale, conversione dello storage o modifica a dati e configurazioni commerciali. Tabelle e privilegi verificati dopo il commit. La pagina Marketing autenticata di `admin.pizzaos.app`, per la sede attiva, mostra poi directory clienti, campagne, compleanno e recensioni senza banner di errore. Nessuna creazione campagna, attivazione automazione o prova di invio email/push effettuata.
+
 ## Generazione delle foto del catalogo — 4 dicembre 2026
 
 Commit `a162159ab242564394a9a193148a535950a850b8` rilasciato sugli alias: API `dpl_GKjQZtmPfTGAuqFYsnYbncRLMBF9` e admin/rider `dpl_HwtmjiXvmHJ42fwRk8yMcCjPGEQo`, Ready e SHA corrispondente. Migrazione additiva delle richieste immagini applicata al solo database pilota test, privilegi applicativi SELECT/INSERT/UPDATE verificati. Nessuna modifica al catalogo nella migrazione.
