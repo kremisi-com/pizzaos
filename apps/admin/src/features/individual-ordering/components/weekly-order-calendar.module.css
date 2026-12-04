@@ -28,6 +28,11 @@
   background: var(--pizzaos-color-info-soft);
 }
 
+.grid > .heading {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 .grid .heading button,
 .controls button,
 .grid .windowActions button {
@@ -64,7 +69,7 @@
 
 .grid .window label {
   display: grid;
-  grid-template-columns: auto 1fr;
+  min-width: 0;
   align-items: center;
   gap: 0.25rem;
   margin: 0;
@@ -123,8 +128,23 @@
   gap: 0.5rem;
 }
 
+.controls {
+  margin-bottom: 1rem;
+}
+
+.controls > label:first-child,
+.editor .editorFields label {
+  margin: 0;
+}
+
 .controls select {
-  margin-inline-start: 0.3rem;
+  margin: 0;
+  min-height: 42px;
+}
+
+.controls button {
+  min-height: 42px;
+  max-width: 100%;
 }
 
 .editor {

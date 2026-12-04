@@ -41,6 +41,8 @@ L'indirizzo si cerca tramite Geoapify nel servizio e si salva solo dopo la scelt
 
 Il superadmin assegna una sola etichetta pubblica univoca e immutabile per sede; i nomi riservati e le collisioni vengono rifiutati. Host e regole cliente sono in [ordinazione](customer-ordering-and-payment.md#sottodomini-delle-sedi). Fasce settimanali e date protette sono nel [calendario](customer-ordering-and-payment.md#calendario-e-capacità).
 
+Nel calendario, selettore del giorno da copiare e pulsante sono allineati alla base e separati dalla griglia; se lo spazio non basta, il pulsante va a capo. La cella «Ora» occupa la prima colonna dell’intestazione; orario e capacità sono disposti su due righe nella fascia per contenere i controlli nella colonna. Verifica locale del CSS in browser con struttura rappresentativa del form a 1536, 1238 e 390 px; nessuna nuova verifica online.
+
 ## Salvataggi concorrenti
 
 Gli aggiornamenti remoti riallineano Profilo e Magazzino quando il form è pulito. Con modifiche locali, richieste pendenti o errori, il form conserva la bozza e la sua versione di confronto: un altro operatore che cambia lo stesso campo produce il normale conflitto, senza sovrascrivere la bozza o il salvataggio remoto. Uscire con modifiche non salvate richiede conferma per cambio tab/sede, collegamenti e Indietro; chiusura e ricaricamento usano il controllo nativo del browser. La conferma annullata conserva la coda, quella accettata consente l'uscita senza creare una bozza persistente. Copertura locale: `apps/admin/src/test/unsaved-navigation.test.tsx`; browser a due operatori: `tests/menu-ordering/autosave-navigation.spec.ts`.
