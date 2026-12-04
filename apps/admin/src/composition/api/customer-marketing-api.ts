@@ -19,6 +19,9 @@ async function request<T>(storeId: string, path: string, method = "GET", body?: 
 export function createCustomerMarketingApi(): CustomerMarketingApi {
   const id = encodeURIComponent;
   return {
+    automation: store => request(store, "marketing-automations"),
+    saveAutomation: (store, input) => request(store, "marketing-automations", "PATCH", input),
+    automationDeliveries: store => request(store, "marketing-automations/deliveries"),
     reviewRequest: store => request(store, "review-request"),
     saveReviewRequest: (store, input) => request(store, "review-request", "PATCH", input),
     customers: store => request(store, "customers"),

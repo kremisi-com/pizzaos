@@ -43,7 +43,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
   | { kind: "group"; operation: "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
   | { kind: "groups"; operation: "operations"; storeId: string }
-  | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet"; storeId: string; customerId?: string; couponId?: string; couponCode?: string }
+  | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet" | "completions" | "automatic-coupon"; storeId: string; customerId?: string; couponId?: string; couponCode?: string; marketingChannel?: "email" | "push" }
   | { kind: "email"; operation: "claim" | "finalize" | "status"; orderId: string; recipientHash: string; messageId?: string }
   | { kind: "email-list"; operation: "overview"; storeId: string }
   | { kind: "push"; operation: "configuration" | "subscribe" | "unsubscribe" | "deactivate-session" | "claim" | "finalize"; storeId?: string; customerId?: string; sessionId?: string; origin?: string; endpointHash?: string; subscriptionId?: string; messageId?: string }

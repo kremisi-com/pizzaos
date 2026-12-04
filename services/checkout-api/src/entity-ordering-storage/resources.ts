@@ -25,7 +25,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
     group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],
-    groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
+    groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet", "completions", "automatic-coupon"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
     push: ["configuration", "subscribe", "unsubscribe", "deactivate-session", "claim", "finalize"],
     delivery: ["session", "deliveries", "riders", "invite", "activate", "assignments", "assign", "failure"], analytics: ["report"], provider: ["lookup"],
     maintenance: ["order-targets", "group-targets", "email-targets", "group-cleanup", "bootstrap", "import", "cleanup"]
@@ -58,7 +58,8 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     const edit = maintenanceEdit || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
-    add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon"].includes(selection.operation) ? "exclusive" : "shared");
+    add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon", "automatic-coupon"].includes(selection.operation) ? "exclusive" : "shared");
+    if (selection.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId) add({ namespace: "ordering-customer-completion", id: compositeId(storeId, selection.customerId) });
     if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
     if (maintenanceEdit) add(mapRef("menuDrafts", storeId));
     for (const principal of ["checkout", "group", "group-context"].includes(selection.kind) ? [...new Set([...(selection.principals ?? []), ...(selection.actorId ? [`actor:${selection.actorId}`] : [])])] : []) {
@@ -77,7 +78,11 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
   }
   for (const [memberKey] of Object.entries(object(raw.customerMemberships))) add(mapRef("customerMemberships", memberKey));
   if (["checkout", "pricing", "group"].includes(selection.kind) && selection.actorId) for (const storeId of storeScopes) add(mapRef("customerMemberships", customerMembershipKey(selection.actorId, storeId)));
-  for (const orderId of context.loadedOrderIds) add(mapRef("orders", orderId));
+  for (const orderId of context.loadedOrderIds) {
+    add(mapRef("orders", orderId));
+    const order = object(orders[orderId]);
+    if (selection.kind === "order" && !["read", "authorize", "notes", "addition-quote"].includes(selection.operation) && typeof order.storeId === "string" && typeof order.customerId === "string") add({ namespace: "ordering-customer-completion", id: compositeId(order.storeId, order.customerId) });
+  }
   for (const groupId of context.loadedGroupIds) add(mapRef("groups", groupId));
   for (const created of selection.creates ?? []) {
     if (created.collection === "orders" || created.collection === "groups") add(mapRef(created.collection, created.id));

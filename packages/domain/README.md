@@ -157,3 +157,7 @@ Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai
 `IndividualIngredient.extra.order?: number` definisce la posizione degli extra per sede: intero non negativo, voci senza posizione dopo quelle ordinate, ID crescente a parità. `compareInventoryExtras` condivide il confronto tra admin e proiezioni Pizza/Panino; prezzo, dose, identità delle opzioni e ricetta restano indipendenti dall’ordine. Le proiezioni correnti recepiscono la configurazione senza pubblicazione. Test: `src/extra-order.contract.test.ts`.
 
 `GroupOperationalOrder.createdAt` è l'istante di creazione ISO assegnato dal servizio, facoltativo per i gruppi storici senza data. Consente alla coda admin di ordinare insieme gruppi e ordini senza attribuire loro una priorità distinta.
+
+## Automazioni marketing
+
+`CustomerMarketingAutomationConfiguration`, `CustomerMarketingAutomationMutation` e `CustomerMarketingAutomationDelivery` descrivono configurazione per sede, patch expected/value e registro esiti. `CustomerMarketingApi` espone lettura/salvataggio e consegne; orari HH:mm nel fuso sede, campi omessi preservati e collegamenti null soltanto con configurazione risultante valida. [Comportamento proprietario](../../.agents/product-definition/flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine). Le offerte promozionali della sede restano distinte da questi coupon.

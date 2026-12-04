@@ -10,6 +10,7 @@ CREATE INDEX IF NOT EXISTS customer_engagement_document_lookup ON customer_engag
 /** Each document is one preference, campaign, annual benefit or birthday configuration. */
 export interface EngagementWriteGuard {
   storeId: string; operator?: IndividualActor; customerId?: string; channel?: "email" | "push" | "any";
+  configurations?: { kind: string; value: object; initial?: object }[];
 }
 export class EngagementConsentChangedError extends OrderingError {
   constructor() { super("forbidden", "Le preferenze sono cambiate prima dell'invio."); }
@@ -40,11 +41,17 @@ export function createMemoryEngagementRepository(): EngagementRepository {
     async transact(kind, id, initial, work, guard) {
       const key = `${kind}:${id}`;
       const preference = guard?.customerId && guard.channel ? `preferences:${JSON.stringify([guard.storeId, guard.customerId])}` : null;
-      const keys = [...new Set([key, ...(preference ? [preference] : [])])].sort();
+      const configurations = guard?.configurations?.map(item => ({ key: `${item.kind}:${guard.storeId}`, value: item.value, initial: item.initial })) ?? [];
+      const keys = [...new Set([key, ...(preference ? [preference] : []), ...configurations.map(item => item.key)])].sort();
       const before = Promise.all(keys.map(candidate => locks.get(candidate) ?? Promise.resolve())); let release = () => {};
       const waiting = new Promise<void>(resolve => { release = resolve; });
       for (const candidate of keys) locks.set(candidate, before.then(() => waiting)); await before;
       try {
+        for (const configuration of configurations) {
+          const resource = rows.get(configuration.key);
+          const current = resource && "configuration" in resource ? resource.configuration : configuration.initial;
+          if (current === undefined || canonical(current) !== canonical(configuration.value)) throw new OrderingError("revision_conflict", "Le impostazioni dell'automazione sono cambiate.");
+        }
         if (preference && guard?.channel && !consentAllowed(rows.get(preference), guard.channel)) throw new EngagementConsentChangedError();
         const row = structuredClone((rows.get(key) ?? initial) as typeof initial); const result = await work(row); rows.set(key, row); return result;
       } finally { release(); }
@@ -74,11 +81,16 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
           const preference = (await connection.query<{ document: unknown }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0]?.document;
           if (!consentAllowed(preference, guard.channel)) throw new EngagementConsentChangedError();
         }
+        for (const configuration of [...(guard?.configurations ?? [])].sort((a, b) => a.kind.localeCompare(b.kind))) {
+          await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:${configuration.kind}:${guard!.storeId}`]);
+          const resource = (await connection.query<{ document: { configuration?: object } }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2", [configuration.kind, guard!.storeId])).rows[0];
+          if (canonical(resource?.document.configuration ?? configuration.initial) !== canonical(configuration.value)) throw new OrderingError("revision_conflict", "Le impostazioni dell'automazione sono cambiate.");
+        }
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-engagement:${kind}:${id}`]);
         const result = await connection.query<{ document: typeof initial }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2 FOR UPDATE", [kind, id]);
         const document = result.rows[0]?.document ?? structuredClone(initial); const before = canonical(document); const output = await work(document);
         await connection.query("INSERT INTO customer_engagement_documents(kind,id,document) VALUES($1,$2,$3::jsonb) ON CONFLICT(kind,id) DO UPDATE SET document=EXCLUDED.document,updated_at=now()", [kind, id, JSON.stringify(document)]);
-        if (canonical(document) !== before) {
+        if (!result.rows.length || canonical(document) !== before) {
           if ("storeId" in document && typeof document.storeId === "string") await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('store',$1,'promotions','customer-marketing') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-marketing'", [document.storeId]);
           if ("customerId" in document && typeof document.customerId === "string") await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-communications') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-communications'", [document.customerId]);
         }

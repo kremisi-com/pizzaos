@@ -136,7 +136,7 @@ const profiles = createCustomerProfileService({ repository: profileRepository, o
 const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
   coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: [actors.superadmin.email] }),
   sender: { available: async () => true, send: async () => "sent", reconcile: async () => "sent" },
-  async admit(storeId, campaignId, at) { if (campaignId === "@birthdays") return;
+  async admit(storeId, campaignId, at) { if (campaignId === "@birthdays" || campaignId.startsWith("@inactivity")) return;
     setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
 });
 const app = buildOrderingApp({ service,

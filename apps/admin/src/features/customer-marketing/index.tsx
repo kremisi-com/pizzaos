@@ -1,6 +1,6 @@
 "use client";
 
-import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMembership, CustomerPlan, CustomerPlansAdminApi, CustomerReviewRequestConfiguration, IndividualProduct, PromotionConfiguration, PromotionsApi } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMarketingAutomationConfiguration, CustomerMarketingAutomationDelivery, CustomerMembership, CustomerPlan, CustomerPlansAdminApi, CustomerReviewRequestConfiguration, IndividualProduct, PromotionConfiguration, PromotionsApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirmNavigation } from "../unsaved-changes";
 import { CustomerBirthdayEditor } from "./birthday-editor";
@@ -9,27 +9,37 @@ import { CustomerDirectory } from "./customer-directory";
 import { CustomerMembershipsPanel } from "./memberships-panel";
 import { CustomerPlanEditor } from "./plan-editor";
 import { CustomerReviewRequestEditor } from "./review-request-editor";
+import { CustomerMarketingAutomationDeliveries, CustomerMarketingAutomationEditor } from "./automation-editor";
 import { failureMessage } from "./draft";
 import styles from "./customer-marketing.module.css";
 
 interface Resources {
+  automation: CustomerMarketingAutomationConfiguration | null;
+  automationDeliveries: CustomerMarketingAutomationDelivery[] | null;
   reviewRequest: { storeId: string; value: CustomerReviewRequestConfiguration } | null;
   customers: CustomerDirectoryEntry[] | null; campaigns: CustomerCampaign[] | null;
   birthday: CustomerBirthdayCampaign | null; plans: CustomerPlan[] | null;
   memberships: (CustomerMembership & { customerId: string })[] | null; coupons: PromotionConfiguration | null;
 }
-const empty: Resources = { reviewRequest: null, customers: null, campaigns: null, birthday: null, plans: null, memberships: null, coupons: null };
+const empty: Resources = { automation: null, automationDeliveries: null, reviewRequest: null, customers: null, campaigns: null, birthday: null, plans: null, memberships: null, coupons: null };
 const statusNames = { draft: "Bozza", scheduled: "Programmata", sending: "Invio in corso", completed: "Completata", cancelled: "Annullata" };
 export { CustomerCampaignEditor } from "./campaign-editor";
 export { CustomerPlanEditor } from "./plan-editor";
 export { CustomerBirthdayEditor } from "./birthday-editor";
 export { CustomerReviewRequestEditor } from "./review-request-editor";
+export { CustomerMarketingAutomationEditor, CustomerMarketingAutomationDeliveries } from "./automation-editor";
 
-/** Public app-local feature: composition injects all transports and the active store. */
-export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, products, refreshVersion = 0 }: {
+interface CustomerMarketingPanelProps {
   api: CustomerMarketingApi; plansApi: CustomerPlansAdminApi; promotionsApi: PromotionsApi;
   storeId: string; products: IndividualProduct[]; refreshVersion?: number;
-}) {
+}
+
+/** Public app-local feature: composition injects all transports and the active store. */
+export function CustomerMarketingPanel(props: CustomerMarketingPanelProps) {
+  return <CustomerMarketingStorePanel key={props.storeId} {...props} />;
+}
+
+function CustomerMarketingStorePanel({ api, plansApi, promotionsApi, storeId, products, refreshVersion = 0 }: CustomerMarketingPanelProps) {
   const [resources, setResources] = useState<Resources>(empty);
   const [errors, setErrors] = useState<string[]>([]);
   const [campaignId, setCampaignId] = useState<string | null>(null);
@@ -41,11 +51,13 @@ export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, 
   const reload = useCallback(async () => {
     const generation = ++epoch.current; setLoading(true);
     const results = await Promise.allSettled([
-      api.customers(storeId), api.campaigns(storeId), api.birthday(storeId), plansApi.plans(storeId), plansApi.memberships(storeId), promotionsApi.configuration(storeId), api.reviewRequest(storeId)
+      api.customers(storeId), api.campaigns(storeId), api.birthday(storeId), plansApi.plans(storeId), plansApi.memberships(storeId), promotionsApi.configuration(storeId), api.reviewRequest(storeId), api.automation(storeId), api.automationDeliveries(storeId)
     ] as const);
     if (!mounted.current || generation !== epoch.current) return;
-    const [customers, campaigns, birthday, plans, memberships, coupons, reviewRequest] = results;
+    const [customers, campaigns, birthday, plans, memberships, coupons, reviewRequest, automation, automationDeliveries] = results;
     setResources(current => ({
+      automation: automation.status === "fulfilled" ? automation.value : current.automation,
+      automationDeliveries: automationDeliveries.status === "fulfilled" ? automationDeliveries.value : current.automationDeliveries,
       reviewRequest: reviewRequest.status === "fulfilled" ? { storeId, value: reviewRequest.value } : current.reviewRequest,
       customers: customers.status === "fulfilled" ? customers.value : current.customers,
       campaigns: campaigns.status === "fulfilled" ? campaigns.value : current.campaigns,
@@ -87,9 +99,13 @@ export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, 
       {resources.birthday && <CustomerBirthdayEditor api={api} storeId={storeId} initial={resources.birthday} coupons={templates} onSaved={value => {
         epoch.current++; setLoading(false); setResources(current => ({ ...current, birthday: value }));
       }} />}
-      {resources.reviewRequest?.storeId === storeId && <CustomerReviewRequestEditor key={storeId} api={api} storeId={storeId} initial={resources.reviewRequest.value} onSaved={value => {
+      {resources.automation && <CustomerMarketingAutomationEditor api={api} storeId={storeId} initial={resources.automation} coupons={templates} products={products} onSaved={value => {
+        epoch.current++; setLoading(false); setResources(current => ({ ...current, automation: value }));
+      }} />}
+      {resources.reviewRequest?.storeId === storeId && <CustomerReviewRequestEditor api={api} storeId={storeId} initial={resources.reviewRequest.value} sendTime={resources.automation?.reviewSendTime} onSaved={value => {
         epoch.current++; setLoading(false); setResources(current => ({ ...current, reviewRequest: { storeId, value } }));
       }} />}
+      {resources.automationDeliveries && <CustomerMarketingAutomationDeliveries deliveries={resources.automationDeliveries} customers={customers} />}
     </section>
     <section className={styles.panel} aria-label="Abbonamenti e card"><header className={styles.header}><div><h2>Abbonamenti e card</h2><p className={styles.small}>Offerte della sede e gestione dei periodi acquistati.</p></div>
       <button type="button" disabled={!resources.plans} onClick={() => { if (confirmNavigation()) setPlanId("new"); }}>Nuovo piano</button></header>

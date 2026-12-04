@@ -18,9 +18,10 @@ function validUrl(value: string | null) {
 function valid(value: CustomerReviewRequestConfiguration) { return validUrl(value.googleReviewUrl) && (!value.enabled || value.googleReviewUrl !== null); }
 
 /** Expected/value adapter: retries never replace conflicting original preconditions. */
-export function CustomerReviewRequestEditor({ api, storeId, initial, onSaved }: {
+export function CustomerReviewRequestEditor({ api, storeId, initial, sendTime, onSaved }: {
   api: Pick<CustomerMarketingApi, "reviewRequest" | "saveReviewRequest">; storeId: string; initial: CustomerReviewRequestConfiguration;
   onSaved(value: CustomerReviewRequestConfiguration): void;
+  sendTime?: string;
 }) {
   const active = useRef(true);
   const draft = useRef(initial);
@@ -73,7 +74,7 @@ export function CustomerReviewRequestEditor({ api, storeId, initial, onSaved }: 
   }
   const value = editor.snapshot.draft;
   return <section className={styles.card} aria-label="Richiesta recensione Google"><h3>Richiesta recensione Google</h3>
-    <p className={styles.small}>Email alle 10:00 del giorno successivo alla consegna o al ritiro, nel fuso della sede, solo con consenso alle email promozionali. Massimo una richiesta ogni 180 giorni per cliente e sede.</p>
+    <p className={styles.small}>Email {sendTime ? `alle ${sendTime}` : "all’orario configurato"} del giorno successivo alla consegna o al ritiro, nel fuso della sede, solo con consenso alle email promozionali. Massimo una richiesta ogni 180 giorni per cliente e sede.</p>
     <label>Link Google per la recensione<input type="url" value={value.googleReviewUrl ?? ""} onChange={event => change({ ...value, googleReviewUrl: event.target.value || null })} onBlur={() => editor.controller.enqueue(editor.controller.getSnapshot().draft)} /></label>
     <label className={styles.check}><input type="checkbox" checked={value.enabled} disabled={!value.enabled && (!value.googleReviewUrl || !validUrl(value.googleReviewUrl))} onChange={event => change({ ...value, enabled: event.target.checked }, true)} />Richiesta recensione attiva</label>
     <p className={styles.small}>La disattivazione ferma le nuove programmazioni. Le richieste già programmate mantengono il link salvato e verificano ancora il consenso prima dell’invio.</p>

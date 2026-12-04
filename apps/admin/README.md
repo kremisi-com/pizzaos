@@ -74,7 +74,7 @@ Verifica browser: `pnpm exec playwright test --config playwright.promotions-loya
 
 Marketing comprende anche la [gestione clienti e vantaggi](src/features/customer-marketing/README.md): directory autorizzata per sede, correzione assistita della nascita, assegnazione coupon personali, campagne manuali immediate/programmate e compleanno. Le preferenze email/push del cliente vengono verificate dal servizio; WhatsApp resta rinviato. I coupon esplicitamente pubblici sono visibili nel profilo cliente.
 
-Nella stessa sezione, «Richiesta recensione Google» permette di salvare il link Google della sede e attivare/disattivare l’email automatica con testo fisso consultabile. Dopo consegna o ritiro il servizio programma le 10:00 del giorno seguente, verifica il consenso email promozionali e limita gli invii a uno ogni 180 giorni per cliente/sede. La disattivazione ferma soltanto nuove programmazioni; le pendenti mantengono il proprio link. L’editor salva link al blur e interruttore immediatamente, con precondizioni per campo e recupero degli esiti incerti. I test locali non attestano invii reali.
+Nella stessa sezione, «Richiesta recensione Google» permette di salvare il link Google della sede e attivare/disattivare l’email automatica con testo fisso consultabile. Dopo consegna o ritiro il servizio programma l’orario recensione configurato (inizialmente 10:00) del giorno seguente, verifica il consenso email promozionali e limita gli invii a uno ogni 180 giorni per cliente/sede. La disattivazione ferma soltanto nuove programmazioni; le pendenti mantengono il proprio link. L’editor salva link al blur e interruttore immediatamente, con precondizioni per campo e recupero degli esiti incerti. I test locali non attestano invii reali.
 
 Le offerte card/abbonamento hanno bozze con autosalvataggio e pubblicazione esplicita, prezzo/durata, sconto percentuale/fisso e limite ordini opzionale. I periodi acquistati si consultano nella stessa sezione, con rimborso assistito e successo solo dopo conferma del servizio. Le condizioni già acquistate restano separate dalle modifiche all'offerta.
 
@@ -159,3 +159,7 @@ Verifica dalla root: `pnpm exec playwright test --config playwright.session-demo
 ## Informazioni pubbliche della sede
 
 Il Profilo operativo salva anche `IndividualStore.publicInformation`: avviso, sito, Facebook, Instagram, testo allergeni, servizi e metodi di pagamento descrittivi. Usa autosalvataggio, revisione e gestione errori della configurazione esistente. Orari e contatti provengono dai campi già presenti. [Flusso](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).
+
+## Coupon automatici e orari promozionali
+
+Marketing configura recupero inattività (30/60/90 giorni), coupon facoltativo con richiesta recensione e orari distinti per inattività, compleanno e recensione. Modelli dai coupon esistenti, pubblici oppure nascosti; ogni beneficio è personale e a uso singolo. Editor, anteprima e registro esiti nella [feature clienti/campagne](src/features/customer-marketing/README.md). [Regole e limiti](../../.agents/product-definition/flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine); verifiche locali distinte da attivazione e provider reali.

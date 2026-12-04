@@ -48,6 +48,9 @@ export interface CustomerEngagementApi {
   coupons(storeId: string): Promise<CustomerCoupon[]>;
 }
 export interface CustomerMarketingApi {
+  automation(storeId: string): Promise<import("./marketing-automations").CustomerMarketingAutomationConfiguration>;
+  saveAutomation(storeId: string, input: import("./marketing-automations").CustomerMarketingAutomationMutation): Promise<import("./marketing-automations").CustomerMarketingAutomationConfiguration>;
+  automationDeliveries(storeId: string): Promise<import("./marketing-automations").CustomerMarketingAutomationDelivery[]>;
   reviewRequest(storeId: string): Promise<CustomerReviewRequestConfiguration>;
   saveReviewRequest(storeId: string, input: CustomerReviewRequestMutation): Promise<CustomerReviewRequestConfiguration>;
   customers(storeId: string): Promise<CustomerDirectoryEntry[]>;

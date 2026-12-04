@@ -1,0 +1,3 @@
+# Verifica e documentazione
+
+Verificare i comportamenti di [automation/REQUIREMENTS](../automation/REQUIREMENTS.md) tramite contratti pubblici. Test indipendenti senza accesso al disegno interno: default/configurazioni, scritture indipendenti e conflitti, ordini e periodi inattività, coupon personali, risposte perse, provider incerto, letture tardive e cambio risorsa. PostgreSQL tra pool distinti per atomici e concorrenza. Browser per configurazione e persistenza delle nuove opzioni. Registrare controlli realmente eseguiti e limiti, distinguendo codice locale e online. Commit e push dei soli cambiamenti della richiesta.

@@ -39,12 +39,20 @@ function transactionRepository(connection: Pick<PoolClient, "query">): Engagemen
 /** Records only a first real completion, in the same commit as the canonical order. */
 export function createReviewRequestOrderHook(options: { admit: ReviewRequestOptions["admit"]; admissionTimeoutMs?: number }) {
   return async (connection: Pick<PoolClient, "query">, context: { before: OrderingState; after: OrderingState; now: Date }): Promise<void> => {
+    const selection = context.after.__context?.selection;
+    if (selection?.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId && selection.marketingChannel) {
+      const preferenceId = JSON.stringify([selection.storeId, selection.customerId]);
+      await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
+      const row = (await connection.query<{ document: { preferences?: { email?: boolean; push?: boolean } } }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0];
+      if (!row?.document.preferences?.[selection.marketingChannel]) throw new EngagementConsentChangedError();
+    }
     const orders = Object.values(context.after.orders).filter(order => order.status === "completed" && context.before.orders[order.id] && context.before.orders[order.id].status !== "completed")
       .sort((a, b) => JSON.stringify([a.storeId, a.customerId]).localeCompare(JSON.stringify([b.storeId, b.customerId])));
     if (!orders.length) return;
     // Same lock namespace used by configuration writes; disabling races are ordered at commit.
     for (const storeId of [...new Set(orders.map(order => order.storeId))].sort()) {
       await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:review-config:${storeId}`]);
+      await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:automation-config:${storeId}`]);
     }
     const repository = transactionRepository(connection);
     const service = createReviewRequestService({ repository,
@@ -69,9 +77,10 @@ export function createReviewRequestOrderHook(options: { admit: ReviewRequestOpti
       if (!store) throw new Error("Sede autorevole assente durante il completamento.");
       const identity = await connection.query<{ name: string | null }>("SELECT name FROM users WHERE id::text=$1", [order.customerId]);
       if (!identity.rows.length) continue;
-      await service.completed({ orderId: order.id, storeId: order.storeId, customerId: order.customerId,
+      const created = await service.completed({ orderId: order.id, storeId: order.storeId, customerId: order.customerId,
         customerName: identity.rows[0].name?.trim() ?? "", storeName: store.name,
         timeZone: store.timeZone ?? "Europe/Rome", completedAt: context.now.toISOString() });
+      if (created) await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('store',$1,'promotions','customer-marketing') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-marketing'", [order.storeId]);
     }
   };
 }

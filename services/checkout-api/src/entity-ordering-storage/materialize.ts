@@ -118,6 +118,9 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     return found.map(row => row.id);
   }
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
+  if (selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) {
+    for (const id of await ids("SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status='completed'" + (selection.customerId ? " AND customer_id=$2" : ""), selection.customerId ? [selection.storeId, selection.customerId] : [selection.storeId], "marketing-completions")) orderIds.add(id);
+  }
   if ("orderId" in selection && selection.orderId && selection.kind !== "email") orderIds.add(selection.orderId);
   if ("groupId" in selection && selection.groupId) groupIds.add(selection.groupId);
   for (const request of selection.requests ?? []) {
@@ -302,7 +305,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     }
     benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets };
     if (selection.kind === "promotions" && selection.operation === "wallet" && customerId) await loadRows("ordering-promotions-movements", "store_id=$2 AND customer_id=$3", [storeId, customerId]);
-    if (selection.kind === "analytics") await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
+    if (selection.kind === "analytics" || selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
     if (selection.kind === "email-list") {
       await loadRows("ordering-operationalEmails-messages", "store_id=$2", [storeId]);
       await loadRows("ordering-operationalEmails-revisions", "store_id=$2", [storeId]);

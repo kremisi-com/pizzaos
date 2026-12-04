@@ -4,12 +4,18 @@ import type { CustomerCampaignSender, CustomerDirectory } from "../contract";
 import type { EngagementRepository } from "../repository";
 import { EngagementConsentChangedError } from "../repository";
 import { OrderingError } from "../../ordering-service";
+import type { CustomerCoupon, CustomerMarketingAutomationConfiguration, CustomerMarketingAutomationDelivery } from "@pizzaos/domain";
+import type { CustomerCouponGateway } from "../contract";
+import { readAutomationConfiguration } from "../automation-configuration";
+import { nextMarketingAt, marketingAdmissionAt } from "../marketing-calendar";
+import { automaticCouponMessage } from "../automatic-coupon-message";
 
 export interface ReviewOrderCompletion {
   orderId: string; storeId: string; customerId: string;
   customerName: string; storeName: string; timeZone: string; completedAt: string;
 }
 export interface ReviewRequestOptions {
+  coupons?: CustomerCouponGateway;
   repository: EngagementRepository; directory: CustomerDirectory; sender: CustomerCampaignSender;
   admit(storeId: string, requestId: string, at: string): Promise<void>;
   now?: () => Date;
@@ -22,10 +28,14 @@ export interface ReviewRequestService {
 }
 interface ConfigurationDocument { storeId: string; configuration: CustomerReviewRequestConfiguration; }
 interface Request extends ReviewOrderCompletion {
+  phase?: "assigning" | "sending"; leaseUntil?: string | null;
+  automation?: CustomerMarketingAutomationConfiguration; coupon?: CustomerCoupon | null;
+  couponReason?: string | null;
   id: string; googleReviewUrl: string; dueAt: string; status: "pending" | "uncertain";
   attempt: number; key: string | null;
 }
 interface CustomerDocument {
+  history?: CustomerMarketingAutomationDelivery[];
   storeId: string; customerId: string; requestId: string | null; pending: Request | null;
   lastSentAt: string | null; lastOrderId: string | null;
 }
@@ -50,21 +60,16 @@ function mutation(input: CustomerReviewRequestMutation): void {
   }
 }
 /** Next calendar day's local 10:00, including daylight-saving changes. */
-export function nextReviewRequestAt(completedAt: string, timeZone: string): string {
-  const date = new Date(completedAt); if (!Number.isFinite(date.getTime())) invalid();
-  const formatter = new Intl.DateTimeFormat("en-GB", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const parts = formatter.formatToParts(date);
-  const value = (name: string) => Number(parts.find(part => part.type === name)?.value);
-  const target = Date.UTC(value("year"), value("month") - 1, value("day") + 1, 10);
-  let instant = target;
-  for (let iteration = 0; iteration < 4; iteration++) {
-    const represented = formatter.formatToParts(new Date(instant));
-    const part = (name: string) => Number(represented.find(item => item.type === name)?.value);
-    instant += target - Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
-  }
-  return new Date(instant).toISOString();
+export function nextReviewRequestAt(completedAt: string, timeZone: string, time = "10:00"): string {
+  return nextMarketingAt(completedAt, timeZone, time, true);
 }
-function clear(document: CustomerDocument) { document.pending = null; document.requestId = null; }
+function clear(document: CustomerDocument, status: "sent" | "skipped" = "skipped", reason: string | null = null) {
+  if (document.pending) {
+    const request = document.pending;
+    (document.history ??= []).push({ id: request.id, customerId: document.customerId, type: "review", scheduledAt: request.dueAt, status, reason: reason ?? request.couponReason ?? null });
+  }
+  document.pending = null; document.requestId = null;
+}
 
 /** Server-only owner. completed() must participate in the originating order transaction. */
 export function createReviewRequestService(options: ReviewRequestOptions): ReviewRequestService {
@@ -75,8 +80,8 @@ export function createReviewRequestService(options: ReviewRequestOptions): Revie
     identifier(storeId); await directory.authorize(actor, storeId); return actor;
   }
   async function reschedule(document: CustomerDocument, request: Request): Promise<string> {
-    request.status = "pending"; request.key = null;
-    request.dueAt = nextReviewRequestAt(now().toISOString(), request.timeZone);
+    request.status = "pending"; request.key = null; request.phase = undefined; request.leaseUntil = null;
+    request.dueAt = nextReviewRequestAt(now().toISOString(), request.timeZone, request.automation?.reviewSendTime);
     document.pending = request; return request.dueAt;
   }
   const service: ReviewRequestService = {
@@ -102,12 +107,13 @@ export function createReviewRequestService(options: ReviewRequestOptions): Revie
       for (const id of [input.storeId, input.customerId, input.orderId]) identifier(id);
       const config = (await repository.read("review-config", input.storeId, configuration(input.storeId))).configuration;
       if (!config.enabled || !config.googleReviewUrl) return false;
-      const dueAt = nextReviewRequestAt(input.completedAt, input.timeZone);
+      const automation = await readAutomationConfiguration(repository, input.storeId);
+      const dueAt = nextReviewRequestAt(input.completedAt, input.timeZone, automation.reviewSendTime);
       try {
         return await repository.transact("review-customer", accountKey(input.storeId, input.customerId), customer(input.storeId, input.customerId), async document => {
           if (document.pending || document.lastOrderId === input.orderId || document.lastSentAt && Date.parse(input.completedAt) - Date.parse(document.lastSentAt) < COOLDOWN) return false;
           const id = `@review:${createHash("sha256").update(JSON.stringify([input.storeId, input.customerId, input.orderId])).digest("hex")}`;
-          document.pending = { ...input, id, googleReviewUrl: config.googleReviewUrl!, dueAt, status: "pending", attempt: 0, key: null };
+          document.pending = { ...input, id, googleReviewUrl: config.googleReviewUrl!, dueAt, status: "pending", attempt: 0, key: null, automation, coupon: null };
           document.requestId = id; document.lastOrderId = input.orderId;
           await options.admit(input.storeId, id, dueAt); return true;
         }, { storeId: input.storeId, customerId: input.customerId, channel: "email" });
@@ -119,13 +125,23 @@ export function createReviewRequestService(options: ReviewRequestOptions): Revie
       const key = accountKey(storeId, found.customerId);
       const initial = customer(storeId, found.customerId);
       if (found.pending.status === "uncertain" && found.pending.key) {
+        if (found.pending.phase === "assigning") {
+          if (found.pending.leaseUntil && Date.parse(found.pending.leaseUntil) > now().getTime()) return found.pending.leaseUntil;
+          const next = await repository.transact("review-customer", key, initial, document => {
+            if (document.requestId !== requestId || document.pending?.phase !== "assigning" || document.pending.key !== found.pending?.key) return null;
+            document.pending.status = "pending"; document.pending.phase = undefined; document.pending.key = null; document.pending.leaseUntil = null;
+            document.pending.dueAt = marketingAdmissionAt(now().toISOString(), document.pending.timeZone, document.pending.automation?.reviewSendTime ?? "10:00");
+            return document.pending.dueAt;
+          });
+          return next && Date.parse(next) <= now().getTime() ? service.dispatch(storeId, requestId) : next;
+        }
         let outcome: "sent" | "rejected" | "uncertain";
         try { outcome = await sender.reconcile(found.pending.key); } catch { outcome = "uncertain"; }
         return repository.transact("review-customer", key, initial, document => {
           if (document.requestId !== requestId || !document.pending || document.pending.key !== found.pending?.key) return null;
-          if (outcome === "sent") { document.lastSentAt = now().toISOString(); clear(document); return null; }
+          if (outcome === "sent") { document.lastSentAt = now().toISOString(); clear(document, "sent"); return null; }
           if (outcome === "rejected") return reschedule(document, document.pending);
-          return nextReviewRequestAt(now().toISOString(), document.pending.timeZone);
+          return nextReviewRequestAt(now().toISOString(), document.pending.timeZone, document.pending.automation?.reviewSendTime);
         });
       }
       const person = await directory.customer(found.customerId);
@@ -139,9 +155,10 @@ export function createReviewRequestService(options: ReviewRequestOptions): Revie
           const instant = now().getTime(); const due = Date.parse(request.dueAt);
           if (instant < due) return null;
           if (!person) { clear(document); return null; }
-          // Ordinary queue latency within 10:00 is tolerated; missed execution moves to the next morning.
+          // Ordinary queue latency inside the configured minute is tolerated.
           if (instant >= due + 60000 || !available) { await reschedule(document, request); return null; }
           request.status = "uncertain"; request.attempt++; request.key = `${request.id}:${request.attempt}`;
+          request.phase = "assigning"; request.leaseUntil = new Date(now().getTime() + 60000).toISOString();
           return structuredClone(request);
         }, { storeId, customerId: found.customerId, channel: "email" });
       } catch (error) {
@@ -153,18 +170,40 @@ export function createReviewRequestService(options: ReviewRequestOptions): Revie
         const current = await repository.read("review-customer", key, initial);
         return current.requestId === requestId ? current.pending?.dueAt ?? null : null;
       }
+      if (claimed.automation?.reviewCouponEnabled && claimed.automation.reviewCouponId && !claimed.coupon && options.coupons?.assignAutomatic) {
+        try {
+          claimed.coupon = await options.coupons.assignAutomatic({ storeId, customerId: found.customerId, couponId: claimed.automation.reviewCouponId, requestId: claimed.id, validityDays: claimed.automation.reviewValidityDays, channel: "email" });
+          claimed.couponReason = claimed.coupon ? null : "Il coupon collegato non è attivo o valido.";
+          await repository.transact("review-customer", key, initial, document => { if (document.requestId === requestId && document.pending?.key === claimed.key && document.pending.phase === "assigning" && document.pending.leaseUntil === claimed.leaseUntil) { document.pending.coupon = claimed.coupon; document.pending.couponReason = claimed.couponReason; } });
+        } catch (error) {
+          if (error instanceof EngagementConsentChangedError) {
+            await repository.transact("review-customer", key, initial, document => { if (document.requestId === requestId && document.pending?.key === claimed.key && document.pending.phase === "assigning" && document.pending.leaseUntil === claimed.leaseUntil) clear(document); }); return null;
+          }
+          return claimed.leaseUntil ?? nextReviewRequestAt(now().toISOString(), claimed.timeZone, claimed.automation?.reviewSendTime);
+        }
+      }
+      try {
+        const admitted = await repository.transact("review-customer", key, initial, document => {
+          if (document.requestId !== requestId || document.pending?.key !== claimed.key || document.pending.phase !== "assigning" || document.pending.leaseUntil !== claimed.leaseUntil) return false;
+          document.pending.phase = "sending"; document.pending.leaseUntil = null; return true;
+        }, { storeId, customerId: found.customerId, channel: "email" });
+        if (!admitted) return null;
+      } catch (error) {
+        if (!(error instanceof EngagementConsentChangedError)) throw error;
+        await repository.transact("review-customer", key, initial, document => { if (document.requestId === requestId) clear(document, "skipped", "Consenso promozionale revocato."); }); return null;
+      }
       const greeting = claimed.customerName.trim() ? `Ciao ${claimed.customerName.trim()},` : "Ciao!";
       let outcome: "sent" | "rejected" | "uncertain";
       try {
         outcome = await sender.send({ storeId, customer: person, channel: "email", key: claimed.key!,
           title: `Com’è stata la tua esperienza con ${claimed.storeName}?`,
-          body: `${greeting} grazie per aver scelto ${claimed.storeName}! Com’è stata la tua esperienza? Se ti va, raccontala con una recensione su Google: ${claimed.googleReviewUrl}. Grazie per il tuo tempo! Il team di ${claimed.storeName}.` });
+          body: `${greeting} grazie per aver scelto ${claimed.storeName}! Com’è stata la tua esperienza? Se ti va, raccontala con una recensione su Google: ${claimed.googleReviewUrl}. Grazie per il tuo tempo! Il team di ${claimed.storeName}.${claimed.coupon ? `\n\n${automaticCouponMessage(claimed.coupon, claimed.timeZone)}` : ""}` });
       } catch { outcome = "uncertain"; }
       return repository.transact("review-customer", key, initial, document => {
         if (document.requestId !== requestId || document.pending?.key !== claimed.key) return null;
-        if (outcome === "sent") { document.lastSentAt = now().toISOString(); clear(document); return null; }
+        if (outcome === "sent") { document.lastSentAt = now().toISOString(); clear(document, "sent"); return null; }
         if (outcome === "rejected") return reschedule(document, document.pending);
-        return nextReviewRequestAt(now().toISOString(), document.pending.timeZone);
+        return nextReviewRequestAt(now().toISOString(), document.pending.timeZone, document.pending.automation?.reviewSendTime);
       });
     }
   };

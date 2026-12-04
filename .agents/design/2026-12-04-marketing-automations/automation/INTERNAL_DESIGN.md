@@ -1,0 +1,14 @@
+# Disegno interno
+
+Estendere il modulo engagement con configurazione piatta per campo, calendario condiviso e scheduler inattività. Riutilizzare documenti JSONB esistenti, job admission e invalidazioni. Configurazione separata dalla review-config mantiene compatibilità dei contratti recensione. L'hook ordine legge sotto lock configurazione orari/benefici e registra la copia nella richiesta; leggere ultimo completamento dal journal analytics autorevole, aggiornato anche con recensioni disattive. Inattività deve includere storico con lettura autorevole delle entità ordine: non inferire da createdAt. Serializzare claim e assegnazione con completion nel repository canonico, stessa unità dei benefici; evitare due transazioni con finestra. Gateway automatico server-only senza impersonare operatore. Ricontrollo consenso autorevole; nessun provider nei lock.
+
+Preservare separazione: engagement orchestra, promotions assegna il coupon personale idempotente. La richiesta mantiene il coupon confermato prima della chiamata provider: retry/rifiuto non rigenera condizioni. Ledger esiti e ammissioni per destinatario. Pendenti congelano orario e configurazione, modello letto soltanto all'assegnazione. Worker store idempotente, timezone corrente per nuove scansioni; esiti incerti riconciliati.
+
+Admin: editor distinto per sede con adapter autosave expected/value e confronto campi; riusare lifecycle pubblico, guard uscita, riconciliazione con expected originali. Selettori coupon esclusi coupon personali; visibilità del modello irrilevante. Mostrare tre orari, configurazione inattività e coupon recensione, anteprima blocco beneficio e registro esiti.
+
+Checklist: default, isolamento, permessi nel commit, consenso, storico completamenti, serializzazione ordine/assegnazione, uso singolo, modello valido/nascosto, snapshot benefici, pendenti, orari/DST/compleanno, provider fuori transazioni, esiti incerti, draft e realtime, test concorrenti e documentazione.
+
+
+Il guard repository protegge nella transazione di creazione la copia delle configurazioni lette: una scansione superata da disattivazione/orario nuovo non crea pendenti. Le finalizzazioni asincrone usano generazione, chiave e lease per non sovrascrivere un tentativo successivo. Assegnazione e invio hanno fasi distinte; una lease scaduta recupera il beneficio idempotente prima di ammettere il provider. Consenso temporaneamente assente non consuma il periodo senza assegnazione.
+
+Cambio orario/riattivazione ammette un risveglio durevole monouso con generazione verificata, senza duplicare i loop periodici; retry configurazione già applicata non riammette il lavoro. Recensione senza modello valido registra il motivo anche con messaggio inviato. L'hook ordine incrementa la revisione Marketing nello stesso commit soltanto quando crea una richiesta. Le date del journal sono proiettate dal repository canonico nel gateway pubblico lastCompleted; nessuna retrodatazione da createdAt.

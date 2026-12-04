@@ -4,6 +4,10 @@ import { OrderingError } from "../ordering-service";
 import type { CustomerEngagementOptions, CustomerEngagementService } from "./contract";
 import { EngagementConsentChangedError } from "./repository";
 import { createReviewRequestService } from "./review-requests";
+import { createInactivityService } from "./inactivity";
+import { readAutomationConfiguration, saveAutomationConfiguration, defaultAutomationConfiguration, automationConfigurationDocument } from "./automation-configuration";
+import { nextMarketingAt } from "./marketing-calendar";
+export { nextMarketingAt, marketingLocalDate } from "./marketing-calendar";
 export { createReviewRequestOrderHook } from "./review-requests";
 export type * from "./contract";
 export { engagementSchemaSql, createMemoryEngagementRepository, createPostgresEngagementRepository } from "./repository";
@@ -18,7 +22,7 @@ export { registerCustomerEngagementExecutor } from "./registry";
 
 interface PreferencesDocument { storeId: string; customerId: string; preferences: CustomerCommunicationPreferences; }
 interface Delivery extends CustomerCampaignDelivery { attempted: ("email" | "push")[]; key: string | null; leaseUntil: string | null; assigned: boolean; }
-interface CampaignDocument { storeId: string; campaign: CustomerCampaign | null; operator: IndividualActor | null; requestId: string | null; deliveries: Delivery[]; creationHash?: string; window?: { startsAt: string; endsAt: string }; }
+interface CampaignDocument { storeId: string; campaign: CustomerCampaign | null; operator: IndividualActor | null; requestId: string | null; deliveries: Delivery[]; creationHash?: string; window?: { startsAt: string; endsAt: string }; birthdaySendTime?: string; }
 interface BirthdayDocument { storeId: string; configuration: CustomerBirthdayCampaign; operator: IndividualActor | null; schedulerAdmitted?: boolean; }
 function fail(code: "invalid_input" | "revision_conflict" | "unauthorized" | "forbidden" | "not_found", message: string): never { throw new OrderingError(code, message); }
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -62,6 +66,7 @@ function localMidnight(date: string, timeZone: string): string {
 }
 export function createCustomerEngagementService(options: CustomerEngagementOptions): CustomerEngagementService {
   const reviews = createReviewRequestService(options);
+  const inactivity = createInactivityService(options);
   const { repository, profiles, directory, coupons, sender } = options; const now = options.now ?? (() => new Date());
   async function preferences(customer: IndividualActor, storeId: string) {
     identifier(storeId); await directory.store(storeId);
@@ -124,6 +129,27 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
     if (result === "rejected") await dispatchOne(storeId, id, customerId);
   }
   const service: CustomerEngagementService = {
+    async automation(actor, storeId) { await operator(actor, storeId); return readAutomationConfiguration(repository, storeId); },
+    async saveAutomation(actor, storeId, input) { const admin = await operator(actor, storeId); const { timeZone } = await directory.store(storeId); return saveAutomationConfiguration(repository, admin, storeId, input, options.admit, now(), timeZone); },
+    async automationDeliveries(actor, storeId) {
+      await operator(actor, storeId);
+      const rows = await repository.find<import("./inactivity").AutomaticDeliveryDocument>("automation-delivery", { storeId });
+      const birthday = (await repository.find<CampaignDocument>("campaign", { storeId })).filter(row => row.birthdaySendTime && row.campaign);
+      const reviews = await repository.find<{ storeId: string; customerId: string; history?: import("@pizzaos/domain").CustomerMarketingAutomationDelivery[]; pending: { id: string; dueAt: string; status: "pending" | "uncertain" } | null }>("review-customer", { storeId });
+      return [...rows.map(({ id, customerId, type, scheduledAt, status, reason }) => ({ id, customerId, type, scheduledAt, status, reason })),
+        ...birthday.flatMap(row => row.deliveries.map(item => ({ id: row.campaign!.id, customerId: item.customerId, type: "birthday" as const, scheduledAt: row.campaign!.scheduledAt ?? row.window!.startsAt, status: item.status === "eligible" ? "pending" as const : item.status, reason: null }))),
+        ...reviews.flatMap(row => [...(row.history ?? []), ...(row.pending ? [{ id: row.pending.id, customerId: row.customerId, type: "review" as const, scheduledAt: row.pending.dueAt, status: row.pending.status, reason: row.pending.status === "uncertain" ? "Esito da verificare." : null }] : [])])];
+    },
+    runInactivity: storeId => inactivity.run(storeId),
+    nextInactivityRun: storeId => inactivity.next(storeId),
+    async wakeInactivity(storeId, wakeId) {
+      const expected = Number(wakeId.slice("@inactivity-wake:".length));
+      if (!Number.isSafeInteger(expected) || expected < 1) return true;
+      const document = await repository.read("automation-config", storeId, automationConfigurationDocument(storeId));
+      if ((document.wakeGeneration ?? 0) < expected) return false;
+      if (document.wakeGeneration === expected && document.configuration.inactivityEnabled) await inactivity.run(storeId);
+      return true;
+    },
     reviewRequest: (actor, storeId) => reviews.configuration(actor, storeId),
     saveReviewRequest: (actor, storeId, input) => reviews.saveConfiguration(actor, storeId, input),
     runReviewRequest: (storeId, requestId) => reviews.dispatch(storeId, requestId),
@@ -206,6 +232,15 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
     async dispatch(storeId, id) {
       const document = await readCampaign(storeId, id); const campaign = document.campaign;
       if (!campaign || campaign.status === "draft" || campaign.status === "cancelled" || campaign.status === "completed" || campaign.scheduledAt && Date.parse(campaign.scheduledAt) > now().getTime()) return;
+      if (document.birthdaySendTime && document.window && campaign.scheduledAt && document.deliveries.every(item => item.status !== "uncertain") && now().getTime() >= Date.parse(campaign.scheduledAt) + 60000) {
+        const { timeZone } = await directory.store(storeId);
+        const next = nextMarketingAt(now().toISOString(), timeZone, document.birthdaySendTime, true);
+        await repository.transact("campaign", id, emptyCampaign(storeId), async row => {
+          if (!row.campaign || row.campaign.status === "completed") return;
+          if (next >= document.window!.endsAt) { row.campaign.status = "completed"; for (const target of row.deliveries) if (target.status === "pending") target.status = "skipped"; }
+          else { row.campaign.scheduledAt = next; await options.admit(storeId, id, next); }
+        }); return;
+      }
       for (const target of document.deliveries) await dispatchOne(storeId, id, target.customerId);
       await repository.transact("campaign", id, emptyCampaign(storeId), row => { if (row.campaign) row.campaign.status = row.deliveries.every(item => ["sent", "skipped", "failed"].includes(item.status)) ? "completed" : "sending"; });
     },
@@ -214,6 +249,7 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
       if (!config.enabled || !config.couponId || !document.operator) return;
       await directory.authorize(document.operator, storeId);
       const { timeZone } = await directory.store(storeId); const today = localDate(now(), timeZone); const currentYear = Number(today.slice(0, 4));
+      const automation = await readAutomationConfiguration(repository, storeId);
       for (const customer of await directory.customers(storeId)) {
         const preference = await preferences(customer, storeId); if (!preference.email && !preference.push) continue;
         const profile = await profiles.get(customer); if (!profile.birthDate) continue;
@@ -226,11 +262,21 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
           const id = `birthday:${createHash("sha256").update(JSON.stringify([storeId, customer.id, year])).digest("hex")}`;
           try { await repository.transact("campaign", id, emptyCampaign(storeId), async row => {
             if (row.campaign) return;
-            row.campaign = { id, revision: 0, title: config.title, body: config.body, customerIds: [customer.id], couponId: config.couponId, scheduledAt: null, status: "scheduled" };
+            const scheduledAt = nextMarketingAt(now().toISOString(), timeZone, automation.birthdaySendTime);
+            row.campaign = { id, revision: 0, title: config.title, body: config.body, customerIds: [customer.id], couponId: config.couponId, scheduledAt, status: "scheduled" };
+            row.birthdaySendTime = automation.birthdaySendTime;
             row.operator = document.operator; row.requestId = id; row.window = { startsAt: localMidnight(startDate, timeZone), endsAt: localMidnight(afterDate, timeZone) }; row.deliveries = [delivery(customer.id)];
-            await options.admit(storeId, id, now().toISOString());
-          }, { storeId, operator: document.operator, customerId: customer.id, channel: "any" }); }
-          catch (error) { if (error instanceof EngagementConsentChangedError) continue; throw error; }
+            await options.admit(storeId, id, scheduledAt);
+          }, { storeId, operator: document.operator, customerId: customer.id, channel: "any", configurations: [{ kind: "birthday", value: config }, { kind: "automation-config", value: automation, initial: defaultAutomationConfiguration() }] }); }
+          catch (error) { if (error instanceof EngagementConsentChangedError || error && typeof error === "object" && "code" in error && error.code === "revision_conflict") continue; throw error; }
+          const created = await readCampaign(storeId, id);
+          if (created.deliveries.some(item => !item.assigned)) {
+            await coupons.assign(created.operator!, storeId, created.campaign!.couponId!, customer.id, `campaign:${id}:${customer.id}`, created.window);
+            await repository.transact("campaign", id, emptyCampaign(storeId), row => { for (const target of row.deliveries) target.assigned = true; });
+          }
+          if (created.campaign?.scheduledAt && created.window && created.campaign.scheduledAt >= created.window.endsAt) {
+            await repository.transact("campaign", id, emptyCampaign(storeId), row => { if (row.campaign) row.campaign.status = "completed"; for (const target of row.deliveries) if (target.status === "pending") target.status = "skipped"; });
+          }
           await service.dispatch(storeId, id);
         }
       }

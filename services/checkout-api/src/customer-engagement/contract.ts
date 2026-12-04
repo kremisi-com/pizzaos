@@ -9,6 +9,8 @@ export interface CustomerDirectory {
   store(storeId: string): Promise<{ timeZone: string }>;
 }
 export interface CustomerCouponGateway {
+  lastCompleted?(storeId: string): Promise<{ customerId: string; orderId: string; completedAt: string }[]>;
+  assignAutomatic?(input: { storeId: string; couponId: string; customerId: string; requestId: string; validityDays: number; expectedLastCompletedOrderId?: string; channel?: "email" | "push" }): Promise<CustomerCoupon | null>;
   list(actor: IndividualActor, storeId: string): Promise<CustomerCoupon[]>;
   assign(actor: IndividualActor, storeId: string, couponId: string, customerId: string, requestId: string, window?: { startsAt: string; endsAt: string }): Promise<void>;
 }
@@ -24,6 +26,12 @@ export interface CustomerEngagementOptions {
   now?: () => Date;
 }
 export interface CustomerEngagementService {
+  automation(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerMarketingAutomationConfiguration>;
+  saveAutomation(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").CustomerMarketingAutomationMutation): Promise<import("@pizzaos/domain").CustomerMarketingAutomationConfiguration>;
+  automationDeliveries(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerMarketingAutomationDelivery[]>;
+  runInactivity(storeId: string): Promise<void>;
+  nextInactivityRun(storeId: string): Promise<string>;
+  wakeInactivity(storeId: string, wakeId: string): Promise<boolean>;
   reviewRequest(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
   saveReviewRequest(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").CustomerReviewRequestMutation): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
   runReviewRequest(storeId: string, requestId: string): Promise<string | null>;

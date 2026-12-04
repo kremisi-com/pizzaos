@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { CustomerAccountProfile, CustomerCampaign, CustomerPlan, PromotionConfiguration } from "@pizzaos/domain";
+import type { CustomerAccountProfile, CustomerCampaign, CustomerMarketingAutomationConfiguration, CustomerPlan, PromotionConfiguration } from "@pizzaos/domain";
 
 const origin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:4052";
 const endpoint = (path: string) => `${origin}/api/pilot/v1/pilot${path}`;
@@ -47,6 +47,52 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
     const configuration = await (await page.request.get(endpoint("/stores/roma/promotions"))).json() as PromotionConfiguration;
     const coupon = configuration.coupons.find(value => value.code === "PROFILO10");
     expect(coupon?.public).toBe(true);
+
+    // The automatic benefit can use a hidden template without publishing it.
+    await page.getByRole("button", { name: "Modifica PROFILO10", exact: true }).click();
+    await page.getByLabel("Visibile nel profilo dei clienti", { exact: true }).uncheck();
+    await page.getByRole("button", { name: "Salva coupon", exact: true }).click();
+    await expect.poll(async () => {
+      const current = await (await page.request.get(endpoint("/stores/roma/promotions"))).json() as PromotionConfiguration;
+      return current.coupons.find(value => value.id === coupon!.id)?.public;
+    }).toBe(false);
+    await page.getByLabel("Titolo recupero inattività", { exact: true }).fill("Ti aspettiamo di nuovo");
+    await page.getByLabel("Titolo recupero inattività", { exact: true }).blur();
+    await page.getByLabel("Messaggio recupero inattività", { exact: true }).fill("Un vantaggio personale per il tuo prossimo ordine.");
+    await page.getByLabel("Messaggio recupero inattività", { exact: true }).blur();
+    await page.getByLabel("Coupon recupero inattività", { exact: true }).selectOption(coupon!.id);
+    await page.getByLabel("Giorni di inattività", { exact: true }).selectOption("60");
+    await page.getByLabel("Durata coupon inattività (giorni)", { exact: true }).fill("21");
+    await page.getByLabel("Durata coupon inattività (giorni)", { exact: true }).blur();
+    await page.getByLabel("Orario recupero inattività", { exact: true }).fill("11:45");
+    await page.getByLabel("Orario recupero inattività", { exact: true }).blur();
+    await page.getByLabel("Sconto automatico cliente inattivo attivo", { exact: true }).check();
+    await page.getByLabel("Coupon dopo ordine", { exact: true }).selectOption(coupon!.id);
+    await page.getByLabel("Durata coupon dopo ordine (giorni)", { exact: true }).fill("7");
+    await page.getByLabel("Durata coupon dopo ordine (giorni)", { exact: true }).blur();
+    await page.getByLabel("Orario richiesta recensione", { exact: true }).fill("12:15");
+    await page.getByLabel("Orario richiesta recensione", { exact: true }).blur();
+    await page.getByLabel("Orario messaggio compleanno", { exact: true }).fill("09:30");
+    await page.getByLabel("Orario messaggio compleanno", { exact: true }).blur();
+    await page.getByLabel("Promozione automatica dopo ordine attiva", { exact: true }).check();
+    const automations = () => page.request.get(endpoint("/stores/roma/marketing-automations"))
+      .then(response => response.json() as Promise<CustomerMarketingAutomationConfiguration>);
+    await expect.poll(automations).toMatchObject({
+      inactivityEnabled: true, inactivityDays: 60, inactivityCouponId: coupon!.id,
+      inactivityValidityDays: 21, inactivitySendTime: "11:45",
+      reviewCouponEnabled: true, reviewCouponId: coupon!.id, reviewValidityDays: 7,
+      reviewSendTime: "12:15", birthdaySendTime: "09:30"
+    });
+    await page.reload();
+    await expect(page.getByLabel("Sconto automatico cliente inattivo attivo", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Promozione automatica dopo ordine attiva", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Coupon recupero inattività", { exact: true })).toHaveValue(coupon!.id);
+    await expect(page.getByLabel("Orario richiesta recensione", { exact: true })).toHaveValue("12:15");
+    // These controls are independent from the existing review-request switch.
+    await expect(page.getByLabel("Richiesta recensione attiva", { exact: true })).not.toBeChecked();
+    await page.getByLabel("Sconto automatico cliente inattivo attivo", { exact: true }).uncheck();
+    await page.getByLabel("Promozione automatica dopo ordine attiva", { exact: true }).uncheck();
+    await expect.poll(automations).toMatchObject({ inactivityEnabled: false, reviewCouponEnabled: false });
 
     await page.getByRole("button", { name: "Gestisci Alice", exact: true }).click();
     await page.getByLabel("Data di nascita del cliente", { exact: true }).fill("1990-03-01");

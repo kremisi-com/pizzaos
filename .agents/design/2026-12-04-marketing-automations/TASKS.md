@@ -1,0 +1,3 @@
+- [x] **automation**: contratti, automazioni persistenti, coupon personali, orari e integrazione ordini/worker.
+- [x] **admin**: configurazione con autosalvataggio, anteprima e consultazione esiti.
+- [x] **verification**: test indipendenti, verifiche e allineamento documentazione.

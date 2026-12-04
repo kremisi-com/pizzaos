@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CustomerCampaign, CustomerCampaignInput, CustomerDirectoryEntry, CustomerMarketingApi, CustomerPlan, CustomerPlansAdminApi, PromotionsApi } from "@pizzaos/domain";
+import type { CustomerCampaign, CustomerCampaignInput, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMarketingAutomationConfiguration, CustomerPlan, CustomerPlansAdminApi, PromotionsApi } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { CustomerBirthdayEditor, CustomerCampaignEditor, CustomerMarketingPanel, CustomerPlanEditor } from "../features/customer-marketing";
 import { AdminToastProvider } from "../composition/admin-toast";
@@ -11,6 +11,9 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 function fixture() {
   let saved = structuredClone(campaign);
   const api: CustomerMarketingApi = {
+    automation: vi.fn(async () => ({ inactivityEnabled: false, inactivityDays: 30 as const, inactivityCouponId: null, inactivityTitle: "", inactivityBody: "", inactivityValidityDays: 14, inactivitySendTime: "10:00", reviewCouponEnabled: false, reviewCouponId: null, reviewValidityDays: 14, reviewSendTime: "10:00", birthdaySendTime: "10:00" })),
+    saveAutomation: vi.fn(async () => { throw new Error("Unexpected automation save"); }),
+    automationDeliveries: vi.fn(async () => []),
     reviewRequest: vi.fn(async () => ({ enabled: false, googleReviewUrl: null })),
     saveReviewRequest: vi.fn(async (_store, input) => ({ enabled: input.enabled?.value ?? false, googleReviewUrl: input.googleReviewUrl?.value ?? null })),
     customers: vi.fn(async () => []), correctBirthDate: vi.fn(async () => { throw new Error("Unexpected correction"); }),
@@ -30,6 +33,22 @@ function fixture() {
 afterEach(() => { cleanupDom(); vi.restoreAllMocks(); });
 
 describe("marketing operativo: autosalvataggio e conferme", () => {
+  it("non presenta configurazione e coupon della sede precedente mentre carica la nuova sede", async () => {
+    const f = fixture();
+    const defaults = await f.api.automation("store-a");
+    const next = deferred<CustomerMarketingAutomationConfiguration>();
+    vi.mocked(f.api.automation).mockImplementation(async storeId => storeId === "store-b" ? next.promise : { ...defaults, inactivityTitle: "Titolo sede A" });
+    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => []), savePlan: vi.fn(), publish: vi.fn(), memberships: vi.fn(async () => []), refund: vi.fn() };
+    const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: false, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 0 }, coupons: [], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
+    const view = renderDom(<CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-a" products={[]} />);
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Titolo recupero inattività").value).toBe("Titolo sede A"));
+    view.rerender(<CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-b" products={[]} />);
+    expect(screen.queryByLabelText("Titolo recupero inattività")).toBeNull();
+    next.resolve({ ...defaults, inactivityTitle: "Titolo sede B" });
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Titolo recupero inattività").value).toBe("Titolo sede B"));
+    expect(f.api.saveAutomation).not.toHaveBeenCalled();
+  });
+
   it("salva il testo al blur con la revisione corrente e richiede anteprima prima dell'invio", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
     renderDom(<CustomerCampaignEditor api={f.api} storeId="store-a" initial={campaign} customers={[]} coupons={[]} onSaved={f.onSaved} />);
