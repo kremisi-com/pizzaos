@@ -69,7 +69,7 @@ describe("Catalogo pizza nel pannello", () => {
     const onUpload = vi.fn(), onRemove = vi.fn(), onClose = vi.fn();
     function Panel() {
       const [draft, setDraft] = useState(materializePizzaMenu(candidate));
-      return <><PizzaTastePanel draft={draft} taste={draft.pizzaCatalog!.tastes[0]}
+      return <><PizzaTastePanel storeId="sede" draft={draft} taste={draft.pizzaCatalog!.tastes[0]}
         ingredients={[{ id: "olive", name: "Olive", stock: 30 }]} onChange={setDraft}
         onUpload={onUpload} onRemove={onRemove} onClose={onClose} />
         <output aria-label="Bozza corrente">{JSON.stringify(draft)}</output></>;
@@ -90,7 +90,7 @@ describe("Catalogo pizza nel pannello", () => {
     fireEvent.click(editor.getByRole("button", { name: "Seleziona abbinamenti consigliati" }));
     fireEvent.click(within(editor.getByRole("group", { name: "Abbinamenti consigliati" })).getByLabelText("Simple"));
     const file = new File(["foto"], "pizza.png", { type: "image/png" });
-    fireEvent.change(editor.getByLabelText("Foto"), { target: { files: [file] } });
+    fireEvent.change(editor.getByLabelText("Carica foto del prodotto"), { target: { files: [file] } });
     expect(onUpload).toHaveBeenCalledWith(file);
     fireEvent.click(editor.getByRole("button", { name: "Rimuovi foto" }));
     expect(editor.queryByRole("button", { name: "Salva pizza" })).toBeNull();

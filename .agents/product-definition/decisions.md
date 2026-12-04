@@ -516,3 +516,8 @@ Andrea approva un elenco misto nella pagina Ordini, senza i riquadri estesi dei 
 ## Sintesi gruppi e prima riga Dashboard admin - 4 dicembre 2026
 
 Andrea richiede di rimuovere dalla Dashboard le schede estese dei gruppi e aggiungere Gruppi aperti in Ordini Live. Conferma tutti i gruppi visibili non ancora inviati, anche con raccolta chiusa, escludendo annullati e confermati. Richiede un layout piu chiaro di Richiede attenzione e altezza uniforme per le tre card della prima riga, pari alla card piu alta (Azioni rapide nel layout corrente). Aggiorna la precedente conservazione dei riquadri nella Dashboard. [Flusso proprietario](flows/group-ordering.md#sintesi-gruppi-nella-dashboard-operativa).
+
+
+## Grafica della foto prodotto admin - 4 dicembre 2026
+
+Andrea approva il mockup della card foto: immagine quadrata protagonista, comandi Genera con AI e Carica foto sotto, controllo di caricamento personalizzato, rimozione discreta. La proposta generata si distingue dalla foto applicata e mostra Usa questa immagine e Rigenera. Chiede di omettere la frase «Scegli se usarla come foto del prodotto». Restano invariati generazione, salvataggio in bozza e pubblicazione separata. [Flusso proprietario](flows/menu-ordering.md#generazione-delle-foto-del-catalogo).

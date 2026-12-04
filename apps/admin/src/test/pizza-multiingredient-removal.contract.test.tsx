@@ -19,7 +19,7 @@ function initial(): MenuDraft {
 }
 function Panel({ original }: { original: MenuDraft }) {
   const [draft, setDraft] = useState(original);
-  return <><PizzaTastePanel draft={draft} taste={draft.pizzaCatalog!.tastes[0]}
+  return <><PizzaTastePanel storeId="sede" draft={draft} taste={draft.pizzaCatalog!.tastes[0]}
     ingredients={[{ id: 'bufala', name: 'Bufala', stock: 10 }, { id: 'pesto', name: 'Pesto', stock: null }]}
     onChange={setDraft} onUpload={vi.fn()} onRemove={vi.fn()} onClose={vi.fn()} />
     <output aria-label="Bozza corrente">{JSON.stringify(draft)}</output></>;

@@ -4,10 +4,12 @@ import { menuImagePath, type MenuImageGeneration, type MenuImageGenerationApi, t
 import { getClientThemeStyleVariables } from "@pizzaos/brand";
 import { Button } from "@pizzaos/ui";
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import styles from "./menu-image-generator.module.css";
+import type { MenuPhotoContent } from "./menu-product-photo";
 
 export interface MenuImageGeneratorProps {
+  photoContent?: MenuPhotoContent;
   api: MenuImageGenerationApi;
   storeId: string;
   draftId: string;
@@ -30,7 +32,7 @@ function active(result: MenuImageGeneration | null): boolean {
 }
 
 /** Image generation never writes the menu. The owning editor applies the chosen image. */
-export function MenuImageGenerator({ api, storeId, draftId, productId, imageId, disabled = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
+export function MenuImageGenerator({ photoContent, api, storeId, draftId, productId, imageId, disabled = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
   const identity = JSON.stringify([storeId, draftId, productId]);
   const titleId = useId();
   const readVersion = useRef(0);
@@ -40,6 +42,7 @@ export function MenuImageGenerator({ api, storeId, draftId, productId, imageId, 
   const mounted = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useCallback(() => trigger.current?.focus(), []);
   const expectedImage = useRef<string | undefined>(imageId);
   const request = useRef<StartMenuImageGeneration | null>(null);
   const [open, setOpen] = useState(false);
@@ -72,10 +75,9 @@ export function MenuImageGenerator({ api, storeId, draftId, productId, imageId, 
   useEffect(() => {
     if (!open) return;
     const target = dialog.current;
-    const opener = trigger.current;
     target?.showModal();
-    return () => { target?.close(); opener?.focus(); };
-  }, [open]);
+    return () => { target?.close(); restoreFocus(); };
+  }, [open, restoreFocus]);
 
   useEffect(() => {
     if (!open || !result || !active(result)) return;
@@ -190,11 +192,25 @@ export function MenuImageGenerator({ api, storeId, draftId, productId, imageId, 
   const colors = getClientThemeStyleVariables(palette);
   const primary = colors["--pizzaos-color-primary"];
   const secondary = colors["--pizzaos-color-secondary"];
+  const ready = result?.status === "succeeded" && !!result.imageId && result.imageId !== imageId;
+  const launch = <button ref={trigger} type="button" className={styles.launch} onClick={() => void show()}>
+    <span aria-hidden="true">&#10022;</span> {ready ? "Vedi immagine generata" : "Genera con AI"}
+    {pending && <span className={styles.badge} aria-hidden="true">In corso</span>}
+  </button>;
+  const useButton = <Button type="button" disabled={disabled || applying || sending || uploading || pending}
+    onClick={() => void applyImage()}>Usa questa immagine</Button>;
   return <>
-    <button ref={trigger} type="button" className={styles.launch} onClick={() => void show()}>
-      <span aria-hidden="true">✦</span> Genera con AI
-      {pending ? <span className={styles.badge} aria-hidden="true">In corso</span> : result?.status === "succeeded" ? <span className={styles.badge} aria-hidden="true">Anteprima pronta</span> : null}
-    </button>
+    {photoContent ? <div className={styles.photoContent}>
+      {ready ? <>
+        <p className={styles.previewLabel}>Immagine generata</p>
+        <Image src={menuImagePath(storeId, result.imageId!)} alt="Anteprima generata del prodotto" width={480} height={480} unoptimized className={styles.inlinePreview} />
+        {!open && error && <p role="alert" className={styles.error}>{error}</p>}
+        <div className={styles.photoActions}>{useButton}
+          <button ref={trigger} type="button" className={styles.secondary} disabled={applying} onClick={() => void show()}>Rigenera</button></div>
+        <p className={styles.saveHint}>La modifica viene salvata nella bozza.</p>
+      </> : <>{photoContent.photo}<div className={styles.photoActions}>{launch}{photoContent.uploadControl}</div>
+        <p className={styles.saveHint}>JPEG, PNG o WebP · massimo 2 MB</p>{photoContent.removeControl}</>}
+    </div> : launch}
     {open && <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}
       onCancel={event => { event.preventDefault(); if (!applying) setOpen(false); }}>
       <header className={styles.header}><h2 id={titleId}>Genera immagine</h2>
@@ -220,12 +236,13 @@ export function MenuImageGenerator({ api, storeId, draftId, productId, imageId, 
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {result?.status === "failed" && <p role="alert" className={styles.error}>{result.message ?? "Generazione non riuscita. Puoi riprovare."}</p>}
       {result?.status === "uncertain" && <p role="alert" className={styles.error}>{result.message ?? "L’esito della generazione non è verificabile. Una nuova generazione può comportare un altro consumo."}</p>}
-      {result?.status === "succeeded" && result.imageId && <section className={styles.preview} aria-label="Anteprima generata"><h3>Anteprima</h3>
+      {result?.status === "succeeded" && result.imageId && <section className={styles.preview} aria-label="Anteprima generata"><h3>Immagine generata</h3>
         <Image src={menuImagePath(storeId, result.imageId)} alt="Anteprima generata del prodotto" width={512} height={512} unoptimized /></section>}
-      <footer className={styles.footer}><p>La foto verrà applicata alla bozza del menu.</p>
+      <footer className={styles.footer}>
+        {ready && useButton}
         {reconcile ? <Button type="button" disabled={sending} onClick={() => void reconcileRequest()}>Verifica esito</Button> : <Button type="button" variant={result?.status === "succeeded" ? "secondary" : "primary"}
           disabled={disabled || sending || uploading || pending || applying} onClick={() => void generate()}>{result ? "Rigenera" : "Genera immagine"}</Button>}
-        {result?.status === "succeeded" && result.imageId && <Button type="button" disabled={disabled || applying || sending || uploading} onClick={() => void applyImage()}>Usa questa immagine</Button>}
+        <p>La modifica viene salvata nella bozza.</p>
       </footer>
     </dialog>}
   </>;

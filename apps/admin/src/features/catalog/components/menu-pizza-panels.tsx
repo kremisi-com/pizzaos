@@ -8,12 +8,14 @@ import { useState, type ReactNode } from "react";
 import { MenuPriceField } from "./catalog-form-fields";
 import { hasMenuProductChoices, MenuProductChoices } from "./menu-product-form";
 import styles from "./operational-catalog.module.css";
+import { MenuProductPhoto, type MenuPhotoContent } from "./menu-product-photo";
 
 export const blankPizzaCatalog = (): PizzaCatalog => ({ inventoryMode: "dough-format", doughs: [], bases: [], formats: [], toppings: [], tastes: [], formulas: [] });
 
-export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions, imageGenerator }: {
+export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions, imageGenerator }: {
+  storeId: string;
   headerActions?: ReactNode;
-  imageGenerator?: ReactNode;
+  imageGenerator?: (content: MenuPhotoContent) => ReactNode;
   draft: MenuDraft; taste: PizzaTaste; ingredients: readonly IndividualIngredient[];
   onChange: (draft: MenuDraft) => void; onClose: () => void; onRemove: () => void;
   onUpload: (file: File) => void;
@@ -101,14 +103,11 @@ export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, 
     </div>
     <MenuPriceField label="Prezzo in euro" cents={taste.priceCents} onChange={priceCents => update({ priceCents })} />
     <details className={styles.food}><summary>Foto e altre opzioni</summary>
-      {imageGenerator}
       <p className={styles.small}>Ogni ingrediente della pizza si seleziona una sola volta.</p>
       <label className={styles.check}><input type="checkbox" checked={taste.available}
         onChange={event => update({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
-      <label>Foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-        const file = event.currentTarget.files?.[0]; if (file) onUpload(file); event.currentTarget.value = "";
-      }} /></label>
-      {taste.imageId && <Button type="button" variant="ghost" onClick={() => update({ imageId: undefined })}>Rimuovi foto</Button>}
+      <MenuProductPhoto storeId={storeId} name={taste.name} imageId={taste.imageId}
+        onUpload={onUpload} onRemove={() => update({ imageId: undefined })} imageGenerator={imageGenerator} />
       <MenuPairingSelect productId={taste.id} products={draft.products} selectedIds={taste.pairingProductIds}
         onChange={pairingProductIds => update({ pairingProductIds })} />
       {projected && taste.customizations && hasMenuProductChoices(taste.customizations) && <details className={styles.food}><summary>Scelte specifiche del prodotto</summary>

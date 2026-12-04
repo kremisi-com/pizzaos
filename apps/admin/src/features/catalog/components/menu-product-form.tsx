@@ -2,14 +2,14 @@ import { MenuOptionForm } from "./menu-option-form";
 import { BoxCatalogFields } from "./menu-box-group";
 import { BoxSummary, boxGroupRules } from "./menu-box-summary";
 import { MenuPairingSelect } from "./menu-pairing-select";
-import { menuImagePath, productType, PIZZA_EXTRA_OFFERS } from "@pizzaos/domain";
+import { productType, PIZZA_EXTRA_OFFERS } from "@pizzaos/domain";
 import type { IndividualIngredient, IndividualProduct, MenuOptionGroup, OrderingMenuSection } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
-import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { MenuPriceField, MenuRecipeFields } from "./catalog-form-fields";
 import { MenuMealFields } from "./menu-meal-fields";
 import styles from "./operational-catalog.module.css";
+import { MenuProductPhoto, type MenuPhotoContent } from "./menu-product-photo";
 
 const groupNames: Record<MenuOptionGroup["kind"], string> = {
   dough: "Impasto", base: "Base", format: "Formato", ingredients: "Ingredienti",
@@ -109,16 +109,14 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
   sections: readonly OrderingMenuSection[];
   sectionId?: string;
   headerActions?: ReactNode;
-  imageGenerator?: ReactNode;
+  imageGenerator?: (content: MenuPhotoContent) => ReactNode;
   onChange: (change: Partial<IndividualProduct>) => void;
   onMove: (sectionId: string) => void;
   onRemove: () => void;
   onClose: () => void;
   onUpload: (image: File) => void;
 }) {
-  const [failedImage, setFailedImage] = useState<string>();
   const type = productType(product);
-  const imageSource = product.imageId ? menuImagePath(storeId, product.imageId) : undefined;
   const groups = product.groups ?? [];
   const presets = Object.entries(PIZZA_EXTRA_OFFERS);
   const currentOffer = product.extraOffer;
@@ -139,28 +137,8 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
   const secondaryContent = <>
     <MenuPairingSelect productId={product.id} products={products} selectedIds={product.pairingProductIds}
       onChange={pairingProductIds => onChange({ pairingProductIds })} />
-    <section className={styles.photoCard} aria-label="Foto del prodotto">
-      <h4>Foto del prodotto</h4>
-      {imageGenerator}
-      {imageSource && failedImage !== imageSource
-        ? <Image src={imageSource} alt={`Foto di ${product.name || "prodotto"}`} width={480} height={320}
-          unoptimized className={styles.photoPreview} onError={() => setFailedImage(imageSource)} />
-        : <div className={styles.photoPlaceholder} role="img" aria-label="Nessuna foto disponibile">
-          <svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <rect x="3" y="3" width="18" height="18" rx="3" />
-            <circle cx="8" cy="8" r="1.5" /><path d="m3 17 5-5 4 4 4-6 5 7" />
-          </svg>
-          <span>Nessuna foto disponibile</span>
-        </div>}
-      <label>Carica foto del prodotto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-        const file = event.currentTarget.files?.[0];
-        if (file) onUpload(file);
-        event.currentTarget.value = "";
-      }} />
-        <span className={styles.small}>JPEG, PNG o WebP · massimo 2 MB</span>
-      </label>
-      {product.imageId && <div><Button type="button" variant="ghost" onClick={() => onChange({ imageId: undefined })}>Rimuovi foto</Button></div>}
-    </section>
+    <MenuProductPhoto storeId={storeId} name={product.name} imageId={product.imageId}
+      onUpload={onUpload} onRemove={() => onChange({ imageId: undefined })} imageGenerator={imageGenerator} />
   </>;
 
   return <section className={styles.productEditor} aria-label="Modifica prodotto">

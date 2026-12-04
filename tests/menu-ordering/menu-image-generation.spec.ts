@@ -28,13 +28,13 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
       await route.fulfill({ status: 202, json: result });
     } else await route.fulfill({ json: result });
   });
-  const openProduct = async () => {
+  const openProduct = async (generate = false) => {
     await page.goto(`${origin}/operazioni/menu`);
     await page.getByLabel("Menu da modificare").selectOption(draft.id);
     await page.getByRole("button", { name: "Modifica Aranciata", exact: true }).click();
-    await page.getByRole("button", { name: "Genera con AI", exact: true }).click();
+    if (generate) await page.getByRole("button", { name: "Genera con AI", exact: true }).click();
   };
-  await openProduct();
+  await openProduct(true);
   const dialog = page.getByRole("dialog", { name: "Genera immagine" });
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
@@ -52,15 +52,36 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
   expect(result).not.toBeNull();
   result = { ...result!, status: "succeeded", imageId };
   await openProduct();
-  await expect(dialog.getByRole("img", { name: "Anteprima generata del prodotto" })).toBeVisible();
+  const photo = page.getByRole("region", { name: "Foto del prodotto", exact: true });
+  await expect(photo.getByRole("img", { name: "Anteprima generata del prodotto" })).toBeVisible();
+  await expect(photo.getByText("Anteprima pronta")).toHaveCount(0);
+  await expect(photo.getByText("Scegli se usarla come foto del prodotto.")).toHaveCount(0);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await photo.scrollIntoViewIfNeeded();
+    const bounds = (await photo.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    await expect(photo.getByRole("button", { name: "Usa questa immagine" })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`photo-ready-${viewport.width}.png`) });
+  }
+  await photo.getByRole("button", { name: "Rigenera", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Chiudi generazione immagine" }).click();
+  await expect(photo.getByRole("button", { name: "Rigenera", exact: true })).toBeFocused();
   expect(starts).toBe(1);
-  await dialog.getByRole("button", { name: "Usa questa immagine" }).click();
+  await photo.getByRole("button", { name: "Usa questa immagine" }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => {
     const workspace = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
     return workspace.drafts.find(item => item.id === draft.id)?.products[0].imageId;
   }).toBe(imageId);
   const after = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
+  await expect(photo.getByRole("button", { name: "Genera con AI", exact: true })).toBeVisible();
+  await expect(photo.getByLabel("Carica foto del prodotto")).toHaveCount(1);
+  await expect(photo.getByRole("button", { name: "Usa questa immagine" })).toHaveCount(0);
+  await photo.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("photo-applied-mobile.png") });
   expect(after.published).toEqual(before.published);
   expect(after.drafts.find(item => item.id === draft.id)?.products[0]).toEqual({ ...draft.products[0], imageId });
 });

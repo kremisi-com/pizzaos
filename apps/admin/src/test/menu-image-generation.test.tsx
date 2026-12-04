@@ -20,7 +20,7 @@ function setup(initial: Partial<{ imageId: string; disabled: boolean }> = {}) {
   const onUse = vi.fn<(imageId: string) => Promise<boolean>>(async () => true);
   const props = { api, storeId: "store-a", draftId: "draft", productId: "product-a", uploadImage, onUse, ...initial };
   const view = render(<MenuImageGenerator {...props} />);
-  const open = () => fireEvent.click(screen.getByRole("button", { name: "Genera con AI" }));
+  const open = () => fireEvent.click(screen.getByRole("button", { name: /Genera con AI|Vedi immagine generata/ }));
   return { ...view, api, uploadImage, onUse, props, open };
 }
 
@@ -198,11 +198,32 @@ describe("generazione immagini nel catalogo admin", () => {
 
   it("disabilita l'avvio quando l'editor non può ancora generare dai dati salvati", async () => {
     const f = setup({ disabled: true });
-    const launcher = screen.getByRole("button", { name: "Genera con AI" });
+    const launcher = screen.getByRole("button", { name: /Genera con AI|Vedi immagine generata/ });
     if (!launcher.hasAttribute("disabled")) {
       f.open();
       expect(await screen.findByRole("button", { name: "Genera immagine" })).toBeDisabled();
     }
     expect(f.api.start).not.toHaveBeenCalled();
   });
+});
+
+
+it("distingue la proposta nella card e torna ai comandi ordinari dopo l'applicazione", async () => {
+  const api: MenuImageGenerationApi = { start: vi.fn(), get: vi.fn(), latest: vi.fn(async () => result()) };
+  const onUse = vi.fn(async () => true);
+  const content = { photo: <div>Foto attuale</div>, uploadControl: <button>Carica foto</button>, removeControl: <button>Rimuovi foto</button> };
+  const props = { api, storeId: "store-a", draftId: "draft", productId: "product-a", imageId: "old-image", uploadImage: vi.fn(), onUse, photoContent: content };
+  const view = render(<MenuImageGenerator {...props} />);
+  expect(await screen.findByRole("button", { name: "Usa questa immagine" })).toBeVisible();
+  expect(screen.queryByText("Foto attuale")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Carica foto" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Anteprima pronta")).not.toBeInTheDocument();
+  expect(api.start).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Usa questa immagine" }));
+  await waitFor(() => expect(onUse).toHaveBeenCalledWith("generated-image"));
+  view.rerender(<MenuImageGenerator {...props} imageId="generated-image" />);
+  expect(screen.getByText("Foto attuale")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Carica foto" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Genera con AI" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Usa questa immagine" })).not.toBeInTheDocument();
 });

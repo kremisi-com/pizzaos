@@ -9,6 +9,7 @@ import { projectSandwichMenu } from "../sandwich-menu";
 import { SandwichSettingsPanel, sandwichBreadModes } from "./menu-sandwich-panel";
 import { CategoryVisibilitySwitch } from "./category-visibility-switch";
 import { MenuImageGenerator } from "./menu-image-generator";
+import type { MenuPhotoContent } from "./menu-product-photo";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -93,10 +94,10 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   function onChange(next: MenuDraft) { onDraftChange(projectSandwichMenu(next, ingredients)); }
   const imageEditor = useRef({ draft: sourceDraft, onChange: onDraftChange, storeId });
   imageEditor.current = { draft: sourceDraft, onChange: onDraftChange, storeId };
-  function imageGenerator(productId: string, imageId?: string) {
+  function imageGenerator(productId: string, imageId?: string, photoContent?: MenuPhotoContent) {
     if (!imageGeneration || !uploadGenerationPhoto) return undefined;
     return <MenuImageGenerator key={productId} api={imageGeneration} storeId={storeId} draftId={draft.id} productId={productId}
-      imageId={imageId} disabled={imageGenerationDisabled} palette={palette} uploadImage={uploadGenerationPhoto}
+      photoContent={photoContent} imageId={imageId} disabled={imageGenerationDisabled} palette={palette} uploadImage={uploadGenerationPhoto}
       onUse={nextImageId => {
         const latest = imageEditor.current;
         if (latest.storeId !== storeId || latest.draft.id !== draft.id) return false;
@@ -306,11 +307,11 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
     </div>
     <aside ref={detail} tabIndex={initialProductId ? -1 : undefined} className={styles.menuDetail} aria-label="Scheda di modifica">
       {settings === "sandwich" ? <SandwichSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} />
-      : settings === "pizza" ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} /> : taste ? <PizzaTastePanel key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
-        imageGenerator={imageGenerator(taste.id, taste.imageId)}
+      : settings === "pizza" ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} /> : taste ? <PizzaTastePanel storeId={storeId} key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
+        imageGenerator={content => imageGenerator(taste.id, taste.imageId, content)}
         headerActions={<span>Pizza</span>} onClose={() => setEditingId("")} onRemove={() => removeProduct(taste.id)} onUpload={file => onUpload(taste.id, file)} />
       : editing && !editing.pizza ? <MenuProductForm key={editing.id} storeId={storeId} product={editing} index={productIndex}
-        imageGenerator={imageGenerator(editing.id, editing.imageId)}
+        imageGenerator={content => imageGenerator(editing.id, editing.imageId, content)}
         ingredients={ingredients} products={draft.products} sections={draft.sections} sectionId={editingSection?.id}
         headerActions={<span>{({ pizza: "Pizza", sandwich: "Panino", product: "Prodotto", box: "Box", meal: "Menu" })[productType(editing)]}</span>}
         onChange={change => onChange({ ...draft, products: draft.products.map(product => product.id === editing.id ? { ...product, ...change } : product) })}

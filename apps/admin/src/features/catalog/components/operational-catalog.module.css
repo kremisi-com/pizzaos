@@ -489,26 +489,43 @@
 }
 
 .photoCard {
-  display: grid;
-  gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
   min-width: 0;
-  padding: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid var(--pizzaos-color-border);
-  border-radius: 0.6rem;
+  border-radius: 1rem;
+  background: var(--pizzaos-color-surface, #fff);
+  box-shadow: 0 4px 16px #0a384f05;
 }
 
-.photoCard h4 { margin: 0; }
+.photoCard h4 { margin: 0; font-size: 1.1rem; }
 
 .photoPreview,
 .photoPlaceholder {
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 2;
-  border-radius: 0.5rem;
+  aspect-ratio: 1;
+  border-radius: 0.85rem;
   background: var(--pizzaos-color-background);
 }
 
 .photoPreview { display: block; object-fit: contain; }
+
+.photoActions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.photoCard label.photoUpload {
+  position: relative; display: flex; flex: 1 1 150px; flex-direction: row;
+  align-items: center; justify-content: center; gap: .6rem; min-height: 46px;
+  padding: .65rem .9rem; box-sizing: border-box; border: 1px solid var(--pizzaos-color-border);
+  border-radius: .7rem; font-size: .9rem; font-weight: 600; cursor: pointer;
+}
+.photoCard .photoUpload input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.photoUpload:focus-within { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 3px; }
+.photoUpload:hover { background: var(--pizzaos-color-background); }
+.photoHint { margin: -.25rem 0 0; font-size: .8rem; color: var(--pizzaos-color-foreground-muted); text-align: center; }
+.photoRemove { border: 0; border-top: 1px solid var(--pizzaos-color-border); background: transparent; padding: 1rem .5rem 0; color: var(--pizzaos-color-foreground-muted); font: inherit; cursor: pointer; }
+.photoRemove:hover { color: var(--pizzaos-color-primary); }
 
 .photoPlaceholder {
   display: flex;
