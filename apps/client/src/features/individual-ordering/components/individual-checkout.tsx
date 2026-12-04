@@ -1,7 +1,7 @@
 "use client";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
-import type { IndividualApi, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
+import type { IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
 import type { IndividualCheckoutAttempt } from "../checkout-attempt";
 import { PromotionSelectionPanel } from "../../promotions";
@@ -9,6 +9,7 @@ import { DeliveryAddressField, hasDeliveryPoint } from "./delivery-address-field
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { OrderSlotSelect } from "./order-slot-select";
 import { OrderActionDock } from "../../cart";
+import { MenuLineDetails } from "../../menu";
 import { CheckoutFrame, CheckoutHeader, CheckoutChoices, CheckoutSummary, checkoutPresentationStyles as styles } from "./checkout-presentation";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
@@ -26,6 +27,9 @@ interface IndividualCheckoutProps {
   verifying: boolean;
   cardReady: boolean;
   error: string;
+  availability?: IndividualAvailability;
+  availabilityError?: boolean;
+  onCorrectAvailability?: (lineIndex: number) => void;
   couponError?: string;
   outsideDeliveryArea?: boolean;
   unresolved: boolean;
@@ -45,7 +49,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, couponError, outsideDeliveryArea = false,
+export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
   const id = useId();
@@ -98,6 +102,24 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
 
+    {availability && !recovering && <section className={`${styles.section} ${styles.availability}`} role="alert" aria-label="Prodotti da correggere">
+      <h2>Prodotti da correggere</h2>
+      <ul className={styles.corrections}>{availability.issues.map(issue => {
+        const line = cart.lines[issue.lineIndex];
+        const product = store?.products.find(item => item.id === issue.productId);
+        return <li key={issue.lineIndex}>
+          <strong>{issue.name}</strong>
+          {line && product && <MenuLineDetails product={product} line={line} products={store?.products} />}
+          <p>{issue.reason === "shared_stock"
+            ? `La disponibilità è condivisa con altri prodotti nel carrello. Mantenendo gli altri, puoi tenere ${issue.availableQuantity} di ${issue.requestedQuantity} unità. Scegli quale prodotto ridurre.`
+            : issue.availableQuantity === 0 ? `Non disponibile. Nel carrello: ${issue.requestedQuantity}.`
+              : `Disponibile: ${issue.availableQuantity}. Nel carrello: ${issue.requestedQuantity}.`}</p>
+          <button type="button" className={styles.secondary} disabled={frozen || verifying || unresolved}
+            onClick={() => onCorrectAvailability?.(issue.lineIndex)}>Rimuovi {issue.requestedQuantity - issue.availableQuantity} {issue.name}</button>
+        </li>;
+      })}</ul>
+    </section>}
+
     {hasLines && !recovering && <>
       <section className={styles.section} aria-label="Consegna e ritiro">
         <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={cart.mode} disabled={frozen}
@@ -145,7 +167,9 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
       <p className={styles.muted}>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p>
     </section>}
 
-    {error && !quote && !recovering && session?.actor && <button type="button" className={styles.secondary} disabled={verifyBlocked || verifying} onClick={() => onVerify()}>Riprova caricamento</button>}
+    {error && !quote && !recovering && session?.actor && !availability && (availabilityError
+      ? <a className={styles.secondary} href="/ordina/carrello">Correggi il carrello</a>
+      : <button type="button" className={styles.secondary} disabled={verifyBlocked || verifying} onClick={() => onVerify()}>Riprova verifica</button>)}
 
     {!hasLines && !recovering && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
@@ -154,7 +178,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
     {(hasLines || recovering || unresolved) && <OrderActionDock label={quote || recovering ? "Totale" : "Totale stimato"}
       amount={amount} testId="checkout-dock"
-      message={<span id={helpId} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy ? verifying ? "Verifica in corso…" : "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}>
+      message={<span id={helpId} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy || verifying ? "Verifica dell'ordine in corso…" : availability ? "Correggi i prodotti indicati per continuare." : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}>
       {pendingOrder ? <button type="button" className={styles.primary} disabled={busy || (pendingOrder.payment === "requires_action" && !cardReady)}
         aria-describedby={helpId} onClick={() => onRecoverPayment(pendingOrder.payment === "requires_action")}>
         {busy ? "Verifica in corso…" : pendingOrder.payment === "requires_action" ? "Riprendi pagamento esistente" : "Verifica pagamento"}

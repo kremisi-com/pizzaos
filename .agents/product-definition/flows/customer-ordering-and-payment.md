@@ -57,6 +57,18 @@ Il checkout operativo è la pagina `/ordina/checkout`, raggiunta dal carrello de
 13. Se l'attesa di una risposta sull'alternativa supera l'orario richiesto, l'ordine resta in evidenza e le risorse continuano a essere riservate finché il ristoratore non lo risolve manualmente.
 14. Gli ordini in contanti non richiedono rimborso se annullati prima del pagamento: il cliente paga al ritiro o alla consegna.
 
+## Correzione delle quantità al checkout individuale
+
+Prima dell'invio, una carenza di disponibilità mostra i prodotti coinvolti, quantità nel carrello e quantità mantenibile. Il servizio checkout calcola i limiti sulle ricette effettive, comprese personalizzazioni, impasti e componenti Box/Menu, sottraendo gli impegni attivi. Scorte e dosi non tracciate mantengono le regole del Magazzino. Non occorre una modifica recente dell'admin per produrre una carenza: bastano quantità superiori alla disponibilità.
+
+Il cliente sceglie **Rimuovi N Nome** per togliere solo le unità in eccesso della riga indicata; con disponibilità zero si elimina la riga. Note e personalizzazioni delle unità rimaste, altre righe, indirizzo, orario e benefici restano conservati. Ogni clic invalida tutti i suggerimenti precedenti e avvia automaticamente una nuova verifica di disponibilità e totale. L'invio richiede sempre un clic separato e una validazione autorevole nella transazione esistente.
+
+Se più righe consumano la stessa risorsa insufficiente, i limiti sono condizionati al mantenimento delle altre righe: la UI spiega che il cliente può scegliere quale ridurre, senza assegnare priorità né eliminare prodotti automaticamente. Un nuovo aggiornamento delle disponibilità può richiedere un'ulteriore correzione. Senza dettagli sicuri si offre **Correggi il carrello**, senza dedurre quantità dal catalogo pubblico. Gli errori commerciali non mostrano **Riprova caricamento**; per un errore tecnico resta **Riprova verifica**.
+
+Le azioni valgono soltanto per sede e righe esatte della verifica corrente. Modifiche del draft, risposte tardive, invalidazioni remote, cambio sede e smontaggio rendono inutilizzabili i suggerimenti precedenti. Al clic si conservano i campi di checkout indipendenti già aggiornati nel draft persistito; se un'altra scheda ha cambiato righe o sede, si richiede di riaprire il carrello senza sovrascriverlo. Il writer locale esistente protegge il contesto individuale da trasferimenti a gruppo o modifica ordine. Durante un tentativo economico incerto le correzioni sono nascoste: il recupero mantiene la richiesta originale e non ripete l'invio con quantità diverse.
+
+Copertura: `services/checkout-api/src/checkout-availability.contract.test.ts`, `apps/client/src/test/checkout-availability.test.tsx` e scenario HTTP/browser reale in `tests/e2e/operational-checkout.spec.ts`. Il checkout gruppo mantiene il proprio percorso di correzione; non usa le nuove azioni individuali. Specifica approvata e dettagli del contratto in [SDD disponibilità](../../design/2026-12-04-checkout-availability/design.md); le prove locali non attestano un nuovo rilascio online.
+
 ## Regole di modifica approvate
 
 - Solo il cliente può modificare l'ordine. Prima dell'accettazione può aggiungere articoli e modificare note, senza applicare modifiche che riducono il prezzo.

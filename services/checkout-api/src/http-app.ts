@@ -140,7 +140,10 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const failure = classifyFailure(error);
     diagnostics.report(error, { operation: "http_request", requestId: request.id, method: request.method,
       route: request.routeOptions.url ?? "/unknown", statusCode: failure.statusCode });
-    return reply.code(failure.statusCode).send({ code: failure.code, message: failure.message, requestId: request.id });
+    const availability = error instanceof OrderingError && ["inventory_changed", "product_unavailable"].includes(error.code)
+      ? error.availability : undefined;
+    return reply.code(failure.statusCode).send({ code: failure.code, message: failure.message, requestId: request.id,
+      ...(availability ? { availability } : {}) });
   });
   app.addHook("onRequest", async (request, reply) => {
     if (request.routeOptions.url === "/v1/stripe/webhook" || request.routeOptions.url === "/health") return;

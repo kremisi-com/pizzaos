@@ -18,6 +18,12 @@
 .small { color: var(--pizzaos-color-foreground-muted); font-size: .82rem; line-height: 1.55; }
 .section { padding: 24px 20px; border-top: 1px solid var(--pizzaos-color-border); }
 .section h2 { margin: 0 0 16px; font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; }
+.availability { border-block: 1px solid var(--pizzaos-color-critical); }
+.corrections { list-style: none; padding: 0; margin: 0; }
+.corrections > li { padding-block: 16px; overflow-wrap: anywhere; }
+.corrections > li + li { border-top: 1px solid var(--pizzaos-color-border); }
+.corrections p { font-size: .9rem; line-height: 1.5; }
+.corrections button { max-width: 100%; text-align: left; }
 .page fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .choices { scroll-margin-top: 16px; }
 .page .errorMessage { color: var(--pizzaos-color-critical); font-weight: 700; }

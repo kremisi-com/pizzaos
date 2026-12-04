@@ -6,6 +6,20 @@ import type { MenuSpecificOption } from "./menu-choice-types";
 
 /** Durable pilot contracts. EUR amounts are integer cents, dates are UTC ISO strings. */
 export interface IndividualActor { id: string; email: string; name: string; }
+/** Conditional corrections for the exact submitted lines; never a stock reservation. */
+export interface IndividualAvailabilityIssue {
+  lineIndex: number;
+  productId: string;
+  name: string;
+  requestedQuantity: number;
+  availableQuantity: number;
+  reason: "unavailable" | "quantity" | "shared_stock";
+}
+export interface IndividualAvailability {
+  storeId: string;
+  lines: IndividualLine[];
+  issues: IndividualAvailabilityIssue[];
+}
 /** null means stock is not tracked; zero means explicitly exhausted. */
 export interface IndividualIngredient {
   id: string; name: string; stock: number | null; food?: MenuFoodInformation;

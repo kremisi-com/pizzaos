@@ -1,0 +1,1 @@
+- [x] **availability**: Contratto, diagnosi autorevole, correzioni esplicite nel checkout, test e documentazione del flusso.

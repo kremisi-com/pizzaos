@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import type { IndividualCart } from "@pizzaos/domain";
+import type { IndividualCart, IndividualStore } from "@pizzaos/domain";
 
 const origin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3921";
 const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [
@@ -13,6 +13,54 @@ async function openCheckout(page: Page, draft = cart) {
   await page.goto(`${origin}/ordina/checkout`);
   await expect(page.getByRole("radio", { name: draft.mode === "pickup" ? "Ritiro in pizzeria" : "Consegna a domicilio" })).toBeChecked();
 }
+
+test("corregge la quantità dal conflitto reale e verifica prima della conferma", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin, httpOnly: true, sameSite: "Lax" }]);
+  const endpoint = `${origin}/api/pilot/v1/pilot/stores/roma`;
+  const read = await page.request.get(endpoint);
+  expect(read.ok()).toBe(true);
+  const original = await read.json() as IndividualStore;
+  const configured = await page.request.put(endpoint, { headers: { origin }, data: {
+    ...original,
+    ingredients: [...original.ingredients, { id: "availability-dough", name: original.ingredients[0]!.name, stock: 1 }],
+    products: [...original.products, { ...original.products[0]!, id: "availability-pizza", ingredients: { "availability-dough": 1 } }]
+  } });
+  expect(configured.ok()).toBe(true);
+  try {
+    await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    let submissions = 0;
+    page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/checkouts")) submissions++; });
+    const excess = { ...cart, lines: [{ ...cart.lines[0]!, productId: "availability-pizza", quantity: 3 }] };
+    const conflict = page.waitForResponse(response => response.url().endsWith("/quote") && response.status() === 409);
+    await openCheckout(page, excess);
+    const details = await (await conflict).json();
+    expect(details).toMatchObject({ code: "inventory_changed", availability: { issues: [{ availableQuantity: 1, requestedQuantity: 3 }] } });
+    const remove = page.getByRole("button", { name: "Rimuovi 2 Pizza", exact: true });
+    await expect(remove).toBeVisible();
+    await expect(page.getByRole("button", { name: "Riprova caricamento" })).toHaveCount(0);
+    const confirm = page.getByRole("button", { name: "Conferma e invia ordine", exact: true });
+    await expect(confirm).toBeDisabled();
+    await mkdir(".codex/evidence", { recursive: true });
+    await page.screenshot({ path: ".codex/evidence/checkout-availability-mobile.png", fullPage: true });
+    await remove.click();
+    await expect(confirm).toBeEnabled();
+    await expect(remove).toHaveCount(0);
+    expect(submissions).toBe(0);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart);
+    expect(saved).toEqual({ ...excess, lines: [{ ...excess.lines[0]!, quantity: 1 }] });
+    await confirm.click();
+    await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true, level: 1 })).toBeVisible();
+    expect(submissions).toBe(1);
+  } finally {
+    await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin, httpOnly: true, sameSite: "Lax" }]);
+    const current = await (await page.request.get(endpoint)).json() as IndividualStore;
+    const restored = await page.request.put(endpoint, { headers: { origin }, data: { ...current,
+      // Keep stock records referenced by the order just confirmed; restore the published product list.
+      products: original.products } });
+    expect(restored.ok()).toBe(true);
+  }
+});
 
 test("un solo clic invia anche con proprietà del preventivo riordinate", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);

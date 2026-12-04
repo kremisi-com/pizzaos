@@ -1,7 +1,32 @@
-import type { IndividualApi } from "@pizzaos/domain";
+import type { IndividualApi, IndividualAvailability } from "@pizzaos/domain";
+
+function availabilityPayload(value: unknown): IndividualAvailability | undefined {
+  if (!value || typeof value !== "object" || !("storeId" in value) || typeof value.storeId !== "string"
+    || !("lines" in value) || !Array.isArray(value.lines) || !value.lines.length || value.lines.length > 100
+    || !("issues" in value) || !Array.isArray(value.issues) || !value.issues.length || value.issues.length > value.lines.length) return;
+  const lines: unknown[] = value.lines;
+  if (!lines.every(line => Boolean(line && typeof line === "object" && "productId" in line && typeof line.productId === "string"
+    && "quantity" in line && typeof line.quantity === "number" && Number.isSafeInteger(line.quantity) && line.quantity > 0
+    && "notes" in line && typeof line.notes === "string" && "optionIds" in line && Array.isArray(line.optionIds)
+    && line.optionIds.every((id: unknown) => typeof id === "string")))) return;
+  const indices = new Set<number>();
+  for (const issue of value.issues as unknown[]) {
+    if (!issue || typeof issue !== "object" || !("lineIndex" in issue) || typeof issue.lineIndex !== "number"
+      || !Number.isSafeInteger(issue.lineIndex) || issue.lineIndex < 0 || issue.lineIndex >= lines.length || indices.has(issue.lineIndex)
+      || !("productId" in issue) || !("name" in issue) || typeof issue.name !== "string" || !issue.name.trim()
+      || !("requestedQuantity" in issue) || !("availableQuantity" in issue) || typeof issue.availableQuantity !== "number"
+      || !Number.isSafeInteger(issue.availableQuantity) || issue.availableQuantity < 0
+      || !("reason" in issue) || !["unavailable", "quantity", "shared_stock"].includes(String(issue.reason))) return;
+    const line = lines[issue.lineIndex] as { productId: string; quantity: number };
+    if (issue.productId !== line.productId || issue.requestedQuantity !== line.quantity || issue.availableQuantity >= line.quantity) return;
+    indices.add(issue.lineIndex);
+  }
+  // Optional line fields are echoed, never executed; the controller also requires an exact current draft match.
+  return value as IndividualAvailability;
+}
 
 export class IndividualApiError extends Error {
-  constructor(readonly code: string, message: string) { super(message); this.name = "IndividualApiError"; }
+  constructor(readonly code: string, message: string, readonly availability?: IndividualAvailability) { super(message); this.name = "IndividualApiError"; }
 }
 
 export function createIndividualApi(): IndividualApi {
@@ -16,7 +41,8 @@ export function createIndividualApi(): IndividualApi {
       const error: unknown = await response.json().catch(() => null);
       const payload = error && typeof error === "object" ? error as Record<string, unknown> : {};
       throw new IndividualApiError(typeof payload.code === "string" ? payload.code : "service_unavailable",
-        typeof payload.message === "string" ? payload.message : "Il servizio non è disponibile. Riprova tra poco.");
+        typeof payload.message === "string" ? payload.message : "Il servizio non è disponibile. Riprova tra poco.",
+        ["inventory_changed", "product_unavailable"].includes(String(payload.code)) ? availabilityPayload(payload.availability) : undefined);
     }
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;

@@ -10,10 +10,11 @@ import { inventoryExtraProducts } from "./inventory-extras";
 import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
+import { cartAvailabilityIssues, type PricedAvailabilityLine } from "./cart-availability";
 import { createHash, randomUUID } from "node:crypto";
 import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
-  IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
+  IndividualActor, IndividualAvailability, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
 } from "@pizzaos/domain";
 import type { RiderOrderingService, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund, GroupCanonicalContext, GroupOrderingCapability } from "./ordering-contract";
@@ -54,6 +55,7 @@ function observeProviderCancellation(state: OrderingState, payment: ProviderPaym
 
 export class OrderingError extends Error {
   readonly statusCode: number;
+  availability?: IndividualAvailability;
   constructor(readonly code: IndividualErrorCode, message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "OrderingError";
@@ -400,26 +402,28 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     let subtotalCents = 0;
     const products = inventoryExtraProducts(store);
     const standalone = standaloneProductIds(store);
+    const availabilityLines: PricedAvailabilityLine[] = [];
     const lines = cartLines.map((line, index) => {
+      const availabilityLine: PricedAvailabilityLine = { name: products.find(item => item.id === line.productId)?.name ?? "Prodotto non più presente nel menu", recipe: {} };
+      availabilityLines.push(availabilityLine);
       const locked = context?.lockedLines.find(item => item.index === index);
       if (locked) {
+        availabilityLine.name = locked.line.name;
+        availabilityLine.recipe = Object.fromEntries(Object.entries(locked.recipe).map(([id, quantity]) => [id, quantity / line.quantity]));
         for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = (recipe[key] ?? 0) + quantity;
         subtotalCents += locked.line.unitCents * locked.line.quantity;
         return { ...copy(locked.line), notes: line.notes };
       }
       const product = products.find(item => item.id === line.productId);
-      if (!product?.available) fail("product_unavailable", "Un prodotto non è disponibile: correggi il carrello.");
-      if (standalone && !standalone.has(product.id)) fail("product_unavailable", "Un prodotto non è più acquistabile singolarmente: correggi il carrello.");
-      if (store.outOfStockBehavior !== "allow" && hasZeroStock(product.ingredients, store)) {
-        fail("inventory_changed", "Un prodotto è esaurito: correggi il carrello.");
+      if (!product?.available || standalone && !standalone.has(product.id)) {
+        availabilityLine.unavailable = true;
+        return { productId: line.productId, name: availabilityLine.name, quantity: line.quantity, unitCents: 0, optionIds: [...line.optionIds], notes: line.notes };
       }
       const expectedKind = product.pizza ? product.pizza.kind === "taste" ? "pizza_taste" : "pizza_formula" : "product";
       if (line.kind !== undefined && line.kind !== expectedKind) fail("customization_changed", "Il tipo di pizza è cambiato: scegli nuovamente la composizione.");
       const addRecipe = (requirements: Record<string, number | null>) => {
+        availabilityLine.recipe = requirements;
         for (const [ingredientId, units] of Object.entries(requirements)) {
-          const ingredient = store.ingredients.find(item => item.id === ingredientId);
-          if (!ingredient) fail("inventory_changed", "Ingrediente non più disponibile.");
-          if (ingredient.stock === 0 && store.outOfStockBehavior !== "allow") fail("inventory_changed", "Un ingrediente è esaurito: correggi il carrello.");
           if (units === null) continue;
           const next = (recipe[ingredientId] ?? 0) + units * line.quantity;
           if (!Number.isSafeInteger(next)) fail("invalid_input", "Quantità troppo grande.");
@@ -430,6 +434,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const result = { productId: product.id, name: product.name, quantity: line.quantity, unitCents: product.priceCents, optionIds, notes: line.notes };
       if (isCatalogBundle(product)) {
         if (line.optionIds.length || line.selections?.length) invalid("Menu e Box ammettono solo le scelte dei propri prodotti del catalogo.");
+        const childIds = [...(product.meal?.included ?? []).map(item => item.productId), ...(line.mealSelections ?? []).map(item => item.productId)];
+        if (childIds.some(id => !products.find(item => item.id === id)?.available)) {
+          availabilityLine.unavailable = true;
+          return result;
+        }
         const resolved = resolveMealComposition(describeFood(product, store), line.mealSelections ?? [], products.map(item => describeFood(item, store)));
         if (!resolved.valid) fail("customization_changed", "Controlla prodotti, quantità e personalizzazioni di Menu e Box.");
         addRecipe(resolved.recipe);
@@ -465,14 +474,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return result;
     });
     const reserved = ingredientsReserved(state, store.id, context?.reservationIds);
-    for (const [ingredientId, quantity] of Object.entries(recipe)) {
-      const scoped = scopedAvailability(state, store.id);
+    const scoped = scopedAvailability(state, store.id);
+    for (const item of availabilityLines) for (const ingredientId of Object.keys(item.recipe)) {
       if (scoped && !scoped.ingredientIds.has(ingredientId)) throw orderingSelectionError();
-      const ingredient = store.ingredients.find(item => item.id === ingredientId);
-      if (!ingredient) fail("inventory_changed", "Ingrediente non più disponibile.");
-      if (bypassStock(ingredient, store)) continue;
-      const available = ingredient?.stock ?? 0;
-      if (quantity > available - (reserved[ingredientId] ?? 0)) fail("inventory_changed", "Ingredienti non sufficienti: correggi il carrello.");
+    }
+    const issues = cartAvailabilityIssues(store, cartLines, availabilityLines, reserved);
+    if (issues.length) {
+      const error = new OrderingError(issues.some(issue => issue.reason === "unavailable") ? "product_unavailable" : "inventory_changed",
+        "Alcuni prodotti superano la disponibilità. Correggi le quantità indicate.");
+      error.availability = { storeId: store.id, lines: copy(cartLines), issues };
+      throw error;
     }
     return { lines, subtotalCents, recipe: trackedRecipe(recipe, store) };
   }

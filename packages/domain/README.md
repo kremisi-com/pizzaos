@@ -18,6 +18,8 @@ This package does not own app-specific rendering concerns.
 
 ## Public API
 
+`IndividualAvailability` aggiunge ai conflitti commerciali le righe esatte della richiesta e `IndividualAvailabilityIssue` (indice riga, nome, prodotto, quantità richiesta/mantenibile, motivo). I limiti valgono mantenendo le altre righe; `shared_stock` indica alternative tra prodotti con risorse comuni. Non sono prenotazioni né promesse di disponibilità futura. Il client può correggere solo uno snapshot ancora corrente e deve rileggerlo dopo ogni azione. Non espone dosi, giacenze o riserve degli ingredienti; omissione dei dettagli non autorizza rimozioni dedotte localmente.
+
 `CustomerContactApi` legge e salva `CustomerContact.phone` dell'account autenticato; è distinto dallo snapshot contatto di `IndividualOrder`. Il servizio valida il numero e possiede la persistenza. Il client precompila checkout individuale/gruppo e permette la modifica nel profilo.
 
 `IndividualCart.flexibleSlotId` e `GroupFulfillment.flexibleSlotId` conservano la seconda finestra della coppia flessibile, con la prima in `slotId`. Il servizio valida adiacenza e capacità e restituisce lo slot assegnato e `IndividualQuote.flexibleDiscountCents`; nessun importo è accettato come scelta del cliente. [Regole](../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
