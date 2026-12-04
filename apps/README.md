@@ -29,6 +29,8 @@ Demo seeds and simulations remain deterministic and are owned by [`packages/mock
 
 ## Verification
 
+I deploy Git automatici sono disabilitati nei manifest delle app. La pubblicazione del pilota passa dal [workflow coordinato](../.github/workflows/pilot-release.yml), dopo migrazione e verifica del servizio, con staging della stessa SHA. [Configurazione e recupero](../services/checkout-api/pilot-operations.md#rilascio-coordinato-con-github-actions). Il gate non introduce dipendenze runtime tra app.
+
 From the repository root:
 
 - `pnpm lint`

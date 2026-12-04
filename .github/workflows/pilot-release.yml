@@ -1,0 +1,124 @@
+name: Rilascio pilota verificato
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pizzaos-pilot-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pizzaos_individual_test
+        ports:
+          - 55438:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pizzaos_individual_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PIZZAOS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepara il ruolo della fixture locale
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec "$POSTGRES_CONTAINER" psql -U postgres -d pizzaos_individual_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE pizzaos_entity_limited_test;'
+      - run: pnpm --filter @pizzaos/checkout-api lint
+      - run: pnpm --filter @pizzaos/checkout-api typecheck
+      - run: pnpm architecture:check
+      - run: pnpm --filter @pizzaos/checkout-api schema:contract:check
+      - run: node --test scripts/pilot-release.test.mjs
+      - run: pnpm --filter @pizzaos/checkout-api test
+      - run: pnpm --filter @pizzaos/checkout-api build
+
+  migrate:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verifica che la candidata sia ancora main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/kremisi-com/pizzaos/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+      - run: npm install --global vercel@68.6.0
+      - name: Verifica la destinazione effettiva del progetto API
+        run: node scripts/pilot-release-command.mjs target
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+      - name: Migra e verifica il database del runtime
+        run: pnpm --filter @pizzaos/checkout-api release:database
+        env:
+          PIZZAOS_MIGRATION_DATABASE_URL: ${{ secrets.PIZZAOS_MIGRATION_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+          PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
+
+  release:
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install --global vercel@68.6.0
+      - run: mkdir -p .codex
+      - name: Prepara tutti i deployment senza assegnare i domini
+        run: node scripts/pilot-release-command.mjs stage
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+      - name: Ricontrolla schema e pubblica la stessa versione
+        run: node scripts/pilot-release-command.mjs publish
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+          PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}

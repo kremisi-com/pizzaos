@@ -4,13 +4,42 @@ Runbook aggiornato per l'incremento Realtime del 30 novembre 2026. [Runtime e co
 
 ## Prima di un rilascio
 
-Per il backend il branch autorizzato è `main`. Il progetto Vercel esistente deve essere collegato a `kremisi-com/pizzaos`, con root `services/checkout-api` e accesso ai file esterni; il manifest del servizio definisce installazione, controlli e handler Nitro/Workflow. Verificare che il deployment avviato dal push sia Ready e che l'alias `api.pizzaos.app` punti al suo commit. Una build fallita conserva il precedente alias: il push riuscito da solo non prova un rilascio. Non riavviare il vecchio Daemon: l'esecuzione automatica della candidata usa job durevoli.
+Il branch autorizzato è `main`. Il progetto Vercel esistente deve essere collegato a `kremisi-com/pizzaos`, con root `services/checkout-api` e accesso ai file esterni; il manifest del servizio definisce installazione, controlli e handler Nitro/Workflow. Il push avvia il workflow coordinato descritto sotto; i deploy Git diretti sono disabilitati. Verificare esito del workflow, SHA dei quattro deployment e alias effettivi. Una build fallita conserva il precedente alias: il push riuscito da solo non prova un rilascio. Non riavviare il vecchio Daemon: l'esecuzione automatica della candidata usa job durevoli.
 
 Identificare commit candidato, progetto backend `pizzaos-api` nel team corretto, database `pizzaos_test`, origini app e chiavi Stripe sandbox. Non usare il nome Vercel Production come prova di un ambiente commerciale: gli alias pubblici del pilota servono test. Il database commerciale separato non va usato dalle prove.
 
 Eseguire `pnpm verify:web` con PostgreSQL18 locale dedicato: lint, tipi, architettura, tutti i test senza skip, build e suite browser esplicite. Il build hosting esegue lint/tipi/build: non tenta di usare il database dedicato locale. Applicare lo schema con la connessione diretta del database corretto. Durante il cutover conservare dump recuperabile, impedire scritture sulla fonte, copiare i dati aggiornati e verificare conteggi/hash; applicare bonifica selettiva e bootstrap prima della promozione. Pubblicare servizio/admin/client coordinati e far rileggere le configurazioni prima del salvataggio. Non aprire una sede durante un disallineamento.
 
 Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per host, `x-request-id` su risposte/errori e log sanitizzati. Un health positivo non prova dispatch email o avanzamento delle scadenze.
+
+## Rilascio coordinato con GitHub Actions
+
+Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e avvio manuale soltanto su `main`. I rilasci sono serializzati senza cancellare quello in corso. I quattro manifest Vercel disabilitano i deploy Git automatici: il push non può pubblicare un frontend aggirando la migrazione.
+
+1. Verifica locale in CI con Node24, PostgreSQL18 isolato, lint/tipi/test/build del servizio, contratto schema, confini architetturali e test del coordinamento.
+2. Controllo SHA corrente e confronto della connessione runtime CI con `DATABASE_URL` effettiva del progetto Vercel API, con `PIZZAOS_ENVIRONMENT=test`. `release:database` verifica endpoint/database e identità effettive, migra con owner diretto e verifica schema/permessi anche con la connessione runtime. DDL, grant e prima verifica committano nella stessa transazione con lock e timeout; un errore annulla la transazione. Nessuna conversione writer.
+3. Pull/build/prebuilt dei quattro progetti esistenti, stessa SHA e target Production del pilota, con `--skip-domain`. Credenziali owner assenti da questo job. Ogni deployment deve essere READY e appartenere a team/progetto/SHA previsti; non si pubblica durante questa fase.
+4. Rilettura autorevole di tutti i deployment, verifica che la SHA sia ancora main e nuova verifica read-only di schema/permessi. Solo dopo si promuovono API, admin/rider, client e landing. Il ruolo admin database non è mai aggiunto a Vercel.
+
+### Configurazione iniziale
+
+Nell'environment GitHub esistente [Production](https://github.com/kremisi-com/pizzaos/settings/environments) configurare il branch ammesso `main` e un revisore richiesto per la SHA esatta, prima di aggiungere i segreti. La revisione è necessaria finché `main` non è protetto con un flusso di review equivalente. Il nome Production identifica il target Vercel del pilota test, non il database commerciale. Le credenziali vanno configurate direttamente da Andrea nel provider, senza incollarle in chat o salvarle nel repository:
+
+| Segreto environment | Valore richiesto |
+| --- | --- |
+| `PIZZAOS_MIGRATION_DATABASE_URL` | Connessione PostgreSQL diretta owner del database pilota corrente `pizzaos_test`. Nessun endpoint pooled. |
+| `PIZZAOS_RUNTIME_DATABASE_URL` | Copia esatta della `DATABASE_URL` del progetto Vercel `pizzaos-api`, ruolo `pizzaos_test_app`. |
+| `VERCEL_TOKEN` | Token con accesso al team esistente `kremisis-projects` e ai quattro progetti del pilota. |
+
+Variabile environment non segreta `PIZZAOS_DATABASE_APPLICATION_ROLE=pizzaos_test_app`. Il segreto owner è referenziato soltanto nello step migrazione e non è presente durante installazione/build/deploy. Nessun environment o `.vercel` viene caricato come artefatto. CLI fissata a `68.6.0`, Actions fissate a SHA. Senza configurazione completa il workflow fallisce senza pubblicare; gli alias già online rimangono serviti.
+
+### Errori e recupero
+
+Schema incompatibile, permessi insufficienti, timeout o migrazione fallita impediscono lo staging e la pubblicazione. Build/staging falliti lasciano gli alias precedenti; eventuali candidate non pubblicate restano consultabili. Una nuova SHA su main prima della promozione rende obsoleta la candidata. Ripartire sulla SHA corrente, dopo aver corretto la causa.
+
+Le assegnazioni di domini fra progetti Vercel distinti non sono atomiche: un guasto durante la promozione ferma i progetti restanti e può lasciare un rilascio parziale. Prima di riprendere leggere i target Production e gli alias dei quattro progetti, distinguere una risposta persa da un mancato commit e confrontare SHA/manifest. Nessun retry cieco, force promote o rollback automatico del database. La pipeline non verifica invii provider, pagamenti, dispositivi fisici o conversioni strutturali del writer; restano i collaudi del rilascio.
+
+Verifiche locali: `src/database-schema.contract.test.ts` (PostgreSQL), `node --test scripts/pilot-release.test.mjs` (coordinamento) e `schema:contract:check`. Il [riesame](../../.agents/design/2026-12-04-release-schema-gate/REVIEW.md) separa test e configurazione cloud.
 
 ## Job durevoli e apertura controllata
 

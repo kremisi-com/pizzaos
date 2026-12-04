@@ -1,0 +1,94 @@
+import { spawn } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { parseEnv } from "node:util";
+import { pilotProjects, pilotTeam, stageRelease, publishRelease } from "./pilot-release.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const manifestPath = path.join(root, ".codex/pilot-release.json");
+function run(command, args, { cwd = root, env = process.env } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, env, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", data => { output += data.toString(); });
+    // CLI inspect/pull output may include private configuration: never relay it to CI logs.
+    child.stderr.resume();
+    child.on("error", () => reject(new Error("Comando di rilascio non disponibile.")));
+    child.on("close", code => code === 0 ? resolve(output.trim()) : reject(new Error("Comando di rilascio fallito.")));
+  });
+}
+async function vercel(args, project) {
+  return run("vercel", ["--scope", pilotTeam, ...args], { cwd: path.join(root, project.directory),
+    env: { ...process.env, VERCEL_ORG_ID: pilotTeam, VERCEL_PROJECT_ID: project.id } });
+}
+async function inspect(id) {
+  const response = await fetch(`https://api.vercel.com/v13/deployments/${encodeURIComponent(id)}?teamId=${pilotTeam}`, {
+    headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` }, signal: AbortSignal.timeout(30000), redirect: "error"
+  });
+  if (!response.ok) throw new Error("Deployment non verificabile.");
+  const data = await response.json();
+  return { id: data.id, url: typeof data.url === "string" ? `https://${data.url}` : null,
+    projectId: data.projectId, teamId: data.teamId ?? data.ownerId, sha: data.meta?.githubCommitSha,
+    target: data.target, ready: data.readyState === "READY" };
+}
+async function pullProject(project) {
+  await vercel(["pull", "--yes", "--environment=production"], project);
+  const binding = JSON.parse(await readFile(path.join(root, project.directory, ".vercel/project.json"), "utf8"));
+  if (binding.projectId !== project.id || binding.orgId !== pilotTeam) throw new Error("Progetto collegato errato.");
+  if (project.name === "pizzaos-api") {
+    const configuration = parseEnv(await readFile(path.join(root, project.directory, ".vercel/.env.production.local"), "utf8"));
+    if (!process.env.DATABASE_URL || configuration.DATABASE_URL !== process.env.DATABASE_URL
+      || configuration.PIZZAOS_ENVIRONMENT !== "test") throw new Error("Database del progetto non corrispondente al pilota.");
+  }
+}
+const ports = {
+  async currentSha() {
+    return run("gh", ["api", "repos/kremisi-com/pizzaos/git/ref/heads/main", "--jq", ".object.sha"]);
+  },
+  async stage(project, sha) {
+    process.stdout.write(`${project.name}: preparazione senza assegnazione domini.\n`);
+    // VERCEL_PROJECT_ID/ORG_ID select existing projects; pull never creates one.
+    await pullProject(project);
+    await vercel(["build", "--prod"], project);
+    const output = await vercel(["deploy", "--prebuilt", "--prod", "--skip-domain", "--yes",
+      "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
+      "--meta", "githubCommitRepo=pizzaos"], project);
+    const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
+    if (!url) throw new Error("URL deployment non disponibile.");
+    return inspect(new URL(url).hostname);
+  },
+  inspect,
+  async verifySchema() { await run("pnpm", ["--filter", "@pizzaos/checkout-api", "schema:verify"]); },
+  async promote(deployment) {
+    const project = pilotProjects.find(value => value.id === deployment.projectId);
+    process.stdout.write(`${project.name}: pubblicazione candidata verificata.\n`);
+    await vercel(["promote", deployment.id, "--yes"], project);
+    // Confirm the project now names this production deployment, without forcing a promotion.
+    const response = await fetch(`https://api.vercel.com/v9/projects/${project.id}?teamId=${pilotTeam}`, {
+      headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` }, signal: AbortSignal.timeout(30000), redirect: "error"
+    });
+    if (!response.ok || (await response.json()).targets?.production?.id !== deployment.id) throw new Error("Promozione non confermata.");
+  }
+};
+
+try {
+  if (!process.env.VERCEL_TOKEN || !process.env.GH_TOKEN || !process.env.GITHUB_SHA
+    || process.env.GITHUB_REF !== "refs/heads/main") throw new Error("Configurazione CI mancante.");
+  const phase = process.argv[2];
+  if (phase === "target") {
+    await pullProject(pilotProjects[0]);
+  } else if (phase === "stage") {
+    if (await run("git", ["rev-parse", "HEAD"]) !== process.env.GITHUB_SHA) throw new Error("Checkout errato.");
+    const manifest = await stageRelease(process.env.GITHUB_SHA, ports);
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+  } else if (phase === "publish") {
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (manifest.sha !== process.env.GITHUB_SHA) throw new Error("Manifest errato.");
+    await publishRelease(manifest, ports);
+  } else throw new Error("Fase non valida.");
+  process.stdout.write("Fase di rilascio completata.\n");
+} catch {
+  process.stderr.write("Rilascio pilota interrotto. Verificare schema, credenziali CI e deployment; non riprovare promozioni incerte senza rilettura.\n");
+  process.exitCode = 1;
+}

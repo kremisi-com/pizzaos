@@ -1,0 +1,11 @@
+# Verifica locale e attivazione
+
+Richiesta approvata: migrazione e verifica bloccanti prima della pubblicazione, tramite GitHub Actions con credenziale amministrativa soltanto nella CI. Nessuna nuova regola commerciale o mutazione degli ordini.
+
+Implementazione: transazione DDL/grant/verifica con lock e timeout; verifica indipendente read-only di struttura e privilegi, connessione runtime distinta e stesso database; confronto della destinazione con il progetto API Vercel. Pipeline serializzata: controlli, migrazione, staging delle quattro superfici sulla stessa SHA, riletture e verifica prima delle promozioni. I manifest disabilitano i deploy Git automatici. Nessun token/URL database negli artefatti; il segreto owner non raggiunge build o Vercel.
+
+Test scritti da agente indipendente usando soltanto requisiti e contratto: 40 casi database (red iniziale prima dell'entry, poi passati) e 84 casi coordinamento (entry già presente al primo run). PostgreSQL18 locale, schemi isolati, nessun dato cloud. Suite completa del servizio: 1.741 test in 116 file, zero skip, con Node24. Lint, typecheck, build Nitro/Workflow, contratto schema locale, architecture:check e actionlint 1.7.7 superati. Il solo cambiamento dei manifest frontend non modifica sorgenti UI; le rispettive build sono inoltre obbligatorie nello staging CI.
+
+Stato cloud al riesame: environment GitHub `Production` esistente; variabile non segreta `PIZZAOS_DATABASE_APPLICATION_ROLE=pizzaos_test_app` configurata. Andrea sceglie la review del run senza cambiare commit/push: configurati revisore richiesto `BenjaNapo`, nessun bypass amministrativo e branch ammesso soltanto `main`. Nessun segreto environment presente. La configurazione di connessione owner/runtime e token Vercel deve essere eseguita direttamente da Andrea. Nessuna migrazione cloud né nuova pubblicazione effettuata da questo incremento durante le verifiche locali.
+
+Limiti: la CI coordina e blocca le pubblicazioni gestite dal repository, non un amministratore che forza manualmente il rilascio. Le promozioni di progetti distinti non costituiscono una transazione unica; guasti/esiti incerti impongono rilettura degli alias e degli stati prima di riprendere. I test non attestano un nuovo collaudo di Stripe, SMTP, Google, push o conversione writer.

@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Migrazione e verifica prima della pubblicazione — 4 dicembre 2026
+
+Andrea richiede migrazione e verifica dello schema prima della pubblicazione, con blocco del deploy in caso di fallimento, e sceglie GitHub Actions con credenziale amministrativa solo nella CI e deploy coordinati. Conferma l'approvazione del run nell'environment GitHub Production, senza cambiare il modo di fare commit e push su main. Il servizio possiede DDL, verifica e privilegi; API/admin/client/landing della stessa SHA vengono preparati senza assegnare i domini e pubblicati dopo tutti i controlli. I deploy Git automatici dei singoli progetti sono disabilitati. [Procedura e recupero](../../services/checkout-api/pilot-operations.md#rilascio-coordinato-con-github-actions), [SDD](../design/2026-12-04-release-schema-gate/design.md). La configurazione dei segreti e la verifica del primo run cloud restano evidenze distinte dall'implementazione locale.
+
 ## Interazione dei chip ingrediente — 4 dicembre 2026
 
 Andrea richiede spaziatura e allineamento più chiari nei chip: l'intero pulsante nome/freccia apre le modalità di preparazione, mentre la X resta separata e continua a eliminare l'ingrediente. Tasto destro e tastiera mantengono il comportamento esistente. [Flusso proprietario](flows/menu-ordering.md#preparazione-degli-ingredienti-e-suggerimenti-sul-pubblicato).
