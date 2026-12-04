@@ -19,7 +19,8 @@ export function revision(value: unknown): asserts value is number { if (typeof v
 export function lines(value: unknown): asserts value is IndividualLine[] {
   if (!Array.isArray(value) || value.length > 100) invalid();
   for (const line of value) {
-    shape(line, ["productId", "quantity", "optionIds", "notes"], ["selections", "kind", "mealSelections"]);
+    shape(line, ["productId", "quantity", "optionIds", "notes"], ["promotionActivationId", "selections", "kind", "mealSelections"]);
+    if (line.promotionActivationId !== undefined) { identifier(line.promotionActivationId); if (line.quantity !== 1) invalid(); }
     if (line.kind !== undefined && (typeof line.kind !== "string" || !["product", "pizza_taste", "pizza_formula"].includes(line.kind))) invalid();
     identifier(line.productId); text(line.notes, 800, true, true);
     if (typeof line.quantity !== "number" || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 100 || !Array.isArray(line.optionIds) || line.optionIds.length > 50 || new Set(line.optionIds).size !== line.optionIds.length) invalid();

@@ -45,7 +45,9 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     if (!menu) throw new Error("Gestione menu non configurata.");
     const imageGeneration = createImageGenerationService({ pool, images: storeImages,
       authorize: async (actor, storeId) => { await menu.imageAccess(actor, storeId); },
-      loadContext: (actor, storeId, draftId, productId) => loadMenuImageContext(service, actor, storeId, draftId, productId),
+      loadContext: (actor, storeId, draftId, productId) => draftId.startsWith("offer:")
+        ? operational.offers.generationContext(actor, storeId, draftId.slice(6), productId)
+        : loadMenuImageContext(service, actor, storeId, draftId, productId),
       provider: createOpenAIImageProvider(env.OPENAI_API_KEY ?? ""), admit: createImageGenerationAdmission() });
     const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments: createStripeOrderingPayments(stripe, reporting), diagnostics: reporting });
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,

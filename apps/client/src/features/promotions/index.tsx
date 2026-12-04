@@ -73,9 +73,14 @@ export function PromotionWalletPanel({ api, storeId, refreshVersion = 0, onWalle
 
 export function PromotionSummary({ quote }: { quote: IndividualQuote }) {
   const benefits = quote.promotions;
-  if (!benefits) return null;
+  const offers = quote.lines.flatMap(line => line.promotion ? [{ ...line.promotion, quantity: line.quantity }] : []);
+  const offerDiscount = offers.reduce((total, offer) => total + offer.discountCents * offer.quantity, 0);
+  if (!benefits) return offers.length ? <section className={styles.summary} aria-label="Sconti applicati"><h3>Vantaggi applicati</h3>
+    <ul className={styles.movements}>{offers.map(offer => <li key={offer.activationId}>{offer.title}: −{money(offer.discountCents * offer.quantity)}</li>)}</ul>
+  </section> : null;
   return <section className={styles.summary} aria-label="Sconti applicati"><h3>Vantaggi applicati</h3>
-    <dl><div><dt>Prodotti prima degli sconti</dt><dd>{money(benefits.originalSubtotalCents)}</dd></div></dl>
+    <dl><div><dt>Prodotti prima degli sconti</dt><dd>{money(benefits.originalSubtotalCents + offerDiscount)}</dd></div></dl>
+    {offers.length > 0 && <ul className={styles.movements}>{offers.map(offer => <li key={offer.activationId}>{offer.title}: −{money(offer.discountCents * offer.quantity)}</li>)}</ul>}
     {benefits.membership && <dl><div><dt>{benefits.membership.name}</dt><dd>−{money(benefits.membership.discountCents)}</dd></div></dl>}
     <p className={styles.small}>Sconti coupon</p><ul className={styles.movements}>{benefits.coupons.map(coupon => <li key={coupon.id}>{coupon.code}: −{money(coupon.discountCents)}</li>)}</ul>
     <dl><div><dt>Premio fedeltà</dt><dd>−{money(benefits.rewardDiscountCents)}{benefits.redeemedPoints > 0 ? ` (${benefits.redeemedPoints} ${benefits.redeemedPoints === 1 ? "punto" : "punti"})` : ""}</dd></div>

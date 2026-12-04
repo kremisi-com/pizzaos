@@ -1,6 +1,28 @@
-# Coupon e fedeltà
+# Promozioni, coupon e fedeltà
 
 Fonte D11/D64-D67, dopo il gruppo verificato. Il ristoratore configura programma e coupon nell'admin reale. Default modificabili: 1 punto/euro netto prodotti, premio 100 punti=5 euro prodotti, nessuna scadenza. Il cliente usa codici coupon e al massimo un premio nel checkout individuale o come host del gruppo; gli invitati non ricevono saldo o benefici propri sull'ordine comune.
+
+## Promozioni attivabili della sede
+
+Scelte approvate da Andrea il 4 dicembre 2026: prodotto singolo oppure Menu/Box collegato al catalogo pubblicato, anche in categorie nascoste. Le promozioni non sono coupon automatici né regole che cercano combinazioni nel carrello. Il servizio possiede contenuto pubblicato, condizioni, attivazioni, permessi e calcolo; gli editor restano nell'admin e i configuratori nel client.
+
+L'operatore crea, duplica, modifica, pubblica, sospende e ordina le promozioni da Marketing. Titolo, didascalia integrale, descrizione, immagine/punto focale, prodotto, formula, validità e home appartengono alla bozza autosalvata. Pubblicare è esplicito: modificare la bozza non cambia la versione cliente. Campi omessi si conservano, null cancella i valori nullable; aggiornamenti indipendenti si preservano e conflitti sullo stesso campo conservano la bozza. Pubblicazione usa la revisione salvata; risposte incerte si riconciliano prima di ripetere senza cambiare precondizioni.
+
+Le immagini si caricano o generano con il workflow persistente già usato per il menu. Generazione e applicazione sono distinte: il risultato resta anteprima finché scelto, con controllo che la foto non sia cambiata nel frattempo. Errori incerti non avviano automaticamente altre generazioni. Il ritaglio è un punto focale; titolo e didascalia sono testo dell'interfaccia, non parte della foto.
+
+La home mostra il blocco sotto Ordine di gruppo: nessuna promozione, nessun blocco; una, banner senza pallini; più, carosello scorribile. Pallini a sinistra e Visualizza promozioni a destra condividono la stessa riga esterna alle slide. Didascalia visualmente limitata a due righe con ellissi; il dato originale resta integrale. Il banner apre il dettaglio; il link apre l'elenco completo. Il dettaglio apre lo stesso configuratore del prodotto/Menu/Box, senza un secondo motore di composizione.
+
+L'aggiunta conferma una sola unità promozionale al servizio. Ogni nuova unità richiede un'attivazione distinta, sempre ripetibile, legata a sede e proprietario autenticato/ospite; nel gruppo ciascuno attiva per sé. L'identificativo nella composizione browser non contiene prezzo né autorità. Righe ordinarie e attivazioni non vengono accorpate; retry della stessa attivazione non aggiungono due volte. Il trasferimento al gruppo conserva le attivazioni e le quote già pagate restano bloccate.
+
+Prezzo totale promozionale, percentuale o fisso si applicano al prezzo base, escludendo extra e supplementi. Seguono abbonamento, coupon, premio e orario flessibile, senza consegna o importi negativi. Ogni attivazione confermata conserva condizioni e prezzi fino all'invio dell'ordine, anche se la promozione scade o viene sospesa. Modificare le scelte originariamente ammesse conserva i termini; una nuova attivazione richiede invece una promo ancora valida. La garanzia economica non prenota ingredienti o slot: disponibilità sempre rivalidata. Ordini e rimborsi mantengono lo snapshot economico.
+
+Le categorie nascoste restano tali: solo il contesto autorizzato di una promozione permette di configurare/acquistare il prodotto collegato. Prima della pubblicazione menu si riepilogano le offerte invalidate; la conferma pubblica il menu e le sospende atomicamente. Le attivazioni esistenti non vengono cancellate.
+
+Prima dell'aggiunta, le revisioni attese del pubblicato e delle condizioni commerciali del catalogo impediscono che un cambiamento durante la configurazione venga accettato silenziosamente. La bozza non pubblicata non modifica la revisione pubblica. Il recupero di un'attivazione già confermata avviene invece prima di controllare validità e revisioni correnti, conservando i termini originali anche dopo login dell'ospite.
+
+Riordinare un ordine storico conserva la composizione ma azzera riferimenti promozionali e benefici precedenti: una vecchia attivazione non viene riutilizzata. I prezzi correnti sono rivalidati dal normale checkout; per una nuova offerta occorre attivarla esplicitamente. I prodotti nascosti continuano a richiedere il percorso promozionale autorizzato.
+
+Requisiti, contratti, avanzamento e verifiche: [SDD promozioni](../../design/2026-12-04-store-promotions/design.md). Test indipendenti: `store-promotions.contract.test.ts` nel servizio e `store-promotions.contract.test.tsx` nelle due app. Implementazione e verifiche sono registrate nel riesame dello stesso SDD; nessuna prova locale attesta un deploy, una chiamata AI reale o pagamenti esterni.
 
 L'approvazione del 27 novembre per il [carrello condiviso](group-ordering.md) mantiene punti e benefici al creatore, ma limita coupon/premio ai prodotti non ancora pagati: anticipi e prezzi già confermati non vengono scontati retroattivamente. Rimborsi e relativi importi sono riconciliati dal registro server senza doppio accredito o restituzione di benefici.
 

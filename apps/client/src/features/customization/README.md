@@ -1,5 +1,7 @@
 # Product customization
 
+I configuratori operativi accettano `unitPrice` facoltativo per l'anteprima di una promozione. Risolvono prima la composizione e la validità con il catalogo originale, quindi adattano il prezzo visualizzato: il beneficio non rende invalide alternative Menu/Box più economiche. Nessun prezzo della callback viene inviato o accettato come autorevole dal servizio.
+
 Owns the guided pizza choices, price breakdown, allergen presentation, pairing suggestions, and product detail screen. The customization model exposes the selection state, reducer, and derived prices used by the client journey.
 
 The menu supplies product availability. Cart and group order own persisted lines after a choice is added; the client API adapter coordinates those writes. Ingredient and product contracts come from `@pizzaos/domain`.

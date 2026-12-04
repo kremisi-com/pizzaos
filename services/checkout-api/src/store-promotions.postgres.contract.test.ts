@@ -1,0 +1,80 @@
+// @vitest-environment node
+// Independent behavior contract, exercised through two real scoped PostgreSQL repositories.
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { Pool } from "pg";
+import { afterAll, describe, expect, it } from "vitest";
+import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "./entity-ordering-repository";
+import { createPromotionsOrderingServices } from "./promotions";
+import { createStorePromotionsService } from "./store-promotions";
+import { cart, customer, operator, root, store, TestPayments } from "./promotions/promotions.test-fixture";
+import type { OrderingState } from "./ordering-contract";
+
+const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
+const target = new URL(databaseUrl);
+if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/pizzaos_individual_test") {
+  throw new Error("Il test promozioni richiede PostgreSQL loopback, database pizzaos_individual_test.");
+}
+const admin = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 });
+const fixtures: { schema: string; pools: Pool[] }[] = [];
+afterAll(async () => {
+  try {
+    for (const f of fixtures) {
+      await Promise.all(f.pools.map(pool => pool.end())); await admin.query(`DROP SCHEMA IF EXISTS "${f.schema}" CASCADE`);
+    }
+  } finally { await admin.end(); }
+}, 15_000);
+
+async function setup() {
+  const schema = `offer_contract_${randomUUID().replaceAll("-", "")}`;
+  const pools = [0, 1].map(() => new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 3, connectionTimeoutMillis: 2000 }));
+  fixtures.push({ schema, pools }); await admin.query(`CREATE SCHEMA "${schema}"`);
+  await pools[0].query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
+  const source: OrderingState = { stores: { "store-a": store() }, memberships: [{ storeId: "store-a", email: operator.email }], orders: {}, idempotency: {}, events: [], cursor: 0 };
+  await pools[0].query("INSERT INTO individual_ordering_state(id,snapshot) VALUES (1,$1)", [JSON.stringify(source)]);
+  await pools[0].query(entityOrderingSchemaSql);
+  const dryRun = await convertOrderingStorage(pools[0], { apply: false, environment: "test" });
+  await convertOrderingStorage(pools[0], { apply: true, environment: "test", expectedSourceHash: dryRun.sourceHash });
+  await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: dryRun.sourceHash, writersStopped: true });
+  const firstRepository = createEntityOrderingRepository(pools[0]); const secondRepository = createEntityOrderingRepository(pools[1]);
+  const options = { repository: firstRepository, payments: new TestPayments(), superadminEmails: [root.email], now: () => new Date("2030-01-01T12:00:00Z"), id: randomUUID };
+  const first = createPromotionsOrderingServices(options);
+  const restarted = createPromotionsOrderingServices({ ...options, repository: secondRepository });
+  const checkoutInput = async (selected = cart()) => ({ cart: selected, fingerprint: (await first.service.quote(selected, customer)).fingerprint,
+    phone: "+393331234567", method: "cash" as const, idempotencyKey: randomUUID() });
+  return { ...first, options, checkoutInput, restarted, a: createStorePromotionsService(options), b: createStorePromotionsService({ ...options, repository: secondRepository }) };
+}
+
+describe("promozioni con persistenza per entità e due pool PostgreSQL", () => {
+  it("preserva campi indipendenti, rifiuta una precondizione superata e recupera snapshot dopo cambio pool", async () => {
+    const f = await setup(); const created = await f.a.create(operator, "store-a", { requestId: "create-offer-pg" });
+    await Promise.all([
+      f.a.save(operator, "store-a", created.id, { changes: { title: { expected: created.draft.title, value: "Offerta persistente" }, productId: { expected: created.draft.productId, value: "a" } } }),
+      f.b.save(operator, "store-a", created.id, { changes: { caption: { expected: created.draft.caption, value: "Caption indipendente" }, offer: { expected: created.draft.offer, value: { kind: "price", value: 800 } } } }),
+    ]);
+    const saved = (await f.b.adminList(operator, "store-a")).items.find(item => item.id === created.id)!;
+    expect(saved.draft).toMatchObject({ title: "Offerta persistente", caption: "Caption indipendente", productId: "a", offer: { kind: "price", value: 800 } });
+    await expect(f.a.save(operator, "store-a", created.id, { changes: { title: { expected: created.draft.title, value: "Sovrascrittura superata" } } })).rejects.toMatchObject({ code: "revision_conflict" });
+    const published = await f.b.publish(operator, "store-a", saved.id, { revision: saved.revision });
+    const activation = await f.a.activate({ actor: customer }, "store-a", published.id, { expectedRevision: (await f.a.context("store-a", published.id)).promotion.revision, expectedCatalogRevision: (await f.a.context("store-a", published.id)).catalogRevision, requestId: "activate-pg", line: { productId: "a", quantity: 1, optionIds: [], notes: "" } });
+    await f.b.suspend(operator, "store-a", published.id, { revision: published.revision });
+    expect(await f.a.list("store-a")).toEqual([]);
+    expect((await f.b.activationContext({ actor: customer }, "store-a", activation.id)).promotion.offer).toEqual({ kind: "price", value: 800 });
+    expect((await f.restarted.service.quote(cart({ lines: [activation.line] }), customer)).subtotalCents).toBe(800);
+  }, 30_000);
+
+  it("due checkout concorrenti non consumano la stessa attivazione in due ordini", async () => {
+    const f = await setup(); const created = await f.a.create(operator, "store-a", { requestId: "checkout-offer-pg" });
+    const saved = await f.a.save(operator, "store-a", created.id, { changes: {
+      title: { expected: created.draft.title, value: "Offerta concorrente" }, productId: { expected: created.draft.productId, value: "a" },
+      offer: { expected: created.draft.offer, value: { kind: "price", value: 800 } },
+    } });
+    const published = await f.a.publish(operator, "store-a", saved.id, { revision: saved.revision });
+    const activation = await f.a.activate({ actor: customer }, "store-a", published.id, { expectedRevision: (await f.a.context("store-a", published.id)).promotion.revision, expectedCatalogRevision: (await f.a.context("store-a", published.id)).catalogRevision, requestId: "checkout-activation-pg", line: { productId: "a", quantity: 1, optionIds: [], notes: "" } });
+    const selected = cart({ lines: [activation.line] }); const first = await f.checkoutInput(selected);
+    const second = { ...first, idempotencyKey: "another-order-same-activation" };
+    const outcomes = await Promise.allSettled([f.service.checkout(customer, first), f.restarted.service.checkout(customer, second)]);
+    expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const orders = await f.restarted.service.orders(customer); expect(orders).toHaveLength(1); expect(orders[0].quote.subtotalCents).toBe(800);
+  }, 30_000);
+});

@@ -42,7 +42,8 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     workspace: storeId => request(menu(storeId)),
     saveDraft: (storeId, revision, draft) => request(`${menu(storeId)}/drafts`, "PUT", { revision, draft }),
     removeDraft: (storeId, revision, draftId) => request(`${menu(storeId)}/drafts/${id(draftId)}`, "DELETE", { revision }),
-    publish: (storeId, revision, draftId) => request(`${menu(storeId)}/publish`, "POST", { revision, draftId }),
+    previewPublication: (storeId, revision, draftId) => request(`${menu(storeId)}/publication-preview`, "POST", { revision, draftId }),
+    publish: (storeId, revision, draftId, promotionRevision) => request(`${menu(storeId)}/publish`, "POST", { revision, draftId, ...(promotionRevision ? { promotionRevision } : {}) }),
     updatePublishedSuggestions: (storeId, mutation) => request(`${menu(storeId)}/published-suggestions`, "PATCH", mutation),
     uploadImage: (storeId, image) => request(`/stores/${id(storeId)}/menu-images`, "POST", image),
     imageGeneration: {

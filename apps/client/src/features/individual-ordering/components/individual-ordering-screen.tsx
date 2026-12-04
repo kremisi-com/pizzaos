@@ -21,6 +21,8 @@ import { OrderPushPrompt } from "../../order-push";
 import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./individual-ordering.module.css";
 import checkoutStyles from "./individual-checkout.module.css";
+import type { StorePromotionsClientApi } from "@pizzaos/domain";
+import { StorePromotionsCarousel, PromotionLineEditor } from "../../store-promotions";
 
 const EMPTY_CART: IndividualCart = { storeId: "", lines: [], mode: "pickup", slotId: null, notes: "" };
 const catalogTerms = (store: IndividualStore) => orderingValueSnapshot({ id: store.id, acceptingOrders: store.acceptingOrders,
@@ -67,7 +69,7 @@ function readGeneration(storeId: string): string | null {
 
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
 
-export function IndividualOrderingScreen({ view = "all", api, contactApi, promotionsApi, preferencesApi, pushApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged }: { view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void }) {
+export function IndividualOrderingScreen({ view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged }: { view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void }) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [store, setStore] = useState<IndividualStore | null>(null);
@@ -411,7 +413,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   function repeat(order: IndividualOrder) {
     setConfirmation(null);
-    changeCart({ ...order.cart, slotId: null, flexibleSlotId: undefined, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)) });
+    changeCart({ ...order.cart, slotId: null, flexibleSlotId: undefined, benefits: undefined, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)).map(line => {
+      const repeated = { ...line }; delete repeated.promotionActivationId; return repeated;
+    }) });
     setNotice("Carrello ricreato senza i prodotti segnalati indisponibili. Puoi modificarlo e verificare un nuovo totale.");
     document.getElementById("il-tuo-ordine")?.focus();
   }
@@ -431,6 +435,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     {(view === "all" || view === "menu") && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : "/accesso"} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}
     <div className={view === "cart" ? styles.cartPage : view === "checkout" ? checkoutStyles.page : styles.page}>
     {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} hasStores={stores.length > 0} />}
+    {(view === "all" || view === "menu") && store && storePromotionsApi && <StorePromotionsCarousel api={storePromotionsApi} storeId={store.id} refreshVersion={refreshVersion} />}
     {connection && <p className={styles.connection} role="status">{connection}</p>}
     {error && !(view === "checkout" && (couponError || availability)) && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => { setCatalogReload(value => value + 1); void load(); }}>Riprova caricamento</button></div>}</div>}
     {confirmation && <section ref={confirmationRef} tabIndex={-1} className={styles.confirmation} aria-labelledby="conferma-ordine">
@@ -448,7 +453,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     {loaded && stores.length === 0 && <section className={styles.card}><h2>Menu non ancora disponibile</h2><p>Non ci sono sedi disponibili per ordinare.</p><button type="button" onClick={() => void load()}>Riprova</button></section>}
     {stores.length > 0 && <>
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
-      {view === "cart" && loaded && (!error || store?.id === cart.storeId) && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} />}
+      {view === "cart" && loaded && (!error || store?.id === cart.storeId) && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}
@@ -470,11 +475,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           const adjust = (quantity: number) => {
             if (Number.isInteger(quantity) && quantity > 0 && quantity <= 100) replaceLine(index, { ...line, quantity });
           };
-          return <li key={`${line.productId}-${index}`} className={issue ? styles.needsReview : undefined}><strong>{name}</strong>
+          return <li key={line.promotionActivationId ?? `${line.productId}-${index}`} className={issue ? styles.needsReview : undefined}><strong>{name}</strong>
             <MenuLineDetails product={product} line={line} products={store?.products} avoid={preferences.avoid} showUnknown={Boolean(store?.menu)} />
-            <div className={styles.quantity}><label>Quantità {name}<input type="number" min="1" max="100" value={line.quantity} onChange={event => adjust(Number(event.target.value))} /></label>
+            {line.promotionActivationId && <p>Promozione attivata</p>}
+            <div className={styles.quantity}><label>Quantità {name}<input type="number" min="1" max={line.promotionActivationId ? 1 : 100} disabled={Boolean(line.promotionActivationId)} value={line.quantity} onChange={event => adjust(Number(event.target.value))} /></label>
               <button type="button" className={styles.secondary} onClick={() => changeCart({ ...cart, lines: cart.lines.filter((_, i) => i !== index) })}>Rimuovi</button></div>
-            {store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor store={store} product={product} line={line} avoid={preferences.avoid}
+            {line.promotionActivationId && storePromotionsApi && <PromotionLineEditor api={storePromotionsApi} storeId={cart.storeId} line={line} avoid={preferences.avoid} onSave={next => replaceLine(index, next)} />}
+            {!line.promotionActivationId && store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor store={store} product={product} line={line} avoid={preferences.avoid}
               onSave={next => replaceLine(index, next)} />}
             <label>Note per {name}<input maxLength={500} value={line.notes} onChange={event => replaceLine(index, { ...line, notes: event.target.value })} /></label></li>;
         })}</ul>}

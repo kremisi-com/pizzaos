@@ -1,5 +1,9 @@
 # @pizzaos/admin
 
+## Promozioni della sede
+
+Marketing include la [gestione delle promozioni](src/features/store-promotions/README.md): elenco, bozza autosalvata e pubblicazione esplicita, collegamento prodotto/Menu/Box, condizioni economiche, visibilità e ordine in home. L’editor mostra l’anteprima mobile di banner/dettaglio e riusa la generazione AI delle foto con applicazione esplicita. Nessuna offerta commerciale viene inserita nel template.
+
 ## Clienti, campagne e piani
 
 La scheda Marketing operativa include la [feature clienti/campagne/piani](src/features/customer-marketing/README.md): directory autorizzata, correzione nascita, coupon personali/pubblici, campagne manuali e compleanno, bozze piani con pubblicazione e rimborsi assistiti. [Flusso proprietario](../../.agents/product-definition/flows/customer-profile.md). Autosalvataggio tramite lifecycle app-local; invio e pubblicazione restano espliciti. Billing PizzaOS della demo distinto dai piani venduti dalla sede ai propri clienti.

@@ -1,0 +1,4 @@
+- [x] **service**: Contratti, persistenza, pubblicazione, attivazioni e calcolo canonico.
+- [x] **admin**: Elenco/editor autosave, anteprima, immagini e generazione AI.
+- [x] **client**: Carosello/elenco/dettaglio, configuratore e carrelli individuale/gruppo.
+- [x] **verification**: Test indipendenti, verifiche integrate e documentazione.

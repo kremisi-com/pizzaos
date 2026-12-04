@@ -60,7 +60,8 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     const publicFields = ["id", "name", "logoImageId", "logoBackgroundColor", "clientPalette", "logoCrop", "headerImageId", "publicInformation", "address", "contactPhone", "contactEmail", "acceptingOrders", "latitude", "longitude", "timeZone", "deliveryBands", "ingredients", "products", "slots", "menu", "orderSchedule", "outOfStockBehavior", "orderingSubdomain"];
     const publicStore = Object.fromEntries(publicFields.map(key => [key, store[key]]));
     const reservations = document(snapshot.reservations);
-    signal("public-store", storeId, "catalog", { store: publicStore, program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], couponUsage,
+    const offers = document(document(snapshot.storeOffers)[storeId]);
+    signal("public-store", storeId, "catalog", { store: publicStore, offers: { items: documents(offers.items).filter(item => item.published && !item.suspended).map(item => ({ id: item.id, published: item.published })), order: offers.homeOrder }, program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], couponUsage,
       occupiedSlots: ownOrders.filter(order => order.status !== "cancelled" && order.payment !== "failed" && document(order.quote).slotId).map(order => [order.id, document(order.quote).slotId]),
       stockReservations: ownOrders.flatMap(order => [
         ...(!order.reservationReleased && order.status !== "completed" && order.status !== "cancelled" && reservations[text(order.id)] ? [[order.id, reservations[text(order.id)]]] : []),
@@ -71,7 +72,7 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     signal("store", storeId, "configuration", store);
     signal("store", storeId, "orders", ownOrders);
     signal("store", storeId, "groups", ownGroups);
-    signal("store", storeId, "promotions", { program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], usage: couponUsage, movements: documents(promotions.movements).filter(item => item.storeId === storeId) });
+    signal("store", storeId, "promotions", { offers, program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], usage: couponUsage, movements: documents(promotions.movements).filter(item => item.storeId === storeId) });
     signal("store", storeId, "emails", emails.filter(item => item.storeId === storeId));
     signal("store", storeId, "deliveries", { riders: ownRiders, assignments: ownAssignments, issues: document(delivery.issues), orders: ownOrders.map(order => [order.id, order.status, order.revision]) });
     signal("store", storeId, "access", { memberships: documents(snapshot.memberships).filter(item => item.storeId === storeId), riders: ownRiders });

@@ -48,12 +48,13 @@ function newSelections(product: IndividualProduct, initialSelections?: MenuSelec
     ...initialSelections].map(choice => ({ ...choice }));
 }
 
-export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, onPairing, onChoosePairing, initialSelections }: {
+export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, onPairing, onChoosePairing, initialSelections, unitPrice }: {
   store: IndividualStore; product: IndividualProduct; line?: IndividualLine; quantity?: number;
   disabled: boolean; avoid: string[]; onClose: () => void; onSave: (line: IndividualLine) => void;
   onPairing?: (line: IndividualLine) => void;
   onChoosePairing?: (product: IndividualProduct) => void;
   initialSelections?: MenuSelection[];
+  unitPrice?: (originalUnitCents: number) => number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -71,6 +72,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
   const groups = allGroups.filter(group => sandwich ? ["dough", "ingredients", "extras"].includes(group.kind) : group.optionIds.some(id => options.get(id)?.pizza));
   const specificGroups = allGroups.filter(group => !groups.includes(group));
   const preview = resolveMenuComposition(product, selections);
+  const displayUnitCents = unitPrice?.(preview.unitCents) ?? preview.unitCents;
   const lineQuantity = line?.quantity ?? quantity;
   const canSave = !disabled && product.available && product.standaloneAvailable !== false && preview.valid;
   const requiredGroup = allGroups.find(group => selectionCount(group, selections) < group.min);
@@ -190,7 +192,7 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
             <h1 id={titleId} className={styles.heroTitle}>{product.name}</h1>
           </div>
           <p className={styles.heroDescription}>{product.description}</p>
-          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
+          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(displayUnitCents)}</span></div>
           <PizzaFoodDetails productName={product.name} composition={preview.composition}
             emptyMessage={sandwich ? "Componi il tuo panino" : undefined} />
         </section>
@@ -323,8 +325,8 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
       <div className={`${styles.stickyCtaWrapper} ${live.cta}`} aria-live="polite">
         {!preview.valid && <p className={live.status}>{sandwich ? "Controlla le scelte prima di aggiungere il panino." : "Controlla le scelte prima di aggiungere la pizza."}</p>}
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}
-          aria-label={recovered ? "Conferma modifica" : `${money(preview.unitCents * lineQuantity)} – ${line ? "Aggiorna scelta" : "Aggiungi al carrello"}`}>
-          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(preview.unitCents * lineQuantity)}</span>
+          aria-label={recovered ? "Conferma modifica" : `${money(displayUnitCents * lineQuantity)} – ${line ? "Aggiorna scelta" : "Aggiungi al carrello"}`}>
+          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(displayUnitCents * lineQuantity)}</span>
           <span className={styles.ctaDot}>·</span><span className={styles.ctaLabel}>{recovered ? "Conferma modifica" : line ? "Aggiorna scelta" : "Aggiungi al carrello"}</span>
         </button>
         {preview.composition.extraDiscountCents > 0 && <small>Sconto extra {money(preview.composition.extraDiscountCents * lineQuantity)}</small>}

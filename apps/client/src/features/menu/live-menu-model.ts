@@ -14,7 +14,7 @@ export function lineChoiceLabels(product: IndividualProduct | undefined, line: I
 
 export function lineIssue(product: IndividualProduct | undefined, line: IndividualLine, products: readonly IndividualProduct[] = []): string | undefined {
   if (!product) return "Prodotto non più nel menu";
-  if (product.standaloneAvailable === false) return "Prodotto non acquistabile singolarmente";
+  if (product.standaloneAvailable === false && !line.promotionActivationId) return "Prodotto non acquistabile singolarmente";
   if (!product.available) return "Prodotto esaurito";
   if (product.maxAvailable !== undefined && line.quantity > product.maxAvailable) {
     return `Disponibili al massimo ${product.maxAvailable} unità. Riduci la quantità.`;
@@ -37,13 +37,15 @@ export function menuSelections(line: IndividualLine): MenuSelection[] {
 }
 
 export function appendMenuLine(lines: IndividualLine[], added: IndividualLine): IndividualLine[] {
+  // Each confirmed activation is a distinct single purchase. Never merge it with ordinary lines.
+  if (added.promotionActivationId) return lines.some(line => line.promotionActivationId === added.promotionActivationId) ? lines : [...lines, added];
   const key = (line: IndividualLine) => JSON.stringify([
     line.productId, line.notes, [...line.optionIds].sort(),
     line.selections?.map(({ optionId, quantity }) => [optionId, quantity]).sort(),
     line.mealSelections?.map(choice => [choice.stepId, choice.productId, choice.quantity ?? 1, [...choice.removedIngredientIds].sort(), choice.notes, choice.doughOptionId]).sort()
   ]);
   const addedKey = key(added);
-  const index = lines.findIndex(line => key(line) === addedKey && line.quantity + added.quantity <= 100);
+  const index = lines.findIndex(line => !line.promotionActivationId && key(line) === addedKey && line.quantity + added.quantity <= 100);
   return index < 0 ? [...lines, added] : lines.map((line, current) => current === index
     ? { ...line, quantity: line.quantity + added.quantity } : line);
 }

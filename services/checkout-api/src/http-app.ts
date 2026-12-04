@@ -1,4 +1,6 @@
 import { isStoreClientPalette } from "./store-client-palette";
+import { attachOfferPrincipals, offerPrincipals } from "./store-promotions/state";
+import { offerGuestCapability } from "./store-promotions/http";
 import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } from "fastify";
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
@@ -40,6 +42,7 @@ const notes = { type: "string", maxLength: 2000 };
 const cents = { type: "integer", minimum: 0, maximum: 100000000 };
 const recipe = { type: "object", additionalProperties: { type: ["integer", "null"], minimum: 1, maximum: 100000000 } };
 const line = { type: "object", additionalProperties: false, required: ["productId", "quantity", "optionIds", "notes"], properties: {
+  promotionActivationId: text,
   kind: { enum: ["product", "pizza_taste", "pizza_formula"] }, productId: text, quantity: { type: "integer", minimum: 1, maximum: 100 },
   optionIds: { type: "array", maxItems: 50, uniqueItems: true, items: text }, notes,
   selections: { type: "array", maxItems: 50, items: { type: "object", additionalProperties: false,
@@ -223,7 +226,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (Array.isArray(cartInput.lines)) for (const entry of cartInput.lines) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return invalid();
       const row = entry as Record<string, unknown>;
-      if (Object.keys(row).some(key => !["kind", "productId", "quantity", "optionIds", "notes", "selections", "mealSelections"].includes(key)) || typeof row.quantity !== "number" || typeof row.productId !== "string" || typeof row.notes !== "string" || !Array.isArray(row.optionIds) || row.optionIds.some(value => typeof value !== "string")) return invalid();
+      if (Object.keys(row).some(key => !["promotionActivationId", "kind", "productId", "quantity", "optionIds", "notes", "selections", "mealSelections"].includes(key)) || row.promotionActivationId !== undefined && typeof row.promotionActivationId !== "string" || typeof row.quantity !== "number" || typeof row.productId !== "string" || typeof row.notes !== "string" || !Array.isArray(row.optionIds) || row.optionIds.some(value => typeof value !== "string")) return invalid();
       if (row.selections !== undefined) validateMenuSelections(row.selections, message => { throw new OrderingError("invalid_input", message); });
       if (row.mealSelections !== undefined) validateMealSelections(row.mealSelections, message => { throw new OrderingError("invalid_input", message); });
     }
@@ -235,11 +238,13 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   }
   app.post<{ Body: { cart: IndividualCart } }>("/v1/pilot/quote", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart"], additionalProperties: false, properties: { cart } } } }, async request => {
     const actor = await options.authenticate(request);
+    attachOfferPrincipals(request.body.cart, offerPrincipals({ actor, capability: offerGuestCapability(request) }));
     await options.beforeIndividualCart?.(request, request.body.cart, actor);
     return service.quote(request.body.cart, actor);
   });
   app.post<{ Body: IndividualCheckout }>("/v1/pilot/checkouts", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "fingerprint", "phone", "method", "idempotencyKey"], additionalProperties: false, properties: { cart, fingerprint: text, phone: text, method: { enum: ["card", "cash"] }, idempotencyKey: text } } } }, async request => {
     const actor = await options.authenticate(request);
+    attachOfferPrincipals(request.body.cart, offerPrincipals({ actor, capability: offerGuestCapability(request) }));
     await options.beforeIndividualCart?.(request, request.body.cart, actor);
     return service.checkout(actor, request.body);
   });

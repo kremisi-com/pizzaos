@@ -13,7 +13,9 @@ export async function reorderCustomerOrder(api: Pick<IndividualApi, "orders"> & 
   }
   // Recheck after the asynchronous read, so another tab cannot replace an uncertain attempt.
   if (readCheckoutAttempt(storage)) throw new Error("Recupera il tentativo esistente prima di riordinare.");
-  const lines = order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId));
+  const lines = order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)).map(line => {
+    const repeated = { ...line }; delete repeated.promotionActivationId; return repeated;
+  });
   if (!lines.length) throw new Error("I prodotti di questo ordine non sono disponibili. Scegli dal menu.");
   if (groups) {
     if (await recoverSharedCartAppend(groups, order.storeId)) return;

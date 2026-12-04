@@ -53,10 +53,15 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
     if (!isMenuRecord(input) || Object.keys(input).some(key => key !== "revision")) throw invalid("Controlla la revisione del menu.");
     return menu().removeDraft(await authenticate(request), request.params.id, input.revision, request.params.draftId);
   });
-  app.post<{ Params: { id: string }; Body: { revision: number; draftId: string } }>(`${menus}/publish`, async request => {
+  app.post<{ Params: { id: string }; Body: { revision: number; draftId: string } }>(`${menus}/publication-preview`, async request => {
     const input = request.body;
     if (!isMenuRecord(input) || Object.keys(input).some(key => key !== "revision" && key !== "draftId")) throw invalid("Pubblicazione non valida.");
-    return menu().publish(await authenticate(request), request.params.id, input.revision, input.draftId);
+    return menu().previewPublication(await authenticate(request), request.params.id, input.revision, input.draftId);
+  });
+  app.post<{ Params: { id: string }; Body: { revision: number; draftId: string; promotionRevision?: string } }>(`${menus}/publish`, async request => {
+    const input = request.body;
+    if (!isMenuRecord(input) || Object.keys(input).some(key => key !== "revision" && key !== "draftId" && key !== "promotionRevision") || input.promotionRevision !== undefined && typeof input.promotionRevision !== "string") throw invalid("Pubblicazione non valida.");
+    return menu().publish(await authenticate(request), request.params.id, input.revision, input.draftId, input.promotionRevision);
   });
   app.post<{ Params: { id: string }; Body: Buffer }>(images, { bodyLimit: MENU_IMAGE_BODY_LIMIT }, async request => {
     const { id } = request.params;

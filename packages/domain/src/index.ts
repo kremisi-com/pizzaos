@@ -33,3 +33,4 @@ export * from "./marketing-automations";
 export * from "./customer-memberships";
 
 export * from "./sandwich-types";
+export * from "./store-promotions";

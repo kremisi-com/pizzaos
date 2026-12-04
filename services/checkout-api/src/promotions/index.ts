@@ -9,6 +9,8 @@ import { scopedBenefits, selectionAt } from "../ordering-scope";
 import { orderingSelectionError } from "../ordering-selection";
 import { readOrdering } from "../ordering-read";
 import { customerMembershipBenefit, recordCustomerMembershipUses } from "../customer-memberships";
+import { createStorePromotionsService } from "../store-promotions";
+import { reconcileOfferUsage } from "../store-promotions/state";
 
 export interface PromotionsService {
   configuration(actor: IndividualActor | null, storeId: string): ReturnType<PromotionsApi["configuration"]>;
@@ -118,10 +120,11 @@ function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, use
   let selection; try { selection = normalizePromotionSelection(cart.benefits ?? { couponCodes: [], redeemReward: false }); } catch { return invalid(); }
   if (selection.couponCodes.length === 0 && !selection.redeemReward && !membership) return quote;
   const customer = actor(user); const config = program(state, cart.storeId);
+  const eligibleMinimumSubtotal = quote.lines.reduce((sum, line) => sum + (line.promotion?.originalUnitCents ?? line.unitCents) * line.quantity, 0);
   const selected = selection.couponCodes.map(code => {
     const coupon = coupons(state, cart.storeId).find(item => item.code === code);
     if (coupon?.customerIds?.length && !coupon.customerIds.includes(customer.id)) fail("coupon_unavailable", "Il coupon non è disponibile per questo account.");
-    if (!coupon || !coupon.active || (coupon.startsAt && Date.parse(coupon.startsAt) > now.getTime()) || (coupon.endsAt && Date.parse(coupon.endsAt) <= now.getTime()) || quote.subtotalCents < coupon.minimumCents) fail("coupon_unavailable", "Coupon non disponibile per questo carrello.");
+    if (!coupon || !coupon.active || (coupon.startsAt && Date.parse(coupon.startsAt) > now.getTime()) || (coupon.endsAt && Date.parse(coupon.endsAt) <= now.getTime()) || eligibleMinimumSubtotal < coupon.minimumCents) fail("coupon_unavailable", "Coupon non disponibile per questo carrello.");
     const global = usage(state, cart.storeId, coupon.id); const personal = usage(state, cart.storeId, coupon.id, customer.id);
     if ((coupon.globalLimit !== null && global.reserved + global.consumed >= coupon.globalLimit) || (coupon.perCustomerLimit !== null && personal.reserved + personal.consumed >= coupon.perCustomerLimit)) fail("coupon_limit_reached", "Il limite di utilizzo del coupon è stato raggiunto.");
     return { coupon, global, personal };
@@ -183,7 +186,7 @@ export function createPromotionsOrderingServices(options: OrderingServiceOptions
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID;
   const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
     const previous = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
-    const result = await work(state, context); recordCustomerMembershipUses(state, previous); journal(state, previous, now()); return result;
+    const result = await work(state, context); reconcileOfferUsage(state, new Set(previous.keys())); recordCustomerMembershipUses(state, previous); journal(state, previous, now()); return result;
   }, selection) };
   const operational = createOperationalServices({ ...options, repository: decorated, priceQuote: (state, cart, quote, user) => pricing(state, cart, quote, user, now()) });
   const repository = operational.repository;
@@ -211,7 +214,7 @@ export function createPromotionsOrderingServices(options: OrderingServiceOptions
     }, selectionAt({ kind: "promotions", operation: "save-coupon", storeId, actorId: user?.id, actorEmail: user?.email, couponId: input.id, couponCode: input.code }, now)),
     wallet: async (input, storeId) => { const user = actor(input); return readOrdering(repository, state => { store(state, storeId); return structuredClone(wallet(state, storeId, user.id)); }, selectionAt({ kind: "promotions", operation: "wallet", storeId, customerId: user.id, actorId: user.id, actorEmail: user.email }, now)); }
   };
-  return { ...operational, promotions };
+  return { ...operational, promotions, offers: createStorePromotionsService({ ...options, repository }) };
 }
 
 export function registerPromotionRoutes(app: FastifyInstance, options: { promotions: PromotionsService; authenticate: (request: FastifyRequest) => Promise<IndividualActor | null> }): void {

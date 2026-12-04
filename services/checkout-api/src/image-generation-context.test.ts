@@ -14,7 +14,7 @@ const store: IndividualStore = { id: "store", name: "Locale", latitude: 0, longi
 const actor = { id: "operator", name: "Operatore", email: "operator@example.test" };
 function fixture(value = draft, catalog = store) {
   const menu: MenuOperations = { workspace: vi.fn(async () => ({ revision: 1, published: { ...draft, id: "published" }, drafts: [value] })),
-    saveDraft: vi.fn(), removeDraft: vi.fn(), publish: vi.fn(), updatePublishedSuggestions: vi.fn(), imageAccess: vi.fn(), preferences: vi.fn(), savePreferences: vi.fn() };
+    saveDraft: vi.fn(), removeDraft: vi.fn(), publish: vi.fn(), previewPublication: vi.fn(), updatePublishedSuggestions: vi.fn(), imageAccess: vi.fn(), preferences: vi.fn(), savePreferences: vi.fn() };
   return { menu, catalog: vi.fn(async () => catalog) };
 }
 describe("saved image context", () => {

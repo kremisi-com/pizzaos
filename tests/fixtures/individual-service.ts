@@ -4,6 +4,8 @@ import type { IndividualActor, IndividualStore } from "@pizzaos/domain";
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
+import { createStorePromotionsService } from "../../services/checkout-api/src/store-promotions";
+import { registerStorePromotionRoutes } from "../../services/checkout-api/src/store-promotions/http";
 import { createOperationalEmailServices, registerOperationalEmailRoutes } from "../../services/checkout-api/src/operational-emails";
 import { createOperationalWorkers } from "../../services/checkout-api/src/reconciliation-worker";
 import { createDemoAccess } from "../../services/checkout-api/src/demo-access";
@@ -178,6 +180,8 @@ if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request
 });
 registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate });
 registerPromotionRoutes(app, { promotions: operational.promotions, authenticate });
+const offers = createStorePromotionsService({ repository: operational.repository, payments, storeImages, superadminEmails: [actors.superadmin.email] });
+registerStorePromotionRoutes(app, { offers, authenticate, images: storeImages });
 registerCustomerProfileRoutes(app, { profiles, authenticate });
 registerCustomerEngagementRoutes(app, { engagement, authenticate });
 registerCustomerMembershipRoutes(app, { memberships, authenticate });

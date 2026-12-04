@@ -14,7 +14,7 @@ function optionCount(group: MenuOptionGroup, choices: MenuSelection[]): number {
   return choices.reduce((count, choice) => count + (group.optionIds.includes(choice.optionId) ? choice.quantity : 0), 0);
 }
 
-function ConfigurationDialog(props: Parameters<typeof GenericConfigurationDialog>[0]) {
+export function MenuProductConfigurator(props: Parameters<typeof GenericConfigurationDialog>[0]) {
   const [pairing, setPairing] = useState<IndividualProduct | null>(null);
   const currentProduct = props.store.products.find(item => item.id === props.product.id) ?? props.product;
   function choosePairing(product: IndividualProduct) {
@@ -24,19 +24,19 @@ function ConfigurationDialog(props: Parameters<typeof GenericConfigurationDialog
   }
   const configuredProps = { ...props, product: currentProduct, disabled: props.disabled || currentProduct.standaloneAvailable === false,
     onSave: (line: IndividualLine) => { if (currentProduct.standaloneAvailable !== false) props.onSave(line); } };
-  const onChoosePairing = props.line ? undefined : choosePairing;
+  const onChoosePairing = props.line || props.quantityLimit === 1 ? undefined : choosePairing;
   return <>
     {productType(props.product) === "meal" ? <MealConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />
       : productType(props.product) === "box" ? <BoxConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />
       : props.product.pizza || productType(props.product) === "sandwich"
         ? <LivePizzaEditor {...configuredProps} onChoosePairing={onChoosePairing} />
         : <GenericConfigurationDialog {...configuredProps} onChoosePairing={onChoosePairing} />}
-    {pairing && <ConfigurationDialog {...props} product={pairing} line={undefined} quantity={1} edit={false}
+    {pairing && <MenuProductConfigurator {...props} product={pairing} line={undefined} quantity={1} edit={false}
       initialSelections={undefined} onClose={() => setPairing(null)} />}
   </>;
 }
 
-function GenericConfigurationDialog({ store, product, line, disabled, avoid, onClose, onSave, quantity = 1, edit = false, onChoosePairing }: {
+function GenericConfigurationDialog({ store, product, line, disabled, avoid, onClose, onSave, quantity = 1, quantityLimit = 100, unitPrice, edit = false, onChoosePairing }: {
   store: IndividualStore;
   product: IndividualProduct;
   line?: IndividualLine;
@@ -45,6 +45,8 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
   onClose: () => void;
   onSave: (line: IndividualLine) => void;
   quantity?: number;
+  quantityLimit?: number;
+  unitPrice?: (originalUnitCents: number) => number;
   edit?: boolean;
   initialSelections?: MenuSelection[];
   onChoosePairing?: (product: IndividualProduct) => void;
@@ -59,6 +61,7 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
   const configured = groups.length > 0;
   const [lineQuantity, setLineQuantity] = useState(line?.quantity ?? quantity);
   const preview = resolveMenuComposition(product, choices);
+  const displayUnitCents = unitPrice?.(preview.unitCents) ?? preview.unitCents;
   const canSave = !disabled && product.available && preview.valid;
 
   useEffect(() => {
@@ -154,16 +157,16 @@ function GenericConfigurationDialog({ store, product, line, disabled, avoid, onC
       </div>
       <footer className={styles.dialogFoot}>
         <div className={styles.priceQuantity}>
-          <div aria-live="polite"><strong>{menuMoney(preview.unitCents * lineQuantity)}</strong>
-          {lineQuantity > 1 && <small>{lineQuantity} × {menuMoney(preview.unitCents)}</small>}
+          <div aria-live="polite"><strong>{menuMoney(displayUnitCents * lineQuantity)}</strong>
+          {lineQuantity > 1 && <small>{lineQuantity} × {menuMoney(displayUnitCents)}</small>}
           {preview.composition.extraDiscountCents > 0 && <small>Sconto extra {menuMoney(preview.composition.extraDiscountCents * lineQuantity)}</small>}
           </div>
           <div className={styles.stepper} role="group" aria-label={`Quantità ${product.name}`}>
             <button type="button" aria-label={`Diminuisci quantità ${product.name}`} disabled={disabled || lineQuantity <= 1}
               onClick={() => setLineQuantity(current => Math.max(1, current - 1))}>−</button>
             <output aria-label={`Quantità ${product.name}`} aria-live="polite">{lineQuantity}</output>
-            <button type="button" aria-label={`Aumenta quantità ${product.name}`} disabled={disabled || lineQuantity >= 100}
-              onClick={() => setLineQuantity(current => Math.min(100, current + 1))}>+</button>
+            <button type="button" aria-label={`Aumenta quantità ${product.name}`} disabled={disabled || lineQuantity >= quantityLimit}
+              onClick={() => setLineQuantity(current => Math.min(quantityLimit, current + 1))}>+</button>
           </div>
         </div>
         <button type="submit" disabled={!canSave}>{recovered ? "Conferma modifica" : edit ? "Aggiorna scelta" : "Aggiungi"}</button>
@@ -181,7 +184,7 @@ export function MenuLineEditor({ store, product, line, quantity, disabled = fals
     <button className={className ?? styles.textButton} type="button" disabled={disabled || !product.available} onClick={() => setOpen(true)}>
       {line ? `Modifica ${product.name}` : `Personalizza ${product.name}`}
     </button>
-    {open && <ConfigurationDialog store={store} product={product} line={line} quantity={quantity} disabled={disabled} avoid={avoid} onClose={() => setOpen(false)} onSave={onSave} edit={Boolean(line)} />}
+    {open && <MenuProductConfigurator store={store} product={product} line={line} quantity={quantity} disabled={disabled} avoid={avoid} onClose={() => setOpen(false)} onSave={onSave} edit={Boolean(line)} />}
   </>;
 }
 
@@ -231,7 +234,7 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
       <Image className={styles.photo} unoptimized src={image.src} alt="" width={160} height={160} />
       {image.overlay && <Image className={styles.photoOverlay} unoptimized src={image.overlay} alt="" width={160} height={160} />}
     </div>}
-    {configuring && <ConfigurationDialog store={store} product={product} disabled={disabled} avoid={preferences.avoid}
+    {configuring && <MenuProductConfigurator store={store} product={product} disabled={disabled} avoid={preferences.avoid}
       initialSelections={initialSelections} onClose={() => setConfiguring(false)} onSave={onAdd} />}
   </article>;
 }

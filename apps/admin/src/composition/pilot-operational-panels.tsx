@@ -12,6 +12,8 @@ import { createPromotionsApi } from "./api/promotions-api";
 import { createOperationalEmailApi } from "./api/operational-email-api";
 import { CustomerMarketingPanel } from "../features/customer-marketing";
 import { createCustomerMarketingApi, createCustomerPlansAdminApi } from "./api/customer-marketing-api";
+import { StorePromotionsPanel } from "../features/store-promotions";
+import { createStorePromotionsAdminApi } from "./api/store-promotions-api";
 
 export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVersion, onChanged, riderHref }: {
   tab: "delivery" | "analytics" | "marketing" | "integrations";
@@ -28,12 +30,14 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   const emailApi = useMemo(() => createOperationalEmailApi(), []);
   const customerMarketingApi = useMemo(() => createCustomerMarketingApi(), []);
   const customerPlansApi = useMemo(() => createCustomerPlansAdminApi(), []);
+  const storePromotionsApi = useMemo(() => createStorePromotionsAdminApi(), []);
   const [marketingVersion, setMarketingVersion] = useState(0);
 
   if (tab === "integrations") return <OperationalEmailPanel api={emailApi} storeId={storeId} refreshVersion={refreshVersion} />;
   if (tab === "analytics") return <PilotAnalyticsPanel storeId={storeId} api={analyticsApi} refreshVersion={refreshVersion} />;
   if (tab === "marketing") return store
-    ? <><PromotionAdminPanel key={`promotions:${storeId}`} storeId={storeId} products={store.products} api={promotionsApi} refreshVersion={refreshVersion}
+    ? <><StorePromotionsPanel key={`offers:${storeId}`} storeId={storeId} storeName={store.name} palette={store.clientPalette} products={store.products} api={storePromotionsApi} refreshVersion={refreshVersion} />
+      <PromotionAdminPanel key={`promotions:${storeId}`} storeId={storeId} products={store.products} api={promotionsApi} refreshVersion={refreshVersion}
       onChanged={() => { setMarketingVersion(value => value + 1); onChanged(); }} />
       <CustomerMarketingPanel key={`customers:${storeId}`} storeId={storeId} products={store.products} api={customerMarketingApi} plansApi={customerPlansApi} promotionsApi={promotionsApi} refreshVersion={refreshVersion + marketingVersion} /></>
     : <p role="status">Caricamento del catalogo promozioni…</p>;

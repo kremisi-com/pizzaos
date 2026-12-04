@@ -27,9 +27,10 @@ function firstInvalidPhase(product: IndividualProduct, selections: MealSelection
   return product.meal?.steps.findIndex((step, index) => !validPhase(product, index, selections.find(item => item.stepId === step.id), products)) ?? -1;
 }
 
-export function MealConfigurationDialog({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, edit, onChoosePairing }: {
+export function MealConfigurationDialog({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, edit, onChoosePairing, unitPrice }: {
   store: IndividualStore; product: IndividualProduct; line?: IndividualLine; quantity?: number; disabled: boolean;
   onChoosePairing?: (product: IndividualProduct) => void;
+  unitPrice?: (originalUnitCents: number) => number;
   avoid: string[]; onClose: () => void; onSave: (line: IndividualLine) => void; edit?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -61,6 +62,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
     else if (!steps.some(step => step.id === openStepId)) setOpenStepId(steps[0]?.id ?? null);
   }
   const preview = resolveMealComposition(product, selections, store.products);
+  const displayUnitCents = unitPrice?.(preview.unitCents) ?? preview.unitCents;
   const count = line?.quantity ?? quantity;
   const orderingDisabled = disabled || !store.acceptingOrders || product.standaloneAvailable === false;
   const canSave = !orderingDisabled && product.available && preview.valid;
@@ -138,7 +140,7 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
           </div>
           <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product.name}</h1></div>
           <p className={styles.heroDescription}>{product.description}</p>
-          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
+          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(displayUnitCents)}</span></div>
           <PizzaFoodDetails productName={product.name} composition={preview.composition} emptyMessage="" />
         </section>
       </ProductDetailCover>
@@ -196,8 +198,8 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
       </section>
       <div className={styles.stickyCtaWrapper} aria-live="polite">
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}
-          aria-label={recovered ? action : `${money(preview.unitCents * count)} – ${action}`}>
-          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(preview.unitCents * count)}</span>
+          aria-label={recovered ? action : `${money(displayUnitCents * count)} – ${action}`}>
+          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(displayUnitCents * count)}</span>
           <span className={styles.ctaDot}>·</span><span className={styles.ctaLabel}>{action}</span>
         </button>
       </div>

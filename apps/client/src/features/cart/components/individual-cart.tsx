@@ -2,7 +2,8 @@
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { ReactNode } from "react";
-import type { IndividualCart, IndividualStore } from "@pizzaos/domain";
+import type { IndividualCart, IndividualStore, StorePromotionsClientApi } from "@pizzaos/domain";
+import { PromotionLineEditor, usePromotionLineContexts, promotionPreviewCatalog, promotionUnitPrice } from "../../store-promotions";
 import { MenuLineDetails, MenuLineEditor } from "../../menu";
 import { CartProductRow } from "./cart-product-row";
 import { OrderActionDock } from "./order-action-dock";
@@ -12,19 +13,24 @@ import liveStyles from "./operational-cart.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 
-export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification }: {
+export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification, storePromotionsApi, refreshVersion = 0 }: {
   cart: IndividualCart; store: IndividualStore | null; avoid: string[]; disabled: boolean;
   onChange: (cart: IndividualCart) => void;
   modification?: { header: ReactNode; purchased: ReactNode; purchasedCount: number };
+  storePromotionsApi?: StorePromotionsClientApi; refreshVersion?: number;
 }) {
+  const contexts = usePromotionLineContexts(storePromotionsApi, cart.storeId, cart.lines, refreshVersion);
   if (!store || store.id !== cart.storeId) return <p role="status">Caricamento del menu…</p>;
 
   const rows = cart.lines.map((line, index) => {
-    const product = store?.products.find(item => item.id === line.productId);
+    const context = line.promotionActivationId ? contexts[line.promotionActivationId] : undefined;
+    const catalog = context ? promotionPreviewCatalog(context.catalog, context.promotion) : store;
+    const product = catalog?.products.find(item => item.id === line.productId);
     const preview = product && (isCatalogBundle(product)
-      ? resolveMealComposition(product, line.mealSelections ?? [], store?.products ?? [])
+      ? resolveMealComposition(product, line.mealSelections ?? [], catalog?.products ?? [])
       : resolveMenuComposition(product, line.selections ?? line.optionIds.map(optionId => ({ optionId, quantity: 1 }))));
-    return { line, index, product, amount: preview ? preview.unitCents * line.quantity : null };
+    return { line, index, product, catalog, context, amount: line.promotionActivationId && !context ? null : preview
+      ? (context ? promotionUnitPrice(context.catalog, context.promotion, preview.unitCents) : preview.unitCents) * line.quantity : null };
   });
   const subtotal = rows.every(row => row.amount !== null) ? rows.reduce((sum, row) => sum + (row.amount ?? 0), 0) : null;
   const count = cart.lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -48,14 +54,16 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
       <a className={styles.menuLink} href="/ordina#il-menu">Sfoglia il menu →</a>
     </div> : <>
       <section className={styles.itemsSection} aria-label="Prodotti nel carrello">
-        {rows.map(({ line, index, product, amount }) => {
+        {rows.map(({ line, index, product, amount, catalog, context }) => {
           const name = product?.name ?? "Prodotto non più nel menu";
-          return <CartProductRow key={`${line.productId}-${index}`} name={name} quantity={line.quantity} amount={amount} disabled={disabled}
-            onQuantity={next => quantity(index, next)} onRemove={() => remove(index)} details={<>
-              <MenuLineDetails product={product} line={line} products={store?.products} avoid={avoid} showUnknown={Boolean(store?.menu)} />
+          return <CartProductRow key={line.promotionActivationId ?? `${line.productId}-${index}`} name={name} quantity={line.quantity} amount={amount} disabled={disabled}
+            onQuantity={line.promotionActivationId ? undefined : next => quantity(index, next)} onRemove={() => remove(index)} details={<>
+              {line.promotionActivationId && <p>{context?.promotion.title ?? "Promozione attivata"}</p>}
+              <MenuLineDetails product={product} line={line} products={catalog?.products} avoid={avoid} showUnknown={Boolean(store?.menu)} />
               {line.notes && <p className={styles.itemNotes}>{line.notes}</p>}
             </>}>
-            {store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor className={styles.removeButton} store={store} product={product} line={line} avoid={avoid} disabled={disabled}
+            {line.promotionActivationId && storePromotionsApi && <PromotionLineEditor api={storePromotionsApi} storeId={cart.storeId} line={line} disabled={disabled} avoid={avoid} onSave={next => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? next : item) })} />}
+            {!line.promotionActivationId && store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor className={styles.removeButton} store={store} product={product} line={line} avoid={avoid} disabled={disabled}
               onSave={next => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? next : item) })} />}
             <label>Note per {name}<input maxLength={500} disabled={disabled} value={line.notes} onChange={event => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? { ...item, notes: event.target.value } : item) })} /></label>
           </CartProductRow>;

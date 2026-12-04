@@ -45,6 +45,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
     && (cart.flexibleSlotId === undefined || typeof cart.flexibleSlotId === "string" && typeof cart.slotId === "string")
     && (cart.benefits === undefined || isSelection(cart.benefits))
     && Array.isArray(cart.lines) && cart.lines.every(line => line && typeof line.productId === "string"
+      && (line.promotionActivationId === undefined || typeof line.promotionActivationId === "string" && line.promotionActivationId.length > 0 && line.promotionActivationId.length <= 200 && line.quantity === 1)
       && (line.kind === undefined || ["product", "pizza_taste", "pizza_formula"].includes(line.kind))
       && Number.isInteger(line.quantity) && line.quantity > 0 && typeof line.notes === "string"
       && Array.isArray(line.optionIds) && line.optionIds.every((id: unknown) => typeof id === "string")
@@ -107,6 +108,7 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
   return {
     storeId: cart.storeId,
     lines: cart.lines.map(line => ({
+      ...(line.promotionActivationId ? { promotionActivationId: line.promotionActivationId } : {}),
       ...(line.kind ? { kind: line.kind } : {}),
       productId: line.productId, quantity: line.quantity, optionIds: [...line.optionIds], notes: line.notes,
       ...(line.selections ? { selections: line.selections.map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),

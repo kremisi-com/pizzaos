@@ -9,6 +9,7 @@ import styles from "./menu-image-generator.module.css";
 import type { MenuPhotoContent } from "./menu-product-photo";
 
 export interface MenuImageGeneratorProps {
+  imagePath?: (storeId: string, imageId: string) => string;
   photoContent?: MenuPhotoContent;
   api: MenuImageGenerationApi;
   storeId: string;
@@ -32,7 +33,7 @@ function active(result: MenuImageGeneration | null): boolean {
 }
 
 /** Image generation never writes the menu. The owning editor applies the chosen image. */
-export function MenuImageGenerator({ photoContent, api, storeId, draftId, productId, imageId, disabled = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
+export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, api, storeId, draftId, productId, imageId, disabled = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
   const identity = JSON.stringify([storeId, draftId, productId]);
   const titleId = useId();
   const readVersion = useRef(0);
@@ -203,7 +204,7 @@ export function MenuImageGenerator({ photoContent, api, storeId, draftId, produc
     {photoContent ? <div className={styles.photoContent}>
       {ready ? <>
         <p className={styles.previewLabel}>Immagine generata</p>
-        <Image src={menuImagePath(storeId, result.imageId!)} alt="Anteprima generata del prodotto" width={480} height={480} unoptimized className={styles.inlinePreview} />
+        <Image src={imagePath(storeId, result.imageId!)} alt="Anteprima generata del prodotto" width={480} height={480} unoptimized className={styles.inlinePreview} />
         {!open && error && <p role="alert" className={styles.error}>{error}</p>}
         <div className={styles.photoActions}>{useButton}
           <button ref={trigger} type="button" className={styles.secondary} disabled={applying} onClick={() => void show()}>Rigenera</button></div>
@@ -221,7 +222,7 @@ export function MenuImageGenerator({ photoContent, api, storeId, draftId, produc
         <label><input type="radio" name="image-generation-source" checked={mode === "photo"} onChange={() => { setMode("photo"); request.current = null; }} />Una foto</label>
       </fieldset>
       {mode === "data" ? <p className={styles.hint}>Usiamo titolo, descrizione e ingredienti del prodotto salvato.</p> : <div className={styles.reference}>
-        {(source?.id ?? imageId) && <Image src={menuImagePath(storeId, source?.id ?? imageId!)} alt="Foto di partenza" width={100} height={100} unoptimized />}
+        {(source?.id ?? imageId) && <Image src={imagePath(storeId, source?.id ?? imageId!)} alt="Foto di partenza" width={100} height={100} unoptimized />}
         <div><p>{source?.name ?? (imageId ? "Foto attuale del prodotto" : "Carica una foto di partenza")}</p>
           <label className={styles.upload}>Carica foto di partenza<input aria-label="Carica foto di partenza" type="file" accept="image/jpeg,image/png,image/webp"
             disabled={lockedInput} onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }} /></label>
@@ -237,7 +238,7 @@ export function MenuImageGenerator({ photoContent, api, storeId, draftId, produc
       {result?.status === "failed" && <p role="alert" className={styles.error}>{result.message ?? "Generazione non riuscita. Puoi riprovare."}</p>}
       {result?.status === "uncertain" && <p role="alert" className={styles.error}>{result.message ?? "L’esito della generazione non è verificabile. Una nuova generazione può comportare un altro consumo."}</p>}
       {result?.status === "succeeded" && result.imageId && <section className={styles.preview} aria-label="Anteprima generata"><h3>Immagine generata</h3>
-        <Image src={menuImagePath(storeId, result.imageId)} alt="Anteprima generata del prodotto" width={512} height={512} unoptimized /></section>}
+        <Image src={imagePath(storeId, result.imageId)} alt="Anteprima generata del prodotto" width={512} height={512} unoptimized /></section>}
       <footer className={styles.footer}>
         {ready && useButton}
         {reconcile ? <Button type="button" disabled={sending} onClick={() => void reconcileRequest()}>Verifica esito</Button> : <Button type="button" variant={result?.status === "succeeded" ? "secondary" : "primary"}

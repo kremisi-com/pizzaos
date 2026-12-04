@@ -1,0 +1,35 @@
+.carousel { margin: 20px 0 32px; min-width: 0; }
+.track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; border-radius: 22px; }
+.track::-webkit-scrollbar { display: none; }
+.banner { flex: 0 0 100%; min-width: 0; min-height: 180px; position: relative; overflow: hidden; scroll-snap-align: start; border-radius: 22px; background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); text-decoration: none; display: flex; align-items: center; }
+.bannerImage { object-fit: cover; }
+.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #fff4e3 0%, #fff4e3f5 30%, #fff4e300 75%); }
+.bannerText { position: relative; z-index: 1; width: 52%; padding: 28px; box-sizing: border-box; }
+.bannerText h2 { color: var(--pizzaos-color-foreground); font-size: clamp(1.15rem, 4vw, 1.65rem); line-height: 1.15; margin: 0 0 12px; overflow-wrap: anywhere; }
+.bannerText p { color: var(--pizzaos-color-foreground); font-weight: 400; font-size: .9rem; line-height: 1.4; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 6px; }
+.controls a { color: var(--pizzaos-color-primary-text); font-size: .85rem; font-weight: 600; text-decoration: none; }
+.dots { display: flex; align-items: center; gap: 2px; }
+.dot, .activeDot { appearance: none; border: 0; background: transparent; padding: 14px 7px; cursor: pointer; }
+/* Keep the minimal pagination independent of the ordering page's general button skin. */
+.carousel .dots button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; min-width: 24px; min-height: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.dot::after, .activeDot::after { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--pizzaos-color-border); }
+.activeDot::after { background: var(--pizzaos-color-primary); }
+.page { max-width: 800px; margin: 0 auto; padding: 24px 20px 120px; color: var(--pizzaos-color-foreground); }
+.page a { color: var(--pizzaos-color-primary-text); }
+.page h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.08; margin: 24px 0 16px; }
+.hero { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 24px; margin: 24px 0; background: var(--pizzaos-color-surface-muted); }
+.hero img { object-fit: cover; }
+.description { white-space: pre-wrap; line-height: 1.65; }
+.offer { background: var(--pizzaos-color-surface-muted); border: 1px solid var(--pizzaos-color-border); border-radius: 16px; padding: 18px; margin: 24px 0; }
+.primary { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 16px; box-sizing: border-box; border: 0; border-radius: 16px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-weight: 650; cursor: pointer; }
+.primary:disabled { opacity: .6; cursor: default; }
+.list { display: grid; gap: 20px; margin-top: 24px; }
+.list .banner { min-height: 190px; }
+.notice { padding: 14px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; background: var(--pizzaos-color-surface-muted); }
+.error { color: var(--pizzaos-color-danger-text, #9f2525); }
+.edit { border: 0; background: transparent; color: var(--pizzaos-color-primary-text); text-decoration: underline; font: inherit; cursor: pointer; padding: 10px 0; }
+.badge { font-size: .8rem; color: var(--pizzaos-color-primary-text); }
+.track:focus-visible, .controls a:focus-visible, .controls button:focus-visible, .primary:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .track { scroll-behavior: auto; } }
+@media (max-width: 420px) { .bannerText { width: 59%; padding: 22px 18px; } .controls a { font-size: .8rem; } }

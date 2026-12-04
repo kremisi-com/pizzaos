@@ -33,6 +33,11 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
     }
   }
   const stores = document(snapshot.stores); const orders = documents(snapshot.orders); const groups = documents(snapshot.groups);
+  for (const [storeId, value] of Object.entries(document(snapshot.storeOffers))) {
+    const offers = document(value); const src = source("store-offers", storeId);
+    src.signal("store", storeId, "promotions", offers);
+    src.signal("public-store", storeId, "catalog", { items: documents(offers.items).filter(item => item.published && !item.suspended).map(item => ({ id: item.id, published: item.published })), order: offers.homeOrder });
+  }
   const delivery = document(snapshot.delivery); const riders = document(delivery.riders);
   const assignments = document(delivery.assignments); const issues = document(delivery.issues);
   for (const [storeId, value] of Object.entries(stores)) {

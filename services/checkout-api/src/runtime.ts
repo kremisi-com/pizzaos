@@ -1,4 +1,5 @@
 import { registerOrderPushRoutes } from "./order-push/http";
+import { registerStorePromotionRoutes } from "./store-promotions/http";
 import Stripe from "stripe";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
@@ -48,6 +49,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
+    registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });
     registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate: auth.authenticate });
     if (config.realtime) registerRealtimeRoutes(app, { pool, repository: operational.repository, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain });

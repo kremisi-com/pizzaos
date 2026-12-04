@@ -15,6 +15,8 @@ import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../c
 import { GroupCheckout } from "./group-checkout";
 import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./persistent-group-screen.module.css";
+import type { StorePromotionsClientApi } from "@pizzaos/domain";
+import { StorePromotionsCarousel, PromotionLineEditor, usePromotionLineContexts, promotionPreviewCatalog, promotionUnitPrice } from "../../store-promotions";
 
 export type SharedCartView = "share" | "menu" | "cart" | "checkout";
 const confirmedTerms = (value: GroupQuote) => JSON.stringify([value.quote.subtotalCents, value.quote.deliveryCents,
@@ -93,28 +95,36 @@ function LineNote({ title, personName, value, disabled, onSave }: { title: strin
     onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></label>;
 }
 
-function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove }: {
+function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi }: {
   person: GroupParticipant; store: IndividualStore | null; editable: boolean; busy: boolean; avoid: string[];
   onReplace: (lines: IndividualLine[]) => void; onRemove?: () => void;
+  storePromotionsApi?: StorePromotionsClientApi;
 }) {
+  const contexts = usePromotionLineContexts(storePromotionsApi, store?.id ?? "", person.lines);
   return <section aria-label={person.name} className={person.lines.length ? styles.choices : `${styles.choices} ${styles.emptyChoices}`}>
     {person.lines.length === 0 && <p className={styles.small}>Nessun articolo scelto.</p>}
     <div>{person.lines.map((line, index) => {
-      const product = store?.products.find(item => item.id === line.productId);
+      const context = line.promotionActivationId ? contexts[line.promotionActivationId] : undefined;
+      const catalog = context ? promotionPreviewCatalog(context.catalog, context.promotion) : store;
+      const product = catalog?.products.find(item => item.id === line.productId);
       const frozen = lockedPayment(person.payment) ? person.quotedLines?.[index] : undefined;
       const title = frozen?.name ?? product?.name ?? line.productId;
-      const price = frozen ? frozen.quantity * frozen.unitCents : lockedPayment(person.payment) ? null : estimate([line], store);
-      return <CartProductRow key={`${line.productId}-${index}`} name={title} title={<>{line.quantity} × {title}</>} quantity={line.quantity} amount={price} disabled={busy} ariaSuffix={` di ${person.name}`}
-        onQuantity={editable ? next => onReplace(next === 0 ? person.lines.filter((_, i) => i !== index) : person.lines.map((item, i) => i === index ? { ...item, quantity: next } : item)) : undefined}
+      const estimateCents = estimate([line], catalog);
+      const price = frozen ? frozen.quantity * frozen.unitCents : lockedPayment(person.payment) || line.promotionActivationId && !context ? null
+        : context && estimateCents !== null ? promotionUnitPrice(context.catalog, context.promotion, estimateCents) : estimateCents;
+      return <CartProductRow key={line.promotionActivationId ?? `${line.productId}-${index}`} name={title} title={<>{line.quantity} × {title}</>} quantity={line.quantity} amount={price} disabled={busy} ariaSuffix={` di ${person.name}`}
+        onQuantity={editable && !line.promotionActivationId ? next => onReplace(next === 0 ? person.lines.filter((_, i) => i !== index) : person.lines.map((item, i) => i === index ? { ...item, quantity: next } : item)) : undefined}
         onRemove={editable ? () => onReplace(person.lines.filter((_, i) => i !== index)) : undefined} details={<>
         {lockedPayment(person.payment) ? frozen?.composition && <><MealCompositionDetails composition={frozen.composition} />{frozen.composition.choices.length > 0 && <p className={styles.small}>{frozen.composition.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</p>}</>
-          : <MenuLineDetails product={product} line={line} products={store?.products} avoid={avoid} showUnknown={Boolean(store?.menu)} />}
+          : <MenuLineDetails product={product} line={line} products={catalog?.products} avoid={avoid} showUnknown={Boolean(store?.menu)} />}
+        {line.promotionActivationId && <p className={styles.small}>{context?.promotion.title ?? "Promozione attivata"}</p>}
         {!editable && (frozen?.notes ?? line.notes) && <p className={styles.small}>{frozen?.notes ?? line.notes}</p>}
         </>}>
         {editable ? <LineNote title={title} personName={person.name} value={line.notes} disabled={busy}
           onSave={notes => onReplace(person.lines.map((item, i) => i === index ? { ...item, notes } : item))} /> : null}
         {editable && <div className={styles.row}>
-          {store && product && <MenuLineEditor className={cartPresentationStyles.removeButton} store={store} product={product} line={line} disabled={busy} avoid={avoid}
+          {line.promotionActivationId && store && storePromotionsApi && <PromotionLineEditor api={storePromotionsApi} storeId={store.id} line={line} disabled={busy} avoid={avoid} onSave={updated => onReplace(person.lines.map((item, i) => i === index ? updated : item))} />}
+          {!line.promotionActivationId && store && product && <MenuLineEditor className={cartPresentationStyles.removeButton} store={store} product={product} line={line} disabled={busy} avoid={avoid}
             onSave={updated => onReplace(person.lines.map((item, i) => i === index ? updated : item))} />}
         </div>}
       </CartProductRow>;
@@ -124,11 +134,12 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
   </section>;
 }
 
-export function PersistentGroupScreen({ api, individualApi, contactApi, promotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
+export function PersistentGroupScreen({ api, individualApi, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
   storefront?: boolean; view?: SharedCartView; initialGroup?: GroupSnapshot;
   api: GroupOrderingApi; individualApi: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; groupId?: string; inviteToken?: string; refreshVersion?: number; connection?: string;
   onGroupEnded?: (group: GroupSnapshot) => void;
   onSnapshot?: (group: GroupSnapshot) => void;
+  storePromotionsApi?: StorePromotionsClientApi;
 }) {
   const [leftGroup, setLeftGroup] = useState(false);
   const transitionAttempt = useRef<{ revision: number; idempotencyKey: string } | null>(null);
@@ -431,6 +442,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       {view === "share" && <p className={styles.lead}>Pensa solo a cosa vuoi mangiare, mentre i tuoi amici scelgono.</p>}
     </header>}
     {view === "menu" && <OrderingMenuHeader store={store} showActions={false} />}
+    {view === "menu" && store && storePromotionsApi && <StorePromotionsCarousel api={storePromotionsApi} storeId={store.id} refreshVersion={refreshVersion} />}
     {view === "cart" && <header className={styles.cartHeader}>
       <a className={styles.backButton} href="/ordina#il-menu">← Menu</a><h1>Carrello condiviso</h1>
       <p>Rivedi prodotti, quantità e totale prima del checkout.</p>
@@ -501,7 +513,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         {own && <section className={styles.personal} aria-label="Le mie scelte"><div className={styles.sectionHeading}><h2>Le mie scelte</h2>{session && !session.actor && <button type="button" className={styles.textButton} disabled={busy} onClick={() => { setName(own.name); setEditingName(current => !current); }}>Modifica nome</button>}</div>
           <p className={styles.accountIdentity}>{session?.actor?.name ?? own.name}</p>
           {editingName && !session?.actor && <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void run(async () => { applyGroup(await api.rename(group.id, { name, revision: groupRef.current?.revision ?? group.revision })); setEditingName(false); }); }}><label>Nome<input maxLength={120} required value={name} onChange={event => setName(event.target.value)} /></label><button type="submit" disabled={busy || !name.trim()}>Salva nome</button></form>}
-          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} onReplace={lines => void run(() => replace(own.id, lines))} />
+          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} onReplace={lines => void run(() => replace(own.id, lines))} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy} aria-haspopup="dialog" onClick={() => setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id })}>Rimborsa la mia quota</button>}
@@ -520,7 +532,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
           <summary><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : "Non pagato"}</small></span><span aria-hidden="true">⌄</span></summary>
-          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy} avoid={preferences.avoid} onReplace={lines => void run(() => replace(person.id, lines))}
+          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} onReplace={lines => void run(() => replace(person.id, lines))}
             onRemove={host && editable(person) ? () => void run(async () => applyGroup(await api.removeParticipant(group.id, { participantId: person.id, revision: groupRef.current?.revision ?? group.revision }))) : undefined} />
         </details>)}</section>
         {!host && <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>}

@@ -9,6 +9,7 @@ import { orderingCommercialRevision, selectionAt } from "../ordering-scope";
 import { orderingSelectionError } from "../ordering-selection";
 import type { OrderingReservationPlan, OrderingSelection, OrderingRequestSelection } from "../ordering-selection";
 import { readOrdering } from "../ordering-read";
+import { reconcileOfferUsage } from "../store-promotions/state";
 export { GroupOrderingError } from "./group-validation";
 
 export interface GroupAccess { actor: IndividualActor | null; capability?: string; networkKey?: string; }
@@ -123,6 +124,9 @@ export function validateGroupInput(operation: keyof GroupOrderingApi | "refund",
 }
 
 export function createGroupOrderingService(options: { repository: OrderingRepository; ordering: OrderingService; payments?: OrderingPayments; now?: () => Date; id?: () => string; token?: () => string; diagnostics?: Diagnostics }): GroupOrderingService {
+  const repository: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
+    const previous = new Set(Object.keys(state.orders)); const result = await work(state, context); reconcileOfferUsage(state, previous); return result;
+  }, selection) };
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID; const token = options.token ?? (() => randomBytes(32).toString("base64url"));
   const capability = () => { if (!options.ordering.group) fail("service_unavailable", 503, "Servizio gruppi non disponibile."); return options.ordering.group; };
   const provider = () => { if (!options.payments) fail("service_unavailable", 503, "Pagamento non disponibile."); return options.payments; };
@@ -213,7 +217,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     return { kind: "group", operation, groupId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: keys, requests, networkKey: access.networkKey };
   }
   async function work<T>(groupId: string, action: (group: RecordGroup, state: GroupState) => T | Promise<T>, selection: OrderingSelection = { kind: "group", operation: "reconcile", groupId }) {
-    return options.repository.transact(async (state: GroupState) => {
+    return repository.transact(async (state: GroupState) => {
       const group = get(state, groupId);
       return action(group, state);
     }, selectionAt(selection, now));
@@ -361,7 +365,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     }
   }
   async function refundCancelled(orderId: string) {
-    const groupId = await options.repository.transact((state: GroupState) => Object.values(records(state)).find(group => group.orderId === orderId || group.previousOrderIds?.includes(orderId))?.id, selectionAt({ kind: "order", operation: "refund", orderId }, now)); if (!groupId) return;
+    const groupId = await repository.transact((state: GroupState) => Object.values(records(state)).find(group => group.orderId === orderId || group.previousOrderIds?.includes(orderId))?.id, selectionAt({ kind: "order", operation: "refund", orderId }, now)); if (!groupId) return;
     const paymentIds = await work(groupId, (group, state) => { const order = state.orders[orderId]; if (order?.status !== "cancelled") return [];
       if (!order.submittedAt && order.providerIntentId && (order.settlement?.remainingCents ?? 0) > 0 && !group.payments!.some(payment => payment.orderId === orderId)) {
         const own = group.participants.find(person => person.host)!;
@@ -384,14 +388,14 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   options.ordering.group?.attach({ refundOrder: refundCancelled });
   const service: GroupOrderingService = {
     context: async (access, storeId) => {
-      const current = await options.repository.transact((state: GroupState) => {
+      const current = await repository.transact((state: GroupState) => {
         identifier(storeId); if (!Object.hasOwn(state.stores, storeId)) fail("not_found", 404, "Sede non disponibile.");
         return Object.values(records(state)).filter(group => group.storeId === storeId && operational(group) && member(group, access)).map(group => group.id);
       }, selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
       for (const groupId of current) await service.read(access, groupId);
-      return options.repository.transact((state: GroupState) => contextIn(state, access, storeId), selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
+      return repository.transact((state: GroupState) => contextIn(state, access, storeId), selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
     },
-    assertIndividualCart: async (access, storeId) => options.repository.transact((state: GroupState) => {
+    assertIndividualCart: async (access, storeId) => repository.transact((state: GroupState) => {
       if (!access.actor && !access.capability) return;
       const context = contextIn(state, access, storeId);
       if (context.activeId || context.conflicts?.length) fail("group_conflict", 409, "Il carrello appartiene al gruppo corrente. Riapri il carrello per continuare.");
@@ -417,7 +421,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         return { storeId: group.storeId, paymentIds: payment ? [payment.id] : [] };
       }, groupSelection(access, groupId, "leave", input.idempotencyKey));
       for (const paymentId of transfer.paymentIds) await settleRefund(groupId, paymentId);
-      return options.repository.transact((state: GroupState) => contextIn(state, access, transfer.storeId), selectionAt({ kind: "group-context", operation: "context", storeId: transfer.storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
+      return repository.transact((state: GroupState) => contextIn(state, access, transfer.storeId), selectionAt({ kind: "group-context", operation: "context", storeId: transfer.storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
     },
     cancel: async (access, groupId, input) => {
       validateGroupInput("cancel", input);
@@ -439,8 +443,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       const plannedGroupId = id(); const plannedParticipantId = id();
       const creationSelection: OrderingSelection = { kind: "group-context", operation: "create", storeId: input.storeId,
         actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access), creationKey: input.idempotencyKey,
-        networkKey: access.networkKey, creates: [{ collection: "groups", id: plannedGroupId }, { collection: "participants", id: plannedParticipantId, ownerId: plannedGroupId }] };
-      return options.repository.transact((state: GroupState) => {
+        networkKey: access.networkKey, offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []), creates: [{ collection: "groups", id: plannedGroupId }, { collection: "participants", id: plannedParticipantId, ownerId: plannedGroupId }] };
+      return repository.transact((state: GroupState) => {
         scope(access); if (!Object.hasOwn(state.stores, input.storeId)) fail("not_found", 404, "Sede non disponibile.");
         const previous = Object.values(records(state)).find(group => group.storeId === input.storeId && group.creationKey === input.idempotencyKey && member(group, access)?.host);
         if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(previous, access); }
@@ -454,8 +458,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       }, selectionAt(creationSelection, now));
     },
     read: async (access, groupId, inviteToken) => {
-      if (options.repository.read) {
-        const current = await options.repository.read((state: GroupState) => {
+      if (repository.read) {
+        const current = await repository.read((state: GroupState) => {
           identifier(groupId);
           // Legacy normalization and guest-to-actor binding remain atomic writes.
           const groups = state.groups ?? {};
@@ -503,7 +507,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         group.participants.push({ id: participantId, name: access.actor?.name ?? nickname(group), host: false, lines: structuredClone(input.lines ?? []), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) });
         for (const key of keys) requests[key] = { fingerprint, groupId, participantId };
         touch(group); state.groupContexts ??= {}; state.groupContexts[pointer(access, group.storeId)] = group.id; return snapshot(group, access);
-      }, groupSelection(access, groupId, "join", input.idempotencyKey));
+      }, { ...groupSelection(access, groupId, "join", input.idempotencyKey), offerActivationIds: input.lines?.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     transfer: async (access, groupId, input) => {
       validateGroupInput("transfer", input);
@@ -525,7 +529,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         own.lines.push(...structuredClone(input.lines)); touch(group);
         for (const key of keys) requests[key] = { fingerprint, participantId: own.id };
         return snapshot(group, access);
-      }, groupSelection(access, groupId, "transfer", input.idempotencyKey));
+      }, { ...groupSelection(access, groupId, "transfer", input.idempotencyKey), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     rename: async (access, groupId, input) => {
       validateGroupInput("rename", input); return work(groupId, group => {
@@ -544,7 +548,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (group.participants.reduce((sum, person) => sum + (person === target ? input.lines.length : person.lines.length), 0) > 100) invalid();
         target.lines = structuredClone(input.lines); touch(group); return snapshot(group, access);
-      }, groupSelection(access, groupId, "edit"));
+      }, { ...groupSelection(access, groupId, "edit"), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     removeParticipant: async (access, groupId, input) => {
       validateGroupInput("removeParticipant", input); return work(groupId, (group, state) => {
@@ -586,7 +590,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     payShare: async (access, groupId, input) => {
       validateGroupInput("payShare", input); if (!access.actor) fail("unauthorized", 401, "Accedi per pagare la tua quota.");
       const plannedPaymentId = id();
-      const plan = await readOrdering(options.repository, (state: GroupState): OrderingReservationPlan | undefined => {
+      const plan = await readOrdering(repository, (state: GroupState): OrderingReservationPlan | undefined => {
         const group = get(state, groupId); const own = member(group, access);
         if (!own) fail("forbidden", 403, "Entra nel carrello per pagare.");
         ensureCurrent(state, access, group.storeId, group.id);
@@ -634,8 +638,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       return work(groupId, group => snapshot(group, access), groupSelection(access, groupId, "refund", input.idempotencyKey));
     },
     operations: async (actor, storeId) => {
-      await options.repository.transact((state: GroupState) => capability().authorizeOperator(state, actor, storeId), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));
-      return options.repository.transact((state: GroupState) => Object.values(records(state)).filter(group => group.storeId === storeId && (group.payments?.some(payment => payment.status === "paid" || payment.refundKey) || group.orderId)).map(group => projection(group)), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));
+      await repository.transact((state: GroupState) => capability().authorizeOperator(state, actor, storeId), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));
+      return repository.transact((state: GroupState) => Object.values(records(state)).filter(group => group.storeId === storeId && (group.payments?.some(payment => payment.status === "paid" || payment.refundKey) || group.orderId)).map(group => projection(group)), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));
     },
     refund: async (actor, groupId, input) => {
       validateGroupInput("refund", input);
@@ -659,10 +663,10 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     },
     cleanupDevelopment: async input => {
       if (input.environment !== "test") fail("forbidden", 403, "La bonifica dei gruppi è consentita soltanto nell’ambiente test.");
-      const targets = await options.repository.transact((state: GroupState) => Object.values(state.groups ?? {}).filter(group => operational(group) || group.status === "cancelled" && group.payments?.some(payment => ["refund_pending", "refund_failed"].includes(payment.status))).map(group => group.id), selectionAt({ kind: "maintenance", operation: "group-cleanup" }, now));
+      const targets = await repository.transact((state: GroupState) => Object.values(state.groups ?? {}).filter(group => operational(group) || group.status === "cancelled" && group.payments?.some(payment => ["refund_pending", "refund_failed"].includes(payment.status))).map(group => group.id), selectionAt({ kind: "maintenance", operation: "group-cleanup" }, now));
       const recoveryFailures = new Set<string>();
       if (input.apply && !input.unpaidOnly) {
-        const recoverable = await options.repository.transact((state: GroupState) => targets.filter(groupId => {
+        const recoverable = await repository.transact((state: GroupState) => targets.filter(groupId => {
           const group = state.groups![groupId];
           return group.frozen && !group.checkoutCompleted && state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])];
         }), selectionAt({ kind: "maintenance", operation: "group-cleanup" }, now));
@@ -690,7 +694,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
             outcome = "blocked";
           }
         }
-        entries.push(await options.repository.transact((state: GroupState) => {
+        entries.push(await repository.transact((state: GroupState) => {
           const group = state.groups![groupId]; const payments = group.payments ?? [];
           return { id: group.id, storeId: group.storeId, status: group.status, outcome,
             refunds: { paid: payments.filter(payment => payment.status === "paid").length,
@@ -702,7 +706,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       return { applied: input.apply, groups: entries };
     },
     reconcileJob: async (kind, groupId, paymentId, attempt = 0) => {
-      const group = await options.repository.transact((state: GroupState) => structuredClone(state.groups?.[groupId]), selectionAt({ kind: "group", operation: "reconcile", groupId }, now));
+      const group = await repository.transact((state: GroupState) => structuredClone(state.groups?.[groupId]), selectionAt({ kind: "group", operation: "reconcile", groupId }, now));
       if (!group) return { status: "done" };
       if (kind === "group-payment") {
         const payment = group.payments?.find(item => item.id === paymentId);
@@ -712,9 +716,9 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       } else if (kind === "group-checkout") {
         if (group.frozen && !group.checkoutCompleted) await submit(groupId);
       } else {
-        const orderId = group.orderId ?? (group.frozen ? await options.repository.transact(state => state.idempotency[JSON.stringify([group.frozen!.actor.id, group.canonicalKey])]?.orderId, selectionAt({ kind: "group", operation: "reconcile", groupId }, now)) : undefined);
+        const orderId = group.orderId ?? (group.frozen ? await repository.transact(state => state.idempotency[JSON.stringify([group.frozen!.actor.id, group.canonicalKey])]?.orderId, selectionAt({ kind: "group", operation: "reconcile", groupId }, now)) : undefined);
         if (orderId) {
-          const order = await options.repository.transact(state => structuredClone(state.orders[orderId]), selectionAt({ kind: "order", operation: "read", orderId }, now));
+          const order = await repository.transact(state => structuredClone(state.orders[orderId]), selectionAt({ kind: "order", operation: "read", orderId }, now));
           if (order?.status === "cancelled") await refundCancelled(orderId);
           if (order) await synchronize(groupId, { order });
           if (order?.payment === "cash_paid") await work(groupId, (current, state) => { applyCollectedCash(current, state); });
@@ -731,11 +735,11 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       });
     },
     tick: async () => {
-      const entries = await options.repository.transact((state: GroupState) => Object.values(records(state)).map(group => ({ id: group.id, pending: (group.payments ?? []).filter(payment => ["processing", "requires_action", "refund_pending"].includes(payment.status)).map(payment => ({ id: payment.id, refund: payment.status === "refund_pending", cash: payment.method === "cash" })), orderId: group.orderId ?? (group.frozen ? state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId : undefined) })), selectionAt({ kind: "maintenance", operation: "group-targets" }, now));
+      const entries = await repository.transact((state: GroupState) => Object.values(records(state)).map(group => ({ id: group.id, pending: (group.payments ?? []).filter(payment => ["processing", "requires_action", "refund_pending"].includes(payment.status)).map(payment => ({ id: payment.id, refund: payment.status === "refund_pending", cash: payment.method === "cash" })), orderId: group.orderId ?? (group.frozen ? state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId : undefined) })), selectionAt({ kind: "maintenance", operation: "group-targets" }, now));
       for (const entry of entries) {
         for (const payment of entry.pending) if (!payment.cash) { if (payment.refund) await settleRefund(entry.id, payment.id); else await settleCharge(entry.id, payment.id); }
         if (entry.orderId) {
-          const order = await options.repository.transact((state: GroupState) => state.orders[entry.orderId!], selectionAt({ kind: "order", operation: "read", orderId: entry.orderId! }, now));
+          const order = await repository.transact((state: GroupState) => state.orders[entry.orderId!], selectionAt({ kind: "order", operation: "read", orderId: entry.orderId! }, now));
           if (order && !order.submittedAt && order.status === "cancelled") { await synchronize(entry.id, { order }); continue; }
           if (order?.status === "cancelled") await refundCancelled(entry.orderId);
           else if (order?.submittedAt) await synchronize(entry.id, { order });

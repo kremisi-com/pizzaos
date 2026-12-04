@@ -1,0 +1,3 @@
+# Requisiti osservabili — verification
+
+Test comportamentali indipendenti dall'implementazione per requisiti servizio/admin/client: permessi/sedi, categoria nascosta, bozza/pubblicazione, attivazioni identità/gruppo/replay, scadenza dopo conferma, extra, percentuale/fisso/prezzo, cumulo, anticipi e saldo, errore rete dopo commit, modifiche concorrenti/coda/riletture tardive/cambio risorsa, risultato AI tardivo; percorso browser admin->pubblica->home->dettaglio->configura->carrello. Test provider simulati distinti da evidenza online. Eseguire lint/typecheck/test/build parti coinvolte e architecture check, riesame visuale mobile/desktop. Nessun deploy implicito.

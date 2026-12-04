@@ -1,4 +1,5 @@
 import { isStoreClientPalette } from "./store-client-palette";
+import { activationIn, activatedProducts, cartOfferPrincipals, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
 import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
 import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
 import { applyPublishedSuggestions, validatePublishedSuggestions } from "./published-product-suggestions";
@@ -16,7 +17,7 @@ import { cartAvailabilityIssues, type PricedAvailabilityLine } from "./cart-avai
 import { createHash, randomUUID } from "node:crypto";
 import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isIngredientPreparation, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
-  IndividualActor, IndividualAvailability, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
+  IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
 } from "@pizzaos/domain";
 import type { RiderOrderingService, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund, GroupCanonicalContext, GroupOrderingCapability } from "./ordering-contract";
@@ -55,16 +56,8 @@ function observeProviderCancellation(state: OrderingState, payment: ProviderPaym
   else if (state.providerCancellationConfirmations) delete state.providerCancellationConfirmations[payment.id];
 }
 
-export class OrderingError extends Error {
-  readonly statusCode: number;
-  availability?: IndividualAvailability;
-  constructor(readonly code: IndividualErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "OrderingError";
-    this.statusCode = code === "unauthorized" ? 401 : code === "forbidden" ? 403 : code === "not_found" ? 404
-      : code === "invalid_input" ? 400 : code === "service_unavailable" ? 503 : 409;
-  }
-}
+import { OrderingError } from "./ordering-error";
+export { OrderingError } from "./ordering-error";
 
 function fail(code: IndividualErrorCode, message: string): never { throw new OrderingError(code, message); }
 function invalid(message: string): never { return fail("invalid_input", message); }
@@ -210,7 +203,8 @@ function validCart(value: IndividualCart): void {
   if (!Array.isArray(value.lines) || value.lines.length === 0 || value.lines.length > 100) fail("invalid_input", "Inserisci almeno un prodotto.");
   for (const line of value.lines) {
     if (!record(line)) fail("invalid_input", "Riga carrello non valida.");
-    if (Object.keys(line).some(key => !["kind", "productId", "quantity", "notes", "optionIds", "selections", "mealSelections"].includes(key))) fail("invalid_input", "Campi riga non validi.");
+    if (Object.keys(line).some(key => !["promotionActivationId", "kind", "productId", "quantity", "notes", "optionIds", "selections", "mealSelections"].includes(key))) fail("invalid_input", "Campi riga non validi.");
+    if (line.promotionActivationId !== undefined) { identifier(line.promotionActivationId); if (line.quantity !== 1) invalid("Ogni promozione richiede una nuova attivazione."); }
     if (line.kind !== undefined && !["product", "pizza_taste", "pizza_formula"].includes(line.kind)) invalid("Tipo di riga non valido.");
     text(line.productId); integer(line.quantity, 1); text(line.notes, 1000, true);
     if (line.quantity > 100 || !Array.isArray(line.optionIds)) fail("invalid_input", "Quantità o opzioni non valide.");
@@ -230,11 +224,15 @@ function validCart(value: IndividualCart): void {
     text(value.address.text, 1000); coordinate(value.address.latitude, 90); coordinate(value.address.longitude, 180);
   }
 }
+/** Shared strict row validation before a server-owned activation is created. */
+export function validateIndividualLines(lines: IndividualLine[]): void {
+  validCart({ storeId: "validation", lines, mode: "pickup", slotId: null, notes: "" });
+}
 function cleanCart(cart: IndividualCart): IndividualCart {
   return {
     storeId: cart.storeId, mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
-    lines: cart.lines.map(line => ({ ...(line.kind ? { kind: line.kind } : {}), productId: line.productId, quantity: line.quantity, notes: line.notes, optionIds: [...line.optionIds].sort(),
+    lines: cart.lines.map(line => ({ ...(line.promotionActivationId ? { promotionActivationId: line.promotionActivationId } : {}), ...(line.kind ? { kind: line.kind } : {}), productId: line.productId, quantity: line.quantity, notes: line.notes, optionIds: [...line.optionIds].sort(),
       ...(line.selections !== undefined ? { selections: [...line.selections].sort((left, right) => left.optionId.localeCompare(right.optionId))
         .map(({ optionId, quantity }) => ({ optionId, quantity })) } : {}),
       ...(line.mealSelections !== undefined ? { mealSelections: [...line.mealSelections].sort((left, right) => left.stepId.localeCompare(right.stepId) || left.productId.localeCompare(right.productId))
@@ -260,7 +258,7 @@ function standaloneProductIds(store: IndividualStore): Set<string> | undefined {
   return store.menu ? new Set(store.menu.sections.filter(section => section.hidden !== true).flatMap(section => section.productIds)) : undefined;
 }
 
-function publicProduct(product: IndividualProduct, store: IndividualStore, reserved: Record<string, number>): IndividualProduct {
+export function publicProduct(product: IndividualProduct, store: IndividualStore, reserved: Record<string, number>): IndividualProduct {
   const remaining = new Map(store.ingredients.map(item => [item.id, bypassStock(item, store) ? Infinity : (item.stock ?? 0) - (reserved[item.id] ?? 0)]));
   const removable = new Set(product.options.flatMap(option => option.removesIngredientIds ?? []));
   const specificRemovable = new Set(product.options.filter(option => !option.pizza).flatMap(option => option.removesIngredientIds ?? []));
@@ -422,8 +420,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         subtotalCents += locked.line.unitCents * locked.line.quantity;
         return { ...copy(locked.line), notes: line.notes };
       }
-      const product = products.find(item => item.id === line.productId);
-      if (!product?.available || standalone && !standalone.has(product.id)) {
+      const grant = activationIn(state, storeId, line);
+      if (grant?.orderId) fail("invalid_transition", "La promozione è già stata usata in un ordine.");
+      const configuredProducts = activatedProducts(state, storeId, line, products);
+      const product = configuredProducts.find(item => item.id === line.productId);
+      if (!product?.available || !grant && standalone && !standalone.has(product.id)) {
         availabilityLine.unavailable = true;
         return { productId: line.productId, name: availabilityLine.name, quantity: line.quantity, unitCents: 0, optionIds: [...line.optionIds], notes: line.notes };
       }
@@ -440,6 +441,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       };
       const optionIds = [...line.optionIds].sort();
       const result = { productId: product.id, name: product.name, quantity: line.quantity, unitCents: product.priceCents, optionIds, notes: line.notes };
+      const promoted = (unitCents: number) => {
+        if (!grant) return { unitCents };
+        const discountCents = Math.min(unitCents, product.priceCents - promotionBasePrice(product.priceCents, grant.promotion.offer));
+        return { unitCents: unitCents - discountCents, promotion: { activationId: grant.id, title: grant.promotion.title, originalUnitCents: unitCents, discountCents } };
+      };
       if (isCatalogBundle(product)) {
         if (line.optionIds.length || line.selections?.length) invalid("Menu e Box ammettono solo le scelte dei propri prodotti del catalogo.");
         const childIds = [...(product.meal?.included ?? []).map(item => item.productId), ...(line.mealSelections ?? []).map(item => item.productId)];
@@ -447,12 +453,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           availabilityLine.unavailable = true;
           return result;
         }
-        const resolved = resolveMealComposition(describeFood(product, store), line.mealSelections ?? [], products.map(item => describeFood(item, store)));
+        const resolved = resolveMealComposition(describeFood(product, store), line.mealSelections ?? [], configuredProducts.map(item => describeFood(item, store)));
         if (!resolved.valid) fail("customization_changed", "Controlla prodotti, quantità e personalizzazioni di Menu e Box.");
         addRecipe(resolved.recipe);
-        subtotalCents += resolved.unitCents * line.quantity;
+        subtotalCents += promoted(resolved.unitCents).unitCents * line.quantity;
         if (!Number.isSafeInteger(subtotalCents)) invalid("Totale non valido.");
-        return { ...result, unitCents: resolved.unitCents, composition: resolved.composition };
+        return { ...result, ...promoted(resolved.unitCents), composition: resolved.composition };
       }
       if (line.mealSelections !== undefined) invalid("Le scelte di catalogo sono disponibili soltanto per Menu e Box.");
       if (store.menu || product.groups) {
@@ -461,9 +467,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const resolved = resolveMenuComposition(describeFood(product, store), ordered);
         if (!resolved.valid) fail("customization_changed", "Controlla le scelte di un prodotto nel carrello.");
         addRecipe(resolved.recipe);
-        subtotalCents += resolved.unitCents * line.quantity;
+        subtotalCents += promoted(resolved.unitCents).unitCents * line.quantity;
         if (!Number.isSafeInteger(subtotalCents)) invalid("Totale non valido.");
-        return { ...result, unitCents: resolved.unitCents, composition: resolved.composition };
+        return { ...result, ...promoted(resolved.unitCents), composition: resolved.composition };
       }
       if (line.selections?.length) fail("customization_changed", "Personalizzazione non più disponibile.");
       const requirements = { ...product.ingredients };
@@ -477,9 +483,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
       }
       addRecipe(requirements);
-      subtotalCents += result.unitCents * line.quantity;
+      subtotalCents += promoted(result.unitCents).unitCents * line.quantity;
       if (!Number.isSafeInteger(subtotalCents) || !Number.isSafeInteger(result.unitCents)) invalid("Totale non valido.");
-      return result;
+      return { ...result, ...promoted(result.unitCents) };
     });
     const reserved = ingredientsReserved(state, store.id, context?.reservationIds);
     const scoped = scopedAvailability(state, store.id);
@@ -982,6 +988,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
   async function checkoutPlan(cart: IndividualCart, user: IndividualActor, context?: GroupCanonicalContext): Promise<OrderingReservationPlan> {
     return read(state => {
+      if (!context) validateOfferLines(state, cart.storeId, cart.lines, [`actor:${user.id}`, ...cartOfferPrincipals(cart)]);
       if (!context) assertIndividualCartState(state, { actor: user }, cart.storeId);
       const selectedBenefits = cart.benefits && (cart.benefits.couponCodes.length > 0 || cart.benefits.redeemReward);
       const pending = state.__context ? (state.__context.pendingCheckoutOrderIds ?? []).length > 0
@@ -992,7 +999,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return { configurationRevision: orderingCommercialRevision(getStore(state, cart.storeId)), ingredientIds: Object.keys(canonical.recipe), slotIds: [quote.slotId],
         reservationOwnerIds: context?.reservationIds, couponIds: quote.promotions?.coupons.map(coupon => coupon.id),
         walletCustomerId: quote.promotions?.redeemedPoints ? user.id : undefined };
-    }, { kind: "pricing", operation: "preflight", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals: [`actor:${user.id}`], groupId: context?.groupId });
+    }, { kind: "pricing", operation: "preflight", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals: [`actor:${user.id}`, ...cartOfferPrincipals(cart)], groupId: context?.groupId });
   }
   async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext): Promise<IndividualCheckoutResult> {
       const user = authenticated(actor);
@@ -1021,14 +1028,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
       const createdOrderId = id();
       const checkoutSelection: OrderingSelection = { ...lookupSelection, kind: "checkout", operation: "reserve", cart: input.cart,
-        groupId: context?.groupId, principals: [`actor:${user.id}`], plan, creates: [{ collection: "orders", id: createdOrderId }] };
+        groupId: context?.groupId, principals: [`actor:${user.id}`, ...cartOfferPrincipals(input.cart)], plan, creates: [{ collection: "orders", id: createdOrderId }] };
       const order = await transact(state => {
         const previous = state.idempotency[key];
         if (previous) {
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
           return copy(getOrder(state, previous.orderId));
         }
-        if (!context) assertIndividualCartState(state, { actor: user }, input.cart.storeId);
+        if (!context) {
+          validateOfferLines(state, input.cart.storeId, input.cart.lines, [`actor:${user.id}`, ...cartOfferPrincipals(input.cart)]);
+          assertIndividualCartState(state, { actor: user }, input.cart.storeId);
+        }
         const pending = state.__context ? (state.__context.pendingCheckoutOrderIds ?? []).length > 0
           : Object.values(state.orders).some(item => item.customerId === user.id && item.storeId === input.cart.storeId && item.status === "pending_payment");
         const selectedBenefits = input.cart.benefits && (input.cart.benefits.couponCodes.length > 0 || input.cart.benefits.redeemReward);
@@ -1416,7 +1426,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           return copy(workspace(state, store));
         }, { kind: "store", operation: "remove-draft", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
-      publish(actor, storeId, revision, draftId) {
+      previewPublication(actor, storeId, revision, draftId) {
+        return read(state => {
+          operator(state, actor, storeId); identifier(draftId);
+          const store = getStore(state, storeId); const current = workspace(state, store); menuRevision(current, revision);
+          let draft = current.drafts.find(item => item.id === draftId); if (!draft) fail("not_found", "Bozza del menu non trovata.");
+          draft = preparePizzaMenu(draft, new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
+          draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
+          return offerPublicationImpact(state, storeId, draftId, normalizeProductTypes(draft, store.ingredients).products);
+        }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
+      },
+      publish(actor, storeId, revision, draftId, promotionRevision) {
         return transact(state => {
           operator(state, actor, storeId);
           identifier(draftId);
@@ -1435,8 +1455,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           validateStoreConfiguration({ ...store, products: draft.products });
           validateMenuDraft(draft, store, invalid, true);
           const { products, ...menu } = copy(draft);
+          const impact = offerPublicationImpact(state, storeId, draftId, products);
+          if ((impact.promotions.length > 0 || promotionRevision !== undefined) && promotionRevision !== impact.promotionRevision) fail("revision_conflict", "Le promozioni coinvolte sono cambiate: riapri la conferma di pubblicazione.");
           store.menu = menu;
           store.products = products;
+          suspendInvalidOffers(state, storeId);
           const drafts = current.drafts.filter(item => item.id !== draftId);
           if (current.published.products.length) drafts.push(current.published);
           saveMenuWorkspace(state, storeId, current, drafts);
@@ -1477,7 +1500,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
-    async quote(cart, actor) { return transact(state => { assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals: actor ? [`actor:${actor.id}`] : [] }); },
+    async quote(cart, actor) { const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);

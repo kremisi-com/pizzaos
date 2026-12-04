@@ -19,10 +19,11 @@ const money = (cents: number) => euro.format(cents / 100);
 const delta = (cents: number) => cents === 0 ? "" : `${cents > 0 ? "+" : "−"}${money(Math.abs(cents))}`;
 const sameChoice = (left: MealSelection, right: MealSelection) => left.stepId === right.stepId && left.productId === right.productId;
 
-export function BoxConfigurationDialog({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, edit, onChoosePairing }: {
+export function BoxConfigurationDialog({ store, product, line, quantity = 1, disabled, avoid, onClose, onSave, edit, onChoosePairing, unitPrice }: {
   store: IndividualStore; product: IndividualProduct; line?: IndividualLine; quantity?: number; disabled: boolean;
   avoid: string[]; onClose: () => void; onSave: (line: IndividualLine) => void; edit?: boolean;
   onChoosePairing?: (product: IndividualProduct) => void;
+  unitPrice?: (originalUnitCents: number) => number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -44,6 +45,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
   if (recoveryNeeded) setDraft({ selections: choices, recovered: true });
   const recovered = draft.recovered || recoveryNeeded;
   const preview = resolveMealComposition(product, choices, store.products);
+  const displayUnitCents = unitPrice?.(preview.unitCents) ?? preview.unitCents;
   const orderingDisabled = disabled || !store.acceptingOrders || !product.available || product.standaloneAvailable === false;
   const count = line?.quantity ?? quantity;
   const canSave = !orderingDisabled && preview.valid;
@@ -91,7 +93,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
             aria-label="Chiudi personalizzazione"><span aria-hidden="true">←</span> Menu</button></div>
           <div className={styles.titleWrapper}><h1 id={title} className={styles.heroTitle}>{product.name}</h1></div>
           <p className={styles.heroDescription}>{product.description}</p>
-          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(preview.unitCents)}</span></div>
+          <div className={styles.heroMeta}><span className={styles.heroPrice}>{money(displayUnitCents)}</span></div>
           <PizzaFoodDetails productName={product.name} composition={preview.composition} emptyMessage="" />
         </section>
       </ProductDetailCover>
@@ -163,8 +165,8 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
     </div></div>
       <div className={`${styles.stickyCtaWrapper} ${box.cta}`} aria-live="polite">
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}
-          aria-label={recovered ? action : `${money(preview.unitCents * count)} – ${action}`}>
-          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(preview.unitCents * count)}</span>
+          aria-label={recovered ? action : `${money(displayUnitCents * count)} – ${action}`}>
+          <span className={styles.ctaPrice} data-testid="customization-total-value">{money(displayUnitCents * count)}</span>
           <span className={styles.ctaDot}>·</span><span className={styles.ctaLabel}>{action}</span>
         </button>
       </div>

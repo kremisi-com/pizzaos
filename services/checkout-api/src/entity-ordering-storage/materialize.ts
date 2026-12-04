@@ -140,6 +140,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const storeId = record ? string(object(record.document.value).storeId) : undefined;
     if (storeId) storeIds.add(storeId);
   }
+  if (selection.kind === "store-offers" && selection.activationId) {
+    await loadMap("offerActivations", selection.activationId);
+    const grant = object(object(state.offerActivations)[selection.activationId]);
+    if (typeof grant.groupId === "string") { loadedGroupIds.add(grant.groupId); await loadMap("groups", grant.groupId); }
+  }
   for (const orderId of orderIds) {
     const record = await get(mapRef("orders", orderId));
     const storeId = record ? string(object(record.document.value).storeId) : undefined;
@@ -247,6 +252,17 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   for (const providerId of "providerIds" in selection ? selection.providerIds ?? [] : []) await loadMap("providerCancellationConfirmations", providerId);
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
   for (const storeId of storeIds) {
+    await loadMap("storeOffers", storeId);
+    if (selection.kind === "store-offers" && selection.activationId) await loadMap("offerActivations", selection.activationId);
+    const activationIds = new Set<string>();
+    for (const id of selection.offerActivationIds ?? []) activationIds.add(id);
+    const inspectOfferLines = (value: JsonValue | undefined) => {
+      if (Array.isArray(value)) for (const line of value) { const id = string(object(line).promotionActivationId); if (id) activationIds.add(id); }
+    };
+    if ("cart" in selection) inspectOfferLines(selection.cart?.lines as unknown as JsonValue);
+    for (const group of Object.values(object(state.groups))) for (const person of Array.isArray(object(group).participants) ? object(group).participants as JsonValue[] : []) inspectOfferLines(object(person).lines);
+    for (const order of Object.values(object(state.orders))) inspectOfferLines(object(object(order).cart).lines);
+    for (const activationId of activationIds) await loadMap("offerActivations", activationId);
     if (selection.kind === "customer-membership") {
       await loadRows("ordering-customerPlans", "store_id=$2", [storeId]);
       if (["memberships", "refund"].includes(selection.operation)) await loadRows("ordering-customerMemberships", "store_id=$2", [storeId]);

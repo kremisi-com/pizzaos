@@ -19,6 +19,14 @@ const draftKey = "pizzaos.individual-cart.v1";
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 describe("riordino nel carrello operativo", () => {
+  it("ricrea la composizione senza riutilizzare un’attivazione promozionale già consumata", async () => {
+    const order = purchased(); order.cart.lines = [{ ...order.cart.lines[0], quantity: 1, promotionActivationId: "consumed-activation" }];
+    const original = structuredClone(order);
+    await reorderCustomerOrder({ orders: async () => [order] }, window.localStorage, order);
+    const stored = JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as { cart: IndividualOrder["cart"] };
+    expect(stored.cart.lines).toEqual([{ productId: "pizza", quantity: 1, optionIds: ["extra"], notes: "Ben cotta", selections: [{ optionId: "extra", quantity: 1 }] }]);
+    expect(order).toEqual(original);
+  });
   it("elimina entrambe le finestre flessibili quando ricrea un ordine storico", async () => {
     const order = purchased();
     order.cart.flexibleSlotId = "seconda-vecchia-fascia";

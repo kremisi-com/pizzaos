@@ -70,12 +70,14 @@ export interface MenuWorkspace {
 }
 
 export interface MenuAdminApi {
+  /** Authoritative impact, checked again atomically when publishing. */
+  previewPublication?(storeId: string, revision: number, draftId: string): Promise<{ promotions: { id: string; title: string }[]; promotionRevision: string }>;
   updatePublishedSuggestions?(storeId: string, mutation: import("./published-product-suggestions").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
   imageGeneration?: import("./menu-image-generation").MenuImageGenerationApi;
   workspace(storeId: string): Promise<MenuWorkspace>;
   saveDraft(storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
   removeDraft(storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;
-  publish(storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;
+  publish(storeId: string, revision: number, draftId: string, promotionRevision?: string): Promise<MenuWorkspace>;
   uploadImage(storeId: string, image: File): Promise<{ id: string }>;
 }
 
@@ -147,7 +149,7 @@ export interface IndividualStore {
   protectedOrderDates?: string[];
 }
 export type IndividualLineKind = "product" | "pizza_taste" | "pizza_formula";
-export interface IndividualLine { kind?: IndividualLineKind; productId: string; quantity: number; optionIds: string[]; notes: string; selections?: MenuSelection[]; mealSelections?: import("./product-type-contracts").MealSelection[]; }
+export interface IndividualLine { promotionActivationId?: string; kind?: IndividualLineKind; productId: string; quantity: number; optionIds: string[]; notes: string; selections?: MenuSelection[]; mealSelections?: import("./product-type-contracts").MealSelection[]; }
 export interface IndividualDeliveryAddress { text: string; latitude: number; longitude: number; }
 export const DELIVERY_ADDRESS_QUERY_MIN_LENGTH = 3;
 export const DELIVERY_ADDRESS_QUERY_MAX_LENGTH = 200;
@@ -167,7 +169,7 @@ export interface IndividualQuote {
   /** Server-calculated 3% benefit on unpaid products after coupons and rewards. */
   flexibleDiscountCents?: number;
   slotId: string; slotStartsAt: string; slotEndsAt?: string; slotTimeZone?: string;
-  lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition }[];
+  lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition; promotion?: { activationId: string; title: string; originalUnitCents: number; discountCents: number } }[];
   promotions?: PromotionBreakdown;
 }
 export type IndividualOrderStatus = "pending_payment" | "awaiting_acceptance" | "awaiting_customer" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";

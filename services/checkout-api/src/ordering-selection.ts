@@ -19,6 +19,7 @@ export interface OrderingReservationPlan {
   walletCustomerId?: string;
 }
 interface SelectionIdentity {
+  offerActivationIds?: readonly string[];
   /** Domain clock snapshot for calendar/rate/queue selection, independent of host time. */
   at?: string;
   actorId?: string;
@@ -30,6 +31,7 @@ interface SelectionIdentity {
   plan?: OrderingReservationPlan;
 }
 export type OrderingSelection = SelectionIdentity & (
+  | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }

@@ -8,6 +8,7 @@ import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPromotionsApi } from "./api/promotions-api";
+import { createStorePromotionsApi } from "./api/store-promotions-api";
 import type { GroupSnapshot, UpdateScope } from "@pizzaos/domain";
 import { openSharedCart, resetIndividualCart, SharedCartConflict, SharedCartTransferConfirmation } from "./shared-cart-bootstrap";
 import styles from "../features/group-order/components/persistent-group-screen.module.css";
@@ -20,6 +21,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   const contactApi = useMemo(() => createCustomerContactApi(), []);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
+  const storePromotionsApi = useMemo(() => createStorePromotionsApi(), []);
   const [invitation, setInvitation] = useState<{ token?: string; group: GroupSnapshot } | null>(null);
   const [confirmation, setConfirmation] = useState<GroupSnapshot | null>(null);
   const [conflict, setConflict] = useState<GroupSnapshot | null>(null);
@@ -71,7 +73,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
   if (!invitation) return <p role="status">Caricamento del gruppo…</p>;
-  return <PersistentGroupScreen api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
+  return <PersistentGroupScreen api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
     refreshVersion={refreshVersion} connection={updatesMessage(updateState)} onSnapshot={snapshotChanged}
     storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;
 }

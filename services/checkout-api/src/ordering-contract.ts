@@ -59,7 +59,8 @@ export interface MenuOperations {
   workspace(actor: IndividualActor | null, storeId: string): Promise<MenuWorkspace>;
   saveDraft(actor: IndividualActor | null, storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
   removeDraft(actor: IndividualActor | null, storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;
-  publish(actor: IndividualActor | null, storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;
+  previewPublication(actor: IndividualActor | null, storeId: string, revision: number, draftId: string): Promise<{ promotions: { id: string; title: string }[]; promotionRevision: string }>;
+  publish(actor: IndividualActor | null, storeId: string, revision: number, draftId: string, promotionRevision?: string): Promise<MenuWorkspace>;
   imageAccess(actor: IndividualActor | null, storeId: string, imageId?: string): Promise<"published" | "private">;
   preferences(actor: IndividualActor | null): Promise<FoodPreferences>;
   savePreferences(actor: IndividualActor | null, value: FoodPreferences): Promise<FoodPreferences>;

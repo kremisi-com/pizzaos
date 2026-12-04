@@ -1,5 +1,7 @@
 # Menu
 
+`MenuProductConfigurator` è l'entry pubblico del configuratore condiviso con le promozioni. `quantityLimit` limita la nuova configurazione a una unità; `unitPrice` adatta soltanto il prezzo mostrato dopo la risoluzione originale, preservando la validità delle alternative con variazioni negative. L'autorizzazione ai prodotti nascosti e il prezzo applicato restano del servizio tramite attivazione, senza modificare la normale disponibilità del menu.
+
 Il catalogo operativo applica la policy della sede per scorte zero: prodotti ordinabili, prodotti disabilitati con **Esaurito**, oppure prodotti assenti. `IndividualProduct.soldOut` distingue esaurimento e indisponibilità manuale (**Non disponibile**). Opzioni e abbinamenti arrivano già filtrati dal servizio. Scorte null non limitano gli acquisti; non vengono mostrati gli avvisi riservati all’admin. Test: `src/test/stock-policy.test.tsx` e `pnpm exec playwright test --config playwright.stock-policy.config.ts` dalla root.
 
 

@@ -63,7 +63,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   unsaved.current = suggestionsDirty || busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
   const publishDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
-  const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[] } | null>(null);
+  const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[];
+    promotionImpact?: { promotions: { id: string; title: string }[]; promotionRevision: string } } | null>(null);
 
   useEffect(() => {
     if (!confirmation) return;
@@ -175,12 +176,15 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   useUnsavedChanges(pending || failedDraft !== null);
 
   async function reviewPublication() {
-    if (!selectedDraft || pending) return;
+    if (!selectedDraft || !workspace || pending) return;
     setPublicationReview(null);
     setConfirmation("publish");
     await perform(async () => {
-      const latest = loadIngredients ? await loadIngredients(storeId) : ingredients;
-      setPublicationReview({ draft: selectedDraft, ingredients: latest });
+      const [latest, promotionImpact] = await Promise.all([
+        loadIngredients ? loadIngredients(storeId) : Promise.resolve(ingredients),
+        api.previewPublication?.(storeId, workspace.revision, selectedDraft.id)
+      ]);
+      setPublicationReview({ draft: selectedDraft, ingredients: latest, promotionImpact });
     }, "dialog");
   }
 
@@ -201,7 +205,16 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
           throw new Error("Gli extra sono cambiati durante la conferma. Ricontrolla le modifiche prima di pubblicare.");
         }
       }
-      const updated = await api.publish(storeId, current.revision, selectedDraft.id);
+      if (api.previewPublication && publicationReview.promotionImpact) {
+        const checked = await api.previewPublication(storeId, current.revision, selectedDraft.id);
+        if (checked.promotionRevision !== publicationReview.promotionImpact.promotionRevision) {
+          setPublicationReview(null);
+          throw new Error("Le promozioni coinvolte sono cambiate. Chiudi e riapri la conferma per verificarle prima di pubblicare.");
+        }
+      }
+      const updated = publicationReview.promotionImpact
+        ? await api.publish(storeId, current.revision, selectedDraft.id, publicationReview.promotionImpact.promotionRevision)
+        : await api.publish(storeId, current.revision, selectedDraft.id);
       setWorkspace(updated);
       select(null);
       showToast("Menu pubblicato.", "success");
@@ -321,6 +334,10 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
       onCancel={event => { event.preventDefault(); if (!busy) setConfirmation(null); }}>
       <h2 id="publish-menu-title">Pubblicare {selectedDraft.name}?</h2>
       <p id="publish-menu-description">Questo menu diventerà visibile ai clienti della sede.</p>
+      {publicationReview?.promotionImpact && publicationReview.promotionImpact.promotions.length > 0 && <section aria-label="Promozioni che saranno sospese">
+        <h3>Promozioni che saranno sospese</h3><p>I prodotti collegati non saranno più validi nel nuovo menu. Le attivazioni già confermate conservano le proprie condizioni, subordinatamente alla disponibilità.</p>
+        <ul>{publicationReview.promotionImpact.promotions.map(promotion => <li key={promotion.id}>{promotion.title}</li>)}</ul>
+      </section>}
       {extrasChanged && publicationReview && reviewedMenu && <MenuExtraChanges before={publicationReview.draft} after={reviewedMenu} ingredients={publicationReview.ingredients} />}
       {busy && !publicationReview && <p role="status">Controllo degli extra del Magazzino…</p>}
       {error && <p role="alert">{error}</p>}

@@ -13,7 +13,7 @@ const rootFields = new Set([
   "groupReservations", "protectedOrderCalendars", "providerCancellationConfirmations", "groupPaymentNotifications",
   "orderPush", "reservations", "groupAdditionRefundRequests", "groupCheckouts", "additionIdempotency", "groups",
   "groupContexts", "groupLimits", "groupJoins", "groupTransfers", "groupTransitions", "groupRefundRequests",
-  "promotions", "operationalEmails", "analytics", "delivery", "customerPlans", "customerMemberships"
+  "promotions", "operationalEmails", "analytics", "delivery", "customerPlans", "customerMemberships", "storeOffers", "offerActivations"
 ]);
 const rootArrays = new Set(["memberships", "events", "groupPaymentNotifications"]);
 const manifestRef: EntityRef = { namespace: "ordering-conversion-manifest", id: "v1" };

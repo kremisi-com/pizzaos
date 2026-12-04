@@ -1,5 +1,7 @@
 # Menu, composizione e preferenze alimentari
 
+Le [promozioni attivabili](promotions-and-loyalty.md#promozioni-attivabili-della-sede) riusano il configuratore di prodotto/Menu/Box e possono collegare prodotti in categorie nascoste. Il contesto promozionale permette soltanto l'acquisto autorizzato dall'attivazione; il menu ordinario e il riordino non ottengono un'eccezione generale alla visibilità. La pubblicazione menu riepiloga e sospende atomicamente le offerte invalidate, preservando i termini delle attivazioni confermate.
+
 ## Preparazione degli ingredienti e suggerimenti sul pubblicato
 
 Approvato da Andrea il 4 dicembre 2026. La ricetta di ogni prodotto ordinario o gusto pizza consente **In cottura**, **Post cottura**, **A parte** per ingrediente. I chip del multiselect hanno nome e freccia in un unico pulsante che apre le tre modalità al clic su tutta la sua area; la X rimane un comando separato di rimozione; lo stesso menu si apre con il tasto destro, si usa da tastiera e si chiude con Escape o clic esterno. La modalità selezionata è segnata. Senza deroga vale la preparazione abituale del Magazzino, con fallback In cottura. Una scelta esplicita riguarda soltanto quella ricetta; rimuovere l'ingrediente elimina la deroga, riselezionarlo riprende il valore abituale corrente. Una modifica nel Magazzino non sostituisce le deroghe esplicite delle ricette.
