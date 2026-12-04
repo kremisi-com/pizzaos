@@ -259,7 +259,7 @@ describe("salvataggio configurazione dalla bozza operatore", () => {
     ] });
     await domScreen.findByLabelText("Scorta Farina");
     const reads = f.catalog.mock.calls.length;
-    domFireEvent.click(domScreen.getByRole("button", { name: "Imposta ordine extra" }));
+    domFireEvent.click(domScreen.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra" }));
     domFireEvent.click(domScreen.getByRole("button", { name: "Sposta su Latte" }));
     await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
     expect(f.saveInventory.mock.lastCall).toEqual(["roma", { updates: [], creations: [], extraOrder: [

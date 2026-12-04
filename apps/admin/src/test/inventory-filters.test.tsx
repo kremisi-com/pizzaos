@@ -52,7 +52,7 @@ describe("filtri magazzino", () => {
     const { onSave } = setup();
     fireEvent.click(screen.getByRole("switch", { name: "Possibili duplicati" }));
     expect(screen.getByRole("status")).toHaveTextContent("2 di 3 ingredienti");
-    const usages = screen.getAllByText("Visualizza utilizzi").filter(element => !element.closest("[hidden]"));
+    const usages = screen.getAllByText(/^Visualizza Utilizzi/).filter(element => !element.closest("[hidden]"));
     for (const summary of usages) {
       const details = summary.closest("details")!;
       details.open = true;
@@ -67,31 +67,36 @@ describe("filtri magazzino", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("carica gli utilizzi solo su richiesta, distingue menu omonimi e apre i prodotti in nuove schede", async () => {
+  it("carica il conteggio a tabella chiusa, distingue menu omonimi e apre i prodotti in nuove schede", async () => {
     const store = fixture();
     const menu = { ...store.menu!, products: store.products };
     const loadMenuWorkspace = vi.fn().mockResolvedValue({ revision: 1, published: { ...menu, id: "published" },
-      drafts: [{ ...menu, id: "draft-a" }, { ...menu, id: "draft-b" }] });
+      drafts: [{ ...menu, id: "draft-a" }, { ...menu, id: "draft-b", sections: [{ ...menu.sections[0], productIds: ["pizza", "pizza-bozza"] }], products: [...menu.products,
+        { ...menu.products[0], id: "pizza-bozza", name: "Pizza bozza", options: [] }] }] });
     const onSave = vi.fn();
     render(<StoreConfiguration store={store} isNew={false} section="inventory" busy={false} onSave={onSave}
       onSearchAddress={vi.fn()} loadMenuWorkspace={loadMenuWorkspace}
       productHref={(menuId, productId, published) => `/menu?menu=${menuId}&prodotto=${productId}&pubblicato=${published}`} />);
-    expect(loadMenuWorkspace).not.toHaveBeenCalled();
-    const summary = screen.getAllByText("Visualizza utilizzi")[1];
+    await waitFor(() => expect(screen.getByText("Visualizza Utilizzi ( 2 )")).toBeVisible());
+    expect(screen.getByText("Visualizza Utilizzi ( 1 )")).toBeVisible();
+    expect(screen.getByText("Visualizza Utilizzi ( 0 )")).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    const summary = screen.getAllByText(/^Visualizza Utilizzi/)[1];
     const details = summary.closest("details")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));
     const table = await within(details).findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).getAllByRole("row")).toHaveLength(5);
+    expect(summary).toHaveTextContent("Visualizza Utilizzi ( 2 )");
     expect(within(table).getByText("draft-a")).toBeVisible();
-    expect(within(table).getByText("draft-b")).toBeVisible();
+    expect(within(table).getAllByText("draft-b")).toHaveLength(2);
     for (const link of within(table).getAllByRole("link", { name: "Pizza" })) {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
     }
     expect(within(table).getAllByRole("link")[1]).toHaveAttribute("href", "/menu?menu=draft-a&prodotto=pizza&pubblicato=false");
     expect(loadMenuWorkspace).toHaveBeenCalledTimes(1);
-    const unusedDetails = screen.getAllByText("Visualizza utilizzi")[0].closest("details")!;
+    const unusedDetails = screen.getAllByText(/^Visualizza Utilizzi/)[0].closest("details")!;
     unusedDetails.open = true;
     fireEvent(unusedDetails, new Event("toggle"));
     expect(await within(unusedDetails).findByText("Non usato nel menu")).toBeVisible();
@@ -108,7 +113,7 @@ describe("filtri magazzino", () => {
     const onSave = vi.fn();
     render(<StoreConfiguration store={store} isNew={false} section="inventory" busy={false} onSave={onSave}
       onSearchAddress={vi.fn()} loadMenuWorkspace={loadMenuWorkspace} />);
-    const details = screen.getAllByText("Visualizza utilizzi")[1].closest("details")!;
+    const details = screen.getAllByText(/^Visualizza Utilizzi/)[1].closest("details")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));
     expect(await within(details).findByRole("alert")).toHaveTextContent("Impossibile caricare gli utilizzi.");

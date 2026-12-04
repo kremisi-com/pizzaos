@@ -184,7 +184,12 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     if (automatic) { queueSave(draft); return; }
     if (!busy && !needsConfirmation) void onSave(draft, original, confirmedAddress?.confirmation);
   }}>
-    <h2>{isNew ? "Crea una sede" : section === "inventory" ? "Magazzino ingredienti" : "Configurazione della sede"}</h2><p>{!automatic && "Le modifiche vengono applicate quando salvi. "}Le risorse già impegnate dagli ordini devono restare disponibili.</p>
+    <div className={!isNew && section === "inventory" ? styles.configurationHeader : undefined}>
+      <div><h2>{isNew ? "Crea una sede" : section === "inventory" ? "Magazzino ingredienti" : "Configurazione della sede"}</h2><p>{!automatic && "Le modifiche vengono applicate quando salvi. "}Le risorse già impegnate dagli ordini devono restare disponibili.</p></div>
+      {!isNew && section === "inventory" && <button className={`${styles.secondary} ${styles.extraOrderButton}`} type="button" onClick={() => setOrderingExtras(true)}>
+        <span>Ordine di visualizzazione<br /> degli ingredienti extra</span>
+      </button>}
+    </div>
     {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Identità e contatti</legend>
     {!isNew && onUploadLogo && <StoreLogoField storeId={store.id} name={draft.name} imageId={draft.logoImageId} onUpload={onUploadLogo}
       crop={draft.logoCrop} backgroundColor={draft.logoBackgroundColor}
@@ -262,7 +267,6 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     </fieldset>}
 
     {(isNew || section === "inventory") && <>
-      {!isNew && <button className={styles.secondary} type="button" onClick={() => setOrderingExtras(true)}>Imposta ordine extra</button>}
       {orderingExtras && <InventoryExtraOrderDialog ingredients={draft.ingredients}
         onChange={ingredients => update("ingredients", ingredients, true)} onClose={() => setOrderingExtras(false)} />}
       <InventoryFilterToolbar filters={inventoryFilters} onChange={setInventoryFilters} count={visibleIngredientIds.size}

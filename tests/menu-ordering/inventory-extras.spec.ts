@@ -110,7 +110,7 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   const revision = (await published.json() as MenuWorkspace).revision;
   await page.goto(`${adminOrigin}/operazioni/magazzino`);
   await page.getByRole("searchbox", { name: "Cerca ingrediente" }).fill("non presente");
-  await page.getByRole("button", { name: "Imposta ordine extra", exact: true }).click();
+  await page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true }).click();
   const orderDialog = page.getByRole("dialog", { name: "Imposta ordine extra", exact: true });
   const rows = orderDialog.getByRole("listitem");
   await expect(rows).toHaveCount(2);
@@ -138,13 +138,13 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   await expect(toast).toHaveCSS("opacity", "1");
   await page.screenshot({ path: "test-results/inventory-extras/extra-order-dialog.png" });
   await orderDialog.getByRole("button", { name: "Chiudi", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Imposta ordine extra", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true })).toBeFocused();
   await page.reload();
-  await page.getByRole("button", { name: "Imposta ordine extra", exact: true }).click();
+  await page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Imposta ordine extra", exact: true }).getByRole("listitem").first()).toContainText("Olive");
   await page.mouse.click(10, 10);
   await expect(orderDialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Imposta ordine extra", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true })).toBeFocused();
   expect((await (await context.request.get(`${path}/menu-admin`)).json() as MenuWorkspace).revision).toBe(revision);
   const customer = await browser.newContext();
   try {
@@ -166,7 +166,7 @@ test("riordina gli extra dal Magazzino e aggiorna la scheda cliente senza pubbli
   })));
   expect((await context.request.put(path, { headers, data: current })).ok()).toBe(true);
   await page.reload();
-  await page.getByRole("button", { name: "Imposta ordine extra", exact: true }).click();
+  await page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true }).click();
   const close = orderDialog.getByRole("button", { name: "Chiudi", exact: true });
   const beforeScroll = await close.boundingBox();
   const scroller = orderDialog.getByRole("list").locator("..");

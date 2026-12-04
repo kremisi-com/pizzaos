@@ -20,7 +20,7 @@ function setup(initial = store()) {
   return { ...render(<StoreConfiguration {...props} />), onSave, props };
 }
 function open() {
-  const button = screen.getByRole("button", { name: "Imposta ordine extra" });
+  const button = screen.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra" });
   button.focus();
   fireEvent.click(button);
   return { button, dialog: screen.getByRole("dialog", { name: "Imposta ordine extra" }) };

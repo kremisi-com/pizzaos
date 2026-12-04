@@ -22,7 +22,17 @@ for (const width of [1440, 390]) {
     const stock = page.getByLabel("Scorta Impasto", { exact: true });
     const remove = page.getByRole("button", { name: "Rimuovi ingrediente", exact: true });
     await expect(stock).toBeVisible();
+    const extraOrder = page.getByRole("button", { name: "Ordine di visualizzazione degli ingredienti extra", exact: true });
+    await expect(extraOrder).toBeVisible();
+    await expect(page.getByText("Visualizza Utilizzi ( 1 )", { exact: true })).toBeVisible();
     if (width === 1440) {
+      const heading = page.getByRole("heading", { name: "Magazzino ingredienti", exact: true });
+      const description = page.getByText("Le risorse già impegnate dagli ordini devono restare disponibili.", { exact: true });
+      const headingBox = await heading.boundingBox();
+      const descriptionBox = await description.boundingBox();
+      const buttonBox = await extraOrder.boundingBox();
+      expect(buttonBox!.x).toBeGreaterThan(headingBox!.x + headingBox!.width);
+      expect(Math.abs(buttonBox!.y + buttonBox!.height / 2 - (headingBox!.y + descriptionBox!.y + descriptionBox!.height) / 2)).toBeLessThan(3);
       const stockBox = await stock.boundingBox();
       const removeBox = await remove.boundingBox();
       expect(Math.abs(stockBox!.y + stockBox!.height / 2 - removeBox!.y - removeBox!.height / 2)).toBeLessThan(3);
@@ -30,7 +40,7 @@ for (const width of [1440, 390]) {
     let saves = 0;
     context.on("request", request => { if (request.method() === "PUT") saves++; });
     await expect(page.getByRole("table")).toHaveCount(0);
-    await page.getByText("Visualizza utilizzi", { exact: true }).click();
+    await page.getByText(/^Visualizza Utilizzi/).click();
     const table = page.getByRole("table");
     await expect(table).toBeVisible();
     await expect(table.getByText("draft-a", { exact: true })).toBeVisible();

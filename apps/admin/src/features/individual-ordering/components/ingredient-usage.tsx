@@ -14,7 +14,7 @@ export function IngredientUsage({ ingredientId, store, loadWorkspace, productHre
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!open || !loadWorkspace) return;
+    if (!loadWorkspace) return;
     let active = true;
     setWorkspace(null);
     setError("");
@@ -22,17 +22,18 @@ export function IngredientUsage({ ingredientId, store, loadWorkspace, productHre
       if (active) setError("Impossibile caricare gli utilizzi.");
     });
     return () => { active = false; };
-  }, [open, loadWorkspace, attempt]);
+  }, [loadWorkspace, attempt]);
 
   const menus = workspace ? [{ menu: workspace.published, published: true }, ...workspace.drafts.map(menu => ({ menu, published: false }))]
     : !loadWorkspace && store.menu ? [{ menu: { ...store.menu, products: store.products }, published: true }] : [];
   const rows = menus.flatMap(({ menu, published }) => [...inventoryUsage({ ...store, menu, products: menu.products }).get(ingredientId) ?? []]
     .map(([productId, name]) => ({ menu, published, productId, name })));
+  const count = loadWorkspace && !workspace ? (error ? "—" : "…") : new Set(rows.map(row => row.productId)).size;
   const duplicateNames = new Set(menus.filter(({ menu }, index) => menus.some(({ menu: other }, otherIndex) =>
     index !== otherIndex && menu.name === other.name)).map(({ menu }) => menu.name));
 
   return <details className={styles.ingredientUsage} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Visualizza utilizzi</summary>
+    <summary>Visualizza Utilizzi ( {count} )</summary>
     {open && (error ? <div><p role="alert">{error}</p><button className={styles.usageLink} type="button" onClick={() => setAttempt(value => value + 1)}>Riprova</button></div>
       : loadWorkspace && !workspace ? <p role="status">Caricamento…</p>
       : rows.length ? <div className={styles.usageTableScroll}><table>
