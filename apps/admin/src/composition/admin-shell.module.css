@@ -230,10 +230,9 @@
 
 .sidebarFooter
 {
-  margin-top: auto;
-  padding: 18px;
+  margin: auto -24px -24px;
+  padding: 18px 24px;
   border-top: 1px solid var(--pizzaos-color-border);
-  border-radius: 16px;
   background:
     radial-gradient(circle at 100% 0%, rgba(var(--pizzaos-color-primary-rgb), 0.08), transparent 42%),
     var(--pizzaos-color-background-accent);
