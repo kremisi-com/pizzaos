@@ -1,9 +1,61 @@
 import { expect, test } from "./fixture";
 import type { IndividualProduct, IndividualStore, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
+import { materializePizzaMenu } from "@pizzaos/domain";
 
 const origin = process.env.PIZZAOS_E2E_ADMIN_URL!;
 const storePath = "/api/pilot/v1/pilot/stores/roma";
 const menuPath = `${storePath}/menu-admin`;
+
+test("i riepiloghi comuni sono consultabili da tastiera su desktop e mobile", async ({ page, context }, testInfo) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin }]);
+  const component = (id: string, priceCents = 0) => ({ id, name: id, description: "", priceCents, available: true, ingredients: {} });
+  const entry = { id: "pizza", name: "Pizza di prova", description: "", priceCents: 800, available: true,
+    standardDoughId: "Classico", standardBaseId: "", standardFormatId: "Tonda", doughIds: ["Classico", "Integrale"],
+    baseIds: [], formatIds: ["Tonda"], toppingIds: [], includedToppingIds: [] };
+  const menu = materializePizzaMenu({ id: "riepiloghi", name: "Menu di prova", products: [],
+    sections: [{ id: "pizze", name: "Pizze", productIds: ["pizza", "custom"] }],
+    pizzaCatalog: { doughs: [component("Classico"), component("Integrale", 150)], formats: [component("Tonda")],
+      bases: [], toppings: [], tastes: [entry], formulas: [{ ...entry, id: "custom", name: "Combinazione", extraOffer: { quota: 2, percent: 30 } }],
+      defaults: { doughId: "Classico", baseId: "", formatId: "Tonda" }, customEnabled: true },
+    sandwichBreadCatalog: { mode: "pizza", breads: [] },
+  });
+  // Isolate presentation from writes: the preview receives a published snapshot.
+  await page.route(`**${menuPath}`, route => route.fulfill({ json: { revision: 1, drafts: [], published: menu } }));
+  await page.goto(`${origin}/operazioni/menu`);
+  const preview = page.getByRole("region", { name: "Anteprima menu" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const title = preview.getByRole("heading", { name: "Menu di prova", exact: true });
+    const trigger = preview.getByRole("button", { name: "Impasti e Formati" });
+    if (width === 1440) {
+      const headingBox = (await title.boundingBox())!;
+      const buttonBox = (await trigger.boundingBox())!;
+      expect(buttonBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+      expect(Math.abs(buttonBox.y + buttonBox.height / 2 - headingBox.y - headingBox.height / 2)).toBeLessThan(3);
+    }
+    for (const name of ["Impasti e Formati", "Pane e impasti dei panini", "Pizza custom"]) {
+      const button = preview.getByRole("button", { name });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Chiudi" })).toBeFocused();
+      await page.screenshot({ path: testInfo.outputPath(`riepilogo-${width}-${name.split(" ")[0]}.png`) });
+      if (name === "Pizza custom") await dialog.getByRole("button", { name: "Chiudi" }).click();
+      else await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(button).toBeFocused();
+    }
+    for (const article of await preview.locator("article").all()) {
+      await article.getByText("Dettagli e scelte", { exact: true }).click();
+      await expect(article.locator("details ul")).toHaveCount(0);
+      await expect(article.getByText("Allergeni", { exact: true })).toBeVisible();
+      await article.getByText("Dettagli e scelte", { exact: true }).click();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`anteprima-${width}.png`), fullPage: true });
+  }
+});
 
 test("la preview pubblicata spiega gli esauriti sotto Mostra fasi con dettaglio richiudibile", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin }]);

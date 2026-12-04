@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef } from "react";
 import styles from "./operational-catalog.module.css";
 import { previewAlternativeAvailability, previewShortages } from "../preview-availability";
+import { MenuPreviewSettings } from "./menu-preview-settings";
 import { PublishedSuggestionsEditor } from "./published-suggestions-editor";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -47,7 +48,7 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
     sections.push({ id: "ingredient-usage-target", name: menu.name, productIds: [focusedProductId] });
   }
   return <section className={styles.preview} aria-label="Anteprima menu">
-    <h3>{menu.name}</h3>
+    <MenuPreviewSettings key={`${storeId}:${menu.id}`} menu={menu} />
     {menu.kitchenNotice && <p>{menu.kitchenNotice}</p>}
     {sections.length === 0 && <p>Il menu non contiene categorie visibili.</p>}
     {sections.map(section => <section key={section.id} className={styles.stack} aria-label={section.name}>
@@ -83,13 +84,13 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
               {!composition.foodComplete && <p className={styles.small}>Allergeni da verificare</p>}
               {published && <PublishedSuggestionsEditor key={`${storeId}:${menu.id}:${product.id}`} api={published.api} storeId={storeId}
                 workspace={published.workspace} productId={product.id} onSaved={published.onSaved} onDirtyChange={published.onDirtyChange} />}
-              {product.groups ? product.groups.map(group => <div key={group.id}>
+              {!product.pizza && (product.groups ? product.groups.map(group => <div key={group.id}>
                 <p><strong>{group.name}</strong><span className={styles.small}> · {group.min === group.max ? `${group.min} richieste` : `${group.min}–${group.max} scelte`}</span></p>
                 <ul>{group.optionIds.map(optionId => {
                   const option = options.get(optionId);
                   return option && <li key={optionId}>{option.name} · {money.format(option.priceCents / 100)}</li>;
                 })}</ul>
-              </div>) : <ul>{product.options.map(option => <li key={option.id}>{option.name} · {money.format(option.priceCents / 100)}</li>)}</ul>}
+              </div>) : <ul>{product.options.map(option => <li key={option.id}>{option.name} · {money.format(option.priceCents / 100)}</li>)}</ul>)}
               </div>
             </details>
             {product.meal && <details><summary>{productType(product) === "box" ? "Mostra contenuto box" : "Mostra fasi"}</summary>

@@ -290,6 +290,39 @@
   overflow-wrap: anywhere;
 }
 
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.previewHeader > h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.previewSettings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.previewSettings > button {
+  white-space: normal;
+  max-width: 100%;
+}
+
+.summaryList {
+  display: grid;
+  gap: 0.75rem;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
 .small {
   color: var(--pizzaos-color-foreground-muted);
   font-size: 0.84rem;
