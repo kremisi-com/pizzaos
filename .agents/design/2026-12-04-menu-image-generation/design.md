@@ -1,0 +1,11 @@
+# Generazione immagini del catalogo
+
+Decisioni confermate da Andrea: tutti gli operatori della sede; dati del prodotto o foto; stile pubblicitario con palette della sede e colori autentici del prodotto; bozza rapida quadrata; esecuzione in background; anteprima, rigenerazione e applicazione esplicita nella sola bozza. Una sola immagine per richiesta, nessuna generazione massiva o scelta modello nell'interfaccia.
+
+L'admin possiede pannello e interazione. Il checkout service possiede autorizzazione, contesto canonico, prompt, credenziale OpenAI, operazione persistente e archivio foto. Il provider è Images API diretta, con la chiave Images già configurata; modello predefinito `gpt-image-2.6-flare`, qualità low e 1024x1024. Nessun fallback automatico o seconda chiamata LLM. La documentazione OpenAI corrente raccomanda low per bozze rapide.
+
+Una tabella dedicata alle operazioni e un Workflow nel servizio esistente permettono di continuare senza pagina aperta. Identificatori opachi soltanto nel Workflow. L'ammissione precede il commit della richiesta; un dispatcher senza record committato non chiama OpenAI. Il worker acquisisce una sola volta il diritto di inviare; un'esecuzione ripetuta o interrotta non ritenta automaticamente una chiamata a pagamento. Esito incerto esposto, nuova generazione solo intenzionale. La UI legge lo stato solo quando il prodotto è aperto; non serve una galleria o un altro servizio.
+
+La generazione cattura i dati salvati all'avvio e non muta prodotto o pubblicato. Il caricamento di una foto di riferimento usa l'archivio privato esistente senza associarla al prodotto. L'applicazione aggiorna soltanto imageId attraverso il percorso bozza/autosave esistente con le sue precondizioni: un conflitto conserva le modifiche locali e non sostituisce la foto remota. Nessun salvataggio automatico del risultato generato sul prodotto.
+
+Il test agent riceve soltanto REQUIREMENTS e CONTRACT_DESIGN; implementazione e test sono separati come richiesto dalla skill SDD. Documenti del flusso e verifiche effettive vengono aggiornati con l'incremento. Riferimenti provider: [modello Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare), [Images API](https://developers.openai.com/api/reference/resources/images/methods/generate).

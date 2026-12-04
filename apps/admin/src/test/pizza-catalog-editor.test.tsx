@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { materializePizzaMenu } from "@pizzaos/domain";
@@ -29,6 +29,22 @@ function Editor({ initialDraft, ingredients = [] }: { initialDraft?: MenuDraft; 
 const current = () => JSON.parse(screen.getByLabelText("Bozza corrente").textContent ?? "{}") as MenuDraft;
 
 describe("Catalogo pizza nel pannello", () => {
+  it("applica l'anteprima anche alla combinazione custom conservandone dati e regole", async () => {
+    const candidate = initial();
+    const onChange = vi.fn();
+    const completed = { id: "00000000-0000-4000-8000-000000000001", draftId: candidate.id, productId: "simple",
+      status: "succeeded" as const, imageId: "generated-formula", createdAt: "2026-12-04T12:00:00Z" };
+    render(<MenuDraftEditor draft={candidate} storeId="roma" ingredients={[]} onChange={onChange} onUpload={() => undefined}
+      imageGeneration={{ start: vi.fn(), get: vi.fn(async () => completed), latest: vi.fn(async () => completed) }}
+      uploadGenerationPhoto={async () => ({ id: "reference" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Genera con AI" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Usa questa immagine" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+    const updated = onChange.mock.calls[0][0] as MenuDraft;
+    expect(updated.pizzaCatalog?.formulas[0]).toMatchObject({ ...candidate.pizzaCatalog!.formulas[0], imageId: "generated-formula" });
+    expect(updated.products.find(item => item.id === "simple")?.imageId).toBe("generated-formula");
+    expect(updated.sections).toEqual(candidate.sections);
+  });
   it("salva e rimuove il consiglio fra gli impasti del menu senza cambiare lo standard", () => {
     const candidate = initial();
     candidate.kitchenNotice = "Messaggio conservato";

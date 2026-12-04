@@ -5,6 +5,17 @@ import jsQR from "jsqr";
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3501";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3502";
 
+test.beforeEach(async ({ request }) => {
+  const serviceOrigin = process.env.PIZZAOS_E2E_SERVICE_URL;
+  if (!serviceOrigin || new URL(serviceOrigin).hostname !== "127.0.0.1") throw new Error("Il gruppo richiede il servizio locale isolato.");
+  // Each scenario owns its fixture state, including the real creation budget.
+  const reset = await request.post(`${serviceOrigin}/_test/reset-menu-state`, { headers: {
+    "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-fixture-reset": "menu-ordering-reset",
+    "x-pizzaos-origin": clientOrigin, origin: clientOrigin,
+  }, data: {} });
+  expect(reset.ok(), await reset.text()).toBe(true);
+});
+
 test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi di errore", async ({ browser }) => {
   const { context, page } = await account(browser);
   try {
@@ -372,6 +383,7 @@ test("il rimborso della quota richiede conferma e si può annullare", async ({ b
     await alice.page.goto(`${clientOrigin}/ordina/gruppo`);
     const { link, id } = await invitation(alice.page);
     await bob.page.goto(link);
+    await expect.poll(async () => (await bob.page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}`)).status()).toBe(200);
     await addProduct(bob.page);
     const before = await snapshot(bob.page, id);
     const response = await bob.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/pay-share`, {
@@ -409,6 +421,7 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
     const { link, id } = await invitation(alice.page);
     await bob.page.goto(link);
     await expect(bob.page.getByRole("heading", { level: 1, name: "Ordine di gruppo" })).toBeVisible();
+    await expect.poll(async () => (await bob.page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}`)).status()).toBe(200);
     await addProduct(bob.page);
     const before = await snapshot(bob.page, id);
     const paidResponse = await bob.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/pay-share`, {
@@ -419,7 +432,7 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
     expect(paid.payment.status).toBe("paid");
     await operator.page.goto(`${adminOrigin}/operazioni`);
     await operator.page.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Ordini", exact: true }).click();
-    await expect(operator.page.getByText("Ordine di gruppo ancora in corso", { exact: true }).first()).toBeVisible();
+    await expect(operator.page.getByRole("button", { name: new RegExp(`Apri ordine di gruppo ${id} di `) })).toBeVisible();
 
     const forbidden = await alice.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/refund-share`, {
       headers: { origin: clientOrigin }, data: { paymentId: paid.payment.id, idempotencyKey: `forbidden-${id}` }

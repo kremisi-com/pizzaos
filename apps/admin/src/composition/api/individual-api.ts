@@ -44,6 +44,11 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     removeDraft: (storeId, revision, draftId) => request(`${menu(storeId)}/drafts/${id(draftId)}`, "DELETE", { revision }),
     publish: (storeId, revision, draftId) => request(`${menu(storeId)}/publish`, "POST", { revision, draftId }),
     uploadImage: (storeId, image) => request(`/stores/${id(storeId)}/menu-images`, "POST", image),
+    imageGeneration: {
+      start: (storeId, input) => request(`/stores/${id(storeId)}/menu-image-generations`, "POST", input),
+      get: (storeId, requestId) => request(`/stores/${id(storeId)}/menu-image-generations/${id(requestId)}`),
+      latest: (storeId, draftId, productId) => request(`/stores/${id(storeId)}/menu-image-generations?draftId=${id(draftId)}&productId=${id(productId)}`)
+    },
     uploadHeader: async (storeId, image) => request(`/stores/${id(storeId)}/header-images`, "POST", await optimizeStoreLogo(image, STORE_HEADER_MAX_DIMENSION, "header")),
     uploadLogo: async (storeId, image) => request(`/stores/${id(storeId)}/logo-images`, "POST", await optimizeStoreLogo(image)),
     quote: cart => request("/quote", "POST", { cart }),

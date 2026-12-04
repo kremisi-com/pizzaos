@@ -299,6 +299,9 @@ importers:
       '@neon/realtime':
         specifier: 0.2.2
         version: 0.2.2(ws@8.23.1)
+      '@pizzaos/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@pizzaos/domain':
         specifier: workspace:*
         version: link:../../packages/domain

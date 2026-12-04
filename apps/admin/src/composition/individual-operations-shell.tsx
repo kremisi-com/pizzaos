@@ -393,6 +393,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       {tab === "profile" && session.superadmin && !creating &&
         <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (!confirmNavigation()) return; setCreating(true); setError(""); setNotice(""); }}>Nuova sede</Button>}
       {tab === "catalog" && store && <OperationalCatalog key={storeId} api={api} storeId={storeId}
+        palette={store.clientPalette}
         initialProduct={storeId === requestedStoreId ? initialProduct : undefined}
         outOfStockBehavior={store.outOfStockBehavior} refreshVersion={catalogUpdates}
         loadIngredients={async id => (await api.catalog(id)).ingredients}

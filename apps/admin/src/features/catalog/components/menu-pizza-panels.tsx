@@ -10,8 +10,9 @@ import styles from "./operational-catalog.module.css";
 
 export const blankPizzaCatalog = (): PizzaCatalog => ({ inventoryMode: "dough-format", doughs: [], bases: [], formats: [], toppings: [], tastes: [], formulas: [] });
 
-export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions }: {
+export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions, imageGenerator }: {
   headerActions?: ReactNode;
+  imageGenerator?: ReactNode;
   draft: MenuDraft; taste: PizzaTaste; ingredients: readonly IndividualIngredient[];
   onChange: (draft: MenuDraft) => void; onClose: () => void; onRemove: () => void;
   onUpload: (file: File) => void;
@@ -76,6 +77,7 @@ export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, 
     </div>
     <MenuPriceField label="Prezzo in euro" cents={taste.priceCents} onChange={priceCents => update({ priceCents })} />
     <details className={styles.food}><summary>Foto e altre opzioni</summary>
+      {imageGenerator}
       <p className={styles.small}>Ogni ingrediente della pizza si seleziona una sola volta.</p>
       <label className={styles.check}><input type="checkbox" checked={taste.available}
         onChange={event => update({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
@@ -168,9 +170,10 @@ export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, 
   </section>;
 }
 
-export function PizzaCustomCard({ draft, ingredients, onChange, onAdd, onRemove }: {
+export function PizzaCustomCard({ draft, ingredients, onChange, onAdd, onRemove, imageGenerator }: {
   draft: MenuDraft; ingredients: readonly IndividualIngredient[]; onChange: (draft: MenuDraft) => void;
   onAdd: () => void; onRemove: (id: string) => void; onInventory?: () => void;
+  imageGenerator?: (productId: string, imageId?: string) => ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const catalog = draft.pizzaCatalog ?? blankPizzaCatalog();
@@ -198,6 +201,7 @@ export function PizzaCustomCard({ draft, ingredients, onChange, onAdd, onRemove 
         </div>
         <p><strong>{offer.percent}% di sconto sui {offer.quota} extra più costosi.</strong><br /><span className={styles.small}>Gli altri extra restano a prezzo pieno. Il prezzo base non viene scontato.</span></p>
         <p className={styles.small}>Usa gli stessi extra comuni dal Magazzino di tutte le pizze, anche quando Pizza custom è disattivata.</p>
+        {imageGenerator?.(selected.id, selected.imageId)}
         <div className={styles.actions}>
           <Button type="button" variant="ghost" onClick={() => onRemove(selected.id)}>Elimina combinazione</Button>
         </div>

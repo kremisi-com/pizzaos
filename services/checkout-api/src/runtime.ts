@@ -14,6 +14,7 @@ import { registerRuntimeJobExecutor } from "./jobs/runtime";
 import { createTargetedStripeWebhook } from "./jobs/webhook";
 import { createExecutionRuntime } from "./execution-runtime";
 import { createPostgresCustomerContacts } from "./customer-contact";
+import { registerImageGenerationRoutes } from "./image-generation/http";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -36,6 +37,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       }
     });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
+    registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });

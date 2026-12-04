@@ -4,6 +4,8 @@ Consolidamento documentale del 25 novembre 2026, allineato alle prove della cand
 
 ## Come leggere l'inventario
 
+F04 comprende anche la [generazione delle foto del catalogo](flows/menu-ordering.md#generazione-delle-foto-del-catalogo), da dati salvati o riferimento fotografico, con palette della sede e applicazione esplicita alla bozza. [Evidenze e limiti dell'incremento](../design/2026-12-04-menu-image-generation/REVIEW.md).
+
 - **Pilota**: il flusso ha un'implementazione persistente nel perimetro indicato; non implica copertura completa del prodotto commerciale o verifica online di tutti gli scenari.
 - **Parziale**: esiste una capacità persistente, ma una parte del flusso resta demo, non specificata o da verificare.
 - **Demo / da definire**: le schermate o i contratti del POC non attestano una capacità operativa completa.

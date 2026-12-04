@@ -100,7 +100,7 @@ export function MenuProductChoices({ product, ingredients, onChange }: {
   </>;
 }
 
-export function MenuProductForm({ storeId, product, index, ingredients, products, sections, sectionId, onChange, onMove, onRemove, onClose, onUpload, headerActions }: {
+export function MenuProductForm({ storeId, product, index, ingredients, products, sections, sectionId, onChange, onMove, onRemove, onClose, onUpload, headerActions, imageGenerator }: {
   storeId: string;
   product: IndividualProduct;
   index: number;
@@ -109,6 +109,7 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
   sections: readonly OrderingMenuSection[];
   sectionId?: string;
   headerActions?: ReactNode;
+  imageGenerator?: ReactNode;
   onChange: (change: Partial<IndividualProduct>) => void;
   onMove: (sectionId: string) => void;
   onRemove: () => void;
@@ -139,6 +140,7 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       onChange={pairingProductIds => onChange({ pairingProductIds })} />
     <section className={styles.photoCard} aria-label="Foto del prodotto">
       <h4>Foto del prodotto</h4>
+      {imageGenerator}
       {imageSource && failedImage !== imageSource
         ? <Image src={imageSource} alt={`Foto di ${product.name || "prodotto"}`} width={480} height={320}
           unoptimized className={styles.photoPreview} onError={() => setFailedImage(imageSource)} />

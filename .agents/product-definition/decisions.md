@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Generazione delle foto del catalogo — 4 dicembre 2026
+
+Andrea approva la generazione da titolo, descrizione, ingredienti e dati pertinenti del prodotto salvato, oppure da una foto di riferimento, con presentazione pubblicitaria coerente. I colori della sede configurati dall'admin sono il default della scena; cibo e confezioni mantengono i propri colori. Tutti gli operatori autorizzati usano i crediti API condivisi. Una generazione rapida per volta sul prodotto, in background e recuperabile tornando alla scheda, restituisce un'anteprima: **Rigenera** richiede una nuova generazione, **Usa questa immagine** applica soltanto alla bozza, con pubblicazione ordinaria separata. Nessuna generazione massiva o scelta tecnica del modello nell'interfaccia. [Flusso proprietario](flows/menu-ordering.md#generazione-delle-foto-del-catalogo), [SDD](../design/2026-12-04-menu-image-generation/design.md).
+
 ## Checkout delle aggiunte — 3 dicembre 2026
 
 Andrea approva il riepilogo immediato delle sole nuove aggiunte, il calcolo automatico del totale e una sola azione principale in fondo per confermare e pagare il delta, oppure confermarlo in contanti. Il ritorno al carrello resta secondario nell'intestazione; l'avviso sui prodotti già inviati diventa compatto e conserva l'annullamento della modifica. Un errore di verifica offre Riprova mantenendo le righe visibili. Questa scelta sostituisce la verifica manuale delle aggiunte, escluse dalla precedente decisione sulla verifica implicita del checkout. Non cambia le regole economiche o il recupero dei tentativi pendenti. [Flusso corrente](flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello). La conferma non attesta un rilascio online.

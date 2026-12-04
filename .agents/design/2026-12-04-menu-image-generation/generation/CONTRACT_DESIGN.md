@@ -1,0 +1,16 @@
+# Contratti pubblici
+
+Tipi browser: packages/domain/src/menu-image-generation.ts, esportati da @pizzaos/domain. MenuAdminApi.imageGeneration è capability opzionale per preservare fixture/demo senza generazione.
+
+HTTP amministrativo sotto `/v1/pilot/stores/:id/menu-image-generations`:
+- POST body StartMenuImageGeneration -> 202 MenuImageGeneration. requestId UUID fornito dal client; draftId/productId richiesti e canonici; sourceImageId omesso usa testo, stringa usa foto privata di questa sede; null è invalido. instructions omesso equivale a stringa vuota, massimo 1000 caratteri. Chiavi extra rifiutate.
+- GET `/:requestId` -> stato; GET base con query `draftId` e `productId` -> ultima operazione oppure null. Cache no-store. Nessun effetto provider nelle letture.
+- errori OrderingError esistenti: invalid_input, forbidden, unauthorized, not_found, revision_conflict, service_unavailable. Il DTO non contiene prompt, email, bytes o API key.
+
+Port server-only (stub in services/checkout-api/src/image-generation/contract.ts): createImageGenerationService con pool PostgreSQL, authorize(actor,storeId), loadContext(actor,storeId,draftId,productId), images MenuImages, provider ImageGenerationProvider, admit(id), now facoltativo. Restituisce start(actor,storeId,input), get(actor,storeId,id), latest(actor,storeId,draftId,productId), run(id). `run` è trusted e non esposto HTTP. Schema isolabile esportato come imageGenerationSchemaSql da schema.ts.
+
+ImageGenerationContext: title, description, ingredients string[], details string[], palette {primary,secondary}. Il callback runtime usa menu.workspace e catalog operatore per i permessi e i valori salvati; non accetta un prompt dal browser. Provider.generate({prompt,source?}) -> MenuImage; provider.run non ritentato automaticamente. `source` MenuImage è letto soltanto dopo controllo appartenenza. `admit` è chiamato prima del commit: un suo errore non lascia una richiesta accettata e nessun provider viene chiamato nel processo HTTP.
+
+Atomicità: lock per store/draft/product in creazione, idempotenza requestId globale con verifica input e sede; inserimento/ammissione dentro la stessa transazione. Claim worker CAS queued->running; risultato immutabile dopo terminale; nessuna duplicazione a replay. La foto finale è privata; un eventuale file orfano dopo crash non autorizza un secondo invio. Applicazione imageId usa il contratto bozza esistente: identità e foto attesa vengono verificate nell'editor prima di applicare; la revisione menu viene verificata atomicamente dal servizio nel salvataggio già esistente. Conflitto conserva bozza; nessun retry con nuova revisione implicita.
+
+Test HTTP usano registerImageGenerationRoutes(app,{generation,authenticate}); servizio testabile con schema isolato nel database dedicato pizzaos_individual_test e provider/ammissione iniettati. Verificare anche race fra due istanze e risposta perduta dopo commit. UI componente esportato MenuImageGenerator con api MenuImageGenerationApi, storeId,draftId,productId,imageId?,disabled?,uploadImage(File),onUse(imageId): boolean|Promise<boolean>. Il ritorno false conserva il pannello/esito senza annunciare successo; true applica alla bozza attraverso il proprietario dell'editor. Nessun salvataggio privato duplicato nel componente.

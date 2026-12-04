@@ -23,6 +23,8 @@ D16/D31 restano rinviate: privacy, obblighi operativi/fiscali e conservazione de
 
 ## Capacità fuori dal perimetro operativo corrente
 
+La generazione delle [foto del catalogo F04](flows/menu-ordering.md#generazione-delle-foto-del-catalogo) è un incremento approvato specifico, con [implementazione e verifiche](../design/2026-12-04-menu-image-generation/REVIEW.md) distinte dalla generica AI/BI avanzata. Non comprende generazioni massive o pubblicazione automatica; l'evidenza del provider e del rilascio resta distinta dai test locali.
+
 Abbonamenti cliente/PizzaOS e fatturazione, marketing automatico, recensioni, AI/BI avanzata, export analytics, GPS/ottimizzazione, POS/contabilità, CRM/trial e onboarding self-service restano esclusi dagli incrementi o da definire secondo il [registro decisioni](decisions.md). La loro priorità commerciale richiede una scelta esplicita; questa roadmap non ne approva il rinvio generale. Coupon/fedeltà, gruppo, email operative e aggiunte con delta sono già nel perimetro implementato e non vanno riproposti come capacità da autorizzare.
 
 Ogni avanzamento aggiorna la fonte proprietaria, il criterio residuo e l'evidenza con versione e ambiente. Una prova locale non chiude una riga che richiede il rilascio online.

@@ -1,0 +1,1 @@
+- [x] **generation**: servizio persistente, Images provider e Workflow; pannello admin, recupero e applicazione alla bozza; verifiche e documentazione. Rilascio e prova provider online registrati separatamente nel riesame.

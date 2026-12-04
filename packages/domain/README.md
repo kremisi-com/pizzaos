@@ -1,5 +1,7 @@
 # @pizzaos/domain
 
+`MenuImageGenerationApi` definisce avvio idempotente (`requestId`), lettura e recupero dell'ultima generazione per bozza/prodotto. `MenuAdminApi.imageGeneration` è una capability opzionale; i DTO espongono stato e riferimento dell'anteprima privata, senza prompt o credenziali. Il servizio possiede generazione e persistenza; l'applicazione della foto usa il salvataggio della bozza già esistente. [Flusso corrente](../../.agents/product-definition/flows/menu-ordering.md#generazione-delle-foto-del-catalogo).
+
 `IngredientRemovalApi` espone anteprima e conferma dell'eliminazione di una voce del Magazzino. `IngredientRemovalPlan` contiene revisione opaca, ingrediente, sostituti ammessi e target distinti per menu/prodotto o componente condiviso; `replacementOnly` impone la sostituzione di un collegamento impasto. `IngredientRemovalRequest` riporta la revisione e una scelta esplicita per ogni target (`null` rimuove il riferimento). La trasformazione e la persistenza appartengono al servizio checkout.
 
 ## Purpose

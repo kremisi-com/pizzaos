@@ -1,6 +1,6 @@
 "use client";
 
-import type { IndividualIngredient, MenuAdminApi, MenuDraft, MenuWorkspace, OutOfStockBehavior } from "@pizzaos/domain";
+import type { IndividualIngredient, MenuAdminApi, MenuDraft, MenuWorkspace, OutOfStockBehavior, StoreClientPalette } from "@pizzaos/domain";
 import { materializePizzaMenu, syncPizzaInventory } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
@@ -22,7 +22,7 @@ function isTextEdit(event: SyntheticEvent) {
     && !["checkbox", "radio", "file", "button", "submit"].includes(target.type);
 }
 
-export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior, refreshVersion = 0, initialProduct }: {
+export function OperationalCatalog({ api, storeId, ingredients, onPublished, onInventory, loadIngredients, outOfStockBehavior, refreshVersion = 0, initialProduct, palette }: {
   api: MenuAdminApi;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -32,6 +32,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   outOfStockBehavior?: OutOfStockBehavior;
   refreshVersion?: number;
   initialProduct?: { menuId: string; productId: string; published?: boolean };
+  palette?: StoreClientPalette | null;
 }) {
   const showToast = useAdminToast();
   const [workspace, setWorkspace] = useState<MenuWorkspace | null>(null);
@@ -277,6 +278,8 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
           {viewPreview ? <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients} outOfStockBehavior={outOfStockBehavior} /> : <fieldset className={styles.editor} disabled={busy}>
             <legend className={styles.screenReaderOnly}>Impostazioni della bozza</legend>
             <MenuDraftEditor key={selectedDraft.id} draft={selectedDraft} storeId={storeId} ingredients={ingredients}
+              imageGeneration={api.imageGeneration} imageGenerationDisabled={pending || failedDraft !== null}
+              uploadGenerationPhoto={file => api.uploadImage(storeId, file)} palette={palette}
               initialProductId={selectedDraft.id === initialProduct?.menuId ? initialProduct.productId : undefined}
               onChange={change} onUpload={(id, file) => void uploadPhoto(id, file)} onInventory={onInventory ? () => {
                 if (Object.keys(edits).length) { showToast("Attendi il salvataggio automatico delle bozze prima di aprire il Magazzino.", "info"); return; }

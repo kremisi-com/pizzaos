@@ -68,6 +68,7 @@ export interface MenuWorkspace {
 }
 
 export interface MenuAdminApi {
+  imageGeneration?: import("./menu-image-generation").MenuImageGenerationApi;
   workspace(storeId: string): Promise<MenuWorkspace>;
   saveDraft(storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
   removeDraft(storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;

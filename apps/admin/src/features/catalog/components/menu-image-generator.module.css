@@ -1,0 +1,30 @@
+.launch { display: inline-flex; align-items: center; gap: .5rem; border: 0; border-radius: .55rem; background: var(--pizzaos-color-primary, #b74424); color: #fff; padding: .65rem .9rem; font: inherit; font-weight: 600; cursor: pointer; }
+.badge { border-radius: 2rem; background: rgba(255,255,255,.2); padding: .15rem .4rem; font-size: .75rem; }
+.dialog { width: min(660px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; box-sizing: border-box; padding: 1.5rem; border: 1px solid var(--pizzaos-color-border, #e9ded0); border-radius: 1rem; color: var(--pizzaos-color-foreground, #0a384f); background: #fff; box-shadow: 0 24px 80px #0a384f33; }
+.dialog::backdrop { background: #0a384f55; }
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem; }
+.header h2 { margin: 0; font-size: 1.5rem; }
+.header button { font: inherit; font-size: 1.5rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.source { display: flex; flex-wrap: wrap; gap: .65rem; border: 0; padding: 0; margin: 0 0 .75rem; }
+.source legend { font-weight: 600; padding: 0 0 .6rem; }
+.dialog .source label { flex: 1; display: flex; flex-direction: row; align-items: center; gap: .4rem; padding: .7rem; border: 1px solid #e9ded0; border-radius: .55rem; cursor: pointer; }
+.dialog .source input[type="radio"] { box-sizing: border-box; width: 1rem; height: 1rem; min-width: 1rem; min-height: 1rem; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--pizzaos-color-primary, #b74424); }
+.source label:has(input:checked) { border-color: #b74424; background: #faf2ed; }
+.hint { font-size: .85rem; line-height: 1.5; color: #5b6d73; }
+.reference { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; }
+.reference img { object-fit: cover; border-radius: .5rem; }
+.reference p { margin: .25rem 0; }
+.upload { font-size: .85rem; font-weight: 600; display: grid; gap: .4rem; }
+.upload input { width: 100%; }
+.palette { display: flex; align-items: center; gap: .5rem; border: 1px solid #e9ded0; border-radius: .6rem; padding: .9rem; margin: 1rem 0; background: #fcfaf7; }
+.palette div { margin-left: .5rem; }
+.palette p { margin: .15rem 0 0; font-size: .8rem; }
+.swatch { display: block; width: 1.75rem; height: 1.75rem; flex-shrink: 0; border: 1px solid #0a384f22; border-radius: 50%; }
+.instructions { display: grid; gap: .45rem; font-weight: 600; }
+.instructions textarea { box-sizing: border-box; width: 100%; border: 1px solid #e9ded0; border-radius: .5rem; padding: .7rem; font: inherit; font-weight: 400; resize: vertical; }
+.error { color: #a53424; font-size: .9rem; }
+.preview h3 { margin: 1rem 0 .5rem; }
+.preview img { display: block; width: min(100%, 440px); height: auto; margin: auto; border-radius: .65rem; }
+.footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .6rem; margin-top: 1.25rem; }
+.footer p { flex: 1 1 200px; font-size: .8rem; margin: 0; color: #5b6d73; }
+@media (max-width: 600px) { .dialog { padding: 1rem; } .reference { align-items: flex-start; } .footer p { flex-basis: 100%; } }

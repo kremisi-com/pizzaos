@@ -1,5 +1,7 @@
 # @pizzaos/checkout-api
 
+La generazione delle foto prodotto appartiene a [`src/image-generation`](src/image-generation/README.md): richieste operatore persistenti, esecuzione Workflow, credenziale server `OPENAI_API_KEY` e immagini private. La migrazione esplicita crea `ordering_menu_image_generations` e concede al ruolo applicativo soltanto lettura/inserimento/aggiornamento. Il servizio non associa né pubblica automaticamente le immagini. [Comportamento e recupero](../../.agents/product-definition/flows/menu-ordering.md#generazione-delle-foto-del-catalogo).
+
 Il comando amministrativo `data:reset-development` prepara/applica un punto zero sul solo database test, conservando una sede con catalogo, configurazione, immagini e accessi staff. Richiede anteprima con impronta e non crea backup né contatta provider. [Perimetro, guardie e procedura](data-zero.md).
 
 Il checkout carta delle Box/Menu con pizza conserva uno snapshot JSON valido anche per i topping inclusi con disponibilità omessa. Il retry della richiesta originale recupera lo stesso ordine e pagamento; regressione PostgreSQL in `src/entity-ordering.contract.test.ts` con carrelli misti, Menu, Box ripetute e componenti sempre inclusi. Le suite HTTP prodotti/Box/impasti verificano anche il piano di persistenza canonico. La sostituzione di un ingrediente conserva le ricette residue senza riferimenti opzionali `undefined`; regressione in `src/ingredient-removal.test.ts`.
