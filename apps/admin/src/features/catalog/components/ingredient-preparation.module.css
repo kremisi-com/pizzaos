@@ -1,6 +1,10 @@
-.chip { position: relative; display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .2rem .5rem; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; background: var(--pizzaos-color-background); font-size: .8rem; }
-.chip > span:first-child { overflow-wrap: anywhere; min-width: 0; }
-.chip.chip > button { border: 0; border-radius: .3rem; padding: .1rem .25rem; background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 1.4rem; min-height: 1.5rem; }
+.chip { position: relative; display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; background: var(--pizzaos-color-background); font-size: .8rem; }
+.chip.chip > button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.35; cursor: pointer; min-height: 2rem; }
+.chip.chip > .trigger { flex: 1; min-width: 0; gap: .5rem; padding: .35rem .4rem .35rem .65rem; border-radius: 1rem 0 0 1rem; text-align: left; }
+.trigger > span { min-width: 0; overflow-wrap: anywhere; }
+.trigger > svg { flex: none; }
+.chip.chip > .remove { flex: none; width: 1.65rem; padding: .35rem .4rem .35rem .1rem; border-radius: 0 1rem 1rem 0; }
+.chip.chip > button:hover { background: var(--pizzaos-color-background-accent); }
 .menu { position: fixed; z-index: 20; display: grid; width: max-content; min-width: 10rem; max-width: calc(100vw - 16px); padding: .25rem; border: 1px solid var(--pizzaos-color-border); border-radius: .5rem; background: var(--pizzaos-color-background-accent); box-shadow: 0 6px 16px rgb(10 56 79 / 18%); }
 .chip .menu > button { display: flex; align-items: center; gap: .5rem; min-height: 2rem; border: 0; border-radius: .3rem; padding: .4rem .6rem; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .menu > button > span { width: .9rem; }

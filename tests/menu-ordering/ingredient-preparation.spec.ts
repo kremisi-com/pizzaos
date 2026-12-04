@@ -56,7 +56,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Modifica Pizza", exact: true }).click();
     const editor = page.getByRole("region", { name: "Modifica pizza" });
     const tomato = editor.getByRole("button", { name: "Preparazione di Pomodoro", exact: true });
-    await tomato.click();
+    await tomato.getByText("Pomodoro", { exact: true }).click();
     const tomatoMenu = page.getByRole("menu", { name: "Preparazione di Pomodoro", exact: true });
     await expect(tomatoMenu.getByRole("menuitemradio", { name: "In cottura", exact: true })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");

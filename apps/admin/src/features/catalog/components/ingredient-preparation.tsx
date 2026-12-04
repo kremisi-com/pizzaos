@@ -47,13 +47,17 @@ export function IngredientPreparationChip({ name, value, onChange, onRemove, rem
     if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(); }
     if (event.key === "Tab") setOpen(false);
   }}>
-    <span>{name}</span>
-    <button ref={trigger} type="button" aria-label={`Preparazione di ${name}`} aria-haspopup="menu" aria-expanded={open}
+    <button ref={trigger} type="button" className={styles.trigger} aria-label={`Preparazione di ${name}`} aria-haspopup="menu" aria-expanded={open}
       title={preparationChoices.find(([id]) => id === value)?.[1]} onClick={() => setOpen(current => !current)}
       onKeyDown={event => {
         if (["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); setOpen(true); }
-      }}>⌄</button>
-    <button type="button" aria-label={removeLabel} onClick={onRemove}>×</button>
+      }}>
+      <span>{name}</span>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path d="m3 4.5 3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+    <button type="button" className={styles.remove} aria-label={removeLabel} onClick={onRemove}>×</button>
     {open && <span ref={menu} role="menu" aria-label={`Preparazione di ${name}`} className={styles.menu} style={position} onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault();

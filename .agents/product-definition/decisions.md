@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Interazione dei chip ingrediente — 4 dicembre 2026
+
+Andrea richiede spaziatura e allineamento più chiari nei chip: l'intero pulsante nome/freccia apre le modalità di preparazione, mentre la X resta separata e continua a eliminare l'ingrediente. Tasto destro e tastiera mantengono il comportamento esistente. [Flusso proprietario](flows/menu-ordering.md#preparazione-degli-ingredienti-e-suggerimenti-sul-pubblicato).
+
 ## Preparazione ingredienti e suggerimenti sul pubblicato — 4 dicembre 2026
 
 Andrea approva valore abituale nel Magazzino e deroga nella ricetta del singolo prodotto, con modalità In cottura (default), Post cottura, A parte. Nessuna didascalia sul contenitore in Magazzino; nella ricetta menu dei chip da freccia accanto alla X o tasto destro. Anteprima con ricetta e parentesi solo per post cottura/a parte; allergeni dentro Dettagli e scelte. Sul pubblicato si modificano abbinamenti e impasto consigliato, escludendo scelte che condizionino il prezzo: impasto nascosto e aggiornamento rifiutato per pizze usate da Menu/Box. [Regole correnti](flows/menu-ordering.md#preparazione-degli-ingredienti-e-suggerimenti-sul-pubblicato).
