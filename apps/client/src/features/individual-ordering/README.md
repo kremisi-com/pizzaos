@@ -24,6 +24,10 @@ Il riepilogo verificato delle Box conserva la presentazione compatta del carrell
 
 Verifica locale dell'allineamento Box nel checkout: lint, typecheck, architettura, build isolata e browser mobile `box-editor.spec.ts` superati; 59 test mirati superati. La suite completa passa 450 test su 451 nella prima esecuzione; il solo fallimento durante il caricamento menu passa nella riesecuzione di `individual-recovery.test.tsx` (5 test). Nessuna nuova verifica online.
 
+`OrderSlotSelect` attende il catalogo della sede prima di mostrare la previsione o gli avvisi di fasce assenti; il caricamento non viene interpretato come indisponibilità. La regressione è coperta da `order-slot-timing.acceptance.test.tsx` e dalla prova guest con risposta catalogo sospesa in `tests/e2e/checkout-timing.spec.ts`.
+
+Verifica locale della correzione del caricamento: 597 test client e 2 prove browser `playwright.checkout-timing.config.ts` superati, insieme a lint, typecheck e build isolata `.next-slot-loading-build`. Nessuna nuova prova online.
+
 `OrderSlotSelect` accetta `detailed` per le tre modalità Quando?, slot singoli o coppie consecutive e pannello Cambia data, mantenendo la previsione di «Appena possibile». `flexibleSlotId` identifica la seconda finestra, `value` la prima; il callback trasmette entrambe. Una stringa vuota rappresenta una selezione incompleta e blocca la verifica. Gli altri consumatori conservano la presentazione compatta. Giorni, capacità e finestre provengono dal catalogo admin; prezzi e orario assegnato sono autorevoli nel servizio. [Regole e casi limite](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#scelta-di-data-e-orario).
 
 I pagamenti già conclusi dalla risposta del servizio, incluso totale zero, non richiedono una riconciliazione aggiuntiva. I pagamenti pendenti si recuperano dal checkout anche a carrello vuoto. [Flusso e casi limite](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo).

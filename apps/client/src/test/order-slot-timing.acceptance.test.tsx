@@ -40,6 +40,31 @@ describe("checkout dettagliato: data e finestre", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-02T09:00:00Z")); });
   afterEach(() => { cleanupDom(); vi.useRealTimers(); });
 
+  it.each([
+    { value: null, flexibleSlotId: undefined },
+    { value: "", flexibleSlotId: undefined },
+    { value: "", flexibleSlotId: "" },
+  ])("attende il catalogo prima di segnalare fasce assenti: %j", selection => {
+    function LoadingPicker() {
+      const [catalog, setCatalog] = useState<IndividualStore | null>(null);
+      return <>
+        <button onClick={() => setCatalog(store)}>Carica disponibilità</button>
+        <button onClick={() => setCatalog({ ...store, slots: [] })}>Carica senza fasce</button>
+        <OrderSlotSelect store={catalog} detailed {...selection} onChange={vi.fn()} />
+      </>;
+    }
+    renderDom(<LoadingPicker />);
+    expect(domScreen.queryByText(/Non ci sono fasce disponibili/)).toBeNull();
+    expect(domScreen.queryByText(/Prima fascia disponibile:/)).toBeNull();
+    expect(domScreen.getByLabelText("Quando?").hasAttribute("aria-describedby")).toBe(false);
+    domFireEvent.click(domScreen.getByRole("button", { name: "Carica disponibilità" }));
+    expect(domScreen.queryByText(/Non ci sono fasce disponibili/)).toBeNull();
+    if (selection.value === null) expect(domScreen.getByText(/Prima fascia disponibile:/)).toBeTruthy();
+    else expect(domScreen.getAllByRole("radio").length).toBeGreaterThan(0);
+    domFireEvent.click(domScreen.getByRole("button", { name: "Carica senza fasce" }));
+    expect(domScreen.getByText(/Non ci sono fasce disponibili/)).toBeTruthy();
+  });
+
   it("entra nella scelta singola incompleta, ordina le finestre locali e non seleziona arbitrariamente", () => {
     const { chooseMode, changed } = renderPicker();
     chooseMode("Scegli orario");

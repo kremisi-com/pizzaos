@@ -105,7 +105,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
   } else for (const first of daySlots) choices.push({ first });
   const timeLabel = (instant: string) => new Intl.DateTimeFormat("it-IT", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(instant));
   return <div className={styles.root}>
-    <label className={styles.mode}>Quando?<select aria-label="Quando?" value={mode} onFocus={onFocus} aria-describedby={mode === "asap" ? `${id}-preview` : undefined}
+    <label className={styles.mode}>Quando?<select aria-label="Quando?" value={mode} onFocus={onFocus} aria-describedby={store && mode === "asap" ? `${id}-preview` : undefined}
       onChange={event => {
         if (event.target.value === "asap") onChange(null);
         else if (event.target.value === "flexible") onChange("", "");
@@ -115,7 +115,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
       <option value="scheduled">Scegli orario</option>
       <option value="flexible">Orario flessibile - 3% sconto</option>
     </select></label>
-    {mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
+    {store && (mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
     {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato prima dell&apos;invio dell&apos;ordine.</>
       : <UnavailableSlots />}
     </p> : <>
@@ -139,7 +139,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
         })}
       </div>
       {!choices.length && <p className={`${styles.preview} ${styles.error}`}><UnavailableSlots /></p>}
-    </>}
+    </>)}
     {calendarOpen && createPortal(<dialog ref={dialogRef} className={styles.sheet} aria-labelledby={`${id}-calendar-title`} aria-modal="true"
       onCancel={event => { event.preventDefault(); setCalendarOpen(false); }} onClose={() => setCalendarOpen(false)}
       onClick={event => { if (event.target === event.currentTarget) setCalendarOpen(false); }}

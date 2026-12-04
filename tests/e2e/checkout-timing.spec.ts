@@ -6,6 +6,29 @@ const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, no
   { productId: "pizza", quantity: 2, optionIds: [], notes: "" },
 ] };
 
+test("il checkout ospite non segnala fasce assenti mentre carica il catalogo", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/ordina`);
+  await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), cart);
+  let releaseCatalog = () => {};
+  const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
+  await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+    await catalogGate;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${origin}/ordina/checkout`);
+    await expect(page.getByRole("combobox", { name: "Quando?", exact: true })).toBeVisible();
+    await expect(page.getByText("Caricamento della sede…", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Non ci sono fasce disponibili/)).toHaveCount(0);
+    await expect(page.getByText(/Prima fascia disponibile:/)).toHaveCount(0);
+  } finally {
+    releaseCatalog();
+  }
+  await expect(page.getByText(/Prima fascia disponibile:/)).toBeVisible();
+  await expect(page.getByText(/Non ci sono fasce disponibili/)).toHaveCount(0);
+});
+
 test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
   await page.setViewportSize({ width: 390, height: 844 });

@@ -170,7 +170,7 @@ D75 estende D24 con una settimana tipo per sede, nel fuso della sede. Da **Profi
 
 ### Scelta di data e orario
 
-In assenza di fasce disponibili, il messaggio che richiede di aggiornare la disponibilità è rosso e preceduto da un triangolo con punto esclamativo, sia per «Appena possibile» sia nella scelta degli orari. Il testo e le regole di disponibilità restano invariati.
+In assenza di fasce disponibili, il messaggio che richiede di aggiornare la disponibilità è rosso e preceduto da un triangolo con punto esclamativo, sia per «Appena possibile» sia nella scelta degli orari. Il testo e le regole di disponibilità restano invariati. Prima che il catalogo della sede sia caricato, il selettore non mostra né questo avviso né una previsione di disponibilità: dati ancora sconosciuti non equivalgono a fasce assenti. All'arrivo del catalogo mostra le fasce o l'avviso secondo i dati ricevuti, anche per la modalità flessibile. Copertura locale: `apps/client/src/test/order-slot-timing.acceptance.test.tsx`; nessuna nuova evidenza online implicita.
 
 Il checkout operativo individuale e del gruppo presenta **Appena possibile**, **Scegli orario** e **Orario flessibile - 3% sconto**. La prima opzione conserva il testo «Prima fascia disponibile: … L’orario sarà confermato prima dell’invio dell’ordine.» e non richiede una data manuale. Le altre mostrano il giorno e gli slot canonici della sede: singoli su due colonne oppure coppie non sovrapposte di finestre consecutive a tutta larghezza, senza attraversare pause o giorni diversi. Le finestre complete rimangono riconoscibili e non selezionabili; una coppia è selezionabile se almeno una finestra ha posti.
 
