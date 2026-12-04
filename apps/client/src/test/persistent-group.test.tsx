@@ -479,8 +479,35 @@ describe("carrello condiviso persistente", () => {
     expect(within(own).queryByRole("button", { name: "Modifica Pizza" })).toBeNull();
     expect(within(own).queryByLabelText("Note per Pizza di Alice")).toBeNull();
     fireEvent.click(within(own).getByRole("button", { name: "Rimborsa la mia quota" }));
+    expect(api.refundShare).not.toHaveBeenCalled();
+    const confirmation = screen.getByRole("dialog", { name: "Conferma rimborso" });
+    expect(within(confirmation).getByText(/7,00/)).toBeTruthy();
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Annulla" }));
+    expect(api.refundShare).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Conferma rimborso" })).toBeNull();
+    fireEvent.click(within(own).getByRole("button", { name: "Rimborsa la mia quota" }));
+    fireEvent(screen.getByRole("dialog", { name: "Conferma rimborso" }), new Event("cancel", { bubbles: true, cancelable: true }));
+    expect(api.refundShare).not.toHaveBeenCalled();
+    fireEvent.click(within(own).getByRole("button", { name: "Rimborsa la mia quota" }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma rimborso" }));
     await waitFor(() => expect(api.refundShare).toHaveBeenCalledWith("group", expect.objectContaining({ paymentId: "share" })));
+    expect(api.refundShare).toHaveBeenCalledTimes(1);
     expect(api.replaceLines).not.toHaveBeenCalled();
+  });
+
+  it("invalida la conferma del rimborso quando cambia la revisione del gruppo", async () => {
+    const paid: GroupSnapshot = { ...initial, payments: [{ id: "share", participantId: "previous", amountCents: 700, status: "paid", canRefund: true, own: true }] };
+    const { api, individualApi } = ports(paid);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="share" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Rimborsa la mia quota" }));
+    expect(screen.getByRole("dialog", { name: "Conferma rimborso" })).toBeTruthy();
+    vi.mocked(api.read).mockResolvedValue({ ...paid, revision: paid.revision + 1 });
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="share" refreshVersion={1} />);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Conferma rimborso" })).toBeNull());
+    expect(api.refundShare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Rimborsa la mia quota" }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma rimborso" }));
+    await waitFor(() => expect(api.refundShare).toHaveBeenCalledTimes(1));
   });
 
   it("richiede l’accesso per pagare ma lascia comporre all’ospite", async () => {

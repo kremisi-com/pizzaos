@@ -7,7 +7,7 @@ import type {
   CustomerContactApi, FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
   IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi
 } from "@pizzaos/domain";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
@@ -144,6 +144,21 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const { phone } = contact;
   const [method, setMethod] = useState<"cash" | "card">("cash");
   const [busy, setBusy] = useState(false);
+  const [refund, setRefund] = useState<{ groupId: string; revision: number; paymentId: string } | null>(null);
+  const refundDialog = useRef<HTMLDialogElement>(null);
+  const refundTitleId = useId();
+  const refundPayment = refund?.groupId === group?.id && refund?.revision === group?.revision
+    ? group?.payments?.find(payment => payment.id === refund?.paymentId && payment.canRefund)
+      ?? group?.participants.find(person => person.payment?.id === refund?.paymentId && person.payment?.canRefund)?.payment
+    : undefined;
+  const refundOpen = Boolean(refundPayment);
+  useEffect(() => {
+    if (!refundOpen) return;
+    const panel = refundDialog.current;
+    const trigger = document.activeElement;
+    panel?.showModal();
+    return () => { panel?.close(); if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true }); };
+  }, [refundOpen]);
   const [localPending, setLocalPending] = useState(false);
   const [error, setError] = useState("");
   const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
@@ -470,7 +485,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       {group.role === "visitor" && <p>Apri il link invito per entrare nel carrello condiviso.</p>}
       {group.payments?.some(payment => payment.own && payment.participantId !== own?.id) && <section className={styles.stack} aria-label="I tuoi pagamenti">
         {group.payments.filter(payment => payment.own && payment.participantId !== own?.id).map(payment => <article key={payment.id}><p>{money(payment.amountCents)} · <span role="status">{paymentLabels[payment.status]}</span></p>
-          {payment.canRefund && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run(async () => applyGroup(await api.refundShare(group.id, { paymentId: payment.id, idempotencyKey: crypto.randomUUID() })))}>Rimborsa la mia quota</button>}
+          {payment.canRefund && <button type="button" className={styles.secondary} disabled={busy} aria-haspopup="dialog" onClick={() => setRefund({ groupId: group.id, revision: group.revision, paymentId: payment.id })}>Rimborsa la mia quota</button>}
         </article>)}
       </section>}
       {view === "menu" && <>
@@ -489,7 +504,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
           <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} onReplace={lines => void run(() => replace(own.id, lines))} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
-          {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run(async () => applyGroup(await api.refundShare(group.id, { paymentId: ownPayment.id, idempotencyKey: crypto.randomUUID() })))}>Rimborsa la mia quota</button>}
+          {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy} aria-haspopup="dialog" onClick={() => setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id })}>Rimborsa la mia quota</button>}
           {open && own.lines.length > 0 && !ownLocked && <>
             {amount !== null && amount < 50 ? <p className={styles.small}>La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €.</p>
               : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy} onClick={beginSharePayment}>Paga la mia quota</button>}</>
@@ -542,6 +557,19 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       {group.status === "cancelled" && <p role="status">Ordine di gruppo annullato. I rimborsi restano consultabili.</p>}
       {view === "share" && <a className={styles.backLink} href="/ordina#il-menu">Sfoglia il menu →</a>}
     </>}
+    {group && refundPayment && <dialog ref={refundDialog} className={styles.refundDialog} aria-labelledby={refundTitleId} aria-describedby={`${refundTitleId}-description`}
+      onCancel={event => { event.preventDefault(); setRefund(null); }}>
+      <h2 id={refundTitleId}>Conferma rimborso</h2>
+      <p id={`${refundTitleId}-description`}>Vuoi richiedere il rimborso della tua quota di {money(refundPayment.amountCents)}?{group.status !== "submitted" && (group.role === "host" ? " Le tue scelte verranno eliminate." : " Le tue scelte verranno eliminate e uscirai dal gruppo.")}</p>
+      <div className={styles.refundActions}>
+        <button type="button" className={styles.secondary} onClick={() => setRefund(null)}>Annulla</button>
+        <button type="button" disabled={busy} onClick={() => {
+          if (busy) return;
+          setRefund(null);
+          void run(async () => applyGroup(await api.refundShare(group.id, { paymentId: refundPayment.id, idempotencyKey: crypto.randomUUID() })));
+        }}>Conferma rimborso</button>
+      </div>
+    </dialog>}
   </main></>;
 }
 

@@ -12,3 +12,10 @@
 .group button:disabled, .paymentRow button:disabled, .refundAll:disabled { opacity: .5; cursor: not-allowed; }
 .group button:focus-visible, .paymentRow button:focus-visible, .refundAll:focus-visible, .participants summary:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .failed { color: var(--pizzaos-color-critical-foreground); }
+.refundDialog { width: min(440px, calc(100vw - 48px)); max-height: 85dvh; overflow-y: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--pizzaos-color-border); border-radius: 16px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); }
+.refundDialog::backdrop { background: rgb(0 0 0 / 45%); }
+.refundDialog h2 { margin-top: 0; font-size: 1.25rem; }
+.refundDialog p { line-height: 1.6; }
+.refundActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.refundActions button { min-height: 44px; padding: 10px 15px; border: 1px solid var(--pizzaos-color-border); border-radius: 8px; background: var(--pizzaos-color-surface-muted); color: var(--pizzaos-color-foreground); font: inherit; cursor: pointer; }
+.refundActions button:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { GroupOperationalOrder, GroupSharePayment, IndividualProduct } from "@pizzaos/domain";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./operational-group-orders.module.css";
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -23,6 +23,26 @@ export function OperationalGroupPayments({ group, busy, onRefund }: {
   group: GroupOperationalOrder; busy: boolean; onRefund: RefundGroup;
 }) {
   const [returnedCash, setReturnedCash] = useState<Set<string>>(() => new Set());
+  const [refund, setRefund] = useState<{ groupId: string; revision: number; paymentId: string } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const selected = refund?.groupId === group.id && refund.revision === group.revision
+    ? group.payments.find(payment => payment.id === refund.paymentId && refundable(payment)) : undefined;
+  const selectedName = selected && (group.participants.find(person => person.id === selected.participantId)?.name ?? selected.participantName ?? "Ordine di gruppo");
+  const confirmationOpen = Boolean(selected);
+  useEffect(() => {
+    if (!confirmationOpen) return;
+    const panel = dialog.current;
+    const trigger = document.activeElement;
+    panel?.showModal();
+    return () => { panel?.close(); if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true }); };
+  }, [confirmationOpen]);
+
+  function confirmRefund() {
+    if (!selected || busy || selected.method === "cash" && !returnedCash.has(selected.id)) return;
+    setRefund(null);
+    void onRefund(group.id, selected.id, selected.method === "cash" ? true : undefined);
+  }
   const cashToReturn = group.payments.filter(payment => payment.method === "cash" && refundable(payment));
   return <section aria-label="Pagamenti e rimborsi del gruppo">
     <ul className={styles.payments}>{group.payments.map(payment => {
@@ -41,11 +61,20 @@ export function OperationalGroupPayments({ group, busy, onRefund }: {
         </div>
         {refundable(payment) && <button type="button" disabled={busy || !cashConfirmed}
           aria-label={`${payment.status === "refund_failed" ? "Riprova rimborso" : "Rimborsa quota"} ${name}`}
-          onClick={() => void onRefund(group.id, payment.id, payment.method === "cash" ? true : undefined)}>{payment.status === "refund_failed" ? "Riprova rimborso" : "Rimborsa quota"}</button>}
+          aria-haspopup="dialog" onClick={() => setRefund({ groupId: group.id, revision: group.revision, paymentId: payment.id })}>{payment.status === "refund_failed" ? "Riprova rimborso" : "Rimborsa quota"}</button>}
       </li>;
     })}</ul>
     {group.payments.some(refundable) && <button type="button" className={styles.refundAll} disabled={busy || cashToReturn.some(payment => !returnedCash.has(payment.id))}
       onClick={() => void onRefund(group.id, undefined, cashToReturn.length > 0 ? true : undefined)}>Rimborsa ordine</button>}
+    {selected && <dialog ref={dialog} className={styles.refundDialog} aria-labelledby={titleId} aria-describedby={`${titleId}-description`}
+      onCancel={event => { event.preventDefault(); setRefund(null); }}>
+      <h2 id={titleId}>Conferma rimborso</h2>
+      <p id={`${titleId}-description`}>Vuoi rimborsare la quota di {selectedName} di {money(selected.amountCents)}?{group.status !== "submitted" && " Prima dell’invio, il rimborso elimina le scelte e la partecipazione dell’invitato."}</p>
+      <div className={styles.refundActions}>
+        <button type="button" onClick={() => setRefund(null)}>Annulla</button>
+        <button type="button" disabled={busy || selected.method === "cash" && !returnedCash.has(selected.id)} onClick={confirmRefund}>Conferma rimborso</button>
+      </div>
+    </dialog>}
   </section>;
 }
 

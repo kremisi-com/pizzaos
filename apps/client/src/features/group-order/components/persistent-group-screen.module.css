@@ -109,3 +109,7 @@
 .management p { font-size: .9rem; line-height: 1.5; color: var(--pizzaos-color-foreground-muted); }
 .personal .emptyChoices { margin: 0; padding: 24px 18px; border-radius: 20px; text-align: center; background: var(--pizzaos-color-surface-muted); }
 .personal .emptyChoices .addLink { display: block; margin: 18px 0 0; padding: 14px 20px; border-radius: 14px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); text-decoration: none; }
+.refundDialog { width: min(440px, calc(100vw - 32px)); max-height: 85dvh; overflow-y: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--pizzaos-color-border); border-radius: 24px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); }
+.refundDialog::backdrop { background: rgb(0 0 0 / 45%); }
+.refundDialog h2 { margin-top: 0; font-size: 1.25rem; }
+.refundActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }

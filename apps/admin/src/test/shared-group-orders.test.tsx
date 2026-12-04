@@ -51,8 +51,30 @@ describe("shared-group operational UI public contract", () => {
     const onRefund = vi.fn<RefundHandler>(async () => undefined);
     renderDom(<OperationalGroupOrders groups={[group()]} products={products} busy={false} onRefund={onRefund} />);
     domFireEvent.click(domScreen.getByRole("button", { name: /rimborsa.*Giulia/i }));
+    expect(onRefund).not.toHaveBeenCalled();
+    expect(domScreen.getByRole("dialog", { name: "Conferma rimborso" })).toBeTruthy();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma rimborso" }));
     await domWaitFor(() => expect(onRefund).toHaveBeenCalledTimes(1));
     expect(onRefund.mock.calls[0].slice(0, 2)).toEqual(["group-1", "share-giulia"]);
+  });
+
+  it.each(["button", "escape"])("dismisses confirmation via %s without refunding", method => {
+    const onRefund = vi.fn<RefundHandler>(async () => undefined);
+    renderDom(<OperationalGroupPayments group={group()} busy={false} onRefund={onRefund} />);
+    domFireEvent.click(domScreen.getByRole("button", { name: /rimborsa.*Giulia/i }));
+    if (method === "button") domFireEvent.click(domScreen.getByRole("button", { name: "Annulla" }));
+    else domFireEvent(domScreen.getByRole("dialog"), new Event("cancel", { bubbles: true, cancelable: true }));
+    expect(domScreen.queryByRole("dialog")).toBeNull();
+    expect(onRefund).not.toHaveBeenCalled();
+  });
+
+  it("invalidates an open confirmation when the group revision changes", () => {
+    const onRefund = vi.fn<RefundHandler>(async () => undefined);
+    const view = renderDom(<OperationalGroupPayments group={group()} busy={false} onRefund={onRefund} />);
+    domFireEvent.click(domScreen.getByRole("button", { name: /rimborsa.*Giulia/i }));
+    view.rerender(<OperationalGroupPayments group={{ ...group(), revision: 2 }} busy={false} onRefund={onRefund} />);
+    expect(domScreen.queryByRole("dialog")).toBeNull();
+    expect(onRefund).not.toHaveBeenCalled();
   });
 
   it("requests an entire-order refund without selecting an individual payment", async () => {
@@ -73,6 +95,9 @@ describe("shared-group operational UI public contract", () => {
     const onRefund = vi.fn<RefundHandler>(async () => undefined);
     renderDom(<OperationalGroupOrders groups={[group({ ...paid, status: "refund_failed" })]} products={products} busy={false} onRefund={onRefund} />);
     domFireEvent.click(domScreen.getByRole("button", { name: /rimborso.*Giulia/i }));
+    expect(onRefund).not.toHaveBeenCalled();
+    expect(domScreen.getByRole("dialog", { name: "Conferma rimborso" })).toBeTruthy();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma rimborso" }));
     await domWaitFor(() => expect(onRefund).toHaveBeenCalledTimes(1));
     expect(onRefund.mock.calls[0].slice(0, 2)).toEqual(["group-1", "share-giulia"]);
   });
@@ -93,6 +118,9 @@ describe("shared-group operational UI public contract", () => {
     renderDom(<OperationalGroupPayments group={{ ...group(), status: "submitted", orderId: "order-1" }} busy={false} onRefund={onRefund} />);
     expect(domScreen.getByText(/Giulia/)).toBeTruthy();
     domFireEvent.click(domScreen.getByRole("button", { name: /rimborsa.*Giulia/i }));
+    expect(onRefund).not.toHaveBeenCalled();
+    expect(domScreen.getByRole("dialog", { name: "Conferma rimborso" })).toBeTruthy();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma rimborso" }));
     await domWaitFor(() => expect(onRefund).toHaveBeenCalledTimes(1));
     expect(onRefund.mock.calls[0].slice(0, 2)).toEqual(["group-1", "share-giulia"]);
     expect(domScreen.queryByText("Ordine di gruppo ancora in corso")).toBeNull();
@@ -120,6 +148,8 @@ describe("shared-group operational UI public contract", () => {
     domFireEvent.click(returned);
     expect(refund.hasAttribute("disabled")).toBe(false);
     domFireEvent.click(refund);
+    expect(onRefund).not.toHaveBeenCalled();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma rimborso" }));
     await domWaitFor(() => expect(onRefund).toHaveBeenCalledWith("group-1", "share-giulia", true));
   });
 });

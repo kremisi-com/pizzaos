@@ -364,6 +364,40 @@ test("il dock dell’invitato distingue accesso e anticipo facoltativo senza con
   } finally { await Promise.all([alice.context.close(), guest.context.close(), bob.context.close()]); }
 });
 
+test("il rimborso della quota richiede conferma e si può annullare", async ({ browser }) => {
+  const alice = await account(browser, "alice");
+  const bob = await account(browser, "bob");
+  try {
+    await resetActive(alice.page); await resetActive(bob.page);
+    await alice.page.goto(`${clientOrigin}/ordina/gruppo`);
+    const { link, id } = await invitation(alice.page);
+    await bob.page.goto(link);
+    await addProduct(bob.page);
+    const before = await snapshot(bob.page, id);
+    const response = await bob.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/pay-share`, {
+      headers: { origin: clientOrigin }, data: { revision: before.revision, idempotencyKey: `e2e-modal-quota-${id}` }
+    });
+    expect(response.ok()).toBe(true);
+    const paid = await response.json() as GroupPaymentResult;
+    await bob.page.goto(`${clientOrigin}/ordina/carrello`);
+    const trigger = bob.page.getByRole("button", { name: "Rimborsa la mia quota", exact: true });
+    const modal = bob.page.getByRole("dialog", { name: "Conferma rimborso" });
+    await trigger.click();
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Annulla", exact: true })).toBeFocused();
+    await bob.page.keyboard.press("Escape");
+    await expect(modal).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    expect((await snapshot(bob.page, id)).payments?.find(payment => payment.id === paid.payment.id)?.status).toBe("paid");
+    await trigger.click();
+    await modal.getByRole("button", { name: "Annulla", exact: true }).click();
+    expect((await snapshot(bob.page, id)).payments?.find(payment => payment.id === paid.payment.id)?.status).toBe("paid");
+    await trigger.click();
+    await modal.getByRole("button", { name: "Conferma rimborso", exact: true }).click();
+    await expect.poll(async () => (await snapshot(bob.page, id)).payments?.find(payment => payment.id === paid.payment.id)?.status).toBe("refunded");
+  } finally { await Promise.all([alice.context.close(), bob.context.close()]); }
+});
+
 test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo ingresso", async ({ browser }) => {
   const alice = await account(browser, "alice");
   const bob = await account(browser, "bob");
@@ -394,6 +428,12 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
     await bob.page.goto(`${clientOrigin}/ordina/carrello`);
     await expect(bob.page.getByRole("button", { name: "Aumenta quantità Pizza di Bob", exact: true })).toHaveCount(0);
     await bob.page.getByRole("button", { name: "Rimborsa la mia quota", exact: true }).click();
+    const refundConfirmation = bob.page.getByRole("dialog", { name: "Conferma rimborso" });
+    await expect(refundConfirmation).toBeVisible();
+    await refundConfirmation.getByRole("button", { name: "Annulla", exact: true }).click();
+    await expect(refundConfirmation).not.toBeVisible();
+    await bob.page.getByRole("button", { name: "Rimborsa la mia quota", exact: true }).click();
+    await refundConfirmation.getByRole("button", { name: "Conferma rimborso", exact: true }).click();
     await expect.poll(async () => (await snapshot(bob.page, id)).payments?.find(payment => payment.id === paid.payment.id)?.status).toBe("refunded");
     const after = await snapshot(bob.page, id);
     expect(after.participantId).toBeNull();

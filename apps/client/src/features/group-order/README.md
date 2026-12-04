@@ -60,3 +60,5 @@ Nel checkout operativo, un indirizzo fuori zona evidenzia in rosso il messaggio 
 ## Verifica implicita del checkout finale
 
 Il riepilogo dell’organizzatore si aggiorna automaticamente dopo 250 ms senza modifiche, su composizione completa o invalidazione. Alla conferma ricontrolla revisione, totale, anticipi e residuo: differenze fermano l’invio e richiedono nuova conferma. Errori conservano le scelte e permettono retry; risposte superate non autorizzano il checkout. Stripe resta montato durante invalidazioni e pagamento. Anticipi personali e recupero server conservano i propri percorsi. [Regole correnti](../../../../../.agents/product-definition/flows/group-ordering.md#verifica-implicita-del-checkout-finale), [SDD](../../../../../.agents/design/2026-12-03-implicit-checkout/design.md).
+
+Il rimborso della singola quota richiede conferma in un modal con importo; Annulla ed Escape non avviano operazioni. Una revisione cambiata invalida il modal. Regole ed evidenze nel [flusso gruppo](../../../../../.agents/product-definition/flows/group-ordering.md).
