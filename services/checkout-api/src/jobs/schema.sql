@@ -7,7 +7,7 @@ create table if not exists runtime_job_dispatches (
 
 create table if not exists runtime_jobs (
   key text primary key,
-  kind text not null check (kind in ('order', 'group-payment', 'group-checkout', 'group-settlement', 'email', 'push')),
+  kind text not null check (kind in ('order', 'group-payment', 'group-checkout', 'group-settlement', 'email', 'push', 'customer-membership')),
   entity_id text not null,
   related_id text,
   due_at timestamptz not null,
@@ -31,4 +31,4 @@ create table if not exists runtime_stripe_events (
 -- Additive extension for pre-existing deployments: no changes to pending job generations.
 alter table runtime_jobs drop constraint if exists runtime_jobs_kind_check;
 alter table runtime_jobs add constraint runtime_jobs_kind_check
-  check (kind in ('order','group-payment','group-checkout','group-settlement','email','push'));
+  check (kind in ('order','group-payment','group-checkout','group-settlement','email','push','customer-membership'));

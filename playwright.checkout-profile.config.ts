@@ -5,7 +5,7 @@ const clientOrigin = "http://127.0.0.1:3981";
 const serviceOrigin = "http://127.0.0.1:3984";
 process.env.PIZZAOS_E2E_CLIENT_URL = clientOrigin;
 
-export default defineConfig({ ...checkout, testMatch: ["checkout-profile.spec.ts"], outputDir: "test-results/checkout-profile", timeout: 240_000,
+export default defineConfig({ ...checkout, testMatch: ["checkout-profile.spec.ts", "customer-membership-profile.spec.ts"], outputDir: "test-results/checkout-profile", timeout: 240_000,
   webServer: [
     {
       command: "pnpm --filter @pizzaos/checkout-api exec tsx ../../tests/fixtures/individual-service.ts",

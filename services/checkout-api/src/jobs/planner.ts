@@ -30,6 +30,14 @@ export function planRuntimeJobs(snapshot: Row, now: Date, queueMetadata?: Readon
     jobs.push({ key: hash([kind, entityId, relatedId ?? null]), kind, entityId, ...(relatedId ? { relatedId } : {}), dueAt, fingerprint: hash([kind, entityId, relatedId ?? null, semantic]) });
   };
   const orders = record(snapshot.orders);
+  for (const member of rows(snapshot.customerMemberships)) {
+    const customerId = text(member.customerId); const storeId = text(member.storeId);
+    if (!customerId || !storeId || member.status === "refunded" || member.status === "expired" && !(member.refundRequestId && member.refundFailed !== true)) continue;
+    const endsAt = text(member.endsAt);
+    const unresolved = Boolean(member.refundRequestId) && member.refundFailed !== true || Boolean(member.cancelRequestId) && member.cancelAtPeriodEnd !== true;
+    add("customer-membership", customerId, member.status === "active" && endsAt && !unresolved ? due(instant, [endsAt]) : retryAt(instant),
+      [member.id, member.status, member.reference, member.startsAt, endsAt, member.cancelAtPeriodEnd, member.cancelRequestId, member.refundRequestId, member.refundFailed], storeId);
+  }
   const cancellations = record(snapshot.providerCancellationConfirmations);
   const unconfirmedFailedPayment = (payment: Row): boolean => {
     const intentId = text(payment.providerIntentId);

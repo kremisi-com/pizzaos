@@ -112,6 +112,16 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
     source("group-reservation", id).signal("public-store", text(reservation.storeId), "catalog", reservation);
   }
   const promotions = document(snapshot.promotions);
+  for (const [id, value] of Object.entries(document(snapshot.customerPlans))) {
+    const plan = document(value); const src = source("customer-plan", id);
+    src.signal("store", text(plan.storeId), "promotions", plan);
+    src.signal("public-store", text(plan.storeId), "catalog", plan);
+  }
+  for (const [id, value] of Object.entries(document(snapshot.customerMemberships))) {
+    const member = document(value); const src = source("customer-membership", id); const actorId = text(member.customerId);
+    src.signal("store", text(member.storeId), "promotions", member);
+    src.signal("customer", actorId, "wallet", member); customer(src, actorId);
+  }
   for (const [storeId, value] of Object.entries(document(promotions.programs))) {
     const src = source("promotion-program", storeId);
     src.signal("store", storeId, "promotions", value); src.signal("public-store", storeId, "catalog", value);
@@ -119,6 +129,9 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
   for (const [storeId, value] of Object.entries(document(promotions.coupons))) for (const coupon of documents(value)) {
     const src = source("promotion-coupon", digest([storeId, coupon.id]));
     src.signal("store", storeId, "promotions", coupon); src.signal("public-store", storeId, "catalog", coupon);
+    for (const actorId of Array.isArray(coupon.customerIds) ? coupon.customerIds.filter((id): id is string => typeof id === "string" && Boolean(id)) : []) {
+      src.signal("customer", actorId, "wallet", coupon); customer(src, actorId);
+    }
   }
   for (const movement of documents(promotions.movements)) {
     const src = source("loyalty-movement", text(movement.id)); const actorId = text(movement.customerId);

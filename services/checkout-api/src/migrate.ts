@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { configureOrderingApplicationRole, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { imageGenerationSchemaSql } from "./image-generation/schema";
+import { customerProfileSchemaSql } from "./customer-profile";
+import { engagementSchemaSql } from "./customer-engagement/repository";
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -16,11 +18,16 @@ async function main(): Promise<void> {
       await connection.query(schema);
       await connection.query(entityOrderingSchemaSql);
       await connection.query(imageGenerationSchemaSql);
+      await connection.query(customerProfileSchemaSql);
+      await connection.query(engagementSchemaSql);
       if (process.env.PIZZAOS_DATABASE_APPLICATION_ROLE !== undefined) {
         await configureOrderingApplicationRole(connection, process.env.PIZZAOS_DATABASE_APPLICATION_ROLE);
         const role = process.env.PIZZAOS_DATABASE_APPLICATION_ROLE.replaceAll('"', '""');
         await connection.query(`REVOKE ALL PRIVILEGES ON TABLE ordering_menu_image_generations FROM "${role}"`);
         await connection.query(`GRANT SELECT,INSERT,UPDATE ON TABLE ordering_menu_image_generations TO "${role}"`);
+        await connection.query(`GRANT SELECT,INSERT,UPDATE ON TABLE customer_profiles,customer_engagement_documents TO "${role}"`);
+        await connection.query(`GRANT SELECT,INSERT ON TABLE customer_profile_audit TO "${role}"`);
+        await connection.query(`GRANT USAGE,SELECT ON SEQUENCE customer_profile_audit_id_seq TO "${role}"`);
       }
       await connection.query("COMMIT");
       process.stdout.write("Schema PizzaOS aggiornato.\n");

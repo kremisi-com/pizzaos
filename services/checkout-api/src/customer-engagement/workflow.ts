@@ -1,0 +1,30 @@
+import { sleep } from "workflow";
+import { customerEngagementExecutor } from "./runtime";
+
+/** Durable scheduler: only resource IDs and schedule time enter the Workflow log. */
+export async function customerEngagementWorkflow(storeId: string, campaignId: string, at: string): Promise<void> {
+  "use workflow";
+  await sleep(new Date(at));
+  // Admission precedes the transaction commit; let the authoritative row become visible.
+  await sleep("1s");
+  if (campaignId === "@birthdays") {
+    for (;;) { const next = await executeBirthday(storeId); await sleep(new Date(next)); }
+  }
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (await execute(storeId, campaignId)) return;
+    await sleep("5s");
+  }
+}
+async function executeBirthday(storeId: string): Promise<string> {
+  "use step";
+  const service = await customerEngagementExecutor();
+  await service.runBirthdays(storeId);
+  return service.nextBirthdayRun(storeId);
+}
+async function execute(storeId: string, campaignId: string): Promise<boolean> {
+  "use step";
+  const service = await customerEngagementExecutor();
+  if (campaignId === "@birthdays") { await service.runBirthdays(storeId); return true; }
+  try { await service.dispatch(storeId, campaignId); return true; }
+  catch (error) { if (error && typeof error === "object" && "code" in error && error.code === "not_found") return false; throw error; }
+}

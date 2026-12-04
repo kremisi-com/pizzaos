@@ -5,6 +5,7 @@ import type { OrderingSelection } from "../ordering-selection";
 import { orderingSelectionError } from "../ordering-selection";
 import { compositeId, key, mapRef } from "./records";
 import type { MaterializedOrdering } from "./materialize";
+import { customerMembershipKey } from "../customer-memberships";
 
 export interface OrderingResource { ref: EntityRef; mode: "shared" | "exclusive"; }
 const object = (value: unknown): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonDocument : {};
@@ -19,7 +20,7 @@ export function recoversOrderingRequest(materialized: MaterializedOrdering): boo
 export function selectionIsValid(input: OrderingSelection | undefined): asserts input is OrderingSelection {
   if (!input || typeof input !== "object" || typeof input.kind !== "string" || typeof input.operation !== "string") throw orderingSelectionError();
   const operations: Record<string, readonly string[]> = {
-    identity: ["session"], preferences: ["read", "save"], site: ["lookup"], stores: ["catalogs"],
+    identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
     store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite"],
     pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
@@ -70,6 +71,12 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     if ((selection.kind === "group-context" && ["create", "join"].includes(selection.operation) || selection.kind === "group" && selection.operation === "join") && selection.networkKey) add(mapRef("groupLimits", `${selection.operation}-network:${selection.networkKey}`));
   }
   for (const request of selection.requests ?? []) add(mapRef(request.collection, request.key));
+  if (selection.kind === "customer-membership") {
+    add({ namespace: "ordering-customer-plan-configuration", id: selection.storeId }, ["save-plan", "publish"].includes(selection.operation) ? "exclusive" : "shared");
+    if (selection.customerId) add(mapRef("customerMemberships", customerMembershipKey(selection.customerId, selection.storeId)));
+  }
+  for (const [memberKey] of Object.entries(object(raw.customerMemberships))) add(mapRef("customerMemberships", memberKey));
+  if (["checkout", "pricing", "group"].includes(selection.kind) && selection.actorId) for (const storeId of storeScopes) add(mapRef("customerMemberships", customerMembershipKey(selection.actorId, storeId)));
   for (const orderId of context.loadedOrderIds) add(mapRef("orders", orderId));
   for (const groupId of context.loadedGroupIds) add(mapRef("groups", groupId));
   for (const created of selection.creates ?? []) {

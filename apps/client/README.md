@@ -1,5 +1,9 @@
 # @pizzaos/client
 
+## Profilo cliente operativo
+
+`/ordina/profilo` presenta dati account/fiscali autosalvati, nascita confermata, preferenze alimentari, wallet/coupon, piani e comunicazioni. La [feature](src/features/customer-profile/README.md) consuma contratti pubblici; [regole e casi limite](../../.agents/product-definition/flows/customer-profile.md). Piani acquistati con carta in un flusso separato, con recupero della richiesta originale. Il browser non conserva segreti pagamento. Verifica: `pnpm exec playwright test --config playwright.checkout-profile.config.ts` dalla root; fixture isolate e provider simulati non attestano un rilascio o pagamenti online.
+
 ## Purpose
 
 Client app for the PizzaOS mobile-first ordering experience.

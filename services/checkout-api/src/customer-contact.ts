@@ -6,7 +6,7 @@ import { OrderingError } from "./ordering-service";
 
 export interface CustomerContactRepository {
   get(customerId: string): Promise<CustomerContact | null>;
-  save(customerId: string, contact: CustomerContact): Promise<CustomerContact>;
+  save(customerId: string, contact: CustomerContact, expectedPhone?: string): Promise<CustomerContact>;
 }
 
 export function createPostgresCustomerContacts(pool: Pool): CustomerContactRepository {
@@ -15,10 +15,19 @@ export function createPostgresCustomerContacts(pool: Pool): CustomerContactRepos
       const result = await pool.query<CustomerContact>("SELECT phone FROM customer_ordering_contacts WHERE customer_id = $1", [customerId]);
       return result.rows[0] ?? null;
     },
-    async save(customerId, contact) {
-      const result = await pool.query<CustomerContact>(`INSERT INTO customer_ordering_contacts (customer_id, phone) VALUES ($1, $2)
-        ON CONFLICT (customer_id) DO UPDATE SET phone = EXCLUDED.phone RETURNING phone`, [customerId, contact.phone]);
-      return result.rows[0];
+    async save(customerId, contact, expectedPhone) {
+      const connection = await pool.connect();
+      try {
+        await connection.query("BEGIN");
+        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customerId}`]);
+        const current = (await connection.query<CustomerContact>("SELECT phone FROM customer_ordering_contacts WHERE customer_id=$1", [customerId])).rows[0]?.phone ?? "";
+        if (expectedPhone !== undefined && current !== expectedPhone && current !== contact.phone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Le tue modifiche sono conservate.");
+        if (current === contact.phone) { await connection.query("COMMIT"); return { phone: current }; }
+        const result = await connection.query<CustomerContact>(`INSERT INTO customer_ordering_contacts (customer_id, phone) VALUES ($1, $2)
+          ON CONFLICT (customer_id) DO UPDATE SET phone = EXCLUDED.phone RETURNING phone`, [customerId, contact.phone]);
+        await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-contact') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-contact'", [customerId]);
+        await connection.query("COMMIT"); return result.rows[0];
+      } catch (error) { await connection.query("ROLLBACK"); throw error; } finally { connection.release(); }
     }
   };
 }
@@ -49,9 +58,13 @@ export function registerCustomerContactRoutes(app: FastifyInstance, options: {
     reply.header("cache-control", "no-store");
     const { actor, contacts } = await access(request);
     const body = request.body;
-    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 1
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => key !== "phone" && key !== "expectedPhone")
       || !("phone" in body) || typeof body.phone !== "string" || !body.phone.trim() || body.phone.trim().length > 100) {
       throw new OrderingError("invalid_input", "Inserisci un telefono da 1 a 100 caratteri.");
+    }
+    if ("expectedPhone" in body) {
+      if (typeof body.expectedPhone !== "string" || body.expectedPhone.length > 100) throw new OrderingError("invalid_input", "Telefono atteso non valido.");
+      return contacts.save(actor.id, { phone: body.phone.trim() }, body.expectedPhone);
     }
     return contacts.save(actor.id, { phone: body.phone.trim() });
   });

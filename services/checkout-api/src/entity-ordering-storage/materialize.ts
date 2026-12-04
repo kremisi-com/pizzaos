@@ -11,6 +11,7 @@ import { canonicalRow, type CanonicalRow } from "./conversion";
 import { document, key, mapRef, sourcePath, string, type StoredCanonicalRecord } from "./records";
 import { cloneOrderingValue, observeBatch } from "./diagnostics";
 import { orderingQueueSpecs, readOrderingQueueContexts } from "./queue-state";
+import { customerMembershipKey } from "../customer-memberships";
 export { observeBatch } from "./diagnostics";
 
 const object = (value: JsonValue | undefined): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -22,7 +23,7 @@ export interface MaterializedOrdering {
   records: Map<string, StoredCanonicalRecord>;
 }
 export async function materializeOrdering(connection: OrderingSql, selection: OrderingSelection, hooks: OrderingRepositoryHooks = {}): Promise<MaterializedOrdering> {
-  const state: JsonDocument = { stores: {}, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0 };
+  const state: JsonDocument = { stores: {}, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0, customerPlans: {}, customerMemberships: {} };
   const records = new Map<string, StoredCanonicalRecord>();
   const injected = new Set<string>();
   const loadedOrderIds = new Set<string>(); const loadedGroupIds = new Set<string>();
@@ -243,6 +244,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   for (const providerId of "providerIds" in selection ? selection.providerIds ?? [] : []) await loadMap("providerCancellationConfirmations", providerId);
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
   for (const storeId of storeIds) {
+    if (selection.kind === "customer-membership") {
+      await loadRows("ordering-customerPlans", "store_id=$2", [storeId]);
+      if (["memberships", "refund"].includes(selection.operation)) await loadRows("ordering-customerMemberships", "store_id=$2", [storeId]);
+      else if (selection.customerId) await loadMap("customerMemberships", customerMembershipKey(selection.customerId, storeId));
+    }
     await loadRows("ordering-memberships", "store_id=$2", [storeId]);
     if (selection.kind === "order" && ["notes", "read", "authorize"].includes(selection.operation)) continue;
     await loadMap("stores", storeId);
@@ -274,6 +280,8 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     availabilityByStore[storeId] = { storeId, ingredientIds: new Set(ingredients), slotIds: new Set([...requestedSlots, ...slots.map(row => row.slot_id)]), coveredSlotRange: { from: `${from}T00:00:00.000Z`, through: `${through}T23:59:59.999Z` }, reservedIngredients, ownReservations,
       slotOccupancy: Object.fromEntries(slots.map(row => [row.slot_id, row.occupied])), occupiedSlots: slots.map(row => ({ slotId: row.slot_id, startsAt: row.starts_at ?? "", count: row.occupied, activeCount: row.active })) };
     const customerId = selection.plan?.walletCustomerId ?? ("customerId" in selection ? selection.customerId : undefined) ?? selection.actorId ?? [...orderIds].map(id => string(object(object(state.orders)[id]).customerId)).find(Boolean);
+    const membershipCustomers = new Set([customerId, ...[...orderIds].map(id => string(object(object(state.orders)[id]).customerId))].filter((value): value is string => Boolean(value)));
+    for (const customer of membershipCustomers) await loadMap("customerMemberships", customerMembershipKey(customer, storeId));
     const totals = (await connection.query<{ coupon_id: string; customer_id: string; reserved: number; consumed: number }>("SELECT coupon_id,customer_id,reserved,consumed FROM ordering_entity_coupon_totals WHERE store_id=$1 AND customer_id=ANY($2::text[])", [storeId, ["", ...(customerId ? [customerId] : [])]])).rows;
     observeBatch(hooks, "read", "coupon-totals", totals.length);
     const couponUsage: OrderingBenefitContext["couponUsage"] extends Readonly<infer T> ? T : never = {};

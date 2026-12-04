@@ -1,53 +1,28 @@
-.page {
-  max-width: 610px;
-  margin: 0 auto;
-  padding: 28px 16px 64px;
-}
-
-.page a {
-  color: var(--pizzaos-color-primary-text);
-  font-weight: 650;
-}
-
-.page fieldset {
-  border: 1px solid var(--pizzaos-color-border);
-  border-radius: 12px;
-  margin: 14px 0;
-  padding: 10px 14px;
-}
-
-.page label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 30px;
-}
-
-.page button {
-  min-height: 44px;
-  border: 0;
-  border-radius: 11px;
-  padding: 8px 14px;
-  background: var(--pizzaos-color-primary);
-  color: var(--pizzaos-color-primary-foreground);
-  font: inherit;
-  cursor: pointer;
-}
-
-.page button:disabled {
-  opacity: .5;
-  cursor: default;
-}
-
-.logout { margin-top: 24px; }
-.contact { padding: 16px 0 24px; }
-.page .contact label, .page .store { display: grid; align-items: start; gap: 8px; font-weight: 650; }
-.contact input, .store select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 12px; font: inherit; color: var(--pizzaos-color-foreground); background: var(--pizzaos-color-background-accent); border: 1px solid var(--pizzaos-color-border); border-radius: 12px; }
-.contact p { color: var(--pizzaos-color-foreground-muted); font-size: .85rem; }
-.store { margin-top: 24px; }
-.logoutButton { width: 100%; font-weight: 650; }
-
-.page button:focus-visible {
-  outline: 3px solid var(--pizzaos-color-focus);
-  outline-offset: 3px;
-}
+.page { max-width: 610px; margin: 0 auto; padding: 24px 16px 64px; color: var(--pizzaos-color-foreground); }
+.page h1 { font-size: 2rem; margin: 20px 0; letter-spacing: -.04em; }
+.page a { color: var(--pizzaos-color-primary-text); font-weight: 600; }
+.back { text-decoration: none; }
+.identity { display: flex; align-items: center; gap: 14px; padding: 16px; background: #fff; border: 1px solid var(--pizzaos-color-border); border-radius: 20px; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--pizzaos-color-background-accent); font-weight: 700; }
+.store { display: grid; gap: 8px; font-weight: 600; margin-top: 20px; }
+.store select { min-height: 44px; border: 1px solid var(--pizzaos-color-border); background: var(--pizzaos-color-surface); color: inherit; border-radius: 10px; padding: 8px; font: inherit; }
+.storeName { font-size: .85rem; color: var(--pizzaos-color-foreground-muted); }
+.summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 18px 0; }
+.summary a { background: var(--pizzaos-color-accent-soft); padding: 16px; border-radius: 18px; color: inherit; text-decoration: none; display: grid; gap: 8px; font-size: .9rem; }
+.summary strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.section { margin: 12px 0; background: #fff; border: 1px solid var(--pizzaos-color-border); border-radius: 18px; overflow: clip; }
+.section > summary { cursor: pointer; min-height: 72px; padding: 16px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; list-style: none; }
+.section > summary::-webkit-details-marker { display: none; }
+.section > summary strong { font-size: 1rem; }
+.section > summary small { display: block; font-size: .8rem; color: var(--pizzaos-color-foreground-muted); margin-top: 4px; }
+.icon { width: 28px; height: 28px; flex: 0 0 28px; }
+.icon svg { width: 100%; height: 100%; }
+.chevron { margin-left: auto; }
+.section[open] > summary .chevron { transform: rotate(180deg); }
+.content { padding: 0 16px 18px; }
+.content fieldset { border: 1px solid var(--pizzaos-color-border); border-radius: 12px; margin: 14px 0; padding: 12px; }
+.page button { min-height: 44px; border: 0; border-radius: 11px; padding: 10px 14px; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); font: inherit; font-weight: 600; cursor: pointer; }
+.page button:disabled { opacity: .5; cursor: default; }
+.page :is(button,input,select,summary,a):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.logoutButton { width: 100%; margin-top: 12px; }
+@media (max-width: 360px) { .summary { gap: 8px; }.summary a { padding: 12px; }.section > summary { padding: 14px; gap: 8px; } }

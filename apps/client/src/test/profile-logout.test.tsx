@@ -19,7 +19,7 @@ describe("logout dalla pagina profilo", () => {
     domFireEvent.click(logout);
     expect(await domScreen.findByText("Impossibile uscire. Riprova.")).toHaveProperty("role", "alert");
     await domWaitFor(() => expect(logout.disabled).toBe(false));
-    expect(fetcher).toHaveBeenLastCalledWith("/api/pilot/auth/demo", { cache: "no-store" });
+    expect(fetcher).toHaveBeenCalledWith("/api/pilot/auth/demo", { cache: "no-store" });
   });
 
   it("invita l’ospite ad accedere senza mostrare il logout", async () => {

@@ -13,6 +13,7 @@ interface JobContext {
   emails: OperationalEmailService;
   diagnostics: Diagnostics;
   push?: import("../order-push").OrderPushService;
+  memberships?: import("../customer-memberships").CustomerMembershipService;
 }
 let registered: JobContext | undefined;
 let initializing: Promise<void> | undefined;
@@ -37,6 +38,10 @@ export function jobSpec(row: StoredJobRow): RuntimeJobSpec {
   return { key: row.key, kind: row.kind, entityId: row.entity_id, ...(row.related_id ? { relatedId: row.related_id } : {}), dueAt: new Date(row.due_at).toISOString(), fingerprint: row.fingerprint };
 }
 export async function executeRuntimeJob(context: JobContext, row: StoredJobRow): Promise<JobOutcome> {
+  if (row.kind === "customer-membership") {
+    if (!context.memberships || !row.related_id) return { status: "blocked", code: "customer_membership_not_configured" };
+    return context.memberships.reconcileJob(row.entity_id, row.related_id);
+  }
   if (row.kind === "push") {
     if (!context.push) return { status: "blocked", code: "push_not_configured" };
     return context.push.dispatchFor(row.entity_id);

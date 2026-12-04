@@ -3,13 +3,14 @@
 import type { IndividualProduct, PromotionConfiguration, PromotionCoupon, PromotionCouponInput, PromotionProgram, PromotionsApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminToast } from "../notifications";
+import { useUnsavedChanges } from "../unsaved-changes";
 import styles from "./promotions.module.css";
 
 interface CouponForm {
   id?: string; revision?: number; code: string; active: boolean; kind: "percent" | "fixed"; value: string;
-  startsAt: string; endsAt: string; minimum: string; productIds: string[]; globalLimit: string; perCustomerLimit: string;
+  startsAt: string; endsAt: string; minimum: string; productIds: string[]; globalLimit: string; perCustomerLimit: string; public: boolean; publicOriginal?: boolean; customerIds?: string[];
 }
-const freshCoupon = (): CouponForm => ({ code: "", active: true, kind: "percent", value: "", startsAt: "", endsAt: "", minimum: "0", productIds: [], globalLimit: "", perCustomerLimit: "" });
+const freshCoupon = (): CouponForm => ({ code: "", active: true, kind: "percent", value: "", startsAt: "", endsAt: "", minimum: "0", productIds: [], globalLimit: "", perCustomerLimit: "", public: false });
 const localDate = (iso: string | null) => {
   if (!iso) return "";
   const date = new Date(iso);
@@ -23,7 +24,7 @@ const errorText = (error: unknown) => {
         : "Impossibile salvare o caricare le promozioni. Riprova.";
 };
 
-export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0 }: { api: PromotionsApi; storeId: string; products: IndividualProduct[]; refreshVersion?: number }) {
+export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0, onChanged }: { api: PromotionsApi; storeId: string; products: IndividualProduct[]; refreshVersion?: number; onChanged?: () => void }) {
   const showToast = useAdminToast();
   const [configuration, setConfiguration] = useState<PromotionConfiguration | null>(null);
   const [program, setProgram] = useState<PromotionProgram | null>(null);
@@ -32,6 +33,7 @@ export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dirty = useRef(false);
+  useUnsavedChanges(Boolean(coupon) || dirty.current);
   const scope = useRef(storeId);
   const reload = useCallback(async (force = false) => {
     const next = await api.configuration(storeId);
@@ -56,7 +58,7 @@ export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0
       if (scope.current !== storeId) return;
       setError(errorText(failure)); showToast(errorText(failure), "error");
       if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") {
-        dirty.current = false; setCoupon(null); await reload(true).catch(() => {});
+        await reload().catch(() => {});
       }
     } finally { if (scope.current === storeId) setBusy(false); }
   }
@@ -65,7 +67,7 @@ export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0
     const next = await api.saveProgram(storeId, { ...program, rewardCents: Math.round(Number(rewardEuro) * 100) });
     if (scope.current !== storeId) return;
     dirty.current = false; setProgram(next); setRewardEuro((next.rewardCents / 100).toFixed(2));
-    setConfiguration(current => current ? { ...current, program: next } : current); showToast("Programma salvato.", "success");
+    setConfiguration(current => current ? { ...current, program: next } : current); showToast("Programma salvato.", "success"); onChanged?.();
   }
   async function saveCoupon() {
     if (!coupon) return;
@@ -74,17 +76,18 @@ export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0
       code: coupon.code.trim().toUpperCase(), active: coupon.active, kind: coupon.kind, value: Math.round(Number(coupon.value) * 100),
       startsAt: coupon.startsAt ? new Date(coupon.startsAt).toISOString() : null, endsAt: coupon.endsAt ? new Date(coupon.endsAt).toISOString() : null,
       minimumCents: Math.round(Number(coupon.minimum) * 100), productIds: coupon.productIds,
-      globalLimit: coupon.globalLimit === "" ? null : Number(coupon.globalLimit), perCustomerLimit: coupon.perCustomerLimit === "" ? null : Number(coupon.perCustomerLimit)
+      globalLimit: coupon.globalLimit === "" ? null : Number(coupon.globalLimit), perCustomerLimit: coupon.perCustomerLimit === "" ? null : Number(coupon.perCustomerLimit),
+      ...(coupon.public || coupon.publicOriginal !== undefined ? { public: coupon.public } : {}), ...(coupon.customerIds ? { customerIds: coupon.customerIds } : {})
     };
     const next = await api.saveCoupon(storeId, input);
     if (scope.current !== storeId) return;
     setConfiguration(current => current ? { ...current, coupons: [...current.coupons.filter(item => item.id !== next.id), next] } : current);
-    setCoupon(null); showToast("Coupon salvato.", "success");
+    setCoupon(null); showToast("Coupon salvato.", "success"); onChanged?.();
   }
   function editCoupon(value: PromotionCoupon) {
     setCoupon({ id: value.id, revision: value.revision, code: value.code, active: value.active, kind: value.kind, value: (value.value / 100).toFixed(2),
       startsAt: localDate(value.startsAt), endsAt: localDate(value.endsAt), minimum: (value.minimumCents / 100).toFixed(2), productIds: [...value.productIds],
-      globalLimit: value.globalLimit === null ? "" : String(value.globalLimit), perCustomerLimit: value.perCustomerLimit === null ? "" : String(value.perCustomerLimit) });
+      globalLimit: value.globalLimit === null ? "" : String(value.globalLimit), perCustomerLimit: value.perCustomerLimit === null ? "" : String(value.perCustomerLimit), public: value.public ?? false, publicOriginal: value.public, customerIds: value.customerIds });
   }
   return <section className={styles.panel} aria-label="Coupon e fedeltà"><header className={styles.header}><div><h2>Coupon e fedeltà</h2><p>Regole della sede, applicate e verificate dal servizio al checkout.</p></div>
     <button type="button" className={styles.secondary} disabled={busy} onClick={() => void save(async () => { dirty.current = false; await reload(true); setCoupon(null); })}>Ricarica promozioni</button></header>
@@ -102,6 +105,7 @@ export function PromotionAdminPanel({ api, storeId, products, refreshVersion = 0
         {coupon && <form onSubmit={event => { event.preventDefault(); void save(saveCoupon); }}><h3>{coupon.id ? `Modifica ${coupon.code}` : "Crea un coupon"}</h3><fieldset disabled={busy}><legend>Regole coupon</legend>
           <label>Codice coupon<input required maxLength={50} pattern={"[A-Za-z0-9_\\-]+"} value={coupon.code} onChange={event => setCoupon({ ...coupon, code: event.target.value })} /></label>
           <label className={styles.check}><input type="checkbox" checked={coupon.active} onChange={event => setCoupon({ ...coupon, active: event.target.checked })} />Coupon attivo</label>
+          <label className={styles.check}><input type="checkbox" checked={coupon.public} disabled={Boolean(coupon.customerIds?.length)} onChange={event => setCoupon({ ...coupon, public: event.target.checked })} />Visibile nel profilo dei clienti</label>
           <label>Tipo coupon<select aria-label="Tipo coupon" value={coupon.kind} onChange={event => setCoupon({ ...coupon, kind: event.target.value === "fixed" ? "fixed" : "percent" })}><option value="percent">Percentuale</option><option value="fixed">Importo fisso</option></select></label>
           <label>Valore coupon<input type="number" required min="0.01" step="0.01" max={coupon.kind === "percent" ? 100 : 1000000} value={coupon.value} onChange={event => setCoupon({ ...coupon, value: event.target.value })} /></label><p className={styles.small}>{coupon.kind === "percent" ? "Percentuale di sconto, da 0,01% a 100%." : "Importo in euro sui prodotti ammessi."}</p>
           <div className={styles.columns}><label>Valido dal<input type="datetime-local" value={coupon.startsAt} onChange={event => setCoupon({ ...coupon, startsAt: event.target.value })} /></label><label>Valido fino al<input type="datetime-local" value={coupon.endsAt} onChange={event => setCoupon({ ...coupon, endsAt: event.target.value })} /></label></div>

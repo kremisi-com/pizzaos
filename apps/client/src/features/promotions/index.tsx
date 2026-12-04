@@ -56,8 +56,9 @@ export function PromotionSelectionPanel({ api, storeId, selection, disabled = fa
   </section>;
 }
 
-export function PromotionWalletPanel({ api, storeId, refreshVersion = 0 }: { api: PromotionsApi; storeId: string; refreshVersion?: number }) {
+export function PromotionWalletPanel({ api, storeId, refreshVersion = 0, onWallet }: { api: PromotionsApi; storeId: string; refreshVersion?: number; onWallet?: (wallet: LoyaltyWallet | null) => void }) {
   const { current, error } = useWallet(api, storeId, refreshVersion);
+  useEffect(() => { onWallet?.(error ? null : current); }, [current, error, onWallet]);
   return <section className={styles.details} aria-label="Coupon e fedeltà"><h3>Coupon e fedeltà</h3>
     {error && <p role="alert">{error}</p>}
     {current ? <><dl className={styles.wallet}><div><dt>Saldo punti</dt><dd>{current.balancePoints}</dd></div><div><dt>Punti impegnati</dt><dd>{current.heldPoints}</dd></div><div><dt>Punti disponibili</dt><dd>{current.availablePoints}</dd></div></dl>
@@ -75,6 +76,7 @@ export function PromotionSummary({ quote }: { quote: IndividualQuote }) {
   if (!benefits) return null;
   return <section className={styles.summary} aria-label="Sconti applicati"><h3>Vantaggi applicati</h3>
     <dl><div><dt>Prodotti prima degli sconti</dt><dd>{money(benefits.originalSubtotalCents)}</dd></div></dl>
+    {benefits.membership && <dl><div><dt>{benefits.membership.name}</dt><dd>−{money(benefits.membership.discountCents)}</dd></div></dl>}
     <p className={styles.small}>Sconti coupon</p><ul className={styles.movements}>{benefits.coupons.map(coupon => <li key={coupon.id}>{coupon.code}: −{money(coupon.discountCents)}</li>)}</ul>
     <dl><div><dt>Premio fedeltà</dt><dd>−{money(benefits.rewardDiscountCents)}{benefits.redeemedPoints > 0 ? ` (${benefits.redeemedPoints} ${benefits.redeemedPoints === 1 ? "punto" : "punti"})` : ""}</dd></div>
       {quote.flexibleDiscountCents !== undefined && <div><dt>Orario flessibile - 3% sconto</dt><dd>−{money(quote.flexibleDiscountCents)}</dd></div>}

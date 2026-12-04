@@ -1,0 +1,255 @@
+// Independent acceptance tests: approved requirements/public contracts only.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CustomerAccountProfile, CustomerCommunicationPreferences } from "@pizzaos/domain";
+import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
+import { FoodProfileShell } from "../composition/food-profile-shell";
+
+vi.mock("../features/menu", () => ({ useMenuPreferences: () => ({}), FoodPreferenceEditor: () => <div>Preferenze alimentari esistenti</div> }));
+const base = "/api/pilot/v1/pilot";
+const program = { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 };
+function reply(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
+function deferred() { let release: () => void = () => undefined; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
+function fixture() {
+  const state: {
+    profile: CustomerAccountProfile; preferences: Record<string, CustomerCommunicationPreferences>; guest: boolean;
+    patchGate: Promise<void> | null; readGate: Promise<void> | null; lostResponse: boolean; forceConflict: boolean; profileReads: number;
+  } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: null, billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
+  const writes: unknown[] = [];
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input); const method = init?.method ?? "GET";
+    if (url === `${base}/session`) return reply({ actor: state.guest ? null : { id: "alice", name: state.profile.name, email: state.profile.email }, superadmin: false, storeIds: [] });
+    if (url === `${base}/stores`) return reply([{ id: "store-a", name: "Sede A" }, { id: "store-b", name: "Sede B" }]);
+    if (url === `${base}/customer-profile`) {
+      if (method === "GET") { state.profileReads++; const value = structuredClone(state.profile); const gate = state.readGate; state.readGate = null; if (gate) await gate; return reply(value); }
+      if (method !== "PATCH") throw new Error(`Unexpected method ${method}`);
+      const body: unknown = JSON.parse(String(init?.body)); writes.push(body);
+      const gate = state.patchGate; state.patchGate = null; if (gate) await gate;
+      if (state.forceConflict) { state.profile.name = "Nome remoto"; return reply({ code: "revision_conflict", message: "Il profilo è stato modificato altrove." }, 409); }
+      if (!body || typeof body !== "object") throw new Error("Invalid mutation");
+      const changes = body as Record<string, unknown>;
+      for (const key of ["name", "phone", "birthDate", "billing"] as const) {
+        const change = changes[key]; if (change === undefined) continue;
+        if (!change || typeof change !== "object" || !("expected" in change) || !("value" in change)) throw new Error("Expected/value required");
+        if (JSON.stringify(state.profile[key]) !== JSON.stringify(change.expected) && JSON.stringify(state.profile[key]) !== JSON.stringify(change.value)) return reply({ code: "revision_conflict", message: "Dato modificato altrove." }, 409);
+      }
+      for (const key of ["name", "phone", "birthDate", "billing"] as const) {
+        const change = changes[key]; if (change && typeof change === "object" && "value" in change) Object.assign(state.profile, { [key]: change.value });
+      }
+      if (state.lostResponse) { state.lostResponse = false; throw new TypeError("Network response lost after commit"); }
+      return reply(structuredClone(state.profile));
+    }
+    if (url === `${base}/customer-contact`) return reply({ phone: state.profile.phone });
+    const storeId = url.includes("store-b") ? "store-b" : "store-a";
+    if (url.endsWith("/loyalty")) return reply({ storeId, program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
+    if (url.endsWith("/customer-coupons")) return reply([{ id: "coupon-a", code: "PERSONALE", kind: "percent", value: 1000, startsAt: null, endsAt: "2027-01-01T00:00:00Z", minimumCents: 0, productIds: [], personal: true, available: true }]);
+    if (url.endsWith("/customer-communications")) {
+      const current = state.preferences[storeId] ??= { email: false, push: false };
+      if (method === "PATCH") {
+        const mutation: unknown = JSON.parse(String(init?.body));
+        if (!mutation || typeof mutation !== "object") throw new Error("Invalid preferences");
+        for (const channel of ["email", "push"] as const) {
+          const change = (mutation as Record<string, unknown>)[channel];
+          if (change && typeof change === "object" && "expected" in change && "value" in change && typeof change.value === "boolean") {
+            if (current[channel] !== change.expected && current[channel] !== change.value) return reply({ code: "revision_conflict", message: "Preferenza modificata altrove." }, 409);
+            current[channel] = change.value;
+          }
+        }
+      }
+      return reply({ ...current });
+    }
+    if (url.endsWith("/customer-plans")) return reply([]);
+    if (url.endsWith("/customer-membership")) return reply(null);
+    if (url.includes("/push?")) return reply({ enabled: false, publicKey: null, subscribed: false });
+    throw new Error(`Unexpected request: ${method} ${url}`);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return { state, writes, fetcher };
+}
+function openSection(text: string) {
+  const summary = [...document.querySelectorAll("summary")].find(element => element.textContent?.includes(text));
+  if (summary && !summary.parentElement?.hasAttribute("open")) fireEvent.click(summary);
+}
+async function ready() {
+  await waitFor(() => expect([...document.querySelectorAll("summary")].some(element => element.textContent?.includes("Dati personali"))).toBe(true));
+  openSection("Dati personali");
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i }).value).toBe("Alice"));
+}
+afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
+
+describe("profilo mobile completo: contratto indipendente", () => {
+  it("presenta le sette sezioni indipendenti e conserva preferenze alimentari, fedeltà e logout", async () => {
+    fixture(); renderDom(<FoodProfileShell />); await ready();
+    for (const name of ["Dati personali", "Allergeni e preferenze", "Fedeltà e vantaggi", "Abbonamento", "Notifiche e comunicazioni", "Dati di fatturazione", "Accesso e account"]) {
+      expect([...document.querySelectorAll("summary")].some(element => element.textContent?.includes(name)), name).toBe(true);
+    }
+    openSection("Allergeni e preferenze"); openSection("Fedeltà e vantaggi"); openSection("Accesso e account");
+    expect(screen.getByText("Preferenze alimentari esistenti")).toBeTruthy();
+    expect(await screen.findByText("Punti disponibili")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
+    expect(document.querySelectorAll("details[open]").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("autosalva nome e telefono al blur inviando solo i campi cambiati e i loro expected", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Alice aggiornata" } });
+    expect(f.writes).toHaveLength(0);
+    fireEvent.blur(name);
+    await waitFor(() => expect(f.state.profile.name).toBe("Alice aggiornata"));
+    expect(f.writes[0]).toEqual({ name: { expected: "Alice", value: "Alice aggiornata" } });
+    const phone = screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/i });
+    fireEvent.change(phone, { target: { value: "3332222222" } }); fireEvent.blur(phone);
+    await waitFor(() => expect(f.state.profile.phone).toBe("3332222222"));
+    expect(f.writes[1]).toEqual({ phone: { expected: "3331111111", value: "3332222222" } });
+    expect(f.state.profile.email).toBe("alice@example.test");
+  });
+
+  it("accoda le modifiche locali senza sostituire l'editor con la risposta precedente", async () => {
+    const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
+    renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Prima modifica" } }); fireEvent.blur(name);
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    fireEvent.change(name, { target: { value: "Seconda modifica" } }); fireEvent.blur(name);
+    expect(name.value).toBe("Seconda modifica"); gate.release();
+    await waitFor(() => expect(f.state.profile.name).toBe("Seconda modifica"));
+    expect(name.value).toBe("Seconda modifica");
+    expect(f.writes).toHaveLength(2);
+  });
+
+  it("un conflitto remoto conserva l'ultima bozza e non acquisisce silenziosamente un nuovo expected", async () => {
+    const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
+    renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name);
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name);
+    f.state.forceConflict = true; gate.release();
+    await screen.findByRole("alert");
+    expect(name.value).toBe("Seconda locale");
+    expect(f.state.profile.name).toBe("Nome remoto");
+    expect(f.writes).toHaveLength(1);
+  });
+
+  it("riconcilia una risposta persa dopo commit prima di un nuovo invio", async () => {
+    const f = fixture(); f.state.lostResponse = true;
+    renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Alice aggiornata" } }); fireEvent.blur(name);
+    await waitFor(() => expect(f.state.profile.name).toBe("Alice aggiornata"));
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: /Riprova/i }).length > 0 || f.state.profileReads > 1).toBe(true));
+    const retry = screen.queryAllByRole("button", { name: /Riprova/i })[0]; if (retry) fireEvent.click(retry);
+    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(1));
+    expect(name.value).toBe("Alice aggiornata");
+    const calls = f.fetcher.mock.calls.filter(([url]) => String(url) === `${base}/customer-profile`);
+    const firstWrite = calls.findIndex(([, init]) => init?.method === "PATCH");
+    expect(calls.slice(firstWrite + 1).some(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it("non salva la nascita al blur e richiede una conferma prima di bloccarla", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    const birth = screen.getByLabelText<HTMLInputElement>(/Data di nascita/i);
+    fireEvent.change(birth, { target: { value: "1990-02-28" } }); fireEvent.blur(birth);
+    expect(f.state.profile.birthDate).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Conferma.*nascita/i }));
+    await waitFor(() => expect(f.state.profile.birthDate).toBe("1990-02-28"));
+    expect(f.writes).toContainEqual({ birthDate: { expected: null, value: "1990-02-28" }, confirmBirthDate: true });
+    const saved = screen.queryByLabelText<HTMLInputElement>(/Data di nascita/i);
+    expect(saved === null || saved.disabled || saved.readOnly).toBe(true);
+  });
+
+  it("una rilettura tardiva dopo focus non sostituisce una bozza personale iniziata nel frattempo", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    const gate = deferred(); f.state.readGate = gate.promise; f.state.profile.name = "Nome remoto";
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(1));
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Bozza locale" } }); gate.release();
+    await waitFor(() => expect(name.value).toBe("Bozza locale"));
+    expect(f.writes).toHaveLength(0);
+  });
+
+  it("non invia la modifica accodata dopo lo smontaggio della schermata", async () => {
+    const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
+    renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name);
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name);
+    cleanupDom(); gate.release();
+    await waitFor(() => expect(f.state.profile.name).toBe("Prima locale"));
+    await Promise.resolve();
+    expect(f.writes).toHaveLength(1);
+  });
+
+  it("salva un profilo fiscale privato completo senza generare richieste o documenti", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready(); openSection("Dati di fatturazione");
+    const fields = [
+      [/Nome.*cognome|Intestatario|Ragione sociale/i, "Alice Rossi"],
+      [/Codice fiscale/i, "RSSLCU80A01H501A"],
+      [/^Indirizzo$/i, "Via Roma 1"],
+      [/CAP/i, "00100"],
+      [/Città|Comune/i, "Roma"],
+      [/Provincia/i, "RM"]
+    ] as const;
+    for (const [label, value] of fields) {
+      const field = screen.getByRole<HTMLInputElement>("textbox", { name: label });
+      fireEvent.change(field, { target: { value } }); fireEvent.blur(field);
+    }
+    await waitFor(() => expect(f.state.profile.billing).toMatchObject({ kind: "private", name: "Alice Rossi", taxCode: "RSSLCU80A01H501A", address: "Via Roma 1", postalCode: "00100", city: "Roma", province: "RM" }));
+    expect(f.fetcher.mock.calls.some(([url]) => /invoice|fattura|fiscal-document/.test(String(url)))).toBe(false);
+  });
+
+  it("copia un coupon senza alterare il carrello o applicarlo automaticamente", async () => {
+    const f = fixture(); const writeText = vi.fn<(value: string) => Promise<void>>(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    renderDom(<FoodProfileShell />); await ready(); openSection("Fedeltà e vantaggi");
+    await screen.findByText("PERSONALE");
+    fireEvent.click(screen.getByRole("button", { name: /Copia.*codice/i }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("PERSONALE"));
+    expect(f.fetcher.mock.calls.some(([url, init]) => /\/(?:quote|checkouts|cart)(?:\/|$)/.test(String(url)) && ["POST", "PUT"].includes(init?.method ?? ""))).toBe(false);
+  });
+
+  it("salva le preferenze promozionali per la sede selezionata senza attivare altre preferenze", async () => {
+    const f = fixture(); window.history.replaceState(null, "", "/ordina/profilo?sede=store-b");
+    renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
+    const email = await screen.findByRole<HTMLInputElement>("checkbox", { name: /offerte.*email|email.*offerte|email promozionali/i });
+    expect(email.checked).toBe(false); fireEvent.click(email);
+    await waitFor(() => expect(f.state.preferences["store-b"]?.email).toBe(true));
+    expect(f.state.preferences["store-b"]?.push).toBe(false);
+    expect(f.fetcher.mock.calls.some(([url, init]) => String(url) === `${base}/stores/store-b/customer-communications` && init?.method === "PATCH")).toBe(true);
+  });
+
+  it("l'ospite riceve accesso senza richieste ai dati personali", async () => {
+    const f = fixture(); f.state.guest = true;
+    renderDom(<FoodProfileShell />);
+    expect(await screen.findByRole("link", { name: /Accedi/i })).toBeTruthy();
+    expect(f.state.profileReads).toBe(0);
+    expect(f.writes).toHaveLength(0);
+  });
+
+  it("protegge una bozza personale dall'uscita e rimuove il guard allo smontaggio", async () => {
+    fixture(); renderDom(<FoodProfileShell />); await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: /^Nome$/i }), { target: { value: "Bozza locale" } });
+    const leaving = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    cleanupDom();
+    const after = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+
+  it("un cambio sede rifiutato conserva le preferenze non salvate della sede corrente", async () => {
+    const f = fixture(); const original = f.fetcher.getMockImplementation(); if (!original) throw new Error("Missing fixture transport");
+    f.fetcher.mockImplementation(async (input, init) => String(input).endsWith("/customer-communications") && init?.method === "PATCH"
+      ? reply({ code: "service_unavailable", message: "Salvataggio non disponibile." }, 503) : original(input, init));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
+      const email = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Offerte via email" }); fireEvent.click(email);
+      await screen.findByText("Salvataggio non disponibile.");
+      const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Sede" }); fireEvent.change(select, { target: { value: "store-b" } });
+      expect(confirm).toHaveBeenCalled(); expect(select.value).toBe("store-a"); expect(email.checked).toBe(true);
+      expect(f.state.preferences["store-a"]?.email).toBe(false);
+    } finally { confirm.mockRestore(); }
+  });
+});

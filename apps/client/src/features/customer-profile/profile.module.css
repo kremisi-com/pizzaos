@@ -1,0 +1,20 @@
+.form { display: grid; gap: 14px; padding-top: 16px; }
+.form label { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
+.form input:not([type=checkbox]), .form select { width: 100%; box-sizing: border-box; min-height: 46px; border: 1px solid var(--pizzaos-color-border); background: var(--pizzaos-color-background); color: var(--pizzaos-color-foreground); border-radius: 12px; padding: 10px 12px; font: inherit; }
+.form input[readonly] { background: var(--pizzaos-color-background-accent); }
+.form .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.check input { width: 20px; height: 20px; accent-color: var(--pizzaos-color-primary); }
+.form p, .card p { font-size: .85rem; color: var(--pizzaos-color-foreground-muted); margin: 0; line-height: 1.6; }
+.saveStatus { font-size: .85rem; }
+.saveStatus button { margin: 8px 8px 0 0; }
+.list { display: grid; gap: 12px; list-style: none; padding: 0; }
+.card { padding: 16px; border: 1px solid var(--pizzaos-color-border); border-radius: 14px; display: grid; gap: 10px; }
+.card h3 { margin: 0; font-size: 1rem; }
+.card code { font: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.secondary { background: var(--pizzaos-color-background-accent) !important; color: var(--pizzaos-color-foreground) !important; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 18px 0; }
+.summary a { color: inherit; text-decoration: none; padding: 16px; background: var(--pizzaos-color-background-accent); border-radius: 16px; display: grid; gap: 8px; }
+.summary strong { font-size: 1.2rem; }
+.date { font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) { .summary { grid-template-columns: 1fr; } }

@@ -2,7 +2,7 @@
 
 Preparazione ingredienti e suggerimenti sul pubblicato: incremento locale del 4 dicembre 2026, con tre schermate e scritture condizionali; impasto consigliato escluso per pizze usate da Menu/Box. [Riesame e limiti](../design/2026-12-04-ingredient-preparation/REVIEW.md). Rilascio e verifica online non attestati da questo incremento.
 
-Punto zero del 25 novembre 2026, aggiornato alle prove della candidata Realtime del 1 dicembre. Il [perimetro corrente](current-state.md) e l'[inventario F01–F24](flow-inventory.md) distinguono implementazione e lacune; la precedente [tabella degli incrementi](../archive/2026-11-25-pilot-progress.md) è archiviata. Questo ordine tecnico non modifica decisioni commerciali.
+Punto zero del 25 novembre 2026, aggiornato alle prove della candidata Realtime del 1 dicembre. Il [perimetro corrente](current-state.md) e l'[inventario dei flussi](flow-inventory.md) distinguono implementazione e lacune; la precedente [tabella degli incrementi](../archive/2026-11-25-pilot-progress.md) è archiviata. Questo ordine tecnico non modifica decisioni commerciali.
 
 ## Versione candidata per un pilota controllato
 
@@ -27,7 +27,7 @@ D16/D31 restano rinviate: privacy, obblighi operativi/fiscali e conservazione de
 
 La generazione delle [foto del catalogo F04](flows/menu-ordering.md#generazione-delle-foto-del-catalogo) è un incremento approvato specifico, con [implementazione e verifiche](../design/2026-12-04-menu-image-generation/REVIEW.md) distinte dalla generica AI/BI avanzata. Non comprende generazioni massive o pubblicazione automatica; l'evidenza del provider e del rilascio resta distinta dai test locali.
 
-Abbonamenti cliente/PizzaOS e fatturazione, marketing automatico, recensioni, AI/BI avanzata, export analytics, GPS/ottimizzazione, POS/contabilità, CRM/trial e onboarding self-service restano esclusi dagli incrementi o da definire secondo il [registro decisioni](decisions.md). La loro priorità commerciale richiede una scelta esplicita; questa roadmap non ne approva il rinvio generale. Coupon/fedeltà, gruppo, email operative e aggiunte con delta sono già nel perimetro implementato e non vanno riproposti come capacità da autorizzare.
+Abbonamenti e fatturazione PizzaOS, emissione fiscale, campagne per inattività/dopo ordine, recensioni, AI/BI avanzata, export analytics, GPS/ottimizzazione, POS/contabilità, CRM/trial e onboarding self-service restano esclusi dagli incrementi o da definire secondo il [registro decisioni](decisions.md). Il [profilo cliente con piani della sede e campagne manuali/compleanno](flows/customer-profile.md) ha invece implementazione locale propria; migrazione, configurazione dei provider e collaudo online restano da eseguire per questo incremento. La loro priorità commerciale richiede una scelta esplicita; questa roadmap non ne approva il rinvio generale. Coupon/fedeltà, gruppo, email operative e aggiunte con delta sono già nel perimetro implementato e non vanno riproposti come capacità da autorizzare.
 
 Ogni avanzamento aggiorna la fonte proprietaria, il criterio residuo e l'evidenza con versione e ambiente. Una prova locale non chiude una riga che richiede il rilascio online.
 

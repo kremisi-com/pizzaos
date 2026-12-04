@@ -32,6 +32,7 @@ interface SelectionIdentity {
 export type OrderingSelection = SelectionIdentity & (
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
+  | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs"; storeIds?: readonly string[] }
   | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }

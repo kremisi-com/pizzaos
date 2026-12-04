@@ -15,6 +15,9 @@ import { createTargetedStripeWebhook } from "./jobs/webhook";
 import { createExecutionRuntime } from "./execution-runtime";
 import { createPostgresCustomerContacts } from "./customer-contact";
 import { registerImageGenerationRoutes } from "./image-generation/http";
+import { registerCustomerProfileRoutes } from "./customer-profile";
+import { registerCustomerEngagementRoutes } from "./customer-engagement";
+import { registerCustomerMembershipRoutes, reconcileCustomerMembershipWebhook } from "./customer-memberships";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -33,10 +36,15 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
           if (error !== null && typeof error === "object" && "type" in error && error.type === "StripeSignatureVerificationError") throw new OrderingError("invalid_input", "Firma webhook non valida.");
           throw error;
         }
+        if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
+        await reconcileCustomerMembershipWebhook(context.memberships, event);
         await handleStripeEvent(event);
       }
     });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
+    registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });
+    registerCustomerEngagementRoutes(app, { engagement: context.engagement, authenticate: auth.authenticate });
+    registerCustomerMembershipRoutes(app, { memberships: context.memberships, authenticate: auth.authenticate });
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });

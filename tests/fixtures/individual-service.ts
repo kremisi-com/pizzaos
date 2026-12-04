@@ -11,6 +11,9 @@ import type { OrderingPayments, OrderingRepository, OrderingState, ProviderPayme
 import { createGroupOrderingService } from "../../services/checkout-api/src/group/group-service";
 import { registerGroupOrderingRoutes } from "../../services/checkout-api/src/group/group-http";
 import { createFixtureRealtime } from "./neon-realtime";
+import { createCustomerProfileService, createMemoryCustomerProfiles, registerCustomerProfileRoutes, type CustomerProfileRepository } from "../../services/checkout-api/src/customer-profile";
+import { createCustomerEngagementService, createMemoryEngagementRepository, createCustomerCouponGateway, registerCustomerEngagementRoutes, type CustomerDirectory } from "../../services/checkout-api/src/customer-engagement";
+import { createCustomerMembershipService, registerCustomerMembershipRoutes, type MembershipProviderState } from "../../services/checkout-api/src/customer-memberships";
 
 const store: IndividualStore = {
   id: "roma", name: "Roma", latitude: 41.9, longitude: 12.5, acceptingOrders: true,
@@ -95,6 +98,47 @@ const authenticate: OrderingHttpOptions["authenticate"] = async request => {
   return match ? actors[match[1]] ?? null : null;
 };
 const customerPhones = new Map<string, { phone: string }>();
+const profileMemory = createMemoryCustomerProfiles();
+const profileRepository: CustomerProfileRepository = {
+  async read(id, fallback) { const result = await profileMemory.read(id, fallback); return { ...result, phone: customerPhones.get(id)?.phone ?? (process.env.PIZZAOS_E2E_EMPTY_CONTACT === "1" ? "" : "3331234567") }; },
+  async transact(id, fallback, work) { return profileMemory.transact(id, fallback, async document => {
+    document.profile.phone = customerPhones.get(id)?.phone ?? (process.env.PIZZAOS_E2E_EMPTY_CONTACT === "1" ? "" : "3331234567");
+    const result = await work(document); customerPhones.set(id, { phone: document.profile.phone });
+    const actor = Object.values(actors).find(value => value.id === id); if (actor) actor.name = document.profile.name;
+    return result;
+  }); }
+};
+const membershipPayments = new Map<string, MembershipProviderState>();
+const memberships = createCustomerMembershipService({ repository: operational.repository, superadminEmails: [actors.superadmin.email], provider: {
+  async create(input) { const reference = `fixture-plan:${input.membershipId}`; const existing = membershipPayments.get(reference); if (existing) return existing; const end = new Date(); end.setUTCMonth(end.getUTCMonth() + input.plan.months);
+    const value: MembershipProviderState = { reference, status: "active", startsAt: new Date().toISOString(), endsAt: end.toISOString(), cancelAtPeriodEnd: false };
+    membershipPayments.set(reference, value); return value; },
+  async read(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); return value; },
+  async cancel(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); value.cancelAtPeriodEnd = true; return value; },
+  async refund(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); value.status = "refunded"; return value; }
+} });
+const engagementRepository = createMemoryEngagementRepository();
+const directory: CustomerDirectory = {
+  async authorize(actor, storeId) { await service.menu?.imageAccess(actor, storeId); },
+  async customer(id) { return Object.values(actors).find(actor => actor.id === id) ?? null; },
+  async customers(storeId) {
+    const ids = new Set(Object.values(state.orders).filter(order => order.storeId === storeId).map(order => order.customerId));
+    for (const member of await memberships.memberships(actors.superadmin, storeId)) ids.add(member.customerId);
+    for (const preference of await engagementRepository.list<{ customerId: string; storeId: string; preferences: { email: boolean; push: boolean } }>("preferences"))
+      if (preference.storeId === storeId && (preference.preferences.email || preference.preferences.push)) ids.add(preference.customerId);
+    return Object.values(actors).filter(actor => ids.has(actor.id));
+  },
+  async store(storeId) { const value = await service.catalog(storeId); return { timeZone: value.timeZone ?? "Europe/Rome" }; }
+};
+const profiles = createCustomerProfileService({ repository: profileRepository, onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId), authorizeCorrection: async (actor, storeId, customerId) => {
+  await directory.authorize(actor, storeId); if (!(await directory.customers(storeId)).some(value => value.id === customerId)) throw new Error("Cliente non collegato");
+} });
+const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
+  coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: [actors.superadmin.email] }),
+  sender: { available: async () => true, send: async () => "sent", reconcile: async () => "sent" },
+  async admit(storeId, campaignId, at) { if (campaignId === "@birthdays") return;
+    setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
+});
 const app = buildOrderingApp({ service,
   customerContacts: {
     async get(customerId) { return customerPhones.get(customerId) ?? (process.env.PIZZAOS_E2E_EMPTY_CONTACT === "1" ? null : { phone: "3331234567" }); },
@@ -134,6 +178,9 @@ if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request
 });
 registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate });
 registerPromotionRoutes(app, { promotions: operational.promotions, authenticate });
+registerCustomerProfileRoutes(app, { profiles, authenticate });
+registerCustomerEngagementRoutes(app, { engagement, authenticate });
+registerCustomerMembershipRoutes(app, { memberships, authenticate });
 registerGroupOrderingRoutes(app, { groups, authenticate });
 registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate });
 realtime.attach(app, authenticate, state);

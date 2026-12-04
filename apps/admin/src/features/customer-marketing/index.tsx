@@ -1,0 +1,97 @@
+"use client";
+
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMembership, CustomerPlan, CustomerPlansAdminApi, IndividualProduct, PromotionConfiguration, PromotionsApi } from "@pizzaos/domain";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirmNavigation } from "../unsaved-changes";
+import { CustomerBirthdayEditor } from "./birthday-editor";
+import { CustomerCampaignEditor } from "./campaign-editor";
+import { CustomerDirectory } from "./customer-directory";
+import { CustomerMembershipsPanel } from "./memberships-panel";
+import { CustomerPlanEditor } from "./plan-editor";
+import { failureMessage } from "./draft";
+import styles from "./customer-marketing.module.css";
+
+interface Resources {
+  customers: CustomerDirectoryEntry[] | null; campaigns: CustomerCampaign[] | null;
+  birthday: CustomerBirthdayCampaign | null; plans: CustomerPlan[] | null;
+  memberships: (CustomerMembership & { customerId: string })[] | null; coupons: PromotionConfiguration | null;
+}
+const empty: Resources = { customers: null, campaigns: null, birthday: null, plans: null, memberships: null, coupons: null };
+const statusNames = { draft: "Bozza", scheduled: "Programmata", sending: "Invio in corso", completed: "Completata", cancelled: "Annullata" };
+export { CustomerCampaignEditor } from "./campaign-editor";
+export { CustomerPlanEditor } from "./plan-editor";
+export { CustomerBirthdayEditor } from "./birthday-editor";
+
+/** Public app-local feature: composition injects all transports and the active store. */
+export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, products, refreshVersion = 0 }: {
+  api: CustomerMarketingApi; plansApi: CustomerPlansAdminApi; promotionsApi: PromotionsApi;
+  storeId: string; products: IndividualProduct[]; refreshVersion?: number;
+}) {
+  const [resources, setResources] = useState<Resources>(empty);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const [planId, setPlanId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const epoch = useRef(0); const mounted = useRef(true);
+  const confirmNavigation = useConfirmNavigation();
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const reload = useCallback(async () => {
+    const generation = ++epoch.current; setLoading(true);
+    const results = await Promise.allSettled([
+      api.customers(storeId), api.campaigns(storeId), api.birthday(storeId), plansApi.plans(storeId), plansApi.memberships(storeId), promotionsApi.configuration(storeId)
+    ] as const);
+    if (!mounted.current || generation !== epoch.current) return;
+    const [customers, campaigns, birthday, plans, memberships, coupons] = results;
+    setResources(current => ({
+      customers: customers.status === "fulfilled" ? customers.value : current.customers,
+      campaigns: campaigns.status === "fulfilled" ? campaigns.value : current.campaigns,
+      birthday: birthday.status === "fulfilled" ? birthday.value : current.birthday,
+      plans: plans.status === "fulfilled" ? plans.value : current.plans,
+      memberships: memberships.status === "fulfilled" ? memberships.value : current.memberships,
+      coupons: coupons.status === "fulfilled" ? coupons.value : current.coupons
+    }));
+    setErrors(results.flatMap(result => result.status === "rejected" ? [failureMessage(result.reason)] : []));
+    setLoading(false);
+  }, [api, plansApi, promotionsApi, storeId]);
+  useEffect(() => { void reload(); }, [reload, refreshVersion]);
+  useEffect(() => {
+    const refresh = () => { void reload(); }; window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [reload]);
+  const templates = resources.coupons?.coupons.filter(coupon => !coupon.customerIds?.length) ?? [];
+  const customers = resources.customers ?? [];
+  function savedCampaign(value: CustomerCampaign) {
+    epoch.current++; setLoading(false);
+    setResources(current => ({ ...current, campaigns: [...current.campaigns?.filter(campaign => campaign.id !== value.id) ?? [], value] }));
+  }
+  function savedPlan(value: CustomerPlan) {
+    epoch.current++; setLoading(false);
+    setResources(current => ({ ...current, plans: [...current.plans?.filter(plan => plan.id !== value.id) ?? [], value] }));
+  }
+  return <div>
+    <div className={styles.actions}><button type="button" className={styles.secondary} disabled={loading} onClick={() => void reload()}>Aggiorna clienti e campagne</button>
+      {loading && <span role="status">Caricamento clienti e vantaggi…</span>}</div>
+    {errors.length > 0 && <div role="alert" className={styles.error}>{[...new Set(errors)].join(" ")} Le sezioni già disponibili restano utilizzabili.</div>}
+    {resources.customers && <CustomerDirectory api={api} storeId={storeId} customers={customers} coupons={templates} onUpdated={value => {
+      epoch.current++; setLoading(false); setResources(current => ({ ...current, customers: current.customers?.map(customer => customer.id === value.id ? value : customer) ?? null }));
+    }} />}
+    <section className={styles.panel} aria-label="Campagne promozionali"><header className={styles.header}><div><h2>Campagne promozionali</h2><p className={styles.small}>Bozze salvate automaticamente, anteprima e invio confermato.</p></div>
+      <button type="button" disabled={!resources.campaigns || !resources.customers} onClick={() => { if (confirmNavigation()) setCampaignId("new"); }}>Nuova campagna</button></header>
+      {resources.campaigns && <div className={styles.grid}><ul className={styles.list}>{resources.campaigns.map(campaign => <li key={campaign.id}><button type="button" className={styles.secondary} onClick={() => { if (confirmNavigation()) setCampaignId(campaign.id); }}>{campaign.title}</button><p className={styles.small}>{statusNames[campaign.status]}{campaign.scheduledAt && ` · ${new Date(campaign.scheduledAt).toLocaleString("it-IT")}`}</p></li>)}{!resources.campaigns.length && <li>Nessuna campagna salvata.</li>}</ul>
+        {campaignId && <CustomerCampaignEditor key={campaignId} api={api} storeId={storeId} initial={resources.campaigns.find(campaign => campaign.id === campaignId) ?? null} customers={customers} coupons={templates} onSaved={savedCampaign} />}
+      </div>}
+      {resources.birthday && <CustomerBirthdayEditor api={api} storeId={storeId} initial={resources.birthday} coupons={templates} onSaved={value => {
+        epoch.current++; setLoading(false); setResources(current => ({ ...current, birthday: value }));
+      }} />}
+    </section>
+    <section className={styles.panel} aria-label="Abbonamenti e card"><header className={styles.header}><div><h2>Abbonamenti e card</h2><p className={styles.small}>Offerte della sede e gestione dei periodi acquistati.</p></div>
+      <button type="button" disabled={!resources.plans} onClick={() => { if (confirmNavigation()) setPlanId("new"); }}>Nuovo piano</button></header>
+      {resources.plans && <div className={styles.grid}><ul className={styles.list}>{resources.plans.map(plan => <li key={plan.id}><button type="button" className={styles.secondary} onClick={() => { if (confirmNavigation()) setPlanId(plan.id); }}>{plan.name}</button><p className={styles.small}>{plan.published ? "Pubblicato" : "Bozza"} · {(plan.priceCents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" })} · {plan.months} mesi</p></li>)}{!resources.plans.length && <li>Nessun piano configurato.</li>}</ul>
+        {planId && <CustomerPlanEditor key={planId} api={plansApi} storeId={storeId} initial={resources.plans.find(plan => plan.id === planId) ?? null} products={products} onSaved={savedPlan} />}
+      </div>}
+      {resources.memberships && <CustomerMembershipsPanel api={plansApi} storeId={storeId} memberships={resources.memberships} customers={customers} onUpdated={value => {
+        epoch.current++; setLoading(false); setResources(current => ({ ...current, memberships: current.memberships?.map(membership => membership.id === value.id ? value : membership) ?? null }));
+      }} />}
+    </section>
+  </div>;
+}

@@ -13,15 +13,18 @@ function fixture() {
     const path = String(input);
     if (path === `${base}/session`) return response({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] });
     if (path === `${base}/stores`) return response([{ id: "store-a", name: "Sede Centro" }, { id: "store-b", name: "Sede Nord" }]);
-    if (path === `${base}/customer-contact`) {
-      if (init?.method === "PUT") {
+    if (path === `${base}/customer-profile`) {
+      if (init?.method === "PATCH") {
         if (state.failSave) return response({ code: "service_unavailable", message: "Salvataggio telefono non disponibile. Riprova." }, 503);
         const body: unknown = JSON.parse(String(init.body));
-        if (!body || typeof body !== "object" || !("phone" in body) || typeof body.phone !== "string") throw new Error("Invalid contact request");
-        state.phone = body.phone;
+        if (!body || typeof body !== "object" || !("phone" in body) || !body.phone || typeof body.phone !== "object" || !("value" in body.phone) || typeof body.phone.value !== "string") throw new Error("Invalid contact request");
+        state.phone = body.phone.value;
       }
-      return response({ phone: state.phone });
+      return response({ name: "Alice", email: "alice@example.test", phone: state.phone, birthDate: null, billing: null });
     }
+    if (path.endsWith("/customer-coupons") || path.endsWith("/customer-plans")) return response([]);
+    if (path.endsWith("/customer-membership")) return response(null);
+    if (path.endsWith("/customer-communications")) return response({ email: false, push: false });
     if (/\/stores\/store-[ab]\/loyalty$/.test(path)) return response({ storeId: path.includes("store-b") ? "store-b" : "store-a", program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
     throw new Error(`Unexpected request: ${path}`);
   });
@@ -38,23 +41,23 @@ describe("profilo contatto e fedeltà: contratto indipendente", () => {
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
     expect(screen.getByText("Preferenze alimentari")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
-    await screen.findByText("Saldo punti");
+    expect(screen.getAllByText("Saldo punti").length).toBeGreaterThan(0);
     expect(screen.getByText("Punti impegnati")).toBeTruthy();
     expect(screen.getByText("Punti disponibili")).toBeTruthy();
     expect(f.fetcher.mock.calls.some(([path]) => String(path) === `${base}/stores/store-b/loyalty`)).toBe(true);
     expect(screen.queryByLabelText("Codici coupon")).toBeNull();
   });
 
-  it("salva esplicitamente il telefono modificato nell'account", async () => {
+  it("autosalva al blur il telefono modificato nell'account", async () => {
     const f = fixture();
     renderDom(<FoodProfileShell />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
     fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
-    fireEvent.click(screen.getByRole("button", { name: /salva.*telefono/i }));
+    fireEvent.blur(screen.getByRole("textbox", { name: /Telefono/ }));
     await waitFor(() => expect(f.state.phone).toBe("3332222222"));
-    const save = f.fetcher.mock.calls.find(([path, init]) => String(path) === `${base}/customer-contact` && init?.method === "PUT");
-    expect(save?.[1]?.body).toBe(JSON.stringify({ phone: "3332222222" }));
-    expect(await screen.findByText(/telefono.*salvat|salvat.*telefono/i)).toBeTruthy();
+    const save = f.fetcher.mock.calls.find(([path, init]) => String(path) === `${base}/customer-profile` && init?.method === "PATCH");
+    expect(save?.[1]?.body).toBe(JSON.stringify({ phone: { expected: "3331111111", value: "3332222222" } }));
+    expect(await screen.findByText("Modifiche salvate.")).toBeTruthy();
   });
 
   it("il fallimento del salvataggio conserva la modifica e consente di riprovare", async () => {
@@ -62,14 +65,12 @@ describe("profilo contatto e fedeltà: contratto indipendente", () => {
     renderDom(<FoodProfileShell />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
     fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: /salva.*telefono/i });
-    fireEvent.click(save);
+    fireEvent.blur(screen.getByRole("textbox", { name: /Telefono/ }));
     await screen.findByRole("alert");
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3332222222");
-    await waitFor(() => expect(save.disabled).toBe(false));
     expect(f.state.phone).toBe("3331111111");
     f.state.failSave = false;
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: /^Riprova$/ }));
     await waitFor(() => expect(f.state.phone).toBe("3332222222"));
   });
 });

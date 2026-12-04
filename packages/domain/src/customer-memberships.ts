@@ -1,0 +1,26 @@
+export interface CustomerPlan {
+  id: string; revision: number; name: string; priceCents: number; months: number; recurring: boolean;
+  kind: "percent" | "fixed"; value: number; productIds: string[]; orderLimit: number | null; published: boolean;
+}
+export type CustomerPlanInput = Omit<CustomerPlan, "id" | "revision" | "published"> & { id?: string; revision?: number; requestId?: string };
+export interface CustomerMembership {
+  id: string; plan: CustomerPlan; status: "pending" | "active" | "past_due" | "expired" | "refunded";
+  startsAt: string | null; endsAt: string | null; cancelAtPeriodEnd: boolean; usedOrders: number; heldOrders: number;
+  refundPending?: boolean;
+  refundFailed?: boolean;
+}
+export interface CustomerMembershipPurchase { membership: CustomerMembership; clientSecret?: string; }
+export interface CustomerMembershipApi {
+  plans(storeId: string): Promise<CustomerPlan[]>;
+  current(storeId: string): Promise<CustomerMembership | null>;
+  purchase(storeId: string, planId: string, requestId: string): Promise<CustomerMembershipPurchase>;
+  reconcile(storeId: string, membershipId: string): Promise<CustomerMembershipPurchase>;
+  cancelRenewal(storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
+}
+export interface CustomerPlansAdminApi {
+  plans(storeId: string): Promise<CustomerPlan[]>;
+  savePlan(storeId: string, input: CustomerPlanInput): Promise<CustomerPlan>;
+  publish(storeId: string, planId: string, revision: number): Promise<CustomerPlan>;
+  memberships(storeId: string): Promise<(CustomerMembership & { customerId: string })[]>;
+  refund(storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
+}

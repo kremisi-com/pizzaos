@@ -29,7 +29,7 @@ describe("telefono dopo l'accesso", () => {
     f.contactApi.save.mockImplementation(() => new Promise(done => { resolve = done; }));
     fireEvent.change(await screen.findByRole("textbox", { name: /Telefono/ }), { target: { value: ` ${phone} ` } });
     fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
-    await waitFor(() => expect(f.contactApi.save).toHaveBeenCalledWith({ phone }));
+    await waitFor(() => expect(f.contactApi.save).toHaveBeenCalledWith({ phone }, ""));
     expect(f.onContinue).not.toHaveBeenCalled();
     resolve({ phone });
     await waitFor(() => expect(f.onContinue).toHaveBeenCalledWith("/ordina/checkout"));
@@ -53,5 +53,30 @@ describe("telefono dopo l'accesso", () => {
     expect(f.onContinue).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
     await waitFor(() => expect(f.onContinue).toHaveBeenCalled());
+  });
+
+  it("riconosce una risposta persa dopo il salvataggio prima di ripetere la scrittura", async () => {
+    const f = fixture();
+    const input = await screen.findByRole<HTMLInputElement>("textbox", { name: /Telefono/ });
+    f.contactApi.save.mockRejectedValueOnce(new Error("Risposta persa"));
+    fireEvent.change(input, { target: { value: "3331234567" } }); fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await screen.findByRole("alert");
+    f.contactApi.get.mockResolvedValue({ phone: "3331234567" });
+    fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await waitFor(() => expect(f.onContinue).toHaveBeenCalledWith("/ordina/checkout"));
+    expect(f.contactApi.save).toHaveBeenCalledTimes(1);
+    expect(f.contactApi.get).toHaveBeenCalledTimes(2);
+  });
+
+  it("una modifica remota del telefono non viene sovrascritta durante il recupero", async () => {
+    const f = fixture(); const input = await screen.findByRole<HTMLInputElement>("textbox", { name: /Telefono/ });
+    f.contactApi.save.mockRejectedValueOnce(new Error("Risposta persa"));
+    fireEvent.change(input, { target: { value: "3331234567" } }); fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await screen.findByRole("alert"); f.contactApi.get.mockResolvedValue({ phone: "3339999999" });
+    fireEvent.click(screen.getByRole("button", { name: "Salva telefono" }));
+    await screen.findByText(/cambiato da un’altra sessione/);
+    expect(f.contactApi.save).toHaveBeenCalledTimes(1); expect(f.onContinue).not.toHaveBeenCalled(); expect(input.value).toBe("3331234567");
+    fireEvent.click(screen.getByRole("button", { name: "Ricarica telefono salvato" }));
+    await waitFor(() => expect(f.onContinue).toHaveBeenCalledWith("/ordina/checkout"));
   });
 });

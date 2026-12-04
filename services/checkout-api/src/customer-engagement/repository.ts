@@ -1,0 +1,89 @@
+import type { Pool } from "pg";
+import type { IndividualActor } from "@pizzaos/domain";
+import { OrderingError } from "../ordering-service";
+
+export const engagementSchemaSql = `
+CREATE TABLE IF NOT EXISTS customer_engagement_documents(kind text NOT NULL,id text NOT NULL,document jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(kind,id));
+CREATE INDEX IF NOT EXISTS customer_engagement_kind ON customer_engagement_documents(kind);
+CREATE INDEX IF NOT EXISTS customer_engagement_document_lookup ON customer_engagement_documents USING gin(document jsonb_path_ops);
+`;
+/** Each document is one preference, campaign, annual benefit or birthday configuration. */
+export interface EngagementWriteGuard {
+  storeId: string; operator?: IndividualActor; customerId?: string; channel?: "email" | "push" | "any";
+}
+export class EngagementConsentChangedError extends OrderingError {
+  constructor() { super("forbidden", "Le preferenze sono cambiate prima dell'invio."); }
+}
+export interface EngagementRepository {
+  read<T extends object>(kind: string, id: string, initial: T): Promise<T>;
+  transact<T extends object, R>(kind: string, id: string, initial: T, work: (document: T) => R | Promise<R>, guard?: EngagementWriteGuard): Promise<R>;
+  list<T extends object>(kind: string): Promise<T[]>;
+  find<T extends object>(kind: string, filter: Record<string, string>): Promise<T[]>;
+}
+function consentAllowed(value: unknown, channel: "email" | "push" | "any"): boolean {
+  if (!value || typeof value !== "object" || !("preferences" in value)) return false;
+  const preference = value.preferences;
+  if (!preference || typeof preference !== "object") return false;
+  return channel === "any" ? "email" in preference && preference.email === true || "push" in preference && preference.push === true : channel in preference && preference[channel as keyof typeof preference] === true;
+}
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.entries(value).filter(([, child]) => child !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => `${JSON.stringify(key)}:${canonical(child)}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+export function createMemoryEngagementRepository(): EngagementRepository {
+  const rows = new Map<string, object>(); const locks = new Map<string, Promise<void>>();
+  return {
+    async read(kind, id, initial) { const key = `${kind}:${id}`; await locks.get(key); return structuredClone((rows.get(key) ?? initial) as typeof initial); },
+    async list<T extends object>(kind: string) { return [...rows.entries()].filter(([key]) => key.startsWith(`${kind}:`)).map(([, value]) => structuredClone(value) as T); },
+    async find<T extends object>(kind: string, filter: Record<string, string>) { return [...rows.entries()].filter(([key, value]) => key.startsWith(`${kind}:`) && Object.entries(filter).every(([field, expected]) => field in value && value[field as keyof typeof value] === expected)).map(([, value]) => structuredClone(value) as T); },
+    async transact(kind, id, initial, work, guard) {
+      const key = `${kind}:${id}`;
+      const preference = guard?.customerId && guard.channel ? `preferences:${JSON.stringify([guard.storeId, guard.customerId])}` : null;
+      const keys = [...new Set([key, ...(preference ? [preference] : [])])].sort();
+      const before = Promise.all(keys.map(candidate => locks.get(candidate) ?? Promise.resolve())); let release = () => {};
+      const waiting = new Promise<void>(resolve => { release = resolve; });
+      for (const candidate of keys) locks.set(candidate, before.then(() => waiting)); await before;
+      try {
+        if (preference && guard?.channel && !consentAllowed(rows.get(preference), guard.channel)) throw new EngagementConsentChangedError();
+        const row = structuredClone((rows.get(key) ?? initial) as typeof initial); const result = await work(row); rows.set(key, row); return result;
+      } finally { release(); }
+    }
+  };
+}
+export function createPostgresEngagementRepository(pool: Pool, options: { superadminEmails?: string[] } = {}): EngagementRepository {
+  return {
+    async read<T extends object>(kind: string, id: string, initial: T) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2", [kind, id]); return result.rows[0]?.document ?? structuredClone(initial); },
+    async list<T extends object>(kind: string) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 ORDER BY id", [kind]); return result.rows.map(row => row.document); },
+    async find<T extends object>(kind: string, filter: Record<string, string>) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND document @> $2::jsonb ORDER BY id", [kind, JSON.stringify(filter)]); return result.rows.map(row => row.document); },
+    async transact(kind, id, initial, work, guard) {
+      const connection = await pool.connect();
+      try {
+        await connection.query("BEGIN");
+        if (guard?.operator) {
+          await connection.query("INSERT INTO ordering_entity_resources(namespace,id) VALUES('ordering-access',$1) ON CONFLICT DO NOTHING", [guard.storeId]);
+          await connection.query("SELECT id FROM ordering_entity_resources WHERE namespace='ordering-access' AND id=$1 FOR SHARE", [guard.storeId]);
+          const email = guard.operator.email.trim().toLowerCase();
+          const privileged = options.superadminEmails?.some(candidate => candidate.trim().toLowerCase() === email);
+          const member = (await connection.query("SELECT 1 FROM ordering_entity_records WHERE namespace='ordering-memberships' AND store_id=$1 AND lower(document->'value'->>'email')=$2 LIMIT 1", [guard.storeId, email])).rowCount;
+          if (!privileged && !member) throw new OrderingError("forbidden", "Non hai più accesso a questa sede.");
+        }
+        if (guard?.customerId && guard.channel) {
+          const preferenceId = JSON.stringify([guard.storeId, guard.customerId]);
+          await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
+          const preference = (await connection.query<{ document: unknown }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0]?.document;
+          if (!consentAllowed(preference, guard.channel)) throw new EngagementConsentChangedError();
+        }
+        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-engagement:${kind}:${id}`]);
+        const result = await connection.query<{ document: typeof initial }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2 FOR UPDATE", [kind, id]);
+        const document = result.rows[0]?.document ?? structuredClone(initial); const before = canonical(document); const output = await work(document);
+        await connection.query("INSERT INTO customer_engagement_documents(kind,id,document) VALUES($1,$2,$3::jsonb) ON CONFLICT(kind,id) DO UPDATE SET document=EXCLUDED.document,updated_at=now()", [kind, id, JSON.stringify(document)]);
+        if (canonical(document) !== before) {
+          if ("storeId" in document && typeof document.storeId === "string") await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('store',$1,'promotions','customer-marketing') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-marketing'", [document.storeId]);
+          if ("customerId" in document && typeof document.customerId === "string") await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-communications') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-communications'", [document.customerId]);
+        }
+        await connection.query("COMMIT"); return output;
+      } catch (error) { await connection.query("ROLLBACK"); throw error; } finally { connection.release(); }
+    }
+  };
+}

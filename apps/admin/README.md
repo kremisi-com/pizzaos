@@ -1,5 +1,9 @@
 # @pizzaos/admin
 
+## Clienti, campagne e piani
+
+La scheda Marketing operativa include la [feature clienti/campagne/piani](src/features/customer-marketing/README.md): directory autorizzata, correzione nascita, coupon personali/pubblici, campagne manuali e compleanno, bozze piani con pubblicazione e rimborsi assistiti. [Flusso proprietario](../../.agents/product-definition/flows/customer-profile.md). Autosalvataggio tramite lifecycle app-local; invio e pubblicazione restano espliciti. Billing PizzaOS della demo distinto dai piani venduti dalla sede ai propri clienti.
+
 ## Purpose
 
 Il proxy pilota conserva `x-request-id` generato dal backend, anche su errori 500/503. I payload errore possono includere `requestId`; i problemi operativi restano negli stati ordine/rimborso/email esistenti, mentre i dettagli tecnici si consultano nei log e in Sentry. [Diagnostica backend](../../services/checkout-api/observability.md).
@@ -65,6 +69,14 @@ La sezione Marketing apre «Coupon e fedeltà», che gestisce programma, premio 
 L'ordine mostra un riepilogo dei benefici quando presenti, con prodotti lordi/netti e totale dovuto, mantenendo le righe attribuite del gruppo. Completamento e annullamento canonici aggiornano punti e utilizzi nel medesimo repository condiviso con rider e worker. Il ruolo rider non concede accesso alla configurazione commerciale.
 
 Verifica browser: `pnpm exec playwright test --config playwright.promotions-loyalty.config.ts`, porte 3601/3602/3604, directory Next `.next-promotions-e2e`, output `test-results/promotions-loyalty`. Le identità simulate appartengono soltanto al fixture di test.
+
+## Clienti, campagne e abbonamenti
+
+Marketing comprende anche la [gestione clienti e vantaggi](src/features/customer-marketing/README.md): directory autorizzata per sede, correzione assistita della nascita, assegnazione coupon personali, campagne manuali immediate/programmate e compleanno. Le preferenze email/push del cliente vengono verificate dal servizio; WhatsApp resta rinviato. I coupon esplicitamente pubblici sono visibili nel profilo cliente.
+
+Le offerte card/abbonamento hanno bozze con autosalvataggio e pubblicazione esplicita, prezzo/durata, sconto percentuale/fisso e limite ordini opzionale. I periodi acquistati si consultano nella stessa sezione, con rimborso assistito e successo solo dopo conferma del servizio. Le condizioni già acquistate restano separate dalle modifiche all'offerta.
+
+Verifiche locali: `src/test/customer-marketing.contract.test.tsx`; browser isolato `pnpm exec playwright test --config playwright.customer-marketing.config.ts` (porte 4052/4054, `.next-customer-marketing-e2e`). Il fixture usa identità e provider in memoria; non attesta invii o addebiti esterni.
 
 ## Email operative
 

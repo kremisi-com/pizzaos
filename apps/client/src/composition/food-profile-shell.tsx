@@ -1,84 +1,116 @@
 "use client";
 
-import type { IndividualSession, IndividualStore } from "@pizzaos/domain";
-import { useEffect, useMemo, useState } from "react";
+import type { CustomerMembership, IndividualActor, IndividualSession, IndividualStore, LoyaltyWallet } from "@pizzaos/domain";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FoodPreferenceEditor, useMenuPreferences } from "../features/menu";
-import { Card } from "@pizzaos/ui";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createIndividualApi } from "./api/individual-api";
-import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createPromotionsApi } from "./api/promotions-api";
-import { useCustomerContact } from "../features/identity";
+import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
+import { createOrderPushApi } from "./api/order-push-api";
 import { PromotionWalletPanel } from "../features/promotions";
+import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
+import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
 import styles from "./food-profile.module.css";
-import { SignOutButton } from "../features/identity/components/sign-in-screen";
 
-export function FoodProfileShell() {
+function ProfileIcon({ name }: { name: string }) {
+  const paths: Record<string, string> = {
+    user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 22v-2a8 8 0 0 1 16 0v2",
+    food: "M4 3v6a3 3 0 0 0 6 0V3M7 3v19M18 3c-3 3-4 7-3 10h4M19 3v19",
+    gift: "M3 9h18v5H3zM5 14v8h14v-8M12 9v13M12 9C5 9 5 3 8 3c3 0 4 6 4 6Zm0 0c7 0 7-6 4-6-3 0-4 6-4 6Z",
+    card: "M3 5h18v14H3zM3 10h18",
+    bell: "M5 17h14l-2-4V9a5 5 0 0 0-10 0v4l-2 4ZM10 21h4M12 2v2",
+    document: "M5 2h10l4 4v16H5zM14 2v5h5M8 11h8M8 15h8M8 19h5",
+    lock: "M5 11h14v11H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v3"
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+function ProfileSection({ id, title, description, children, open = false, icon }: { id: string; title: string; description?: string; children: ReactNode; open?: boolean; icon: string }) {
+  return <details id={id} className={styles.section} open={open || undefined}>
+    <summary><span className={styles.icon}><ProfileIcon name={icon} /></span><span><strong>{title}</strong>{description && <small>{description}</small>}</span><span className={styles.chevron} aria-hidden="true">⌄</span></summary>
+    <div className={styles.content}>{children}</div>
+  </details>;
+}
+function openSection(id: string) {
+  const section = document.getElementById(id);
+  if (section instanceof HTMLDetailsElement) { section.open = true; section.querySelector("summary")?.focus(); }
+}
+function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const api = useMemo(() => createIndividualApi(), []);
+  const profileApi = useMemo(() => createCustomerProfileApi(), []);
   const foodApi = useMemo(() => createFoodPreferencesApi(), []);
-  const contactApi = useMemo(() => createCustomerContactApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
-  const [session, setSession] = useState<IndividualSession | null>(null);
-  const [error, setError] = useState(false);
-  const [stores, setStores] = useState<IndividualStore[]>([]);
-  const [storeId, setStoreId] = useState("");
-  const [storesError, setStoresError] = useState(false);
-  const [refreshVersion, setRefreshVersion] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const contact = useCustomerContact(contactApi, session?.actor?.id);
-  usePilotUpdates(session?.actor && storeId ? [{ kind: "customer", id: "self" }, { kind: "public-store", id: storeId }] : [],
-    () => setRefreshVersion(version => version + 1));
-  const preferences = useMenuPreferences(foodApi, session?.actor?.id);
+  const engagementApi = useMemo(() => createCustomerEngagementApi(), []);
+  const membershipApi = useMemo(() => createCustomerMembershipApi(), []);
+  const pushApi = useMemo(() => createOrderPushApi(), []);
+  const [stores, setStores] = useState<IndividualStore[]>([]); const [storeId, setStoreId] = useState("");
+  const [storeError, setStoreError] = useState(""); const [retry, setRetry] = useState(0);
+  const [refreshVersion, setRefreshVersion] = useState(0); const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
+  const [membership, setMembership] = useState<CustomerMembership | null>(null);
+  const [communicationsPending, setCommunicationsPending] = useState(false);
+  const { editor, state } = useProfileEditor(profileApi, refreshVersion);
+  const preferences = useMenuPreferences(foodApi, actor.id);
+  usePilotUpdates(storeId ? [{ kind: "customer", id: "self" }, { kind: "public-store", id: storeId }] : [], () => setRefreshVersion(version => version + 1));
   useEffect(() => {
-    let alive = true;
-    void api.session().then(value => { if (alive) setSession(value); })
-      .catch(() => { if (alive) setError(true); });
-    return () => { alive = false; };
-  }, [api]);
-  useEffect(() => {
-    if (!session?.actor) return;
     let active = true;
     void api.stores().then(value => {
       if (!active || !Array.isArray(value)) return;
       const requested = new URLSearchParams(window.location.search).get("sede") ?? readSharedCartStoreId();
-      setStores(value); setStoreId(value.find(store => store.id === requested)?.id ?? value[0]?.id ?? "");
-    }).catch(() => { if (active) setStoresError(true); });
-    const refresh = () => setRefreshVersion(version => version + 1);
-    window.addEventListener("focus", refresh);
-    return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [api, session?.actor]);
-  async function saveContact() {
-    setSaving(true); setSaved(false);
-    try { await contact.save(); setSaved(true); }
-    catch { /* The contact editor exposes the recoverable error. */ }
-    finally { setSaving(false); }
-  }
-  return <main className={styles.page}>
-    <a href="/ordina#il-menu">Torna al menu</a>
-    <h1>Profilo alimentare</h1>
-    {error ? <p role="alert">Non è stato possibile caricare il profilo. Ricarica la pagina.</p>
+      setStores(value); setStoreId(current => value.some(store => store.id === current) ? current : value.find(store => store.id === requested)?.id ?? value[0]?.id ?? ""); setStoreError("");
+    }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); });
+    return () => { active = false; };
+  }, [api, retry]);
+  useEffect(() => { const refresh = () => setRefreshVersion(version => version + 1); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
+  const selectedWallet = wallet?.storeId === storeId ? wallet : null;
+  const storeName = stores.find(store => store.id === storeId)?.name;
+  return <>
+    <header className={styles.identity}><span className={styles.avatar} aria-hidden="true">{(state.value?.name ?? actor.name).slice(0, 1).toUpperCase()}</span><strong>{state.value?.name ?? actor.name}</strong></header>
+    <SaveStatus state={state} retry={editor.retry} discard={editor.discardConflict} />
+    {stores.length > 1 && <label className={styles.store}>Sede<select value={storeId} onChange={event => {
+      if (communicationsPending && !window.confirm("Le preferenze della sede non sono ancora salvate. Cambiare sede e lasciare le modifiche locali?")) return;
+      setStoreId(event.target.value); setMembership(null); setWallet(null); setCommunicationsPending(false);
+    }}>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
+    {storeName && <p className={styles.storeName}>{storeName}</p>}
+    {storeError && <><p role="alert">{storeError}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento pizzeria</button></>}
+    {storeId && <div className={styles.summary}>
+      <a href="#fedelta" onClick={() => openSection("fedelta")}><span>Saldo punti</span><strong>{selectedWallet?.balancePoints ?? "—"}</strong></a>
+      <a href="#abbonamento" onClick={() => openSection("abbonamento")}><span>Abbonamento</span><strong>{membership?.status === "active" ? membership.plan.name : "—"}</strong></a>
+    </div>}
+    <ProfileSection id="dati-personali" title="Dati personali" description="Account, telefono e compleanno" icon="user" open><ProfilePersonal editor={editor} state={state} /></ProfileSection>
+    <ProfileSection id="preferenze-alimentari" title="Allergeni e preferenze" description="Le tue preferenze alimentari" icon="food"><FoodPreferenceEditor preferences={preferences} /></ProfileSection>
+    {storeId && <>
+      <ProfileSection id="fedelta" title="Fedeltà e vantaggi" icon="gift" open>
+        <PromotionWalletPanel key={`wallet:${storeId}`} api={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} onWallet={setWallet} />
+        <ProfileCoupons key={`coupons:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} />
+      </ProfileSection>
+      <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici e rinnovo" icon="card">
+        <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion} onMembership={setMembership} />
+      </ProfileSection>
+      <ProfileSection id="comunicazioni" title="Notifiche e comunicazioni" icon="bell">
+        <ProfileOrderPush key={`push:${storeId}`} api={pushApi} storeId={storeId} />
+        <ProfileCommunications key={`marketing:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} onPending={setCommunicationsPending} />
+      </ProfileSection>
+    </>}
+    <ProfileSection id="fatturazione" title="Dati di fatturazione" description="I dati per i prossimi acquisti" icon="document"><ProfileBilling editor={editor} state={state} /></ProfileSection>
+    <ProfileSection id="accesso" title="Accesso e account" icon="lock" open><p>{actor.email}</p>
+      {state.value?.accessMethods?.map(method => <p key={method}>{method === "google" ? "Google" : "Link via email"}</p>)}
+      <SignOutButton label="Effettua il log out" className={styles.logoutButton} /></ProfileSection>
+  </>;
+}
+export function FoodProfileShell() {
+  const api = useMemo(() => createIndividualApi(), []);
+  const [session, setSession] = useState<IndividualSession | null>(null); const [error, setError] = useState(false); const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true; setError(false);
+    void api.session().then(value => { if (active) setSession(value); }).catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [api, retry]);
+  return <main className={styles.page}><a className={styles.back} href="/ordina#il-menu">← Torna al menu</a><h1>Profilo</h1>
+    {error ? <><p role="alert">Non è stato possibile caricare il profilo.</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento profilo</button></>
       : !session ? <p role="status">Caricamento del profilo…</p>
       : !session.actor ? <a href="/accesso">Accedi per salvare le preferenze</a>
-      : <>
-        <section className={styles.contact} aria-label="Telefono per l'ordine">
-          <form onSubmit={event => { event.preventDefault(); void saveContact(); }}>
-            <label>Telefono per l&apos;ordine<input type="tel" autoComplete="tel" required maxLength={100} disabled={saving || contact.loading}
-              value={contact.phone} onChange={event => { contact.setPhone(event.target.value); setSaved(false); }} /></label>
-            <p>Viene usato per i prossimi ordini.</p>
-            <button type="submit" disabled={saving || contact.loading || !contact.phone.trim()}>{saving ? "Salvataggio…" : "Salva telefono"}</button>
-          </form>
-          {contact.loading && <p role="status">Caricamento telefono…</p>}
-          {contact.error && <p role="alert">{contact.error}</p>}
-          {saved && <p role="status">Telefono salvato.</p>}
-        </section>
-        <Card title="Allergeni e preferenze"><FoodPreferenceEditor preferences={preferences} /></Card>
-        {stores.length > 1 && <label className={styles.store}>Sede<select value={storeId} onChange={event => setStoreId(event.target.value)}>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
-        {storesError && <p role="alert">Non è stato possibile caricare la fedeltà. Ricarica la pagina.</p>}
-        {storeId && <PromotionWalletPanel api={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} />}
-      </>}
-    {session?.actor && <div className={styles.logout}><SignOutButton label="Effettua il log out" className={styles.logoutButton} /></div>}
+      : <AuthenticatedProfile key={session.actor.id} actor={session.actor} />}
   </main>;
 }

@@ -1,0 +1,44 @@
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, IndividualActor } from "@pizzaos/domain";
+import type { CustomerProfileService } from "../customer-profile";
+import type { EngagementRepository } from "./repository";
+
+export interface CustomerDirectory {
+  authorize(actor: IndividualActor, storeId: string): Promise<void>;
+  customers(storeId: string): Promise<IndividualActor[]>;
+  customer(customerId: string): Promise<IndividualActor | null>;
+  store(storeId: string): Promise<{ timeZone: string }>;
+}
+export interface CustomerCouponGateway {
+  list(actor: IndividualActor, storeId: string): Promise<CustomerCoupon[]>;
+  assign(actor: IndividualActor, storeId: string, couponId: string, customerId: string, requestId: string, window?: { startsAt: string; endsAt: string }): Promise<void>;
+}
+export interface CustomerCampaignSender {
+  send(input: { storeId: string; customer: IndividualActor; channel: "email" | "push"; title: string; body: string; key: string }): Promise<"sent" | "rejected" | "uncertain">;
+  available(storeId: string, customerId: string, channel: "email" | "push"): Promise<boolean>;
+  reconcile(key: string): Promise<"sent" | "rejected" | "uncertain">;
+}
+export interface CustomerEngagementOptions {
+  repository: EngagementRepository; profiles: CustomerProfileService; directory: CustomerDirectory;
+  coupons: CustomerCouponGateway; sender: CustomerCampaignSender;
+  admit(storeId: string, campaignId: string, at: string): Promise<void>;
+  now?: () => Date;
+}
+export interface CustomerEngagementService {
+  preferences(actor: IndividualActor | null, storeId: string): Promise<CustomerCommunicationPreferences>;
+  savePreferences(actor: IndividualActor | null, storeId: string, input: CustomerCommunicationMutation): Promise<CustomerCommunicationPreferences>;
+  coupons(actor: IndividualActor | null, storeId: string): Promise<CustomerCoupon[]>;
+  customers(actor: IndividualActor | null, storeId: string): Promise<CustomerDirectoryEntry[]>;
+  correctBirthDate(actor: IndividualActor | null, storeId: string, customerId: string, input: CustomerFieldChange<string | null>): Promise<CustomerDirectoryEntry>;
+  assignCoupon(actor: IndividualActor | null, storeId: string, couponId: string, customerId: string, requestId: string): Promise<void>;
+  campaigns(actor: IndividualActor | null, storeId: string): Promise<CustomerCampaign[]>;
+  saveCampaign(actor: IndividualActor | null, storeId: string, input: CustomerCampaignInput): Promise<CustomerCampaign>;
+  preview(actor: IndividualActor | null, storeId: string, campaignId: string): Promise<CustomerCampaignDelivery[]>;
+  send(actor: IndividualActor | null, storeId: string, campaignId: string, revision: number, requestId: string): Promise<CustomerCampaign>;
+  reconcile(actor: IndividualActor | null, storeId: string, campaignId: string): Promise<void>;
+  birthday(actor: IndividualActor | null, storeId: string): Promise<CustomerBirthdayCampaign>;
+  saveBirthday(actor: IndividualActor | null, storeId: string, input: CustomerBirthdayCampaign): Promise<CustomerBirthdayCampaign>;
+  dispatch(storeId: string, campaignId: string): Promise<void>;
+  runBirthdays(storeId: string): Promise<void>;
+  nextBirthdayRun(storeId: string): Promise<string>;
+  customerProfileChanged(customerId: string): Promise<void>;
+}

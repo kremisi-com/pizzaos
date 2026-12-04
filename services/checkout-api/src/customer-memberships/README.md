@@ -1,0 +1,15 @@
+# Piani cliente per sede
+
+Il modulo possiede offerte, condizioni acquistate, stato dei pagamenti dei piani e diritti allo sconto. L'entry `index.ts` espone service factory, route HTTP, provider Stripe e capability economiche usate dalla composizione promozioni. Il contratto browser è `CustomerMembershipApi`/`CustomerPlansAdminApi` di `@pizzaos/domain`; non riguarda il canone PizzaOS del ristoratore.
+
+`customerPlans` e `customerMemberships` sono entità canoniche PostgreSQL separate, caricate soltanto per sede e cliente. L'offerta pubblicata resta disponibile durante le modifiche alla bozza; `publish` sostituisce esplicitamente la versione pubblica. Il primo salvataggio con `requestId` è idempotente per attore/sede/contenuto, anche dopo risposta persa. I piani acquistati conservano una copia immutabile delle condizioni e il rinnovo non legge il listino modificato.
+
+Il checkout individuale e il saldo del gruppo calcolano lo sconto del piano prima dei coupon e del premio, soltanto sui prodotti ammessi non ancora pagati. La quota già pagata non cambia. Gli utilizzi sono registrati nel medesimo commit dell'ordine: pending riserva, invio consuma, annullamento libera. Quote non riservano; aggiunte e rimborsi monetari di ordini conservati non ripristinano l'uso. Il finalizzatore flessibile conserva la sequenza successiva esistente.
+
+L'acquisto del piano è separato dagli ordini prodotti: Stripe PaymentIntent per card, Stripe Billing per rinnovi. Provider fuori dalle transazioni; marker persistente prima della chiamata e riconciliazione dopo. `clientSecret` è solo risposta effimera. Il job durevole `customer-membership` riconcilia acquisti/rimborsi incerti e rinnovi/scadenze senza browser aperto; la firma/ambiente del webhook vengono verificati dal runtime prima della riconciliazione mirata.
+
+Disdetta a fine periodo, nessuna tolleranza gratuita alla scadenza. Il rimborso dell'intero periodo è riservato all'operatore: l'intento del rimborso conserva il riferimento alla specifica fattura del periodo, e `refundPending` rimane visibile finché il provider non conferma. Nessuna riscrittura degli ordini storici. Un acquisto iniziale pending si recupera sullo stesso piano; non esiste un comando di abbandono o cambio piano anticipato.
+
+Un rimborso definitivamente fallito/cancellato dal provider espone `refundFailed`, senza revocare benefici e senza retry automatici dello stesso rimborso. Una richiesta esplicita admin con un nuovo `requestId` avvia un nuovo tentativo sul riferimento congelato; il vecchio token resta innocuo. Un esito incerto continua invece a essere riconciliato anche dopo scadenza del piano, e impedisce di sostituirne il record con un nuovo acquisto. Le letture provider avviate prima di una nuova disdetta/richiesta di rimborso non ne sovrascrivono lo stato.
+
+Verifiche: `customer-memberships.acceptance.test.ts` (contratto indipendente), `economics.test.ts`, test promozioni/flessibile/gruppi e test storage canonico. Prove provider simulate, PostgreSQL locale e rilascio Stripe online sono evidenze distinte. La migrazione esplicita estende i job ammessi; le entità usano lo schema canonico esistente.

@@ -8,6 +8,7 @@ import { normalizePromotionSelection } from "./selection";
 import { scopedBenefits, selectionAt } from "../ordering-scope";
 import { orderingSelectionError } from "../ordering-selection";
 import { readOrdering } from "../ordering-read";
+import { customerMembershipBenefit, recordCustomerMembershipUses } from "../customer-memberships";
 
 export interface PromotionsService {
   configuration(actor: IndividualActor | null, storeId: string): ReturnType<PromotionsApi["configuration"]>;
@@ -56,7 +57,12 @@ function validDate(value: unknown): value is string {
   return calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day && Number(value.slice(11, 13)) < 24 && Number(value.slice(14, 16)) < 60 && Number(value.slice(17, 19)) < 60;
 }
 function validateCoupon(value: unknown): asserts value is PromotionCouponInput {
-  shape(value, ["code", "active", "kind", "value", "startsAt", "endsAt", "minimumCents", "productIds", "globalLimit", "perCustomerLimit"], ["id", "revision"]);
+  shape(value, ["code", "active", "kind", "value", "startsAt", "endsAt", "minimumCents", "productIds", "globalLimit", "perCustomerLimit"], ["id", "revision", "public", "customerIds"]);
+  if (value.public !== undefined && typeof value.public !== "boolean") invalid();
+  if (value.customerIds !== undefined) {
+    if (!Array.isArray(value.customerIds) || value.customerIds.length > 10000 || new Set(value.customerIds).size !== value.customerIds.length) invalid();
+    value.customerIds.forEach(identifier);
+  }
   if ((value.id === undefined) !== (value.revision === undefined)) invalid();
   if (value.id !== undefined) { identifier(value.id); number(value.revision, 0, Number.MAX_SAFE_INTEGER); }
   if (typeof value.code !== "string" || !/^[A-Z0-9_-]{1,50}$/.test(value.code.trim().toUpperCase()) || typeof value.active !== "boolean" || (value.kind !== "percent" && value.kind !== "fixed")) invalid();
@@ -107,18 +113,21 @@ function allocate(residual: number[], indexes: number[], amount: number) {
   for (const part of parts) { if (rest > 0) { part.share++; rest--; } residual[part.index] -= part.share; }
 }
 function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, user: IndividualActor | null | undefined, now: Date): IndividualQuote {
-  if (cart.benefits === undefined) return quote;
-  let selection; try { selection = normalizePromotionSelection(cart.benefits); } catch { return invalid(); }
-  if (selection.couponCodes.length === 0 && !selection.redeemReward) return quote;
+  const membership = customerMembershipBenefit(state, cart.storeId, user?.id, quote, now);
+  if (cart.benefits === undefined && !membership) return quote;
+  let selection; try { selection = normalizePromotionSelection(cart.benefits ?? { couponCodes: [], redeemReward: false }); } catch { return invalid(); }
+  if (selection.couponCodes.length === 0 && !selection.redeemReward && !membership) return quote;
   const customer = actor(user); const config = program(state, cart.storeId);
   const selected = selection.couponCodes.map(code => {
     const coupon = coupons(state, cart.storeId).find(item => item.code === code);
+    if (coupon?.customerIds?.length && !coupon.customerIds.includes(customer.id)) fail("coupon_unavailable", "Il coupon non è disponibile per questo account.");
     if (!coupon || !coupon.active || (coupon.startsAt && Date.parse(coupon.startsAt) > now.getTime()) || (coupon.endsAt && Date.parse(coupon.endsAt) <= now.getTime()) || quote.subtotalCents < coupon.minimumCents) fail("coupon_unavailable", "Coupon non disponibile per questo carrello.");
     const global = usage(state, cart.storeId, coupon.id); const personal = usage(state, cart.storeId, coupon.id, customer.id);
     if ((coupon.globalLimit !== null && global.reserved + global.consumed >= coupon.globalLimit) || (coupon.perCustomerLimit !== null && personal.reserved + personal.consumed >= coupon.perCustomerLimit)) fail("coupon_limit_reached", "Il limite di utilizzo del coupon è stato raggiunto.");
     return { coupon, global, personal };
   });
   const gross = quote.lines.map(line => line.unitCents * line.quantity); const residual = [...gross];
+  if (membership) allocate(residual, membership.indexes, membership.discountCents);
   const applied: { id: string; code: string; discountCents: number }[] = [];
   for (const { coupon } of [...selected.filter(item => item.coupon.kind === "percent"), ...selected.filter(item => item.coupon.kind === "fixed")]) {
     const indexes = quote.lines.flatMap((line, index) => coupon.productIds.length === 0 || coupon.productIds.includes(line.productId) ? [index] : []);
@@ -137,6 +146,7 @@ function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, use
   }
   const netSubtotalCents = residual.reduce((sum, value) => sum + value, 0);
   const promotions = { originalSubtotalCents: quote.subtotalCents, discountCents: quote.subtotalCents - netSubtotalCents, netSubtotalCents, coupons: applied, rewardDiscountCents, redeemedPoints, pointsPerEuro: config.enabled ? config.pointsPerEuro : 0,
+    ...(membership ? { membership: { id: membership.id, name: membership.name, period: membership.period, discountCents: membership.discountCents } } : {}),
     lines: gross.map((grossCents, index) => ({ productId: quote.lines[index].productId, grossCents, discountCents: grossCents - residual[index], netCents: residual[index] })) };
   const fingerprint = createHash("sha256").update(JSON.stringify({ base: quote.fingerprint, selection, config, selected, ...(selection.redeemReward ? { availablePoints: balance.availablePoints } : {}), promotions })).digest("hex");
   return { ...quote, subtotalCents: netSubtotalCents, totalCents: netSubtotalCents + quote.deliveryCents, promotions, fingerprint };
@@ -173,7 +183,7 @@ export function createPromotionsOrderingServices(options: OrderingServiceOptions
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID;
   const decorated: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
     const previous = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
-    const result = await work(state, context); journal(state, previous, now()); return result;
+    const result = await work(state, context); recordCustomerMembershipUses(state, previous); journal(state, previous, now()); return result;
   }, selection) };
   const operational = createOperationalServices({ ...options, repository: decorated, priceQuote: (state, cart, quote, user) => pricing(state, cart, quote, user, now()) });
   const repository = operational.repository;

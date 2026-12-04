@@ -1,0 +1,4 @@
+- [x] **profile**: dati personali/fiscali e nuova struttura mobile con autosalvataggio concorrente.
+- [x] **engagement**: coupon pubblici/personali, directory, preferenze, campagne manuali e compleanno email/push.
+- [x] **memberships**: offerte admin, acquisto/rinnovi/rimborsi Stripe e integrazione economica individuale/gruppo.
+- [x] **verification**: test indipendenti, browser pertinenti, controlli locali, documentazione corrente e consegna su Git; evidenze e limiti in REVIEW.md.

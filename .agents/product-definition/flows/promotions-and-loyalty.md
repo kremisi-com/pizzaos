@@ -14,6 +14,8 @@ Il servizio promozioni possiede programma, coupon e movimenti, integrati con le 
 
 ## Casi limite e verifiche
 
+Il [profilo cliente e i piani della sede](customer-profile.md) aggiungono coupon esplicitamente pubblici/personali e sconto da card/abbonamento prima dei coupon e del premio, con utilizzi riservati atomicamente nel checkout. L'acquisto del piano è separato e non matura punti. Questo aggiorna l'esclusione degli abbonamenti relativa all'incremento originario sopra; billing PizzaOS e fatturazione restano distinti. Implementazione locale e collaudi online vanno consultati separatamente.
+
 Il checkout individuale e quello dell'organizzatore presentano soltanto inserimento codici, applicazione e scelta compatta del premio disponibile. Un premio già selezionato resta rimovibile anche se i punti diventano insufficienti. Saldo, punti impegnati/disponibili, regole e movimenti sono nel profilo, raggiungibile mantenendo la sede. Sul pilota multisede si può cambiare sede; sul dominio del locale viene restituita solo quella consentita. Le revisioni continuano a ricaricare il wallet e invalidare il preventivo senza cancellare codici in digitazione. Un errore di lettura non produce saldi fittizi; il profilo lo segnala e permette di ricaricare. Nessuna regola economica cambia.
 
 Copertura dell'incremento: `checkout-profile-promotions.contract.test.tsx`, `customer-profile.contract.test.tsx` e `tests/e2e/checkout-profile.spec.ts`; il monitor della suite promozioni usa il profilo per verificare gli aggiornamenti del saldo. Queste prove sono locali, distinte dal rilascio online.

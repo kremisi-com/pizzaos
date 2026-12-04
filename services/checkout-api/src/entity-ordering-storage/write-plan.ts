@@ -33,6 +33,9 @@ function ensureAuthorized(entity: SnapshotEntity, before: OrderingState, after: 
   const orderOwned = (id: string) => has("ordering-orders", id);
   const groupOwned = (id: string) => has("ordering-groups", id);
   if (exclusive.has(key(entity.ref))) return;
+  if (field === "customerPlans") {
+    const value = object(entity.document.value); if (typeof value.storeId === "string" && has("ordering-customer-plan-configuration", value.storeId)) return;
+  }
   if (field === "stores") {
     if (has("ordering-stores", path[1])) return;
     const value = object(entity.document.value);

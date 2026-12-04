@@ -1,5 +1,9 @@
 # Stato corrente e punto zero
 
+## Profilo cliente, campagne e piani — incremento locale del 4 dicembre 2026
+
+Il [profilo cliente](flows/customer-profile.md) comprende dati personali/fiscali con precondizioni, coupon personali/pubblici, preferenze promozionali email/push, campagne manuali/compleanno e piani della singola sede. Configurazione e operazioni sono nell'admin; persistenza, pagamenti, riserve e job appartengono al servizio. [Riesame locale e limiti](../design/2026-12-04-customer-profile/REVIEW.md). Questo incremento non rinnova le prove online storiche sotto: migrazione e configurazione provider/ambiente restano distinte. WhatsApp rinviato, nessuna emissione fiscale o nuova dashboard di analisi.
+
 ## Consolidamento dei requisiti correnti — 3 dicembre 2026
 
 Dopo l'integrazione dei lavori concorrenti è stata rimossa la riclassificazione superata e sono stati eliminati quattro componenti senza consumatori. Corretto il checkout gruppo che poteva perdere la conferma durante una rilettura identica; una revisione nuova continua a bloccare l'invio superato. Il gate include i flussi recenti mancanti e separa tipi e artefatti delle prove isolate. Verifica finale locale: 2902 test/280 file e 135 esecuzioni browser/28 configurazioni, zero skip o flaky, più lint/tipi/build/architettura. Schema test applicato in modo idempotente, dati e permessi verificati invariati. [Audit, prove e limiti](../design/2026-12-03-current-requirements/REVIEW.md). Runtime `0ac7889` pubblicato sul pilota test: quattro progetti Ready sulla stessa SHA e alias corrispondenti, rider sul deploy admin. Catalogo e pagine operative verificati online senza errori JavaScript; storico ancora vuoto, sessione tecnica rimossa. Le prove esterne Google/Stripe/SMTP e dispositivi fisici restano distinte e non sono state rieseguite.
@@ -24,7 +28,7 @@ PizzaOS è un pilota avanzato per ordinazione e operazioni, verificato nel perim
 
 | Capacità implementata | Fonte corrente | Limite della dichiarazione |
 |---|---|---|
-| Google/magic link, superadmin, operatori e rider; demo isolata per sessione | [Accessi](flows/identity-and-access.md), [demo](flows/poc-and-interface.md) | Profilo/consensi commerciali e onboarding self-service non completati |
+| Google/magic link, superadmin, operatori e rider; demo isolata per sessione | [Accessi](flows/identity-and-access.md), [demo](flows/poc-and-interface.md) | Profilo e preferenze promozionali implementati localmente; esercizio/privacy e onboarding self-service restano distinti |
 | Configurazione sede, magazzino, indirizzo confermato, sottodominio e settimana tipo | [Configurazione](flows/store-configuration.md), [calendario](flows/customer-ordering-and-payment.md#calendario-e-capacità) | Eccezioni manuali per singola data escluse; controllo concorrente verificato localmente e rilasciato nella candidata integrata |
 | Menu in bozza/pubblicato, ricette, preferenze/allergeni, gusti/formule, extra e consumo impasto/formato | [Menu](flows/menu-ordering.md), D79–D87 nel [registro](decisions.md) | I dati importati non verificati non diventano pubblicabili; pubblicazione del gestore distinta dal deploy del codice |
 | Carrello, preventivo autorevole, carta/contanti, recupero, aggiunte con delta, annullamento/rimborso | [Ordine individuale](flows/customer-ordering-and-payment.md) | Il carrello resta sul dispositivo; dispute del provider non hanno un flusso completo |
@@ -34,7 +38,7 @@ PizzaOS è un pilota avanzato per ordinazione e operazioni, verificato nel perim
 | Push ordine facoltative dopo invio individuale/gruppo | [Push operative](flows/order-push.md), [SDD](../design/2026-11-30-order-push/design.md) | Rilasciate nella candidata integrata; VAPID configurato. La ricezione reale a pagina chiusa su dispositivi fisici resta da verificare |
 | Log sanitizzati, correlazione, Sentry opzionale e retry durevoli | [Diagnostica](flows/backend-observability.md) | Configurare un SDK non certifica recapito alert, retention o servizio presidiato |
 
-Recensioni, abbonamenti, marketing automatico, GPS, AI/BI avanzata, POS/contabilità, fatturazione PizzaOS e CRM/onboarding restano demo, esclusi dagli incrementi o da definire secondo le decisioni esistenti. Il riordino documentale non ne approva il rinvio commerciale né ne attesta l'implementazione. La mappa completa F01–F24 resta nell'[inventario](flow-inventory.md).
+Recensioni, campagne per inattività/dopo ordine, GPS, AI/BI avanzata, POS/contabilità, abbonamenti/fatturazione PizzaOS e CRM/onboarding restano demo, esclusi dagli incrementi o da definire secondo le decisioni esistenti. Piani cliente della sede e campagne manuali/compleanno hanno invece il proprio incremento locale collegato sopra. Il riordino documentale non ne approva il rinvio commerciale né ne attesta l'implementazione. La mappa completa dei flussi resta nell'[inventario](flow-inventory.md).
 
 ## Versione locale e ambiente pubblicato
 

@@ -951,7 +951,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
   function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor) {
     const result = quoteIn(state, cart, undefined, context);
-    if ((!options.priceQuote || cart.benefits === undefined) && cart.flexibleSlotId === undefined) return result;
+    if (!options.priceQuote && cart.flexibleSlotId === undefined) return result;
     const unpaidIndexes = result.quote.lines.flatMap((_, index) => context.lockedLines.some(item => item.index === index) ? [] : [index]);
     const unpaidLines = unpaidIndexes.map(index => result.quote.lines[index]);
     const subtotalCents = unpaidLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0);

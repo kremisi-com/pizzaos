@@ -1,0 +1,37 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
+import { OrderingError } from "../ordering-service";
+import type { CustomerMembershipService } from "./contract";
+
+export function registerCustomerMembershipRoutes(app: FastifyInstance, options: { memberships: CustomerMembershipService; authenticate(request: FastifyRequest): Promise<IndividualActor | null> }): void {
+  app.register(async routes => {
+    routes.addHook("onRequest", async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      if (request.method !== "GET") {
+        const origin = request.headers["x-pizzaos-origin"];
+        if (typeof origin !== "string" || request.headers.origin !== origin) throw new OrderingError("forbidden", "Origine non consentita.");
+        try { if (new URL(origin).origin !== origin) throw new Error("origin"); } catch { throw new OrderingError("forbidden", "Origine non consentita."); }
+      }
+    });
+    const body = <T>(request: FastifyRequest, required: string[]): T => {
+      const input = request.body;
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !required.includes(key)) || required.some(key => !Object.hasOwn(input, key))) throw new OrderingError("invalid_input", "Controlla i dati inseriti.");
+      return input as T;
+    };
+    type Store = { id: string }; type Member = Store & { membershipId: string }; type Plan = Store & { planId: string };
+    const base = "/v1/pilot/stores/:id"; const service = options.memberships;
+    routes.get<{ Params: Store }>(`${base}/customer-plans`, async request => service.plans(await options.authenticate(request), request.params.id));
+    routes.get<{ Params: Store }>(`${base}/customer-plans/admin`, async request => service.plans(await options.authenticate(request), request.params.id, true));
+    routes.put<{ Params: Store; Body: CustomerPlanInput }>(`${base}/customer-plans/admin`, async request => service.savePlan(await options.authenticate(request), request.params.id, request.body));
+    routes.post<{ Params: Plan }>(`${base}/customer-plans/:planId/publish`, async request => service.publish(await options.authenticate(request), request.params.id, request.params.planId, body<{ revision: number }>(request, ["revision"]).revision));
+    routes.get<{ Params: Store }>(`${base}/customer-membership`, async request => service.current(await options.authenticate(request), request.params.id));
+    routes.post<{ Params: Store }>(`${base}/customer-membership/purchase`, async request => {
+      const input = body<{ planId: string; requestId: string }>(request, ["planId", "requestId"]);
+      return service.purchase(await options.authenticate(request), request.params.id, input.planId, input.requestId);
+    });
+    routes.post<{ Params: Member }>(`${base}/customer-membership/:membershipId/reconcile`, async request => service.reconcile(await options.authenticate(request), request.params.id, request.params.membershipId));
+    routes.post<{ Params: Member }>(`${base}/customer-membership/:membershipId/cancel`, async request => service.cancelRenewal(await options.authenticate(request), request.params.id, request.params.membershipId, body<{ requestId: string }>(request, ["requestId"]).requestId));
+    routes.get<{ Params: Store }>(`${base}/customer-memberships/admin`, async request => service.memberships(await options.authenticate(request), request.params.id));
+    routes.post<{ Params: Member }>(`${base}/customer-memberships/:membershipId/refund`, async request => service.refund(await options.authenticate(request), request.params.id, request.params.membershipId, body<{ requestId: string }>(request, ["requestId"]).requestId));
+  });
+}

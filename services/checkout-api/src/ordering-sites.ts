@@ -50,6 +50,7 @@ const customerRoutes = new Set([
   `GET ${pilot}/orders`,
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`
   , `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`
+  , `GET ${pilot}/customer-profile`, `PATCH ${pilot}/customer-profile`
   , `POST ${pilot}/realtime/subscriptions`
 ]);
 const orderRoutes = new Set([
@@ -86,6 +87,13 @@ export async function authorizeOrderingSiteRoute(
     return;
   }
   const { id } = (request.params ?? {}) as { id?: string };
+  const profileStoreRoutes = new Set([
+    `GET ${pilot}/stores/:id/customer-communications`, `PATCH ${pilot}/stores/:id/customer-communications`,
+    `GET ${pilot}/stores/:id/customer-coupons`, `GET ${pilot}/stores/:id/customer-plans`, `GET ${pilot}/stores/:id/customer-membership`,
+    `POST ${pilot}/stores/:id/customer-membership/purchase`, `POST ${pilot}/stores/:id/customer-membership/:membershipId/reconcile`,
+    `POST ${pilot}/stores/:id/customer-membership/:membershipId/cancel`
+  ]);
+  if (profileStoreRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
     || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
     || route === `GET ${pilot}/stores/:id/logo-images/:imageId` || route === `GET ${pilot}/stores/:id/header-images/:imageId`) {
