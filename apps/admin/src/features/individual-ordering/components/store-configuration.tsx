@@ -291,6 +291,13 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
             ...item, extra: { ...item.extra, enabled: event.target.checked, priceCents: item.extra?.priceCents ?? null, dose: item.extra?.dose ?? null }
           } : item))} />Possibile extra</label>
         <IngredientUsage ingredientId={ingredient.id} store={draft} loadWorkspace={loadWorkspace} productHref={productHref} />
+        <div className={styles.preparation} role="group" aria-label={`Preparazione abituale ${ingredient.name || index + 1}`}>
+          <strong>Preparazione abituale</strong>
+          <div>{([["in_cooking", "In cottura"], ["post_cooking", "Post cottura"], ["separate", "A parte"]] as const).map(([value, label]) =>
+            <button type="button" key={value} aria-pressed={(ingredient.preparation ?? "in_cooking") === value}
+              onClick={() => { if ((ingredient.preparation ?? "in_cooking") !== value) update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item, preparation: value } : item), true); }}>{label}</button>
+          )}</div>
+        </div>
         </div>
         {ingredient.extra?.enabled && <div className={styles.formGrid}>
           <label>Prezzo extra {ingredient.name || index + 1} in euro<input type="number" min="0" step="0.01" placeholder="Da verificare"

@@ -1,11 +1,12 @@
 import type { IndividualIngredient, IndividualStore } from "./individual-ordering";
 import type { MenuFoodInformation } from "./menu-ordering";
+import type { ExpectedChange } from "./expected-change";
+export type { ExpectedChange } from "./expected-change";
 
-/** Values are compared under the same transaction that applies the complete batch. */
-export type ExpectedChange<T> = { expected: T; value: T };
 export type InventoryExtraDetails = Omit<NonNullable<IndividualIngredient["extra"]>, "order">;
 
 export interface IngredientChanges {
+  preparation?: ExpectedChange<import("./ingredient-preparation").IngredientPreparation>;
   name?: ExpectedChange<string>;
   stock?: ExpectedChange<number | null>;
   food?: ExpectedChange<MenuFoodInformation>;

@@ -34,10 +34,12 @@ export function inventoryChanges(original: IndividualStore, draft: IndividualSto
     const changes: IngredientChanges = {};
     const name = difference(before.name, ingredient.name);
     const stock = difference(before.stock, ingredient.stock);
+    const preparation = difference(before.preparation ?? "in_cooking", ingredient.preparation ?? "in_cooking");
     const food = difference(before.food ?? emptyFood, ingredient.food ?? emptyFood);
     const extra = difference(details(before), details(ingredient));
     if (name) changes.name = name;
     if (stock) changes.stock = stock;
+    if (preparation) changes.preparation = preparation;
     if (food) changes.food = food;
     if (extra) changes.extra = extra;
     if (Object.keys(changes).length) updates.push({ ingredientId: ingredient.id, changes });
@@ -66,6 +68,8 @@ export function rebaseIngredients(local: readonly IndividualIngredient[], submit
     const next = { ...canonical };
     next.name = rebaseStoreValue(ingredient.name, before.name, canonical.name);
     next.stock = rebaseStoreValue(ingredient.stock, before.stock, canonical.stock);
+    const preparation = rebaseStoreValue(ingredient.preparation ?? "in_cooking", before.preparation ?? "in_cooking", canonical.preparation ?? "in_cooking");
+    if (preparation !== (canonical.preparation ?? "in_cooking")) next.preparation = preparation;
     rebaseStoreValue(ingredient.food ?? emptyFood, before.food ?? emptyFood, canonical.food ?? emptyFood);
     if (!sameStoreValue(ingredient.food ?? emptyFood, before.food ?? emptyFood)) next.food = ingredient.food;
     rebaseStoreValue(details(ingredient), details(before), details(canonical));

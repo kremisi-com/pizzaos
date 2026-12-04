@@ -1,10 +1,11 @@
 import { MENU_ALLERGENS, menuAllergenKey } from "@pizzaos/domain";
-import type { IndividualIngredient, MenuFoodInformation } from "@pizzaos/domain";
+import type { IndividualIngredient, IngredientPreparation, MenuFoodInformation } from "@pizzaos/domain";
+import { IngredientPreparationChip } from "./ingredient-preparation";
 import { Button } from "@pizzaos/ui";
 import { useId, useRef, useState, type ReactNode } from "react";
 import styles from "./operational-catalog.module.css";
 
-export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false, help, children }: {
+export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleUnit = false, help, children, preparation, onPreparationChange }: {
   label: string;
   ingredients: readonly IndividualIngredient[];
   recipe: Record<string, number | null>;
@@ -12,6 +13,8 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
   children?: ReactNode;
   singleUnit?: boolean;
   help?: string;
+  preparation?: Record<string, IngredientPreparation>;
+  onPreparationChange?: (preparation: Record<string, IngredientPreparation>) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ingredientTrigger = useRef<HTMLButtonElement>(null);
@@ -49,8 +52,14 @@ export function MenuRecipeFields({ label, ingredients, recipe, onChange, singleU
           <span>{selected.size ? [...selected].map(id => names.get(id) || "Ingrediente da verificare").join(", ") : "Scegli gli ingredienti"}</span><span aria-hidden="true">⌄</span>
         </button>
         <p className={styles.small}>{help ?? "Una unità per ogni ingrediente selezionato."}</p>
-        <div className={styles.chips}>{[...selected].map(id => <button type="button" key={id}
-          aria-label={`Rimuovi ${names.get(id) || "Ingrediente da verificare"} da ${label}`} onClick={() => toggle(id, false)}>{names.get(id) || "Ingrediente da verificare"} ×</button>)}</div>
+        <div className={styles.chips}>{[...selected].map(id => {
+          const name = names.get(id) || "Ingrediente da verificare";
+          return onPreparationChange ? <IngredientPreparationChip key={id} name={name}
+            value={preparation?.[id] ?? ingredients.find(item => item.id === id)?.preparation ?? "in_cooking"}
+            onChange={value => onPreparationChange({ ...preparation, [id]: value })}
+            removeLabel={`Rimuovi ${name} da ${label}`} onRemove={() => toggle(id, false)} />
+            : <button type="button" key={id} aria-label={`Rimuovi ${name} da ${label}`} onClick={() => toggle(id, false)}>{name} ×</button>;
+        })}</div>
         {open && <div className={styles.ingredientOptions}>
           <label>Cerca ingrediente in {label}<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
           {matching.map(ingredient => <label key={ingredient.id} className={styles.check}>

@@ -1,5 +1,7 @@
 # Ordine individuale persistente
 
+**Preparazione abituale** in Magazzino seleziona In cottura, Post cottura o A parte, con salvataggio immediato per campo tramite `InventoryApi` e il lifecycle comune. Assenza equivale In cottura; diff, rebase e riconciliazione preservano campi remoti indipendenti e fermano i conflitti reali. Le ricette senza deroga ereditano il valore corrente. [Regole](../../../../../.agents/product-definition/flows/store-configuration.md#preparazione-abituale-degli-ingredienti), test `src/test/inventory-preparation.contract.test.ts`.
+
 Le righe delle zone di consegna allineano «Rimuovi zona» agli input, con la stessa altezza e ritorno a capo quando necessario.
 
 **Rimuovi ingrediente** nel Magazzino apre un modal che risolve i riferimenti nel menu pubblicato e in tutte le bozze salvate. Ogni prodotto o componente comune richiede una scelta esplicita di rimozione/sostituzione; gli impasti collegati richiedono un sostituto. Il modal usa `IngredientRemovalApi`, separato dall'autosalvataggio: si apre a salvataggi conclusi e aggiorna la baseline canonica dopo la conferma. La composizione riceve la sede aggiornata; errori mantengono le scelte e i conflitti richiedono un nuovo piano. [Regole e copertura](../../../../../.agents/product-definition/flows/store-configuration.md#eliminazione-guidata-di-un-ingrediente).

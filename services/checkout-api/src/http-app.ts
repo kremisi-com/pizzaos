@@ -2,7 +2,7 @@ import { isStoreClientPalette } from "./store-client-palette";
 import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } from "fastify";
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
-import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, isStoreLogoCrop } from "@pizzaos/domain";
+import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, isIngredientPreparation, isStoreLogoCrop } from "@pizzaos/domain";
 import type { IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { DeliveryAddressAutocomplete } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
@@ -87,7 +87,7 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   timeZone: { type: "string", minLength: 1, maxLength: 100 },
   id: text, name: text, contactEmail: { anyOf: [{ type: "string", format: "email", maxLength: 254 }, { const: "" }] }, contactPhone: { type: "string", maxLength: 100 }, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }, acceptingOrders: { type: "boolean" },
   deliveryBands: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["upToKm", "feeCents", "minimumCents"], properties: { upToKm: { type: "number", minimum: 0, maximum: 1000 }, feeCents: cents, minimumCents: cents } } },
-  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, stock: { type: ["integer", "null"], minimum: 0, maximum: 100000000 }, food,
+  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, stock: { type: ["integer", "null"], minimum: 0, maximum: 100000000 }, food, preparation: {},
     extra: { type: "object", additionalProperties: false, required: ["enabled", "priceCents", "dose"], properties: {
       enabled: { type: "boolean" }, priceCents: { type: ["integer", "null"], minimum: 0, maximum: 100000000 },
       dose: { type: ["integer", "null"], minimum: 1, maximum: 100000000 },
@@ -95,7 +95,7 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
     } }
   } } },
   products: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "options"], properties: {
-    id: text, name: text, description: notes, priceCents: cents, available: { type: "boolean" }, ingredients: recipe,
+    id: text, name: text, description: notes, priceCents: cents, available: { type: "boolean" }, ingredients: recipe, ingredientPreparation: {},
     productType: { enum: ["pizza", "sandwich", "product", "box", "meal"] }, meal: { type: "object" },
     allergens: { type: "array", maxItems: 50, items: text },
     options: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["id", "name", "priceCents", "ingredients"], properties: { id: text, name: text, priceCents: cents, ingredients: recipe } } }
@@ -280,6 +280,8 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const input = body as Record<string, unknown>;
     if (Array.isArray(input.ingredients)) for (const ingredient of input.ingredients) {
       if (!ingredient || typeof ingredient !== "object" || Array.isArray(ingredient)) continue;
+      const preparation = (ingredient as Record<string, unknown>).preparation;
+      if (preparation !== undefined && !isIngredientPreparation(preparation)) throw new OrderingError("invalid_input", "Preparazione ingrediente non valida.");
       const extra = (ingredient as Record<string, unknown>).extra;
       if (!extra || typeof extra !== "object" || Array.isArray(extra)) continue;
       const order = (extra as Record<string, unknown>).order;

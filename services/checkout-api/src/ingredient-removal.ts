@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { IngredientRemovalPlan, IngredientRemovalTarget, IndividualProduct, IndividualStore, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
+import type { IngredientPreparation, IngredientRemovalPlan, IngredientRemovalTarget, IndividualProduct, IndividualStore, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 import { storeConfigurationVersion } from "./store-configuration-version";
 
 type Recipe = Record<string, number | null>;
@@ -19,6 +19,14 @@ function replaceIds(ids: string[] | undefined, ingredientId: string, replacement
   return ids && [...new Set(ids.flatMap(id => id !== ingredientId ? [id] : replacementId === null ? [] : [replacementId]))];
 }
 
+function replacePreparation(target: { ingredientPreparation?: Record<string, IngredientPreparation> }, ingredientId: string, replacementId: string | null): void {
+  const preparation = target.ingredientPreparation;
+  if (!preparation || !Object.hasOwn(preparation, ingredientId)) return;
+  const previous = preparation[ingredientId];
+  delete preparation[ingredientId];
+  if (replacementId !== null && !Object.hasOwn(preparation, replacementId)) preparation[replacementId] = previous;
+}
+
 /** Enumerate source records, never generated pizza projections twice. Mutations affect only the supplied detached menus. */
 function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string): Target[] {
   const targets: Target[] = [];
@@ -35,6 +43,7 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
     const recipes = productRecipes(product);
     if (!recipes.some(recipe => Object.hasOwn(recipe, ingredientId)) && !product.options.some(option => option.removesIngredientIds?.includes(ingredientId))) continue;
     add("product", product.id, product.name, [product.name], false, replacementId => {
+      replacePreparation(product, ingredientId, replacementId);
       recipes.forEach(recipe => replaceRecipe(recipe, ingredientId, replacementId));
       for (const option of product.options) {
         if (option.removesIngredientIds) option.removesIngredientIds = replaceIds(option.removesIngredientIds, ingredientId, replacementId);
@@ -63,6 +72,7 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
       if (warehouseExtra && !users.length) continue;
       add(kind, component.id, component.name, [...new Set(users.map(entry => entry.name))],
         kind === "dough" && catalog.inventoryMode === "dough-format", replacementId => {
+          for (const entry of users) replacePreparation(entry, ingredientId, replacementId);
           replaceRecipe(component.ingredients, ingredientId, replacementId);
           if (component.inventoryIngredientId === ingredientId) {
             if (kind === "dough" && replacementId !== null) component.inventoryIngredientId = replacementId;
@@ -118,9 +128,11 @@ export function ingredientRemovalSources(workspace: MenuWorkspace, ingredientId:
 
 /** Remove automatically offered extras that have no included recipe to resolve. */
 export function removeIngredientOffers(menu: MenuDraft, ingredientId: string): void {
+  for (const product of menu.products) if (product.ingredientPreparation) delete product.ingredientPreparation[ingredientId];
   const catalog = menu.pizzaCatalog;
   if (!catalog) return;
   const entries = [...catalog.tastes, ...catalog.formulas];
+  for (const entry of entries) if (entry.ingredientPreparation) delete entry.ingredientPreparation[ingredientId];
   const included = new Set(entries.flatMap(entry => entry.includedToppingIds ?? []));
   const removed = new Set(catalog.toppings.filter(item => item.inventoryIngredientId === ingredientId && !included.has(item.id)).map(item => item.id));
   catalog.toppings = catalog.toppings.filter(item => !removed.has(item.id));

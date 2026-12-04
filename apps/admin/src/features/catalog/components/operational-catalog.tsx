@@ -3,9 +3,9 @@
 import type { IndividualIngredient, MenuAdminApi, MenuDraft, MenuWorkspace, OutOfStockBehavior, StoreClientPalette } from "@pizzaos/domain";
 import { materializePizzaMenu, syncPizzaInventory } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useAdminToast } from "../../notifications";
-import { useUnsavedChanges } from "../../unsaved-changes";
+import { useConfirmNavigation, useUnsavedChanges } from "../../unsaved-changes";
 import { projectSandwichMenu } from "../sandwich-menu";
 import { MenuDraftEditor } from "./menu-draft-editor";
 import { MenuPreview } from "./menu-preview";
@@ -35,6 +35,17 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   palette?: StoreClientPalette | null;
 }) {
   const showToast = useAdminToast();
+  const confirmNavigation = useConfirmNavigation();
+  const suggestionEdits = useRef(new Set<string>());
+  const [suggestionsDirty, setSuggestionsDirty] = useState(false);
+  const suggestionsChanged = useCallback((productId: string, dirty: boolean) => {
+    if (dirty) suggestionEdits.current.add(productId); else suggestionEdits.current.delete(productId);
+    setSuggestionsDirty(suggestionEdits.current.size > 0);
+  }, []);
+  const suggestionsSaved = useCallback((updated: MenuWorkspace) => {
+    setWorkspace(current => !current || current.revision <= updated.revision ? updated : current);
+    onPublished();
+  }, [onPublished]);
   const [workspace, setWorkspace] = useState<MenuWorkspace | null>(null);
   const [edits, setEdits] = useState<Record<string, MenuDraft>>({});
   const [queued, setQueued] = useState<Record<string, MenuDraft>>({});
@@ -49,7 +60,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const [failedDraft, setFailedDraft] = useState<MenuDraft | null>(null);
   const saveInFlight = useRef(false);
   const unsaved = useRef(false);
-  unsaved.current = busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
+  unsaved.current = suggestionsDirty || busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
   const publishDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[] } | null>(null);
@@ -102,7 +113,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
     if (unsaved.current) return;
     let active = true;
     void api.workspace(storeId).then(result => {
-      if (active) setWorkspace(result);
+      if (active && !suggestionEdits.current.size) setWorkspace(current => !current || current.revision <= result.revision ? result : current);
     }).catch((failure: unknown) => {
       if (active) { setError(message(failure)); showToast(message(failure), "error"); }
     });
@@ -110,9 +121,11 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   }, [api, showToast, storeId, reload, refreshVersion]);
 
   function select(id: string | null) {
+    if (suggestionEdits.current.size && !confirmNavigation()) return false;
     setSelectedId(id);
     setViewPreview(false);
     setConfirmation(null);
+    return true;
   }
 
   function change(source: MenuDraft) {
@@ -122,7 +135,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   }
 
   function reloadWorkspace() {
-    select(null);
+    if (!select(null)) return;
     setWorkspace(null);
     setError("");
     setEdits({});
@@ -262,10 +275,10 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
         </div>
       </header>
       <div className={styles.menuTools}>
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => newDraft()}>Nuovo menu</Button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => newDraft(menu)}>Duplica menu</Button>
+        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty} onClick={() => newDraft()}>Nuovo menu</Button>
+        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty} onClick={() => newDraft(menu)}>Duplica menu</Button>
         {selectedDraft && <Button type="button" variant="ghost" disabled={pending} aria-haspopup="dialog" onClick={() => { setError(""); setConfirmation("delete"); }}>Elimina bozza</Button>}
-        {!selectedDraft && <p className={styles.small}>Duplica il menu pubblicato per modificarlo.</p>}
+        {!selectedDraft && <p className={styles.small}>Duplica il menu pubblicato per modificare ricette, prezzi e scelte.</p>}
       </div>
       <section>
         {selectedDraft ? <form className={styles.form} onSubmit={event => event.preventDefault()}
@@ -287,6 +300,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
               } : undefined} />
           </fieldset>}
         </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
+          published={api.updatePublishedSuggestions ? { api, workspace: workspace, onSaved: suggestionsSaved, onDirtyChange: suggestionsChanged } : undefined}
           outOfStockBehavior={outOfStockBehavior}
           focusedProductId={initialProduct?.published ? initialProduct.productId : undefined} />}
       </section>

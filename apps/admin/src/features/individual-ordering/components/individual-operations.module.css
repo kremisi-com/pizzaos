@@ -16,6 +16,10 @@
 .configurationHeader > div { flex: 1 1 320px; min-width: 0; }
 .configurationHeader p { margin-bottom: 0; }
 .extraOrderButton { flex-shrink: 0; margin-left: auto; text-align: center; }
+.preparation { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-size: .86rem; }
+.preparation > div { display: inline-flex; flex-wrap: wrap; padding: 2px; border: 1px solid var(--pizzaos-color-border); border-radius: 9px; }
+.page .preparation button { min-height: 32px; padding: .35rem .8rem; color: var(--pizzaos-color-foreground); background: transparent; }
+.page .preparation button[aria-pressed="true"] { color: white; background: var(--pizzaos-color-foreground); }
 .storeAddress { margin: 16px 0; }
 .storeAddress p { font-size: .86rem; margin: 8px 0; }
 .addressActions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,0 +1,4 @@
+# Preparazione ingredienti e suggerimenti sul pubblicato
+Approvazione Andrea: 4 dicembre 2026, ultime tre grafiche. Tre modalità: In cottura (fallback), Post cottura, A parte. Magazzino possiede il valore abituale, ricetta prodotto possiede la deroga per ingrediente. L'anteprima mostra ricetta con parentesi solo per post cottura/a parte e allergeni dentro Dettagli e scelte. Sul pubblicato si modificano soltanto impasto consigliato e abbinamenti consigliati, senza pubblicare bozze.
+Owner: contratti packages/domain; persistenza, validazione e transazioni services/checkout-api; editor apps/admin. Nessuna modifica prezzi, dosi o scorte per queste azioni.
+Vedi feature/REQUIREMENTS.md e CONTRACT_DESIGN.md. Stato iniziale: checkout con modifiche estranee conservate; baseline salvata fuori repository.

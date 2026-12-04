@@ -1,5 +1,6 @@
 import { InventoryComponentSelect } from "./inventory-component-select";
 import { MenuPairingSelect } from "./menu-pairing-select";
+import { IngredientPreparationChip } from "./ingredient-preparation";
 import { applyPizzaDefaults, materializePizzaMenu, PIZZA_EXTRA_OFFERS, simplifyPizzaInventory, syncPizzaInventory } from "@pizzaos/domain";
 import type { IndividualIngredient, MenuDraft, PizzaCatalog, PizzaComponent, PizzaEntry, PizzaFormula, PizzaTaste } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
@@ -30,12 +31,30 @@ export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, 
     return ingredient ? { ...item, name: ingredient.name } : item;
   });
   const projected = draft.products.find(product => product.id === taste.id);
+  function removeIngredient(ingredientId: string) {
+    const residuals: PizzaCatalog["toppings"] = [];
+    const includedToppingIds = taste.includedToppingIds.flatMap(id => {
+      const component = catalog.toppings.find(item => item.id === id);
+      if (!component || !Object.hasOwn(component.ingredients, ingredientId)) return [id];
+      const recipe = { ...component.ingredients };
+      delete recipe[ingredientId];
+      if (!Object.keys(recipe).length) return [];
+      const residual = { ...component, id: `recipe:${crypto.randomUUID()}`, ingredients: recipe };
+      // The residual belongs only to this recipe; shared components and extra offers remain intact.
+      delete residual.inventoryIngredientId;
+      delete residual.food;
+      residuals.push(residual);
+      return [residual.id];
+    });
+    const ingredientPreparation = { ...taste.ingredientPreparation };
+    delete ingredientPreparation[ingredientId];
+    update({ includedToppingIds, ingredientPreparation }, { ...catalog, toppings: [...catalog.toppings, ...residuals] });
+  }
   function toggle(ingredient: IndividualIngredient, checked: boolean) {
     const candidates = catalog.toppings.filter(item => !item.inventoryIngredientId
       && Object.keys(item.ingredients).length === 1 && Object.hasOwn(item.ingredients, ingredient.id));
     if (!checked) {
-      const matchingIds = new Set(candidates.map(item => item.id));
-      update({ includedToppingIds: taste.includedToppingIds.filter(id => !matchingIds.has(id)) });
+      removeIngredient(ingredient.id);
       return;
     }
     const existing = candidates.find(item => item.ingredients[ingredient.id] === 1);
@@ -60,13 +79,18 @@ export function PizzaTastePanel({ draft, taste, ingredients, onChange, onClose, 
       <button className={styles.selectTrigger} type="button" aria-label="Seleziona ingredienti" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <span>{included.length ? included.map(item => item.name).join(", ") : "Scegli gli ingredienti"}</span><span aria-hidden="true">⌄</span>
       </button>
-      {included.length > 0 && <div className={styles.chips}>{included.map(item => <button type="button" key={item.id}
-        aria-label={`Rimuovi ${item.name} dagli ingredienti`} onClick={() => update({ includedToppingIds: taste.includedToppingIds.filter(id => id !== item.id) })}>{item.name} ×</button>)}</div>}
+      {included.length > 0 && <div className={styles.chips}>{included.flatMap(item => Object.keys(item.ingredients).map(id => {
+        const ingredient = ingredients.find(value => value.id === id);
+        const name = ingredient?.name ?? item.name;
+        return <IngredientPreparationChip key={`${item.id}:${id}`} name={name}
+          value={taste.ingredientPreparation?.[id] ?? ingredient?.preparation ?? "in_cooking"}
+          onChange={value => update({ ingredientPreparation: { ...taste.ingredientPreparation, [id]: value } })}
+          removeLabel={`Rimuovi ${name} dagli ingredienti`} onRemove={() => removeIngredient(id)} />;
+      }))}</div>}
       {open && <div className={styles.ingredientOptions}>
         <label><span className={styles.screenReaderOnly}>Cerca ingrediente</span><input type="search" placeholder="Cerca ingrediente…" value={search} onChange={event => setSearch(event.target.value)} /></label>
         {ingredients.filter(item => item.name.toLocaleLowerCase("it-IT").includes(search.toLocaleLowerCase("it-IT"))).map(ingredient => {
-          const matches = included.filter(item => item.inventoryIngredientId === ingredient.id
-            || Object.keys(item.ingredients).length === 1 && Object.hasOwn(item.ingredients, ingredient.id));
+          const matches = included.filter(item => Object.hasOwn(item.ingredients, ingredient.id));
           return <label className={styles.check} key={ingredient.id}><input type="checkbox" checked={matches.length > 0}
             onChange={event => toggle(ingredient, event.target.checked)} />{ingredient.name}</label>;
         })}

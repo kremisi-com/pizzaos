@@ -658,3 +658,7 @@
   cursor: pointer;
 }
 .categoryNameActions { display: inline-flex; align-items: center; gap: 4px; }
+.suggestions { display: grid; gap: .75rem; min-width: 0; padding: .5rem 0; border: 0; }
+.suggestions > label { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; font-size: .9rem; font-weight: 600; }
+.suggestions select { min-width: min(100%, 12rem); max-width: 100%; padding: .6rem; border: 1px solid var(--pizzaos-color-border); border-radius: .5rem; color: inherit; background: var(--pizzaos-color-background-accent); font: inherit; }
+.suggestions > fieldset { margin: 0; }

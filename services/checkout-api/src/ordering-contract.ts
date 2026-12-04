@@ -55,6 +55,7 @@ export interface OrderingPayments {
   readRefund(refundId: string): Promise<ProviderRefund>;
 }
 export interface MenuOperations {
+  updatePublishedSuggestions(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
   workspace(actor: IndividualActor | null, storeId: string): Promise<MenuWorkspace>;
   saveDraft(actor: IndividualActor | null, storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
   removeDraft(actor: IndividualActor | null, storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;

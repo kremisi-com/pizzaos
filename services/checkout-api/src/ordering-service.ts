@@ -1,5 +1,7 @@
 import { isStoreClientPalette } from "./store-client-palette";
 import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
+import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
+import { applyPublishedSuggestions, validatePublishedSuggestions } from "./published-product-suggestions";
 import { validateStoreProfileInput } from "./store-profile";
 import { ingredientRemovalPlan, ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
 import { validStoredHeader } from "./store-header-image";
@@ -12,7 +14,7 @@ import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelec
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { cartAvailabilityIssues, type PricedAvailabilityLine } from "./cart-availability";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isIngredientPreparation, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualAvailability, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
@@ -157,6 +159,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   for (const ingredient of store.ingredients) {
     if (!record(ingredient)) fail("invalid_input", "Ingrediente non valido.");
     identifier(ingredient.id); text(ingredient.name); if (ingredient.stock !== null) integer(ingredient.stock);
+    if (ingredient.preparation !== undefined && !isIngredientPreparation(ingredient.preparation)) invalid("Preparazione ingrediente non valida.");
     if (ingredient.food !== undefined) validateMenuFood(ingredient.food, invalid);
     if (ingredient.extra !== undefined) {
       if (!record(ingredient.extra) || Object.keys(ingredient.extra).some(key => !["enabled", "priceCents", "dose", "order"].includes(key))
@@ -176,6 +179,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
     identifier(product.id); text(product.name, 200, allowIncompleteProductNames); text(product.description, 2000, true); integer(product.priceCents);
     if (typeof product.available !== "boolean" || !Array.isArray(product.options) || !Array.isArray(product.allergens)) fail("invalid_input", "Prodotto incompleto.");
     product.allergens.forEach(allergen => text(allergen)); recipeValid(product.ingredients, ids);
+    validateIngredientPreparation(product.ingredientPreparation, preparationIngredientIds(product), invalid);
     for (const option of product.options) {
       if (!record(option)) invalid("Opzione prodotto non valida.");
       identifier(option.id); text(option.name, 200, allowIncompleteProductNames); integer(option.priceCents, product.pizza || productType(product) === "sandwich" && product.sandwich && option.sandwich ? -Number.MAX_SAFE_INTEGER : 0); recipeValid(option.ingredients, ids);
@@ -243,7 +247,11 @@ function cleanCart(cart: IndividualCart): IndividualCart {
 }
 function describeFood(product: IndividualProduct, store: IndividualStore): IndividualProduct {
   const used = new Set([...Object.keys(product.ingredients), ...product.options.flatMap(option => Object.keys(option.ingredients))]);
-  return { ...product, foodIngredients: store.ingredients.filter(item => used.has(item.id))
+  const preparation = Object.fromEntries([...preparationIngredientIds(product)].flatMap(id => {
+    const mode = product.ingredientPreparation?.[id] ?? store.ingredients.find(item => item.id === id)?.preparation;
+    return mode ? [[id, mode]] : [];
+  }));
+  return { ...product, ...(Object.keys(preparation).length ? { ingredientPreparation: preparation } : {}), foodIngredients: store.ingredients.filter(item => used.has(item.id))
     .map(({ id, name, food }) => ({ id, name, ...(food ? { food } : {}) })) };
 }
 
@@ -1354,6 +1362,22 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     },
     group: groupCapability,
     menu: {
+      updatePublishedSuggestions(actor, storeId, mutation) {
+        return transact(state => {
+          operator(state, actor, storeId);
+          validatePublishedSuggestions(mutation, invalid);
+          const store = getStore(state, storeId);
+          const current = workspace(state, store);
+          if (current.published.id !== mutation.menuId) fail("revision_conflict", "Il menu pubblicato è cambiato. Ricarica prima di modificare i suggerimenti.");
+          const next = applyPublishedSuggestions(current.published, mutation, invalid,
+            message => fail("revision_conflict", message), message => fail("not_found", message));
+          const { products, ...published } = next;
+          store.products = products;
+          if (store.menu) store.menu = published;
+          saveMenuWorkspace(state, storeId, current, current.drafts);
+          return copy(workspace(state, store));
+        }, { kind: "store", operation: "update-suggestions", storeId, actorId: actor?.id, actorEmail: actor?.email });
+      },
       workspace(actor, storeId) {
         return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },

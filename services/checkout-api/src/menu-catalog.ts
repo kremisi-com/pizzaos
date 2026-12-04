@@ -1,6 +1,7 @@
 import { menuAllergenKey, type FoodPreferences, type IndividualProduct, type IndividualStore,
   type MenuDraft, type MenuFoodInformation, type MenuSelection, type MenuWorkspace } from "@pizzaos/domain";
 import { validateProductType } from "./product-types";
+import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
 
 type Invalid = (message: string) => never;
 const kinds = new Set(["dough", "base", "format", "ingredients", "extras", "recipe", "selection"]);
@@ -102,7 +103,8 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
       }
     }
     if (!only(product as unknown as Record<string, unknown>,
-      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich"])) invalid("Prodotto del menu non valido.");
+      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "ingredientPreparation", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich"])) invalid("Prodotto del menu non valido.");
+    validateIngredientPreparation(product.ingredientPreparation, preparationIngredientIds(product), invalid);
     if (product.showRecipeInMenu !== undefined && typeof product.showRecipeInMenu !== "boolean") invalid("Visibilità ricetta non valida.");
     validateProductType(product, draft.products, invalid, publishing);
     if (product.imageId !== undefined && !isId(product.imageId)) invalid("Foto prodotto non valida.");

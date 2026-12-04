@@ -1,5 +1,7 @@
 # Lavoro residuo e criteri di rilascio
 
+Preparazione ingredienti e suggerimenti sul pubblicato: incremento locale del 4 dicembre 2026, con tre schermate e scritture condizionali; impasto consigliato escluso per pizze usate da Menu/Box. [Riesame e limiti](../design/2026-12-04-ingredient-preparation/REVIEW.md). Rilascio e verifica online non attestati da questo incremento.
+
 Punto zero del 25 novembre 2026, aggiornato alle prove della candidata Realtime del 1 dicembre. Il [perimetro corrente](current-state.md) e l'[inventario F01–F24](flow-inventory.md) distinguono implementazione e lacune; la precedente [tabella degli incrementi](../archive/2026-11-25-pilot-progress.md) è archiviata. Questo ordine tecnico non modifica decisioni commerciali.
 
 ## Versione candidata per un pilota controllato

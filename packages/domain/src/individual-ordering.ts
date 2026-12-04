@@ -23,6 +23,7 @@ export interface IndividualAvailability {
 /** null means stock is not tracked; zero means explicitly exhausted. */
 export interface IndividualIngredient {
   id: string; name: string; stock: number | null; food?: MenuFoodInformation;
+  preparation?: import("./ingredient-preparation").IngredientPreparation;
   /** Current warehouse extra configuration, projected into the public menu without publication.
    * order is a nonnegative integer; omitted positions follow configured positions, with ID as tie-breaker. */
   extra?: { enabled: boolean; priceCents: number | null; dose: number | null; order?: number };
@@ -34,6 +35,7 @@ export interface IndividualOption extends MenuSpecificOption {
   ingredientIds?: string[];
 }
 export interface IndividualProduct {
+  ingredientPreparation?: Record<string, import("./ingredient-preparation").IngredientPreparation>;
   /** Explicit behavior; absent only in catalogs saved before product types. */
   productType?: import("./product-type-contracts").ProductType;
   /** Shared catalog composition for Menu and Box. Included products are fixed, one unit each. */
@@ -68,6 +70,7 @@ export interface MenuWorkspace {
 }
 
 export interface MenuAdminApi {
+  updatePublishedSuggestions?(storeId: string, mutation: import("./published-product-suggestions").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
   imageGeneration?: import("./menu-image-generation").MenuImageGenerationApi;
   workspace(storeId: string): Promise<MenuWorkspace>;
   saveDraft(storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;

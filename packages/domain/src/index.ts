@@ -4,6 +4,8 @@ export * from "./individual-ordering";
 export { compareInventoryExtras } from "./inventory-extra-order";
 export * from "./ingredient-removal";
 export * from "./inventory";
+export * from "./ingredient-preparation";
+export * from "./published-product-suggestions";
 export * from "./ordering-site";
 export * from "./store-logo";
 export * from "./order-window-label";

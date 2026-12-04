@@ -4,6 +4,8 @@ Consolidamento documentale del 25 novembre 2026, allineato alle prove della cand
 
 ## Come leggere l'inventario
 
+F04–F06 comprendono preparazione abituale/deroghe ingrediente e [suggerimenti sul pubblicato](flows/menu-ordering.md#preparazione-degli-ingredienti-e-suggerimenti-sul-pubblicato), con esclusione del consiglio impasto per pizze usate da Menu/Box. [Verifiche locali e limiti](../design/2026-12-04-ingredient-preparation/REVIEW.md).
+
 F04 comprende anche la [generazione delle foto del catalogo](flows/menu-ordering.md#generazione-delle-foto-del-catalogo), da dati salvati o riferimento fotografico, con palette della sede e applicazione esplicita alla bozza. [Evidenze e limiti dell'incremento](../design/2026-12-04-menu-image-generation/REVIEW.md).
 
 - **Pilota**: il flusso ha un'implementazione persistente nel perimetro indicato; non implica copertura completa del prodotto commerciale o verifica online di tutti gli scenari.

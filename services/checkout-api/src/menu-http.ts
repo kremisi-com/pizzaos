@@ -26,6 +26,10 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
     reply.header("cache-control", "no-store");
     return menu().workspace(await authenticate(request), request.params.id);
   });
+  app.patch<{ Params: { id: string }; Body: import("@pizzaos/domain").PublishedProductSuggestionsMutation }>(`${menus}/published-suggestions`, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return menu().updatePublishedSuggestions(await authenticate(request), request.params.id, request.body);
+  });
   app.put<{ Params: { id: string }; Body: { revision: number; draft: MenuDraft } }>(`${menus}/drafts`, async request => {
     const { id } = request.params;
     const input = request.body;

@@ -1,0 +1,1 @@
+- [x] **feature**: Contratti, scritture atomiche, tre schermate, test di comportamento e concorrenza, documentazione e verifica. Evidenze e limiti in REVIEW.md.

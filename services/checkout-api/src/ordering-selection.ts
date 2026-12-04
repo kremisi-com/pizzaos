@@ -34,7 +34,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }
+  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }
   | { kind: "pricing"; operation: "quote" | "preflight"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; providerIds?: readonly string[] }

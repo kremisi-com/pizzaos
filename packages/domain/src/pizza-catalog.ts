@@ -140,6 +140,7 @@ function projectPizza(catalog: PizzaCatalog, entry: PizzaTaste | PizzaFormula, k
         max: customizations.options.length, optionIds: customizations.options.map(option => option.id) }] : [])));
   }
   return { id: entry.id, productType: "pizza", name: entry.name, description: entry.description, priceCents: entry.priceCents,
+    ...(entry.ingredientPreparation ? { ingredientPreparation: { ...entry.ingredientPreparation } } : {}),
     available: entry.available, ingredients, allergens: taste?.allergens ? [...taste.allergens] : [], options, groups,
     ...(taste?.food ? { food: copyFood(taste.food) } : {}),
     pizza: { kind, sourceId: entry.id, defaultSelections,

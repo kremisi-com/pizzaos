@@ -1,0 +1,8 @@
+.chip { position: relative; display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .2rem .5rem; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; background: var(--pizzaos-color-background); font-size: .8rem; }
+.chip > span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.chip.chip > button { border: 0; border-radius: .3rem; padding: .1rem .25rem; background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 1.4rem; min-height: 1.5rem; }
+.menu { position: fixed; z-index: 20; display: grid; width: max-content; min-width: 10rem; max-width: calc(100vw - 16px); padding: .25rem; border: 1px solid var(--pizzaos-color-border); border-radius: .5rem; background: var(--pizzaos-color-background-accent); box-shadow: 0 6px 16px rgb(10 56 79 / 18%); }
+.chip .menu > button { display: flex; align-items: center; gap: .5rem; min-height: 2rem; border: 0; border-radius: .3rem; padding: .4rem .6rem; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.menu > button > span { width: .9rem; }
+.chip .menu > button[aria-checked="true"], .chip .menu > button:hover { background: var(--pizzaos-color-background); color: var(--pizzaos-color-primary); }
+.chip button:focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 2px; }

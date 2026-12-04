@@ -43,10 +43,11 @@ export function reconcileStoreChanges(current: IndividualStore, original: Indivi
     const mutation = inventoryChanges(original, draft);
     for (const update of mutation.updates) {
       const item = current.ingredients.find(ingredient => ingredient.id === update.ingredientId);
-      for (const key of ["name", "stock", "food", "extra"] as const) {
+      for (const key of ["name", "stock", "preparation", "food", "extra"] as const) {
         const change = update.changes[key];
         if (!change) continue;
         let value: unknown = item?.[key];
+        if (key === "preparation" && item) value ??= "in_cooking";
         if (key === "food" && item) value ??= { contains: [], mayContain: [] };
         if (key === "extra" && item) value = item.extra ? { enabled: item.extra.enabled, priceCents: item.extra.priceCents, dose: item.extra.dose } : null;
         checks.push({ expected: Boolean(item) && sameStoreValue(value, change.expected), desired: Boolean(item) && sameStoreValue(value, change.value) });

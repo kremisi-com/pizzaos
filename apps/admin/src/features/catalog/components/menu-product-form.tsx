@@ -129,6 +129,7 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
   function changeRecipe(ingredients: Record<string, number | null>) {
     onChange({
       ingredients,
+      ingredientPreparation: Object.fromEntries(Object.entries(product.ingredientPreparation ?? {}).filter(([id]) => Object.hasOwn(ingredients, id))),
       options: product.options.map(option => option.removesIngredientIds
         ? { ...option, removesIngredientIds: option.removesIngredientIds.filter(id => Object.hasOwn(ingredients, id)) }
         : option)
@@ -183,7 +184,8 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
     <label className={styles.check}><input type="checkbox" checked={product.available}
       onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
     {type !== "meal" && type !== "box" && <MenuRecipeFields label="Ricetta base"
-      recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit>
+      recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit
+      preparation={product.ingredientPreparation} onPreparationChange={ingredientPreparation => onChange({ ingredientPreparation })}>
       <label className={styles.check}><input type="checkbox" checked={product.showRecipeInMenu !== false}
         onChange={event => onChange({ showRecipeInMenu: event.target.checked })} />visualizza ricetta nel menu</label>
     </MenuRecipeFields>}

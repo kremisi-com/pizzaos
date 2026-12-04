@@ -1,5 +1,6 @@
 import { materializePizzaMenu, syncPizzaInventory, PIZZA_EXTRA_OFFERS, type IndividualIngredient, type MenuDraft, type PizzaCatalog } from "@pizzaos/domain";
 import { isMenuRecord, validateMenuFood } from "./menu-catalog";
+import { validateIngredientPreparation } from "./ingredient-preparation";
 
 type Invalid = (message: string) => never;
 const safeId = (id: unknown): id is string => typeof id === "string" && id.trim().length > 0 && id.length <= 120 && !["__proto__", "constructor", "prototype"].includes(id);
@@ -68,9 +69,15 @@ export function validatePizzaCatalog(value: unknown, ingredientIds: Set<string>,
   }
   const ids = new Set<string>();
   for (const entry of [...catalog.tastes, ...catalog.formulas]) {
-    if (!isMenuRecord(entry) || !only(entry, ["id", "name", "description", "priceCents", "available", "standardDoughId", "recommendedDoughId", "standardBaseId", "standardFormatId", "doughIds", "baseIds", "formatIds", "toppingIds", "imageId", "pairingProductIds", "includedToppingIds", "offer", "extraOffer", "previewImages", "toppingImagePath", "customizations", "food", "allergens"]) ||
+    if (!isMenuRecord(entry) || !only(entry, ["id", "name", "description", "priceCents", "available", "standardDoughId", "recommendedDoughId", "standardBaseId", "standardFormatId", "doughIds", "baseIds", "formatIds", "toppingIds", "imageId", "pairingProductIds", "ingredientPreparation", "includedToppingIds", "offer", "extraOffer", "previewImages", "toppingImagePath", "customizations", "food", "allergens"]) ||
       !safeId(entry.id) || ids.has(entry.id) || !label(entry.name) || typeof entry.description !== "string" || entry.description.length > 2000 || !cents(entry.priceCents) || typeof entry.available !== "boolean") invalid("Gusto o formula pizza non validi.");
     ids.add(entry.id);
+    const included = Array.isArray(entry.includedToppingIds) ? entry.includedToppingIds : [];
+    const baseId = catalog.defaults?.baseId ?? entry.standardBaseId;
+    validateIngredientPreparation(entry.ingredientPreparation, new Set([
+      ...catalog.toppings.filter(item => included.includes(item.id)).flatMap(item => Object.keys(item.ingredients)),
+      ...catalog.bases.filter(item => item.id === baseId).flatMap(item => Object.keys(item.ingredients))
+    ]), invalid);
     for (const [items, allowed, standard] of [[catalog.doughs, entry.doughIds, entry.standardDoughId], [catalog.bases, entry.baseIds, entry.standardBaseId], [catalog.formats, entry.formatIds, entry.standardFormatId]] as const) {
       if (doughInventory && items === catalog.bases) {
         if (!Array.isArray(allowed) || allowed.length || standard !== "") invalid("Rimuovi le scelte base: usa gli ingredienti della pizza.");

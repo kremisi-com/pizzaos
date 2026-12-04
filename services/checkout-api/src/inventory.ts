@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { IndividualIngredient, InventoryExtraDetails, InventoryMutation } from "@pizzaos/domain";
+import { isIngredientPreparation, type IndividualIngredient, type InventoryExtraDetails, type InventoryMutation } from "@pizzaos/domain";
 import { validateMenuFood } from "./menu-catalog";
 
 type Reject = (message: string) => never;
@@ -28,10 +28,11 @@ function extra(value: unknown, invalid: Reject, withOrder = false): void {
   if (Object.hasOwn(value, "order")) whole(value.order, 0, invalid);
 }
 function ingredient(value: unknown, invalid: Reject): void {
-  fields(value, ["id", "name", "stock", "food", "extra"], ["id", "name", "stock"], invalid);
+  fields(value, ["id", "name", "stock", "food", "extra", "preparation"], ["id", "name", "stock"], invalid);
   id(value.id, invalid); name(value.name, invalid); stock(value.stock, invalid);
   if (Object.hasOwn(value, "food")) validateMenuFood(value.food, invalid);
   if (Object.hasOwn(value, "extra")) extra(value.extra, invalid, true);
+  if (Object.hasOwn(value, "preparation") && !isIngredientPreparation(value.preparation)) invalid("Preparazione ingrediente non valida.");
 }
 
 /** Validates raw runtime values before HTTP schemas can strip or coerce them. */
@@ -44,7 +45,7 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
     id(update.ingredientId, invalid);
     if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
     updated.add(update.ingredientId);
-    fields(update.changes, ["name", "stock", "food", "extra"], [], invalid);
+    fields(update.changes, ["name", "stock", "food", "extra", "preparation"], [], invalid);
     if (!Object.keys(update.changes).length) invalid("Nessun campo ingrediente da modificare.");
     for (const [key, change] of Object.entries(update.changes)) {
       fields(change, ["expected", "value"], ["expected", "value"], invalid);
@@ -52,6 +53,7 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
         if (key === "name") name(item, invalid);
         else if (key === "stock") stock(item, invalid);
         else if (key === "food") validateMenuFood(item, invalid);
+        else if (key === "preparation") { if (!isIngredientPreparation(item)) invalid("Preparazione ingrediente non valida."); }
         else extra(item, invalid);
       }
     }
@@ -86,6 +88,10 @@ export function applyInventoryMutation(current: IndividualIngredient[], mutation
   for (const update of mutation.updates) {
     const item = get(update.ingredientId);
     const changes = update.changes;
+    if (changes.preparation) {
+      if ((item.preparation ?? "in_cooking") !== changes.preparation.expected) conflict("La preparazione abituale è cambiata.");
+      item.preparation = changes.preparation.value;
+    }
     if (changes.name) {
       if (item.name !== changes.name.expected) conflict("Il nome dell'ingrediente è cambiato.");
       item.name = changes.name.value;

@@ -20,7 +20,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
   if (!input || typeof input !== "object" || typeof input.kind !== "string" || typeof input.operation !== "string") throw orderingSelectionError();
   const operations: Record<string, readonly string[]> = {
     identity: ["session"], preferences: ["read", "save"], site: ["lookup"], stores: ["catalogs"],
-    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "ingredient-preview", "ingredient-remove", "access", "invite"],
+    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite"],
     pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
     group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],
@@ -58,7 +58,7 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
     add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon"].includes(selection.operation) ? "exclusive" : "shared");
-    if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
+    if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
     if (maintenanceEdit) add(mapRef("menuDrafts", storeId));
     for (const principal of ["checkout", "group", "group-context"].includes(selection.kind) ? [...new Set([...(selection.principals ?? []), ...(selection.actorId ? [`actor:${selection.actorId}`] : [])])] : []) {
       add({ namespace: "ordering-cart-context", id: compositeId(principal, storeId) });

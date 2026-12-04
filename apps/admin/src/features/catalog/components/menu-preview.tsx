@@ -1,18 +1,33 @@
-import { catalogStepRules, isCatalogBundle, menuImagePath, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
-import type { IndividualIngredient, MenuDraft, OutOfStockBehavior } from "@pizzaos/domain";
+import { catalogStepRules, isCatalogBundle, mealDefaultSelections, menuImagePath, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import type { IndividualIngredient, IndividualProduct, MenuAdminApi, MenuDraft, MenuSelection, MenuWorkspace, OutOfStockBehavior } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import styles from "./operational-catalog.module.css";
 import { previewAlternativeAvailability, previewShortages } from "../preview-availability";
+import { PublishedSuggestionsEditor } from "./published-suggestions-editor";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outOfStockBehavior }: {
+function recipeLabels(product: IndividualProduct, selections: readonly MenuSelection[], ingredients: ReadonlyMap<string, IndividualIngredient>): string[] {
+  const resolved = resolveMenuComposition(product, selections);
+  const selectedOptions = new Set(selections.map(item => item.optionId));
+  const visible = new Set([...Object.keys(product.ingredients), ...product.options
+    .filter(option => option.pizza?.kind === "base" && selectedOptions.has(option.id)).flatMap(option => Object.keys(option.ingredients))]);
+  return Object.keys(resolved.recipe).filter(id => !product.pizza || visible.has(id)).map(id => {
+    const ingredient = ingredients.get(id);
+    const name = ingredient?.name ?? id;
+    const preparation = product.ingredientPreparation?.[id] ?? ingredient?.preparation ?? "in_cooking";
+    return preparation === "post_cooking" ? `${name} (post cottura)` : preparation === "separate" ? `${name} (a parte)` : name;
+  });
+}
+
+export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outOfStockBehavior, published }: {
   menu: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
   focusedProductId?: string;
   outOfStockBehavior?: OutOfStockBehavior;
+  published?: { api: MenuAdminApi; workspace: MenuWorkspace; onSaved: (workspace: MenuWorkspace) => void; onDirtyChange: (productId: string, dirty: boolean) => void };
 }) {
   const focusedProduct = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -47,17 +62,27 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
         const { composition } = isCatalogBundle(product)
           ? resolveMealComposition(product, [], describedProducts)
           : resolveMenuComposition(product, product.pizza?.defaultSelections ?? product.sandwich?.defaultSelections ?? []);
+        const recipe = isCatalogBundle(product) ? [...new Set((product.meal?.included ?? []).flatMap(item => {
+          const child = products.get(item.productId);
+          return child && !isCatalogBundle(child) ? recipeLabels(child, mealDefaultSelections(child), ingredientsById) : [];
+        }))] : recipeLabels(product, product.pizza?.defaultSelections ?? product.sandwich?.defaultSelections ?? [], ingredientsById);
         return <article key={id} className={styles.productPreview} tabIndex={focusedProductId === id ? -1 : undefined}
           ref={focusedProductId === id ? focusedProduct : undefined}>
           {product.imageId && <Image src={menuImagePath(storeId, product.imageId)} alt="" width={96} height={96} unoptimized />}
           <div className={styles.productPreviewBody}>
             <strong>{product.name || "Prodotto senza nome"}</strong>
             {product.description && <p>{product.description}</p>}
-            {composition.contains.length > 0 && <p className={styles.small}>Contiene {composition.contains.join(", ")}</p>}
-            {composition.mayContain.length > 0 && <p className={styles.small}>Può contenere {composition.mayContain.join(", ")}</p>}
+            {recipe.length > 0 && <p className={styles.small}>{recipe.join(", ")}</p>}
             {product.extraOffer && <p className={styles.small}>Fino a {product.extraOffer.quota} extra al −{product.extraOffer.percent}%</p>}
-            {product.options.length > 0 && <details>
-              <summary>Mostra scelte</summary>
+            <details>
+              <summary>Dettagli e scelte</summary>
+              <div className={styles.stack}>
+              <strong>Allergeni</strong>
+              {composition.contains.length > 0 && <p className={styles.small}>Contiene {composition.contains.join(", ")}</p>}
+              {composition.mayContain.length > 0 && <p className={styles.small}>Può contenere {composition.mayContain.join(", ")}</p>}
+              {!composition.foodComplete && <p className={styles.small}>Allergeni da verificare</p>}
+              {published && <PublishedSuggestionsEditor key={`${storeId}:${menu.id}:${product.id}`} api={published.api} storeId={storeId}
+                workspace={published.workspace} productId={product.id} onSaved={published.onSaved} onDirtyChange={published.onDirtyChange} />}
               {product.groups ? product.groups.map(group => <div key={group.id}>
                 <p><strong>{group.name}</strong><span className={styles.small}> · {group.min === group.max ? `${group.min} richieste` : `${group.min}–${group.max} scelte`}</span></p>
                 <ul>{group.optionIds.map(optionId => {
@@ -65,7 +90,8 @@ export function MenuPreview({ menu, storeId, ingredients, focusedProductId, outO
                   return option && <li key={optionId}>{option.name} · {money.format(option.priceCents / 100)}</li>;
                 })}</ul>
               </div>) : <ul>{product.options.map(option => <li key={option.id}>{option.name} · {money.format(option.priceCents / 100)}</li>)}</ul>}
-            </details>}
+              </div>
+            </details>
             {product.meal && <details><summary>{productType(product) === "box" ? "Mostra contenuto box" : "Mostra fasi"}</summary>
               {Boolean(product.meal.included?.length) && <p>Sempre incluso nella box: {product.meal.included?.map(item => products.get(item.productId)?.name ?? "Prodotto non disponibile").join(", ")}</p>}
               {product.meal.steps.map(step => {

@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Preparazione ingredienti e suggerimenti sul pubblicato — 4 dicembre 2026
+
+Andrea approva valore abituale nel Magazzino e deroga nella ricetta del singolo prodotto, con modalità In cottura (default), Post cottura, A parte. Nessuna didascalia sul contenitore in Magazzino; nella ricetta menu dei chip da freccia accanto alla X o tasto destro. Anteprima con ricetta e parentesi solo per post cottura/a parte; allergeni dentro Dettagli e scelte. Sul pubblicato si modificano abbinamenti e impasto consigliato, escludendo scelte che condizionino il prezzo: impasto nascosto e aggiornamento rifiutato per pizze usate da Menu/Box. [Regole correnti](flows/menu-ordering.md#preparazione-degli-ingredienti-e-suggerimenti-sul-pubblicato).
+
 ## Generazione delle foto del catalogo — 4 dicembre 2026
 
 Andrea approva la generazione da titolo, descrizione, ingredienti e dati pertinenti del prodotto salvato, oppure da una foto di riferimento, con presentazione pubblicitaria coerente. I colori della sede configurati dall'admin sono il default della scena; cibo e confezioni mantengono i propri colori. Tutti gli operatori autorizzati usano i crediti API condivisi. Una generazione rapida per volta sul prodotto, in background e recuperabile tornando alla scheda, restituisce un'anteprima: **Rigenera** richiede una nuova generazione, **Usa questa immagine** applica soltanto alla bozza, con pubblicazione ordinaria separata. Nessuna generazione massiva o scelta tecnica del modello nell'interfaccia. [Flusso proprietario](flows/menu-ordering.md#generazione-delle-foto-del-catalogo), [SDD](../design/2026-12-04-menu-image-generation/design.md).
