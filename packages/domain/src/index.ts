@@ -28,6 +28,7 @@ export type { UpdateScopeKind, UpdateTopic, UpdateScope, UpdateSignal, UpdatesSt
 export * from "./store-header";
 export * from "./customer-contact";
 export * from "./customer-profile";
+export * from "./review-request";
 export * from "./customer-memberships";
 
 export * from "./sandwich-types";

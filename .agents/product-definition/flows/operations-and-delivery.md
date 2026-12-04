@@ -11,11 +11,14 @@ Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile �
 3. Il rider vede solo le consegne proprie pronte/in corso. Avvia e completa la consegna; la transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
 4. Completati e annullati escono dall'elenco consegne attive. La coda/storico restano nel servizio dopo riavvio. La navigazione admin e la scelta sede sono descritte nelle [interfacce](poc-and-interface.md).
 
+Il completamento effettivo, da operatore per ritiro o da rider per consegna, programma nella stessa transazione la [richiesta recensione Google](customer-profile.md#richiesta-recensione-google-dopo-ordine) se attiva e con consenso email: ore 10 del giorno successivo e limite 180 giorni cliente/sede. Nei gruppi riceve soltanto l'organizzatore. Preparazione, partenza e anticipi dei partecipanti non programmano la richiesta.
+
 ## Alternative e casi limite
 
 - Scadenza o annullamento: si applicano tempi e rimborsi della [specifica ordine](customer-ordering-and-payment.md). Attesa cliente sospende la scadenza e mantiene riserve/slot finché l'operatore risolve; niente sostituzioni silenziose.
 - Rider assente/non abilitato: nessun accesso operativo. Abilitare una email non invia un invito automatico. Ripetere l'abilitazione non duplica né riattiva implicitamente; riattivazione esplicita necessaria.
 - Si assegnano solo delivery pronti/in consegna. Pickup, ordini terminali e rider di un'altra sede sono rifiutati. Assegnazione identica senza problema è idempotente.
+- La prima assegnazione funziona anche quando la lettura per entità ha caricato soltanto i rider: le raccolte mancanti di assegnazioni/problemi vengono inizializzate localmente senza cancellare quelle persistite. Regressione PostgreSQL nel [test completamento e recensioni](../../../services/checkout-api/src/review-request.postgres.test.ts).
 - Il rider segnala un problema con nota non vuota (massimo 2.000 caratteri) solo su consegna propria in corso. L'ordine resta in consegna; partenza/completamento sono bloccati finché l'operatore riassegna, anche allo stesso rider per un nuovo tentativo, oppure annulla secondo il flusso canonico.
 - Riassegnazione fra lettura e azione: il vecchio rider perde accesso; il servizio ricontrolla l'assegnazione nella transazione di avanzamento. Il problema non completa l'ordine e ripetere la stessa nota non duplica eventi.
 - Rider non può accettare/annullare, rimborsare, cambiare note cliente o configurare la sede. Riceve nome/telefono, indirizzo, note, articoli e contanti dovuti; non email cliente, identificativi Stripe o dati di magazzino.

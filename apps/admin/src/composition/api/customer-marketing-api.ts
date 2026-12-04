@@ -19,6 +19,8 @@ async function request<T>(storeId: string, path: string, method = "GET", body?: 
 export function createCustomerMarketingApi(): CustomerMarketingApi {
   const id = encodeURIComponent;
   return {
+    reviewRequest: store => request(store, "review-request"),
+    saveReviewRequest: (store, input) => request(store, "review-request", "PATCH", input),
     customers: store => request(store, "customers"),
     correctBirthDate: (store, customer, change) => request(store, `customers/${id(customer)}/birth-date`, "PATCH", change),
     assignCoupon: (store, couponId, customerId, requestId) => request(store, "customer-coupons/assign", "POST", { couponId, customerId, requestId }),

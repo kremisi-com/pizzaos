@@ -1,0 +1,1 @@
+- [x] **automation**: Contratti, automazione durevole, configurazione admin e test indipendenti.

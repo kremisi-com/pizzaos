@@ -38,6 +38,8 @@ This package does not own app-specific rendering concerns.
 
 Entry point: `@pizzaos/domain`
 
+`CustomerMarketingApi.reviewRequest` / `saveReviewRequest` leggono e modificano la richiesta automatica di recensione della sede. `CustomerReviewRequestConfiguration` contiene `enabled` e `googleReviewUrl`; la mutation usa expected/value per campo. Omissione conserva, null svuota il link soltanto se disattivata; abilitazione richiede un link HTTPS senza credenziali. Il servizio mantiene ordine, consenso, pianificazione e cooldown. [Flusso](../../.agents/product-definition/flows/customer-profile.md#richiesta-recensione-google-dopo-ordine).
+
 `IndividualIngredient.stock` ammette null per scorta non tracciata; le dosi di `IndividualProduct.ingredients` / `IndividualOption.ingredients` ammettono null per consumo non tracciato. Zero indica esaurimento esplicito. `IndividualStore.outOfStockBehavior` sceglie `allow`, `disable` (default) o `hide` per gli ingredienti zero; la scelta appartiene alla sede e non alla bozza menu. `IndividualProduct.soldOut` è proiezione pubblica dell’esaurimento e distingue la dicitura Esaurito dalla disabilitazione manuale. Scorte null non bloccano pubblicazione/ordine; dosi incomplete non bloccano pubblicazione/ordine e non generano consumi fittizi. [Regole correnti](../../.agents/product-definition/flows/store-configuration.md#scorte-non-tracciate-e-prodotti-esauriti).
 
 `src/index.ts` is the stable public entry. The entity and status model lives in `src/model.ts`; client API contracts import that model directly, so the entry point has no internal dependency cycle.

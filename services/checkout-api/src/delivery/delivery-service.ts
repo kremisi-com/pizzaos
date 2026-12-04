@@ -110,6 +110,10 @@ function actionable(order: IndividualOrder): order is IndividualOrder & { status
 
 function ensureData(state: DeliveryOrderingState): DeliveryData {
   state.delivery ??= { riders: {}, assignments: {}, issues: {} };
+  // Entity selections materialize only the requested collections.
+  state.delivery.riders ??= {};
+  state.delivery.assignments ??= {};
+  state.delivery.issues ??= {};
   return state.delivery;
 }
 

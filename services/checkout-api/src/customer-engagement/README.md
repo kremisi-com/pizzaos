@@ -19,6 +19,8 @@ Compleanno: anno incluso, finestra configurabile e beneficio unico per cliente/s
 - `MARKETING_SMTP_URL` e `MARKETING_EMAIL_FROM`: configurazione email dedicata, distinta dall'autorizzazione agli invii operativi. SMTP ha deadline assoluta e nessun log delle credenziali.
 - `MARKETING_PUSH_ENABLED=true`: abilita il canale promozionale quando anche le chiavi VAPID operative sono configurate; le iscrizioni devono appartenere a sessioni ancora attive.
 
-WhatsApp, inattività e campagne dopo ordine sono esclusi. Le preferenze di prodotto non chiudono le decisioni di esercizio/privacy D16/D31.
+La [richiesta recensione Google](review-requests/README.md) aggiunge un'automazione dopo completamento: consenso email cliente/sede, ore 10 del giorno locale successivo, limite 180 giorni e link congelato. Configurazione operatore GET/PATCH `/v1/pilot/stores/:id/review-request` con expected/value; richieste pendenti sopravvivono alla disattivazione. Il hook del repository ordine registra richiesta e ammissione nella stessa transazione; dispatch email esterno ai lock. Usa nuove tipologie di documenti nelle tabelle engagement già migrate, senza nuovo DDL.
+
+WhatsApp, inattività e altre campagne dopo ordine restano esclusi. Le preferenze di prodotto non chiudono le decisioni di esercizio/privacy D16/D31.
 
 Verifiche: nove test indipendenti `../customer-engagement.acceptance.test.ts`; otto casi `postgres.test.ts` verificano persistenza tra pool, coupon personali/pubblici, isolamento sede, contatto condiviso, recupero outbox, revoca dei ruoli durante salvataggio/conferma e revoca del canale prima/dopo il claim. I provider SMTP/Web Push fisici e l'esecuzione cloud richiedono un collaudo distinto.

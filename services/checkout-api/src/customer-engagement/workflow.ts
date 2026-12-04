@@ -7,6 +7,13 @@ export async function customerEngagementWorkflow(storeId: string, campaignId: st
   await sleep(new Date(at));
   // Admission precedes the transaction commit; let the authoritative row become visible.
   await sleep("1s");
+  if (campaignId.startsWith("@review:")) {
+    for (;;) {
+      const next = await executeReview(storeId, campaignId);
+      if (!next) return;
+      await sleep(new Date(next));
+    }
+  }
   if (campaignId === "@birthdays") {
     for (;;) { const next = await executeBirthday(storeId); await sleep(new Date(next)); }
   }
@@ -14,6 +21,11 @@ export async function customerEngagementWorkflow(storeId: string, campaignId: st
     if (await execute(storeId, campaignId)) return;
     await sleep("5s");
   }
+}
+async function executeReview(storeId: string, requestId: string): Promise<string | null> {
+  "use step";
+  const service = await customerEngagementExecutor();
+  return service.runReviewRequest(storeId, requestId);
 }
 async function executeBirthday(storeId: string): Promise<string> {
   "use step";

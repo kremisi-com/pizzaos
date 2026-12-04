@@ -1,6 +1,6 @@
 "use client";
 
-import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMembership, CustomerPlan, CustomerPlansAdminApi, IndividualProduct, PromotionConfiguration, PromotionsApi } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMembership, CustomerPlan, CustomerPlansAdminApi, CustomerReviewRequestConfiguration, IndividualProduct, PromotionConfiguration, PromotionsApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirmNavigation } from "../unsaved-changes";
 import { CustomerBirthdayEditor } from "./birthday-editor";
@@ -8,19 +8,22 @@ import { CustomerCampaignEditor } from "./campaign-editor";
 import { CustomerDirectory } from "./customer-directory";
 import { CustomerMembershipsPanel } from "./memberships-panel";
 import { CustomerPlanEditor } from "./plan-editor";
+import { CustomerReviewRequestEditor } from "./review-request-editor";
 import { failureMessage } from "./draft";
 import styles from "./customer-marketing.module.css";
 
 interface Resources {
+  reviewRequest: { storeId: string; value: CustomerReviewRequestConfiguration } | null;
   customers: CustomerDirectoryEntry[] | null; campaigns: CustomerCampaign[] | null;
   birthday: CustomerBirthdayCampaign | null; plans: CustomerPlan[] | null;
   memberships: (CustomerMembership & { customerId: string })[] | null; coupons: PromotionConfiguration | null;
 }
-const empty: Resources = { customers: null, campaigns: null, birthday: null, plans: null, memberships: null, coupons: null };
+const empty: Resources = { reviewRequest: null, customers: null, campaigns: null, birthday: null, plans: null, memberships: null, coupons: null };
 const statusNames = { draft: "Bozza", scheduled: "Programmata", sending: "Invio in corso", completed: "Completata", cancelled: "Annullata" };
 export { CustomerCampaignEditor } from "./campaign-editor";
 export { CustomerPlanEditor } from "./plan-editor";
 export { CustomerBirthdayEditor } from "./birthday-editor";
+export { CustomerReviewRequestEditor } from "./review-request-editor";
 
 /** Public app-local feature: composition injects all transports and the active store. */
 export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, products, refreshVersion = 0 }: {
@@ -38,11 +41,12 @@ export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, 
   const reload = useCallback(async () => {
     const generation = ++epoch.current; setLoading(true);
     const results = await Promise.allSettled([
-      api.customers(storeId), api.campaigns(storeId), api.birthday(storeId), plansApi.plans(storeId), plansApi.memberships(storeId), promotionsApi.configuration(storeId)
+      api.customers(storeId), api.campaigns(storeId), api.birthday(storeId), plansApi.plans(storeId), plansApi.memberships(storeId), promotionsApi.configuration(storeId), api.reviewRequest(storeId)
     ] as const);
     if (!mounted.current || generation !== epoch.current) return;
-    const [customers, campaigns, birthday, plans, memberships, coupons] = results;
+    const [customers, campaigns, birthday, plans, memberships, coupons, reviewRequest] = results;
     setResources(current => ({
+      reviewRequest: reviewRequest.status === "fulfilled" ? { storeId, value: reviewRequest.value } : current.reviewRequest,
       customers: customers.status === "fulfilled" ? customers.value : current.customers,
       campaigns: campaigns.status === "fulfilled" ? campaigns.value : current.campaigns,
       birthday: birthday.status === "fulfilled" ? birthday.value : current.birthday,
@@ -82,6 +86,9 @@ export function CustomerMarketingPanel({ api, plansApi, promotionsApi, storeId, 
       </div>}
       {resources.birthday && <CustomerBirthdayEditor api={api} storeId={storeId} initial={resources.birthday} coupons={templates} onSaved={value => {
         epoch.current++; setLoading(false); setResources(current => ({ ...current, birthday: value }));
+      }} />}
+      {resources.reviewRequest?.storeId === storeId && <CustomerReviewRequestEditor key={storeId} api={api} storeId={storeId} initial={resources.reviewRequest.value} onSaved={value => {
+        epoch.current++; setLoading(false); setResources(current => ({ ...current, reviewRequest: { storeId, value } }));
       }} />}
     </section>
     <section className={styles.panel} aria-label="Abbonamenti e card"><header className={styles.header}><div><h2>Abbonamenti e card</h2><p className={styles.small}>Offerte della sede e gestione dei periodi acquistati.</p></div>

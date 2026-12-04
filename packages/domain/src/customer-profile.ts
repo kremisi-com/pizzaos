@@ -1,3 +1,5 @@
+import type { CustomerReviewRequestConfiguration, CustomerReviewRequestMutation } from "./review-request";
+
 /** Expected/value writes preserve omitted fields. Null explicitly clears optional data. */
 export interface CustomerFieldChange<T> { expected: T; value: T; }
 export interface CustomerBilling {
@@ -46,6 +48,8 @@ export interface CustomerEngagementApi {
   coupons(storeId: string): Promise<CustomerCoupon[]>;
 }
 export interface CustomerMarketingApi {
+  reviewRequest(storeId: string): Promise<CustomerReviewRequestConfiguration>;
+  saveReviewRequest(storeId: string, input: CustomerReviewRequestMutation): Promise<CustomerReviewRequestConfiguration>;
   customers(storeId: string): Promise<CustomerDirectoryEntry[]>;
   correctBirthDate(storeId: string, customerId: string, input: CustomerFieldChange<string | null>): Promise<CustomerDirectoryEntry>;
   assignCoupon(storeId: string, couponId: string, customerId: string, requestId: string): Promise<void>;

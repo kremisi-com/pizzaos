@@ -3,6 +3,8 @@ import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelive
 import { OrderingError } from "../ordering-service";
 import type { CustomerEngagementOptions, CustomerEngagementService } from "./contract";
 import { EngagementConsentChangedError } from "./repository";
+import { createReviewRequestService } from "./review-requests";
+export { createReviewRequestOrderHook } from "./review-requests";
 export type * from "./contract";
 export { engagementSchemaSql, createMemoryEngagementRepository, createPostgresEngagementRepository } from "./repository";
 export type { EngagementRepository, EngagementWriteGuard } from "./repository";
@@ -59,6 +61,7 @@ function localMidnight(date: string, timeZone: string): string {
   return new Date(value).toISOString();
 }
 export function createCustomerEngagementService(options: CustomerEngagementOptions): CustomerEngagementService {
+  const reviews = createReviewRequestService(options);
   const { repository, profiles, directory, coupons, sender } = options; const now = options.now ?? (() => new Date());
   async function preferences(customer: IndividualActor, storeId: string) {
     identifier(storeId); await directory.store(storeId);
@@ -121,6 +124,9 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
     if (result === "rejected") await dispatchOne(storeId, id, customerId);
   }
   const service: CustomerEngagementService = {
+    reviewRequest: (actor, storeId) => reviews.configuration(actor, storeId),
+    saveReviewRequest: (actor, storeId, input) => reviews.saveConfiguration(actor, storeId, input),
+    runReviewRequest: (storeId, requestId) => reviews.dispatch(storeId, requestId),
     preferences: async (actor, storeId) => preferences(authenticated(actor), storeId),
     async savePreferences(actor: IndividualActor | null, storeId: string, raw: CustomerCommunicationMutation) {
       const customer = authenticated(actor); await directory.store(storeId);

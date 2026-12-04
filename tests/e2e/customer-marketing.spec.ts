@@ -23,6 +23,21 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
 
     await page.goto(`${origin}/operazioni/marketing`);
     await expect(page.getByRole("heading", { name: "Clienti della sede", exact: true })).toBeVisible();
+    const reviews = page.getByRole("region", { name: "Richiesta recensione Google", exact: true });
+    await expect(reviews.getByRole("heading", { name: "Richiesta recensione Google", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Richiesta recensione attiva", { exact: true })).not.toBeChecked();
+    await expect(page.getByLabel("Richiesta recensione attiva", { exact: true })).toBeDisabled();
+    await page.getByLabel("Link Google per la recensione", { exact: true }).fill("https://g.page/r/browser-review/review");
+    await page.getByLabel("Link Google per la recensione", { exact: true }).blur();
+    await expect.poll(async () => (await (await page.request.get(endpoint("/stores/roma/review-request"))).json() as { googleReviewUrl: string | null }).googleReviewUrl).toBe("https://g.page/r/browser-review/review");
+    await page.getByLabel("Richiesta recensione attiva", { exact: true }).check();
+    await expect.poll(async () => (await (await page.request.get(endpoint("/stores/roma/review-request"))).json() as { enabled: boolean }).enabled).toBe(true);
+    await reviews.screenshot({ path: testInfo.outputPath("richiesta-recensione-google.png") });
+    await page.reload();
+    await expect(page.getByLabel("Richiesta recensione attiva", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Link Google per la recensione", { exact: true })).toHaveValue("https://g.page/r/browser-review/review");
+    await page.getByLabel("Richiesta recensione attiva", { exact: true }).uncheck();
+    await expect.poll(async () => (await (await page.request.get(endpoint("/stores/roma/review-request"))).json() as { enabled: boolean }).enabled).toBe(false);
     await page.getByRole("button", { name: "Nuovo coupon", exact: true }).click();
     await page.getByLabel("Codice coupon", { exact: true }).fill("PROFILO10");
     await page.getByLabel("Valore coupon", { exact: true }).fill("10");

@@ -4,13 +4,17 @@ import type { DurableAdmission } from "./jobs/contract";
 import { createRuntimeJobHooks } from "./jobs/admission";
 import { withOrderPush } from "./order-push";
 import { projectRealtimeChanges } from "./realtime/repository";
+import { createReviewRequestOrderHook } from "./customer-engagement/review-requests";
+import { createCustomerEngagementAdmission } from "./customer-engagement/admission";
 
 /** Common authoritative composition for HTTP, durable steps, and explicit maintenance writers. */
 export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission) {
   const jobs = createRuntimeJobHooks({ admission });
+  const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
   return withOrderPush(createEntityOrderingRepository(pool, { async beforeCommit(connection, context) {
     // Admission may wait on the provider: acquire common revision/grant rows only afterwards.
     await jobs.beforeCommit(connection, context);
+    await reviewRequests(connection, context);
     await projectRealtimeChanges(connection, context);
   } }));
 }

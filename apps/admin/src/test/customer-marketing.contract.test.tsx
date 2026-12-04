@@ -11,6 +11,8 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 function fixture() {
   let saved = structuredClone(campaign);
   const api: CustomerMarketingApi = {
+    reviewRequest: vi.fn(async () => ({ enabled: false, googleReviewUrl: null })),
+    saveReviewRequest: vi.fn(async (_store, input) => ({ enabled: input.enabled?.value ?? false, googleReviewUrl: input.googleReviewUrl?.value ?? null })),
     customers: vi.fn(async () => []), correctBirthDate: vi.fn(async () => { throw new Error("Unexpected correction"); }),
     assignCoupon: vi.fn(async () => undefined), campaigns: vi.fn(async () => [structuredClone(saved)]),
     saveCampaign: vi.fn(async (_storeId, input) => {

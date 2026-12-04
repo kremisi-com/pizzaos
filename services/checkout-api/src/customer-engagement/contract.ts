@@ -24,6 +24,9 @@ export interface CustomerEngagementOptions {
   now?: () => Date;
 }
 export interface CustomerEngagementService {
+  reviewRequest(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
+  saveReviewRequest(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").CustomerReviewRequestMutation): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
+  runReviewRequest(storeId: string, requestId: string): Promise<string | null>;
   preferences(actor: IndividualActor | null, storeId: string): Promise<CustomerCommunicationPreferences>;
   savePreferences(actor: IndividualActor | null, storeId: string, input: CustomerCommunicationMutation): Promise<CustomerCommunicationPreferences>;
   coupons(actor: IndividualActor | null, storeId: string): Promise<CustomerCoupon[]>;

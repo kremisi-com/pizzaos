@@ -30,6 +30,8 @@ export function registerCustomerEngagementRoutes(app: FastifyInstance, options: 
     routes.post<{ Params: { id: string; campaignId: string }; Body: { revision: number; requestId: string } }>(`${base}/campaigns/:campaignId/send`, async request => engagement.send(await options.authenticate(request), request.params.id, request.params.campaignId, request.body.revision, request.body.requestId));
     routes.post<{ Params: { id: string; campaignId: string } }>(`${base}/campaigns/:campaignId/reconcile`, async (request, reply) => { await engagement.reconcile(await options.authenticate(request), request.params.id, request.params.campaignId); return reply.code(204).send(); });
     routes.get<{ Params: { id: string } }>(`${base}/birthday-campaign`, async request => engagement.birthday(await options.authenticate(request), request.params.id));
+    routes.get<{ Params: { id: string } }>(`${base}/review-request`, async request => engagement.reviewRequest(await options.authenticate(request), request.params.id));
+    routes.patch<{ Params: { id: string }; Body: import("@pizzaos/domain").CustomerReviewRequestMutation }>(`${base}/review-request`, async request => engagement.saveReviewRequest(await options.authenticate(request), request.params.id, request.body));
     routes.put<{ Params: { id: string }; Body: CustomerBirthdayCampaign }>(`${base}/birthday-campaign`, async request => engagement.saveBirthday(await options.authenticate(request), request.params.id, request.body));
   });
 }

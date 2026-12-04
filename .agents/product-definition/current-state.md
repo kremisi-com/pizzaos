@@ -2,6 +2,8 @@
 
 ## Profilo cliente, campagne e piani — incremento locale del 4 dicembre 2026
 
+La [richiesta recensione Google dopo ordine](flows/customer-profile.md#richiesta-recensione-google-dopo-ordine) è un incremento locale successivo: configurazione Marketing, consenso email, ore 10 del giorno seguente e limite 180 giorni cliente/sede. [Riesame e verifiche](../design/2026-12-04-review-request/REVIEW.md). Nessuna nuova prova cloud o invio SMTP reale è implicito.
+
 Il [profilo cliente](flows/customer-profile.md) comprende dati personali/fiscali con precondizioni, coupon personali/pubblici, preferenze promozionali email/push, campagne manuali/compleanno e piani della singola sede. Configurazione e operazioni sono nell'admin; persistenza, pagamenti, riserve e job appartengono al servizio. [Riesame locale e limiti](../design/2026-12-04-customer-profile/REVIEW.md). Questo incremento non rinnova le prove online storiche sotto: migrazione e configurazione provider/ambiente restano distinte. WhatsApp rinviato, nessuna emissione fiscale o nuova dashboard di analisi.
 
 ## Consolidamento dei requisiti correnti — 3 dicembre 2026
@@ -38,7 +40,7 @@ PizzaOS è un pilota avanzato per ordinazione e operazioni, verificato nel perim
 | Push ordine facoltative dopo invio individuale/gruppo | [Push operative](flows/order-push.md), [SDD](../design/2026-11-30-order-push/design.md) | Rilasciate nella candidata integrata; VAPID configurato. La ricezione reale a pagina chiusa su dispositivi fisici resta da verificare |
 | Log sanitizzati, correlazione, Sentry opzionale e retry durevoli | [Diagnostica](flows/backend-observability.md) | Configurare un SDK non certifica recapito alert, retention o servizio presidiato |
 
-Recensioni, campagne per inattività/dopo ordine, GPS, AI/BI avanzata, POS/contabilità, abbonamenti/fatturazione PizzaOS e CRM/onboarding restano demo, esclusi dagli incrementi o da definire secondo le decisioni esistenti. Piani cliente della sede e campagne manuali/compleanno hanno invece il proprio incremento locale collegato sopra. Il riordino documentale non ne approva il rinvio commerciale né ne attesta l'implementazione. La mappa completa dei flussi resta nell'[inventario](flow-inventory.md).
+Raccolta e moderazione delle recensioni, campagne per inattività e altre campagne dopo ordine, GPS, AI/BI avanzata, POS/contabilità, abbonamenti/fatturazione PizzaOS e CRM/onboarding restano demo, esclusi dagli incrementi o da definire secondo le decisioni esistenti. La richiesta recensione Google, i piani cliente della sede e le campagne manuali/compleanno hanno invece i propri incrementi locali collegati sopra. Il riordino documentale non ne approva il rinvio commerciale né ne attesta l'implementazione. La mappa completa dei flussi resta nell'[inventario](flow-inventory.md).
 
 ## Versione locale e ambiente pubblicato
 
