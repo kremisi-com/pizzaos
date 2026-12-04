@@ -6,7 +6,11 @@ Admin composition owns the active store and the source of each dataset. Both vie
 
 Run `pnpm --filter @pizzaos/admin test` for dashboard, detail, and shell integration coverage.
 
-`OperationalGroupOrders` mostra i gruppi al primo incasso con «Ordine di gruppo ancora in corso», senza comandi cucina. La composizione fornisce `GroupOperationsApi`, polling revisionato per sede e azioni di rimborso. Dopo invio `OperationalGroupPayments` resta nel dettaglio canonico: quote, residuo contanti e rimborsi appartengono al servizio. Il rimborso torna sempre al finanziatore effettivo e non riscrive la comanda inviata. [Regole correnti](../../../../../.agents/product-definition/flows/group-ordering.md).
+`OperationalOrders` include i gruppi visibili dal primo incasso nella stessa tabella degli ordini individuali, con ricerca, filtro stato e paginazione comuni. Prima dell'invio mostra creatore, stato «Ordine di gruppo ancora in corso», anticipi attualmente pagati e trattini per contatti/orario non disponibili. La selezione apre `OperationalGroupDetails` nella colonna destra (sotto la tabella sui viewport stretti), senza comandi cucina. `OperationalGroupOrders` riusa lo stesso dettaglio per i riquadri della sola Dashboard generale.
+
+La cronologia usa `createdAt` decrescente; i gruppi storici senza data restano in fondo, ordinati per ID. Una chiave di selezione stabile segue il gruppo fino all'ordine canonico e impedisce duplicati anche con letture separate ricevute in ordine diverso. La composizione fornisce `GroupOperationsApi`, invalidazioni realtime per sede e azioni di rimborso. Dopo invio `OperationalGroupPayments` resta nel dettaglio canonico: quote, residuo contanti e rimborsi appartengono al servizio. Il rimborso torna sempre al finanziatore effettivo e non riscrive la comanda inviata. [Regole correnti](../../../../../.agents/product-definition/flows/group-ordering.md).
+
+Copertura della tabella unificata: `src/test/operational-orders-queue.test.tsx`, `src/test/shared-group-orders.test.tsx` e `pnpm exec playwright test --config playwright.group-orders-queue.config.ts` dalla root (servizio isolato 3854, admin 3852, build `.next-group-queue-e2e`).
 
 I dettagli di Box/Menu leggono prodotti e quantità dallo snapshot della composizione; prodotti diversi dello stesso gruppo restano righe distinte e le variazioni si moltiplicano per le unità scelte. Gli aggiornamenti del catalogo non riscrivono la comanda.
 

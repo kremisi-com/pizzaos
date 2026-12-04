@@ -33,3 +33,7 @@ Dalla root, `pnpm --filter @pizzaos/checkout-api groups:cleanup-development` pro
 I limiti persistenti distinguono identità e rete: in una finestra di dieci minuti, massimo cinque creazioni per identità/cento per rete e cento ingressi per identità/cinquecento per rete. In Vercel i proxy Next derivano un identificatore HMAC dall'IP del solo header di piattaforma `x-vercel-forwarded-for`, senza inoltrare valori di rete scelti dal browser; il servizio accetta quel valore soltanto nel confine proxy autenticato. Fuori Vercel usa il peer effettivo del servizio. [Garanzie degli header Vercel](https://vercel.com/docs/headers/request-headers). Il registro dei limiti non conserva l'IP in chiaro.
 
 [Flusso proprietario](../../../../.agents/product-definition/flows/group-ordering.md), [SDD](../../../../.agents/design/2026-11-27-shared-cart/design.md). Verifica: test/lint/typecheck/build servizio, suite contratto indipendente shared-cart.contract.test.ts, test HTTP/provider/PostgreSQL e integrazioni client/admin.
+
+## Cronologia della coda operativa
+
+La creazione registra `createdAt` nell'unità atomica già proprietaria del gruppo, con gli stessi permessi e la stessa idempotenza: un retry non cambia l'istante originale. La proiezione `GroupOperationalOrder` lo restituisce agli operatori senza inventare date per i record storici che ne sono privi. Il campo è conservato nel documento persistente del gruppo; non richiede una migrazione SQL. Test: `shared-cart.contract.test.ts` (retry, incasso, riavvio e gruppo storico senza data).

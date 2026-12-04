@@ -499,3 +499,8 @@ Andrea approva la conferma degli abbinamenti nel client con testo in grassetto n
 ## Pane e impasti comuni dei panini — 3 dicembre 2026
 
 Andrea approva una configurazione comune a tutti i panini di ogni bozza menu: Nessuna scelta, Tipi di pane dedicati, Impasti delle pizze. Segue salvataggio e pubblicazione del menu. Pani dedicati collegati al Magazzino, standard incluso; modalità pizza condivide impasti e quantità del formato pizza standard, senza formato cliente. La scelta vale anche per i panini selezionabili nei Menu/Box, con le regole supplementi delle pizze; contenuti fissi automatici. Admin e client riusano UX/UI degli impasti. Assenza configurazione conserva comportamento precedente. [Flusso proprietario](flows/menu-ordering.md#pane-e-impasti-comuni-dei-panini), [SDD](../design/2026-12-03-sandwich-dough/design.md). Supera la precedente esclusione degli impasti per i panini; nessuna nuova evidenza online.
+
+
+## Gruppi nella tabella Ordini admin - 4 dicembre 2026
+
+Andrea approva un elenco misto nella pagina Ordini, senza i riquadri estesi dei gruppi sopra la tabella, con dettaglio selezionato a destra e Dashboard generale invariata. Prima dell'invio: ID gruppo, creatore, tipo Ordine di gruppo, stato esistente, trattini per telefono/orario mancanti e anticipi attualmente pagati con indicazione Pagato. Ricerca, filtro e paginazione comuni; contatori cucina limitati agli ordini confermati. Cronologia decrescente comune: il servizio registra la creazione per i nuovi gruppi; quelli storici senza data restano in fondo, in ordine stabile, senza date inventate. La conferma finale sostituisce la riga gruppo con il canonico e conserva la selezione. [Flusso proprietario](flows/group-ordering.md#gruppi-nella-tabella-ordini-delladmin).

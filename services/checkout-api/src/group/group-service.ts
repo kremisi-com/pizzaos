@@ -52,6 +52,7 @@ interface Charge extends GroupSharePayment {
 }
 interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
 interface RecordGroup {
+  createdAt?: string;
   id: string; name?: string; storeId: string; hostId?: string; revision: number; status: GroupSnapshot["status"];
   inviteToken: string; inviteHash: string; participants: Member[]; payments?: Charge[];
   canonicalKey: string; creationKey?: string; creationHash?: string; fulfillment?: GroupFulfillment;
@@ -96,7 +97,7 @@ function snapshot(group: RecordGroup, access: GroupAccess, invitation?: string):
 }
 function projection(group: RecordGroup): GroupOperationalOrder {
   const all = (group.payments ?? []).map(payment => publicPayment(payment, ["paid", "refund_failed"].includes(payment.status)));
-  return { id: group.id, storeId: group.storeId, status: group.status, revision: group.revision, participants: group.participants.map(person => { const paid = group.payments?.find(payment => payment.participantId === person.id && payment.status === "paid"); return { id: person.id, name: person.name, host: person.host, lines: structuredClone(person.lines), ...(paid ? { payment: all.find(payment => payment.id === paid.id), quotedLines: structuredClone(paid.quotedLines) } : {}) }; }), payments: all, ...(group.orderId ? { orderId: group.orderId } : {}) };
+  return { id: group.id, ...(group.createdAt ? { createdAt: group.createdAt } : {}), storeId: group.storeId, status: group.status, revision: group.revision, participants: group.participants.map(person => { const paid = group.payments?.find(payment => payment.participantId === person.id && payment.status === "paid"); return { id: person.id, name: person.name, host: person.host, lines: structuredClone(person.lines), ...(paid ? { payment: all.find(payment => payment.id === paid.id), quotedLines: structuredClone(paid.quotedLines) } : {}) }; }), payments: all, ...(group.orderId ? { orderId: group.orderId } : {}) };
 }
 export function groupStoreId(state: OrderingState, groupId: string): string | undefined { const records = (state as GroupState).groups; return records && Object.hasOwn(records, groupId) ? records[groupId].storeId : undefined; }
 /** Transaction-local guard for a canonical individual submission; guest capabilities remain private transport input. */
@@ -447,7 +448,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         limit(state, `create:${scope(access)}`, 5);
         if (access.networkKey) limit(state, `create-network:${access.networkKey}`, 100);
         const groupId = plannedGroupId; const inviteToken = token();
-        const group: RecordGroup = { id: groupId, name: nickname(), storeId: input.storeId, hostId: access.actor?.id, revision: 1, status: "open", inviteToken, inviteHash: hash(inviteToken), canonicalKey: `group:${randomBytes(32).toString("base64url")}`, creationKey: input.idempotencyKey, creationHash: hash(input), ...(input.fulfillment ? { fulfillment: structuredClone(input.fulfillment) } : {}), participants: [{ id: plannedParticipantId, name: access.actor?.name ?? nickname(), host: true, lines: structuredClone(input.lines), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) }], payments: [] };
+        const group: RecordGroup = { id: groupId, createdAt: now().toISOString(), name: nickname(), storeId: input.storeId, hostId: access.actor?.id, revision: 1, status: "open", inviteToken, inviteHash: hash(inviteToken), canonicalKey: `group:${randomBytes(32).toString("base64url")}`, creationKey: input.idempotencyKey, creationHash: hash(input), ...(input.fulfillment ? { fulfillment: structuredClone(input.fulfillment) } : {}), participants: [{ id: plannedParticipantId, name: access.actor?.name ?? nickname(), host: true, lines: structuredClone(input.lines), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) }], payments: [] };
         identifier(group.id); if (Object.hasOwn(records(state), group.id)) fail("revision_conflict", 409, "Riprova la creazione.");
         records(state)[group.id] = group; state.groupContexts ??= {}; state.groupContexts[pointer(access, input.storeId)] = group.id; return snapshot(group, access);
       }, selectionAt(creationSelection, now));

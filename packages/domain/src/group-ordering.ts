@@ -30,6 +30,8 @@ export interface GroupCheckout {
   phone: string; method: "card" | "cash"; idempotencyKey: string;
 }
 export interface GroupOperationalOrder {
+  /** Server creation instant; absent for groups created before it was recorded. */
+  createdAt?: string;
   id: string; storeId: string; revision: number; status: GroupSnapshot["status"];
   participants: GroupParticipant[]; payments: GroupSharePayment[]; orderId?: string;
 }

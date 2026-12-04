@@ -119,6 +119,30 @@ async function expectCapacity(h: ReturnType<typeof harness>, quantity: number) {
 }
 
 describe("shared-cart public contract", () => {
+  it("retains the server creation instant across retries, payments and service restart", async () => {
+    const h = harness();
+    const input = { storeId, lines: [line()], idempotencyKey: "dated-create" };
+    const created = await h.service.create(hostAccess, input);
+    h.advance(60_000);
+    expect((await h.service.create(hostAccess, input)).id).toBe(created.id);
+    await h.service.payShare(hostAccess, created.id, { revision: created.revision, idempotencyKey: "dated-pay" });
+    const [entry] = await h.restart().operations(operator, storeId);
+    expect(entry).toMatchObject({ id: created.id, createdAt: "2026-11-27T18:00:00.000Z" });
+  });
+
+  it("does not invent a creation date when projecting a legacy paid group", async () => {
+    const h = harness();
+    const created = await h.service.create(hostAccess, { storeId, lines: [line()], idempotencyKey: "legacy-create" });
+    await h.service.payShare(hostAccess, created.id, { revision: created.revision, idempotencyKey: "legacy-pay" });
+    await h.repo.port.transact(state => {
+      const legacy = state as typeof state & { groups: Record<string, { createdAt?: string }> };
+      delete legacy.groups[created.id].createdAt;
+    });
+    const [entry] = await h.restart().operations(operator, storeId);
+    expect(entry.id).toBe(created.id);
+    expect(entry).not.toHaveProperty("createdAt");
+  });
+
   it("keeps host fulfillment preferences private from invited visitors and participants", async () => {
     const h = harness();
     const privateFulfillment = {

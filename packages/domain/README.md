@@ -147,3 +147,5 @@ Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai
 `StoreClientPalette` descrive i due colori #RRGGBB del client per sede. `IndividualStore.clientPalette` opzionale/null segue la configurazione revisionata: omissione conserva, null ripristina PizzaOS; i colori derivati appartengono a brand.
 
 `IndividualIngredient.extra.order?: number` definisce la posizione degli extra per sede: intero non negativo, voci senza posizione dopo quelle ordinate, ID crescente a parità. `compareInventoryExtras` condivide il confronto tra admin e proiezioni Pizza/Panino; prezzo, dose, identità delle opzioni e ricetta restano indipendenti dall’ordine. Le proiezioni correnti recepiscono la configurazione senza pubblicazione. Test: `src/extra-order.contract.test.ts`.
+
+`GroupOperationalOrder.createdAt` è l'istante di creazione ISO assegnato dal servizio, facoltativo per i gruppi storici senza data. Consente alla coda admin di ordinare insieme gruppi e ordini senza attribuire loro una priorità distinta.

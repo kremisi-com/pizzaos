@@ -83,24 +83,30 @@ export function OperationalGroupOrders({ groups, products, busy, onRefund }: {
 }) {
   const pending = groups.filter(group => group.status !== "submitted");
   if (pending.length === 0) return null;
-  const names = new Map(products.map(product => [product.id, product.name]));
   return <section className={styles.groups} aria-label="Ordini di gruppo ancora in corso">
-    {pending.map(group => <article key={group.id} className={styles.group} aria-label={`Ordine di gruppo ${group.id}`}>
-      <div className={styles.heading}>
-        <div><h2>Ordine di gruppo</h2><span className={styles.badge}>{group.status === "cancelled" ? "Annullato" : "Ordine di gruppo ancora in corso"}</span></div>
-        <strong>{money(group.payments.filter(payment => payment.status === "paid").reduce((sum, payment) => sum + payment.amountCents, 0))}</strong>
-      </div>
-      {group.status !== "cancelled" && <p className={styles.small}>La preparazione inizia dopo la conferma finale del creatore. Gli ingredienti delle quote pagate restano riservati.</p>}
-      <ul className={styles.participants}>{group.participants.map(person => <li key={person.id}>
-        <details><summary><strong>{person.name}</strong>{person.host ? " · Creatore" : ""}</summary>
-          {person.lines.length === 0 ? <p className={styles.small}>Non ha ancora scelto.</p> : <ul>{person.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
-            {line.quantity} × {person.quotedLines?.[index]?.name ?? names.get(line.productId) ?? "Prodotto non più nel menu"}
-            {person.quotedLines?.[index]?.composition?.choices.map(choice => <p className={styles.small} key={choice.optionId}>{choice.quantity} × {choice.name}</p>)}
-            {line.notes && <p className={styles.small}>{line.notes}</p>}
-          </li>)}</ul>}
-        </details>
-      </li>)}</ul>
-      <OperationalGroupPayments group={group} busy={busy} onRefund={onRefund} />
-    </article>)}
+    {pending.map(group => <OperationalGroupDetails key={group.id} group={group} products={products} busy={busy} onRefund={onRefund} />)}
   </section>;
+}
+
+export function OperationalGroupDetails({ group, products, busy, onRefund }: {
+  group: GroupOperationalOrder; products: IndividualProduct[]; busy: boolean; onRefund?: RefundGroup;
+}) {
+  const names = new Map(products.map(product => [product.id, product.name]));
+  return <article className={styles.group} aria-label={`Ordine di gruppo ${group.id}`}>
+    <div className={styles.heading}>
+      <div><h2>Ordine di gruppo</h2><span className={styles.badge}>{group.status === "cancelled" ? "Annullato" : "Ordine di gruppo ancora in corso"}</span></div>
+      <strong>{money(group.payments.filter(payment => payment.status === "paid").reduce((sum, payment) => sum + payment.amountCents, 0))}</strong>
+    </div>
+    {group.status !== "cancelled" && <p className={styles.small}>La preparazione inizia dopo la conferma finale del creatore. Gli ingredienti delle quote pagate restano riservati.</p>}
+    <ul className={styles.participants}>{group.participants.map(person => <li key={person.id}>
+      <details><summary><strong>{person.name}</strong>{person.host ? " · Creatore" : ""}</summary>
+        {person.lines.length === 0 ? <p className={styles.small}>Non ha ancora scelto.</p> : <ul>{person.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
+          {line.quantity} × {person.quotedLines?.[index]?.name ?? names.get(line.productId) ?? "Prodotto non più nel menu"}
+          {person.quotedLines?.[index]?.composition?.choices.map(choice => <p className={styles.small} key={choice.optionId}>{choice.quantity} × {choice.name}</p>)}
+          {line.notes && <p className={styles.small}>{line.notes}</p>}
+        </li>)}</ul>}
+      </details>
+    </li>)}</ul>
+    {onRefund && <OperationalGroupPayments group={group} busy={busy} onRefund={onRefund} />}
+  </article>;
 }

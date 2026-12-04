@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupOperationalOrder, GroupSharePayment, IndividualOrder, IndividualProduct } from "@pizzaos/domain";
-import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
+import { cleanupDom, domFireEvent, domScreen, domWithin, domWaitFor, renderDom } from "@pizzaos/testing";
 import { OperationalGroupOrders, OperationalGroupPayments, OperationalOrders } from "../features/orders";
 
 // These UI assertions use only the approved observable requirements and public DTOs.
@@ -130,11 +130,11 @@ describe("shared-group operational UI public contract", () => {
     const order = canonicalOrder();
     const props = { products, busy: false, onRefresh: async () => undefined, onAction: async () => undefined, onRefund: async () => undefined };
     const view = renderDom(<OperationalOrders {...props} orders={[order]} groups={[{ ...group(), orderId: order.id }]} />);
-    expect(domScreen.getAllByText("Ordine di gruppo ancora in corso")).toHaveLength(1);
-    expect(domScreen.queryByRole("button", { name: /apri ordine/i })).toBeNull();
+    expect(domWithin(domScreen.getByRole("table")).getAllByText("Ordine di gruppo ancora in corso")).toHaveLength(1);
+    expect(domScreen.getByRole("button", { name: /apri ordine di gruppo/i })).toBeTruthy();
     expect(domScreen.queryByRole("button", { name: /accetta|prepara/i })).toBeNull();
     view.rerender(<OperationalOrders {...props} orders={[{ ...order, status: "awaiting_acceptance", payment: "paid", submittedAt: "2026-11-27T18:05:00.000Z" }]} groups={[{ ...group(), status: "submitted", orderId: order.id }]} />);
-    expect(domScreen.queryByText("Ordine di gruppo ancora in corso")).toBeNull();
+    expect(domWithin(domScreen.getByRole("table")).queryByText("Ordine di gruppo ancora in corso")).toBeNull();
     expect(domScreen.getAllByRole("button", { name: /apri ordine/i })).toHaveLength(1);
     expect(domScreen.getByRole("button", { name: /rimborsa.*Giulia/i })).toBeTruthy();
   });
