@@ -138,7 +138,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
                         onClick={() => changeQuantity(step.id, child.id, amount + 1)}>+</button>
                     </div> : <label className={box.check}><input type="checkbox" aria-label={child.name} checked={amount > 0}
                       disabled={orderingDisabled || !available && !choice || !choice && units >= rules.max}
-                      onChange={event => changeQuantity(step.id, child.id, event.target.checked ? 1 : 0)} /><span>{amount ? "Incluso" : "Includi"}</span></label>}
+                      onChange={event => changeQuantity(step.id, child.id, event.target.checked ? 1 : 0)} /><span>{amount ? "Incluso" : "Aggiungi"}</span></label>}
                   </div>
                   {choice && <>
                     <button type="button" className={box.personalize} disabled={orderingDisabled}

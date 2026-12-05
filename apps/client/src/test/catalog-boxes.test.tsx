@@ -49,14 +49,38 @@ describe("Box da catalogo: configuratore pubblico", () => {
       { stepId: "birre", productId: "ambrata", quantity: 1, removedIngredientIds: [], notes: "" }
     ] }));
   });
-  it("usa checkbox per gruppi senza ripetizioni e permette di omettere un gruppo facoltativo", () => {
+  it("usa pillole Aggiungi/Incluso accessibili senza ripetizioni e permette di omettere un gruppo facoltativo", () => {
     const parent = box(); parent.meal!.steps[0] = { ...parent.meal!.steps[0], min: 0, max: 2, allowRepeat: false };
     const { onSave } = setup(undefined, parent);
     expect(dialog().queryByRole("button", { name: "Aumenta Chiara" })).toBeNull();
-    domFireEvent.click(dialog().getByRole("checkbox", { name: /^Chiara/ }));
-    domFireEvent.click(dialog().getByRole("checkbox", { name: /^Chiara/ }));
+    const choice = dialog().getByRole("checkbox", { name: /^Chiara/ }) as HTMLInputElement;
+    expect(choice.checked).toBe(false);
+    expect(choice.parentElement?.textContent).toBe("Aggiungi");
+    domFireEvent.click(choice);
+    expect(choice.checked).toBe(true);
+    expect(choice.parentElement?.textContent).toBe("Incluso");
+    expect(onSave).not.toHaveBeenCalled();
+    domFireEvent.click(choice);
+    expect(choice.checked).toBe(false);
+    expect(choice.parentElement?.textContent).toBe("Aggiungi");
     domFireEvent.click(dialog().getByRole("button", { name: /Aggiungi al carrello/ }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSelections: [] }));
+  });
+  it("mantiene il limite delle scelte distinte e consente di rimuovere quella selezionata", () => {
+    const parent = box(); parent.meal!.steps[0] = { ...parent.meal!.steps[0], min: 1, max: 1, allowRepeat: false };
+    const { onSave } = setup(undefined, parent);
+    const chiara = dialog().getByRole("checkbox", { name: "Chiara" }) as HTMLInputElement;
+    const ambrata = dialog().getByRole("checkbox", { name: "Ambrata" }) as HTMLInputElement;
+    domFireEvent.click(chiara);
+    expect(chiara.disabled).toBe(false);
+    expect(ambrata.disabled).toBe(true);
+    domFireEvent.click(chiara);
+    expect(ambrata.disabled).toBe(false);
+    domFireEvent.click(ambrata);
+    domFireEvent.click(dialog().getByRole("button", { name: /Aggiungi al carrello/ }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSelections: [
+      { stepId: "birre", productId: "ambrata", quantity: 1, removedIngredientIds: [], notes: "" }
+    ] }));
   });
   it("annulla modifiche senza salvare o mutare la riga iniziale", () => {
     const line = saved(); const before = structuredClone(line); const { onSave, onClose } = setup(line);
