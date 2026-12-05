@@ -80,3 +80,6 @@ Verifica locale di questo intervento: lint, typecheck, build isolata e i due sce
 L’icona persona della copertina è visibile anche agli ospiti e apre il login con nome accessibile «Accedi»; per gli account autenticati apre il profilo con «Apri profilo». `OrderingMenuHeader` non presenta più il link testuale di accesso. La composizione dei menu individuale e gruppo fornisce destinazione ed etichetta in base alla sessione. [Flusso accessi](../../../../../.agents/product-definition/flows/identity-and-access.md).
 
 Verifica locale dell’accesso dalla copertina: lint, typecheck, build isolata, suite client (432 test), due casi aggiunti del menu gruppo e scenario browser ospite/autenticato superati. Nessuna nuova verifica online.
+
+
+`FoodPreferenceEditor`, consumato anche dal profilo, presenta gli allergeni in pillole selezionabili a due colonne e Salva/Cancella affiancati con uguale larghezza. Un account senza preferenze parte senza selezioni; i valori salvati vengono ripristinati. La grafica segue i controlli ingredienti, mantenendo FoodPreferencesApi e il salvataggio esplicito esistenti. [Comportamento e copertura browser](../../../../../.agents/product-definition/flows/customer-profile.md#selezione-delle-intolleranze).

@@ -178,18 +178,18 @@
 
 .foodChoices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
-  gap: 4px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 8px;
 }
 
-.foodEditor .foodChoices label, .foodControls label.filterToggle {
+.foodControls label.filterToggle {
   display: flex;
   align-items: center;
   margin: 4px 0;
   font-weight: 500;
 }
 
-.foodEditor input[type="checkbox"], .foodControls input[type="checkbox"], .dialog .option input {
+.foodControls input[type="checkbox"], .dialog .option input {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
@@ -370,3 +370,48 @@
   .dialog { inset: auto 0 0; width: 100%; margin: 0; border-radius: 22px 22px 0 0; }
   .dialogFoot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+
+/* Pill controls follow the ingredient toggle presentation within this feature. */
+.foodEditor fieldset { min-width: 0; }
+
+.foodEditor .foodChoice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--pizzaos-color-secondary) 12%, transparent);
+  background: var(--pizzaos-color-surface-muted);
+  color: var(--pizzaos-color-foreground-muted);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 800;
+  text-align: left;
+  overflow-wrap: normal;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.foodEditor .foodChoice[aria-pressed="true"] {
+  border-color: rgba(var(--pizzaos-color-primary-rgb), .2);
+  background: rgba(var(--pizzaos-color-primary-rgb), .08);
+  color: var(--pizzaos-color-primary-text);
+}
+
+.foodChoiceIndicator {
+  flex: 0 0 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: .45;
+}
+
+.foodChoice[aria-pressed="true"] .foodChoiceIndicator { opacity: 1; }
+.foodChoice:focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.foodChoice:disabled { cursor: default; }
+
+.foodActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.foodActions > button { width: 100%; min-width: 0; }

@@ -73,17 +73,18 @@ export function FoodPreferenceEditor({ preferences }: { preferences: MenuPrefere
       <legend>Allergeni da evitare</legend>
       <div className={styles.foodChoices}>{MENU_ALLERGENS.map(allergen => {
         const selected = foodMatches([allergen], picked).length > 0;
-        return <label key={allergen}>
-          <input type="checkbox" checked={selected} onChange={() => {
+        return <button key={allergen} type="button" className={styles.foodChoice} aria-pressed={selected} onClick={() => {
             const next = selected ? picked.filter(value => menuAllergenKey(value) !== menuAllergenKey(allergen)) : [...picked, allergen];
             if (preferences.authenticated) setEditing(next);
             else void preferences.save(next);
-          }} />{allergen}
-        </label>;
+          }}>
+          <span className={styles.foodChoiceIndicator} aria-hidden="true" />
+          <span>{allergen}</span>
+        </button>;
       })}</div>
       {preferences.authenticated && <div className={styles.foodActions}>
-        <button type="button" disabled={editing === null} onClick={async () => { if (await preferences.save(picked)) setEditing(null); }}>Salva preferenze</button>
-        <button type="button" disabled={!picked.length} onClick={async () => { if (await preferences.save([])) setEditing(null); }}>Cancella preferenze</button>
+        <button type="button" disabled={editing === null} onClick={async () => { if (await preferences.save(picked)) setEditing(null); }}>Salva</button>
+        <button type="button" disabled={!picked.length} onClick={async () => { if (await preferences.save([])) setEditing(null); }}>Cancella</button>
       </div>}
     </fieldset>
     {preferences.message && <p role="status">{preferences.message}</p>}

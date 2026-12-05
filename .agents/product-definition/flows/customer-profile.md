@@ -85,3 +85,13 @@ Entrambe generano coupon personali a uso singolo con condizioni economiche corre
 Orari distinti per inattività, compleanno e recensione, inizialmente 10:00, nel fuso sede con DST. Campagne manuali mantengono data e ora. Nuove impostazioni valgono per nuove programmazioni; pendenti conservano configurazione, orario e riferimento al modello anche dopo disattivazione, ricontrollando consenso, idoneità e condizioni correnti del modello. Invii che perdono l'orario slittano al prossimo orario giornaliero; compleanno solo dentro la finestra.
 
 Configurazione expected/value per soli campi intenzionali: omissione conserva; null svuota collegamenti solo se configurazione risultante disattivata. Permessi verificati nel commit, campi indipendenti conservati e conflitto stesso campo rifiuta l'intero comando. Editor autosave conserva bozze/precondizioni su coda, letture tardive, invalidazioni e cambio sede; esiti incerti riletti prima del retry. Ultimo completamento, claim e assegnazione sono serializzati nel servizio autorevole, senza dipendere da letture del browser. Provider esterni ai lock, chiavi stabili e registro durevole distinguono pendente, inviato, saltato, fallito e incerto. Nessuna prova online implicita. Verifiche e limiti dell’incremento nel [riesame](../../design/2026-12-04-marketing-automations/REVIEW.md).
+
+
+## Selezione delle intolleranze
+
+Grafica approvata il 5 dicembre 2026: il pannello usa pillole a due colonne con indicatore e nome dell'allergene all'interno, secondo i controlli ingredienti. Senza preferenze salvate tutte le pillole sono inizialmente non selezionate, attivabili con clic, Invio o Spazio; un secondo azionamento deseleziona. Le preferenze salvate vengono ripristinate. Lo stato usa aria-pressed; caricamento e salvataggio bloccano temporaneamente i controlli.
+
+La selezione resta in bozza fino a Salva; Cancella svuota le preferenze tramite FoodPreferencesApi esistente. I pulsanti sono affiancati e dividono in parti uguali lo spazio disponibile, al netto della distanza. Proprietario, autorizzazioni e semantica delle scritture esistenti restano invariati. In caso di errore la bozza rimane modificabile. Copertura browser: caso «intolleranze» in tests/e2e/checkout-profile.spec.ts, inclusi stato iniziale, alternanza, tastiera, salvataggio/ricaricamento, cancellazione e larghezza alle viewport 320, 390 e 1280. Le fixture locali non attestano un rilascio online.
+
+
+Verifica locale dell'incremento: lint, typecheck, build client isolata, 614 test client e prova browser dedicata superati. Screenshot controllati alle tre larghezze; nessuna prova online eseguita.

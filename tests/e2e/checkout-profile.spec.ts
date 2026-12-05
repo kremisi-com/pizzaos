@@ -101,3 +101,36 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
     expect(errors).toEqual([]);
   } finally { await operator.close(); }
 });
+
+
+test("intolleranze: pillole inizialmente spente, salvataggio e cancellazione", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
+  await page.goto(`${origin}/ordina/profilo?sede=roma`);
+  await page.locator("#preferenze-alimentari > summary").click();
+  const panel = page.locator("#preferenze-alimentari");
+  const gluten = panel.getByRole("button", { name: "Glutine", exact: true });
+  const save = panel.getByRole("button", { name: "Salva", exact: true });
+  const clear = panel.getByRole("button", { name: "Cancella", exact: true });
+  await expect(gluten).toBeEnabled();
+  await expect(panel.getByRole("checkbox")).toHaveCount(0);
+  await expect(panel.locator('button[aria-pressed="false"]')).toHaveCount(15);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const left = (await save.boundingBox())!; const right = (await clear.boundingBox())!;
+    expect(Math.abs(left.width - right.width)).toBeLessThan(1);
+    expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await panel.screenshot({ path: `test-results/checkout-profile/intolleranze-${width}.png` });
+  }
+  await gluten.click(); await expect(gluten).toHaveAttribute("aria-pressed", "true");
+  await gluten.click(); await expect(gluten).toHaveAttribute("aria-pressed", "false");
+  await gluten.focus(); await page.keyboard.press("Space");
+  await expect(gluten).toHaveAttribute("aria-pressed", "true");
+  await save.click(); await expect(panel.getByRole("status")).toHaveText("Preferenze salvate.");
+  await page.reload(); await page.locator("#preferenze-alimentari > summary").click();
+  await expect(gluten).toHaveAttribute("aria-pressed", "true");
+  await clear.click(); await expect(gluten).toHaveAttribute("aria-pressed", "false");
+  await page.reload(); await page.locator("#preferenze-alimentari > summary").click();
+  await expect(gluten).toBeEnabled();
+  await expect(panel.locator('button[aria-pressed="false"]')).toHaveCount(15);
+});
