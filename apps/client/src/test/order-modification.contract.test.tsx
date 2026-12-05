@@ -416,14 +416,14 @@ describe("schermata pubblica modifica ordine", () => {
     await act(async () => { updated.resolve(fixture().quote); await updated.promise; });
   });
 
-  it("recupera un'aggiunta carta pending con reconcile senza duplicare le aggiunte", async () => {
+  it.each(["awaiting_acceptance", "accepted"] as const)("recupera un'aggiunta carta pending anche in stato %s senza duplicare le aggiunte", async status => {
     const { api, state, quote } = fixture(); const { draft, raw } = seed(); const onExit = vi.fn();
     const pending: NonNullable<IndividualOrder["additions"]>[number] = {
       id: "aggiunta-pending", lines: additions, quote: quote.quote, deltaCents: 600, method: "card", payment: "processing", applied: false,
       providerIntentId: "pi_addition", refundId: null, refundAttempt: 0, reservationExpiresAt: null, reservationReleased: false,
       createdAt: new Date().toISOString()
     };
-    state.orders = [order({ method: "card", payment: "paid", additions: [pending] })];
+    state.orders = [order({ status, method: "card", payment: "paid", additions: [pending] })];
     vi.mocked(api.reconcile).mockResolvedValue({ order: order({ method: "card", payment: "paid", quote: quote.quote,
       additions: [{ ...pending, payment: "paid", applied: true }], revision: 3 }) });
     render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} />);
@@ -484,8 +484,52 @@ describe("schermata pubblica modifica ordine", () => {
     await waitFor(() => expect(unusable(screen.queryByRole("button", { name: /Conferma aggiunta/ }))).toBe(true));
     expect(api.additions).not.toHaveBeenCalled();
     expect(api.checkout).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Annulla modifica ordine" }));
+    if (["accepted", "cancelled", "completed"].includes(context)) {
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Torna al carrello" }));
+    } else fireEvent.click(screen.getByRole("button", { name: "Annulla modifica ordine" }));
     expect(onExit).toHaveBeenCalledWith();
+    expect(window.localStorage.getItem(standardKey)).toBe(raw);
+  });
+
+  it.each(["menu", "cart", "checkout"] as const)("l'accettazione interrompe %s con un modal e ripristina il carrello standard", async view => {
+    const { api, state } = fixture(); const { draft, raw } = seed(); const onExit = vi.fn();
+    const page = render(<OrderModificationScreen api={api} draft={draft} view={view} onExit={onExit} />);
+    await screen.findByRole("button", { name: "Annulla modifica ordine" });
+    if (view === "checkout") await verifyQuote();
+    else await screen.findByText(view === "cart" ? /Pizza acquistata/ : "Il menu");
+    state.orders = [order({ status: "accepted", revision: 2 })];
+    page.rerender(<OrderModificationScreen api={api} draft={draft} view={view} onExit={onExit} refreshVersion={1} />);
+    const dialog = await screen.findByRole("dialog", { name: "Ordine accettato" });
+    const back = within(dialog).getByRole("button", { name: "Torna al carrello" });
+    expect(document.activeElement).toBe(back);
+    expect(screen.queryByRole("button", { name: "Aggiungi Bibita" })).toBeNull();
+    expect(screen.queryByLabelText("Note per Bibita")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Conferma aggiunta/ })).toBeNull();
+    fireEvent.click(back);
+    expect(onExit).toHaveBeenCalledWith();
+    expect(readOrderModification(window.localStorage)).toBeNull();
+    expect(window.localStorage.getItem(standardKey)).toBe(raw);
+    for (const port of [api.action, api.additions, api.checkout, api.reconcile]) expect(port).not.toHaveBeenCalled();
+  });
+
+  it("ignora una rilettura superata e Escape termina soltanto la modifica visualizzata", async () => {
+    const { api, state } = fixture(); const { draft, raw } = seed(); const onExit = vi.fn();
+    const page = render(<OrderModificationScreen api={api} draft={draft} view="menu" onExit={onExit} />);
+    await screen.findByRole("button", { name: "Aggiungi Bibita" });
+    const stale = deferred<IndividualOrder[]>();
+    vi.mocked(api.orders).mockReturnValueOnce(stale.promise);
+    page.rerender(<OrderModificationScreen api={api} draft={draft} view="menu" onExit={onExit} refreshVersion={1} />);
+    state.orders = [order({ status: "accepted", revision: 3 })];
+    page.rerender(<OrderModificationScreen api={api} draft={draft} view="menu" onExit={onExit} refreshVersion={2} />);
+    const dialog = await screen.findByRole("dialog", { name: "Ordine accettato" });
+    await act(async () => { stale.resolve([order({ revision: 2 })]); await stale.promise; });
+    expect(screen.getByRole("dialog", { name: "Ordine accettato" })).toBe(dialog);
+    endOrderModification(window.localStorage, draft.id);
+    const newer = beginOrderModification(window.localStorage, order({ id: "altro-ordine" }));
+    fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
+    expect(onExit).toHaveBeenCalledWith();
+    expect(readOrderModification(window.localStorage)?.id).toBe(newer.id);
     expect(window.localStorage.getItem(standardKey)).toBe(raw);
   });
 });

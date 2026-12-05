@@ -82,4 +82,30 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   expect(current).toHaveLength(1);
   expect(current[0].additions?.filter(addition => addition.applied)).toHaveLength(1);
   expect(current[0].quote.totalCents).toBe(1600);
+
+  await page.getByRole("button", { name: "Aggiungi prodotti", exact: true }).click();
+  await page.getByRole("link", { name: /Sfoglia il menu/ }).click();
+  await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
+  const accepted = await page.request.post("http://127.0.0.1:3764/v1/pilot/orders/" + order.id + "/actions", {
+    headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": origin, origin, cookie: "pizzaos-e2e-actor=operator" },
+    data: { action: "accept" }
+  });
+  expect(accepted.ok(), await accepted.text()).toBe(true);
+  // The isolated fixture has no external realtime transport: reload requests the authoritative state.
+  await page.reload();
+  const ended = page.getByRole("dialog", { name: "Ordine accettato" });
+  await expect(ended).toBeVisible();
+  await expect(ended.getByRole("button", { name: "Torna al carrello" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toHaveCount(0);
+  for (const width of [375, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`modifica-accettata-${width}.png`), fullPage: true });
+  }
+  await ended.getByRole("button", { name: "Torna al carrello" }).click();
+  await expect(page).toHaveURL(`${origin}/ordina/carrello`);
+  await expect(page.getByRole("heading", { name: "Carrello", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Nota carrello standard");
+  expect(await page.evaluate(() => localStorage.getItem("pizzaos.order-modification.v1"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("pizzaos.individual-cart.v1"))).toBe(standard);
 });

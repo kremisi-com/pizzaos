@@ -574,3 +574,8 @@ Andrea conferma nome, telefono e prima data di nascita salvati insieme tramite �
 ## Pillole delle intolleranze nel client — 5 dicembre 2026
 
 Andrea approva la grafica generata e ne richiede l'implementazione: sostituire i checkbox delle intolleranze con pillole nello stile dei controlli ingredienti, nome all'interno, inizialmente non selezionate e attivabili al clic. Pulsanti Salva e Cancella affiancati al 50% dello spazio disponibile. Le preferenze esistenti restano recuperate dal servizio. [Flusso proprietario](flows/customer-profile.md#selezione-delle-intolleranze).
+
+
+## Fine della modifica dopo accettazione — 5 dicembre 2026
+
+Andrea richiede un modal che comunichi l’accettazione dell’ordine e l’impossibilità di modificarlo, con annullamento della modifica e ritorno al carrello standard. La chiusura dell’avviso ripristina il carrello conservato; il recupero dei pagamenti già avviati resta disponibile. [Flusso proprietario](flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello).

@@ -29,6 +29,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   const [exiting, setExiting] = useState(false);
   const generation = useRef(0);
   const cartRef = useRef(cart);
+  const endedDialog = useRef<HTMLDialogElement>(null);
   const preferences = useMenuPreferences(preferencesApi, valid ? draft.customerId : undefined);
   useStoreClientTheme(store);
   useEffect(() => {
@@ -65,6 +66,15 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   }, [draft.id, draft.orderId]);
   const refresh = useCallback(async () => { setReload(value => value + 1); }, []);
   const recovering = savedAttempt || Boolean(order?.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
+  const ended = valid && !loading && loadedContext === contextRevision && !recovering && !paying
+    && Boolean(order && !["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+  useEffect(() => {
+    const dialog = endedDialog.current;
+    if (!ended || !dialog) return;
+    if (dialog.showModal) dialog.showModal();
+    else dialog.setAttribute("open", "");
+    dialog.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [ended]);
   const editable = valid && !loading && loadedContext === contextRevision && !error && !blocked && !recovering && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
   function change(next: IndividualCart) {
     if (!editable || locked) return;
@@ -100,6 +110,16 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
       details={<>{line.notes && <p>{line.notes}</p>}<MealCompositionDetails composition={line.composition} />
         {Boolean(line.composition?.choices.length) && <p>{line.composition?.choices.map(choice => `${choice.quantity} × ${choice.name}`).join(", ")}</p>}</>} />)}
   </section> : null;
+
+  if (ended) return <main className={styles.page}>
+    <dialog ref={endedDialog} className={styles.endedDialog} aria-labelledby="modification-ended-title" aria-describedby="modification-ended-description"
+      onCancel={event => { event.preventDefault(); exit(); }}>
+      <h2 id="modification-ended-title">{order?.status === "cancelled" ? "Ordine annullato" : "Ordine accettato"}</h2>
+      <p id="modification-ended-description">{order?.status === "cancelled" ? "L’ordine è stato annullato" : "L’ordine è stato accettato"} e non è più possibile modificarlo. La modifica ordine viene annullata e tornerai al carrello standard.</p>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <button className={styles.link} type="button" disabled={exiting} onClick={() => exit()}>Torna al carrello</button>
+    </dialog>
+  </main>;
 
   return <main className={styles.page}>
     {view === "checkout" && <div className={styles.content}>{checkoutHeader}</div>}

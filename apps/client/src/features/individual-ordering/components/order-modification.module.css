@@ -1,4 +1,9 @@
 .page { background: var(--pizzaos-color-background); color: var(--pizzaos-color-foreground); --order-dock-width: 520px; }
+.endedDialog { box-sizing: border-box; width: calc(100% - 40px); max-width: 480px; max-height: 85dvh; overflow-y: auto; padding: 28px; border: 1px solid var(--pizzaos-color-border); border-radius: 24px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); }
+.endedDialog::backdrop { background: rgb(0 0 0 / 45%); }
+.endedDialog h2 { margin: 0 0 16px; font-size: 1.4rem; }
+.endedDialog p { line-height: 1.5; }
+.endedDialog button { width: 100%; margin-top: 8px; }
 .content { max-width: 520px; margin: 0 auto; padding: 24px 20px; min-width: 0; }
 .context { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--pizzaos-color-primary); border-radius: 16px; background: var(--pizzaos-color-primary-soft); overflow-wrap: anywhere; }
 .context p { margin: 0; line-height: 1.5; }
