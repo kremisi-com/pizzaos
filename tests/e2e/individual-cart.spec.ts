@@ -50,15 +50,33 @@ test("il carrello attende un catalogo lento senza mostrare identificativi o fals
   try {
     await page.goto(`${clientOrigin}/ordina/carrello`);
     await requested;
-    await expect(page.getByText("Caricamento del menu…", { exact: true })).toBeVisible();
     const loader = page.getByRole("status").filter({ hasText: "Caricamento del menu…" });
-    const pizza = loader.locator("svg");
+    await expect(loader).toBeVisible();
+    const accessibleLabel = page.getByText("Caricamento del menu…", { exact: true });
+    await expect(accessibleLabel).toHaveCSS("clip-path", "inset(50%)");
+    await expect(accessibleLabel).toHaveCSS("width", "1px");
+    await expect(accessibleLabel).toHaveCSS("height", "1px");
+    const pizza = loader.locator('[aria-hidden="true"]');
     await expect(pizza).toBeVisible();
     await expect(pizza).toHaveAttribute("aria-hidden", "true");
+    const dimensions = await pizza.boundingBox();
+    const main = await page.locator("body > main").boundingBox();
+    if (!dimensions || !main) throw new Error("Loader o area dei contenuti senza dimensioni");
+    expect(dimensions.width).toBe(115);
+    expect(dimensions.height).toBe(115);
+    expect(Math.abs(dimensions.y + dimensions.height / 2 - main.y - main.height / 2)).toBeLessThan(2);
+    const imageLoaded = await pizza.locator("span").first().evaluate(async slice => {
+      const source = getComputedStyle(slice).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+      if (!source) return false;
+      const image = new Image(); image.src = source;
+      await image.decode();
+      return image.naturalWidth === 345;
+    });
+    expect(imageLoaded).toBe(true);
     await expect.poll(() => pizza.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(8);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect.poll(() => pizza.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
-    expect(await pizza.locator("g[style]").evaluateAll(slices => slices.every(slice =>
+    expect(await pizza.locator("span").evaluateAll(slices => slices.every(slice =>
       getComputedStyle(slice).opacity === "1" && getComputedStyle(slice).transform === "none"
     ))).toBe(true);
     await expect(page.getByRole("button", { name: "Carrello", exact: true })).toBeEnabled();
@@ -71,7 +89,7 @@ test("il carrello attende un catalogo lento senza mostrare identificativi o fals
     // Script-paused CSS animations can remain associated with their effects after a media change.
     const frames = await pizza.evaluate(element => {
       const animations = element.getAnimations({ subtree: true });
-      const slices = Array.from(element.querySelectorAll("g[style]"));
+      const slices = Array.from(element.children);
       const snapshot = (time: number) => {
         animations.forEach(animation => { animation.pause(); animation.currentTime = time; });
         return slices.map(slice => ({ opacity: Number(getComputedStyle(slice).opacity), transform: getComputedStyle(slice).transform }));
