@@ -50,6 +50,58 @@ function ports(group: GroupSnapshot = initial) {
 
 describe("carrello condiviso persistente", () => {
 
+  it.each(["customization_changed", "product_unavailable", "inventory_changed"])("porta al carrello per %s senza ripetere una verifica identica", async code => {
+    const { api, individualApi } = ports();
+    vi.mocked(api.quote).mockRejectedValue(Object.assign(new Error("Conflitto"), { code }));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    const correction = await screen.findByRole("link", { name: "Correggi il carrello" });
+    expect(correction.getAttribute("href")).toBe("/ordina/carrello");
+    expect(screen.queryByRole("button", { name: "Riprova caricamento" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Conferma e invia ordine" })).toHaveProperty("disabled", true);
+    expect(api.quote).toHaveBeenCalledTimes(1);
+    expect(api.replaceLines).not.toHaveBeenCalled();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it.each(["slot_unavailable", "outside_delivery_area", "coupon_unavailable", "unauthorized", "invalid_input", "revision_conflict"])("non propone un retry tecnico per %s", async code => {
+    const { api, individualApi } = ports();
+    vi.mocked(api.quote).mockRejectedValue(Object.assign(new Error("Scelte da correggere"), { code }));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: "Riprova caricamento" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Correggi il carrello" })).toBeNull();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it.each(["service_unavailable", "internal_error", "rate_limited", "network"])("ripete la sola verifica dopo un errore tecnico %s", async code => {
+    const { api, individualApi } = ports();
+    const failure = code === "network" ? new TypeError("Failed to fetch") : Object.assign(new Error("Servizio interrotto"), { code });
+    vi.mocked(api.quote).mockRejectedValueOnce(failure);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Riprova caricamento" }));
+    await screen.findByLabelText("Riepilogo da confermare");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Riprova caricamento" })).toBeNull();
+    expect(api.quote).toHaveBeenCalledTimes(2);
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("rimuove il conflitto dopo una revisione corretta senza inviare l’ordine", async () => {
+    const { api, individualApi } = ports();
+    vi.mocked(api.quote).mockRejectedValueOnce(Object.assign(new Error("Extra non più disponibile"), { code: "customization_changed" }));
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByRole("link", { name: "Correggi il carrello" });
+    vi.mocked(api.read).mockResolvedValue({ ...structuredClone(initial), revision: 3 });
+    const nextQuote = await api.quote("group", { revision: 3, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockResolvedValue({ ...nextQuote, revision: 3 });
+    view.rerender(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" refreshVersion={1} />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    expect(screen.queryByRole("link", { name: "Correggi il carrello" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(api.quote).toHaveBeenLastCalledWith("group", expect.objectContaining({ revision: 3 }));
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("una rilettura concorrente con revisione nuova=%s non perde il controllo finale", async changed => {
     const { api, individualApi } = ports();
     const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });

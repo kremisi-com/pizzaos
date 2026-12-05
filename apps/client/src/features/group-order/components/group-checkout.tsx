@@ -26,6 +26,7 @@ interface GroupCheckoutProps {
   busy: boolean;
   pending: boolean;
   error: string;
+  errorRecovery: "cart" | "retry" | null;
   outsideDeliveryArea?: boolean;
   cardReady: boolean;
   canConfirm: boolean;
@@ -44,7 +45,7 @@ interface GroupCheckoutProps {
 
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
-  phone, method, busy, pending, error, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
+  phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
   const id = useId();
   const hasLines = group.participants.some(person => person.lines.length > 0);
@@ -122,7 +123,10 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         <div className={styles.total}><dt>Da pagare</dt><dd>{money(remaining ?? 0)}</dd></div>
       </dl>
     </CheckoutSummary>}
-    {error && !quote && !pending && session?.actor && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>Riprova caricamento</button>}
+    {error && !quote && !pending && !busy && session?.actor && <>
+      {errorRecovery === "cart" && <a className={styles.secondary} href="/ordina/carrello">Correggi il carrello</a>}
+      {errorRecovery === "retry" && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>Riprova caricamento</button>}
+    </>}
     {!hasLines && !pending && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
       <a className={styles.secondary} href="/ordina#il-menu">Sfoglia il menu</a>

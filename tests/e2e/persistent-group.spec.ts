@@ -41,6 +41,43 @@ test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi
 });
 
 
+test("il checkout gruppo distingue conflitti da correggere e retry tecnici", async ({ browser }, testInfo) => {
+  const { context, page } = await account(browser, "alice");
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${clientOrigin}/ordina`);
+    await resetActive(page);
+    await addProduct(page);
+    await page.goto(`${clientOrigin}/ordina/gruppo`);
+    const { id } = await invitation(page);
+    const before = await snapshot(page, id);
+    let failure = "customization_changed";
+    await page.route(`**/api/pilot/v1/pilot/groups/${id}/quote`, route => failure
+      ? route.fulfill({ status: failure === "service_unavailable" ? 503 : 409, json: { code: failure, message: "Verifica non riuscita" } })
+      : route.continue());
+    await checkout(page);
+    const correction = page.getByRole("link", { name: "Correggi il carrello", exact: true });
+    await expect(correction).toBeVisible();
+    await expect(page.getByRole("button", { name: "Riprova caricamento" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferma e invia ordine" })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath("group-customization-conflict-mobile.png"), fullPage: true });
+    await correction.click();
+    await expect(page).toHaveURL(/\/ordina\/carrello$/);
+    expect((await snapshot(page, id)).participants).toEqual(before.participants);
+    failure = "service_unavailable";
+    await checkout(page);
+    const retry = page.getByRole("button", { name: "Riprova caricamento", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(correction).toHaveCount(0);
+    failure = "";
+    await retry.click();
+    await expect(page.getByLabel("Riepilogo da confermare")).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Conferma e invia ordine" })).toBeEnabled();
+    expect((await snapshot(page, id)).status).toBe("open");
+  } finally { await context.close(); }
+});
+
 async function account(browser: Browser, identity?: "alice" | "bob" | "operator", origin = clientOrigin) {
   const context = await browser.newContext();
   if (identity) await context.addCookies([{ name: "pizzaos-e2e-actor", value: identity, url: origin }]);

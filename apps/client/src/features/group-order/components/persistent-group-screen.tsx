@@ -36,6 +36,13 @@ const paymentLabels: Record<GroupSharePayment["status"], string> = {
   processing: "Pagamento in verifica", requires_action: "Pagamento da completare", failed: "Pagamento non riuscito",
   paid: "Pagato", refund_pending: "Rimborso in corso", refunded: "Rimborsato", refund_failed: "Rimborso da verificare"
 };
+function checkoutRecovery(value: unknown): "cart" | "retry" | null {
+  const code = value && typeof value === "object" && "code" in value ? String(value.code) : "";
+  if (["customization_changed", "product_unavailable", "inventory_changed"].includes(code)) return "cart";
+  if (!code || ["service_unavailable", "internal_error", "rate_limited"].includes(code)) return "retry";
+  return null;
+}
+
 function errorText(value: unknown): string {
   const code = value && typeof value === "object" && "code" in value ? String(value.code) : "";
   const messages: Record<string, string> = {
@@ -172,6 +179,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   }, [refundOpen]);
   const [localPending, setLocalPending] = useState(false);
   const [error, setError] = useState("");
+  const [errorRecovery, setErrorRecovery] = useState<"cart" | "retry" | null>(null);
   const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
   const [connection, setConnection] = useState("");
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -262,9 +270,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
 
   async function run(work: () => Promise<void>) {
     if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError(""); setOutsideDeliveryArea(false);
+    busyRef.current = true; setBusy(true); setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false);
     try { await work(); }
-    catch (failure) { setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area")); if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") transitionAttempt.current = null; setError(errorText(failure)); invalidateQuote(); if (activeId) await refresh().catch(() => {}); }
+    catch (failure) { setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area")); if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") transitionAttempt.current = null; setError(errorText(failure)); setErrorRecovery(checkoutRecovery(failure)); invalidateQuote(); if (activeId) await refresh().catch(() => {}); }
     finally { busyRef.current = false; setBusy(false); }
   }
   async function runSharePayment(phase: "pay" | "changed" | "recover", work: () => Promise<void>) {
@@ -280,7 +288,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     applyGroup(await api.replaceLines(current.id, { participantId, revision: current.revision, lines }));
   }
   function changeFulfillment(next: GroupFulfillment) {
-    if (outsideDeliveryArea) { setError(""); setOutsideDeliveryArea(false); }
+    if (outsideDeliveryArea) { setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false); }
     fulfillmentRef.current = next; setFulfillment(next); invalidateQuote();
   }
   async function acceptResult(next: IndividualCheckoutResult) {
@@ -366,13 +374,13 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
     const request = ++quoteRequest.current;
     let active = true;
-    setQuote(null); setError(""); setOutsideDeliveryArea(false);
+    setQuote(null); setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false);
     const timer = setTimeout(() => {
       void api.quote(quoteGroupId, { revision: quoteGroupRevision, fulfillment }).then(next => {
         if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) setQuote(next);
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
-        setError(errorText(failure));
+        setError(errorText(failure)); setErrorRecovery(checkoutRecovery(failure));
         setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
       });
     }, 250);
@@ -560,7 +568,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       {view === "checkout" && host && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
-        phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
+        phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => setQuoteRetry(value => value + 1)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
