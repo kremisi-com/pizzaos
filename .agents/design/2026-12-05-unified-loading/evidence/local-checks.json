@@ -1,0 +1,319 @@
+{
+  "environment": "Local isolated fixtures; Node24.22.3/PostgreSQL18; production build dedicated UI tests",
+  "client": {
+    "files": 85,
+    "passed": 749,
+    "failed": 0,
+    "skipped": 0
+  },
+  "checks": [
+    "client lint",
+    "client typecheck",
+    "architecture",
+    "isolated production client build",
+    "POC production builds"
+  ],
+  "browser": [
+    {
+      "suite": "poc",
+      "report": "browser-poc-1796483293592.json",
+      "startTime": "2026-12-05T15:09:29.165Z",
+      "duration": 17620.971,
+      "expected": 8,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "realtime",
+      "report": "browser-realtime-1796483387939.json",
+      "startTime": "2026-12-05T15:09:49.771Z",
+      "duration": 26985.749,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "individual",
+      "report": "browser-individual-1796483416801.json",
+      "startTime": "2026-12-05T15:10:18.423Z",
+      "duration": 74417.753,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-alignment",
+      "report": "browser-checkout-alignment-1796483492895.json",
+      "startTime": "2026-12-05T15:11:34.497Z",
+      "duration": 75935.567,
+      "expected": 17,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-profile",
+      "report": "browser-checkout-profile-1796483570481.json",
+      "startTime": "2026-12-05T15:12:52.016Z",
+      "duration": 37943.848000000005,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-timing",
+      "expected": 2,
+      "source": "Independent full CLI run: 2 passed (30s); last-run passed, no JSON reporter. Initial expectations updated to approved loader-only state."
+    },
+    {
+      "suite": "customer-orders",
+      "report": "browser-customer-orders-1796483758120.json",
+      "startTime": "2026-12-05T15:15:59.916Z",
+      "duration": 51365.152,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "order-modification",
+      "report": "browser-order-modification-1796483811349.json",
+      "startTime": "2026-12-05T15:16:53.152Z",
+      "duration": 30682.937,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "group-ordering",
+      "expected": 13,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "source": [
+        "browser-group-ordering-1796483843896.json",
+        "unified-loading-group-focus.json"
+      ],
+      "note": "12 scenarios passed in full run; recovery case passed after making browser focus restoration explicit. No data polling or runtime change."
+    },
+    {
+      "suite": "order-calendar",
+      "report": "browser-order-calendar-1796484021662.json",
+      "startTime": "2026-12-05T15:20:23.527Z",
+      "duration": 47942.454,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "menu-ordering",
+      "report": "browser-menu-ordering-1796484071572.json",
+      "startTime": "2026-12-05T15:21:15.993Z",
+      "duration": 255450.276,
+      "expected": 42,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "inventory-extras",
+      "report": "browser-inventory-extras-1796484331549.json",
+      "startTime": "2026-12-05T15:25:33.462Z",
+      "duration": 45269.871999999996,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "menu-publication",
+      "report": "browser-menu-publication-1796484378785.json",
+      "startTime": "2026-12-05T15:26:20.616Z",
+      "duration": 15999.069,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "stock-policy",
+      "report": "browser-stock-policy-1796484396669.json",
+      "startTime": "2026-12-05T15:26:38.463Z",
+      "duration": 39411.189,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "promotions-loyalty",
+      "report": "browser-promotions-loyalty-1796484526148.json",
+      "startTime": "2026-12-05T15:28:47.951Z",
+      "duration": 65347.062,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "customer-marketing",
+      "report": "browser-customer-marketing-1796484593369.json",
+      "startTime": "2026-12-05T15:29:55.253Z",
+      "duration": 23162.946,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "operational-emails",
+      "report": "browser-operational-emails-1796484618481.json",
+      "startTime": "2026-12-05T15:30:20.306Z",
+      "duration": 46108.941,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "pilot-extensions",
+      "report": "browser-pilot-extensions-1796484666493.json",
+      "startTime": "2026-12-05T15:31:08.766Z",
+      "duration": 26179.135,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "operational-domains",
+      "report": "browser-operational-domains-1796484695012.json",
+      "startTime": "2026-12-05T15:31:37.220Z",
+      "duration": 22219.548000000003,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-subdomains",
+      "report": "browser-store-subdomains-1796484719494.json",
+      "startTime": "2026-12-05T15:32:01.458Z",
+      "duration": 44471.861999999994,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "session-demo",
+      "report": "browser-session-demo-1796484765997.json",
+      "startTime": "2026-12-05T15:32:48.028Z",
+      "duration": 65023.359000000004,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "brand-alignment",
+      "report": "browser-brand-alignment-1796484833108.json",
+      "startTime": "2026-12-05T15:33:54.979Z",
+      "duration": 72886.919,
+      "expected": 9,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-logo",
+      "report": "browser-store-logo-1796484907929.json",
+      "startTime": "2026-12-05T15:35:09.738Z",
+      "duration": 46095.621,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-logo-presentation",
+      "report": "browser-store-logo-presentation-1796484955912.json",
+      "startTime": "2026-12-05T15:35:57.709Z",
+      "duration": 27609.911,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-header",
+      "report": "browser-store-header-1796484985380.json",
+      "startTime": "2026-12-05T15:36:27.213Z",
+      "duration": 27819.987,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-information",
+      "report": "browser-store-information-1796485015089.json",
+      "startTime": "2026-12-05T15:36:56.920Z",
+      "duration": 31832.187,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-client-palette",
+      "report": "browser-store-client-palette-1796485048806.json",
+      "startTime": "2026-12-05T15:37:30.605Z",
+      "duration": 39157.706999999995,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "order-push",
+      "report": "browser-order-push-1796485089817.json",
+      "startTime": "2026-12-05T15:38:11.594Z",
+      "duration": 33959.089,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "landing-poc",
+      "report": "browser-landing-poc-1796485125611.json",
+      "startTime": "2026-12-05T15:38:47.408Z",
+      "duration": 25103.018,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  ],
+  "dedicated": {
+    "startTime": "2026-12-05T15:05:08.377Z",
+    "duration": 49802.43,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "notes": [
+    "Full browser gate resumed after test expectations updated for approved UI.",
+    "A fixture ECONNRESET on orders GET was followed by a clean full promotions-loyalty run (2 passed).",
+    "Store-subdomain dev-server log included generated webpack static-path errors although all 3 scenarios passed; production build and dedicated browser checks passed. Online release smoke is separate.",
+    "Sequential loader also checked using requestAnimationFrame observer, four viewports, same connected presenter, zero recorded visibility/content violations."
+  ]
+}

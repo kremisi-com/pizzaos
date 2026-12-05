@@ -51,7 +51,6 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const [contextEpoch, setContextEpoch] = useState(epoch);
   const [contextError, setContextError] = useState("");
   const [contextPending, setContextPending] = useState(false);
-  const [contextFetching, setContextFetching] = useState(false);
   const [cartGeneration, setCartGeneration] = useState(bootstrap?.cartGeneration ?? "");
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferError, setTransferError] = useState("");
@@ -102,7 +101,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     window.addEventListener("storage", storageChanged);
     setContextError("");
     if (knownContextEpoch.current !== epoch) contextMustVerify.current = true;
-    setContextFetching(true); setContextPending(contextMustVerify.current);
+    setContextPending(contextMustVerify.current);
     // Independent identity/catalog work starts before the authoritative cart-mode gate.
     const identityRead = api.session();
     void identityRead.catch(() => { /* The cart-mode gate below owns bootstrap retry. */ });
@@ -133,7 +132,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
         contextMustVerify.current = true; setContextPending(true);
         setContextError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare il carrello.");
       }
-    }).finally(() => { if (alive && request === contextRequest.current) setContextFetching(false); });
+    });
     return () => { alive = false; window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); window.removeEventListener("focus", refreshContext); window.removeEventListener("storage", storageChanged); };
   }, [api, data, groupsApi, requestContext, contextVersion, epoch]);
   const active = contextEpoch === epoch ? sharedContext?.groups.find(group => group.id === sharedContext.activeId && !["submitted", "cancelled"].includes(group.status)) : undefined;
@@ -155,7 +154,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const connection = updatesMessage(updateState);
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
   const contextFeedback = contextError ? <div role="alert"><p>{contextError}</p><button type="button" onClick={() => requestContext(true)}>Riprova</button></div>
-    : sharedContext && contextFetching ? <PizzaLoading compact label="Caricamento del carrello…" /> : null;
+    : null;
   const contextReady = !contextError && !contextPending;
   if (contextEpoch !== epoch) return contextError ? contextFeedback : <PizzaLoading label="Caricamento del carrello…" />;
   if (contextError && !sharedContext) return contextFeedback;

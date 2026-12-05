@@ -11,15 +11,21 @@ test("il checkout ospite non segnala fasce assenti mentre carica il catalogo", a
   await page.goto(`${origin}/ordina`);
   await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), cart);
   let releaseCatalog = () => {};
+  let catalogRequested = false;
   const catalogGate = new Promise<void>(resolve => { releaseCatalog = resolve; });
   await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+    catalogRequested = true;
     await catalogGate;
     await route.continue();
   });
   try {
     await page.goto(`${origin}/ordina/checkout`);
-    await expect(page.getByRole("combobox", { name: "Quando?", exact: true })).toBeVisible();
-    await expect(page.getByText("Caricamento della sede…", { exact: true })).toBeVisible();
+    await expect.poll(() => catalogRequested).toBe(true);
+    await expect(page.locator("[data-client-page-loader] > div")).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Quando?", exact: true })).toHaveCount(0);
+    await expect(page.locator("[data-client-route]").getByRole("heading")).toHaveCount(0);
+    await expect(page.getByRole("radiogroup", { name: "Fasce orarie" })).toHaveCount(0);
+    await expect(page.locator("[data-client-route]").getByText(/\b\d{1,2}:\d{2}\b/)).toHaveCount(0);
     await expect(page.getByText(/Non ci sono fasce disponibili/)).toHaveCount(0);
     await expect(page.getByText(/Prima fascia disponibile:/)).toHaveCount(0);
   } finally {

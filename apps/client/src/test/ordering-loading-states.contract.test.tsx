@@ -45,12 +45,12 @@ beforeEach(() => { cleanupDom(); localStorage.clear(); sessionStorage.clear(); v
 afterEach(cleanupDom);
 
 describe("stati iniziali dell'ordinazione senza dati temporanei ingannevoli", () => {
-  it("mantiene il profilo visibile e disabilitato finché la sessione non distingue account e ospite", async () => {
+  it("attende la sessione prima di mostrare il profilo o collegare l'accesso ospite", async () => {
     const api = fixture(); const pending = deferred<IndividualSession>(); api.session.mockReturnValue(pending.promise);
     renderDom(<IndividualOrderingScreen api={api} view="menu" />);
-    const profile = await domScreen.findByLabelText<HTMLElement>(/profilo/i);
-    expect(profile.hasAttribute("disabled") || profile.getAttribute("aria-disabled") === "true").toBe(true);
-    expect(profile.closest("a[href]")).toBeNull();
+    await domWaitFor(() => expect(api.session).toHaveBeenCalled());
+    expect(domScreen.getAllByRole("status")).toHaveLength(1);
+    expect(domScreen.queryByLabelText(/profilo/i)).toBeNull();
     expect(domScreen.queryAllByRole("link", { name: /Accedi|Profilo/i }).filter(link => link.hasAttribute("href"))).toEqual([]);
     pending.resolve(guest);
     await domWaitFor(() => expect(domScreen.getAllByRole("link").some(link => link.getAttribute("href")?.startsWith("/accesso"))).toBe(true));

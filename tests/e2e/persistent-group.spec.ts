@@ -32,6 +32,8 @@ test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi
     await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
     await expect(page.getByText("Failed to fetch", { exact: true })).toHaveCount(0);
     interrupted = false;
+    // Restoring this route stub alone emits no browser reconnect event.
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(status).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Il menu", exact: true })).toBeVisible();
     await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);

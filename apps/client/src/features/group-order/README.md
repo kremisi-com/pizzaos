@@ -1,5 +1,7 @@
 # Ordine di gruppo
 
+La presentazione iniziale attende identità e catalogo necessari senza header anticipati. Le quote pagate restano consultabili dai propri dati congelati; un errore iniziale mostra recupero senza una pizza perpetua. Refresh con dati validi mantengono la schermata e i pagamenti; il layout possiede il presentatore unico.
+
 Le route menu/carrello/checkout ricevono dalla composizione i port coordinati e `contextReady`. Una rilettura del contesto conserva schermata e pagamento già avviato, bloccando nuove azioni; un'identità diversa non eredita lo snapshot precedente. Quando la sede è nota, il catalogo parte in parallelo alla lettura gruppo; risposte superate non sovrascrivono quella attuale. Le invalidazioni arrivate durante una scrittura vengono riconciliate dopo l'esito, senza ritentare la mutazione o perdere la revisione più recente. I link principali usano navigazione client conservando il controllo al clic prima del checkout. Revisioni e condizioni economiche continuano a essere validate dal servizio. [Owner delle letture](../../composition/ordering-data/README.md).
 
 La verifica automatica dipende da identità, revisione e condizioni effettive del gruppo, non dall'identità degli oggetti riletti. Una risposta identica arrivata durante il controllo finale conserva il singolo invio; una revisione o un catalogo cambiati lo invalidano. Copertura delle due condizioni in `persistent-group.test.tsx`, con risposta finale trattenuta e rilettura concorrente.

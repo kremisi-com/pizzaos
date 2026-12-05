@@ -1,1 +1,1 @@
-export { PizzaLoading } from "./pizza-loading";
+export { PizzaLoading, PageLoadingPresentation } from "./pizza-loading";

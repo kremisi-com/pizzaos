@@ -14,6 +14,7 @@ import demoStyles from "@/composition/demo-banner.module.css";
 import { ClientThemeProvider } from "@/composition/client-theme-provider";
 import { OrderingDataProvider } from "@/composition/ordering-data";
 import { PoweredBy } from "@/composition/powered-by";
+import { PageLoadingPresentation } from "@/features/loading";
 
 export const metadata: Metadata = {
   title: "PizzaOS Client",
@@ -50,11 +51,14 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         <ClientThemeProvider enabled={!demo && site === "ready"} initialStore={themeStore}>
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>
+          <div data-client-route style={{ display: "contents" }}>
           {site === "ready" ? (demo ? <ClientApiProvider>{props.children}</ClientApiProvider> : props.children) :
             <section style={{ maxWidth: "36rem", margin: "4rem auto", padding: "0 1.5rem" }}>
               <h1>{site === "unassigned" ? "Sito ordini non configurato" : "Sito ordini temporaneamente non disponibile"}</h1>
               <p>{site === "unassigned" ? "Verifica l’indirizzo con il ristorante." : "Riprova tra qualche minuto."}</p>
             </section>}
+          </div>
+          <PageLoadingPresentation />
         </main>
         <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} />
         {site === "ready" && <BottomNav live={!demo} />}

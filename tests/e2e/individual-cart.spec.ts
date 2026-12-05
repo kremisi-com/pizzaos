@@ -51,20 +51,20 @@ test("il carrello attende un catalogo lento senza mostrare identificativi o fals
     await page.goto(`${clientOrigin}/ordina/carrello`);
     await requested;
     const loader = page.getByRole("status").filter({ hasText: "Caricamento del menu…" });
-    await expect(loader).toBeVisible();
+    await expect(loader).toBeAttached();
     const accessibleLabel = page.getByText("Caricamento del menu…", { exact: true });
     await expect(accessibleLabel).toHaveCSS("clip-path", "inset(50%)");
     await expect(accessibleLabel).toHaveCSS("width", "1px");
     await expect(accessibleLabel).toHaveCSS("height", "1px");
-    const pizza = loader.locator('[aria-hidden="true"]');
+    const pizza = page.locator("[data-client-page-loader] > div");
     await expect(pizza).toBeVisible();
     await expect(pizza).toHaveAttribute("aria-hidden", "true");
     const dimensions = await pizza.boundingBox();
-    const main = await page.locator("body > main").boundingBox();
-    if (!dimensions || !main) throw new Error("Loader o area dei contenuti senza dimensioni");
+    const navigation = await page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) }).boundingBox();
+    if (!dimensions || !navigation) throw new Error("Loader o navigazione senza dimensioni");
     expect(dimensions.width).toBe(115);
     expect(dimensions.height).toBe(115);
-    expect(Math.abs(dimensions.y + dimensions.height / 2 - main.y - main.height / 2)).toBeLessThan(2);
+    expect(Math.abs(dimensions.y + dimensions.height / 2 - navigation.y / 2)).toBeLessThan(2);
     const imageLoaded = await pizza.locator("span").first().evaluate(async slice => {
       const source = getComputedStyle(slice).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
       if (!source) return false;

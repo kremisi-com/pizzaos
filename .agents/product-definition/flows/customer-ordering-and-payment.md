@@ -1,5 +1,7 @@
 # Ordinazione cliente e pagamento
 
+La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata senza header/contenuto o messaggi visibili, firma e navbar nel viewport. I marker restano continui fra shell e catalogo; con dati validi i refresh non aggiungono una pizza o il normale messaggio connecting. Errori e retry restano visibili. [Regole e verifica dell’incremento](../../design/2026-12-05-unified-loading/design.md).
+
 ## Continuità dei caricamenti operativi
 
 Le route menu/carrello/checkout condividono le letture di sessione, sedi, catalogo e contesto tramite la composizione client. Il catalogo parte appena la sede è validata, senza attendere la sessione o il mount della schermata. La modalità individuale/condivisa dipende ancora dal contesto autorevole. Menu/carrello non attendono lo storico; un nuovo checkout attende la prima lettura autorevole degli ordini. Prezzi finali, disponibilità e permessi rimangono verificati dal servizio.

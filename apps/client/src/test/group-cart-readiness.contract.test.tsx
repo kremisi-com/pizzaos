@@ -150,10 +150,19 @@ describe("PersistentGroupScreen — accesso al checkout", () => {
   it("non autorizza la navigazione prima che il catalogo sia caricato", async () => {
     const snapshot = group();
     const apis = screenApis(snapshot);
-    apis.individualApi.catalog = vi.fn(() => new Promise<IndividualStore>(() => {}));
+    let finishCatalog!: (value: IndividualStore) => void;
+    apis.individualApi.catalog = vi.fn(() => new Promise<IndividualStore>(resolve => { finishCatalog = resolve; }));
+    const locationBefore = window.location.href;
     renderDom(<PersistentGroupScreen {...apis} initialGroup={snapshot} groupId={snapshot.id} view="cart" />);
+    await domWaitFor(() => expect(apis.individualApi.catalog).toHaveBeenCalled());
+    expect(domScreen.getAllByRole("status")).toHaveLength(1);
+    expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+    expect(window.location.href).toBe(locationBefore);
+    expect(apis.unexpected).not.toHaveBeenCalled();
+    finishCatalog(store());
     const link = await domScreen.findByRole("link", { name: /Vai al checkout/ });
-    expect(domFireEvent.click(link)).toBe(false);
+    expect(link.getAttribute("href")).toBe("/ordina/checkout");
+    expect(link.getAttribute("aria-disabled")).not.toBe("true");
     expect(apis.unexpected).not.toHaveBeenCalled();
   });
   it("mantiene il link per le righe valide", async () => {

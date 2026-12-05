@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Caricamenti di pagina unificati — 5 dicembre 2026
+
+Andrea approva le sei anteprime: pizza centrale come unico contenuto durante l’attesa, senza header, hero o testi visibili di caricamento; navbar e firma Powered by PizzaOS interamente visibili. Su pagina utilizzabile nessuna pizza o normale messaggio di connessione sovrapposto. Approva la continuità fra fasi iniziali sequenziali e richiede implementazione, verifica e deploy standard. Le operazioni economiche e gli errori effettivi mantengono le proprie regole. [Flusso](flows/poc-and-interface.md#caricamenti-del-client), [SDD](../design/2026-12-05-unified-loading/design.md).
+
 ## Anteprima di pubblicazione con extra correnti — 5 dicembre 2026
 
 Andrea approva una correzione separata, prima del deploy, dell'anteprima admin che rifiutava la bozza con firma extra precedente. L'anteprima deve mostrare gli extra correnti; salvataggio e pubblicazione restano espliciti, con revisioni e permessi verificati. [Flusso proprietario](flows/menu-ordering.md), [SDD](../design/2026-12-05-menu-publication-preview/design.md). L'approvazione non attesta un rilascio o il superamento dei gate.

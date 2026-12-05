@@ -28,6 +28,6 @@ export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signal
 }
 
 export function updatesMessage(state: UpdatesState) {
-  return state === "live" ? "" : state === "connecting" ? "Connessione agli aggiornamenti in corso"
+  return state === "live" || state === "connecting" ? ""
     : "Aggiornamenti interrotti. Riprovo al ritorno della connessione.";
 }

@@ -26,3 +26,12 @@ export function PizzaLoading({ label, compact = false }: { label: string; compac
     <span className={styles.label}>{label}</span>
   </div>;
 }
+
+/** Persistent layout decoration; individual callers retain accessible status ownership. */
+export function PageLoadingPresentation() {
+  return <div className={styles.presentation} data-client-page-loader aria-hidden="true">
+    <div className={styles.pizza} aria-hidden="true">
+      {slices.map((style, index) => <span key={index} className={styles.slice} style={style} />)}
+    </div>
+  </div>;
+}

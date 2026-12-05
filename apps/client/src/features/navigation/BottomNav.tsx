@@ -2,7 +2,7 @@
 
 import { BottomNavigation, BottomNavigationItem } from "@pizzaos/ui";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 
 const ReceiptIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -28,6 +28,16 @@ const CartIcon = () => (
 );
 
 export function BottomNav({ live = false }: { live?: boolean }): ReactElement {
+  const navigationHost = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const navigation = navigationHost.current?.firstElementChild;
+    if (!navigation) return;
+    const measure = () => document.body.style.setProperty("--client-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(navigation);
+    return () => { observer?.disconnect(); document.body.style.removeProperty("--client-navigation-height"); };
+  }, []);
   const pathname = usePathname();
   const router = useRouter();
   const [hash, setHash] = useState("");
@@ -98,10 +108,10 @@ export function BottomNav({ live = false }: { live?: boolean }): ReactElement {
   };
 
   return (
-    <BottomNavigation
+    <div ref={navigationHost} style={{ display: "contents" }}><BottomNavigation
       items={items}
       activeItemId={activeItemId}
       onNavigate={handleNavigate}
-    />
+    /></div>
   );
 }

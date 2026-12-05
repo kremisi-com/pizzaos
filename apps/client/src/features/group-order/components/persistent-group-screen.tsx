@@ -536,6 +536,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       pushApi={pushApi} awaitingAcceptance={result.order.status === "awaiting_acceptance"} />;
   }
   if (leftGroup) return <main className={styles.page}><h1>Hai lasciato il gruppo</h1><p>Il tuo carrello è vuoto.</p><a className={styles.primaryLink} href="/ordina">Sfoglia il menu</a></main>;
+  if (!error && !sessionError && !connection && (!group && Boolean(activeId) || !session && sessionLoading || group && !store && (view === "menu" || view === "checkout" || view === "cart" && !group.participants.some(person => lockedPayment(person.payment) && person.quotedLines?.some(line => Boolean(line.name)))))) {
+    return <PizzaLoading label="Caricamento del gruppo…" />;
+  }
   return <>
     {view === "menu" && <OrderingCover store={store ?? undefined} profilePending={sessionLoading || !!sessionError} profileHref={session?.actor ? "/ordina/profilo" : signIn} profileLabel={!session || session.actor ? "Apri profilo" : "Accedi"} />}
     <main ref={cartIssueRoot} inert={!contextReady && !busy ? true : undefined} className={view === "share" ? `${styles.page} ${styles.sharePage}` : `${styles.orderingPage} ${view === "menu" ? styles.menuPage : view === "cart" ? styles.cartPage : styles.checkoutPage}`}>
@@ -552,9 +555,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     </header>}
     {error && <div role="alert" className={styles.error}>{error}</div>}
     {sessionError && <div role="alert" className={styles.error}><p>{sessionError}</p><button type="button" disabled={busy || sessionLoading} onClick={() => void run(async () => { await Promise.all([loadIdentity(), refresh()]); })}>Riprova accesso</button></div>}
-    {!session && sessionLoading && <p role="status" className={styles.small}>Verifica dell’accesso…</p>}
-    {(connection || updatesConnection) && <p role="status" className={styles.small}>{connection || updatesConnection}</p>}
-    {!group && <PizzaLoading label="Caricamento del gruppo…" />}
+    {!session && sessionLoading && <p role="status" className={styles.srOnly}>Verifica dell’accesso…</p>}
+    {(connection || updatesConnection) && <div role="status" className={styles.small}>{connection || updatesConnection}{connection && (!group || !store) && <button type="button" disabled={busy} onClick={() => void run(async () => { await refresh(); setConnection(""); })}>Riprova</button>}</div>}
+
     {group && <>
       {view === "share" && <>
         {invitation && <section className={styles.invitation} aria-label="Invita al gruppo">
@@ -641,7 +644,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         {!host && <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>}
         {active && host && hasLines && <OrderActionDock label="Da pagare" amount={groupEstimate === null ? null : Math.max(0, groupEstimate - prepaidCents)}
           message={showCartIssues && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}`).join("; ")
-            : cartReadiness.pending ? "Caricamento del carrello…" : "Consegna, disponibilità e totale saranno verificati al checkout."}
+            : cartReadiness.pending ? "" : "Consegna, disponibilità e totale saranno verificati al checkout."}
           breakdown={<><div><span>Totale stimato</span><strong>{groupEstimate === null ? "—" : money(groupEstimate)}</strong></div><div><span>Quote già pagate:</span><strong>{money(prepaidCents)}</strong></div></>}>
           {showCartIssues && cartReadiness.issues.length ? <button type="button" disabled={busy || pending} onClick={focusCartIssue}>Correggi il carrello</button>
             : <Link href="/ordina/checkout" aria-disabled={!contextReady || cartReadiness.pending || busy || pending || undefined} onClick={event => {

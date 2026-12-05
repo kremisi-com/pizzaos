@@ -10,17 +10,40 @@
   padding: 1.5rem;
 }
 
-/* Stretch only the page-loading ancestors; existing loaded-page layout is untouched. */
-:global(body > main):has(.page),
-:global(body > main) > :has(> .page) {
-  display: flex;
-  flex-direction: column;
+/* One layout presenter survives shell, route and feature loading phases. */
+.presentation { display: none; }
+:global(body):has(.page) {
+  height: 100dvh;
+  min-height: 100dvh !important;
+  overflow: hidden;
+  --client-action-dock-height: 0px !important;
 }
-
-:global(body > main) > :has(> .page) {
-  flex: 1;
+:global(body > main):has(.page) {
   min-height: 0;
+  overflow: hidden;
+  flex: 1 1 0% !important;
 }
+:global([data-client-route]):has(.page) { visibility: hidden; }
+:global([data-client-route]) .page {
+  visibility: visible;
+  position: absolute;
+  width: 0;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+:global([data-client-route]) .page .pizza,
+.compact .pizza { display: none; }
+:global(body):has(.page) .presentation {
+  display: flex;
+  position: fixed;
+  inset: 0 0 var(--client-navigation-height, calc(78px + env(safe-area-inset-bottom)));
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+:global(body):has(.page) > :global(footer) { flex-shrink: 0; }
 
 .pizza {
   position: relative;

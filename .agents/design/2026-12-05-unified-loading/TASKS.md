@@ -1,0 +1,1 @@
+- [x] **presentazione**: unificare presentazione e disponibilità iniziale, verificare continuità, background, errori, footer e regressioni; deploy standard dopo i gate.

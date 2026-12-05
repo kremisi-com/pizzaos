@@ -210,3 +210,106 @@ test("il solo focus riconcilia in background senza perdere un clic sul carrello 
     await expect(notes).toHaveValue("Nota conservata");
   } finally { release(); }
 });
+
+test("il caricamento iniziale conserva la stessa pizza tra sessione, contesto e catalogo senza contenuto temporaneo", async ({ page }) => {
+  const stages = ["session", "context", "catalog"] as const;
+  const gates = Object.fromEntries(stages.map(stage => {
+    let release!: () => void;
+    const promise = new Promise<void>(resolve => { release = resolve; });
+    return [stage, { promise, release, entered: false }];
+  })) as Record<typeof stages[number], { promise: Promise<void>; release: () => void; entered: boolean }>;
+  const completed = { session: false, context: false };
+  page.on("requestfinished", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/session")) completed.session = true;
+    if (path.endsWith("/groups/context")) completed.context = true;
+  });
+  await page.route("**/api/pilot/v1/pilot/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const stage = path.endsWith("/session") ? "session" : path.endsWith("/groups/context") ? "context" : path.endsWith("/stores/roma") ? "catalog" : null;
+    if (route.request().method() === "GET" && stage) {
+      gates[stage].entered = true;
+      await gates[stage].promise;
+    }
+    await route.continue().catch(() => {});
+  });
+  try {
+    await page.goto(`${origin}/ordina/carrello`);
+    await expect.poll(() => gates.session.entered).toBe(true);
+    const presenter = page.locator("[data-client-page-loader]");
+    const pizza = presenter.locator(":scope > div");
+    await expect(presenter).toBeVisible();
+    await expect(presenter).toHaveAttribute("aria-hidden", "true");
+    const original = await pizza.elementHandle();
+    if (!original) throw new Error("Pizza iniziale assente");
+    const frameProbe = await page.evaluateHandle(element => {
+      const state = { running: true, frames: 0, violations: [] as string[] };
+      const visible = (candidate: Element) => {
+        const box = candidate.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1 || box.bottom <= 0 || box.top >= innerHeight) return false;
+        for (let ancestor: Element | null = candidate; ancestor; ancestor = ancestor.parentElement) {
+          const style = getComputedStyle(ancestor);
+          if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+        }
+        return true;
+      };
+      const observeFrame = () => {
+        if (!state.running) return;
+        state.frames++;
+        const presenter = document.querySelector("[data-client-page-loader]");
+        const route = document.querySelector("[data-client-route]");
+        const content = Array.from(route?.querySelectorAll("h1,h2,h3,header,button,input,textarea,a,p") ?? [])
+          .find(candidate => !candidate.closest('[role="status"]') && visible(candidate));
+        if ((!element.isConnected || presenter?.firstElementChild !== element || !visible(element)) && state.violations.length < 10) {
+          state.violations.push(`Fotogramma ${state.frames}: pizza assente, sostituita o nascosta`);
+        }
+        if (content && state.violations.length < 10) state.violations.push(`Fotogramma ${state.frames}: contenuto anticipato ${content.tagName}`);
+        requestAnimationFrame(observeFrame);
+      };
+      requestAnimationFrame(observeFrame);
+      return state;
+    }, original);
+    const nextPaints = () => page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const navigation = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) });
+    const attribution = page.getByRole("contentinfo").getByRole("link", { name: "PizzaOS", exact: true });
+    const expectOnlyLoading = async () => {
+      await expect(presenter).toBeVisible();
+      await expect(page.locator("[data-client-route]").getByRole("heading")).toHaveCount(0);
+      await expect(page.getByText(/Carrello vuoto|Il carrello è vuoto|Connessione agli aggiornamenti in corso/i)).toHaveCount(0);
+      await expect(navigation).toBeVisible();
+      await expect(attribution).toBeVisible();
+      expect(await pizza.evaluate((element, expected) => element === expected, original)).toBe(true);
+      expect(await original.evaluate(element => element.isConnected)).toBe(true);
+    };
+    for (const viewport of [{ width: 320, height: 480 }, { width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await expectOnlyLoading();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+      const pizzaBox = await pizza.boundingBox(); const navBox = await navigation.boundingBox(); const footerBox = await attribution.boundingBox();
+      if (!pizzaBox || !navBox || !footerBox) throw new Error("Caricamento senza geometria");
+      expect(pizzaBox.width).toBe(115); expect(pizzaBox.height).toBe(115);
+      expect(Math.abs(pizzaBox.x + pizzaBox.width / 2 - viewport.width / 2)).toBeLessThan(2);
+      expect(Math.abs(pizzaBox.y + pizzaBox.height / 2 - navBox.y / 2)).toBeLessThan(2);
+      expect(footerBox.y).toBeGreaterThan(0);
+      expect(footerBox.y + footerBox.height).toBeLessThan(navBox.y);
+      await page.screenshot({ path: `.codex/evidence/unified-loading-${viewport.width}x${viewport.height}.png` });
+    }
+    gates.session.release();
+    await expect.poll(() => completed.session).toBe(true);
+    await nextPaints();
+    await expect.poll(() => gates.context.entered).toBe(true);
+    await expectOnlyLoading();
+    gates.context.release();
+    await expect.poll(() => completed.context).toBe(true);
+    await nextPaints();
+    await expect.poll(() => gates.catalog.entered).toBe(true);
+    await expectOnlyLoading();
+    const observed = await frameProbe.evaluate(state => { state.running = false; return { frames: state.frames, violations: state.violations }; });
+    expect(observed.frames).toBeGreaterThan(0);
+    expect(observed.violations).toEqual([]);
+    await frameProbe.dispose();
+    gates.catalog.release();
+    await expect(page.getByText("Carrello vuoto", { exact: true })).toBeVisible();
+    await expect(presenter).toBeHidden();
+  } finally { stages.forEach(stage => gates[stage].release()); }
+});
