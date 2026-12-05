@@ -59,7 +59,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
   if (typeof document === "undefined") return null;
   return createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <div className={styles.screen}>
+    <div className={`${styles.screen} ${live.scrollContent}`}>
       <ProductDetailCover storeId={store.id} imageId={product?.imageId}>
         <section className={`${styles.hero} ${live.compactHero}`}>
           <div className={styles.heroTopRow}>
