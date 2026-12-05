@@ -37,6 +37,8 @@ Le aspettative `PIZZAOS_EXPECTED_DATABASE_HOST`, `PIZZAOS_EXPECTED_DATABASE_NAME
 
 ### Errori e recupero
 
+La ripetizione del rilascio su uno schema già allineato evita `ALTER TABLE` sulle colonne già presenti del controllo storage e della coda push. Il controllo nel catalogo precede il DDL: `ADD COLUMN IF NOT EXISTS`, da solo, prende comunque un lock esclusivo fino al commit e può bloccare tutte le letture canoniche durante le verifiche di schema e grant. Le colonne realmente mancanti continuano a essere aggiunte atomicamente, sotto il lock delle migrazioni. Regressioni su PostgreSQL18 in `src/database-schema.contract.test.ts`: lettura runtime aperta durante la migrazione ripetuta, aggiornamento dello schema precedente e migrazioni concorrenti. Queste prove locali non sostituiscono il controllo di richieste e Sentry durante il rilascio online.
+
 Schema incompatibile, permessi insufficienti, timeout o migrazione fallita impediscono lo staging e la pubblicazione. Build/staging falliti lasciano gli alias precedenti; eventuali candidate non pubblicate restano consultabili. Una nuova SHA su main prima della promozione rende obsoleta la candidata. Ripartire sulla SHA corrente, dopo aver corretto la causa.
 
 Le assegnazioni di domini fra progetti Vercel distinti non sono atomiche: un guasto durante la promozione ferma i progetti restanti e può lasciare un rilascio parziale. Prima di riprendere leggere i target Production e gli alias dei quattro progetti, distinguere una risposta persa da un mancato commit e confrontare SHA/manifest. Nessun retry cieco, force promote o rollback automatico del database. La pipeline non verifica invii provider, pagamenti, dispositivi fisici o conversioni strutturali del writer; restano i collaudi del rilascio.

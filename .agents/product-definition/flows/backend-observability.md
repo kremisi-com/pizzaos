@@ -10,6 +10,8 @@ La diagnostica contiene codici, operazioni, route template, identificatori opach
 
 ## Alternative e casi limite
 
+- Errori simultanei su route diverse durante una migrazione: correlare timestamp, release, requestId e fase CI prima di attribuirli alle singole funzionalità. Le letture canoniche passano dal controllo storage; ripetere un `ALTER TABLE` senza modifiche può bloccarle fino al commit. La migrazione evita il lock esclusivo sulle colonne già installate del controllo e della coda push, conservando aggiornamento atomico e verifica degli schemi precedenti. Regressioni di concorrenza in `services/checkout-api/src/database-schema.contract.test.ts`; il [runbook](../../../services/checkout-api/pilot-operations.md#rilascio-coordinato-con-github-actions) distingue prove locali e collaudo del rilascio.
+
 - Guasto Stripe con esito incerto: preservare prenotazioni/idempotenza e recuperare lo stesso tentativo; log con ordine e operazione, nessun client secret.
 - Webhook con firma errata: 400 senza elaborazione; errore dopo firma valida: 500/503, così il provider può ritentare.
 - SMTP fallisce: stato retrying/bloccato nell'admin e diagnostica senza destinatario o contenuto; nessun blocco dell'ordine, nessun nuovo limite ai tentativi.

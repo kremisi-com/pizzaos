@@ -162,10 +162,43 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     await Promise.all([migrateDatabase(owner, { applicationRole }), migrateDatabase(owner, { applicationRole })]);
     await expect(verifyDatabaseSchema(owner, { applicationRole })).resolves.toBeUndefined();
   }, 20000);
+  it("ripete una migrazione senza attendere le letture runtime sulle colonne già installate", async () => {
+    const { owner, runtime } = await installed();
+    const reader = await runtime.connect();
+    let migration: Promise<void> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await reader.query("BEGIN READ ONLY");
+      await reader.query("SELECT writes_paused,rollback_open FROM ordering_storage_control");
+      await reader.query("SELECT position FROM ordering_entity_push_index");
+      migration = migrateDatabase(owner, { applicationRole });
+      const completed = await Promise.race([
+        migration.then(() => true),
+        new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 2000); })
+      ]);
+      expect(completed).toBe(true);
+    } finally {
+      clearTimeout(timer);
+      await reader.query("ROLLBACK");
+      reader.release();
+      await migration;
+    }
+    await expect(verifyDatabaseSchema(runtime, { applicationRole })).resolves.toBeUndefined();
+  }, 20000);
   it("mantiene disponibile la migrazione amministrativa senza ruolo opzionale", async () => {
     const { owner } = await setup();
     await expect(migrateDatabase(owner)).resolves.toBeUndefined();
     expect((await owner.query("SELECT to_regclass('customer_engagement_documents') IS NOT NULL AS installed")).rows[0].installed).toBe(true);
+  }, 20000);
+  it("aggiunge ancora le colonne dei controlli e della coda push mancanti negli schemi precedenti", async () => {
+    const { owner, runtime } = await installed();
+    await owner.query("ALTER TABLE ordering_storage_control DROP COLUMN writes_paused,DROP COLUMN rollback_open");
+    await owner.query("ALTER TABLE ordering_entity_push_index DROP COLUMN position CASCADE");
+    await migrateDatabase(owner, { applicationRole });
+    await expect(verifyDatabaseSchema(runtime, { applicationRole })).resolves.toBeUndefined();
+    expect((await runtime.query("SELECT writes_paused,rollback_open FROM ordering_storage_control WHERE id=1")).rows)
+      .toEqual([{ writes_paused: false, rollback_open: false }]);
+    await expect(runtime.query("SELECT position FROM ordering_entity_push_index")).resolves.toHaveProperty("rowCount", 0);
   }, 20000);
   it("la verifica è di sola lettura e non cambia catalogo, grant o dati", async () => {
     const { owner } = await installed();

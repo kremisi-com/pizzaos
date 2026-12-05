@@ -19,8 +19,16 @@ CREATE TABLE IF NOT EXISTS ordering_storage_control (
   rollback_open boolean NOT NULL DEFAULT false,
   counts jsonb NOT NULL DEFAULT '{}'::jsonb
 );
-ALTER TABLE ordering_storage_control ADD COLUMN IF NOT EXISTS writes_paused boolean NOT NULL DEFAULT false;
-ALTER TABLE ordering_storage_control ADD COLUMN IF NOT EXISTS rollback_open boolean NOT NULL DEFAULT false;
+-- Even ADD COLUMN IF NOT EXISTS takes ACCESS EXCLUSIVE until commit. Avoid it
+-- on installed columns: every live entity read needs this control relation.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='ordering_storage_control'::regclass AND attname='writes_paused' AND NOT attisdropped) THEN
+    ALTER TABLE ordering_storage_control ADD COLUMN IF NOT EXISTS writes_paused boolean NOT NULL DEFAULT false;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='ordering_storage_control'::regclass AND attname='rollback_open' AND NOT attisdropped) THEN
+    ALTER TABLE ordering_storage_control ADD COLUMN IF NOT EXISTS rollback_open boolean NOT NULL DEFAULT false;
+  END IF;
+END $$;
 INSERT INTO ordering_storage_control(id,mode) VALUES(1,'snapshot') ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS ordering_entity_write_receipts(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
 CREATE OR REPLACE FUNCTION fence_legacy_ordering_storage() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -128,7 +136,11 @@ CREATE TABLE IF NOT EXISTS ordering_entity_push_index (
   id text PRIMARY KEY, subscription_id text NOT NULL, order_id text NOT NULL, status text NOT NULL,
   created_at text NOT NULL, position bigint NOT NULL CHECK(position>=1)
 );
-ALTER TABLE ordering_entity_push_index ADD COLUMN IF NOT EXISTS position bigint NOT NULL DEFAULT 1;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='ordering_entity_push_index'::regclass AND attname='position' AND NOT attisdropped) THEN
+    ALTER TABLE ordering_entity_push_index ADD COLUMN IF NOT EXISTS position bigint NOT NULL DEFAULT 1;
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS ordering_entity_push_position_queue ON ordering_entity_push_index(subscription_id,status,position,id);
 CREATE TABLE IF NOT EXISTS ordering_entity_subscription_index (
   id text PRIMARY KEY, endpoint_hash text NOT NULL, session_id text NOT NULL, customer_id text NOT NULL,
