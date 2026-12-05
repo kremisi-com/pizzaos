@@ -579,3 +579,7 @@ Andrea approva la grafica generata e ne richiede l'implementazione: sostituire i
 ## Fine della modifica dopo accettazione — 5 dicembre 2026
 
 Andrea richiede un modal che comunichi l’accettazione dell’ordine e l’impossibilità di modificarlo, con annullamento della modifica e ritorno al carrello standard. La chiusura dell’avviso ripristina il carrello conservato; il recupero dei pagamenti già avviati resta disponibile. [Flusso proprietario](flows/customer-ordering-and-payment.md#modifica-ordine-nel-carrello).
+
+## Controllo delle scelte prima del checkout gruppo — 5 dicembre 2026
+
+Andrea richiede di impedire il passaggio dal carrello al checkout in presenza di scelte invalide e conferma il controllo al clic per procedere, con prodotto, partecipante e motivo sulla riga e accesso alla sua modifica. **Correggi il carrello** appartiene a questo passaggio; i conflitti successivi nel checkout restano raggiungibili dal riepilogo fisso. Nessuna sostituzione automatica delle scelte. [Flusso proprietario](flows/group-ordering.md#controllo-delle-scelte-prima-di-entrare), [SDD](../design/2026-12-05-group-cart-readiness/design.md).

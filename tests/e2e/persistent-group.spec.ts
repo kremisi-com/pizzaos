@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import type { GroupContext, GroupFulfillment, GroupPaymentResult, GroupSnapshot, IndividualCart } from "@pizzaos/domain";
+import type { GroupContext, GroupFulfillment, GroupPaymentResult, GroupSnapshot, IndividualCart, IndividualStore } from "@pizzaos/domain";
 import jsQR from "jsqr";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3501";
@@ -40,6 +40,47 @@ test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi
   } finally { await context.close(); }
 });
 
+
+test("il carrello gruppo blocca una scelta obsoleta prima del checkout e indica la riga", async ({ browser }, testInfo) => {
+  const { context, page } = await account(browser, "alice");
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${clientOrigin}/ordina`);
+    await resetActive(page);
+    await addProduct(page);
+    await page.goto(`${clientOrigin}/ordina/gruppo`);
+    const { id } = await invitation(page);
+    const original = await snapshot(page, id);
+    const host = original.participants.find(person => person.host)!;
+    const invalid = { ...host.lines[0], selections: [{ optionId: "extra:inventory:old-tomato", quantity: 1 }] };
+    const response = await page.request.put(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/lines`, {
+      headers: { origin: clientOrigin }, data: { participantId: host.id, revision: original.revision, lines: [invalid] }
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+    await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
+      const response = await route.fetch();
+      const catalog = await response.json() as IndividualStore;
+      catalog.ingredients.push({ id: "old-tomato", name: "Datterini gialli", stock: null, extra: { enabled: false, priceCents: 300, dose: 1 } });
+      await route.fulfill({ response, json: catalog });
+    });
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    await page.getByRole("link", { name: "Vai al checkout →", exact: true }).click();
+    await expect(page).toHaveURL(/\/ordina\/carrello$/);
+    const issue = page.getByRole("alert").filter({ hasText: "Extra Datterini gialli non più disponibile" });
+    await expect(issue).toBeVisible();
+    await expect(issue).toContainText("Pizza");
+    await expect(issue).toContainText(host.name);
+    await page.getByRole("button", { name: "Correggi il carrello", exact: true }).click();
+    await expect(issue).toBeFocused();
+    expect((await snapshot(page, id)).participants.find(person => person.host)?.lines).toEqual([invalid]);
+    await page.screenshot({ path: testInfo.outputPath("group-cart-blocker-mobile.png"), fullPage: true });
+    await page.goto(`${clientOrigin}/ordina/checkout`);
+    await expect(page.getByRole("heading", { name: "Carrello condiviso", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
+    await expect(issue).toBeVisible();
+  } finally { await context.close(); }
+});
 
 test("il checkout gruppo distingue conflitti da correggere e retry tecnici", async ({ browser }, testInfo) => {
   const { context, page } = await account(browser, "alice");

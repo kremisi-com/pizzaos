@@ -113,3 +113,6 @@
 .refundDialog::backdrop { background: rgb(0 0 0 / 45%); }
 .refundDialog h2 { margin-top: 0; font-size: 1.25rem; }
 .refundActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+
+.cartIssue { margin: 12px 0; padding: 12px; border: 1px solid var(--pizzaos-color-critical-foreground); border-radius: 12px; color: var(--pizzaos-color-critical-foreground); background: var(--pizzaos-color-background-accent); scroll-margin-block: 100px; }
+.cartIssue ul { margin: 8px 0 0; padding-left: 20px; }

@@ -1,0 +1,9 @@
+# Verifica locale del controllo prima del checkout
+
+Approvazione: scelta esplicita di Andrea al controllo nel carrello e dettaglio sulla riga. Implementazione: diagnostica pura app-local senza scritture, accesso protetto alla pagina, cataloghi promozionali per attivazione, quote congelate escluse e azione di recupero nel dock del checkout già aperto.
+
+Test indipendenti scritti da agente con soli REQUIREMENTS.md/CONTRACT_DESIGN.md, senza lettura dell’implementazione. Prima implementazione: 29 test, 21 rossi e 8 verdi; ulteriore regressione sul catalogo tardivo inizialmente rossa. Risultato finale: 32 test indipendenti verdi. Suite client completa: 80 file, 654 test verdi, inclusa la regressione gruppo che aveva superato il tempo d’attesa durante una precedente esecuzione concorrente (1 fallimento su 102). Il fallimento precedente non è conteggiato come verifica riuscita.
+
+Lint, typecheck, build client isolata (.next-group-cart-readiness-build), controllo architetturale e tre test documentazione superati. Browser: due scenari dedicati verdi con playwright.group-ordering.config.ts, servizio e identità locali isolati; il nuovo scenario verifica blocco prima della navigazione, messaggio Extra Datterini gialli, focus sulla riga, conservazione dei dati e ingresso diretto protetto. L’altro mantiene retry tecnico e ritorno al carrello per conflitti autorevoli successivi. Screenshot mobile dei due scenari ispezionati.
+
+Limiti: la lettura del catalogo non è una prenotazione né una garanzia di concorrenza. I controlli autorevoli di disponibilità aggregata, revisione e pagamento restano nel servizio; questa verifica non crea ordini, riserve o pagamenti. Nessuna prova online del nuovo incremento attestata da questi risultati. La diagnosi Sentry è distinta in SENTRY_DIAGNOSIS.md e non è dichiarata risolta.

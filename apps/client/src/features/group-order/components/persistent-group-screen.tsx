@@ -14,6 +14,7 @@ import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
+import { inspectGroupCart, type GroupCartIssue } from "../group-cart-readiness";
 import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./persistent-group-screen.module.css";
 import type { StorePromotionsClientApi } from "@pizzaos/domain";
@@ -103,8 +104,8 @@ function LineNote({ title, personName, value, disabled, onSave }: { title: strin
     onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></label>;
 }
 
-function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi }: {
-  person: GroupParticipant; store: IndividualStore | null; editable: boolean; busy: boolean; avoid: string[];
+function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi, issues = [] }: {
+  person: GroupParticipant; store: IndividualStore | null; editable: boolean; busy: boolean; avoid: string[]; issues?: GroupCartIssue[];
   onReplace: (lines: IndividualLine[]) => void; onRemove?: () => void;
   storePromotionsApi?: StorePromotionsClientApi;
 }) {
@@ -116,6 +117,7 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
       const catalog = context ? promotionPreviewCatalog(context.catalog, context.promotion) : store;
       const product = catalog?.products.find(item => item.id === line.productId);
       const frozen = lockedPayment(person.payment) ? person.quotedLines?.[index] : undefined;
+      const issue = issues.find(item => item.lineIndex === index);
       const title = frozen?.name ?? product?.name ?? line.productId;
       const estimateCents = estimate([line], catalog);
       const price = frozen ? frozen.quantity * frozen.unitCents : lockedPayment(person.payment) || line.promotionActivationId && !context ? null
@@ -128,6 +130,10 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
         {line.promotionActivationId && <p className={styles.small}>{context?.promotion.title ?? "Promozione attivata"}</p>}
         {!editable && (frozen?.notes ?? line.notes) && <p className={styles.small}>{frozen?.notes ?? line.notes}</p>}
         </>}>
+        {issue && <div className={styles.cartIssue} role="alert" tabIndex={-1} data-group-cart-issue>
+          <strong>{issue.productName} · {issue.participantName}</strong>
+          <ul>{issue.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+        </div>}
         {editable ? <LineNote title={title} personName={person.name} value={line.notes} disabled={busy}
           onSave={notes => onReplace(person.lines.map((item, i) => i === index ? { ...item, notes } : item))} /> : null}
         {editable && <div className={styles.row}>
@@ -142,7 +148,7 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
   </section>;
 }
 
-export function PersistentGroupScreen({ api, individualApi, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view = "share", initialGroup, onGroupEnded, onSnapshot }: {
+export function PersistentGroupScreen({ api, individualApi, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, groupId, inviteToken, refreshVersion = 0, connection: updatesConnection = "", view: requestedView = "share", initialGroup, onGroupEnded, onSnapshot }: {
   storefront?: boolean; view?: SharedCartView; initialGroup?: GroupSnapshot;
   api: GroupOrderingApi; individualApi: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; groupId?: string; inviteToken?: string; refreshVersion?: number; connection?: string;
   onGroupEnded?: (group: GroupSnapshot) => void;
@@ -204,6 +210,30 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const confirmPayment = useRef<ConfirmIndividualPayment | null>(null);
   const shareAttempt = useRef<string | null>(null);
   const sharePaymentRef = useRef<HTMLDivElement>(null);
+  const [cartAttemptedFor, setCartAttemptedFor] = useState<string | null>(null);
+  const [blockedCheckoutFor, setBlockedCheckoutFor] = useState<string | null>(null);
+  const [checkoutAdmittedFor, setCheckoutAdmittedFor] = useState<string | null>(null);
+  const cartIssueRoot = useRef<HTMLElement>(null);
+  const promotionContexts = usePromotionLineContexts(storePromotionsApi, group?.storeId ?? "", group?.participants.flatMap(person => person.lines) ?? [], refreshVersion);
+  const promotionCatalogs = Object.fromEntries(Object.entries(promotionContexts).map(([id, context]) => [id, promotionPreviewCatalog(context.catalog, context.promotion)]));
+  const cartReadiness = group ? inspectGroupCart(group, store, promotionCatalogs) : { pending: true, issues: [] };
+  const needsCart = Boolean(group && group.role === "host" && checkoutAdmittedFor !== group.id && !busy && !localPending && !group.checkoutPending
+    && !["submitted", "cancelled"].includes(group.status) && cartReadiness.issues.length);
+  const view = requestedView === "checkout" && (needsCart || blockedCheckoutFor === group?.id) ? "cart" : requestedView;
+  const showCartIssues = Boolean(group && (cartAttemptedFor === group.id || requestedView === "checkout"));
+  useEffect(() => {
+    if (requestedView === "checkout" && needsCart && group) setBlockedCheckoutFor(group.id);
+    if (requestedView === "checkout" && group && !cartReadiness.pending && !cartReadiness.issues.length && blockedCheckoutFor !== group.id) setCheckoutAdmittedFor(group.id);
+  }, [requestedView, needsCart, group, cartReadiness.pending, cartReadiness.issues.length, blockedCheckoutFor]);
+  const focusCartIssue = () => {
+    requestAnimationFrame(() => {
+      const panel = cartIssueRoot.current?.querySelector<HTMLElement>("[data-group-cart-issue]");
+      const details = panel?.closest("details");
+      if (details) details.open = true;
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth", block: "center" });
+    });
+  };
   const identityGeneration = useRef(0);
   const identityMounted = useRef(false);
   const loadIdentity = useCallback(async () => {
@@ -369,7 +399,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const quoteAccountId = session?.actor?.id;
   const quoteStoreAcceptingOrders = store?.acceptingOrders;
   useEffect(() => {
-    if (view !== "checkout" || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
+    if (view !== "checkout" || cartReadiness.pending || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
       !quoteStoreAcceptingOrders || localPending ||
       fulfillment.slotId === "" || fulfillment.flexibleSlotId === "" ||
       (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
@@ -386,7 +416,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       });
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [api, view, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
+  }, [api, view, cartReadiness.pending, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
 
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);
@@ -444,7 +474,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   if (leftGroup) return <main className={styles.page}><h1>Hai lasciato il gruppo</h1><p>Il tuo carrello è vuoto.</p><a className={styles.primaryLink} href="/ordina">Sfoglia il menu</a></main>;
   return <>
     {view === "menu" && <OrderingCover store={store ?? undefined} profileHref={session?.actor ? "/ordina/profilo" : signIn} profileLabel={session?.actor ? "Apri profilo" : "Accedi"} />}
-    <main className={view === "share" ? `${styles.page} ${styles.sharePage}` : `${styles.orderingPage} ${view === "menu" ? styles.menuPage : view === "cart" ? styles.cartPage : styles.checkoutPage}`}>
+    <main ref={cartIssueRoot} className={view === "share" ? `${styles.page} ${styles.sharePage}` : `${styles.orderingPage} ${view === "menu" ? styles.menuPage : view === "cart" ? styles.cartPage : styles.checkoutPage}`}>
     {view === "share" && <header className={styles.header}><span className={styles.eyebrow}>PizzaOS · Insieme a tavola</span>
       <h1>Ordine di gruppo</h1>
       {group && <div className={styles.groupIdentity}><span>Gruppo</span><strong>{group.name}</strong></div>}
@@ -522,7 +552,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         {own && <section className={styles.personal} aria-label="Le mie scelte"><div className={styles.sectionHeading}><h2>Le mie scelte</h2>{session && !session.actor && <button type="button" className={styles.textButton} disabled={busy} onClick={() => { setName(own.name); setEditingName(current => !current); }}>Modifica nome</button>}</div>
           <p className={styles.accountIdentity}>{session?.actor?.name ?? own.name}</p>
           {editingName && !session?.actor && <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void run(async () => { applyGroup(await api.rename(group.id, { name, revision: groupRef.current?.revision ?? group.revision })); setEditingName(false); }); }}><label>Nome<input maxLength={120} required value={name} onChange={event => setName(event.target.value)} /></label><button type="submit" disabled={busy || !name.trim()}>Salva nome</button></form>}
-          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} onReplace={lines => void run(() => replace(own.id, lines))} />
+          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === own.id) : []} onReplace={lines => void run(() => replace(own.id, lines))} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy} aria-haspopup="dialog" onClick={() => setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id })}>Rimborsa la mia quota</button>}
@@ -541,14 +571,21 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
           <summary><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : "Non pagato"}</small></span><span aria-hidden="true">⌄</span></summary>
-          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} onReplace={lines => void run(() => replace(person.id, lines))}
+          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === person.id) : []} onReplace={lines => void run(() => replace(person.id, lines))}
             onRemove={host && editable(person) ? () => void run(async () => applyGroup(await api.removeParticipant(group.id, { participantId: person.id, revision: groupRef.current?.revision ?? group.revision }))) : undefined} />
         </details>)}</section>
         {!host && <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>}
         {active && host && hasLines && <OrderActionDock label="Da pagare" amount={groupEstimate === null ? null : Math.max(0, groupEstimate - prepaidCents)}
-          message="Consegna, disponibilità e totale saranno verificati al checkout."
+          message={showCartIssues && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}`).join("; ")
+            : cartReadiness.pending ? "Caricamento del carrello…" : "Consegna, disponibilità e totale saranno verificati al checkout."}
           breakdown={<><div><span>Totale stimato</span><strong>{groupEstimate === null ? "—" : money(groupEstimate)}</strong></div><div><span>Quote già pagate:</span><strong>{money(prepaidCents)}</strong></div></>}>
-          <a href="/ordina/checkout">Vai al checkout →</a>
+          {showCartIssues && cartReadiness.issues.length ? <button type="button" disabled={busy || pending} onClick={focusCartIssue}>Correggi il carrello</button>
+            : <a href="/ordina/checkout" aria-disabled={cartReadiness.pending || busy || pending || undefined} onClick={event => {
+              if (cartReadiness.pending || busy || pending || cartReadiness.issues.length) {
+                event.preventDefault();
+                if (group && cartReadiness.issues.length) { setCartAttemptedFor(group.id); focusCartIssue(); }
+              }
+            }}>Vai al checkout →</a>}
         </OrderActionDock>}
         {active && !host && own && ownCount > 0 && <OrderActionDock label="La tua quota" amount={displayedShareAmount}
           message={changedSharePayment ? <>Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>.</>
@@ -566,10 +603,11 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
                   : <button type="button" disabled={busy || pending || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
         </OrderActionDock>}
       </>}
-      {view === "checkout" && host && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout
+      {view === "checkout" && host && cartReadiness.pending && checkoutAdmittedFor !== group.id && !pending && <PizzaLoading label="Caricamento del carrello…" />}
+      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
-        phone={phone} method={method} busy={busy} pending={pending} error={error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
+        phone={phone} method={method} busy={busy} pending={pending} error={errorRecovery === "cart" && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}: ${issue.reasons.join(". ")}`).join("; ") : error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
         onVerify={() => setQuoteRetry(value => value + 1)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}

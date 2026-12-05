@@ -123,10 +123,6 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         <div className={styles.total}><dt>Da pagare</dt><dd>{money(remaining ?? 0)}</dd></div>
       </dl>
     </CheckoutSummary>}
-    {error && !quote && !pending && !busy && session?.actor && <>
-      {errorRecovery === "cart" && <a className={styles.secondary} href="/ordina/carrello">Correggi il carrello</a>}
-      {errorRecovery === "retry" && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>Riprova caricamento</button>}
-    </>}
     {!hasLines && !pending && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
       <a className={styles.secondary} href="/ordina#il-menu">Sfoglia il menu</a>
@@ -136,6 +132,10 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
       message={<span id={`${id}-next-step`} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy ? "Verifica dell'ordine in corso…" : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}
       breakdown={<><div><span>{quote ? "Totale" : "Totale stimato"}</span><strong>{quote ? money(quote.quote.totalCents) : estimate === null ? "—" : money(estimate)}</strong></div>
         <div><span>Quote già pagate:</span><strong>{money(quote?.prepaidCents ?? prepaidCents)}</strong></div></>}>
+      {error && !quote && !pending && !busy && session?.actor && <>
+        {errorRecovery === "cart" && <a className={styles.secondary} href="/ordina/carrello">Correggi il carrello</a>}
+        {errorRecovery === "retry" && <button type="button" className={styles.secondary} disabled={verifyBlocked} onClick={onVerify}>Riprova caricamento</button>}
+      </>}
       {!session || sessionLoading || sessionError ? <button type="button" disabled>Conferma e invia ordine</button>
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>

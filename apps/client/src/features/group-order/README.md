@@ -66,3 +66,9 @@ Il rimborso della singola quota richiede conferma in un modal con importo; Annul
 ## Conflitti nel checkout di gruppo
 
 `customization_changed`, `product_unavailable` e `inventory_changed` mostrano **Correggi il carrello** verso il carrello condiviso, senza cambiare automaticamente righe o extra. **Riprova caricamento** ripete soltanto il preventivo dopo errori tecnici; gli altri blocchi conservano i controlli specifici. Revisione corretta e verifica riuscita rimuovono l’azione precedente. Test di componente in `persistent-group.test.tsx` e scenario mobile in `tests/e2e/persistent-group.spec.ts`. [Regole e casi limite](../../../../../.agents/product-definition/flows/group-ordering.md#verifica-implicita-del-checkout-finale).
+
+## Controllo delle scelte prima del checkout
+
+Il tentativo **Vai al checkout →** resta nel carrello quando catalogo corrente e validatori pubblici indicano righe non pagate invalide. Mostra sulla riga prodotto, partecipante e motivo; **Correggi il carrello** nel dock apre i dettagli e porta il focus alla riga. Cataloghi incompleti non autorizzano la navigazione; quote congelate e cataloghi delle singole attivazioni restano distinti. Un ingresso diretto con incongruenze già note mostra il carrello. Il checkout già aperto conserva il suo stato durante le invalidazioni e il servizio ricontrolla disponibilità e totale. Test indipendenti `group-cart-readiness.contract.test.tsx`, suite gruppo e scenario mobile dedicato. [Regole e limiti](../../../../../.agents/product-definition/flows/group-ordering.md#controllo-delle-scelte-prima-di-entrare).
+
+Verifica locale dell’incremento: 654 test client, 32 dei quali indipendenti per il controllo carrello; due scenari browser dedicati, lint/typecheck/build, architettura e documentazione superati. [Esiti e limiti](../../../../../.agents/design/2026-12-05-group-cart-readiness/REVIEW.md). Nessuna nuova prova online implicita.

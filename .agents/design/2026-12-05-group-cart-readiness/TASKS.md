@@ -1,0 +1,1 @@
+- [x] **cart-readiness**: Diagnostica delle righe, blocco prima della navigazione, gestione degli aggiornamenti e verifica mobile.

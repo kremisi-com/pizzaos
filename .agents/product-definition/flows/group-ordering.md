@@ -4,6 +4,17 @@ Le scelte approvate da Andrea il 27 novembre 2026 aggiornano D61–D63, D64/D69 
 
 ## Verifica implicita del checkout finale
 
+### Controllo delle scelte prima di entrare
+
+Andrea conferma il 5 dicembre 2026 il controllo al tentativo di procedere: nel carrello condiviso **Vai al checkout →** non naviga quando il catalogo corrente descrive righe non pagate invalide. Dopo il clic compaiono **Correggi il carrello** nel riepilogo fisso e, sulla riga, prodotto, partecipante e motivo preciso. Il comando apre eventuali dettagli del partecipante e porta focus e scorrimento sulla prima riga ancora invalida. Esempio: Extra Datterini gialli non più disponibile, senza mostrare il riferimento tecnico. Il nome di un extra rimosso viene recuperato solo dal suo riferimento esplicito al Magazzino; se il nome non è disponibile si dichiara la scelta non disponibile senza inventarlo.
+
+Il controllo comprende prodotto/opzioni non disponibili, obbligatorietà, quantità massima pubblica, composizione Menu/Box e tipo cambiato. Informazioni allergeni incomplete non bloccano da sole l’acquisto. Le quote congelate continuano a usare gli snapshot; le promozioni usano il catalogo della singola attivazione. Catalogo o contesto offerta incompleto non autorizza il passaggio. Il controllo non modifica righe, note, quantità o pagamenti: l’editor esistente applica soltanto la modifica confermata tramite revisione e permessi autorevoli.
+
+Un ingresso diretto al checkout con incongruenze già note presenta il carrello e i motivi, senza aprire Consegna e pagamento o richiedere un preventivo della composizione invalida. Il checkout già aperto conserva invece il proprio stato durante un aggiornamento remoto e mantiene la verifica autorevole: conflitti successivi mostrano il comando di correzione nel dock fisso, non a fondo sezione pagamento. Tentativi economici pendenti e recuperi hanno precedenza. Una nuova revisione o un catalogo corretto ricalcolano le righe coinvolte; non si conservano azioni su indici obsoleti.
+
+La verifica client copre le incongruenze conoscibili dai dati pubblici caricati, non riserva ingredienti e non sostituisce i controlli atomici server su scorte aggregate, permessi, revisione, slot e totale al checkout. Requisiti/contratti e verifiche: [SDD](../../design/2026-12-05-group-cart-readiness/design.md), `group-cart-readiness.contract.test.tsx`, `persistent-group.test.tsx` e scenario mobile `persistent-group.spec.ts`.
+
+
 Nel checkout finale, i conflitti autorevoli `customization_changed`, `product_unavailable` e `inventory_changed` conservano le scelte e mostrano **Correggi il carrello**, collegato al carrello condiviso. Non offrono un retry della stessa composizione. Il client non rimuove o sostituisce automaticamente ingredienti, neppure se una nuova voce ha lo stesso nome. Correzione esplicita, permessi, revisione e atomicità restano nel contratto `GroupOrderingApi.replaceLines`; nessuna nuova scrittura viene introdotta dal link. Le quote pagate restano bloccate.
 
 **Riprova caricamento** è riservato ai guasti tecnici della verifica (rete, servizio indisponibile o limite richieste). Ripete soltanto il preventivo, senza inviare ordini. Gli altri errori commerciali o di accesso mantengono le indicazioni specifiche; fascia, indirizzo e benefici si correggono nei rispettivi controlli. Risposte superate restano scartate dal lifecycle esistente; una nuova revisione verificata elimina errore e azione precedenti. Tentativi economici pendenti continuano a richiedere recupero.
