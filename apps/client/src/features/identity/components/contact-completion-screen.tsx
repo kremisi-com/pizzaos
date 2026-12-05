@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import type { CustomerContactApi, IndividualApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import styles from "./sign-in.module.css";
@@ -57,7 +58,7 @@ export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue 
 
   return <div className={styles.page}><section className={styles.card}>
     <h1>Telefono per l&apos;ordine</h1>
-    {state === "loading" && <p role="status">Caricamento telefono…</p>}
+    {state === "loading" && <PizzaLoading compact label="Caricamento telefono…" />}
     {state === "guest" && <a href={`/accesso?ritorno=${encodeURIComponent(returnTo)}`}>Accedi e continua</a>}
     {state === "missing" && <>
       <p>Salva il telefono per i tuoi ordini. Potrai modificarlo dalla pagina profilo.</p>

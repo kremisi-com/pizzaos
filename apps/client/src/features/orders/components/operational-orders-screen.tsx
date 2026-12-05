@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { formatOrderWindow } from "@pizzaos/domain";
 import type { IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
@@ -219,7 +220,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
       {session?.actor && <span className={poc.orderCount}>{orders.length} {orders.length === 1 ? "ordine" : "ordini"}</span>}
     </div><h1 id="customer-orders-title" className={poc.title}>Ordini passati</h1><p className={poc.subtitle}>Riordina in un tap o rivedi i dettagli del tuo storico.</p>
     </header>
-    {!loaded && <p className={styles.message} role="status">Caricamento degli ordini…</p>}
+    {!loaded && <PizzaLoading label="Caricamento degli ordini…" />}
     {error && <div className={styles.error} role="alert"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void load()}>Riprova</Button></div>}
     {loaded && session && !session.actor && <section className={styles.message}><p>Accedi per seguire gli ordini</p><a href="/accesso?ritorno=%2Fordina%2Fordini">Accedi</a></section>}
     {session?.actor && <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useEffect, useState } from "react";
 import { BRAND_ASSETS } from "@pizzaos/brand";
 import { BrandLogo } from "@pizzaos/ui";
@@ -40,7 +41,7 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
       <div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={172} height={43} /></div>
       <h1>Accedi alla demo PizzaOS</h1>
       <p>Esplora la demo con dati fittizi e pagamenti simulati.</p>
-      {demoEnabled === null && <p role="status">Caricamento dell’accesso demo…</p>}
+      {demoEnabled === null && <PizzaLoading compact label="Caricamento dell’accesso demo…" />}
       {demoEnabled === false && <p>La demo non è disponibile al momento.</p>}
       <form method="post" action="/api/pilot/auth/demo">
         <input type="hidden" name="email" value="poc@pizzaos.app" />

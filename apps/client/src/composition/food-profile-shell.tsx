@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import type { CustomerMembership, IndividualActor, IndividualSession, IndividualStore, LoyaltyWallet } from "@pizzaos/domain";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FoodPreferenceEditor, useMenuPreferences } from "../features/menu";
@@ -109,7 +110,7 @@ export function FoodProfileShell() {
   }, [api, retry]);
   return <main className={styles.page}><a className={styles.back} href="/ordina#il-menu">← Torna al menu</a><h1>Profilo</h1>
     {error ? <><p role="alert">Non è stato possibile caricare il profilo.</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento profilo</button></>
-      : !session ? <p role="status">Caricamento del profilo…</p>
+      : !session ? <PizzaLoading label="Caricamento del profilo…" />
       : !session.actor ? <a href="/accesso">Accedi per salvare le preferenze</a>
       : <AuthenticatedProfile key={session.actor.id} actor={session.actor} />}
   </main>;

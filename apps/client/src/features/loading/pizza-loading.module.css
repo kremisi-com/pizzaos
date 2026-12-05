@@ -1,0 +1,64 @@
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--pizzaos-color-foreground);
+}
+
+.page {
+  flex-direction: column;
+  min-height: clamp(16rem, 52svh, 32rem);
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.pizza {
+  display: block;
+  width: 13rem;
+  max-width: 100%;
+  height: auto;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.cheese {
+  fill: #fff5df;
+}
+
+.slice {
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  transform-origin: 0 0;
+  animation: take-slice 6s ease-in-out var(--slice-delay) infinite;
+}
+
+.label {
+  overflow-wrap: anywhere;
+}
+
+.compact {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.compact .pizza {
+  width: 3.5rem;
+}
+
+@keyframes take-slice {
+  0%, 10%, 60.17%, 100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  17.17%, 54.17% {
+    opacity: 0;
+    transform: translate(8.8px, -21.25px) scale(0.955);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slice {
+    animation: none;
+  }
+}

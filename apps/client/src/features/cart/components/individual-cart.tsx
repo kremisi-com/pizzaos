@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { ReactNode } from "react";
 import type { IndividualCart, IndividualStore, StorePromotionsClientApi } from "@pizzaos/domain";
@@ -20,7 +21,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
   storePromotionsApi?: StorePromotionsClientApi; refreshVersion?: number;
 }) {
   const contexts = usePromotionLineContexts(storePromotionsApi, cart.storeId, cart.lines, refreshVersion);
-  if (!store || store.id !== cart.storeId) return <p role="status">Caricamento del menu…</p>;
+  if (!store || store.id !== cart.storeId) return <PizzaLoading label="Caricamento del menu…" />;
 
   const rows = cart.lines.map((line, index) => {
     const context = line.promotionActivationId ? contexts[line.promotionActivationId] : undefined;

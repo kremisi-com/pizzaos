@@ -51,12 +51,46 @@ test("il carrello attende un catalogo lento senza mostrare identificativi o fals
     await page.goto(`${clientOrigin}/ordina/carrello`);
     await requested;
     await expect(page.getByText("Caricamento del menu…", { exact: true })).toBeVisible();
+    const loader = page.getByRole("status").filter({ hasText: "Caricamento del menu…" });
+    const pizza = loader.locator("svg");
+    await expect(pizza).toBeVisible();
+    await expect(pizza).toHaveAttribute("aria-hidden", "true");
+    await expect.poll(() => pizza.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(8);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => pizza.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await pizza.locator("g[style]").evaluateAll(slices => slices.every(slice =>
+      getComputedStyle(slice).opacity === "1" && getComputedStyle(slice).transform === "none"
+    ))).toBe(true);
+    await expect(page.getByRole("button", { name: "Carrello", exact: true })).toBeEnabled();
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "PizzaOS", exact: true })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect.poll(() => pizza.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(8);
+    await mkdir(".codex/evidence", { recursive: true });
+    await page.screenshot({ path: ".codex/evidence/pizza-loading-mobile.png" });
+    // Test the live media preference before explicitly controlling the animation timeline.
+    // Script-paused CSS animations can remain associated with their effects after a media change.
+    const frames = await pizza.evaluate(element => {
+      const animations = element.getAnimations({ subtree: true });
+      const slices = Array.from(element.querySelectorAll("g[style]"));
+      const snapshot = (time: number) => {
+        animations.forEach(animation => { animation.pause(); animation.currentTime = time; });
+        return slices.map(slice => ({ opacity: Number(getComputedStyle(slice).opacity), transform: getComputedStyle(slice).transform }));
+      };
+      return { count: animations.length, full: snapshot(0), detached: snapshot(1050), empty: snapshot(3100), restored: snapshot(5700) };
+    });
+    expect(frames.count).toBe(8);
+    expect(frames.full.every(slice => slice.opacity === 1)).toBe(true);
+    expect(frames.detached[0].opacity).toBe(0);
+    expect(frames.detached[0].transform).not.toBe(frames.full[0].transform);
+    expect(frames.empty.every(slice => slice.opacity === 0)).toBe(true);
+    expect(frames.restored.every(slice => slice.opacity === 1)).toBe(true);
     await expect(page.getByText(/non più/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "pizza", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Vai al checkout/ })).toHaveCount(0);
   } finally { releaseCatalog(); }
   await expect(page.getByRole("heading", { name: "Pizza", exact: true })).toBeVisible();
   await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Ben cotta");
+  await expect(page.getByText("Caricamento del menu…", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Vai al checkout/ })).toBeVisible();
   await expect(page.getByText(/non più/)).toHaveCount(0);
 });

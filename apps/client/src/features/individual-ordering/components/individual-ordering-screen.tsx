@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { formatOrderWindow, productType } from "@pizzaos/domain";
@@ -449,7 +450,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {attempt.input && attempt.actorId === session?.actor?.id ? view !== "checkout" && <button type="button" disabled={busy} onClick={() => void submitAttempt(attempt, false)}>Recupera tentativo ordine</button>
         : <p>{attempt.input ? "Accedi con lo stesso account usato per il tentativo per recuperarlo." : "Questo tentativo precedente non contiene il riepilogo originale. Contatta il ristorante e verifica i tuoi ordini prima di continuare."}</p>}
     </aside>}
-    {!loaded && <p role="status">Caricamento del menu…</p>}
+    {!loaded && <PizzaLoading label="Caricamento del menu…" />}
     {loaded && stores.length === 0 && <section className={styles.card}><h2>Menu non ancora disponibile</h2><p>Non ci sono sedi disponibili per ordinare.</p><button type="button" onClick={() => void load()}>Riprova</button></section>}
     {stores.length > 0 && <>
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
@@ -463,7 +464,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}
-      {view !== "cart" && view !== "checkout" && <fieldset className={`${styles.layout} ${view !== "all" ? styles.singleColumn : ""}`} disabled={busy} aria-label="Composizione dell'ordine">{(view === "all" || view === "menu") && <section id="il-menu" tabIndex={-1}><h2>Il menu</h2>{!store && <p>Caricamento della sede…</p>}{store && !store.acceptingOrders && <p className={styles.error}>Gli ordini sono temporaneamente sospesi.</p>}
+      {view !== "cart" && view !== "checkout" && <fieldset className={`${styles.layout} ${view !== "all" ? styles.singleColumn : ""}`} disabled={busy} aria-label="Composizione dell'ordine">{(view === "all" || view === "menu") && <section id="il-menu" tabIndex={-1}><h2>Il menu</h2>{!store && <PizzaLoading label="Caricamento della sede…" />}{store && !store.acceptingOrders && <p className={styles.error}>Gli ordini sono temporaneamente sospesi.</p>}
         {store && <OperationalMenu key={store.id} store={store} preferences={preferences} onAdd={add} />}
       </section>}{view !== "menu" && <div className={styles.orderPanel}>
       {view === "all" && <section className={styles.card} id="il-tuo-ordine" aria-labelledby="cart-title" tabIndex={-1}>

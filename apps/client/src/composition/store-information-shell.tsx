@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme } from "../features/identity";
 import type { IndividualStore } from "@pizzaos/domain";
 import { useEffect, useMemo, useState } from "react";
@@ -29,7 +30,7 @@ export function StoreInformationShell({ storeId }: { storeId?: string }) {
     <a className={styles.back} href="/ordina#il-menu">← Torna al menu</a>
     <h1>Informazioni sul locale</h1>
     <div className={styles.status}>
-      {state === "loading" && <p role="status">Caricamento delle informazioni…</p>}
+      {state === "loading" && <PizzaLoading label="Caricamento delle informazioni…" />}
       {state === "empty" && <p>Nessuna sede disponibile.</p>}
       {state === "missing" && <p>La sede richiesta non è disponibile.</p>}
       {state === "error" && <><p role="alert">Non è stato possibile caricare le informazioni del locale.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Riprova</button></>}

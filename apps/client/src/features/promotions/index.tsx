@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import type { IndividualQuote, LoyaltyWallet, PromotionsApi, PromotionSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./promotions.module.css";
@@ -64,7 +65,7 @@ export function PromotionWalletPanel({ api, storeId, refreshVersion = 0, onWalle
     {current ? <><dl className={styles.wallet}><div><dt>Saldo punti</dt><dd>{current.balancePoints}</dd></div><div><dt>Punti impegnati</dt><dd>{current.heldPoints}</dd></div><div><dt>Punti disponibili</dt><dd>{current.availablePoints}</dd></div></dl>
       <p className={styles.small}>{current.program.enabled ? `${current.program.pointsPerEuro} ${current.program.pointsPerEuro === 1 ? "punto" : "punti"} per ogni euro netto sui prodotti, a ordine completato.` : "Il programma fedeltà è sospeso per i nuovi ordini."} Nessuna scadenza punti.</p>
       <p className={styles.small}>Un premio: {current.program.rewardPoints} {current.program.rewardPoints === 1 ? "punto" : "punti"} per {money(current.program.rewardCents)} sui prodotti.</p>
-    </> : !error && <p role="status">Caricamento saldo punti…</p>}
+    </> : !error && <PizzaLoading compact label="Caricamento saldo punti…" />}
     {current && current.movements.length > 0 && <details><summary>Movimenti punti</summary><ul className={styles.movements}>{current.movements.map(movement => <li key={movement.id}>
       {movement.kind === "earn" ? "Accredito" : movement.status === "released" ? "Premio restituito" : movement.status === "reserved" ? "Premio impegnato" : "Premio riscattato"}: {movement.points} punti · {new Date(movement.createdAt).toLocaleDateString("it-IT")}
     </li>)}</ul></details>}

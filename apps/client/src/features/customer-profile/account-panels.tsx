@@ -1,4 +1,5 @@
 "use client";
+import { PizzaLoading } from "@/features/loading";
 import type { CustomerBilling, CustomerAccountProfile, CustomerProfileApi } from "@pizzaos/domain";
 import { useCallback } from "react";
 import type { createFieldEditor, FieldEditorSnapshot, FieldMutation } from "./autosave";
@@ -13,7 +14,7 @@ export function useProfileEditor(api: CustomerProfileApi, refreshVersion: number
 }
 export function SaveStatus<T extends object>({ state, retry, discard }: { state: FieldEditorSnapshot<T>; retry: () => Promise<void>; discard?: () => Promise<void> }) {
   return <div aria-live="polite" className={styles.saveStatus}>
-    {state.status === "loading" && <p role="status">Caricamento…</p>}
+    {state.status === "loading" && <PizzaLoading compact label="Caricamento…" />}
     {state.status === "saving" && <p role="status">Salvataggio in corso…</p>}
     {state.status === "saved" && <p role="status">Modifiche salvate.</p>}
     {state.error && <><p role="alert">{state.error}</p><button type="button" onClick={() => void retry()}>Riprova</button>

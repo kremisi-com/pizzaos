@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IndividualOrderingScreen, type IndividualOrderingView } from "../features/individual-ordering/components/individual-ordering-screen";
 import { createIndividualApi } from "./api/individual-api";
@@ -97,7 +98,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const connection = updatesMessage(updateState);
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
   if (contextError) return <div role="alert"><p>{contextError}</p><button type="button" onClick={() => setContextVersion(value => value + 1)}>Riprova</button></div>;
-  if (!sharedContext || !modificationLoaded) return <p role="status">Caricamento del carrello…</p>;
+  if (!sharedContext || !modificationLoaded) return <PizzaLoading label="Caricamento del carrello…" />;
   if (modificationError) return <p role="alert">{modificationError}</p>;
   if (modification && !history) return <OrderModificationScreen key={`${modification.id}-${view}`} api={api} draft={modification} view={view}
     preferencesApi={preferencesApi} refreshVersion={refreshVersion} blocked={Boolean(activeGroup || sharedContext.conflicts?.length)}

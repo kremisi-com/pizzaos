@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import Image from "next/image";
 import { storePromotionImagePath, type IndividualLine, type PublicStorePromotion, type StorePromotionActivation, type StorePromotionContext, type StorePromotionsClientApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
@@ -86,7 +87,7 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
   const product = catalog?.products.find(item => item.id === promotion?.productId);
   return <main className={styles.page}>
     <a href={promotionId ? `/ordina/promozioni?sede=${encodeURIComponent(storeId)}` : "/ordina"}>← {promotionId ? "Promozioni" : "Menu"}</a>
-    {loading && <p role="status">Caricamento delle promozioni…</p>}
+    {loading && <PizzaLoading label="Caricamento delle promozioni…" />}
     {error && <div role="alert" className={styles.error}><p>{error}</p>{!pending && <button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento</button>}</div>}
     {pending && <div className={styles.notice}><p>Un’aggiunta è da completare. Recupera il tentativo originale prima di scegliere un’altra offerta.</p>
       <button className={styles.primary} type="button" disabled={busy || disabled} onClick={() => void add(pending)}>{busy ? "Verifica dell’aggiunta…" : "Recupera aggiunta"}</button></div>}

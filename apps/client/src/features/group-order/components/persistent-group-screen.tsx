@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
@@ -459,7 +460,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     {sessionError && <div role="alert" className={styles.error}><p>{sessionError}</p><button type="button" disabled={busy || sessionLoading} onClick={() => void run(async () => { await Promise.all([loadIdentity(), refresh()]); })}>Riprova accesso</button></div>}
     {!session && sessionLoading && <p role="status" className={styles.small}>Verifica dell’accesso…</p>}
     {(connection || updatesConnection) && <p role="status" className={styles.small}>{connection || updatesConnection}</p>}
-    {!group && <p role="status">Caricamento del gruppo…</p>}
+    {!group && <PizzaLoading label="Caricamento del gruppo…" />}
     {group && <>
       {view === "share" && <>
         {invitation && <section className={styles.invitation} aria-label="Invita al gruppo">

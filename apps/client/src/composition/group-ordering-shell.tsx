@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
@@ -72,7 +73,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     <a className={styles.backLink} href="/ordina">Resta nel carrello</a>
     {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
-  if (!invitation) return <p role="status">Caricamento del gruppo…</p>;
+  if (!invitation) return <PizzaLoading label="Caricamento del gruppo…" />;
   return <PersistentGroupScreen api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
     refreshVersion={refreshVersion} connection={updatesMessage(updateState)} onSnapshot={snapshotChanged}
     storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;

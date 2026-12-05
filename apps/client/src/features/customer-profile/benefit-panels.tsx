@@ -1,4 +1,5 @@
 "use client";
+import { PizzaLoading } from "@/features/loading";
 import type { CustomerCommunicationPreferences, CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "../individual-ordering";
@@ -21,7 +22,7 @@ export function ProfileCoupons({ api, storeId, refreshVersion }: { api: Customer
     return () => { active = false; };
   }, [api, storeId, refreshVersion, retry]);
   return <section aria-label="Coupon personali"><h3>Coupon personali</h3>
-    {!coupons && !error && <p role="status">Caricamento coupon…</p>}
+    {!coupons && !error && <PizzaLoading compact label="Caricamento coupon…" />}
     {error && <><p role="alert">{error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento coupon</button></>}
     {coupons?.length === 0 && <p>Nessun coupon disponibile.</p>}
     <ul className={styles.list}>{coupons?.map(coupon => <li className={styles.card} key={coupon.id}>
@@ -184,7 +185,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, onMe
   }
   const active = membership?.status === "active";
   return <div className={styles.form}>
-    {loading && <p role="status">Caricamento abbonamento…</p>}
+    {loading && <PizzaLoading compact label="Caricamento abbonamento…" />}
     {error && <><p role="alert">{error}</p><button type="button" disabled={busy} onClick={() => setRetry(value => value + 1)}>Riprova caricamento abbonamento</button></>}
     {membership && <article className={styles.card}><h3>{membership.plan.name}</h3>
       <p>{active ? "Attivo" : membership.status === "pending" ? "Pagamento da confermare" : membership.status === "past_due" ? "Pagamento da recuperare" : membership.status === "refunded" ? "Rimborsato" : "Scaduto"}</p>

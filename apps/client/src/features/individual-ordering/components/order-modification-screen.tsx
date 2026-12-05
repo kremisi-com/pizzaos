@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartProductRow, IndividualCartScreen } from "../../cart";
@@ -103,7 +104,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   return <main className={styles.page}>
     {view === "checkout" && <div className={styles.content}>{checkoutHeader}</div>}
     {view === "menu" && <div className={styles.content}>{context}</div>}
-    {loading && <p className={styles.content} role="status">Caricamento dell&apos;ordine…</p>}
+    {loading && <PizzaLoading label={"Caricamento dell'ordine…"} />}
     {error && <div className={styles.content}><p className={styles.error} role="alert">{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Riprova</button></div>}
     {blocked && <p className={styles.content} role="alert">Concludi il flusso del gruppo prima di modificare l&apos;ordine.</p>}
     {order && valid && !["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <p className={styles.content} role="status">L&apos;ordine non consente più aggiunte. Puoi tornare al carrello standard.</p>}

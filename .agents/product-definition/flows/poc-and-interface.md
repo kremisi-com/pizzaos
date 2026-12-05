@@ -36,6 +36,14 @@ Logo, pittogramma, varianti monocromatiche e pattern appartengono a `@pizzaos/br
 
 La barra demo occupa spazio nel layout e non copre logo o dati della dashboard. La sidebar conserva un comando di riapertura raggiungibile anche quando compressa; la navigazione continua a usare link con URL persistenti. [Verifica visuale e browser del brand](../../../tests/e2e/brand-alignment.spec.ts).
 
+### Caricamenti del client
+
+Andrea approva la pizza illustrata nella palette PizzaOS, con ingredienti semplificati e contorni sottili: gli otto tranci si staccano e scompaiono in sequenza, poi ricompongono la pizza. Le attese iniziali di menu, carrello, gruppo, storico, profilo, promozioni e informazioni del locale usano questa presentazione; i pannelli e l'accesso usano la variante compatta. Il messaggio italiano già previsto resta leggibile e annunciato una volta come stato; l'illustrazione è decorativa, senza percentuali o annunci per fotogramma. Il fallback delle route presenta la stessa pizza.
+
+Il loader occupa l'area dei contenuti senza overlay e lascia disponibili navigazione e footer. Con movimento ridotto la pizza resta intera e ferma, anche se la preferenza cambia durante l'attesa. Il caricamento termina quando il chiamante riceve i dati; non si attende la fine del ciclo. Errori e retry restano quelli del flusso. Le riletture che conservano dati utilizzabili e le operazioni/pagamenti in corso mantengono i propri feedback e controlli: l'animazione non nasconde dati già disponibili e non dichiara successi. Il componente non cambia fetch, cache, draft o precondizioni delle scritture; l'ottimizzazione dei tempi di caricamento è un intervento distinto.
+
+Implementazione: [feature loading](../../../apps/client/src/features/loading/README.md). Verifiche locali: [contratto accessibile e rendering server](../../../apps/client/src/test/pizza-loading.test.tsx) e [catalogo lento nel browser](../../../tests/e2e/individual-cart.spec.ts), comprendente animazione, movimento ridotto, navigazione e rimozione dopo l'arrivo del catalogo. Non costituiscono prova di rilascio o prestazioni online.
+
 
 ## Acquisizione della landing dalle sedi (F21)
 

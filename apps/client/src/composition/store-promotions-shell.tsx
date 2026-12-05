@@ -1,5 +1,6 @@
 "use client";
 
+import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GroupSnapshot, IndividualStore, StorePromotionActivation, UpdateScope } from "@pizzaos/domain";
 import { StorePromotionsScreen } from "../features/store-promotions";
@@ -77,7 +78,7 @@ export function StorePromotionsShell({ promotionId }: { promotionId?: string }) 
     } finally { adding.current = false; }
   }
   if (error) return <main><p role="alert">{error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova</button><p><a href="/ordina/carrello">Apri il carrello</a></p></main>;
-  if (!store) return <p role="status">Caricamento della sede…</p>;
+  if (!store) return <PizzaLoading label="Caricamento della sede…" />;
   const own = group?.participants.find(person => person.id === group.participantId);
   const locked = Boolean(group && (!own || group.status !== "open" || group.checkoutPending || group.exitStatus
     || own.payment && ["processing", "requires_action", "paid", "refund_pending", "refund_failed"].includes(own.payment.status)));
