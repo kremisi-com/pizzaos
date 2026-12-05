@@ -6,7 +6,15 @@ Owner: `services/checkout-api` per dati, autorizzazioni, economia e provider; cl
 
 `/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sette sezioni indipendenti, espandibili contemporaneamente: Dati personali, Allergeni e preferenze, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
 
-Nome e telefono sono autosalvati al blur; email e modalità di accesso sono consultabili. Il telefono è condiviso con il completamento dopo login e i prossimi ordini. La nascita completa, anno incluso, è facoltativa e richiede prima conferma esplicita. Successivamente l'operatore di una sede collegata può correggerla con precondizione e audit. Il gestore può leggere solo clienti della sede con ordine, piano o comunicazioni attive; la nascita fornita è consultabile anche per future analisi, senza introdurre nuove dashboard.
+Nome e telefono sono modificabili; la nascita è modificabile solo finché non è impostata. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono e nascita cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
+
+La nascita resta facoltativa: è possibile confermare nome e telefono lasciandola vuota. La caption spiega il buono regalo annuale, subordinato alla promozione compleanno attiva nella sede e al consenso promozionale. La prima nascita confermata è bloccata; durante una scrittura il suo input è temporaneamente disabilitato. Il pulsante rimane disponibile dopo la conferma della nascita per aggiornare nome e telefono.
+
+Errori o conflitti conservano le bozze e usano Riprova per la riconciliazione; modifiche successive confermate durante una scrittura entrano in coda, quelle non confermate restano bozze. Un campo indipendente aggiornato altrove non viene riscritto; un conflitto su uno dei campi inviati rifiuta l’intera conferma, senza salvataggi parziali.
+
+Copertura locale: `apps/client/src/test/customer-profile-complete.contract.test.tsx` (campi indipendenti e in conflitto, coda, bozze non confermate, risposta persa, letture tardive e smontaggio) e `tests/e2e/checkout-profile.spec.ts` (persistenza, nascita bloccata e layout mobile). Nessuna prova online implicita.
+
+Il telefono è condiviso con il completamento dopo login e i prossimi ordini. La nascita completa, anno incluso, è facoltativa e richiede prima conferma esplicita. Successivamente l'operatore di una sede collegata può correggerla con precondizione e audit. Il gestore può leggere solo clienti della sede con ordine, piano o comunicazioni attive; la nascita fornita è consultabile anche per future analisi, senza introdurre nuove dashboard.
 
 Rubrica fiscale unica privata/azienda. Privato: nome/cognome, codice fiscale e indirizzo italiano. Azienda: ragione sociale, partita IVA, codice fiscale se diverso, indirizzo e codice destinatario/PEC. Salvataggio automatico dei dati completi; rimozione esplicita. Nessuna richiesta, emissione o consegna di documenti fiscali.
 

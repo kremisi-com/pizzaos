@@ -18,3 +18,9 @@
 .summary strong { font-size: 1.2rem; }
 .date { font-variant-numeric: tabular-nums; }
 @media (max-width: 360px) { .summary { grid-template-columns: 1fr; } }
+
+.fieldLabel { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fieldIcon { width: 16px; height: 16px; flex: none; }
+.personalForm input:not([readonly]) { background: var(--pizzaos-color-surface, #fff); border-color: var(--pizzaos-color-foreground-muted); }
+.personalForm input[readonly] { background: var(--pizzaos-color-surface-muted); border-style: dashed; color: var(--pizzaos-color-foreground-muted); cursor: default; }
+.personalForm input:focus-visible { outline: 2px solid var(--pizzaos-color-primary); outline-offset: 2px; }

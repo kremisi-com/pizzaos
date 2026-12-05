@@ -48,12 +48,13 @@ describe("profilo contatto e fedeltà: contratto indipendente", () => {
     expect(screen.queryByLabelText("Codici coupon")).toBeNull();
   });
 
-  it("autosalva al blur il telefono modificato nell'account", async () => {
+  it("salva il telefono modificato solo alla conferma", async () => {
     const f = fixture();
     renderDom(<FoodProfileShell />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
     fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
     fireEvent.blur(screen.getByRole("textbox", { name: /Telefono/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.phone).toBe("3332222222"));
     const save = f.fetcher.mock.calls.find(([path, init]) => String(path) === `${base}/customer-profile` && init?.method === "PATCH");
     expect(save?.[1]?.body).toBe(JSON.stringify({ phone: { expected: "3331111111", value: "3332222222" } }));
@@ -66,6 +67,7 @@ describe("profilo contatto e fedeltà: contratto indipendente", () => {
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
     fireEvent.change(screen.getByRole("textbox", { name: /Telefono/ }), { target: { value: "3332222222" } });
     fireEvent.blur(screen.getByRole("textbox", { name: /Telefono/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await screen.findByRole("alert");
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3332222222");
     expect(f.state.phone).toBe("3331111111");

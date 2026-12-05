@@ -565,3 +565,7 @@ Tre orari per sede distinti, inizialmente 10:00: inattività, compleanno e recen
 ## Conflitti del checkout di gruppo — 5 dicembre 2026
 
 Andrea approva la verifica della personalizzazione rifiutata e la correzione del checkout di gruppo: **Correggi il carrello** per i conflitti delle scelte, retry soltanto per errori tecnici. Le scelte non vengono sostituite automaticamente. [Flusso proprietario](flows/group-ordering.md#verifica-implicita-del-checkout-finale).
+
+## Conferma dei dati personali cliente — 5 dicembre 2026
+
+Andrea conferma nome, telefono e prima data di nascita salvati insieme tramite «Conferma nuovi dati», senza autosalvataggio al blur. Email e nascita già impostata sono bloccate; la presentazione deve distinguere i campi modificabili. Approva la caption: «Ogni compleanno ricevi un buono regalo, se la promozione compleanno è attiva in questa sede e hai acconsentito alle comunicazioni promozionali». Aggiorna il salvataggio dei dati personali approvato il 4 dicembre; regole, permessi e gestione dei conflitti restano nel [flusso proprietario](flows/customer-profile.md).

@@ -89,18 +89,20 @@ describe("profilo mobile completo: contratto indipendente", () => {
     expect(document.querySelectorAll("details[open]").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("autosalva nome e telefono al blur inviando solo i campi cambiati e i loro expected", async () => {
+  it("conferma insieme i campi personali cambiati, senza salvare al blur né richiedere la nascita", async () => {
     const f = fixture(); renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    fireEvent.change(name, { target: { value: "Alice aggiornata" } });
-    expect(f.writes).toHaveLength(0);
-    fireEvent.blur(name);
-    await waitFor(() => expect(f.state.profile.name).toBe("Alice aggiornata"));
-    expect(f.writes[0]).toEqual({ name: { expected: "Alice", value: "Alice aggiornata" } });
     const phone = screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/i });
+    expect(name.readOnly).toBe(false);
+    expect(phone.readOnly).toBe(false);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /^Email$/i }).readOnly).toBe(true);
+    fireEvent.change(name, { target: { value: "Alice aggiornata" } }); fireEvent.blur(name);
     fireEvent.change(phone, { target: { value: "3332222222" } }); fireEvent.blur(phone);
+    expect(f.writes).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.profile.phone).toBe("3332222222"));
-    expect(f.writes[1]).toEqual({ phone: { expected: "3331111111", value: "3332222222" } });
+    expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice aggiornata" }, phone: { expected: "3331111111", value: "3332222222" } }]);
+    expect(f.state.profile.birthDate).toBeNull();
     expect(f.state.profile.email).toBe("alice@example.test");
   });
 
@@ -108,22 +110,68 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
     renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    fireEvent.change(name, { target: { value: "Prima modifica" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Prima modifica" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.writes).toHaveLength(1));
-    fireEvent.change(name, { target: { value: "Seconda modifica" } }); fireEvent.blur(name);
+    const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Conferma nuovi dati" });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(f.writes).toHaveLength(1);
+    fireEvent.change(name, { target: { value: "Seconda modifica" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     expect(name.value).toBe("Seconda modifica"); gate.release();
     await waitFor(() => expect(f.state.profile.name).toBe("Seconda modifica"));
     expect(name.value).toBe("Seconda modifica");
     expect(f.writes).toHaveLength(2);
   });
 
+  it("una bozza successiva non confermata resta locale dopo il salvataggio precedente", async () => {
+    const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
+    renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    fireEvent.change(name, { target: { value: "Confermato" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    fireEvent.change(name, { target: { value: "Bozza successiva" } }); fireEvent.blur(name);
+    gate.release();
+    await waitFor(() => expect(f.state.profile.name).toBe("Confermato"));
+    expect(name.value).toBe("Bozza successiva");
+    expect(f.writes).toHaveLength(1);
+    expect(screen.queryByText("Modifiche salvate.")).toBeNull();
+  });
+
+  it("preserva un campo indipendente aggiornato altrove e rifiuta atomicamente una conferma in conflitto", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    const phone = screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/i });
+    fireEvent.change(name, { target: { value: "Nome locale" } });
+    f.state.profile.phone = "3339999999";
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(phone.value).toBe("3339999999"));
+    expect(f.writes[0]).toEqual({ name: { expected: "Alice", value: "Nome locale" } });
+    fireEvent.change(name, { target: { value: "Nome non salvato" } });
+    fireEvent.change(phone, { target: { value: "3332222222" } });
+    f.state.profile.phone = "3338888888";
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await screen.findByRole("alert");
+    expect(f.state.profile.name).toBe("Nome locale");
+    expect(f.state.profile.phone).toBe("3338888888");
+    expect(name.value).toBe("Nome non salvato");
+    expect(phone.value).toBe("3332222222");
+  });
+
+  it("non invia dati personali quando un campo obbligatorio è vuoto", async () => {
+    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: /^Nome$/i }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    expect(f.writes).toHaveLength(0);
+  });
+
   it("un conflitto remoto conserva l'ultima bozza e non acquisisce silenziosamente un nuovo expected", async () => {
     const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
     renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.writes).toHaveLength(1));
-    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     f.state.forceConflict = true; gate.release();
     await screen.findByRole("alert");
     expect(name.value).toBe("Seconda locale");
@@ -135,7 +183,7 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const f = fixture(); f.state.lostResponse = true;
     renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    fireEvent.change(name, { target: { value: "Alice aggiornata" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Alice aggiornata" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.profile.name).toBe("Alice aggiornata"));
     await waitFor(() => expect(screen.queryAllByRole("button", { name: /Riprova/i }).length > 0 || f.state.profileReads > 1).toBe(true));
     const retry = screen.queryAllByRole("button", { name: /Riprova/i })[0]; if (retry) fireEvent.click(retry);
@@ -148,14 +196,21 @@ describe("profilo mobile completo: contratto indipendente", () => {
 
   it("non salva la nascita al blur e richiede una conferma prima di bloccarla", async () => {
     const f = fixture(); renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
     const birth = screen.getByLabelText<HTMLInputElement>(/Data di nascita/i);
+    expect(birth.readOnly).toBe(false);
+    fireEvent.change(name, { target: { value: "Alice compleanno" } });
     fireEvent.change(birth, { target: { value: "1990-02-28" } }); fireEvent.blur(birth);
     expect(f.state.profile.birthDate).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Conferma.*nascita/i }));
+    expect(f.writes).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.profile.birthDate).toBe("1990-02-28"));
-    expect(f.writes).toContainEqual({ birthDate: { expected: null, value: "1990-02-28" }, confirmBirthDate: true });
-    const saved = screen.queryByLabelText<HTMLInputElement>(/Data di nascita/i);
-    expect(saved === null || saved.disabled || saved.readOnly).toBe(true);
+    expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice compleanno" }, birthDate: { expected: null, value: "1990-02-28" }, confirmBirthDate: true }]);
+    expect(screen.getByLabelText<HTMLInputElement>(/Data di nascita/i).readOnly).toBe(true);
+    fireEvent.change(name, { target: { value: "Alice dopo conferma" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.state.profile.name).toBe("Alice dopo conferma"));
+    expect(f.writes[1]).toEqual({ name: { expected: "Alice compleanno", value: "Alice dopo conferma" } });
   });
 
   it("una rilettura tardiva dopo focus non sostituisce una bozza personale iniziata nel frattempo", async () => {
@@ -173,9 +228,9 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const f = fixture(); const gate = deferred(); f.state.patchGate = gate.promise;
     renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Prima locale" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.writes).toHaveLength(1));
-    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name);
+    fireEvent.change(name, { target: { value: "Seconda locale" } }); fireEvent.blur(name); fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     cleanupDom(); gate.release();
     await waitFor(() => expect(f.state.profile.name).toBe("Prima locale"));
     await Promise.resolve();

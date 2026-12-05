@@ -34,6 +34,7 @@ test("telefono dopo accesso, checkout senza campo e modifica dal profilo", async
   await expect(profilePhone).toBeEnabled();
   await profilePhone.fill("3331234567");
   await profilePhone.blur();
+  await page.getByRole("button", { name: "Conferma nuovi dati", exact: true }).click();
   await expect(page.getByText("Modifiche salvate.", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "test-results/checkout-profile/profile-390.png", fullPage: true });
@@ -64,10 +65,10 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
   await expect(page.getByRole("heading", { name: "Profilo", exact: true })).toBeVisible();
   const name = page.getByRole("textbox", { name: "Nome", exact: true });
   await name.fill("Bob aggiornato"); await name.blur();
-  await expect(page.getByText("Modifiche salvate.", { exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3337654321");
   await page.getByLabel("Data di nascita", { exact: true }).fill("1990-02-28");
   expect((await (await page.request.get(`${base}/customer-profile`)).json()).birthDate).toBeNull();
-  await page.getByRole("button", { name: "Conferma data di nascita", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma nuovi dati", exact: true }).click();
   await expect(page.getByLabel("Data di nascita", { exact: true })).toHaveAttribute("readonly", "");
   await page.locator("#fatturazione > summary").click();
   for (const [label, value] of [["Nome e cognome", "Bob aggiornato"], ["Codice fiscale", "RSSLCU80A01H501A"], ["Indirizzo", "Via Roma 1"], ["CAP", "00100"], ["Comune", "Roma"], ["Provincia", "RM"]]) {

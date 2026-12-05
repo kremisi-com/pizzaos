@@ -58,18 +58,30 @@ export function createFieldEditor<T extends object>(read: () => Promise<T>, writ
     snapshot: () => snapshot,
     committed: () => baseline,
     hasPending: () => Boolean(baseline && (active || keys(queued).length || !equivalent(snapshot.value, baseline))),
+    hasChanges<K extends keyof T>(...fields: K[]) {
+      const value = snapshot.value; const committed = baseline;
+      if (!value || !committed) return false;
+      return fields.some(key => {
+        const pending = queued[key] ?? active?.[key];
+        return !equivalent(value[key], pending ? pending.value : committed[key]);
+      });
+    },
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     load,
     edit<K extends keyof T>(key: K, value: T[K]) {
       if (!snapshot.value) return;
       update({ value: { ...snapshot.value, [key]: value }, ...(active || ["conflict", "failed", "uncertain"].includes(snapshot.status) ? {} : { status: "dirty" as const }) });
     },
-    save<K extends keyof T>(key: K) {
+    save<K extends keyof T>(...fields: K[]) {
       if (!baseline || !snapshot.value) return;
-      const prior = queued[key];
-      const expected = prior?.expected ?? baseline[key]; const value = snapshot.value[key];
-      if (!active?.[key] && equivalent(expected, value)) { delete queued[key]; return; }
-      queued[key] = { expected, value }; void flush();
+      for (const key of fields) {
+        const prior = queued[key];
+        const expected = prior?.expected ?? baseline[key]; const value = snapshot.value[key];
+        if (!active?.[key] && equivalent(expected, value)) { delete queued[key]; continue; }
+        queued[key] = { expected, value };
+      }
+      update({});
+      void flush();
     },
     async retry() {
       if (!alive || running) return;

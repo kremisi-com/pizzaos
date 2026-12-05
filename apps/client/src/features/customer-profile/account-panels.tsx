@@ -20,23 +20,33 @@ export function SaveStatus<T extends object>({ state, retry, discard }: { state:
       {state.status === "conflict" && discard && <button type="button" onClick={() => void discard()}>Usa i dati salvati</button>}</>}
   </div>;
 }
+function FieldIcon({ locked = false }: { locked?: boolean }) {
+  return <svg className={styles.fieldIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={locked ? "M5 11h14v11H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v3" : "m16 3 5 5-12 12-6 1 1-6L16 3ZM13 6l5 5"} />
+  </svg>;
+}
 export function ProfilePersonal({ editor, state }: { editor: ProfileEditor; state: FieldEditorSnapshot<CustomerAccountProfile> }) {
-  const value = state.value; const birthConfirmed = Boolean(editor.committed()?.birthDate);
+  const value = state.value; const committed = editor.committed(); const birthConfirmed = Boolean(committed?.birthDate);
   if (!value) return null;
-  return <div className={styles.form}>
-    <label>Nome<input autoComplete="name" required maxLength={100} value={value.name}
-      onChange={event => editor.edit("name", event.target.value)} onBlur={event => { if (event.currentTarget.checkValidity()) editor.save("name"); }} /></label>
-    <label>Email<input type="email" autoComplete="email" value={value.email} readOnly /></label>
-    <label>Telefono per l&apos;ordine<input type="tel" autoComplete="tel" required maxLength={100} value={value.phone}
-      onChange={event => editor.edit("phone", event.target.value)} onBlur={event => { if (event.currentTarget.checkValidity()) editor.save("phone"); }} /></label>
+  const fields = ["name", "phone", ...(!birthConfirmed ? ["birthDate" as const] : [])] as const;
+  const changed = editor.hasChanges(...fields);
+  const blocked = ["failed", "uncertain", "conflict"].includes(state.status);
+  return <form className={`${styles.form} ${styles.personalForm}`} onSubmit={event => {
+    event.preventDefault();
+    if (!blocked && event.currentTarget.reportValidity()) editor.save(...fields);
+  }}>
+    <label><span className={styles.fieldLabel}>Nome<FieldIcon /></span><input autoComplete="name" required maxLength={100} value={value.name}
+      onChange={event => editor.edit("name", event.target.value)} /></label>
+    <label><span className={styles.fieldLabel}>Email<FieldIcon locked /></span><input type="email" autoComplete="email" value={value.email} readOnly /></label>
+    <label><span className={styles.fieldLabel}>Telefono per l&apos;ordine<FieldIcon /></span><input type="tel" autoComplete="tel" required maxLength={100} value={value.phone}
+      onChange={event => editor.edit("phone", event.target.value)} /></label>
     <p>Il telefono viene usato per i prossimi ordini.</p>
-    <label>Data di nascita<input type="date" autoComplete="bday" max={new Date().toLocaleDateString("en-CA")} readOnly={birthConfirmed}
+    <label><span className={styles.fieldLabel}>Data di nascita<FieldIcon locked={birthConfirmed} /></span><input type="date" autoComplete="bday" max={new Date().toLocaleDateString("en-CA")} readOnly={birthConfirmed} disabled={!birthConfirmed && state.status === "saving"}
       value={value.birthDate ?? ""} onChange={event => editor.edit("birthDate", event.target.value || null)} /></label>
-    {birthConfirmed ? <p>Per correggere la data di nascita contatta la pizzeria.</p> : <>
-      <p>Facoltativa. Dopo la conferma la pizzeria potrà correggerla su richiesta.</p>
-      <button type="button" disabled={!value.birthDate || state.status === "saving"} onClick={() => editor.save("birthDate")}>Conferma data di nascita</button>
-    </>}
-  </div>;
+    <p>Ogni compleanno ricevi un buono regalo, se la promozione compleanno è attiva in questa sede e hai acconsentito alle comunicazioni promozionali.</p>
+    {birthConfirmed && <p>Per correggere la data di nascita contatta la pizzeria.</p>}
+    <button type="submit" disabled={!changed || blocked}>Conferma nuovi dati</button>
+  </form>;
 }
 const emptyBilling = (): CustomerBilling => ({ kind: "private", name: "", taxCode: "", vatNumber: "", address: "", postalCode: "", city: "", province: "", recipientCode: "", pec: "" });
 export function ProfileBilling({ editor, state }: { editor: ProfileEditor; state: FieldEditorSnapshot<CustomerAccountProfile> }) {
