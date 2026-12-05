@@ -253,9 +253,9 @@ it("modifica e rimuove il consiglio impasto sul pubblicato preservando le scelte
   await waitFor(() => expect(updatePublishedSuggestions).toHaveBeenCalledOnce());
   expect(updatePublishedSuggestions.mock.calls[0][1]).toEqual({ menuId: "pubblicato", productId: "pizza",
     changes: { recommendedDoughId: { expected: null, value: "integrale" } } });
-  await waitFor(() => expect(select).toHaveValue("integrale"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Impasto consigliato" })).toHaveValue("integrale"));
   await act(async () => {});
-  fireEvent.change(select, { target: { value: "" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Impasto consigliato" }), { target: { value: "" } });
   await waitFor(() => expect(updatePublishedSuggestions).toHaveBeenCalledTimes(2));
   expect(updatePublishedSuggestions.mock.calls[1][1].changes.recommendedDoughId).toEqual({ expected: "integrale", value: null });
   const canonical = await updatePublishedSuggestions.mock.results[1].value;

@@ -27,6 +27,8 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.afterEach(async ({ context }) => {
+  // Let the last group/catalog reads finish before disposing the host proxy.
+  for (const page of context.pages()) await page.waitForLoadState("networkidle");
   await context.unrouteAll({ behavior: "wait" });
 });
 

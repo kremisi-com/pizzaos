@@ -1,0 +1,1 @@
+- [x] **anteprima**: simulare il catalogo con gli extra correnti, mantenere immutabilità e precondizioni, verificare servizio e percorso browser di annullamento/conferma.

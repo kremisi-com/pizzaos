@@ -1,5 +1,9 @@
 # @pizzaos/client
 
+## Caricamenti operativi
+
+Il [coordinatore nella composizione](src/composition/ordering-data/README.md) condivide sessione, sedi, catalogo e contesto tra route e tema. Revisioni, recupero connessione e cambi di identità invalidano i dati pertinenti; preventivi e pagamenti restano autorevoli nel servizio. Menu/carrello/checkout usano navigazione client anche nei collegamenti principali. La CTA carta mostra una cifra soltanto dal preventivo autorevole; l'icona account attende la verifica della sessione prima di diventare navigabile. [Contratti e piano](../../.agents/design/2026-12-05-client-loading/design.md).
+
 ## Promozioni attivabili
 
 La [feature promozioni](src/features/store-promotions/README.md) presenta carosello, elenco e dettaglio in `/ordina/promozioni`, con configuratore del catalogo esistente e attivazione esplicita. Le righe conservano il riferimento server della singola offerta, anche nei carrelli condivisi. Condizioni e prezzi appartengono al servizio; [regole e casi limite](../../.agents/product-definition/flows/promotions-and-loyalty.md#promozioni-attivabili-della-sede).

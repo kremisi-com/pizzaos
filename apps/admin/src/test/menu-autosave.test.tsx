@@ -34,7 +34,7 @@ describe("salvataggio automatico menu", () => {
   it("porta il focus sul prodotto pubblicato mantenendo la sola consultazione", async () => {
     const { saveDraft } = setup({ menuId: "published", productId: "product", published: true });
     await screen.findByRole("region", { name: "Anteprima menu" });
-    expect(screen.getByText("Bibita").closest("article")).toHaveFocus();
+    await waitFor(() => expect(screen.getByText("Bibita").closest("article")).toHaveFocus());
     expect(screen.getByRole("combobox", { name: "Menu da modificare" })).toHaveValue("");
     expect(screen.queryByLabelText("Nome prodotto 1")).not.toBeInTheDocument();
     expect(saveDraft).not.toHaveBeenCalled();

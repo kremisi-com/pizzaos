@@ -2,10 +2,13 @@
 
 import type { UpdateScope, UpdateSignal, UpdatesState } from "@pizzaos/domain";
 import { useUpdates, type LiveSubscription } from "@pizzaos/realtime";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useOptionalOrderingData } from "./ordering-data";
 
 export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signals: readonly UpdateSignal[]) => void) {
+  const data = useOptionalOrderingData();
   const [state, setState] = useState<UpdatesState>("connecting");
+  const connection = useRef<UpdatesState>("connecting");
   const key = JSON.stringify(scopes);
   const authorize = useCallback(async (): Promise<LiveSubscription> => {
     const response = await fetch("/api/pilot/v1/pilot/realtime/subscriptions", {
@@ -15,7 +18,12 @@ export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signal
     if (!response.ok) throw Object.assign(new Error("Aggiornamenti temporaneamente non disponibili."), { status: response.status });
     return response.json() as Promise<LiveSubscription>;
   }, [key]);
-  useUpdates({ authorize, enabled: scopes.length > 0, onChange: changed, onState: setState, onRefresh: () => changed([]) });
+  const invalidate = (signals: readonly UpdateSignal[]) => { data?.invalidate(signals); changed(signals); };
+  const connectionChanged = (next: UpdatesState) => {
+    const previous = connection.current; connection.current = next; setState(next);
+    if (previous !== next && (next === "stale" || next === "error")) invalidate([]);
+  };
+  useUpdates({ authorize, enabled: scopes.length > 0, onChange: invalidate, onState: connectionChanged, onRefresh: () => invalidate([]) });
   return state;
 }
 

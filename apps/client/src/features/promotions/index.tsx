@@ -42,7 +42,13 @@ export function PromotionSelectionPanel({ api, storeId, selection, disabled = fa
   const { current, error } = useWallet(api, storeId, refreshVersion, onTermsChange);
   const [codes, setCodes] = useState(selection?.couponCodes.join(", ") ?? "");
   const selectedCodes = JSON.stringify(selection?.couponCodes ?? []);
-  useEffect(() => { setCodes((JSON.parse(selectedCodes) as string[]).join(", ")); }, [selectedCodes, storeId]);
+  const previousSelection = useRef({ selectedCodes, storeId });
+  useEffect(() => {
+    if (previousSelection.current.selectedCodes !== selectedCodes || previousSelection.current.storeId !== storeId) {
+      setCodes((JSON.parse(selectedCodes) as string[]).join(", "));
+      previousSelection.current = { selectedCodes, storeId };
+    }
+  }, [selectedCodes, storeId]);
   const couponErrorId = useId();
   const canRedeem = Boolean(current?.program.enabled && current.availablePoints >= current.program.rewardPoints);
   return <section className={styles.selection} aria-label="Coupon e fedeltà">

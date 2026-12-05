@@ -1,6 +1,7 @@
 "use client";
 
 import { productType, type IndividualProduct, type IndividualQuote } from "@pizzaos/domain";
+import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
@@ -16,8 +17,8 @@ export function CheckoutFrame({ children }: { children: ReactNode }) {
 export function CheckoutHeader({ storeName }: { storeName?: string }) {
   return <header className={styles.hero}>
     <nav className={styles.topRow} aria-label="Navigazione checkout">
-      <a className={styles.backButton} href="/ordina/carrello">← Carrello</a>
-      <a className={styles.menuLink} href="/ordina#il-menu">Menu</a>
+      <Link className={styles.backButton} href="/ordina/carrello">← Carrello</Link>
+      <Link className={styles.menuLink} href="/ordina#il-menu">Menu</Link>
     </nav>
     <h1>Consegna e pagamento</h1>
     {storeName && <p className={styles.muted}>{storeName}</p>}

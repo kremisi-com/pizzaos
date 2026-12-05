@@ -1,0 +1,312 @@
+{
+  "environment": "local isolated fixtures; Node24.22.3 PostgreSQL18",
+  "unit": {
+    "files": 329,
+    "total": 3591,
+    "passed": 3591,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0
+  },
+  "checks": [
+    "Next type state tests",
+    "Next typegen",
+    "lint/typecheck 12 workspaces",
+    "fixture typecheck",
+    "architecture",
+    "build 12 workspaces"
+  ],
+  "browser": [
+    {
+      "suite": "poc",
+      "report": "browser-poc-1796478697051.json",
+      "startTime": "2026-12-05T13:52:45.098Z",
+      "duration": 16326.376,
+      "expected": 8,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "realtime",
+      "report": "browser-realtime-1796478781858.json",
+      "startTime": "2026-12-05T13:53:03.413Z",
+      "duration": 24803.066,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "individual",
+      "report": "browser-individual-1796478808256.json",
+      "startTime": "2026-12-05T13:53:29.797Z",
+      "duration": 73510.901,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-alignment",
+      "report": "browser-checkout-alignment-1796478883349.json",
+      "startTime": "2026-12-05T13:54:44.976Z",
+      "duration": 73207.03600000001,
+      "expected": 17,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-profile",
+      "report": "browser-checkout-profile-1796478958234.json",
+      "startTime": "2026-12-05T13:55:59.778Z",
+      "duration": 39375.719999999994,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "checkout-timing",
+      "report": "browser-checkout-timing-1796478999209.json",
+      "startTime": "2026-12-05T13:56:40.748Z",
+      "duration": 18992.653000000002,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "customer-orders",
+      "report": "browser-customer-orders-1796479019781.json",
+      "startTime": "2026-12-05T13:57:01.310Z",
+      "duration": 36994.411,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "order-modification",
+      "report": "browser-order-modification-1796479058355.json",
+      "startTime": "2026-12-05T13:57:39.958Z",
+      "duration": 30368.068000000003,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "group-ordering",
+      "report": "browser-group-ordering-1796479090366.json",
+      "startTime": "2026-12-05T13:58:11.902Z",
+      "duration": 108217.055,
+      "expected": 13,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "order-calendar",
+      "report": "browser-order-calendar-1796479200172.json",
+      "startTime": "2026-12-05T14:00:01.758Z",
+      "duration": 40877.754,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "menu-ordering",
+      "report": "browser-menu-ordering-1796479242677.json",
+      "startTime": "2026-12-05T14:00:44.208Z",
+      "duration": 234634.69,
+      "expected": 42,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "inventory-extras",
+      "report": "browser-inventory-extras-1796479478885.json",
+      "startTime": "2026-12-05T14:04:40.440Z",
+      "duration": 43068.209,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "menu-publication",
+      "report": "browser-menu-publication-1796479523549.json",
+      "startTime": "2026-12-05T14:05:25.176Z",
+      "duration": 14211.427,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "stock-policy",
+      "report": "browser-stock-policy-1796479539435.json",
+      "startTime": "2026-12-05T14:05:40.986Z",
+      "duration": 39340.467000000004,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "promotions-loyalty",
+      "report": "browser-promotions-loyalty-1796479580365.json",
+      "startTime": "2026-12-05T14:06:21.920Z",
+      "duration": 62231.144,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "customer-marketing",
+      "report": "browser-customer-marketing-1796479644200.json",
+      "startTime": "2026-12-05T14:07:25.862Z",
+      "duration": 21506.202,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "operational-emails",
+      "report": "browser-operational-emails-1796479667412.json",
+      "startTime": "2026-12-05T14:07:48.969Z",
+      "duration": 39655.144,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "pilot-extensions",
+      "report": "browser-pilot-extensions-1796479708664.json",
+      "startTime": "2026-12-05T14:08:30.251Z",
+      "duration": 20832.742,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "operational-domains",
+      "report": "browser-operational-domains-1796479731130.json",
+      "startTime": "2026-12-05T14:08:52.751Z",
+      "duration": 21395.525,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-subdomains",
+      "report": "browser-store-subdomains-1796479852882.json",
+      "startTime": "2026-12-05T14:10:54.661Z",
+      "duration": 34738.922999999995,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "session-demo",
+      "report": "browser-session-demo-1796479889458.json",
+      "startTime": "2026-12-05T14:11:31.283Z",
+      "duration": 64619.719000000005,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "brand-alignment",
+      "report": "browser-brand-alignment-1796479955956.json",
+      "startTime": "2026-12-05T14:12:37.810Z",
+      "duration": 73231.66100000001,
+      "expected": 9,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-logo",
+      "report": "browser-store-logo-1796480031104.json",
+      "startTime": "2026-12-05T14:13:52.902Z",
+      "duration": 49341.157,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-logo-presentation",
+      "report": "browser-store-logo-presentation-1796480082313.json",
+      "startTime": "2026-12-05T14:14:44.110Z",
+      "duration": 26721.185,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-header",
+      "report": "browser-store-header-1796480110884.json",
+      "startTime": "2026-12-05T14:15:12.682Z",
+      "duration": 28800.308,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-information",
+      "report": "browser-store-information-1796480141537.json",
+      "startTime": "2026-12-05T14:15:43.340Z",
+      "duration": 33476.635,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "store-client-palette",
+      "report": "browser-store-client-palette-1796480176866.json",
+      "startTime": "2026-12-05T14:16:18.700Z",
+      "duration": 39418.397000000004,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "order-push",
+      "report": "browser-order-push-1796480218178.json",
+      "startTime": "2026-12-05T14:16:59.978Z",
+      "duration": 34728.23,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    {
+      "suite": "landing-poc",
+      "report": "browser-landing-poc-1796480254769.json",
+      "startTime": "2026-12-05T14:17:36.655Z",
+      "duration": 25318.254,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  ],
+  "notes": "Full verify:web application gates passed through operational-domains; store-subdomains teardown corrected after a proxy route was disposed with reads in flight. Affected suite and all subsequent suites then passed via the same runBrowserSuite gates. No application changes after the successful unit/build run."
+}

@@ -1,10 +1,9 @@
 "use client";
 
 import { PizzaLoading } from "@/features/loading";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
-import { createGroupOrderingApi } from "./api/group-ordering-api";
-import { createIndividualApi } from "./api/individual-api";
+import { useOrderingData } from "./ordering-data";
 import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
@@ -16,9 +15,14 @@ import styles from "../features/group-order/components/persistent-group-screen.m
 import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
 
 export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; storefront?: boolean }) {
-  const api = useMemo(() => createGroupOrderingApi(), []);
+  const data = useOrderingData();
+  const api = data.groups;
+  const epoch = data.getSessionEpoch();
+  const openingEpoch = useRef(epoch);
+  const openedGroupId = useRef<string | null>(null);
+  const [invitationEpoch, setInvitationEpoch] = useState(epoch);
   const pushApi = useMemo(() => createOrderPushApi(), []);
-  const individualApi = useMemo(() => createIndividualApi(), []);
+  const individualApi = data.individual;
   const contactApi = useMemo(() => createCustomerContactApi(), []);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -32,23 +36,31 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   const [busy, setBusy] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [currentGroup, setCurrentGroup] = useState<GroupSnapshot | null>(null);
-  const snapshotChanged = useCallback((group: GroupSnapshot) => setCurrentGroup(previous => previous?.revision === group.revision
+  const snapshotChanged = useCallback((group: GroupSnapshot) => setCurrentGroup(previous => previous?.id === group.id && previous.storeId === group.storeId
+    && previous.participantId === group.participantId && previous.revision === group.revision
     && previous.role === group.role && previous.status === group.status ? previous : group), []);
-  const group = currentGroup ?? invitation?.group;
+  const group = invitationEpoch === epoch ? currentGroup ?? invitation?.group : undefined;
   const scopes: UpdateScope[] = group ? [{ kind: "customer", id: "self" }] : [];
   if (group) {
     scopes.push({ kind: "public-store", id: group.storeId });
     if (group.role !== "visitor") scopes.push({ kind: "group", id: group.id });
   }
-  const updateState = usePilotUpdates(scopes, () => setRefreshVersion(value => value + 1));
+  const updateState = usePilotUpdates(scopes, signals => { data.invalidate(signals); setRefreshVersion(value => value + 1); });
   useEffect(() => {
     let active = true;
     const token = new URLSearchParams(window.location.hash.slice(1)).get("invito") ?? undefined;
     setError(""); setBusy(true);
     const management = Boolean(groupId && new URLSearchParams(window.location.search).get("gestione") === "1");
-    const opening = management && groupId ? api.read(groupId, token) : openSharedCart(api, individualApi, groupId, token, confirmed);
+    const changedIdentity = openingEpoch.current !== epoch;
+    openingEpoch.current = epoch;
+    if (changedIdentity) setCurrentGroup(null);
+    // Identity reconciliation never silently repeats a create/join/transfer command.
+    const identityGroupId = openedGroupId.current ?? groupId;
+    const opening = changedIdentity ? identityGroupId ? api.read(identityGroupId, token) : Promise.reject(new Error("Non è stato possibile aprire il gruppo."))
+      : management && groupId ? api.read(groupId, token) : openSharedCart(api, individualApi, groupId, token, confirmed);
     void opening.then(group => {
       if (!active) return;
+      openedGroupId.current = group.id; setInvitationEpoch(epoch);
       setConfirmation(null); setConflict(null); setInvitation({ token, group });
       window.history.replaceState(null, "", `/ordina/gruppo/${encodeURIComponent(group.id)}${management ? "?gestione=1" : ""}`);
     }).catch(failure => {
@@ -58,8 +70,9 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
       else setError(failure instanceof Error ? failure.message : "Non è stato possibile aprire il gruppo.");
     }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [api, individualApi, groupId, attempt, confirmed]);
+  }, [api, individualApi, groupId, attempt, confirmed, epoch]);
   if (error) return <main className={styles.page}><div role="alert"><p>{error}</p><button type="button" disabled={busy} onClick={() => setAttempt(value => value + 1)}>Riprova</button></div></main>;
+  if (invitationEpoch !== epoch) return <PizzaLoading label="Caricamento del gruppo…" />;
   if (conflict) return <main className={styles.page}>
     <h1>Hai già un gruppo</h1><p>Lascia o annulla il gruppo corrente prima di entrare in quello dell’invito.</p>
     <span className={styles.eyebrow}>Gruppo</span><h2>{conflict.name}</h2>
@@ -73,8 +86,8 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     <a className={styles.backLink} href="/ordina">Resta nel carrello</a>
     {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
-  if (!invitation) return <PizzaLoading label="Caricamento del gruppo…" />;
-  return <PersistentGroupScreen api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
+  if (!invitation || invitationEpoch !== epoch) return <PizzaLoading label="Caricamento del gruppo…" />;
+  return <PersistentGroupScreen key={data.getSessionEpoch()} initialCatalog={data.peekCatalog(invitation.group.storeId)} initialSession={data.peekSession()} api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}
     refreshVersion={refreshVersion} connection={updatesMessage(updateState)} onSnapshot={snapshotChanged}
     storefront={storefront} onGroupEnded={group => resetIndividualCart(group.storeId)} />;
 }

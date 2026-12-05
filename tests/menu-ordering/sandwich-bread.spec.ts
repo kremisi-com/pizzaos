@@ -74,6 +74,7 @@ test("pane comune: pubblicazione admin, scelta mobile singola/Menu/Box e comanda
       await parent.getByRole("button", { name: /Aggiungi al carrello/ }).click();
     }
     await page.getByRole("link", { name: /^Carrello/ }).click();
+    await expect(page).toHaveURL(`${clientOrigin}/ordina/carrello`);
     await page.reload();
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");
     await page.getByRole("link", { name: /Vai al checkout/ }).click();

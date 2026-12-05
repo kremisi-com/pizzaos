@@ -1,5 +1,17 @@
 # Ordinazione cliente e pagamento
 
+## Continuità dei caricamenti operativi
+
+Le route menu/carrello/checkout condividono le letture di sessione, sedi, catalogo e contesto tramite la composizione client. Il catalogo parte appena la sede è validata, senza attendere la sessione o il mount della schermata. La modalità individuale/condivisa dipende ancora dal contesto autorevole. Menu/carrello non attendono lo storico; un nuovo checkout attende la prima lettura autorevole degli ordini. Prezzi finali, disponibilità e permessi rimangono verificati dal servizio.
+
+Nel pilota multisede un draft valido mantiene la propria sede; senza draft si usa la sede ricordata se ancora ammessa, altrimenti la prima disponibile. Il dominio rimane vincolante. Il ritorno caldo con snapshot completi e validi mostra subito le righe note, senza un passaggio da carrello vuoto o caricamento a schermo intero.
+
+Se una risposta checkout arriva dopo lo smontaggio della schermata, non avvia una conferma provider o una riconciliazione dalla schermata chiusa e non ripulisce né sovrascrive draft e marker correnti. Il tentativo originale resta recuperabile tramite il flusso esistente; una risposta tardiva non equivale a un fallimento del servizio. [Casi indipendenti](../../../apps/client/src/test/individual-payment-live-update.contract.test.tsx).
+
+Un cambio route con risorse valide riusa i dati in memoria; revisioni pertinenti, focus/rete e cambio identità provocano riconciliazione. Un errore iniziale non diventa un menu vuoto. Un controllo in background con ultimo contesto riuscito della stessa epoca conserva schermata utilizzabile, draft e campi sicuri: non annulla il clic che riattiva la finestra. Contesto assente, errore precedente, cambio sede o marker storage richiedono invece il recupero prima di nuove azioni. Una sessione conosciuta ma invalidata viene verificata prima di contesti, letture protette o scritture; un cambio epoca scarta il vecchio intento prima della delega, senza inviarlo per il nuovo account. Il servizio verifica atomicamente modalità carrello, permessi, revisione e prezzi. Un errore del controllo blocca e consente retry senza perdere il draft; un pagamento già avviato conserva il proprio tentativo. Il cambio identità/permessi e la revoca ritirano i dati privati della precedente epoca; risposte tardive non possono ripristinarli.
+
+L'icona account resta visibile ma disabilitata finché la sessione non è verificata. La CTA carta mostra «Conferma e paga» senza cifra prima del preventivo autorevole; le stime restano nel riepilogo etichettato. Totale zero confermato, Stripe/3DS, idempotenza e recupero dei tentativi mantengono le proprie regole. Contratti indipendenti `ordering-data.contract.test.ts` e `ordering-loading-states.contract.test.tsx`; [misure, gate e limiti](../../design/2026-12-05-client-loading/design.md).
+
 ## Stato della specifica
 
 Specifica del flusso individuale persistente, basata sul primo incremento D49-D55 e integrata dagli incrementi successivi sotto indicati. Consolidamento documentale del 25 novembre 2026; le prove conservano la data delle rispettive evidenze. Le decisioni approvate sono nel [registro](../decisions.md).

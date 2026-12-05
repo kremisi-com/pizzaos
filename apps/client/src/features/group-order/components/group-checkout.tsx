@@ -12,6 +12,7 @@ import { PromotionSelectionPanel } from "../../promotions";
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 
 interface GroupCheckoutProps {
+  contextReady?: boolean;
   group: GroupSnapshot;
   store: IndividualStore | null;
   session: IndividualSession | null;
@@ -46,10 +47,10 @@ interface GroupCheckoutProps {
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
   phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
-  onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange }: GroupCheckoutProps) {
+  onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true }: GroupCheckoutProps) {
   const id = useId();
   const hasLines = group.participants.some(person => person.lines.length > 0);
-  const frozen = busy || pending;
+  const frozen = busy || pending || !contextReady;
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
   const belowCardMinimum = remaining !== null && remaining > 0 && remaining < 50;
   const estimatedRemaining = estimate === null ? null : Math.max(0, estimate - prepaidCents);
@@ -140,7 +141,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
             : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && belowCardMinimum}
-                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" ? `Conferma e paga ${money(remaining ?? 0)}` : "Conferma e invia ordine"}</button>}
+                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

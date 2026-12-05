@@ -1,4 +1,5 @@
 import type { IndividualStore } from "@pizzaos/domain";
+import Link from "next/link";
 import styles from "./ordering-navigation.module.css";
 
 /** Common menu entry presentation; the composition supplies the active group's destination. */
@@ -10,12 +11,12 @@ export function OrderingMenuHeader({ store, hasStores = true, showActions = true
   </header>
     {showActions && <nav className={styles.heroActions} aria-label="Inizia a ordinare">
       {hasStores && <a className={styles.menuLink} href="#il-menu">Sfoglia il menu</a>}
-      <a className={styles.groupLink} href={groupHref}>Ordine di gruppo</a>
+      <Link className={styles.groupLink} href={groupHref}>Ordine di gruppo</Link>
     </nav>}
   </>;
 }
 
 /** Cart entry stays above bottom navigation and counts the caller's own products. */
 export function MenuCartEntry({ count }: { count: number }) {
-  return count > 0 ? <div className={styles.cartEntry}><a href="/ordina/carrello">Carrello · {count} {count === 1 ? "articolo" : "articoli"}</a></div> : null;
+  return count > 0 ? <div className={styles.cartEntry}><Link href="/ordina/carrello">Carrello · {count} {count === 1 ? "articolo" : "articoli"}</Link></div> : null;
 }

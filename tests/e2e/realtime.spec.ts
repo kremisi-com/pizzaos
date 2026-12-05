@@ -20,11 +20,14 @@ async function createOrder(request: APIRequestContext) {
 }
 
 async function openLiveOrders(page: Page) {
-  const baseline = new Promise<void>(resolve => page.on("websocket", socket => socket.on("framereceived", frame => {
-    if (String(frame.payload).includes('"type":"baseline_sync_end"')) resolve();
-  })));
+  let baselines = 0;
+  page.on("websocket", socket => socket.on("framereceived", frame => {
+    if (String(frame.payload).includes('"type":"baseline_sync_end"')) baselines++;
+  }));
   await page.goto(`${client}/ordina/ordini`);
-  await baseline;
+  // Customer orders and the store theme each reconcile their initial subscription.
+  // The quiet window starts after both baselines, including the theme's later mount.
+  await expect.poll(() => baselines).toBeGreaterThanOrEqual(2);
   await expect(page.getByText("Caricamento degli ordini…", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Connessione agli aggiornamenti in corso", { exact: true })).toHaveCount(0);
   await page.waitForLoadState("networkidle");

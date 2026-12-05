@@ -4,6 +4,8 @@
 
 Le [promozioni editoriali](src/store-promotions/README.md) collegano prodotti e Menu/Box anche nascosti, con bozza/pubblicazione, attivazioni personali e condizioni economiche congelate. Le offerte precedono coupon/fedeltà nel prezzo canonico e mantengono gli extra separati. Pubblicazione menu e sospensione delle offerte coinvolte sono atomiche dopo anteprima autorevole; le immagini riusano deposito e workflow AI del menu. [Specifica corrente](../../.agents/design/2026-12-04-store-promotions/design.md).
 
+L'anteprima di pubblicazione simula la bozza con gli extra correnti del Magazzino senza salvarla o pubblicarla. Una vecchia firma extra non impedisce la revisione visiva; permessi, revisione menu e validità del catalogo restano verificati. La pubblicazione diretta di una bozza non riallineata resta rifiutata. [Contratto indipendente](src/menu-publication-preview.contract.test.ts), [incremento](../../.agents/design/2026-12-05-menu-publication-preview/design.md).
+
 ## Rilascio con migrazione obbligatoria
 
 Il [workflow pilota](../../.github/workflows/pilot-release.yml) coordina API/admin/client/landing della stessa SHA: controlli, migrazione atomica e verifica del database effettivo, staging senza domini, nuova verifica e promozione. Il push su `main` avvia il rilascio automatico dopo verifiche e migrazione riuscite, senza approvazione manuale nell'environment GitHub Production. I manifest Vercel disabilitano i deploy Git automatici. La credenziale owner appartiene soltanto allo step migrazione in GitHub Actions. Configurazione iniziale dei segreti e stato di attivazione restano distinti dal codice: [runbook](pilot-operations.md#rilascio-coordinato-con-github-actions), [contratto schema](src/database-schema/README.md).

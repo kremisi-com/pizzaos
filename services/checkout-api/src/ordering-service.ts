@@ -15,7 +15,7 @@ import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelec
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { cartAvailabilityIssues, type PricedAvailabilityLine } from "./cart-availability";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isIngredientPreparation, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isIngredientPreparation, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition, syncPizzaInventory } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
@@ -1431,7 +1431,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           operator(state, actor, storeId); identifier(draftId);
           const store = getStore(state, storeId); const current = workspace(state, store); menuRevision(current, revision);
           let draft = current.drafts.find(item => item.id === draftId); if (!draft) fail("not_found", "Bozza del menu non trovata.");
-          draft = preparePizzaMenu(draft, new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
+          draft = preparePizzaMenu(syncPizzaInventory(draft, store.ingredients), new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
           draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
           return offerPublicationImpact(state, storeId, draftId, normalizeProductTypes(draft, store.ingredients).products);
         }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });

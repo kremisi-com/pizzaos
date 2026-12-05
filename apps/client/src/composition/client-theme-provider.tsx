@@ -7,11 +7,13 @@ import { StoreThemeContext, type ClientThemeStore } from "../features/identity";
 import { createIndividualApi } from "./api/individual-api";
 import { readSharedCartDraft, readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
+import { useOptionalOrderingData } from "./ordering-data";
 
 /** Apply the active store theme to body so navigation and modal portals share it. */
 export function ClientThemeProvider({ initialStore, enabled, children }: { initialStore?: ClientThemeStore; enabled: boolean; children: ReactNode }) {
   const pathname = usePathname();
-  const api = useMemo(() => createIndividualApi(), []);
+  const data = useOptionalOrderingData();
+  const api = useMemo(() => data?.individual ?? createIndividualApi(), [data]);
   const [store, setStore] = useState<ClientThemeStore | undefined>(initialStore);
   const [revision, setRevision] = useState(0);
   const previousPath = useRef(pathname);
@@ -29,7 +31,7 @@ export function ClientThemeProvider({ initialStore, enabled, children }: { initi
     let alive = true;
     const source = owner.current;
     // Features publish their loaded catalog; pages without one resolve the same store hint.
-    if (!owner.current && previousPath.current !== pathname) setStore(initialStore);
+    if (!data && !owner.current && previousPath.current !== pathname) setStore(initialStore);
     previousPath.current = pathname;
     void api.stores().then(async stores => {
       const queryStore = new URLSearchParams(window.location.search).get("sede");
@@ -39,7 +41,7 @@ export function ClientThemeProvider({ initialStore, enabled, children }: { initi
       return api.catalog(selected.id);
     }).then(next => { if (alive && owner.current === source) setStore(next); }).catch(() => { /* Keep the same-store theme during a transient catalog failure. */ });
     return () => { alive = false; };
-  }, [api, enabled, initialStore, pathname, revision]);
+  }, [api, data, enabled, initialStore, pathname, revision]);
   useLayoutEffect(() => {
     const variables = getClientThemeStyleVariables(enabled ? store?.clientPalette : null);
     for (const [key, value] of Object.entries(variables)) document.body.style.setProperty(key, value);

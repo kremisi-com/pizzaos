@@ -1,6 +1,7 @@
 /** Public payment UI capability shared by the app's individual and group workflows. */
 export { IndividualStripeFields } from "./components/individual-stripe-fields";
 export type { ConfirmIndividualPayment } from "./components/individual-stripe-fields";
+export type { IndividualOrderingBootstrap } from "./components/individual-ordering-screen";
 export { OrderSlotSelect } from "./components/order-slot-select";
 export { DeliveryAddressField, hasDeliveryPoint } from "./components/delivery-address-field";
 export { readIndividualDraft, acknowledgeIndividualDraft, writeIndividualDraft } from "./draft";

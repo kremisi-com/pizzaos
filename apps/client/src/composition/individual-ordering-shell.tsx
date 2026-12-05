@@ -1,43 +1,69 @@
 "use client";
 
 import { PizzaLoading } from "@/features/loading";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IndividualOrderingScreen, type IndividualOrderingView } from "../features/individual-ordering/components/individual-ordering-screen";
-import { createIndividualApi } from "./api/individual-api";
+import { useOrderingData, type OrderingData } from "./ordering-data";
 import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createStorePromotionsApi } from "./api/store-promotions-api";
-import type { GroupContext, GroupSnapshot, UpdateScope } from "@pizzaos/domain";
-import { createGroupOrderingApi } from "./api/group-ordering-api";
+import type { GroupContext, GroupSnapshot, IndividualCart, UpdateScope } from "@pizzaos/domain";
 import groupStyles from "../features/group-order/components/persistent-group-screen.module.css";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
-import { readSharedCartDraft, readSharedCartStoreId, rememberActiveGroup, resetIndividualCart, openSharedCart } from "./shared-cart-bootstrap";
+import { readSharedCartDraft, readSharedCartStoreId, rememberSharedCartStore, rememberActiveGroup, resetIndividualCart, openSharedCart } from "./shared-cart-bootstrap";
 import { OrderModificationScreen, readOrderModification, type OrderModificationDraft } from "../features/individual-ordering";
 
+/** Use only complete, currently valid snapshots; preserve the existing selection rules. */
+function restoreCachedOrdering(data: OrderingData) {
+  const stores = data.peekStores(); const session = data.peekSession();
+  if (!stores?.length || !session) return null;
+  const draft = readSharedCartDraft(); const hint = readSharedCartStoreId();
+  const selected = draft && stores.some(store => store.id === draft.storeId) ? draft.storeId : stores.find(store => store.id === hint)?.id ?? stores[0].id;
+  const cart: IndividualCart = draft && stores.some(store => store.id === draft.storeId) ? draft
+    : { storeId: selected, mode: "pickup", slotId: null, notes: "", lines: [] };
+  const context = data.peekContext(selected); const store = data.peekCatalog(selected);
+  if (!context || !store) return null;
+  try {
+    return { selected, context, initialData: { session, stores, store, cart },
+      modification: readOrderModification(localStorage), cartGeneration: localStorage.getItem(`pizzaos.cart-generation.${selected}`) ?? "" };
+  } catch { return null; }
+}
+
 export function IndividualOrderingShell({ storefront, view = "menu" }: { storefront?: boolean; view?: IndividualOrderingView }) {
-  const api = useMemo(() => createIndividualApi(), []);
+  const data = useOrderingData();
+  const api = data.individual;
+  const epoch = data.getSessionEpoch();
+  const [bootstrap] = useState(() => restoreCachedOrdering(data));
+  const contextMustVerify = useRef(!bootstrap);
+  const knownContextEpoch = useRef(bootstrap ? epoch : -1);
+  const contextRequest = useRef(0);
   const contactApi = useMemo(() => createCustomerContactApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
-  const [checkoutGroup, setCheckoutGroup] = useState<GroupSnapshot | null>(null);
+  const [checkoutGroup, setCheckoutGroup] = useState<{ group: GroupSnapshot; epoch: number } | null>(null);
   const preferencesApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
   const storePromotionsApi = useMemo(() => createStorePromotionsApi(), []);
-  const groupsApi = useMemo(() => createGroupOrderingApi(), []);
-  const [sharedContext, setSharedContext] = useState<GroupContext | null>(null);
+  const groupsApi = data.groups;
+  const [sharedContext, setSharedContext] = useState<GroupContext | null>(bootstrap?.context ?? null);
+  const [contextEpoch, setContextEpoch] = useState(epoch);
   const [contextError, setContextError] = useState("");
-  const [cartGeneration, setCartGeneration] = useState("");
+  const [contextPending, setContextPending] = useState(false);
+  const [contextFetching, setContextFetching] = useState(false);
+  const [cartGeneration, setCartGeneration] = useState(bootstrap?.cartGeneration ?? "");
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferError, setTransferError] = useState("");
   const [contextVersion, setContextVersion] = useState(0);
   const [hash, setHash] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const [selectedStoreId, setSelectedStoreId] = useState("");
-  const [modification, setModification] = useState<OrderModificationDraft | null>(null);
-  const [modificationLoaded, setModificationLoaded] = useState(false);
+  const [selectedStoreId, setSelectedStoreId] = useState(bootstrap?.selected ?? "");
+  const [modification, setModification] = useState<OrderModificationDraft | null>(bootstrap?.modification ?? null);
+  const [modificationLoaded, setModificationLoaded] = useState(Boolean(bootstrap));
   const [modificationError, setModificationError] = useState("");
+  const [modificationRetry, setModificationRetry] = useState(0);
+  const resumedData = restoreCachedOrdering(data);
   useEffect(() => {
     const sync = () => {
       try { setModification(readOrderModification(localStorage)); setModificationError(""); }
@@ -46,29 +72,51 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     };
     sync(); window.addEventListener("storage", sync); window.addEventListener("focus", sync);
     return () => { window.removeEventListener("storage", sync); window.removeEventListener("focus", sync); };
+  }, [modificationRetry]);
+  const requestContext = useCallback((blocking: boolean) => {
+    contextRequest.current++;
+    if (blocking) { contextMustVerify.current = true; setContextPending(true); }
+    setContextVersion(value => value + 1);
   }, []);
   const storeChanged = useCallback((id: string) => {
     if (!id || id === selectedStoreId) return;
-    setSelectedStoreId(id); setContextVersion(value => value + 1);
-  }, [selectedStoreId]);
+    rememberSharedCartStore(id); setSelectedStoreId(id); requestContext(true);
+  }, [selectedStoreId, requestContext]);
+  const groupEnded = useCallback((group: GroupSnapshot) => {
+    setCheckoutGroup(null); resetIndividualCart(group.storeId); data.invalidate(); requestContext(true);
+  }, [data, requestContext]);
   useEffect(() => {
     let alive = true;
+    const request = ++contextRequest.current;
     const sync = () => setHash(window.location.hash);
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
-    const refreshContext = () => setContextVersion(value => value + 1);
-    const storageChanged = (event: StorageEvent) => { if (event.key?.startsWith("pizzaos.group-active.") || event.key?.startsWith("pizzaos.cart-generation.")) refreshContext(); };
+    const refreshContext = () => { data.invalidate(); requestContext(false); };
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key?.startsWith("pizzaos.group-active.") || event.key?.startsWith("pizzaos.cart-generation.")) {
+        data.invalidate(); requestContext(true);
+      }
+    };
     window.addEventListener("focus", refreshContext);
     window.addEventListener("storage", storageChanged);
     setContextError("");
+    if (knownContextEpoch.current !== epoch) contextMustVerify.current = true;
+    setContextFetching(true); setContextPending(contextMustVerify.current);
+    // Independent identity/catalog work starts before the authoritative cart-mode gate.
+    const identityRead = api.session();
+    void identityRead.catch(() => { /* The cart-mode gate below owns bootstrap retry. */ });
     void api.stores().then(async stores => {
       const draft = readSharedCartDraft();
       const hint = readSharedCartStoreId();
       const selected = draft && stores.some(store => store.id === draft.storeId) ? draft.storeId : stores.find(store => store.id === hint)?.id ?? stores[0]?.id;
-      const context = selected ? await groupsApi.context(selected) : { activeId: null, groups: [] };
-      if (alive) {
+      if (selected) void api.catalog(selected).catch(() => { /* The screen owns catalog retry. */ });
+      const [context] = await Promise.all([
+        selected ? groupsApi.context(selected) : Promise.resolve({ activeId: null, groups: [] } satisfies GroupContext), identityRead,
+      ]);
+      if (alive && request === contextRequest.current) {
         if (selected) {
+          rememberSharedCartStore(selected);
           setSelectedStoreId(selected);
           let previous: string | null = null;
           try { previous = localStorage.getItem(`pizzaos.group-active.${selected}`); } catch { /* Server context still works. */ }
@@ -77,47 +125,62 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
           try { setCartGeneration(localStorage.getItem(`pizzaos.cart-generation.${selected}`) ?? ""); } catch { /* Context still loads without local storage. */ }
         }
         setSharedContext(context);
+        setContextEpoch(epoch);
+        knownContextEpoch.current = epoch; contextMustVerify.current = false; setContextPending(false);
       }
-    }).catch(failure => { if (alive) setContextError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare il carrello."); });
+    }).catch(failure => {
+      if (alive && request === contextRequest.current) {
+        contextMustVerify.current = true; setContextPending(true);
+        setContextError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare il carrello.");
+      }
+    }).finally(() => { if (alive && request === contextRequest.current) setContextFetching(false); });
     return () => { alive = false; window.removeEventListener("hashchange", sync); window.removeEventListener("popstate", sync); window.removeEventListener("focus", refreshContext); window.removeEventListener("storage", storageChanged); };
-  }, [api, groupsApi, contextVersion]);
-  const active = sharedContext?.groups.find(group => group.id === sharedContext.activeId && !["submitted", "cancelled"].includes(group.status));
+  }, [api, data, groupsApi, requestContext, contextVersion, epoch]);
+  const active = contextEpoch === epoch ? sharedContext?.groups.find(group => group.id === sharedContext.activeId && !["submitted", "cancelled"].includes(group.status)) : undefined;
   // Keep the confirming checkout mounted when submission clears the active group context.
   useEffect(() => {
     if (view !== "checkout") setCheckoutGroup(null);
-    else if (active) setCheckoutGroup(active);
-  }, [active, view]);
-  const activeGroup = active ?? (view === "checkout" ? checkoutGroup : null);
-  const scopes: UpdateScope[] = sharedContext ? [{ kind: "customer", id: "self" }] : [];
-  if (selectedStoreId) scopes.push({ kind: "public-store", id: selectedStoreId });
+    else if (active) setCheckoutGroup({ group: active, epoch });
+  }, [active, view, epoch]);
+  const activeGroup = active ?? (view === "checkout" && checkoutGroup?.epoch === epoch ? checkoutGroup.group : null);
+  const scopes: UpdateScope[] = sharedContext && contextEpoch === epoch ? [{ kind: "customer", id: "self" }] : [];
+  if (selectedStoreId && contextEpoch === epoch) scopes.push({ kind: "public-store", id: selectedStoreId });
   if (activeGroup?.role !== "visitor" && activeGroup?.id) scopes.push({ kind: "group", id: activeGroup.id });
   const updateState = usePilotUpdates(scopes, signals => {
+    data.invalidate(signals);
     setRefreshVersion(value => value + 1);
-    if (!signals.length || signals.some(signal => ["context", "groups", "access"].includes(signal.topic))) setContextVersion(value => value + 1);
+    const modeChanged = signals.some(signal => ["context", "groups", "access"].includes(signal.topic));
+    if (!signals.length || modeChanged) requestContext(false);
   });
   const connection = updatesMessage(updateState);
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
-  if (contextError) return <div role="alert"><p>{contextError}</p><button type="button" onClick={() => setContextVersion(value => value + 1)}>Riprova</button></div>;
+  const contextFeedback = contextError ? <div role="alert"><p>{contextError}</p><button type="button" onClick={() => requestContext(true)}>Riprova</button></div>
+    : sharedContext && contextFetching ? <PizzaLoading compact label="Caricamento del carrello…" /> : null;
+  const contextReady = !contextError && !contextPending;
+  if (contextEpoch !== epoch) return contextError ? contextFeedback : <PizzaLoading label="Caricamento del carrello…" />;
+  if (contextError && !sharedContext) return contextFeedback;
   if (!sharedContext || !modificationLoaded) return <PizzaLoading label="Caricamento del carrello…" />;
-  if (modificationError) return <p role="alert">{modificationError}</p>;
-  if (modification && !history) return <OrderModificationScreen key={`${modification.id}-${view}`} api={api} draft={modification} view={view}
-    preferencesApi={preferencesApi} refreshVersion={refreshVersion} blocked={Boolean(activeGroup || sharedContext.conflicts?.length)}
-    onExit={orderId => { window.location.assign(orderId ? `/ordina/ordini#ordine-${encodeURIComponent(orderId)}` : "/ordina/carrello"); }} />;
+  if (modificationError) return <div role="alert"><p>{modificationError}</p><button type="button" onClick={() => setModificationRetry(value => value + 1)}>Riprova</button></div>;
+  if (modification && !history) return <>{contextFeedback}<OrderModificationScreen key={`${epoch}-${modification.id}-${view}`} api={api} draft={modification} view={view}
+    preferencesApi={preferencesApi} refreshVersion={refreshVersion} blocked={!contextReady || Boolean(activeGroup || sharedContext.conflicts?.length)}
+    onExit={orderId => { window.location.assign(orderId ? `/ordina/ordini#ordine-${encodeURIComponent(orderId)}` : "/ordina/carrello"); }} /></>;
   if (sharedContext.conflicts?.length) return <main className={groupStyles.page}><h1>Hai già un gruppo</h1><p>Lascia o annulla uno dei gruppi prima di continuare. Le partecipazioni non verranno unite automaticamente.</p>{[...(activeGroup ? [activeGroup] : []), ...sharedContext.conflicts].map(group => <p key={group.id}><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Gruppo {group.name}</a></p>)}</main>;
   const retainedDraft = readSharedCartDraft();
   if (activeGroup && retainedDraft?.storeId === activeGroup.storeId && retainedDraft.lines.length && !history) return <main className={groupStyles.page}>
     <span className={groupStyles.eyebrow}>Gruppo</span><h1>{activeGroup.name}</h1>
     <p>Hai delle scelte salvate su questo dispositivo. Puoi aggiungerle al tuo contributo nel gruppo corrente, conservando quantità, personalizzazioni e note.</p>
     {transferError && <p role="alert">{transferError}</p>}
-    <button type="button" disabled={transferBusy} onClick={() => {
-      if (transferBusy) return;
+    {contextFeedback}
+    <button type="button" disabled={transferBusy || !contextReady} onClick={() => {
+      if (transferBusy || !contextReady) return;
       setTransferBusy(true); setTransferError("");
-      void openSharedCart(groupsApi, api, activeGroup.id, undefined, true).then(() => setContextVersion(value => value + 1)).catch(failure => setTransferError(failure instanceof Error ? failure.message : "Non è stato possibile trasferire le scelte.")).finally(() => setTransferBusy(false));
+      void openSharedCart(groupsApi, api, activeGroup.id, undefined, true).then(() => requestContext(true)).catch(failure => setTransferError(failure instanceof Error ? failure.message : "Non è stato possibile trasferire le scelte.")).finally(() => setTransferBusy(false));
     }}>Aggiungi le mie scelte al gruppo</button>
     <p>Le scelte restano salvate finché non confermi il trasferimento o lasci il gruppo.</p>
     <a href={`/ordina/gruppo/${encodeURIComponent(activeGroup.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>
   </main>;
-  if (activeGroup && !history && view !== "all") return <PersistentGroupScreen key={`${activeGroup.id}-${view}`} view={view} api={groupsApi} individualApi={api}
-    contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={activeGroup.id} initialGroup={activeGroup} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onGroupEnded={group => { setCheckoutGroup(null); resetIndividualCart(group.storeId); setContextVersion(value => value + 1); }} />;
-  return <IndividualOrderingScreen key={`${view}-${cartGeneration}`} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} />;
+  if (activeGroup && !history && view !== "all") return <>{contextFeedback}<PersistentGroupScreen key={`${epoch}-${activeGroup.id}-${view}`} initialSession={resumedData?.initialData.session}
+    initialCatalog={resumedData?.initialData.store.id === activeGroup.storeId ? resumedData.initialData.store : undefined} contextReady={contextReady} view={view} api={groupsApi} individualApi={api}
+    contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={activeGroup.id} initialGroup={activeGroup} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onGroupEnded={groupEnded} /></>;
+  return <>{contextFeedback}<IndividualOrderingScreen key={`${epoch}-${view}-${cartGeneration}`} preferredStoreId={selectedStoreId} initialData={contextEpoch === epoch ? resumedData?.initialData : undefined} contextReady={contextReady} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} /></>;
 }

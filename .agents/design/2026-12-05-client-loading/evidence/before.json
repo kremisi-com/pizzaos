@@ -1,0 +1,5937 @@
+{
+  "sha": "2f0fe6e37e7577a4d896a3c905edd9909c4d356b",
+  "nodeVersion": "v25.2.1",
+  "dirtyPaths": [
+    "apps/admin/next-env.d.ts",
+    "apps/admin/tsconfig.json",
+    "apps/client/next-env.d.ts",
+    "apps/client/tsconfig.json"
+  ],
+  "untrackedSourcePaths": [],
+  "evidence": "local production build, guest, fixture, 80ms controlled GET latency, mobile Chromium; cold ms ends at usable menu, cold request counts include initial realtime reconciliation; warm stages start after both initial baselines/networkidle; render observations stop at usable menu and are not final Core Web Vitals",
+  "summary": [
+    {
+      "mode": "cold-menu",
+      "count": 20,
+      "medianMs": 1093.6595499999994,
+      "p95Ms": 1164.982,
+      "meanRequests": 10
+    },
+    {
+      "mode": "warm-cart",
+      "count": 20,
+      "medianMs": 921.7974000000031,
+      "p95Ms": 960.4058000000005,
+      "meanRequests": 9
+    },
+    {
+      "mode": "warm-menu",
+      "count": 20,
+      "medianMs": 915.0418999999965,
+      "p95Ms": 943.1984000000011,
+      "meanRequests": 9
+    }
+  ],
+  "samples": [
+    {
+      "mode": "cold-menu",
+      "ms": 1102.3565999999998,
+      "initialSyncMs": 1377.0105999999998,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 2010.1709,
+          "status": 200,
+          "durationMs": 119.31259999999975,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 2012.2332,
+          "status": 200,
+          "durationMs": 120.18770000000018,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 2131.3632,
+          "status": 200,
+          "durationMs": 95.73670000000038,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 2133.1412,
+          "status": 200,
+          "durationMs": 102.35640000000012,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 2246.0317,
+          "status": 200,
+          "durationMs": 90.52669999999989,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 2246.1878,
+          "status": 200,
+          "durationMs": 91.94090000000006,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 2344.0489,
+          "status": 200,
+          "durationMs": 94.56500000000005,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 2462.6427,
+          "status": 200,
+          "durationMs": 102.50849999999991,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 2565.7143,
+          "status": 200,
+          "durationMs": 98.56799999999976,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 19.100000001490116,
+        "observedLcpMs": 572,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 942.9054000000001,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 3255.4064,
+          "status": 200,
+          "durationMs": 114.06449999999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 3255.6019,
+          "status": 200,
+          "durationMs": 113.9099000000001,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 3369.5818,
+          "status": 200,
+          "durationMs": 91.49260000000004,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 3369.7111,
+          "status": 200,
+          "durationMs": 95.82250000000022,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 3463.5458,
+          "status": 200,
+          "durationMs": 110.43020000000024,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 3463.7473,
+          "status": 200,
+          "durationMs": 112.30110000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 3581.4233,
+          "status": 200,
+          "durationMs": 97.37120000000004,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 3701.2096,
+          "status": 200,
+          "durationMs": 90.7502999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 3792.4094,
+          "status": 200,
+          "durationMs": 89.3119999999999,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 931.4129000000003,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 4173.9416,
+          "status": 200,
+          "durationMs": 91.82920000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 4174.04,
+          "status": 200,
+          "durationMs": 92.13559999999961,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 4266.7008,
+          "status": 200,
+          "durationMs": 90.20970000000034,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 4266.7989,
+          "status": 200,
+          "durationMs": 94.63119999999981,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 4359.9472,
+          "status": 200,
+          "durationMs": 94.79890000000069,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 4360.0453,
+          "status": 200,
+          "durationMs": 95.91300000000047,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 4460.7873,
+          "status": 200,
+          "durationMs": 103.8089,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 4589.0564,
+          "status": 200,
+          "durationMs": 92.19629999999961,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 4681.6638,
+          "status": 200,
+          "durationMs": 101.42469999999958,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1123.1333000000004,
+      "initialSyncMs": 1338.0376000000006,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 5391.6297,
+          "status": 200,
+          "durationMs": 93.36499999999978,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 5447.293,
+          "status": 200,
+          "durationMs": 88.04320000000007,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 5485.8952,
+          "status": 200,
+          "durationMs": 92.54709999999977,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 5536.0254,
+          "status": 200,
+          "durationMs": 90.60119999999915,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 5601.2987,
+          "status": 200,
+          "durationMs": 86.15229999999974,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 5635.6911,
+          "status": 200,
+          "durationMs": 91.21360000000004,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 5636.5807,
+          "status": 200,
+          "durationMs": 90.52119999999923,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 5688.2588,
+          "status": 200,
+          "durationMs": 91.77690000000075,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 5731.7449,
+          "status": 200,
+          "durationMs": 94.4378000000006,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 5845.2618,
+          "status": 200,
+          "durationMs": 98.6948999999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 5944.3178,
+          "status": 200,
+          "durationMs": 94.98549999999977,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 12.199999999254942,
+        "observedLcpMs": 548,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 919.6995000000006,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 6610.0262,
+          "status": 200,
+          "durationMs": 93.59929999999986,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 6610.2123,
+          "status": 200,
+          "durationMs": 93.92379999999957,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 6704.1868,
+          "status": 200,
+          "durationMs": 94.97169999999915,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 6704.6783,
+          "status": 200,
+          "durationMs": 98.66540000000077,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 6801.5948,
+          "status": 200,
+          "durationMs": 90.26130000000012,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 6801.7177,
+          "status": 200,
+          "durationMs": 90.6850999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 6895.2706,
+          "status": 200,
+          "durationMs": 87.63780000000042,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 6994.0549,
+          "status": 200,
+          "durationMs": 91.9381999999996,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 7086.3489,
+          "status": 200,
+          "durationMs": 92.41210000000046,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 912.3054000000002,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 7524.0733,
+          "status": 200,
+          "durationMs": 94.13079999999991,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 7524.1712,
+          "status": 200,
+          "durationMs": 94.34780000000046,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 7618.9787,
+          "status": 200,
+          "durationMs": 117.85159999999996,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 7619.3248,
+          "status": 200,
+          "durationMs": 117.4984999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 7736.933,
+          "status": 200,
+          "durationMs": 93.26159999999982,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 7737.0617,
+          "status": 200,
+          "durationMs": 93.26829999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 7833.5562,
+          "status": 200,
+          "durationMs": 88.4984000000004,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 7937.3004,
+          "status": 200,
+          "durationMs": 85.79230000000007,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 8023.4997,
+          "status": 200,
+          "durationMs": 93.30779999999959,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1164.982,
+      "initialSyncMs": 1393.0357999999997,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 8742.7327,
+          "status": 200,
+          "durationMs": 97.65799999999945,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 8807.1502,
+          "status": 200,
+          "durationMs": 96.0614999999998,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 8840.4437,
+          "status": 200,
+          "durationMs": 91.6913999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 8903.2825,
+          "status": 200,
+          "durationMs": 90.77980000000025,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 8950.1721,
+          "status": 200,
+          "durationMs": 87.51280000000042,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 9002.7597,
+          "status": 200,
+          "durationMs": 88.82309999999961,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 9003.6496,
+          "status": 200,
+          "durationMs": 88.26929999999993,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 9038.1534,
+          "status": 200,
+          "durationMs": 92.73060000000078,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 9097.469,
+          "status": 200,
+          "durationMs": 93.78060000000005,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 9209.3454,
+          "status": 200,
+          "durationMs": 91.27399999999943,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 9301.1546,
+          "status": 200,
+          "durationMs": 102.03260000000046,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 9.800000000745058,
+        "observedLcpMs": 600,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 960.4058000000005,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 9998.5462,
+          "status": 200,
+          "durationMs": 97.11179999999877,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 9998.9751,
+          "status": 200,
+          "durationMs": 96.6895999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 10095.9892,
+          "status": 200,
+          "durationMs": 90.2497000000003,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 10096.0709,
+          "status": 200,
+          "durationMs": 94.99839999999858,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 10189.6075,
+          "status": 200,
+          "durationMs": 105.2567999999992,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 10189.6925,
+          "status": 200,
+          "durationMs": 105.78520000000026,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 10298.3651,
+          "status": 200,
+          "durationMs": 88.39519999999902,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 10398.6381,
+          "status": 200,
+          "durationMs": 87.98060000000078,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 10487.0604,
+          "status": 200,
+          "durationMs": 100.04609999999957,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 939.4409000000014,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 10958.19,
+          "status": 200,
+          "durationMs": 93.56029999999919,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 10958.3223,
+          "status": 200,
+          "durationMs": 94.71990000000005,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 11052.6122,
+          "status": 200,
+          "durationMs": 92.51760000000104,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 11053.2094,
+          "status": 200,
+          "durationMs": 96.13709999999992,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 11148.2718,
+          "status": 200,
+          "durationMs": 102.67969999999877,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 11148.3566,
+          "status": 200,
+          "durationMs": 103.63420000000042,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 11255.6308,
+          "status": 200,
+          "durationMs": 110.72129999999925,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 11380.1592,
+          "status": 200,
+          "durationMs": 98.91530000000057,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 11479.5497,
+          "status": 200,
+          "durationMs": 99.8653000000013,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 604.9588999999996,
+      "initialSyncMs": 1281.4084999999995,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 12155.8117,
+          "status": 200,
+          "durationMs": 96.52260000000024,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 12161.1084,
+          "status": 200,
+          "durationMs": 92.365600000001,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 12253.4101,
+          "status": 200,
+          "durationMs": 92.07500000000073,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 12253.7458,
+          "status": 200,
+          "durationMs": 95.30919999999969,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 12356.4138,
+          "status": 200,
+          "durationMs": 91.26809999999932,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 12357.3072,
+          "status": 200,
+          "durationMs": 90.94450000000143,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 12452.9817,
+          "status": 200,
+          "durationMs": 86.24159999999938,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 12557.8431,
+          "status": 200,
+          "durationMs": 87.1286,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 12645.3821,
+          "status": 200,
+          "durationMs": 87.4461999999985,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 9.100000001490116,
+        "observedLcpMs": 496,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 901.9373000000014,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 13304.8419,
+          "status": 200,
+          "durationMs": 91.7385000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 13304.9185,
+          "status": 200,
+          "durationMs": 92.51829999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 13397.9431,
+          "status": 200,
+          "durationMs": 89.55129999999917,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 13398.0295,
+          "status": 200,
+          "durationMs": 93.54289999999855,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 13490.0789,
+          "status": 200,
+          "durationMs": 91.53489999999874,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 13490.1614,
+          "status": 200,
+          "durationMs": 92.33999999999833,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 13586.6213,
+          "status": 200,
+          "durationMs": 103.34969999999885,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 13706.3727,
+          "status": 200,
+          "durationMs": 107.59569999999985,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 13814.4584,
+          "status": 200,
+          "durationMs": 86.39350000000013,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 948.9339999999993,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 14222.4186,
+          "status": 200,
+          "durationMs": 98.80729999999858,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 14222.5223,
+          "status": 200,
+          "durationMs": 99.6302999999989,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 14322.0743,
+          "status": 200,
+          "durationMs": 96.74120000000039,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 14322.406,
+          "status": 200,
+          "durationMs": 100.16199999999844,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 14421.058,
+          "status": 200,
+          "durationMs": 105.3859999999986,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 14421.136,
+          "status": 200,
+          "durationMs": 106.05609999999979,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 14532.1716,
+          "status": 200,
+          "durationMs": 117.61419999999998,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 14681.6685,
+          "status": 200,
+          "durationMs": 97.35510000000068,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 14779.4184,
+          "status": 200,
+          "durationMs": 90.49309999999969,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1095.2234000000008,
+      "initialSyncMs": 1336.6214999999993,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 15431.1502,
+          "status": 200,
+          "durationMs": 95.0622999999996,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 15486.4075,
+          "status": 200,
+          "durationMs": 98.7421000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 15527.252,
+          "status": 200,
+          "durationMs": 88.82849999999962,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 15586.1183,
+          "status": 200,
+          "durationMs": 92.83849999999984,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 15632.1683,
+          "status": 200,
+          "durationMs": 88.03989999999976,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 15687.9095,
+          "status": 200,
+          "durationMs": 90.16649999999936,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 15687.9868,
+          "status": 200,
+          "durationMs": 98.47429999999986,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 15720.6174,
+          "status": 200,
+          "durationMs": 95.58410000000003,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 15787.051,
+          "status": 200,
+          "durationMs": 90.8015000000014,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 15898.2329,
+          "status": 200,
+          "durationMs": 90.69969999999921,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 15989.6471,
+          "status": 200,
+          "durationMs": 97.0619999999999,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 9.300000000745058,
+        "observedLcpMs": 552,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 933.1402999999991,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 16660.7502,
+          "status": 200,
+          "durationMs": 99.73620000000301,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 16660.8332,
+          "status": 200,
+          "durationMs": 100.4435999999987,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 16761.2114,
+          "status": 200,
+          "durationMs": 91.74429999999847,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 16761.6445,
+          "status": 200,
+          "durationMs": 95.84110000000146,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 16855.9994,
+          "status": 200,
+          "durationMs": 93.17519999999786,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 16856.0889,
+          "status": 200,
+          "durationMs": 94.16229999999996,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 16954.6654,
+          "status": 200,
+          "durationMs": 95.91739999999845,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 17060.5774,
+          "status": 200,
+          "durationMs": 93.19599999999991,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 17154.5026,
+          "status": 200,
+          "durationMs": 86.76620000000185,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 913.3912000000018,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 17589.4371,
+          "status": 200,
+          "durationMs": 87.80949999999939,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 17589.5199,
+          "status": 200,
+          "durationMs": 88.89040000000023,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 17677.9158,
+          "status": 200,
+          "durationMs": 90.26469999999972,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 17678.6259,
+          "status": 200,
+          "durationMs": 93.96840000000157,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 17770.8674,
+          "status": 200,
+          "durationMs": 93.50250000000233,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 17771.5087,
+          "status": 200,
+          "durationMs": 93.07290000000285,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 17867.6694,
+          "status": 200,
+          "durationMs": 102.09040000000095,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 17987.0363,
+          "status": 200,
+          "durationMs": 103.70690000000104,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 18093.0055,
+          "status": 200,
+          "durationMs": 99.67190000000119,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1062.5409,
+      "initialSyncMs": 1284.555400000001,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 18754.624,
+          "status": 200,
+          "durationMs": 93.47620000000097,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 18760.2145,
+          "status": 200,
+          "durationMs": 89.1079000000027,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 18849.2584,
+          "status": 200,
+          "durationMs": 90.30000000000291,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 18849.5588,
+          "status": 200,
+          "durationMs": 93.35090000000127,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 18950.0799,
+          "status": 200,
+          "durationMs": 88.03949999999895,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 18950.8934,
+          "status": 200,
+          "durationMs": 87.47919999999795,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 19043.1408,
+          "status": 200,
+          "durationMs": 99.14329999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 19169.0479,
+          "status": 200,
+          "durationMs": 91.25399999999718,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 19260.7553,
+          "status": 200,
+          "durationMs": 103.30089999999836,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.800000000745058,
+        "observedLcpMs": 484,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 920.9645000000019,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 19925.9274,
+          "status": 200,
+          "durationMs": 99.51889999999912,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 19926.0109,
+          "status": 200,
+          "durationMs": 100.15159999999742,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 20026.0319,
+          "status": 200,
+          "durationMs": 92.75199999999677,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 20026.6406,
+          "status": 200,
+          "durationMs": 96.6242999999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 20121.7409,
+          "status": 200,
+          "durationMs": 98.8833999999988,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 20121.8292,
+          "status": 200,
+          "durationMs": 100.46350000000166,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 20228.334,
+          "status": 200,
+          "durationMs": 103.09270000000106,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 20354.8907,
+          "status": 200,
+          "durationMs": 90.5002999999997,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 20445.6982,
+          "status": 200,
+          "durationMs": 90.89180000000124,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 910.5256999999983,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 20856.4796,
+          "status": 200,
+          "durationMs": 89.84270000000106,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 20856.5686,
+          "status": 200,
+          "durationMs": 90.85320000000138,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 20946.9041,
+          "status": 200,
+          "durationMs": 89.03600000000006,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 20947.8317,
+          "status": 200,
+          "durationMs": 93.23559999999998,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 21039.4743,
+          "status": 200,
+          "durationMs": 94.39619999999923,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 21039.5867,
+          "status": 200,
+          "durationMs": 95.04660000000149,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 21140.9535,
+          "status": 200,
+          "durationMs": 99.91070000000036,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 21262.0074,
+          "status": 200,
+          "durationMs": 95.4359000000004,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 21358.6874,
+          "status": 200,
+          "durationMs": 96.26000000000204,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1107.0725999999995,
+      "initialSyncMs": 1328.5587000000014,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 22006.7937,
+          "status": 200,
+          "durationMs": 91.12720000000263,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 22060.3704,
+          "status": 200,
+          "durationMs": 86.42540000000008,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 22098.7062,
+          "status": 200,
+          "durationMs": 91.73240000000078,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 22147.5005,
+          "status": 200,
+          "durationMs": 89.79460000000108,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 22206.1848,
+          "status": 200,
+          "durationMs": 90.4194000000025,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 22245.9865,
+          "status": 200,
+          "durationMs": 87.25330000000031,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 22246.647,
+          "status": 200,
+          "durationMs": 92.52200000000084,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 22297.1985,
+          "status": 200,
+          "durationMs": 89.45360000000073,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 22343.3424,
+          "status": 200,
+          "durationMs": 96.35069999999905,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 22463.3472,
+          "status": 200,
+          "durationMs": 97.40959999999905,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 22562.1004,
+          "status": 200,
+          "durationMs": 106.86219999999958,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.5,
+        "observedLcpMs": 536,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 905.9673000000003,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 23221.701,
+          "status": 200,
+          "durationMs": 89.09619999999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 23221.7757,
+          "status": 200,
+          "durationMs": 89.88030000000072,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 23311.5925,
+          "status": 200,
+          "durationMs": 92.2426000000014,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 23311.9302,
+          "status": 200,
+          "durationMs": 96.02939999999944,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 23406.5286,
+          "status": 200,
+          "durationMs": 97.78059999999823,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 23406.6063,
+          "status": 200,
+          "durationMs": 100.55619999999908,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 23511.5914,
+          "status": 200,
+          "durationMs": 104.53859999999986,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 23635.8048,
+          "status": 200,
+          "durationMs": 95.55829999999696,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 23732.3507,
+          "status": 200,
+          "durationMs": 90.63330000000133,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 911.0681000000004,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 24122.0326,
+          "status": 200,
+          "durationMs": 101.82430000000022,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 24122.1071,
+          "status": 200,
+          "durationMs": 102.30489999999918,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 24224.455,
+          "status": 200,
+          "durationMs": 93.98719999999958,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 24224.9362,
+          "status": 200,
+          "durationMs": 98.21949999999924,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 24321.6821,
+          "status": 200,
+          "durationMs": 90.57179999999789,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 24321.7636,
+          "status": 200,
+          "durationMs": 90.89080000000104,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 24416.8275,
+          "status": 200,
+          "durationMs": 109.6958999999988,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 24542.3922,
+          "status": 200,
+          "durationMs": 98.39550000000236,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 24642.197,
+          "status": 200,
+          "durationMs": 93.25249999999869,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1114.222099999999,
+      "initialSyncMs": 1331.3306999999986,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 25287.4532,
+          "status": 200,
+          "durationMs": 87.09790000000066,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 25341.8823,
+          "status": 200,
+          "durationMs": 85.92979999999807,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 25375.3562,
+          "status": 200,
+          "durationMs": 99.5441000000028,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 25428.4812,
+          "status": 200,
+          "durationMs": 92.57580000000235,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 25492.2917,
+          "status": 200,
+          "durationMs": 87.7606999999989,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 25530.7893,
+          "status": 200,
+          "durationMs": 87.83759999999893,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 25531.5602,
+          "status": 200,
+          "durationMs": 87.74539999999979,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 25580.6258,
+          "status": 200,
+          "durationMs": 88.74150000000009,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 25624.0352,
+          "status": 200,
+          "durationMs": 99.91210000000137,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 25741.925,
+          "status": 200,
+          "durationMs": 91.67009999999937,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 25834.5456,
+          "status": 200,
+          "durationMs": 110.50859999999739,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.900000002235174,
+        "observedLcpMs": 540,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 53
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 955.7552999999971,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 26527.4481,
+          "status": 200,
+          "durationMs": 96.33979999999792,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 26527.5296,
+          "status": 200,
+          "durationMs": 96.8810999999987,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 26624.348,
+          "status": 200,
+          "durationMs": 93.16549999999916,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 26624.8346,
+          "status": 200,
+          "durationMs": 96.78210000000036,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 26720.2619,
+          "status": 200,
+          "durationMs": 92.33179999999993,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 26720.3445,
+          "status": 200,
+          "durationMs": 92.46960000000036,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 26816.4286,
+          "status": 200,
+          "durationMs": 89.58759999999893,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 26920.5711,
+          "status": 200,
+          "durationMs": 95.04639999999927,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 27016.0283,
+          "status": 200,
+          "durationMs": 98.16379999999845,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 905.1880999999994,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 27454.5465,
+          "status": 200,
+          "durationMs": 88.31209999999919,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 27454.6228,
+          "status": 200,
+          "durationMs": 89.23300000000017,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 27543.4691,
+          "status": 200,
+          "durationMs": 90.54400000000169,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 27544.0488,
+          "status": 200,
+          "durationMs": 97.35770000000048,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 27639.6268,
+          "status": 200,
+          "durationMs": 90.93630000000121,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 27639.7921,
+          "status": 200,
+          "durationMs": 91.33079999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 27735.225,
+          "status": 200,
+          "durationMs": 107.68680000000313,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 27876.0837,
+          "status": 200,
+          "durationMs": 101.04010000000198,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 27978.5941,
+          "status": 200,
+          "durationMs": 91.89620000000286,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1064.1383000000023,
+      "initialSyncMs": 1306.0489000000016,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 28597.3632,
+          "status": 200,
+          "durationMs": 132.15520000000106,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 28602.7208,
+          "status": 200,
+          "durationMs": 126.89670000000115,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 28736.5976,
+          "status": 200,
+          "durationMs": 99.6310999999987,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 28737.0463,
+          "status": 200,
+          "durationMs": 102.56789999999819,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 28846.7109,
+          "status": 200,
+          "durationMs": 90.31930000000284,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 28847.3386,
+          "status": 200,
+          "durationMs": 90.4868000000024,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 28942.3375,
+          "status": 200,
+          "durationMs": 89.99949999999808,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 29056.5708,
+          "status": 200,
+          "durationMs": 92.81299999999828,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 29150.084,
+          "status": 200,
+          "durationMs": 97.54219999999987,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 10.599999997764826,
+        "observedLcpMs": 532,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 905.6362999999983,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 29805.7048,
+          "status": 200,
+          "durationMs": 98.68900000000212,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 29806.0747,
+          "status": 200,
+          "durationMs": 98.66990000000078,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 29905.215,
+          "status": 200,
+          "durationMs": 97.04709999999977,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 29905.5643,
+          "status": 200,
+          "durationMs": 100.65060000000085,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 30004.8355,
+          "status": 200,
+          "durationMs": 99.9458999999988,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 30004.9128,
+          "status": 200,
+          "durationMs": 100.62420000000202,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 30112.0683,
+          "status": 200,
+          "durationMs": 110.99850000000151,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 30248.6244,
+          "status": 200,
+          "durationMs": 110.74150000000009,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 30361.0573,
+          "status": 200,
+          "durationMs": 93.39199999999983,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 943.1340999999993,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 30705.4278,
+          "status": 200,
+          "durationMs": 94.30199999999968,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 30705.5015,
+          "status": 200,
+          "durationMs": 95.07229999999981,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 30800.5089,
+          "status": 200,
+          "durationMs": 88.15499999999884,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 30800.8016,
+          "status": 200,
+          "durationMs": 92.23750000000291,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 30891.6074,
+          "status": 200,
+          "durationMs": 98.53709999999774,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 30891.6879,
+          "status": 200,
+          "durationMs": 99.52460000000065,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 30996.5423,
+          "status": 200,
+          "durationMs": 87.26169999999911,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 31098.5759,
+          "status": 200,
+          "durationMs": 103.79910000000018,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 31202.9045,
+          "status": 200,
+          "durationMs": 95.98189999999886,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1078.1396000000022,
+      "initialSyncMs": 1283.2908000000025,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 31911.9625,
+          "status": 200,
+          "durationMs": 97.64819999999963,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 31921.5575,
+          "status": 200,
+          "durationMs": 89.03390000000218,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 32011.1426,
+          "status": 200,
+          "durationMs": 88.94420000000173,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 32011.5723,
+          "status": 200,
+          "durationMs": 94.7413000000015,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 32111.5049,
+          "status": 200,
+          "durationMs": 89.00849999999991,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 32111.6036,
+          "status": 200,
+          "durationMs": 89.08820000000196,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 32205.0776,
+          "status": 200,
+          "durationMs": 99.83229999999821,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 32329.4595,
+          "status": 200,
+          "durationMs": 88.29559999999765,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 32418.4756,
+          "status": 200,
+          "durationMs": 108.46669999999722,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.700000002980232,
+        "observedLcpMs": 496,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 921.954700000002,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 33093.747,
+          "status": 200,
+          "durationMs": 92.39869999999792,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 33093.8329,
+          "status": 200,
+          "durationMs": 92.58339999999589,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 33186.7814,
+          "status": 200,
+          "durationMs": 94.55460000000312,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 33187.059,
+          "status": 200,
+          "durationMs": 98.33350000000064,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 33283.9658,
+          "status": 200,
+          "durationMs": 89.04080000000249,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 33284.0483,
+          "status": 200,
+          "durationMs": 90.11839999999938,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 33377.1595,
+          "status": 200,
+          "durationMs": 92.19169999999576,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 33480.0325,
+          "status": 200,
+          "durationMs": 95.58209999999963,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 33576.0365,
+          "status": 200,
+          "durationMs": 90.41240000000107,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 916.1270999999979,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 34004.2045,
+          "status": 200,
+          "durationMs": 96.13459999999759,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 34004.2816,
+          "status": 200,
+          "durationMs": 96.79829999999492,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 34101.0201,
+          "status": 200,
+          "durationMs": 91.2439000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 34101.3687,
+          "status": 200,
+          "durationMs": 95.43910000000324,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 34195.0345,
+          "status": 200,
+          "durationMs": 87.15610000000015,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 34195.4793,
+          "status": 200,
+          "durationMs": 86.90860000000248,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 34286.7592,
+          "status": 200,
+          "durationMs": 87.59380000000237,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 34387.8841,
+          "status": 200,
+          "durationMs": 93.75149999999849,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 34482.4808,
+          "status": 200,
+          "durationMs": 98.07420000000275,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1077.8348999999944,
+      "initialSyncMs": 1288.337599999999,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 35167.2835,
+          "status": 200,
+          "durationMs": 93.2277000000031,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 35176.1753,
+          "status": 200,
+          "durationMs": 88.10329999999522,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 35261.3029,
+          "status": 200,
+          "durationMs": 95.40729999999894,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 35264.9839,
+          "status": 200,
+          "durationMs": 96.77900000000227,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 35373.101,
+          "status": 200,
+          "durationMs": 88.76309999999648,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 35374.1952,
+          "status": 200,
+          "durationMs": 88.11759999999776,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 35467.7224,
+          "status": 200,
+          "durationMs": 89.52969999999914,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 35581.1962,
+          "status": 200,
+          "durationMs": 91.15490000000136,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 35673.0872,
+          "status": 200,
+          "durationMs": 109.42119999999704,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 9,
+        "observedLcpMs": 508,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 925.2405999999974,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 36337.9624,
+          "status": 200,
+          "durationMs": 98.33740000000398,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 36338.0395,
+          "status": 200,
+          "durationMs": 98.88320000000385,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 36436.9663,
+          "status": 200,
+          "durationMs": 94.62479999999778,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 36437.421,
+          "status": 200,
+          "durationMs": 98.619200000001,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 36534.4023,
+          "status": 200,
+          "durationMs": 88.661199999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 36534.4938,
+          "status": 200,
+          "durationMs": 88.86760000000504,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 36627.2567,
+          "status": 200,
+          "durationMs": 86.89010000000417,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 36723.8321,
+          "status": 200,
+          "durationMs": 100.62299999999959,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 36825.3995,
+          "status": 200,
+          "durationMs": 104.61589999999705,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 943.1984000000011,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 37271.2622,
+          "status": 200,
+          "durationMs": 105.76420000000508,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 37271.3369,
+          "status": 200,
+          "durationMs": 105.69629999999597,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 37377.6527,
+          "status": 200,
+          "durationMs": 89.0998000000036,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 37378.1132,
+          "status": 200,
+          "durationMs": 94.15209999999934,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 37470.9063,
+          "status": 200,
+          "durationMs": 88.48079999999754,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 37470.9817,
+          "status": 200,
+          "durationMs": 89.12860000000364,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 37563.2091,
+          "status": 200,
+          "durationMs": 94.29520000000048,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 37686.5491,
+          "status": 200,
+          "durationMs": 100.65120000000024,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 37788.7188,
+          "status": 200,
+          "durationMs": 119.92989999999554,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1114.1488000000027,
+      "initialSyncMs": 1306.2762000000002,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 38451.6076,
+          "status": 200,
+          "durationMs": 88.49819999999454,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 38501.8107,
+          "status": 200,
+          "durationMs": 87.07939999999508,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 38540.912,
+          "status": 200,
+          "durationMs": 93.11670000000595,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 38589.6663,
+          "status": 200,
+          "durationMs": 93.50860000000102,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 38654.5566,
+          "status": 200,
+          "durationMs": 84.83969999999681,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 38695.0422,
+          "status": 200,
+          "durationMs": 89.74169999999867,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 38695.6461,
+          "status": 200,
+          "durationMs": 89.44650000000547,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 38739.7044,
+          "status": 200,
+          "durationMs": 92.39979999999923,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 38789.8078,
+          "status": 200,
+          "durationMs": 89.48249999999825,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 38896.1943,
+          "status": 200,
+          "durationMs": 91.52179999999498,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 38988.7651,
+          "status": 200,
+          "durationMs": 97.07310000000143,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.5,
+        "observedLcpMs": 520,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 963.8277000000016,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 39697.546,
+          "status": 200,
+          "durationMs": 103.81549999999697,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 39697.6365,
+          "status": 200,
+          "durationMs": 103.98389999999927,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 39801.8393,
+          "status": 200,
+          "durationMs": 89.36009999999806,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 39802.1833,
+          "status": 200,
+          "durationMs": 95.39530000000377,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 39896.023,
+          "status": 200,
+          "durationMs": 100.91619999999966,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 39896.1117,
+          "status": 200,
+          "durationMs": 101.06079999999929,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 40000.1676,
+          "status": 200,
+          "durationMs": 87.58959999999934,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 40098.0525,
+          "status": 200,
+          "durationMs": 100.84019999999873,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 40199.394,
+          "status": 200,
+          "durationMs": 91.65320000000065,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 910.0426000000007,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 40604.9272,
+          "status": 200,
+          "durationMs": 91.68100000000413,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 40605.041,
+          "status": 200,
+          "durationMs": 92.51720000000205,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 40697.9668,
+          "status": 200,
+          "durationMs": 88.23210000000108,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 40698.0533,
+          "status": 200,
+          "durationMs": 93.02169999999751,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 40789.4746,
+          "status": 200,
+          "durationMs": 93.48730000000069,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 40789.5644,
+          "status": 200,
+          "durationMs": 94.32969999999477,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 40889.7655,
+          "status": 200,
+          "durationMs": 112.54000000000087,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 41036.317,
+          "status": 200,
+          "durationMs": 105.61129999999685,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 41144.4607,
+          "status": 200,
+          "durationMs": 103.38769999999931,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1127.4876000000004,
+      "initialSyncMs": 1337.6924,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 41777.4407,
+          "status": 200,
+          "durationMs": 97.29929999999877,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 41833.6522,
+          "status": 200,
+          "durationMs": 87.07620000000315,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 41875.5579,
+          "status": 200,
+          "durationMs": 91.31319999999687,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 41921.409,
+          "status": 200,
+          "durationMs": 93.61789999999746,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 41982.9931,
+          "status": 200,
+          "durationMs": 95.34249999999884,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 42024.3776,
+          "status": 200,
+          "durationMs": 87.53979999999865,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 42024.4631,
+          "status": 200,
+          "durationMs": 88.00970000000234,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 42078.8915,
+          "status": 200,
+          "durationMs": 88.66189999999915,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 42117.1131,
+          "status": 200,
+          "durationMs": 99.3321999999971,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 42240.1514,
+          "status": 200,
+          "durationMs": 101.8130999999994,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 42343.6141,
+          "status": 200,
+          "durationMs": 91.1394999999975,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.600000001490116,
+        "observedLcpMs": 536,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 915.9437000000034,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 42986.7081,
+          "status": 200,
+          "durationMs": 91.53529999999591,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 42986.7847,
+          "status": 200,
+          "durationMs": 92.42030000000523,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 43079.5206,
+          "status": 200,
+          "durationMs": 89.37429999999586,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 43079.6052,
+          "status": 200,
+          "durationMs": 93.66449999999895,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 43171.5278,
+          "status": 200,
+          "durationMs": 93.21659999999974,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 43172.1041,
+          "status": 200,
+          "durationMs": 92.91930000000139,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 43267.9138,
+          "status": 200,
+          "durationMs": 94.8382999999958,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 43372.3005,
+          "status": 200,
+          "durationMs": 88.19050000000425,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 43461.0756,
+          "status": 200,
+          "durationMs": 98.57480000000214,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 902.2214999999997,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 43904.2877,
+          "status": 200,
+          "durationMs": 87.91960000000108,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 43904.364,
+          "status": 200,
+          "durationMs": 88.20560000000114,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 43992.9673,
+          "status": 200,
+          "durationMs": 90.1169000000009,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 43993.229,
+          "status": 200,
+          "durationMs": 93.89689999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 44085.5406,
+          "status": 200,
+          "durationMs": 93.05049999999756,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 44086.0415,
+          "status": 200,
+          "durationMs": 93.17440000000352,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 44184.1307,
+          "status": 200,
+          "durationMs": 88.85250000000087,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 44286.3491,
+          "status": 200,
+          "durationMs": 99.59399999999732,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 44386.4685,
+          "status": 200,
+          "durationMs": 92.34199999999691,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 720.8424000000014,
+      "initialSyncMs": 1262.6947,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 45053.747,
+          "status": 200,
+          "durationMs": 93.24539999999979,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 45057.9106,
+          "status": 200,
+          "durationMs": 90.06649999999354,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 45147.7625,
+          "status": 200,
+          "durationMs": 90.45900000000256,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 45148.1897,
+          "status": 200,
+          "durationMs": 94.07969999999477,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 45250.2333,
+          "status": 200,
+          "durationMs": 89.19600000000355,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 45251.2787,
+          "status": 200,
+          "durationMs": 90.57890000000043,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 45346.925,
+          "status": 200,
+          "durationMs": 92.05429999999615,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 45463.3323,
+          "status": 200,
+          "durationMs": 96.01410000000033,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 45560.1379,
+          "status": 200,
+          "durationMs": 88.07789999999659,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.800000000745058,
+        "observedLcpMs": 484,
+        "observedCls": 0.12446988259087904,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 919.7216000000044,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 46203.2313,
+          "status": 200,
+          "durationMs": 99.64839999999822,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 46203.3348,
+          "status": 200,
+          "durationMs": 99.95280000000639,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 46303.2254,
+          "status": 200,
+          "durationMs": 94.06819999999425,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 46303.5627,
+          "status": 200,
+          "durationMs": 97.59369999999763,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 46399.6361,
+          "status": 200,
+          "durationMs": 90.7751999999964,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 46399.7144,
+          "status": 200,
+          "durationMs": 91.09360000000015,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 46494.4654,
+          "status": 200,
+          "durationMs": 96.97830000000249,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 46614.4644,
+          "status": 200,
+          "durationMs": 103.74400000000605,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 46720.2495,
+          "status": 200,
+          "durationMs": 106.50100000000384,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 919.132500000007,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 47120.0252,
+          "status": 200,
+          "durationMs": 100.50750000000698,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 47120.1032,
+          "status": 200,
+          "durationMs": 100.75660000000062,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 47221.1973,
+          "status": 200,
+          "durationMs": 95.70180000000255,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 47221.5047,
+          "status": 200,
+          "durationMs": 99.8038000000015,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 47319.8257,
+          "status": 200,
+          "durationMs": 108.54439999999886,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 47319.9086,
+          "status": 200,
+          "durationMs": 111.9140999999945,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 47437.7975,
+          "status": 200,
+          "durationMs": 110.37610000000132,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 47582.1452,
+          "status": 200,
+          "durationMs": 90.43370000000141,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 47673.0818,
+          "status": 200,
+          "durationMs": 104.36819999999716,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1043.3104999999996,
+      "initialSyncMs": 1252.3694999999934,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 48283.3223,
+          "status": 200,
+          "durationMs": 85.13709999999992,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 48294.0501,
+          "status": 200,
+          "durationMs": 89.66949999999633,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 48369.2801,
+          "status": 200,
+          "durationMs": 93.33089999999356,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 48384.4368,
+          "status": 200,
+          "durationMs": 89.46899999999732,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 48480.7409,
+          "status": 200,
+          "durationMs": 90.36410000000615,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 48481.4826,
+          "status": 200,
+          "durationMs": 89.62839999999414,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 48574.3108,
+          "status": 200,
+          "durationMs": 87.00890000000072,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 48683.498,
+          "status": 200,
+          "durationMs": 97.46800000000076,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 48781.6824,
+          "status": 200,
+          "durationMs": 90.96949999999924,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.199999999254942,
+        "observedLcpMs": 484,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 905.2983999999997,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 49432.7263,
+          "status": 200,
+          "durationMs": 89.36679999999615,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 49432.8499,
+          "status": 200,
+          "durationMs": 89.4230000000025,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 49522.4638,
+          "status": 200,
+          "durationMs": 95.35750000000553,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 49522.8677,
+          "status": 200,
+          "durationMs": 99.59969999999885,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 49620.8458,
+          "status": 200,
+          "durationMs": 94.81689999999799,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 49620.9372,
+          "status": 200,
+          "durationMs": 95.64020000000164,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 49721.2928,
+          "status": 200,
+          "durationMs": 100.06919999999809,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 49841.084,
+          "status": 200,
+          "durationMs": 94.05099999999948,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 49935.5342,
+          "status": 200,
+          "durationMs": 89.22629999999481,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 923.1284000000014,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 50336.4921,
+          "status": 200,
+          "durationMs": 90.4400999999998,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 50336.5841,
+          "status": 200,
+          "durationMs": 90.8830999999991,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 50427.8772,
+          "status": 200,
+          "durationMs": 90.5167999999976,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 50428.1763,
+          "status": 200,
+          "durationMs": 94.59210000000166,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 50521.1812,
+          "status": 200,
+          "durationMs": 91.55750000000262,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 50521.6894,
+          "status": 200,
+          "durationMs": 91.17059999999765,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 50616.1297,
+          "status": 200,
+          "durationMs": 88.07800000000134,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 50719.3,
+          "status": 200,
+          "durationMs": 87.17869999999675,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 50807.1068,
+          "status": 200,
+          "durationMs": 102.29699999999866,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 609.3940000000002,
+      "initialSyncMs": 1574.547900000005,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 51502.2115,
+          "status": 200,
+          "durationMs": 97.01880000000529,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 51507.7449,
+          "status": 200,
+          "durationMs": 92.49880000000121,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 51600.0451,
+          "status": 200,
+          "durationMs": 115.28869999999733,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 51600.4425,
+          "status": 200,
+          "durationMs": 120.68010000000504,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 51729.853,
+          "status": 200,
+          "durationMs": 89.48379999999452,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 51730.6601,
+          "status": 200,
+          "durationMs": 89.04060000000027,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 51826.9168,
+          "status": 200,
+          "durationMs": 95.27079999999842,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 51943.5289,
+          "status": 200,
+          "durationMs": 99.425900000002,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 52043.3142,
+          "status": 200,
+          "durationMs": 98.55550000000221,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.5,
+        "observedLcpMs": 520,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 52
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 900.8684999999969,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 52953.6223,
+          "status": 200,
+          "durationMs": 90.19979999999487,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 52953.6993,
+          "status": 200,
+          "durationMs": 91.68050000000221,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 53045.6952,
+          "status": 200,
+          "durationMs": 92.18739999999525,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 53045.7723,
+          "status": 200,
+          "durationMs": 97.38160000000062,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 53141.1981,
+          "status": 200,
+          "durationMs": 90.64170000000013,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 53141.2912,
+          "status": 200,
+          "durationMs": 90.82400000000052,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 53235.642,
+          "status": 200,
+          "durationMs": 91.85169999999925,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 53337.5131,
+          "status": 200,
+          "durationMs": 92.6736000000019,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 53430.543,
+          "status": 200,
+          "durationMs": 97.32200000000012,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 903.8960999999981,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 53854.3834,
+          "status": 200,
+          "durationMs": 91.51020000000426,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 53854.4881,
+          "status": 200,
+          "durationMs": 92.16189999999915,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 53946.2991,
+          "status": 200,
+          "durationMs": 89.7722000000067,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 53947.032,
+          "status": 200,
+          "durationMs": 95.00209999999788,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 54040.2883,
+          "status": 200,
+          "durationMs": 87.33640000000014,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 54040.3732,
+          "status": 200,
+          "durationMs": 87.69840000000113,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 54131.4566,
+          "status": 200,
+          "durationMs": 89.18330000000424,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 54244.3224,
+          "status": 200,
+          "durationMs": 96.28050000000076,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 54341.1213,
+          "status": 200,
+          "durationMs": 94.79579999999987,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1092.095699999998,
+      "initialSyncMs": 2483.3954999999987,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 55004.5161,
+          "status": 200,
+          "durationMs": 90.47649999999703,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 55062.5192,
+          "status": 200,
+          "durationMs": 101.62189999999828,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 55095.8247,
+          "status": 200,
+          "durationMs": 99.41920000000391,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 55164.9223,
+          "status": 200,
+          "durationMs": 91.82670000000508,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 55216.9813,
+          "status": 200,
+          "durationMs": 85.83929999999964,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 55265.8118,
+          "status": 200,
+          "durationMs": 90.83699999999953,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 55266.3872,
+          "status": 200,
+          "durationMs": 90.33890000000247,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 55303.3663,
+          "status": 200,
+          "durationMs": 95.17569999999978,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 55363.5012,
+          "status": 200,
+          "durationMs": 90.90209999999934,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 55473.5253,
+          "status": 200,
+          "durationMs": 85.46469999999681,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 55559.5498,
+          "status": 200,
+          "durationMs": 95.28100000000268,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.400000002235174,
+        "observedLcpMs": 556,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 922.4887999999992,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 57396.2727,
+          "status": 200,
+          "durationMs": 88.0025999999998,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 57396.359,
+          "status": 200,
+          "durationMs": 88.9001000000062,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 57485.1971,
+          "status": 200,
+          "durationMs": 94.76009999999951,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 57485.6041,
+          "status": 200,
+          "durationMs": 98.84540000000561,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 57582.9577,
+          "status": 200,
+          "durationMs": 88.01510000000417,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 57583.0371,
+          "status": 200,
+          "durationMs": 88.22309999999561,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 57674.4191,
+          "status": 200,
+          "durationMs": 86.64119999999821,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 57770.7044,
+          "status": 200,
+          "durationMs": 104.94429999999556,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 57877.1503,
+          "status": 200,
+          "durationMs": 95.61419999999634,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 938.9562000000005,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 58303.2394,
+          "status": 200,
+          "durationMs": 101.34320000000298,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 58303.3092,
+          "status": 200,
+          "durationMs": 101.81619999999384,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 58405.17,
+          "status": 200,
+          "durationMs": 95.13999999999942,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 58405.5021,
+          "status": 200,
+          "durationMs": 98.91030000000319,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 58502.9991,
+          "status": 200,
+          "durationMs": 93.45259999999689,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 58503.0713,
+          "status": 200,
+          "durationMs": 93.74809999999707,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 58601.3074,
+          "status": 200,
+          "durationMs": 106.20999999999913,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 58731.4536,
+          "status": 200,
+          "durationMs": 113.25439999999799,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 58847.3121,
+          "status": 200,
+          "durationMs": 98.25279999999475,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1170.1555000000008,
+      "initialSyncMs": 1401.4739999999947,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 59555.3809,
+          "status": 200,
+          "durationMs": 98.54530000000523,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 59604.1225,
+          "status": 200,
+          "durationMs": 85.79970000000321,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 59654.706,
+          "status": 200,
+          "durationMs": 97.5367000000042,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 59690.6969,
+          "status": 200,
+          "durationMs": 102.98229999999603,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 59795.0488,
+          "status": 200,
+          "durationMs": 89.79609999999957,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 59808.7198,
+          "status": 200,
+          "durationMs": 92.6903999999995,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 59809.3775,
+          "status": 200,
+          "durationMs": 92.06119999999646,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 59885.2211,
+          "status": 200,
+          "durationMs": 92.01249999999709,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 59905.9288,
+          "status": 200,
+          "durationMs": 100.78489999999874,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 60024.0501,
+          "status": 200,
+          "durationMs": 92.14779999999882,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 60117.4546,
+          "status": 200,
+          "durationMs": 102.83239999999932,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 10.5,
+        "observedLcpMs": 612,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 921.8261000000057,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 60786.448,
+          "status": 200,
+          "durationMs": 91.40430000000197,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 60786.5224,
+          "status": 200,
+          "durationMs": 91.73659999999654,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 60878.1807,
+          "status": 200,
+          "durationMs": 90.47379999999976,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 60878.5943,
+          "status": 200,
+          "durationMs": 94.29390000000421,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 60971.257,
+          "status": 200,
+          "durationMs": 90.87879999999859,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 60971.3386,
+          "status": 200,
+          "durationMs": 91.08840000000055,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 61065.6762,
+          "status": 200,
+          "durationMs": 98.27639999999519,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 61173.4016,
+          "status": 200,
+          "durationMs": 98.15190000000439,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 61271.9344,
+          "status": 200,
+          "durationMs": 101.4400999999998,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 909.4608999999982,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 61702.597,
+          "status": 200,
+          "durationMs": 93.10229999999865,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 61702.6711,
+          "status": 200,
+          "durationMs": 93.87610000000132,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 61796.2566,
+          "status": 200,
+          "durationMs": 88.94139999999607,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 61796.7297,
+          "status": 200,
+          "durationMs": 94.61719999999332,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 61887.9432,
+          "status": 200,
+          "durationMs": 91.06029999999737,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 61888.0176,
+          "status": 200,
+          "durationMs": 91.10190000000148,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 61982.3508,
+          "status": 200,
+          "durationMs": 89.85130000000208,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 62088.287,
+          "status": 200,
+          "durationMs": 89.25920000000042,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 62178.1051,
+          "status": 200,
+          "durationMs": 94.37159999999858,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1113.4247000000032,
+      "initialSyncMs": 1335.6741000000038,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 5,
+        "/api/pilot/v1/pilot/stores/roma": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 62889.3963,
+          "status": 200,
+          "durationMs": 86.78710000000137,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 62943.8962,
+          "status": 200,
+          "durationMs": 92.5225999999966,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 62976.9729,
+          "status": 200,
+          "durationMs": 89.06229999999778,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 63036.655,
+          "status": 200,
+          "durationMs": 91.90239999999903,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 63082.675,
+          "status": 200,
+          "durationMs": 86.93179999999847,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 63137.7203,
+          "status": 200,
+          "durationMs": 91.88360000000102,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 63137.7926,
+          "status": 200,
+          "durationMs": 91.92519999999786,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 63170.178,
+          "status": 200,
+          "durationMs": 97.60620000000199,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 63233.1912,
+          "status": 200,
+          "durationMs": 96.58679999999731,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 63350.638,
+          "status": 200,
+          "durationMs": 103.41640000000189,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 63455.2636,
+          "status": 200,
+          "durationMs": 91.2352000000028,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 8.300000000745058,
+        "observedLcpMs": 560,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 932.2841999999946,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 64110.9036,
+          "status": 200,
+          "durationMs": 104.45969999999943,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 64110.979,
+          "status": 200,
+          "durationMs": 104.98690000000352,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 64215.9052,
+          "status": 200,
+          "durationMs": 89.29129999999714,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 64216.3532,
+          "status": 200,
+          "durationMs": 93.92599999999948,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 64308.4448,
+          "status": 200,
+          "durationMs": 97.48210000000108,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 64308.5353,
+          "status": 200,
+          "durationMs": 98.85969999999361,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 64410.8962,
+          "status": 200,
+          "durationMs": 94.7274999999936,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 64516.589,
+          "status": 200,
+          "durationMs": 102.8573000000033,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 64621.1258,
+          "status": 200,
+          "durationMs": 92.21729999999661,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 926.0869000000021,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 65036.8166,
+          "status": 200,
+          "durationMs": 94.30480000000534,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 65036.9142,
+          "status": 200,
+          "durationMs": 94.57600000000093,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 65131.5368,
+          "status": 200,
+          "durationMs": 88.59919999999693,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 65131.8955,
+          "status": 200,
+          "durationMs": 93.08190000000468,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 65223.0423,
+          "status": 200,
+          "durationMs": 89.34659999999712,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 65223.6335,
+          "status": 200,
+          "durationMs": 88.99989999999525,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 65315.9293,
+          "status": 200,
+          "durationMs": 95.47249999999622,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 65437.5129,
+          "status": 200,
+          "durationMs": 104.4545999999973,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 65543.1578,
+          "status": 200,
+          "durationMs": 94.21439999999711,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "cold-menu",
+      "ms": 1078.8369000000093,
+      "initialSyncMs": 1276.56210000001,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 66203.0701,
+          "status": 200,
+          "durationMs": 93.9493000000075,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 66209.4238,
+          "status": 200,
+          "durationMs": 88.77629999999772,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 66299.3433,
+          "status": 200,
+          "durationMs": 91.75940000000992,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 66299.5342,
+          "status": 200,
+          "durationMs": 96.16389999999956,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 66405.3964,
+          "status": 200,
+          "durationMs": 90.49929999999586,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 66406.4733,
+          "status": 200,
+          "durationMs": 89.68390000000363,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 66500.8779,
+          "status": 200,
+          "durationMs": 89.50959999999031,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 66613.3478,
+          "status": 200,
+          "durationMs": 95.64549999999872,
+          "outcome": "completed"
+        },
+        {
+          "phase": "cold-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 66709.7378,
+          "status": 200,
+          "durationMs": 106.414300000004,
+          "outcome": "completed"
+        }
+      ],
+      "initialRender": {
+        "ttfbMs": 7.900000002235174,
+        "observedLcpMs": 480,
+        "observedCls": 0.12452197791527653,
+        "observedLongTaskMs": 0
+      }
+    },
+    {
+      "mode": "warm-cart",
+      "ms": 921.7687000000005,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 67370.7113,
+          "status": 200,
+          "durationMs": 94.04340000000957,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 67370.7832,
+          "status": 200,
+          "durationMs": 94.27799999999115,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 67465.3931,
+          "status": 200,
+          "durationMs": 86.79369999999471,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 67465.6714,
+          "status": 200,
+          "durationMs": 91.21679999999469,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 67555.2223,
+          "status": 200,
+          "durationMs": 95.00140000000829,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 67555.3085,
+          "status": 200,
+          "durationMs": 95.69839999999385,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 67655.3501,
+          "status": 200,
+          "durationMs": 101.83350000000792,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 67768.1568,
+          "status": 200,
+          "durationMs": 93.79929999999877,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-cart",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 67862.963,
+          "status": 200,
+          "durationMs": 108.94809999999416,
+          "outcome": "completed"
+        }
+      ]
+    },
+    {
+      "mode": "warm-menu",
+      "ms": 913.9566999999952,
+      "requests": {
+        "/api/pilot/v1/pilot/stores": 4,
+        "/api/pilot/v1/pilot/groups/context": 1,
+        "/api/pilot/v1/pilot/stores/roma": 3,
+        "/api/pilot/v1/pilot/session": 1
+      },
+      "reads": [
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 68285.8025,
+          "status": 200,
+          "durationMs": 91.60540000000037,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 68285.8741,
+          "status": 200,
+          "durationMs": 91.82779999999912,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "context",
+          "key": "/api/pilot/v1/pilot/groups/context",
+          "startedMs": 68377.99,
+          "status": 200,
+          "durationMs": 102.21359999998822,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 68378.0622,
+          "status": 200,
+          "durationMs": 102.14669999999751,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "session",
+          "key": "/api/pilot/v1/pilot/session",
+          "startedMs": 68480.9958,
+          "status": 200,
+          "durationMs": 98.44009999999253,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 68481.9108,
+          "status": 200,
+          "durationMs": 97.76480000000447,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 68583.083,
+          "status": 200,
+          "durationMs": 91.130799999999,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "stores",
+          "key": "/api/pilot/v1/pilot/stores",
+          "startedMs": 68689.0787,
+          "status": 200,
+          "durationMs": 96.26750000000175,
+          "outcome": "completed"
+        },
+        {
+          "phase": "warm-menu",
+          "resource": "catalog",
+          "key": "/api/pilot/v1/pilot/stores/roma",
+          "startedMs": 68786.9299,
+          "status": 200,
+          "durationMs": 97.41760000000068,
+          "outcome": "completed"
+        }
+      ]
+    }
+  ]
+}

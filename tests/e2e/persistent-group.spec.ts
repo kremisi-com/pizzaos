@@ -582,10 +582,10 @@ test("una scheda superata non ripristina prodotti dopo creazione e annullamento 
     other.once("dialog", dialog => dialog.accept());
     await other.getByRole("button", { name: "Annulla il gruppo", exact: true }).click();
     await expect(other.getByText("Gruppo annullato. I rimborsi restano consultabili in questa pagina.")).toBeVisible();
-    await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Riapri il carrello prima di continuare" })).toBeVisible();
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null").cart.lines)).toEqual([]);
+    // The pending cart-mode gate blocks the stale edit before a dialog can open.
+    await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeDisabled();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null").cart.lines)).toEqual([]);
     release?.();
     await page.goto(`${clientOrigin}/ordina/carrello`);
     await expect(page.getByText("Carrello vuoto", { exact: true })).toBeVisible();

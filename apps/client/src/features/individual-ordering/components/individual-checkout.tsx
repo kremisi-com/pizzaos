@@ -3,6 +3,7 @@
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
 import type { IndividualCheckoutAttempt } from "../checkout-attempt";
 import { PromotionSelectionPanel } from "../../promotions";
 import { DeliveryAddressField, hasDeliveryPoint } from "./delivery-address-field";
@@ -46,12 +47,14 @@ interface IndividualCheckoutProps {
   onCardReady: (confirm: ConfirmIndividualPayment | null) => void;
   onCatalogRefresh: () => void;
   onPromotionTermsChange: () => void;
+  readyForSubmission?: boolean;
+  contextReady?: boolean;
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
 export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
-  onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange }: IndividualCheckoutProps) {
+  onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange, readyForSubmission = true, contextReady = true }: IndividualCheckoutProps) {
   const id = useId();
   const amounts = cart.lines.map(line => {
     const product = store?.products.find(item => item.id === line.productId);
@@ -71,7 +74,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
-  const verifyBlocked = busy || !hasLines || !store?.acceptingOrders || unresolved || !!attempt || timingIncomplete ||
+  const verifyBlocked = busy || !contextReady || !readyForSubmission || !hasLines || !store?.acceptingOrders || unresolved || !!attempt || timingIncomplete ||
     (cart.mode === "delivery" && !hasDeliveryPoint(cart.address));
   const hasCardKey = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 
@@ -95,9 +98,9 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
-  const confirmBlocked = busy || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (!hasCardKey || !cardReady));
+  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (!hasCardKey || !cardReady));
   const helpId = `${id}-next-step`;
-  const frozen = busy || recovering;
+  const frozen = busy || recovering || !contextReady;
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
@@ -168,12 +171,12 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
     </section>}
 
     {error && !quote && !recovering && session?.actor && !availability && (availabilityError
-      ? <a className={styles.secondary} href="/ordina/carrello">Correggi il carrello</a>
+      ? <Link className={styles.secondary} href="/ordina/carrello">Correggi il carrello</Link>
       : <button type="button" className={styles.secondary} disabled={verifyBlocked || verifying} onClick={() => onVerify()}>Riprova verifica</button>)}
 
     {!hasLines && !recovering && <section className={styles.section}>
       <p className={styles.muted}>Il carrello è vuoto. Scegli dal menu.</p>
-      <a className={styles.secondary} href="/ordina#il-menu">Sfoglia il menu</a>
+      <Link className={styles.secondary} href="/ordina#il-menu">Sfoglia il menu</Link>
     </section>}
 
     {(hasLines || recovering || unresolved) && <OrderActionDock label={quote || recovering ? "Totale" : "Totale stimato"}
@@ -188,7 +191,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href="/accesso?ritorno=%2Fordina%2Fcheckout" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
             : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
-                {busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga ${money(quote?.totalCents ?? estimate ?? 0)}` : "Conferma e invia ordine"}</button>}
+                {busy ? "Verifica in corso…" : method === "card" ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

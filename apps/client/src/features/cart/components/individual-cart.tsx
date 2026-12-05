@@ -1,6 +1,7 @@
 "use client";
 
 import { PizzaLoading } from "@/features/loading";
+import Link from "next/link";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { ReactNode } from "react";
 import type { IndividualCart, IndividualStore, StorePromotionsClientApi } from "@pizzaos/domain";
@@ -44,7 +45,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
 
   return <div className={`${styles.screen} ${liveStyles.screen} ${!visibleCount && !modification ? liveStyles.emptyScreen : ""}`}>
     <header className={styles.hero}>
-      <div className={styles.heroTopRow}><a className={styles.backButton} href="/ordina#il-menu">← Menu</a></div>
+      <div className={styles.heroTopRow}><Link className={styles.backButton} href="/ordina#il-menu">← Menu</Link></div>
       <h1 className={styles.heroTitle}>{modification ? "Modifica ordine" : "Carrello"}</h1>
       {modification ? modification.header : <p className={styles.heroCopy}>Rivedi prodotti, quantità e totale prima del checkout.</p>}
       {visibleCount > 0 && <div className={styles.itemCount}>{visibleCount} {visibleCount === 1 ? "prodotto" : "prodotti"}</div>}
@@ -52,7 +53,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
     {modification?.purchased}
     {!count ? <div className={styles.emptyState}>
       {!modification && <p className={styles.emptyLead}>Carrello vuoto</p>}<p className={styles.emptyCopy}>{modification ? "Puoi aggiungere prodotti prima dell'accettazione." : "Apri il menu e personalizza una pizza per iniziare il checkout."}</p>
-      <a className={styles.menuLink} href="/ordina#il-menu">Sfoglia il menu →</a>
+      <Link className={styles.menuLink} href="/ordina#il-menu">Sfoglia il menu →</Link>
     </div> : <>
       <section className={styles.itemsSection} aria-label="Prodotti nel carrello">
         {rows.map(({ line, index, product, amount, catalog, context }) => {
@@ -79,7 +80,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
         </div>}
       </section>
       <OrderActionDock label={modification ? "Da aggiungere" : "Totale stimato"} amount={subtotal}>
-        <a href="/ordina/checkout" data-testid="cart-checkout-link">Vai al checkout →</a>
+        <Link href="/ordina/checkout" data-testid="cart-checkout-link">Vai al checkout →</Link>
       </OrderActionDock>
     </>}
   </div>;

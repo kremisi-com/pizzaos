@@ -59,6 +59,7 @@ test("impasto delle pizze in Menu e Box: supplemento, annullamento, reload e pre
       await parent.getByRole("button", { name: /Aggiungi al carrello/ }).click();
     }
     await page.getByRole("link", { name: /^Carrello/ }).click();
+    await expect(page).toHaveURL(`${clientOrigin}/ordina/carrello`);
     await page.reload();
     await expect(page.getByText(/Speciale.*1,50/)).toHaveCount(2);
     const quoting = page.waitForResponse(response => response.url().endsWith("/v1/pilot/quote") && response.request().method() === "POST");

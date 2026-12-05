@@ -1,5 +1,7 @@
 # Identità e accessi
 
+Nel client operativo la sessione in attesa non equivale a ospite: l'icona profilo resta visibile ma disabilitata finché il servizio non determina la destinazione. Le letture condivise restano in memoria della singola applicazione/host, separate dalla demo. Cambio account o permessi e revoca ritirano snapshot e risposte tardive della precedente epoca. Un refresh della stessa identità conserva i campi pagamento montati. [Contratti e owner](../../../apps/client/src/composition/ordering-data/README.md).
+
 Owner: `services/checkout-api` per Auth.js, sessioni e appartenenze; client/admin per pagine e proxy. Copre F01/F02, D04/D05/D07/D55/D57/D71/D72/D74/D76. La [demo](poc-and-interface.md) resta un percorso distinto dall'accesso operativo.
 
 ## Percorso operativo

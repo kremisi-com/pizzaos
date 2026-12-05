@@ -153,6 +153,9 @@ test("il testo del carrello flottante resta leggibile con gli stili pagina caric
 });
 
 async function expectMobileCheckoutAboveNavigation(page: Page) {
+  // Quantity clicks can scroll on desktop; resizing can preserve that anchor.
+  // Establish the top-of-page precondition before verifying the fixed dock.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const checkout = page.getByRole("link", { name: /Vai al checkout/ });
   const navigation = page.getByRole("navigation").filter({ has: page.getByRole("button", { name: "Carrello", exact: true }) });
   await expect(checkout).toBeVisible();
@@ -167,7 +170,7 @@ async function expectMobileCheckoutAboveNavigation(page: Page) {
   expect(checkoutBox.x + checkoutBox.width).toBeLessThanOrEqual(390);
   // A filtered ancestor must not anchor the fixed dock to the summary section.
   expect(navigationBox.y - (checkoutBox.y + checkoutBox.height)).toBeLessThan(60);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await checkout.click({ trial: true });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 }
@@ -325,13 +328,17 @@ test("il checkout del carrello invia un ordine contanti tramite IndividualApi", 
 
 test("recupera un extra rimosso dal carrello soltanto dopo conferma e conserva il risultato al reload", async ({ page }) => {
   // Current public catalog: every former option has disappeared and the price changed.
-  await page.route(/\/v1\/pilot\/stores(?:\/roma)?$/, async route => {
-    const response = await route.fetch();
-    const body = await response.json() as IndividualStore | IndividualStore[];
-    const current = (store: IndividualStore): IndividualStore => ({ ...store, products: store.products.map(product =>
-      product.id === "pizza" ? { ...product, priceCents: 900, options: [] } : product) });
-    await route.fulfill({ response, json: Array.isArray(body) ? body.map(current) : current(body) });
-  });
+  const current = (store: IndividualStore): IndividualStore => ({ ...store, products: store.products.map(product =>
+    product.id === "pizza" ? { ...product, priceCents: 900, options: [] } : product) });
+  const storesResponse = await page.request.get(`${clientOrigin}/api/pilot/v1/pilot/stores`);
+  const catalogResponse = await page.request.get(`${clientOrigin}/api/pilot/v1/pilot/stores/roma`);
+  expect(storesResponse.ok()).toBe(true); expect(catalogResponse.ok()).toBe(true);
+  const stores = (await storesResponse.json() as IndividualStore[]).map(current);
+  const catalog = current(await catalogResponse.json() as IndividualStore);
+  // Keep the fixture synchronous: navigation may cancel an obsolete routed GET.
+  await page.route(/\/v1\/pilot\/stores(?:\/roma)?$/, route => route.fulfill({
+    json: new URL(route.request().url()).pathname.endsWith("/stores") ? stores : catalog,
+  }));
   await page.goto(`${clientOrigin}/ordina`);
   const original: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [
     { productId: "pizza", quantity: 2, optionIds: ["extra-rimosso"], notes: "Ben cotta" }

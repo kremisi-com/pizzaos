@@ -9,3 +9,5 @@ Il carrello conserva solo `PromotionSelection`, inclusa la richiesta checkout or
 Verifica: test client, lint/typecheck/build e architettura. Browser completo `pnpm exec playwright test --config playwright.promotions-loyalty.config.ts`. Specifica `.agents/design/2026-11-05-promotions-loyalty/`.
 
 Il pannello di selezione espone `onApply` per richiedere la verifica immediata dei codici nel checkout individuale e `couponError` per mostrare il rifiuto canonico sotto il campo, con alert e associazione accessibile. Gli altri consumatori conservano `onChange`.
+
+L'inizializzazione e la prima risposta wallet non cancellano un codice già digitato; un cambio esplicito di selezione o sede riallinea il campo. Contratto: `src/test/promotion-input-initialization.contract.test.tsx`.

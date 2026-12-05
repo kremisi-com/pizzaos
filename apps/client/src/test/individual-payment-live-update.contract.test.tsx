@@ -2,7 +2,7 @@ import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { act, type ReactNode } from "react";
 import type { CardElementProps } from "@stripe/react-stripe-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IndividualApi, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
+import type { IndividualApi, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor } from "@pizzaos/testing";
 import { IndividualOrderingScreen } from "../features/individual-ordering/components/individual-ordering-screen";
 import { writeIndividualDraft } from "../features/individual-ordering";
@@ -243,5 +243,91 @@ describe("conferma carta individuale con rilettura concorrente", () => {
     for (const call of vi.mocked(api.reconcile).mock.calls) expect(call).toEqual(["same-individual-order"]);
     expect(stripe.confirm).toHaveBeenCalledTimes(1);
     expectNoCardStorage();
+  });
+});
+
+describe("risultati tardivi dopo uscita dalla schermata individuale", () => {
+  it.each([false, true])("la risposta checkout dopo unmount conserva il tentativo e il draft corrente con sostituzione=%s", async replaceCurrent => {
+    const { api } = fixture(); const creating = deferred<IndividualCheckoutResult>(); vi.mocked(api.checkout).mockReturnValue(creating.promise);
+    const { view } = await prepareFirstCheckout(api);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga/ })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    const attemptKey = "pizzaos.individual-checkout.v1"; const draftKey = "pizzaos.individual-cart.v1";
+    const originalMarker = localStorage.getItem(attemptKey); expect(originalMarker).not.toBeNull();
+    expect(originalMarker).toContain(vi.mocked(api.checkout).mock.calls[0]![0].idempotencyKey);
+    view.unmount();
+    if (replaceCurrent) {
+      const currentCart = { ...cart, notes: "Draft della nuova schermata", lines: [{ ...cart.lines[0]!, quantity: 3, notes: "Nota corrente" }] };
+      localStorage.setItem(draftKey, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: currentCart }));
+      const previous = JSON.parse(originalMarker ?? "{}") as Record<string, unknown>;
+      localStorage.setItem(attemptKey, JSON.stringify({ ...previous, key: "current-screen-attempt" }));
+    }
+    const currentDraft = localStorage.getItem(draftKey); const currentMarker = localStorage.getItem(attemptKey);
+    const reads = vi.mocked(api.orders).mock.calls.length;
+    await act(async () => { creating.resolve({ order: order(), clientSecret: secret }); await creating.promise; });
+    expect(stripe.confirm).not.toHaveBeenCalled(); expect(api.reconcile).not.toHaveBeenCalled(); expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(api.orders).toHaveBeenCalledTimes(reads); expect(localStorage.getItem(draftKey)).toBe(currentDraft); expect(localStorage.getItem(attemptKey)).toBe(currentMarker);
+    expectNoCardStorage();
+  });
+});
+
+describe("blocco contesto individuale propagato ai controlli locali", () => {
+  it("disabilita Aggiungi nel dialog già aperto senza perdere quantità e riprende dopo il contesto valido", async () => {
+    const { api } = fixture();
+    const view = render(<IndividualOrderingScreen api={api} view="menu" contextReady={true} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi Pizza" }));
+    const dialog = screen.getByRole("dialog", { name: "Pizza" });
+    fireEvent.click(screen.getByRole("button", { name: "Aumenta quantità Pizza" }));
+    expect(screen.getByRole("status", { name: "Quantità Pizza" }).textContent).toBe("2");
+    view.rerender(<IndividualOrderingScreen api={api} view="menu" contextReady={false} />);
+    const add = screen.getByRole<HTMLButtonElement>("button", { name: "Aggiungi" });
+    expect(add.matches(":disabled")).toBe(true); fireEvent.click(add);
+    expect(screen.getByRole("dialog", { name: "Pizza" })).toBe(dialog);
+    expect(screen.getByRole("status", { name: "Quantità Pizza" }).textContent).toBe("2");
+    expect(JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart?.lines ?? []).toEqual([]);
+    view.rerender(<IndividualOrderingScreen api={api} view="menu" contextReady={true} />);
+    expect(screen.getByRole("dialog", { name: "Pizza" })).toBe(dialog); expect(add.matches(":disabled")).toBe(false);
+    fireEvent.click(add); expect(screen.queryByRole("dialog")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart.lines).toEqual([{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }]);
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
+  it("blocca coupon, modalità e note durante il recupero contesto senza perdere testo né rimontare Stripe", async () => {
+    const { api } = fixture();
+    const promotions: PromotionsApi = { configuration: vi.fn(), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn().mockResolvedValue({ storeId: store.id,
+      program: { enabled: false, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, balancePoints: 0, heldPoints: 0, availablePoints: 0, movements: [] }) };
+    writeIndividualDraft(localStorage, cart, new Date());
+    const view = render(<IndividualOrderingScreen api={api} promotionsApi={promotions} contactApi={savedCustomerContact} view="checkout" contextReady={true} />);
+    await screen.findByText(/3331234567/); fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
+    const fields = await fillCard(); const coupon = await screen.findByLabelText<HTMLInputElement>("Codici coupon");
+    const note = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note per l'ordine" });
+    fireEvent.change(coupon, { target: { value: " coupon in corso " } }); fireEvent.change(note, { target: { value: "Nota locale in corso" } });
+    view.rerender(<IndividualOrderingScreen api={api} promotionsApi={promotions} contactApi={savedCustomerContact} view="checkout" contextReady={false} />);
+    for (const control of [coupon, note, screen.getByRole("button", { name: "Applica coupon" }), screen.getByRole("radio", { name: "Ritiro in pizzeria" }), screen.getByRole("radio", { name: "Consegna a domicilio" })]) expect(control.matches(":disabled")).toBe(true);
+    expect(coupon).toHaveProperty("value", " coupon in corso "); expect(note).toHaveProperty("value", "Nota locale in corso"); expectOriginalFields(fields);
+    view.rerender(<IndividualOrderingScreen api={api} promotionsApi={promotions} contactApi={savedCustomerContact} view="checkout" contextReady={true} />);
+    expect(screen.getByLabelText("Codici coupon")).toBe(coupon); expect(coupon.matches(":disabled")).toBe(false);
+    expect(note.matches(":disabled")).toBe(false); expect(coupon).toHaveProperty("value", " coupon in corso "); expect(note).toHaveProperty("value", "Nota locale in corso");
+    expectOriginalFields(fields); expect(api.checkout).not.toHaveBeenCalled(); expect(api.reconcile).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("preventivo verificato durante refresh equivalente individuale", () => {
+  it("mantiene l'importo durante quote differita e lo ritira con retry se la nuova verifica fallisce", async () => {
+    const { api } = fixture(); const { view, fields } = await prepareFirstCheckout(api);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga.*8,00/ })).toHaveProperty("disabled", false));
+    let rejectRefresh!: (reason: unknown) => void;
+    const refreshing = new Promise<IndividualQuote>((_resolve, reject) => { rejectRefresh = reject; });
+    vi.mocked(api.quote).mockReturnValue(refreshing); const calls = vi.mocked(api.quote).mock.calls.length;
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" refreshVersion={1} />);
+    await waitFor(() => expect(vi.mocked(api.quote).mock.calls.length).toBeGreaterThan(calls));
+    const labelWhilePending = screen.getByRole("button", { name: /Conferma e paga/ }).textContent;
+    expectOriginalFields(fields);
+    await act(async () => { rejectRefresh(Object.assign(new Error("Verifica temporaneamente indisponibile"), { code: "service_unavailable" })); await refreshing.catch(() => undefined); });
+    expect(labelWhilePending).toMatch(/Conferma e paga.*8,00/);
+    const confirm = screen.getByRole("button", { name: /Conferma e paga/ }); expect(confirm).toHaveProperty("disabled", true);
+    expect(confirm.textContent).not.toMatch(/8,00/); expect(await screen.findByRole("button", { name: /Riprova/i })).toBeTruthy();
+    expectOriginalFields(fields); expect(api.checkout).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
   });
 });

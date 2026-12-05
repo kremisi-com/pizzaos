@@ -12,6 +12,7 @@ import { checkOrderingSite, resolveClientHost, getOrderingSiteIdentity } from "@
 import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
 import { ClientThemeProvider } from "@/composition/client-theme-provider";
+import { OrderingDataProvider } from "@/composition/ordering-data";
 import { PoweredBy } from "@/composition/powered-by";
 
 export const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           flexDirection: "column"
         }}
       >
+        <OrderingDataProvider enabled={!demo && site === "ready"}>
         <ClientThemeProvider enabled={!demo && site === "ready"} initialStore={themeStore}>
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>
@@ -57,6 +59,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} />
         {site === "ready" && <BottomNav live={!demo} />}
         </ClientThemeProvider>
+        </OrderingDataProvider>
         <GoogleTag />
         <MicrosoftClarity />
       </body>

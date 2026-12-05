@@ -1,7 +1,7 @@
 import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualOrder, IndividualStore } from "@pizzaos/domain";
+import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCheckoutResult, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor, domWithin as within } from "@pizzaos/testing";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { createGroupOrderingApi } from "../composition/api/group-ordering-api";
@@ -928,5 +928,102 @@ describe("group browser HTTP adapter", () => {
   it("propaga errori strutturati senza dichiarare successo", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "forbidden", message: "Non autorizzato" }), { status: 403 })));
     await expect(createGroupOrderingApi().refundShare("group", { paymentId: "other", idempotencyKey: "refund" })).rejects.toMatchObject({ code: "forbidden" });
+  });
+});
+
+function closedScreenResult<Value>() {
+  let resolve!: (value: Value) => void;
+  const promise = new Promise<Value>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+describe("conferma gruppo già avviata durante recupero contesto", () => {
+  it.each([false, true])("prosegue il clic originale con una sola scrittura con recupero concluso prima del preventivo=%s", async recoveredBeforeQuote => {
+    localStorage.clear(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { api, individualApi } = ports();
+    const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });
+    vi.mocked(api.quote).mockClear();
+    vi.mocked(api.checkout).mockReturnValue(new Promise<IndividualCheckoutResult>(() => {}));
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={true} />);
+    await screen.findByLabelText("Riepilogo da confermare"); await screen.findByText(/3331234567/);
+    const confirm = screen.getByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    const finalQuote = closedScreenResult<typeof baseline>(); vi.mocked(api.quote).mockReturnValueOnce(finalQuote.promise);
+    const quotesBeforeClick = vi.mocked(api.quote).mock.calls.length; fireEvent.click(confirm);
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(quotesBeforeClick + 1)); expect(api.checkout).not.toHaveBeenCalled();
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={false} />);
+    expect(confirm).toHaveProperty("disabled", true);
+    if (recoveredBeforeQuote) {
+      view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={true} />);
+    }
+    await act(async () => { finalQuote.resolve({ ...baseline, quote: { ...baseline.quote, fingerprint: "same-details-final-fingerprint" } }); await finalQuote.promise; });
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    expect(api.checkout).toHaveBeenCalledWith("group", { revision: 2, fingerprint: "same-details-final-fingerprint", fulfillment: { mode: "pickup", slotId: null, notes: "" }, phone: "3331234567", method: "cash", idempotencyKey: expect.any(String) });
+    expect(api.quote).toHaveBeenCalledTimes(quotesBeforeClick + 1); expect(stripe.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("preventivo verificato durante refresh equivalente gruppo", () => {
+  it("mantiene il residuo verificato al recupero del contesto e lo ritira con retry dopo errore della nuova quote", async () => {
+    localStorage.clear(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { api, individualApi } = ports();
+    const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={true} />);
+    await screen.findByLabelText("Riepilogo da confermare"); await screen.findByText(/3331234567/);
+    fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga.*8,00/ })).toHaveProperty("disabled", false));
+    let rejectRefresh!: (reason: unknown) => void;
+    const refreshing = new Promise<Awaited<ReturnType<GroupOrderingApi["quote"]>>>((_resolve, reject) => { rejectRefresh = reject; });
+    vi.mocked(api.quote).mockReturnValue(refreshing); const calls = vi.mocked(api.quote).mock.calls.length;
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={false} />);
+    view.rerender(<PersistentGroupScreen api={api} individualApi={individualApi} contactApi={savedCustomerContact} groupId="group" view="checkout" contextReady={true} />);
+    await waitFor(() => expect(vi.mocked(api.quote).mock.calls.length).toBeGreaterThan(calls));
+    const labelWhilePending = screen.getByRole("button", { name: /Conferma e paga/ }).textContent;
+    await act(async () => { rejectRefresh(Object.assign(new Error("Verifica temporaneamente indisponibile"), { code: "service_unavailable" })); await refreshing.catch(() => undefined); });
+    expect(labelWhilePending).toMatch(/Conferma e paga.*8,00/);
+    const confirm = screen.getByRole("button", { name: /Conferma e paga/ }); expect(confirm).toHaveProperty("disabled", true);
+    expect(confirm.textContent).not.toMatch(/8,00/); expect(await screen.findByRole("button", { name: /Riprova/i })).toBeTruthy();
+    expect(api.checkout).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("risultati tardivi dopo uscita dalla schermata gruppo", () => {
+  it("il checkout risolto con clientSecret dopo unmount non conferma, riconcilia o esegue callback", async () => {
+    localStorage.clear(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { api, individualApi } = ports(); const ended = vi.fn();
+    const pending = closedScreenResult<IndividualCheckoutResult>(); vi.mocked(api.checkout).mockReturnValue(pending.promise);
+    const reconcile = vi.spyOn(individualApi, "reconcile");
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" onGroupEnded={ended} />);
+    await screen.findByLabelText("Riepilogo da confermare"); await screen.findByText(/3331234567/);
+    fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
+    const confirm = screen.getByRole("button", { name: /Conferma e paga/ });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false)); fireEvent.click(confirm);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1)); view.unmount();
+    const reads = vi.mocked(api.read).mock.calls.length; localStorage.setItem("pizzaos.group-active.store", "current-group");
+    const order: IndividualOrder = { id: "late-group-order", storeId: "store", customerId: "alice",
+      cart: { storeId: "store", mode: "pickup", slotId: "slot", notes: "", lines: initial.participants.flatMap(person => person.lines) },
+      quote: { fingerprint: "server-quote", subtotalCents: 1600, deliveryCents: 0, totalCents: 1600, slotId: "slot", slotStartsAt: "2030-11-05T19:00:00Z", lines: [] },
+      contact: { name: "Alice", email: "alice@example.test", phone: "3331234567" }, status: "pending_payment", payment: "requires_action", method: "card", notes: "",
+      createdAt: "2030-11-05T18:00:00Z", submittedAt: null, acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false,
+      unavailableProductIds: [], providerIntentId: "pi-late-group", refundId: null, refundAttempt: 0, revision: 1 };
+    await act(async () => { pending.resolve({ order, clientSecret: "late-group-secret" }); await pending.promise; });
+    expect(stripe.confirm).not.toHaveBeenCalled(); expect(api.recover).not.toHaveBeenCalled(); expect(reconcile).not.toHaveBeenCalled(); expect(ended).not.toHaveBeenCalled();
+    expect(api.read).toHaveBeenCalledTimes(reads); expect(api.checkout).toHaveBeenCalledTimes(1); expect(localStorage.getItem("pizzaos.group-active.store")).toBe("current-group");
+  });
+
+  it("payShare risolto con clientSecret dopo unmount non conferma, riconcilia o esegue callback", async () => {
+    localStorage.clear(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { api, individualApi } = ports(); const ended = vi.fn();
+    const pending = closedScreenResult<Awaited<ReturnType<GroupOrderingApi["payShare"]>>>(); vi.mocked(api.payShare).mockReturnValue(pending.promise);
+    const view = render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="cart" onGroupEnded={ended} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
+    const confirm = await screen.findByRole("button", { name: "Conferma pagamento quota" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false)); fireEvent.click(confirm);
+    await waitFor(() => expect(api.payShare).toHaveBeenCalledTimes(1)); view.unmount();
+    const reads = vi.mocked(api.read).mock.calls.length; localStorage.setItem("pizzaos.group-active.store", "current-group");
+    const payment = { id: "late-share", participantId: "alice", amountCents: 800, status: "requires_action" as const };
+    const changed = { ...initial, revision: 3, participants: initial.participants.map(person => person.id === "alice" ? { ...person, payment } : person) };
+    await act(async () => { pending.resolve({ group: changed, payment, clientSecret: "late-share-secret" }); await pending.promise; });
+    expect(stripe.confirm).not.toHaveBeenCalled(); expect(api.reconcileShare).not.toHaveBeenCalled(); expect(api.recover).not.toHaveBeenCalled(); expect(ended).not.toHaveBeenCalled();
+    expect(api.read).toHaveBeenCalledTimes(reads); expect(api.payShare).toHaveBeenCalledTimes(1); expect(localStorage.getItem("pizzaos.group-active.store")).toBe("current-group");
   });
 });

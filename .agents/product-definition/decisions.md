@@ -1,5 +1,15 @@
 # Decisioni di prodotto
 
+## Anteprima di pubblicazione con extra correnti — 5 dicembre 2026
+
+Andrea approva una correzione separata, prima del deploy, dell'anteprima admin che rifiutava la bozza con firma extra precedente. L'anteprima deve mostrare gli extra correnti; salvataggio e pubblicazione restano espliciti, con revisioni e permessi verificati. [Flusso proprietario](flows/menu-ordering.md), [SDD](../design/2026-12-05-menu-publication-preview/design.md). L'approvazione non attesta un rilascio o il superamento dei gate.
+
+## Stati durante i caricamenti del client — 5 dicembre 2026
+
+Andrea autorizza l'implementazione del piano di ottimizzazione dopo la conclusione delle task precedenti, seguita dal rilascio standard delle modifiche non ancora online. Approva CTA carta disabilitata «Conferma e paga» senza cifra prima del totale autorevole e icona profilo visibile ma disabilitata finché la sessione non determina accesso/profilo. Loader e altri testi già approvati vengono mantenuti. [Flusso proprietario](flows/customer-ordering-and-payment.md#continuità-dei-caricamenti-operativi), [SDD](../design/2026-12-05-client-loading/design.md). L'approvazione non attesta il superamento dei gate o un deploy.
+
+Nel pilota multisede Andrea conferma la sede ricordata quando non esiste un draft valido. Il dominio resta vincolante e un draft valido mantiene la propria sede; shell e schermata devono applicare la stessa precedenza, senza scegliere sedi non ammesse.
+
 ## Migrazione e verifica prima della pubblicazione — 4 dicembre 2026
 
 Andrea richiede migrazione e verifica dello schema prima della pubblicazione, con blocco del deploy in caso di fallimento, e sceglie GitHub Actions con credenziale amministrativa solo nella CI e deploy coordinati. Inizialmente conferma l'approvazione del run nell'environment GitHub Production; nella successiva richiesta in chat autorizza la rimozione dell'approvazione manuale e il rilascio automatico dopo migrazioni e verifiche riuscite, senza cambiare il modo di fare commit e push su main. Il branch ammesso nell'environment resta `main`. Il servizio possiede DDL, verifica e privilegi; API/admin/client/landing della stessa SHA vengono preparati senza assegnare i domini e pubblicati dopo tutti i controlli. I deploy Git automatici dei singoli progetti sono disabilitati. [Procedura e recupero](../../services/checkout-api/pilot-operations.md#rilascio-coordinato-con-github-actions), [SDD](../design/2026-12-04-release-schema-gate/design.md). La configurazione dei segreti e la verifica del primo run cloud restano evidenze distinte dall'implementazione locale.
