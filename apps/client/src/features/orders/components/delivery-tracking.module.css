@@ -1,0 +1,17 @@
+.tracking {
+  margin: 14px 0;
+  min-width: 0;
+}
+
+.map {
+  width: 100%;
+  min-height: 260px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--pizzaos-color-background);
+}
+
+.estimate {
+  font-weight: 700;
+}

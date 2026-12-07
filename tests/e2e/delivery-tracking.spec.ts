@@ -1,0 +1,163 @@
+import { expect, test, type BrowserContext } from "@playwright/test";
+import type { DeliveryRider, IndividualCart, IndividualCheckoutResult, IndividualQuote } from "@pizzaos/domain";
+
+const client = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3771";
+const rider = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3772";
+const api = "/api/pilot/v1/pilot";
+
+async function login(context: BrowserContext, origin: string, value: string) {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value, url: origin, httpOnly: true, sameSite: "Lax" }]);
+}
+
+async function readyDelivery(customer: BrowserContext, operator: BrowserContext, riderId: string, label: string) {
+  const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: null, notes: "",
+    address: { text: label, latitude: 41.9, longitude: 12.5 },
+    lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
+  const quoted = await customer.request.post(`${client}${api}/quote`, { headers: { origin: client }, data: { cart } });
+  expect(quoted.ok()).toBe(true);
+  const quote = await quoted.json() as IndividualQuote;
+  const checked = await customer.request.post(`${client}${api}/checkouts`, { headers: { origin: client },
+    data: { cart, fingerprint: quote.fingerprint, phone: "+39 3331234567", method: "cash", idempotencyKey: label } });
+  expect(checked.ok()).toBe(true);
+  const { order } = await checked.json() as IndividualCheckoutResult;
+  for (const action of ["accept", "prepare", "ready"]) {
+    const changed = await operator.request.post(`${rider}${api}/orders/${order.id}/actions`, { headers: { origin: rider }, data: { action } });
+    expect(changed.ok()).toBe(true);
+  }
+  const assigned = await operator.request.put(`${rider}${api}/orders/${order.id}/assignment`, { headers: { origin: rider }, data: { riderId } });
+  expect(assigned.ok()).toBe(true);
+  return order.id;
+}
+
+type TestRiderWindow = Window & { gps: { emit(latitude: number): void; hide(hidden: boolean): void; denied(): void } };
+type TestCustomerWindow = Window & { routeMode: string; failRoute: boolean };
+
+test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa", async ({ browser, context, page }) => {
+  const riderContext = await browser.newContext();
+  const operator = await browser.newContext();
+  try {
+    await Promise.all([login(context, client, "alice"), login(riderContext, rider, "rider"), login(operator, rider, "operator")]);
+    const invited = await operator.request.post(`${rider}${api}/stores/roma/riders`, {
+      headers: { origin: rider }, data: { email: "rider@example.test", name: "Rider" },
+    });
+    expect(invited.ok()).toBe(true);
+    const { id } = await invited.json() as DeliveryRider;
+    const first = await readyDelivery(context, operator, id, "Via del Pilota 7, Roma");
+    const second = await readyDelivery(context, operator, id, "Via del Pilota 9, Roma");
+
+    await riderContext.addInitScript(() => {
+      let counter = 0;
+      let hidden = false;
+      const callbacks = new Map<number, { ok: PositionCallback; fail?: PositionErrorCallback | null }>();
+      Object.defineProperty(document, "visibilityState", { get: () => hidden ? "hidden" : "visible" });
+      Object.defineProperty(navigator, "geolocation", { value: {
+        watchPosition(ok: PositionCallback, fail?: PositionErrorCallback | null) { callbacks.set(++counter, { ok, fail }); return counter; },
+        clearWatch(watch: number) { callbacks.delete(watch); },
+        getCurrentPosition() { /* Emit through the same controlled feed. */ },
+      } });
+      (window as TestRiderWindow).gps = {
+        emit(latitude) {
+          for (const { ok } of callbacks.values()) ok({
+            timestamp: Date.now(), coords: { latitude, longitude: 12.49, accuracy: 10,
+              altitude: null, altitudeAccuracy: null, speed: null, heading: null, toJSON: () => ({}) }, toJSON: () => ({}),
+          });
+        },
+        hide(value) { hidden = value; document.dispatchEvent(new Event("visibilitychange")); },
+        denied() { for (const { fail } of callbacks.values()) fail?.({ code: 1, message: "", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); },
+      };
+    });
+    await page.addInitScript(() => {
+      class MapStub {
+        constructor(readonly node: HTMLElement) {}
+        fitBounds() { /* Markers provide the test observation. */ }
+      }
+      class MarkerStub {
+        constructor(readonly options: { map: MapStub; title: string; position: { lat: number } }) { this.position = options.position; }
+        append() { /* No external assets in the test. */ }
+        set position(point: { lat: number }) {
+          if (this.options.title === "Rider") this.options.map.node.dataset.riderLatitude = String(point.lat);
+        }
+      }
+      const libraries = { maps: { Map: MapStub }, marker: { AdvancedMarkerElement: MarkerStub, PinElement: class {} },
+        routes: { Route: { async computeRoutes(request: { travelMode: string }) {
+          (window as TestCustomerWindow).routeMode = request.travelMode;
+          if ((window as TestCustomerWindow).failRoute) throw new Error("Routes unavailable");
+          return { routes: [{ durationMillis: 270_000, warnings: [], createPolylines: () => [{ setMap() {} }] }] };
+        } } } };
+      Object.defineProperty(window, "google", { value: { maps: { importLibrary: async (name: keyof typeof libraries) => libraries[name] } } });
+    });
+
+    const riderPage = await riderContext.newPage();
+    await Promise.all([page.goto(`${client}/ordina/ordini`), riderPage.goto(`${rider}/rider`)]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const order = (id: string) => page.getByRole("article", { name: `Ordine in corso ${id}`, exact: true });
+    const delivery = (id: string) => riderPage.getByRole("article", { name: `Roma · ${id}`, exact: true });
+    const map = (id: string) => order(id).getByRole("region", { name: "Mappa della consegna" });
+    const emit = (latitude: number) => riderPage.evaluate(value => (window as TestRiderWindow).gps.emit(value), latitude);
+    let orderReads = 0;
+    page.on("request", request => { if (new URL(request.url()).pathname === `${api}/orders`) orderReads++; });
+
+    await riderPage.getByLabel("Mezzo", { exact: true }).selectOption("scooter");
+    await riderPage.route(`**${api}/rider/tracking`, async route => {
+      if (route.request().method() !== "PUT") { await route.continue(); return; }
+      const committed = await route.fetch();
+      expect(committed.ok()).toBe(true);
+      await route.fulfill({ status: 503, json: { code: "service_unavailable", message: "Risposta persa" } });
+    });
+    await delivery(first).getByRole("button", { name: "Avvia consegna" }).click();
+    await expect(delivery(first).getByText("In attesa della posizione", { exact: true })).toBeVisible();
+    await riderPage.unroute(`**${api}/rider/tracking`);
+    await riderPage.evaluate(() => (window as TestRiderWindow).gps.denied());
+    await expect(delivery(first).getByText("Posizione non disponibile", { exact: true })).toBeVisible();
+    await delivery(first).getByRole("button", { name: "Riprendi condivisione" }).click();
+    await expect(delivery(first).getByText("In attesa della posizione", { exact: true })).toBeVisible();
+    await expect(order(first).getByRole("heading", { name: "In consegna" })).toBeVisible();
+    const ordersBeforePosition = orderReads;
+    await emit(41.894);
+    await expect(map(first)).toHaveAttribute("data-rider-latitude", "41.894");
+    await expect(order(first).getByText("Arrivo stimato tra 5 min", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => (window as TestCustomerWindow).routeMode)).toBe("DRIVING");
+    expect(orderReads).toBe(ordersBeforePosition);
+
+    await riderPage.getByLabel("Mezzo", { exact: true }).selectOption("bike");
+    await delivery(second).getByRole("button", { name: "Avvia consegna" }).click();
+    await expect(delivery(second).getByRole("button", { name: "Seleziona tappa" })).toBeVisible();
+    await expect(map(first)).toBeVisible();
+    await page.evaluate(() => { (window as TestCustomerWindow).failRoute = true; });
+    await delivery(second).getByRole("button", { name: "Seleziona tappa" }).click();
+    await expect(map(first)).toHaveCount(0);
+    await expect(delivery(second).getByText("In attesa della posizione", { exact: true })).toBeVisible();
+    await emit(41.896);
+    await expect(map(second)).toHaveAttribute("data-rider-latitude", "41.896");
+    await expect(order(second).getByText("Stima di arrivo non disponibile.", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => (window as TestCustomerWindow).routeMode)).toBe("BICYCLING");
+
+    await page.evaluate(() => { (window as TestCustomerWindow).failRoute = false; });
+    await order(second).getByText("Vedi dettagli", { exact: true }).click();
+    await expect(map(second)).toHaveCount(0);
+    await order(second).getByText("Vedi dettagli", { exact: true }).click();
+    await expect(order(second).getByText("Arrivo stimato tra 5 min", { exact: true })).toBeVisible();
+    const otherSends: string[] = [];
+    riderPage.on("request", request => { if (request.url().endsWith("/tracking/position")) otherSends.push(request.url()); });
+    await riderPage.evaluate(() => (window as TestRiderWindow).gps.hide(true));
+    await riderContext.setOffline(true);
+    await emit(41.897);
+    // The existing timer was scheduled in real time before installing the browser clock.
+    // Reopening the details schedules the expiry using the fake clock.
+    await page.clock.install();
+    await order(second).getByText("Vedi dettagli", { exact: true }).click();
+    await order(second).getByText("Vedi dettagli", { exact: true }).click();
+    await expect(map(second)).toBeVisible();
+    await page.clock.fastForward(46_000);
+    await expect(map(second)).toHaveCount(0);
+    expect(otherSends).toHaveLength(0);
+
+    await riderContext.setOffline(false);
+    await riderPage.evaluate(() => (window as TestRiderWindow).gps.hide(false));
+    await emit(41.898);
+    await expect(map(second)).toHaveAttribute("data-rider-latitude", "41.898");
+    await delivery(second).getByRole("button", { name: "Completa consegna" }).click();
+    await expect(order(second)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Storico" }).getByText("Completato", { exact: true })).toBeVisible();
+  } finally { await riderContext.close(); await operator.close(); }
+});

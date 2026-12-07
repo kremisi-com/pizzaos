@@ -95,7 +95,7 @@ export async function seedEntityRealtimeState(connection: PoolClient, state: Ord
   if (scopes.length) await connection.query(`INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash)
     SELECT "scopeKind","scopeId",topic,'entities-v1' FROM jsonb_to_recordset($1::jsonb) ${valuesRecordset}
     ON CONFLICT(scope_kind,scope_id,topic) DO NOTHING`, [JSON.stringify(scopes)]);
-  await connection.query("UPDATE realtime_revisions SET value_hash='entities-v1' WHERE value_hash IS DISTINCT FROM 'entities-v1'");
+  await connection.query("UPDATE realtime_revisions SET value_hash='entities-v1' WHERE topic <> 'delivery-tracking' AND value_hash IS DISTINCT FROM 'entities-v1'");
   await connection.query(`DELETE FROM realtime_grants r WHERE NOT EXISTS(SELECT 1 FROM realtime_entity_grant_sources s
     WHERE (s.subject_kind,s.subject_id,s.scope_kind,s.scope_id,s.topic)=(r.subject_kind,r.subject_id,r.scope_kind,r.scope_id,r.topic))`);
   await updateGrantRows(connection, projection.grants);
@@ -108,7 +108,7 @@ export async function reconcileEntityRealtimeState(connection: PoolClient, state
   await apply(connection, { revisions: values, grants }, deriveEntityRealtimeProjection(state as unknown as Record<string, unknown>));
   // This administrative operation has complete coverage. Runtime deltas must
   // retain rows belonging to sources outside their selection.
-  await connection.query(`DELETE FROM realtime_revisions r WHERE NOT EXISTS(SELECT 1 FROM realtime_entity_values v
+  await connection.query(`DELETE FROM realtime_revisions r WHERE r.topic <> 'delivery-tracking' AND NOT EXISTS(SELECT 1 FROM realtime_entity_values v
     WHERE (v.scope_kind,v.scope_id,v.topic)=(r.scope_kind,r.scope_id,r.topic))`);
   await connection.query(`DELETE FROM realtime_grants r WHERE NOT EXISTS(SELECT 1 FROM realtime_entity_grant_sources s
     WHERE (s.subject_kind,s.subject_id,s.scope_kind,s.scope_id,s.topic)=(r.subject_kind,r.subject_id,r.scope_kind,r.scope_id,r.topic))`);

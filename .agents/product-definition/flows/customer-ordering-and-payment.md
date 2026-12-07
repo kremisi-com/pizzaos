@@ -240,7 +240,7 @@ Le schede operative usano data e ora di creazione come intestazione al posto del
 
 Nello storico operativo lo stato compare nella colonna destra sotto il totale. «Riordina» è un pulsante solo testo, senza bordo e in colore secondary della sede, allineato a destra sulla stessa riga di «Vedi dettagli». Aprire i dettagli non sposta il riordino sotto il contenuto; focus da tastiera e blocchi durante comandi o pagamenti irrisolti restano disponibili.
 
-La navigazione inferiore apre `/ordina/ordini`, una pagina dedicata con intestazione e storico compatto del POC. Ogni ordine in corso mostra stato server, timeline per consegna/ritiro, prodotti e totale acquistati; i terminali e i pagamenti falliti sono nello storico con dettagli e **Riordina**. Sono raggiungibili più ordini attivi. Il catalogo corrente non riscrive prezzi o composizioni già acquistati. Non sono inclusi tracking GPS, stime di arrivo simulate, feedback o centro notifiche.
+La navigazione inferiore apre `/ordina/ordini`, una pagina dedicata con intestazione e storico compatto del POC. Ogni ordine in corso mostra stato server, timeline per consegna/ritiro, prodotti e totale acquistati; i terminali e i pagamenti falliti sono nello storico con dettagli e **Riordina**. Sono raggiungibili più ordini attivi. Il catalogo corrente non riscrive prezzi o composizioni già acquistati.
 
 L'ospite vede l'invito ad accedere, con ritorno alla pagina Ordini. Caricamento, assenza ordini, errore e riprova sono espliciti. La revoca della sessione elimina i dati riservati dalla vista. Revisioni Neon Realtime e l'icona di aggiornamento a destra di **Storico** rileggono il servizio senza avanzamenti locali né perdita delle note in bozza. L'icona è grande quanto il testo e usa il colore secondary della sede; sostituisce il pulsante testuale e conserva il nome accessibile **Aggiorna ordini**. Ruota almeno un giro per le letture automatiche e manuali, prosegue finché ci sono richieste pendenti e si ferma anche dopo errori; durante l'aggiornamento o un comando non accetta altri clic. La preferenza di movimento ridotto elimina la rotazione mantenendo lo stato accessibile. Il rinnovo dell'autorizzazione non interroga periodicamente gli ordini. Un errore transitorio conserva l'ultima lettura; una risposta precedente non sovrascrive quella nuova. Copertura dell'indicatore: `apps/client/src/test/operational-orders.test.tsx` e `tests/e2e/customer-orders.spec.ts`.
 
@@ -254,6 +254,12 @@ Verifica locale: [contratto della schermata](../../../apps/client/src/test/opera
 
 Le righe singole di prodotti presenti soltanto in categorie nascoste richiedono correzione del carrello: il preventivo canonico restituisce `product_unavailable`, anche per riordini o richieste dirette. I componenti dentro Box/Menu restano validi; ordini confermati e contributi già pagati mantengono gli snapshot. [Regole di visibilità delle categorie](menu-ordering.md#categorie-non-visibili).
 
+
+### Posizione del rider e arrivo stimato
+
+L'acquirente autenticato apre i dettagli di un ordine a domicilio in consegna. Per un ordine di gruppo l'acquirente è l'organizzatore. Quando il rider condivide la tappa corrispondente, la mappa Google mostra i due punti, il percorso stradale e i minuti stimati all'arrivo. Auto e scooter usano lo stesso profilo auto. La bici usa il profilo dedicato. I minuti sono una stima del viaggio, mentre l'avanzamento continua a provenire dall'ordine canonico.
+
+La revisione di tracciamento rilegge soltanto il dettaglio. Quando il punto scade o viene revocato, il dettaglio rimuove mappa e stima e indica che la posizione è indisponibile. Se il fornitore del percorso risponde con un errore, i due punti restano visibili. Il ritiro e gli ordini terminali omettono la mappa. [Condivisione nell'area rider](operations-and-delivery.md#condivisione-della-posizione) · [Prova browser](../../../tests/e2e/delivery-tracking.spec.ts)
 
 ## Invito alle notifiche dopo l’invio
 

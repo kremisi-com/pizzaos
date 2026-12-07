@@ -103,6 +103,7 @@ From repository root:
 ## Environment
 
 - `NEXT_PUBLIC_CLARITY_PROJECT_ID`: optional Microsoft Clarity project ID. When unset, the Clarity tracking script is not rendered.
+- `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` e `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` abilitano la mappa nel dettaglio Ordini. Abilitare Maps JavaScript API e Routes API con fatturazione e quote, creare un ID mappa JavaScript e limitare la chiave browser alle due API e alle origini di ordinazione. La chiave degli indirizzi del checkout resta nel servizio. [Configurazione Google](https://developers.google.com/maps/documentation/javascript/routes/start)
 - Google tag measurement ID is currently configured as `G-VVZ3HVXHX8` in `app/google-tag.tsx`.
 
 ## Vercel

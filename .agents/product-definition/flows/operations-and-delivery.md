@@ -17,7 +17,7 @@ Il completamento effettivo, da operatore per ritiro o da rider per consegna, pro
 
 L'area rider usa la posizione del dispositivo come origine di un giro aperto che riduce la distanza complessiva in linea d'aria, anche tra fasce orarie diverse. Le consegne già in corso restano in testa nel loro ordine di base. La parte successiva del giro si calcola dall'ultima di queste con coordinate valide. Una consegna pronta con coordinate non valide resta dopo le tappe calcolabili. Le consegne con un problema aperto restano visibili in fondo.
 
-La posizione viene richiesta quando ci sono almeno due tappe da ordinare, quando la lista cambia e con **Aggiorna**. Le assegnazioni e le transizioni passano dal servizio e aggiornano la lista aperta tramite le revisioni esistenti. Se il GPS è negato o non disponibile, la vista mostra «Posizione non disponibile. Percorso calcolato dalla sede.» e usa le coordinate della sede per ciascun giro. Le coordinate del dispositivo restano nel browser. L'ordine suggerito non limita le azioni sulle consegne.
+La posizione per calcolare il giro viene richiesta quando ci sono almeno due tappe da ordinare, quando la lista cambia e con **Aggiorna**. Le assegnazioni e le transizioni passano dal servizio e aggiornano la lista aperta tramite le revisioni esistenti. Se il GPS è negato o non disponibile, la vista mostra «Posizione non disponibile. Percorso calcolato dalla sede.» e usa le coordinate della sede per ciascun giro. I campioni di questo calcolo restano nel browser. L'ordine suggerito non limita le azioni sulle consegne.
 
 Su `/tester/rider-path` del dominio admin, operatori di sede e superadmin simulano orario, posizione, pizzeria, fasce e carico degli ordini su una mappa OpenStreetMap di Busto Arsizio. L'esempio ripristinabile usa 15 km/h effettivi in linea d'aria, 3 minuti per cliente e 4 minuti per ritiro. L'orologio avanza su comando o eseguendo una tappa. Ogni evento rilevante entra nel registro locale con l'ora simulata.
 
@@ -36,6 +36,12 @@ La distanza in linea d'aria è condivisa con l'area rider. Fasce, ritiri e confl
 - Rider non può accettare/annullare, rimborsare, cambiare note cliente o configurare la sede. Riceve nome/telefono, indirizzo, note, articoli e contanti dovuti; non email cliente, identificativi Stripe o dati di magazzino.
 - Rete interrotta o errore provider: mostrare stato autorevole e retry consentiti. Un rimborso fallito non significa ordine riaperto o rimborso già accreditato.
 - Una riconnessione riallinea i dati dal servizio. Revoca e riassegnazione rimuovono i dati non più autorizzati; il rider autenticato può osservare la propria futura attivazione senza interrogazioni periodiche. Il segnale trasporta solo scope opaco, topic e revisione, non contatti o dettagli ordine.
+
+## Condivisione della posizione
+
+Il rider sceglie auto, scooter o bici. Dopo **Avvia consegna**, il servizio conferma la partenza e il browser può chiedere il permesso di condividere la posizione. Il rider può continuare la consegna anche se nega il GPS. L'account condivide al massimo una tappa. Una seconda partenza conserva la tappa già selezionata fino al cambio esplicito. Stop e cambio eliminano il punto precedente. Dopo il reload il rider può riprendere la condivisione della tappa.
+
+Si invia al massimo un punto ogni 5 secondi, dalla pagina visibile e online. Una lettura fresca mantiene la condivisione quando il rider è fermo. Aprire un'altra app o bloccare lo schermo interrompe gli invii. La posizione è consultabile per 45 secondi dal campione accettato. Completamento, annullamento, problema, riassegnazione, disattivazione e logout revocano il punto. Una risposta persa viene riconciliata con la versione del servizio e un campione superato non riattiva la condivisione. [Requisiti](../../design/2026-12-07-live-delivery/tracking/REQUIREMENTS.md) · [Prove PostgreSQL](../../../services/checkout-api/src/delivery-tracking.contract.test.ts)
 
 ## Verifiche e confini
 

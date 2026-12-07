@@ -10,6 +10,8 @@ Il bootstrap iniziale allinea la proiezione precedente e inizializza le fonti co
 
 Le capability scadono dopo60secondi nell'SDK fissato; il client le rinnova10secondi prima, senza polling dei dati. Il server indica il prossimo confine di calendario/coupon quando presente; il browser programma un solo riallineamento, oltre al recupero di rete/focus. Nessuna funzione Vercel resta aperta per mantenere la connessione Neon.
 
+Il topic `delivery-tracking` appartiene allo scope cliente autenticato. Il servizio consegne incrementa il contatore insieme alla selezione, al nuovo punto o alla revoca. La riconciliazione delle proiezioni degli ordini conserva quei contatori. Le coordinate arrivano al dettaglio solo attraverso la rilettura HTTP autorizzata.
+
 Configurare insieme `NEON_REALTIME_URL` e `NEON_REALTIME_SECRET`, con PostgreSQL18, Realtime attivo e origini browser esatte. Non attivare RLS sulle tabelle della live query. Un nuovo sottodominio di ordinazione richiede anche l'aggiunta della sua origine esatta nella configurazione Neon. La pubblicazione dal pannello non concede implicitamente una wildcard.
 
 Prima di un cutover applicare lo schema e usare `pnpm --filter @pizzaos/checkout-api runtime:bootstrap` in dry-run; `--apply` richiede l'ammissione Workflow attiva e i parametri espliciti del deployment. Il bootstrap conserva i contatori validi e riconcilia i grant; non usare una cancellazione delle revisioni per forzare un aggiornamento.

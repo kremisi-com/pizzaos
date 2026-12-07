@@ -1,4 +1,4 @@
-import type { IndividualApi, IndividualAvailability } from "@pizzaos/domain";
+import type { CustomerDeliveryTrackingApi, IndividualApi, IndividualAvailability } from "@pizzaos/domain";
 
 function availabilityPayload(value: unknown): IndividualAvailability | undefined {
   if (!value || typeof value !== "object" || !("storeId" in value) || typeof value.storeId !== "string"
@@ -29,9 +29,8 @@ export class IndividualApiError extends Error {
   constructor(readonly code: string, message: string, readonly availability?: IndividualAvailability) { super(message); this.name = "IndividualApiError"; }
 }
 
-export function createIndividualApi(): IndividualApi {
-  const base = "/api/pilot/v1/pilot";
-  async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+const base = "/api/pilot/v1/pilot";
+async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
     const response = await fetch(`${base}${path}`, {
       method, cache: "no-store", credentials: "same-origin", signal,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -46,7 +45,13 @@ export function createIndividualApi(): IndividualApi {
     }
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
-  }
+}
+
+export function createCustomerDeliveryTrackingApi(): CustomerDeliveryTrackingApi {
+  return { read: (orderId, signal) => request(`/orders/${encodeURIComponent(orderId)}/tracking`, "GET", undefined, signal) };
+}
+
+export function createIndividualApi(): IndividualApi {
   const id = encodeURIComponent;
   return {
     session: () => request("/session"),

@@ -11,10 +11,11 @@
     "test": "vitest run src/test --passWithNoTests"
   },
   "dependencies": {
-    "@pizzaos/realtime": "workspace:*",
+    "@googlemaps/js-api-loader": "^2.1.3",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",
+    "@pizzaos/realtime": "workspace:*",
     "@pizzaos/ui": "workspace:*",
     "@stripe/react-stripe-js": "^3.7.0",
     "@stripe/stripe-js": "^7.4.0",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@pizzaos/eslint-config": "workspace:*",
     "@pizzaos/testing": "workspace:*",
-    "@pizzaos/typescript-config": "workspace:*"
+    "@pizzaos/typescript-config": "workspace:*",
+    "@types/google.maps": "^3.67.1"
   }
 }

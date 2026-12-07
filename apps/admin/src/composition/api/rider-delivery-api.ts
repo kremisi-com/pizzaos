@@ -1,4 +1,4 @@
-import type { DeliveryAdminApi, RiderDeliveryApi } from "@pizzaos/domain";
+import type { DeliveryAdminApi, RiderDeliveryApi, RiderTrackingApi } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 const base = "/api/pilot/v1/pilot";
@@ -29,6 +29,14 @@ export function createRiderDeliveryApi(): RiderDeliveryApi {
     dispatch: orderId => request(`/rider/deliveries/${id(orderId)}/dispatch`, "POST", {}),
     complete: orderId => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", {}),
     reportFailure: (orderId, note) => request(`/rider/deliveries/${id(orderId)}/failure`, "POST", { note })
+  };
+}
+
+export function createRiderTrackingApi(): RiderTrackingApi {
+  return {
+    current: () => request("/rider/tracking"),
+    select: input => request("/rider/tracking", "PUT", input),
+    publish: sample => request("/rider/tracking/position", "POST", sample),
   };
 }
 

@@ -11,6 +11,7 @@ import { findOrderingSite, orderingSubdomainForOrigin } from "../ordering-sites"
 import { readOrdering } from "../ordering-read";
 import { groupStoreId } from "../group/group-service";
 import { digest } from "./projection";
+import { cookie, sessionCookie } from "../auth-session-cookie";
 
 export interface RealtimeHttpOptions {
   pool: Pool; repository: OrderingRepository; url: string; secret: string; database: string; superadminEmails: string[];
@@ -18,23 +19,6 @@ export interface RealtimeHttpOptions {
   orderingDomain?: string; origins: string[];
 }
 const kinds: readonly UpdateScopeKind[] = ["public-store", "store", "customer", "group", "rider"];
-function cookie(request: FastifyRequest, name: string): string | undefined {
-  const parts = (request.headers.cookie ?? "").split(";").map(part => part.trim().split(/=(.*)/s));
-  try {
-    const value = parts.find(([key]) => key === name)?.[1];
-    return value ? decodeURIComponent(value) : undefined;
-  } catch { return undefined; }
-}
-function sessionCookie(request: FastifyRequest): string {
-  for (const name of ["__Secure-authjs.session-token", "authjs.session-token"]) {
-    const full = cookie(request, name); if (full) return full;
-    let result = "";
-    for (let chunk = 0; chunk < 20; chunk++) { const part = cookie(request, `${name}.${chunk}`); if (!part) break; result += part; }
-    if (result) return result;
-  }
-  return "";
-}
-
 /** Mint a capability for concrete scopes; the actual live query repeats session and grant authorization. */
 export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHttpOptions): void {
   const realtime = createRealtime({ secret: options.secret, db: options.database });

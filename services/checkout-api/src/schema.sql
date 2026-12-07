@@ -114,3 +114,51 @@ create table if not exists runtime_stripe_events (
 alter table runtime_jobs drop constraint if exists runtime_jobs_kind_check;
 alter table runtime_jobs add constraint runtime_jobs_kind_check
   check (kind in ('order','group-payment','group-checkout','group-settlement','email','push','customer-membership'));
+
+-- Active delivery sharing. Revocation and position changes publish metadata only.
+CREATE TABLE IF NOT EXISTS delivery_tracking (
+  actor_id text PRIMARY KEY,
+  version uuid NOT NULL,
+  session_id integer REFERENCES sessions(id) ON DELETE SET NULL,
+  order_id text,
+  customer_id text,
+  rider_id text,
+  vehicle text CHECK (vehicle IN ('car', 'scooter', 'bike')),
+  sequence integer NOT NULL DEFAULT 0,
+  latitude double precision,
+  longitude double precision,
+  received_at timestamptz,
+  CHECK ((order_id IS NULL) = (session_id IS NULL) AND
+         (order_id IS NULL) = (customer_id IS NULL) AND
+         (order_id IS NULL) = (rider_id IS NULL) AND
+         (order_id IS NULL) = (vehicle IS NULL)),
+  CHECK ((latitude IS NULL) = (longitude IS NULL) AND
+         (latitude IS NULL) = (received_at IS NULL) AND
+         (order_id IS NOT NULL OR received_at IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS delivery_tracking_order ON delivery_tracking(order_id);
+CREATE INDEX IF NOT EXISTS delivery_tracking_session ON delivery_tracking(session_id);
+CREATE INDEX IF NOT EXISTS delivery_tracking_rider ON delivery_tracking(rider_id);
+
+CREATE OR REPLACE FUNCTION release_delivery_tracking_on_signout() RETURNS trigger
+LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
+BEGIN
+  IF OLD.session_id IS NOT NULL AND NEW.session_id IS NULL AND NEW.version = OLD.version THEN
+    NEW.version := gen_random_uuid();
+    NEW.order_id := NULL;
+    NEW.customer_id := NULL;
+    NEW.rider_id := NULL;
+    NEW.vehicle := NULL;
+    NEW.sequence := 0;
+    NEW.latitude := NULL;
+    NEW.longitude := NULL;
+    NEW.received_at := NULL;
+    INSERT INTO realtime_revisions(scope_kind, scope_id, topic, value_hash)
+    VALUES ('customer', OLD.customer_id, 'delivery-tracking', 'delivery-tracking-v1')
+    ON CONFLICT (scope_kind, scope_id, topic) DO UPDATE SET revision = realtime_revisions.revision + 1;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER delivery_tracking_signout BEFORE UPDATE ON delivery_tracking
+  FOR EACH ROW EXECUTE FUNCTION release_delivery_tracking_on_signout();

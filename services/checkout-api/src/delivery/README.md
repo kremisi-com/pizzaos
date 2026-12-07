@@ -8,7 +8,9 @@ Le selezioni dello storage per entità possono materializzare soltanto una parte
 
 The service must be exposed through dedicated authenticated rider endpoints. Those endpoints return `RiderDelivery`, never `IndividualOrder`. Generic operator/customer routes must not gain rider access as a side effect of the progress guard.
 
-`RiderDelivery.storeLocation` proietta latitudine e longitudine della sede canonica già letta per l'ordine assegnato. Il client rider usa il campo come origine quando il GPS del dispositivo non è disponibile. La lista HTTP resta ordinata per fascia e ID come base stabile. Il servizio non riceve la posizione del rider.
+`RiderDelivery.storeLocation` proietta latitudine e longitudine della sede canonica già letta per l'ordine assegnato. Il client rider usa il campo come origine quando il GPS del dispositivo non è disponibile. La lista HTTP resta ordinata per fascia e ID come base stabile.
+
+La condivisione usa ingressi rider dedicati e `GET /v1/pilot/orders/:id/tracking` per l'acquirente. Un'unica riga per account conserva la tappa, la versione, la sessione Auth.js e il punto più recente. Scrittura e revoca ricontrollano i dati operativi e aggiornano le revisioni nello stesso commit. La posizione scade per la lettura dopo 45 secondi e viene rimossa dalla riga alla chiusura o al cambio della condivisione. Lo schema è installato da `migrate`. [Contratto HTTP](../../../../.agents/design/2026-12-07-live-delivery/tracking/CONTRACT_DESIGN.md)
 
 Current behavior: [operations and deliveries](../../../../.agents/product-definition/flows/operations-and-delivery.md). Historical design and integration checklist: [rider SDD](../../../../.agents/design/2026-11-05-rider-deliveries/design.md).
 

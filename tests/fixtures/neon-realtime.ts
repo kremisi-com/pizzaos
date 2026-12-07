@@ -33,15 +33,23 @@ export function createFixtureRealtime() {
   let transaction = 1;
   const capabilities = new Map<string, Grant>();
   const subscriptions = new Set<Subscription>();
+  const tracking = new Map<string, number>();
   const frame = (socket: WebSocket, payload: unknown) => { if (socket.readyState === 1) socket.send(JSON.stringify(payload)); };
   function rows(grant: Grant) {
-    return new Map(projection.revisions.filter(signal => grant.scopes.some(scope => scope.kind === signal.scopeKind && scope.id === signal.scopeId)
+    const revisions = projection.revisions.filter(signal => grant.scopes.some(scope => scope.kind === signal.scopeKind && scope.id === signal.scopeId)
       && (signal.scopeKind === "public-store" || signal.scopeKind === "customer" && signal.scopeId === (grant.actorId ?? grant.guestId)
         || signal.scopeKind === "store" && grant.superadmin || projection.grants.some(access => access.scopeKind === signal.scopeKind
           && access.scopeId === signal.scopeId && access.topic === signal.topic && (access.subjectKind === "guest" ? access.subjectId === grant.guestId
             : access.subjectId === `id:${grant.actorId}` || access.subjectId === `email:${grant.actorEmail}`))))
       .map(signal => { const update = { scopeKind: signal.scopeKind, scopeId: signal.scopeId, topic: signal.topic, revision: signal.value };
-        return [key(update), update] as const; }));
+        return [key(update), update] as const; });
+    const result = new Map(revisions);
+    const customer = grant.actorId;
+    if (customer && grant.scopes.some(scope => scope.kind === "customer" && scope.id === customer) && tracking.has(customer)) {
+      const update: UpdateSignal = { scopeKind: "customer", scopeId: customer, topic: "delivery-tracking", revision: String(tracking.get(customer)) };
+      result.set(key(update), update);
+    }
+    return result;
   }
   function publish(subscription: Subscription) {
     const next = rows(subscription.grant);
@@ -57,6 +65,10 @@ export function createFixtureRealtime() {
     frame(subscription.socket, { type: "commit", publication_id: publication, body_count: 1, frontier: { lsn: `0/${transaction.toString(16).toUpperCase()}` } });
   }
   return {
+    deliveryTrackingChanged(customerId: string) {
+      tracking.set(customerId, (tracking.get(customerId) ?? 0) + 1);
+      for (const subscription of subscriptions) publish(subscription);
+    },
     committed(state: OrderingState) {
       projection = deriveRealtimeProjection({ ...state });
       for (const subscription of subscriptions) publish(subscription);

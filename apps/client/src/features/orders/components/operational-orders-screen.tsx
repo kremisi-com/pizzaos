@@ -2,12 +2,13 @@
 
 import { PizzaLoading } from "@/features/loading";
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
+import type { CustomerDeliveryTrackingApi, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
 import { OrderTimeline } from "./operational-order-timeline";
+import { DeliveryTracking } from "./delivery-tracking";
 import { OrderPushPrompt } from "../../order-push";
 import poc from "./orders-screen.module.css";
 import styles from "./operational-orders-screen.module.css";
@@ -15,6 +16,8 @@ import styles from "./operational-orders-screen.module.css";
 export interface OperationalOrdersScreenProps {
   api: IndividualApi;
   pushApi?: OrderPushApi;
+  trackingApi?: CustomerDeliveryTrackingApi;
+  trackingRefreshVersion?: number;
   refreshVersion?: number;
   connection?: string;
   onReorder: (order: IndividualOrder) => Promise<void>;
@@ -54,7 +57,7 @@ function orderDate(order: IndividualOrder) {
   return `${day} - ${time}`;
 }
 
-export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [contacts, setContacts] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone">[]>([]);
@@ -65,6 +68,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
   const [reordered, setReordered] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState("");
+  const [closedDetails, setClosedDetails] = useState<ReadonlySet<string>>(() => new Set());
   const account = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const mounted = useRef(false);
@@ -160,7 +164,7 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
     catch (failure) { if (mounted.current) { if (accessError(failure)) expireSession(); setError(errorMessage(failure)); } }
     finally { commandInFlight.current = false; if (mounted.current) setBusy(false); }
   }
-  function details(order: IndividualOrder) {
+  function details(order: IndividualOrder, open = false) {
     const contact = contacts.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
     const additions = (["awaiting_acceptance", "awaiting_customer"].includes(order.status)
@@ -171,6 +175,11 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
       <p>{paymentLabels[order.payment]}</p>
       <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone)}</p>
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
+      {open && trackingApi && session?.actor?.id === order.customerId && order.status === "out_for_delivery"
+        && order.cart.mode === "delivery" && order.cart.address && (
+        <DeliveryTracking key={`${order.customerId}:${order.id}`} orderId={order.id}
+          api={trackingApi} destination={order.cart.address} refreshVersion={trackingRefreshVersion} />
+      )}
       {order.acceptanceDeadline && order.status === "awaiting_acceptance" && <p>Risposta del ristorante entro le {new Date(order.acceptanceDeadline).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: order.quote.slotTimeZone })}</p>}
       <ul className={styles.lines}>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
         <div className={styles.lineHeading}><strong>{line.quantity} × {line.name}</strong><span>{money(line.unitCents * line.quantity)}</span></div>
@@ -234,7 +243,16 @@ export function OperationalOrdersScreen({ api, pushApi, refreshVersion = 0, conn
           <h2 className={styles.status}>{statusLabels[order.status]}</h2>
           <OrderTimeline status={order.status} mode={order.cart.mode} />
           <div className={styles.total}><span>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</span><strong>{money(order.quote.totalCents)}</strong></div>
-          <details open><summary>Vedi dettagli</summary>{details(order)}</details>
+          <details open={!closedDetails.has(order.id)} onToggle={event => {
+            const open = event.currentTarget.open;
+            setClosedDetails(previous => {
+              if (previous.has(order.id) === !open) return previous;
+              const next = new Set(previous);
+              if (open) next.delete(order.id);
+              else next.add(order.id);
+              return next;
+            });
+          }}><summary>Vedi dettagli</summary>{details(order, !closedDetails.has(order.id))}</details>
         </article>)}
         <section className={poc.historySection} aria-label="Storico">
           <div className={`${poc.sectionLabel} ${styles.historyHeading}`}>

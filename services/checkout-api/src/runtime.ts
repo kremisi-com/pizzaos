@@ -3,6 +3,7 @@ import { registerStorePromotionRoutes } from "./store-promotions/http";
 import Stripe from "stripe";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
+import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
@@ -49,6 +50,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerCustomerMembershipRoutes(app, { memberships: context.memberships, authenticate: auth.authenticate });
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
+    registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });

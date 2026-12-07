@@ -1,14 +1,16 @@
 "use client";
 
-import type { RiderDelivery, RiderDeliveryApi, RiderSession } from "@pizzaos/domain";
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { DELIVERY_VEHICLES, type DeliveryVehicle, type RiderDelivery, type RiderDeliveryApi, type RiderSession, type RiderTrackingApi } from "@pizzaos/domain";
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { useAdminToast } from "../notifications";
 import { planRiderRoute, validCoordinates } from "../rider-path";
 import { useRiderPosition } from "./use-rider-position";
+import { useDeliverySharing } from "./use-delivery-sharing";
 import styles from "./rider-deliveries.module.css";
 
 export interface RiderDeliveriesScreenProps {
   api: RiderDeliveryApi;
+  trackingApi?: RiderTrackingApi;
   loginUrl: string;
   refreshVersion?: number;
   onSessionChanged?: (session: RiderSession) => void;
@@ -20,13 +22,14 @@ function message(error: unknown): string {
 
 const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const emptyDeliveries: RiderDelivery[] = [];
+const vehicles: Record<DeliveryVehicle, string> = { car: "Auto", scooter: "Scooter", bike: "Bici" };
 
 function sessionOwner(session: RiderSession | null): string | null {
   if (!session?.actor || !session.storeIds.length) return null;
   return JSON.stringify([session.actor.id, session.actor.email, [...session.storeIds].sort()]);
 }
 
-export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
+export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
   const showToast = useAdminToast();
   const lastNotifiedError = useRef("");
   const [session, setSession] = useState<RiderSession | null>(null);
@@ -37,9 +40,13 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [refresh, setRefresh] = useState({ action: 0, manual: 0 });
   const actionPending = useRef(false);
+  const [vehicle, setVehicle] = useState<DeliveryVehicle>("car");
+  const vehicleId = useId();
 
   const current = snapshot?.owner === sessionOwner(session) ? snapshot : null;
   const deliveries = current?.deliveries ?? emptyDeliveries;
+  const sharing = useDeliverySharing(trackingApi, sessionOwner(session), `${refreshVersion}:${refresh.manual}`,
+    deliveries.filter(delivery => !delivery.issue).map(delivery => delivery.orderId));
   const routeKey = useMemo(() => {
     if (!current || deliveries.filter(stop => stop.status === "ready" && !stop.issue && validCoordinates(stop.address)).length < 2) return null;
     return JSON.stringify([current.owner, current.manualRefresh, deliveries.map(stop => [
@@ -108,6 +115,16 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
     }
   }
 
+  async function dispatch(orderId: string) {
+    try { await api.dispatch(orderId); }
+    catch (failure) {
+      const confirmed = trackingApi && (await api.deliveries().catch(() => [])).some(delivery =>
+        delivery.orderId === orderId && delivery.status === "out_for_delivery" && !delivery.issue);
+      if (!confirmed) throw failure;
+    }
+    void sharing.change({ orderId, vehicle }, true);
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -134,6 +151,19 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
         <p>Nessuna consegna assegnata in questo momento.</p>
       )}
       {gps && !gps.position && <p className={styles.notice} role="status">Posizione non disponibile. Percorso calcolato dalla sede.</p>}
+      {trackingApi && deliveries.some(delivery => !delivery.issue) && (
+        <div className={styles.vehicle}>
+          <label htmlFor={vehicleId}>Mezzo</label>
+          <select id={vehicleId} value={vehicle} disabled={busy !== null || sharing.changing}
+            onChange={event => {
+              const next = DELIVERY_VEHICLES.find(mode => mode === event.target.value);
+              if (next) setVehicle(next);
+            }}>
+            {DELIVERY_VEHICLES.map(mode => <option key={mode} value={mode}>{vehicles[mode]}</option>)}
+          </select>
+        </div>
+      )}
+      {sharing.error && <p role="status">{sharing.error}</p>}
 
       <div className={styles.list}>
         {route.deliveries.map(delivery => (
@@ -159,12 +189,29 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
                 <div className={styles.actions}>
                   {delivery.status === "ready" ? (
                     <button type="button" className={styles.button} disabled={busy !== null}
-                      onClick={() => { void perform(delivery.orderId, () => api.dispatch(delivery.orderId)); }}>Avvia consegna</button>
+                      onClick={() => { void perform(delivery.orderId, () => dispatch(delivery.orderId)); }}>Avvia consegna</button>
                   ) : (
                     <button type="button" className={styles.button} disabled={busy !== null}
                       onClick={() => { void perform(delivery.orderId, () => api.complete(delivery.orderId)); }}>Completa consegna</button>
                   )}
                 </div>
+                {trackingApi && sharing.confirmed && delivery.status === "out_for_delivery" && (
+                  <div className={styles.actions}>
+                    {sharing.confirmed.active?.orderId === delivery.orderId && <>
+                      <p role="status">{sharing.publishedOrder !== delivery.orderId ? "Tappa attiva"
+                        : sharing.status === "sharing" ? "Posizione condivisa"
+                          : sharing.status === "waiting" ? "In attesa della posizione" : "Posizione non disponibile"}</p>
+                      <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy !== null || sharing.changing}
+                        onClick={() => void sharing.change({ orderId: null })}>Interrompi condivisione</button>
+                    </>}
+                    {(sharing.publishedOrder !== delivery.orderId || sharing.status === "unavailable") && (
+                      <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy !== null || sharing.changing}
+                        onClick={() => void sharing.change({ orderId: delivery.orderId, vehicle })}>
+                        {sharing.confirmed.active?.orderId === delivery.orderId ? "Riprendi condivisione" : "Seleziona tappa"}
+                      </button>
+                    )}
+                  </div>
+                )}
                 {delivery.status === "out_for_delivery" && (
                   <form className={styles.form} onSubmit={event => {
                     event.preventDefault();

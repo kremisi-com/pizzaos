@@ -6,4 +6,6 @@ Le consegne sono fornite dal servizio. La vista usa il [calcolo del percorso](..
 
 Il servizio resta autorevole per assegnazioni e azioni. L'accesso rider non concede i permessi dell'operatore.
 
+La condivisione al cliente usa il port `RiderTrackingApi`. Alla partenza confermata il rider può condividere la prima tappa dopo aver scelto il mezzo e con il permesso del browser. Un'altra partenza conserva la selezione corrente. Il rider può cambiare tappa, fermare la condivisione o riprenderla dopo un errore o un reload. La pagina pubblica soltanto l'ultimo campione disponibile mentre è visibile e connessa. [Flusso operativo](../../../../../.agents/product-definition/flows/operations-and-delivery.md#condivisione-della-posizione)
+
 La composizione riceve revisioni push del rider e passa `refreshVersion`; la feature rilegge sessione e consegne senza polling. `onSessionChanged` permette di chiudere la sottoscrizione quando l’accesso viene revocato.

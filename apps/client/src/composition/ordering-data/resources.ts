@@ -170,7 +170,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
           }
           case "groups": case "context": contexts.forEach(dirty); break;
           case "access": invalidateAll(); break;
-          case "orders": case "wallet": case "promotions": case "emails": case "deliveries": case "analytics": break;
+          case "orders": case "wallet": case "promotions": case "emails": case "deliveries": case "analytics": case "delivery-tracking": break;
           default: invalidateAll();
         }
       }

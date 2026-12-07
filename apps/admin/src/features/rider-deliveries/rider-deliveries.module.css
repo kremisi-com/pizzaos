@@ -83,6 +83,30 @@
   cursor: wait;
 }
 
+.actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.vehicle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  font-weight: 600;
+}
+
+.vehicle select {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 8px;
+  background: var(--pizzaos-color-background);
+  color: var(--pizzaos-color-foreground);
+  font: inherit;
+}
+
+.vehicle select:focus-visible,
 .button:focus-visible,
 .form textarea:focus-visible {
   outline: 3px solid var(--pizzaos-color-foreground);

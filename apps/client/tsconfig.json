@@ -12,7 +12,8 @@
     },
     "types": [
       "node",
-      "vitest/globals"
+      "vitest/globals",
+      "google.maps"
     ],
     "jsx": "preserve"
   },

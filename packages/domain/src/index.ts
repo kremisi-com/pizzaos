@@ -24,6 +24,9 @@ export * from "./pizza-catalog";
 export { simplifyPizzaInventory } from "./pizza-inventory";
 export * from "./product-types";
 export type { UpdateScopeKind, UpdateTopic, UpdateScope, UpdateSignal, UpdatesState } from "./updates";
+export { DELIVERY_VEHICLES } from "./delivery-tracking";
+export type { DeliveryVehicle, RiderTrackingApi, RiderTrackingState, RiderPositionSample, SelectDeliveryTracking,
+  CustomerDeliveryTracking, CustomerDeliveryTrackingApi } from "./delivery-tracking";
 
 export * from "./store-header";
 export * from "./customer-contact";

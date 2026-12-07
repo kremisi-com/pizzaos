@@ -601,3 +601,7 @@ Andrea richiede di impedire il passaggio dal carrello al checkout in presenza di
 ## Selezione dei prodotti Box senza ripetizioni — 5 dicembre 2026
 
 Andrea approva l'anteprima e richiede di applicarla ai gruppi Box che non consentono più unità dello stesso prodotto: pillole con fondo bianco, bordo e testo nel colore primary, senza pallino, etichetta «Aggiungi» con spazio interno sufficiente. I gruppi ripetibili conservano i contatori. [Flusso proprietario](flows/menu-ordering.md#configurazione-box).
+
+## Posizione del rider in tempo reale
+
+Andrea sceglie la mappa Google nel dettaglio Ordini con percorso stradale e stima di arrivo. Il rider sceglie il mezzo e **Avvia consegna** avvia la condivisione della prima tappa dopo il permesso del browser. Si condivide una sola tappa mentre la pagina rider è visibile. Scooter e auto usano il profilo auto di Google. Per la barra nel centro notifiche è sufficiente il ripiego concordato sulla mappa nella pagina Ordini. [Flusso cliente](flows/customer-ordering-and-payment.md#posizione-del-rider-e-arrivo-stimato) · [Flusso rider](flows/operations-and-delivery.md#condivisione-della-posizione)

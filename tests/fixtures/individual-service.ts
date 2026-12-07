@@ -13,6 +13,7 @@ import type { OrderingPayments, OrderingRepository, OrderingState, ProviderPayme
 import { createGroupOrderingService } from "../../services/checkout-api/src/group/group-service";
 import { registerGroupOrderingRoutes } from "../../services/checkout-api/src/group/group-http";
 import { createFixtureRealtime } from "./neon-realtime";
+import { registerFixtureDeliveryTracking } from "./delivery-tracking";
 import { createCustomerProfileService, createMemoryCustomerProfiles, registerCustomerProfileRoutes, type CustomerProfileRepository } from "../../services/checkout-api/src/customer-profile";
 import { createCustomerEngagementService, createMemoryEngagementRepository, createCustomerCouponGateway, registerCustomerEngagementRoutes, type CustomerDirectory } from "../../services/checkout-api/src/customer-engagement";
 import { createCustomerMembershipService, registerCustomerMembershipRoutes, type MembershipProviderState } from "../../services/checkout-api/src/customer-memberships";
@@ -183,6 +184,9 @@ if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request
   return { success: true };
 });
 registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate });
+if (process.env.PIZZAOS_E2E_DELIVERY_TRACKING === "1") {
+  registerFixtureDeliveryTracking(app, authenticate, () => state, realtime.deliveryTrackingChanged);
+}
 registerPromotionRoutes(app, { promotions: operational.promotions, authenticate });
 const offers = createStorePromotionsService({ repository: operational.repository, payments, storeImages, superadminEmails: [actors.superadmin.email] });
 registerStorePromotionRoutes(app, { offers, authenticate, images: storeImages });
