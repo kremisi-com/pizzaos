@@ -1,0 +1,1 @@
+- [x] **dispatch**: Scelta nel dettaglio ordini, conferma atomica e recupero dopo errori o concorrenza.

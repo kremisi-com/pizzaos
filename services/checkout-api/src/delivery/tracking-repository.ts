@@ -101,9 +101,9 @@ export async function revokeDeliveryTracking(connection: PoolClient, context: Or
   const after = context.after as DeliveryOrderingState;
   const orders = new Set(Object.values(after.orders).filter(order => before.orders[order.id]?.status === "out_for_delivery"
     && order.status !== "out_for_delivery").map(order => order.id));
-  for (const [orderId, assignment] of Object.entries(after.delivery?.assignments ?? {})) {
-    const previous = before.delivery?.assignments?.[orderId];
-    if (previous && (previous.riderId !== assignment.riderId || previous.assignedAt !== assignment.assignedAt)) orders.add(orderId);
+  for (const [orderId, previous] of Object.entries(before.delivery?.assignments ?? {})) {
+    const assignment = after.delivery?.assignments?.[orderId];
+    if (!assignment || previous.riderId !== assignment.riderId || previous.assignedAt !== assignment.assignedAt) orders.add(orderId);
   }
   for (const orderId of Object.keys(after.delivery?.issues ?? {})) if (!before.delivery?.issues?.[orderId]) orders.add(orderId);
   const riders = Object.values(after.delivery?.riders ?? {}).filter(rider => !rider.active

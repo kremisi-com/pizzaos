@@ -7,11 +7,19 @@ Owner: checkout-api per ordine, riserve e avanzamento; modulo consegne per asseg
 Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile «Ordine di gruppo ancora in corso»: la pizzeria consulta scelte/riserve e rimborsa quote o intero gruppo, senza accettare o preparare. Solo la conferma finale autenticata del creatore avvia il percorso sotto. Dopo invio il rimborso per quota conserva la comanda e restituisce il denaro al finanziatore effettivo; l'annullamento completo restituisce tutti i pagamenti. I contanti dovuti escludono sempre gli anticipi carta. I gruppi aperti non scadono: la pizzeria può annullarli e liberare le riserve tramite rimborso.
 
 1. L'ordine in contanti inviato o con carta confermata entra nella coda della sede in attesa di accettazione. La coda mostra scadenza, importi, contatti, articoli, note e stato pagamento/rimborso. Revisioni Neon Realtime invalidano le letture pertinenti, senza avanzamenti simulati nel browser o polling dati.
-2. L'operatore accetta, avvia la preparazione e dichiara l'ordine pronto. Per il ritiro completa e registra i contanti dovuti. Per la consegna assegna manualmente un rider attivo della stessa sede.
-3. Il rider vede solo le consegne proprie pronte/in corso, nella sequenza suggerita per il giro. Avvia e completa la consegna; la transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
+2. L'operatore accetta, avvia la preparazione e dichiara l'ordine pronto. Per il ritiro completa e registra i contanti dovuti. Per la consegna può assegnare un rider in anticipo oppure scegliere il rider quando avvia la consegna dal dettaglio dell'ordine.
+3. Il rider vede solo le consegne proprie pronte/in corso, nella sequenza suggerita per il giro. Può avviare le proprie consegne pronte e completare quelle in corso. La transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
 4. Completati e annullati escono dall'elenco consegne attive. La coda/storico restano nel servizio dopo riavvio. La navigazione admin e la scelta sede sono descritte nelle [interfacce](poc-and-interface.md).
 
 Il completamento effettivo, da operatore per ritiro o da rider per consegna, programma nella stessa transazione la [richiesta recensione Google](customer-profile.md#richiesta-recensione-google-dopo-ordine) se attiva e con consenso email: ore 10 del giorno successivo e limite 180 giorni cliente/sede. Nei gruppi riceve soltanto l'organizzatore. Preparazione, partenza e anticipi dei partecipanti non programmano la richiesta.
+
+## Scelta del rider all'avvio
+
+Dal dettaglio di un ordine a domicilio Pronto, **Avvia consegna** apre una scelta singola. L'elenco mostra i rider abilitati della sede. La preselezione usa l'assegnazione attiva dell'ordine, l'unico rider abilitato oppure il rider dell'ultima consegna completata con assegnazione nella sede, se ancora abilitato. In assenza di un suggerimento, l'operatore sceglie. **Senza rider** è sempre disponibile come scelta esplicita, anche quando la sede ha rider abilitati.
+
+La conferma registra l'assegnazione e lo stato In consegna nella stessa transazione. La partenza manuale rimuove l'eventuale assegnazione e quindi non offre la posizione GPS al cliente. Annulla ed Escape chiudono la scelta senza avviare l'ordine. Se un altro operatore cambia l'assegnazione, il servizio rifiuta la conferma basata sui dati precedenti e l'admin rilegge la scelta da confermare. Se l'esito della richiesta è incerto, l'admin verifica stato e assegnazione prima di consentire un altro invio.
+
+Gli ordini già In consegna si possono gestire dal pannello **Rider e consegne**. Quando la partenza è stata confermata dall'admin, il rider assegnato può scegliere **Seleziona tappa** nell'area rider e condividere la posizione dal proprio dispositivo. [Decisione](../decisions.md#scelta-del-rider-allavvio-della-consegna) · [Contratto](../../design/2026-12-07-dispatch-rider/dispatch/CONTRACT_DESIGN.md) · [Prova PostgreSQL](../../../services/checkout-api/src/dispatch.contract.test.ts) · [Prova browser](../../../tests/e2e/delivery-tracking.spec.ts)
 
 ## Percorso suggerito per il rider
 

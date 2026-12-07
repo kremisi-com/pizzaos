@@ -201,7 +201,14 @@ export interface IndividualCheckout {
 }
 export interface IndividualCheckoutResult { order: IndividualOrder; clientSecret?: string; }
 export type IndividualOrderAction = "accept" | "wait_for_customer" | "cancel" | "prepare" | "ready" | "dispatch" | "complete" | "retry_refund";
-export interface IndividualAction { action: IndividualOrderAction; unavailableProductIds?: string[]; }
+export interface DispatchAssignment { riderId: string; assignedAt: string; }
+export interface DeliveryDispatchAction {
+  action: "dispatch";
+  riderId: string | null;
+  expectedAssignment: DispatchAssignment | null;
+}
+export type IndividualAction = DeliveryDispatchAction
+  | { action: Exclude<IndividualOrderAction, "dispatch">; unavailableProductIds?: string[] };
 export interface IndividualSession { actor: IndividualActor | null; superadmin: boolean; storeIds: string[]; }
 export interface StoreAddressCandidate { address: string; confirmation: string; }
 export interface StoreAddressApi {

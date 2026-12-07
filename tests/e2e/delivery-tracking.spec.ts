@@ -1,5 +1,6 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { DeliveryRider, IndividualCart, IndividualCheckoutResult, IndividualQuote } from "@pizzaos/domain";
+import type { DeliveryDispatchOptions } from "../../.agents/design/2026-12-07-dispatch-rider/dispatch/contract";
 
 const client = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3771";
 const rider = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3772";
@@ -29,6 +30,14 @@ async function readyDelivery(customer: BrowserContext, operator: BrowserContext,
   return order.id;
 }
 
+async function openDispatch(page: Page, id: string) {
+  await page.getByRole("button", { name: `Apri ordine ${id} di Alice`, exact: true }).click();
+  await page.getByRole("button", { name: "Avvia consegna", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Avvia consegna", exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 type TestRiderWindow = Window & { gps: { emit(latitude: number): void; hide(hidden: boolean): void; denied(): void } };
 type TestCustomerWindow = Window & { routeMode: string; failRoute: boolean };
 
@@ -44,6 +53,13 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     const { id } = await invited.json() as DeliveryRider;
     const first = await readyDelivery(context, operator, id, "Via del Pilota 7, Roma");
     const second = await readyDelivery(context, operator, id, "Via del Pilota 9, Roma");
+    const operatorPage = await operator.newPage();
+    await operatorPage.goto(`${rider}/operazioni/ordini`);
+    const dispatch = await openDispatch(operatorPage, first);
+    await expect(dispatch.getByRole("radio", { name: "Rider", exact: true })).toBeChecked();
+    await expect(dispatch.getByRole("radio", { name: "Senza rider", exact: true })).not.toBeChecked();
+    await dispatch.getByRole("button", { name: "Avvia consegna", exact: true }).click();
+    await expect(dispatch).toBeHidden();
 
     await riderContext.addInitScript(() => {
       let counter = 0;
@@ -106,7 +122,9 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
       expect(committed.ok()).toBe(true);
       await route.fulfill({ status: 503, json: { code: "service_unavailable", message: "Risposta persa" } });
     });
-    await delivery(first).getByRole("button", { name: "Avvia consegna" }).click();
+    await expect(order(first).getByRole("heading", { name: "In consegna" })).toBeVisible();
+    await expect(map(first)).toHaveCount(0);
+    await delivery(first).getByRole("button", { name: "Seleziona tappa", exact: true }).click();
     await expect(delivery(first).getByText("In attesa della posizione", { exact: true })).toBeVisible();
     await riderPage.unroute(`**${api}/rider/tracking`);
     await riderPage.evaluate(() => (window as TestRiderWindow).gps.denied());
@@ -181,4 +199,62 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     await expect(order(second)).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Storico" }).getByText("Completato", { exact: true })).toBeVisible();
   } finally { await riderContext.close(); await operator.close(); }
+});
+
+test("l'operatore annulla la scelta e riconcilia la partenza manuale dopo una risposta persa", async ({ browser, context }) => {
+  const operator = await browser.newContext();
+  try {
+    await Promise.all([login(context, client, "alice"), login(operator, rider, "operator")]);
+    const invited = await operator.request.post(`${rider}${api}/stores/roma/riders`, {
+      headers: { origin: rider }, data: { email: "manual@example.test", name: "Rider manuale" },
+    });
+    expect(invited.ok(), await invited.text()).toBe(true);
+    const { id: riderId } = await invited.json() as DeliveryRider;
+    const id = await readyDelivery(context, operator, riderId, "Via del Pilota 11, Roma");
+    const optionsUrl = `${api}/orders/${id}/dispatch-options`;
+    const actionsUrl = `${api}/orders/${id}/actions`;
+    const readOptions = async () => {
+      const response = await operator.request.get(`${rider}${optionsUrl}`);
+      expect(response.ok(), await response.text()).toBe(true);
+      return response.json() as Promise<DeliveryDispatchOptions>;
+    };
+    const initial = await readOptions();
+    expect(initial).toMatchObject({ status: "ready", assignment: { riderId } });
+    const page = await operator.newPage();
+    const submissions: unknown[] = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === actionsUrl && request.method() === "POST") submissions.push(request.postDataJSON());
+    });
+    await page.goto(`${rider}/operazioni/ordini`);
+    const dispatch = await openDispatch(page, id);
+    const open = () => page.getByRole("button", { name: "Avvia consegna", exact: true }).click();
+    const manual = dispatch.getByRole("radio", { name: "Senza rider", exact: true });
+
+    await expect(dispatch.getByRole("radio", { name: "Rider manuale", exact: true })).toBeChecked();
+    await expect(manual).not.toBeChecked();
+    await manual.check();
+    await dispatch.getByRole("button", { name: "Annulla", exact: true }).click();
+    await expect(dispatch).toBeHidden();
+    await open();
+    await manual.check();
+    await page.keyboard.press("Escape");
+    await expect(dispatch).toBeHidden();
+    expect(submissions).toEqual([]);
+    expect(await readOptions()).toEqual(initial);
+
+    await open();
+    await expect(manual).not.toBeChecked();
+    await manual.check();
+    await page.route(`**${actionsUrl}`, async route => {
+      const committed = await route.fetch();
+      expect(committed.ok(), await committed.text()).toBe(true);
+      await route.fulfill({ status: 503, json: { code: "service_unavailable", message: "Risposta persa" } });
+    }, { times: 1 });
+    const reconciled = page.waitForResponse(response => new URL(response.url()).pathname === optionsUrl && response.ok());
+    await dispatch.getByRole("button", { name: "Avvia consegna", exact: true }).click();
+    expect(await (await reconciled).json()).toMatchObject({ status: "out_for_delivery", assignment: null });
+    await expect(dispatch).toBeHidden();
+    expect(submissions).toEqual([{ action: "dispatch", riderId: null, expectedAssignment: initial.assignment }]);
+    expect(await readOptions()).toMatchObject({ status: "out_for_delivery", assignment: null });
+  } finally { await operator.close(); }
 });

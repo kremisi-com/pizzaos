@@ -135,6 +135,10 @@ export function registerPilotExtensionRoutes(app: FastifyInstance, options: {
     reply.header("cache-control", "no-store");
     return options.delivery.assignments(await options.authenticate(request), request.params.id);
   });
+  app.get<{ Params: { id: string } }>("/v1/pilot/orders/:id/dispatch-options", { schema: { params: orderParams } }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return options.delivery.dispatchOptions(await options.authenticate(request), request.params.id);
+  });
   app.put<{ Params: { id: string }; Body: { riderId: string } }>("/v1/pilot/orders/:id/assignment", {
     preValidation: rawBody({ riderId: "string" }),
     schema: { params: orderParams, body: { type: "object", required: ["riderId"], additionalProperties: false, properties: { riderId: identifier } } }

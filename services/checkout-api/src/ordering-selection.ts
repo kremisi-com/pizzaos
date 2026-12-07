@@ -40,7 +40,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }
   | { kind: "pricing"; operation: "quote" | "preflight"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
-  | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; providerIds?: readonly string[] }
+  | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
   | { kind: "orders"; operation: "history"; storeId?: string; customerStoreId?: string }
   | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
   | { kind: "group"; operation: "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
@@ -49,7 +49,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "email"; operation: "claim" | "finalize" | "status"; orderId: string; recipientHash: string; messageId?: string }
   | { kind: "email-list"; operation: "overview"; storeId: string }
   | { kind: "push"; operation: "configuration" | "subscribe" | "unsubscribe" | "deactivate-session" | "claim" | "finalize"; storeId?: string; customerId?: string; sessionId?: string; origin?: string; endpointHash?: string; subscriptionId?: string; messageId?: string }
-  | { kind: "delivery"; operation: "session" | "deliveries" | "riders" | "invite" | "activate" | "assignments" | "assign" | "failure"; storeId?: string; orderId?: string; riderId?: string; riderEmail?: string }
+  | { kind: "delivery"; operation: "session" | "deliveries" | "riders" | "invite" | "activate" | "assignments" | "dispatch-options" | "assign" | "failure"; storeId?: string; orderId?: string; riderId?: string; riderEmail?: string }
   | { kind: "analytics"; operation: "report"; storeId: string; from?: string; through?: string }
   | { kind: "provider"; operation: "lookup"; providerId?: string; referencedId?: string }
   | { kind: "maintenance"; operation: "order-targets" | "group-targets" | "email-targets" | "group-cleanup" | "bootstrap" | "import" | "cleanup"; storeId?: string }

@@ -104,7 +104,10 @@ export async function fixture(repository: OrderingRepository = memoryRepository(
   const checkoutInput = async (selected: IndividualCart = cart(), method: "cash" | "card" = "cash", actor = customer): Promise<IndividualCheckout> => ({ cart: selected, fingerprint: (await services.service.quote(selected, actor)).fingerprint, phone: "+393331234567", method, idempotencyKey: `checkout-${++sequence}` });
   const submit = async (selected: IndividualCart = cart(), method: "cash" | "card" = "cash", actor = customer) => services.service.checkout(actor, await checkoutInput(selected, method, actor));
   const complete = async (order: IndividualOrder): Promise<IndividualOrder> => {
-    for (const action of ["accept", "prepare", "ready", ...(order.cart.mode === "delivery" ? ["dispatch" as const] : []), "complete"] as const) order = await services.service.action(operator, order.id, { action });
+    for (const action of ["accept", "prepare", "ready", ...(order.cart.mode === "delivery" ? ["dispatch" as const] : []), "complete"] as const) {
+      order = await services.service.action(operator, order.id,
+        action === "dispatch" ? { action, riderId: null, expectedAssignment: null } : { action });
+    }
     return order;
   };
   const earn = async () => {

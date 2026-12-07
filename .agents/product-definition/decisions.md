@@ -605,3 +605,7 @@ Andrea approva l'anteprima e richiede di applicarla ai gruppi Box che non consen
 ## Posizione del rider in tempo reale
 
 Andrea sceglie la mappa Google nel dettaglio Ordini con percorso stradale e stima di arrivo. Il rider sceglie il mezzo e **Avvia consegna** avvia la condivisione della prima tappa dopo il permesso del browser. Si condivide una sola tappa mentre la pagina rider è visibile. Scooter e auto usano il profilo auto di Google. Per la barra nel centro notifiche è sufficiente il ripiego concordato sulla mappa nella pagina Ordini. [Flusso cliente](flows/customer-ordering-and-payment.md#posizione-del-rider-e-arrivo-stimato) · [Flusso rider](flows/operations-and-delivery.md#condivisione-della-posizione)
+
+## Scelta del rider all'avvio della consegna
+
+Il 7 dicembre 2026 Andrea conferma la scelta del rider dal dettaglio dell'ordine prima della partenza da admin. In assenza di un rider già assegnato e abilitato, l'admin propone l'unico rider abilitato oppure quello dell'ultima consegna completata con assegnazione, se ancora abilitato. La partenza manuale **Senza rider** è una scelta esplicita anche quando ci sono rider abilitati. [Flusso](flows/operations-and-delivery.md#scelta-del-rider-allavvio) · [SDD](../design/2026-12-07-dispatch-rider/design.md)

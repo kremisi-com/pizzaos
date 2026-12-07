@@ -1,0 +1,34 @@
+.dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 1rem;
+  color: var(--pizzaos-color-foreground);
+  background: var(--pizzaos-color-background-accent);
+}
+
+.dialog::backdrop { background: rgb(12 30 43 / 48%); }
+.dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.dialog [role="alert"] { color: var(--pizzaos-color-critical-foreground); }
+.choices { display: grid; gap: .45rem; margin: 0; border: 0; padding: 0; }
+.choices legend { margin-bottom: .35rem; font-weight: 700; }
+.choices label { display: flex; align-items: center; gap: .65rem; min-height: 2.5rem; cursor: pointer; }
+.choices input { accent-color: var(--pizzaos-color-primary); }
+.actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+.actions button {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--pizzaos-color-primary);
+  border-radius: .55rem;
+  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.actions button.secondary { color: inherit; background: transparent; }
+.actions button:disabled { opacity: .5; cursor: default; }
+.actions button:focus-visible, .choices input:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }

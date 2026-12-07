@@ -1,10 +1,11 @@
 "use client";
 
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualOrderAction } from "@pizzaos/domain";
-import { useEffect, useState } from "react";
+import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualOrderAction } from "@pizzaos/domain";
+import { useCallback, useEffect, useState } from "react";
 import styles from "./operational-order-details.module.css";
 import { OperationalGroupPayments, type RefundGroup } from "./operational-group-orders";
+import { DeliveryDispatchDialog } from "./delivery-dispatch-dialog";
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 export const money = (cents: number) => currency.format(cents / 100);
@@ -26,16 +27,20 @@ function availableActions(order: IndividualOrder): IndividualOrderAction[] {
   return actions;
 }
 
-export function OperationalOrderDetails({ order, group, timeZone, busy, action, onRefund }: {
+export function OperationalOrderDetails({ order, group, timeZone, busy, action, onRefund, dispatchApi, dispatchVersion = 0 }: {
   order: IndividualOrder;
   group?: GroupOperationalOrder;
   timeZone?: string;
   busy: boolean;
   action: (orderId: string, input: IndividualAction) => Promise<void>;
   onRefund?: RefundGroup;
+  dispatchApi?: DeliveryDispatchOptionsApi;
+  dispatchVersion?: number;
 }) {
   const [missing, setMissing] = useState<string[]>([]);
   const [clock, setClock] = useState(Date.now);
+  const [selectingRider, setSelectingRider] = useState(false);
+  const closeDispatch = useCallback(() => setSelectingRider(false), []);
   useEffect(() => {
     if (!order.acceptanceDeadline || order.status !== "awaiting_acceptance") return;
     const timer = setInterval(() => setClock(Date.now()), 1000);
@@ -104,8 +109,12 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
       <button className={styles.secondary} type="button" disabled={busy || missing.length === 0}
         onClick={() => void action(order.id, { action: "wait_for_customer", unavailableProductIds: missing })}>Attendi risposta cliente</button>
     </details>}
-    <div className={styles.actions}>{availableActions(order).map(kind => <button key={kind} type="button"
-      className={kind === "cancel" ? styles.danger : kind === "retry_refund" ? styles.secondary : undefined}
-      disabled={busy || (kind === "accept" && !canAccept)} onClick={() => void action(order.id, { action: kind })}>{actionLabels[kind]}</button>)}</div>
+    <div className={styles.actions}>{availableActions(order).map(kind => kind === "dispatch"
+      ? <button key={kind} type="button" aria-haspopup="dialog" disabled={busy || !dispatchApi}
+        onClick={() => setSelectingRider(true)}>{actionLabels[kind]}</button>
+      : <button key={kind} type="button" className={kind === "cancel" ? styles.danger : kind === "retry_refund" ? styles.secondary : undefined}
+        disabled={busy || (kind === "accept" && !canAccept)} onClick={() => void action(order.id, { action: kind })}>{actionLabels[kind]}</button>)}</div>
+    {selectingRider && dispatchApi && <DeliveryDispatchDialog api={dispatchApi} orderId={order.id} refreshVersion={dispatchVersion}
+      busy={busy} onDispatch={action} onClose={closeDispatch} />}
   </article>;
 }

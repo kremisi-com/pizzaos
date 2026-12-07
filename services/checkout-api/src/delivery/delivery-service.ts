@@ -1,6 +1,8 @@
 import type {
   AdminDeliveryItem,
   DeliveryAssignment,
+  DeliveryDispatchAction,
+  DeliveryDispatchOptions,
   DeliveryIssue,
   DeliveryRider,
   IndividualActor,
@@ -9,7 +11,8 @@ import type {
   RiderDelivery,
   RiderSession
 } from "@pizzaos/domain";
-import type { OrderingRepository, OrderingSelection, OrderingState } from "../ordering-contract";
+import type { OrderingRepository, OrderingSelection } from "../ordering-contract";
+import type { AnalyticsState } from "../analytics/journal";
 import { randomUUID } from "node:crypto";
 import { readOrdering } from "../ordering-read";
 import { selectionAt } from "../ordering-scope";
@@ -20,7 +23,7 @@ export interface DeliveryData {
   issues: Record<string, DeliveryIssue>;
 }
 
-export type DeliveryOrderingState = OrderingState & { delivery?: DeliveryData };
+export type DeliveryOrderingState = AnalyticsState & { delivery?: DeliveryData };
 
 export interface DeliveryServiceOptions {
   repository: OrderingRepository;
@@ -38,6 +41,7 @@ export interface DeliveryService {
   inviteRider(actor: IndividualActor | null, storeId: string, email: string, name: string): Promise<DeliveryRider>;
   setRiderActive(actor: IndividualActor | null, storeId: string, riderId: string, active: boolean): Promise<DeliveryRider>;
   assignments(actor: IndividualActor | null, storeId: string): Promise<AdminDeliveryItem[]>;
+  dispatchOptions(actor: IndividualActor | null, orderId: string): Promise<DeliveryDispatchOptions>;
   assign(actor: IndividualActor | null, orderId: string, riderId: string): Promise<void>;
   dispatch(actor: IndividualActor | null, orderId: string): Promise<void>;
   complete(actor: IndividualActor | null, orderId: string): Promise<void>;
@@ -115,6 +119,72 @@ function ensureData(state: DeliveryOrderingState): DeliveryData {
   state.delivery.assignments ??= {};
   state.delivery.issues ??= {};
   return state.delivery;
+}
+
+function assignmentOf(state: DeliveryOrderingState, orderId: string) {
+  return lookup(state.delivery?.assignments, orderId);
+}
+
+export function readOperatorDispatch(input: Record<string, unknown>): DeliveryDispatchAction {
+  const { riderId, expectedAssignment } = input;
+  if (riderId !== null && typeof riderId !== "string") fail("invalid_input", "Scegli un rider o conferma la partenza senza rider.");
+  if (typeof riderId === "string") identifier(riderId);
+  if (expectedAssignment === null) return { action: "dispatch", riderId, expectedAssignment };
+  if (typeof expectedAssignment !== "object" || expectedAssignment === undefined || Array.isArray(expectedAssignment)
+    || !("riderId" in expectedAssignment) || typeof expectedAssignment.riderId !== "string"
+    || !("assignedAt" in expectedAssignment) || typeof expectedAssignment.assignedAt !== "string"
+    || Object.keys(expectedAssignment).length !== 2) fail("invalid_input", "Assegnazione attesa non valida.");
+  return { action: "dispatch", riderId, expectedAssignment: {
+    riderId: identifier(expectedAssignment.riderId), assignedAt: text(expectedAssignment.assignedAt, 64),
+  } };
+}
+
+function assignRider(state: DeliveryOrderingState, order: IndividualOrder, riderId: string, instant: Date): boolean {
+  const rider = lookup(state.delivery?.riders, riderId);
+  if (!rider) fail("not_found", "Rider non trovato.");
+  if (rider.storeId !== order.storeId || !rider.active) fail("forbidden", "Scegli un rider attivo della stessa sede.");
+  if (assignmentOf(state, order.id)?.riderId === riderId && !lookup(state.delivery?.issues, order.id)) return false;
+  const data = ensureData(state);
+  data.assignments[order.id] = { orderId: order.id, riderId, assignedAt: instant.toISOString() };
+  delete data.issues[order.id];
+  return true;
+}
+
+/** Applies the explicit rider choice inside the canonical order transition. */
+export function applyOperatorDispatch(state: DeliveryOrderingState, order: IndividualOrder, input: DeliveryDispatchAction, instant: Date): void {
+  const current = assignmentOf(state, order.id);
+  if (current?.riderId !== input.expectedAssignment?.riderId || current?.assignedAt !== input.expectedAssignment?.assignedAt) {
+    fail("revision_conflict", "L’assegnazione del rider è cambiata. Verifica la scelta e conferma di nuovo.");
+  }
+  if (input.riderId !== null) {
+    assignRider(state, order, input.riderId, instant);
+  } else if (current) {
+    const data = ensureData(state);
+    delete data.assignments[order.id];
+    delete data.issues[order.id];
+  }
+}
+
+function dispatchOptions(state: DeliveryOrderingState, order: IndividualOrder): DeliveryDispatchOptions {
+  const current = assignmentOf(state, order.id);
+  const riders = Object.values(state.delivery?.riders ?? {})
+    .filter(rider => rider.storeId === order.storeId && rider.active)
+    .sort((a, b) => a.name.localeCompare(b.name, "it") || a.id.localeCompare(b.id))
+    .map(({ id, name }) => ({ id, name }));
+  const enabled = (riderId: string | undefined) => riders.find(rider => rider.id === riderId)?.id;
+  let suggestedRiderId = enabled(current?.riderId) ?? (riders.length === 1 ? riders[0].id : null);
+  if (suggestedRiderId === null && riders.length > 1) {
+    const latest = Object.values(state.analytics?.entries ?? {})
+      .filter(entry => {
+        const delivered = lookup(state.orders, entry.orderId);
+        return entry.storeId === order.storeId && entry.status === "completed" && Number.isFinite(Date.parse(entry.occurredAt))
+          && delivered?.status === "completed" && delivered.cart.mode === "delivery" && assignmentOf(state, entry.orderId);
+      })
+      .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || Number(a.orderId < b.orderId) - Number(a.orderId > b.orderId))[0];
+    if (latest) suggestedRiderId = enabled(assignmentOf(state, latest.orderId)?.riderId) ?? null;
+  }
+  return { status: order.status, riders, suggestedRiderId,
+    assignment: current ? { riderId: current.riderId, assignedAt: current.assignedAt } : null };
 }
 
 function changed(order: IndividualOrder): void {
@@ -256,15 +326,18 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         const order = getOrder(state, orderId);
         operator(state, user, order.storeId);
         if (!actionable(order)) fail("invalid_transition", "Puoi assegnare solo consegne pronte o già in consegna.");
-        const rider = lookup(state.delivery?.riders, riderId);
-        if (!rider) fail("not_found", "Rider non trovato.");
-        if (rider.storeId !== order.storeId || !rider.active) fail("forbidden", "Scegli un rider attivo della stessa sede.");
-        const data = ensureData(state);
-        if (lookup(data.assignments, orderId)?.riderId === riderId && !lookup(data.issues, orderId)) return;
-        data.assignments[orderId] = { orderId, riderId, assignedAt: now().toISOString() };
-        delete data.issues[orderId];
-        changed(order);
+        if (assignRider(state, order, riderId, now())) changed(order);
       }, { kind: "delivery", operation: "assign", actorId: user.id, actorEmail: user.email, orderId, riderId });
+    },
+
+    async dispatchOptions(actor, orderId) {
+      const user = authenticated(actor);
+      return read(state => {
+        const order = getOrder(state, orderId);
+        operator(state, user, order.storeId);
+        if (order.cart.mode !== "delivery") fail("invalid_transition", "Questo ordine è per il ritiro.");
+        return dispatchOptions(state, order);
+      }, { kind: "delivery", operation: "dispatch-options", actorId: user.id, actorEmail: user.email, orderId });
     },
 
     dispatch(actor, orderId) { return progress(actor, orderId, "dispatch"); },

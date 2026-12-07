@@ -1,4 +1,4 @@
-import type { IndividualActor } from "./individual-ordering";
+import type { DispatchAssignment, IndividualActor, IndividualOrderStatus } from "./individual-ordering";
 
 /** A rider membership does not grant store-operator permissions. */
 export interface DeliveryRider {
@@ -9,10 +9,19 @@ export interface DeliveryRider {
   active: boolean;
 }
 
-export interface DeliveryAssignment {
+export interface DeliveryAssignment extends DispatchAssignment {
   orderId: string;
-  riderId: string;
-  assignedAt: string;
+}
+
+export interface DeliveryDispatchOptions {
+  status: IndividualOrderStatus;
+  riders: { id: string; name: string }[];
+  suggestedRiderId: string | null;
+  assignment: DispatchAssignment | null;
+}
+
+export interface DeliveryDispatchOptionsApi {
+  dispatchOptions(orderId: string, signal?: AbortSignal): Promise<DeliveryDispatchOptions>;
 }
 
 export interface DeliveryIssue {

@@ -14,6 +14,7 @@ import { StoreSwitcher } from "../features/store-switch/components/store-switche
 import { AdminFrame, type AdminTab } from "./admin-frame";
 import { createIndividualApi } from "./api/individual-api";
 import { createGroupOperationsApi } from "./api/group-operations-api";
+import { createDeliveryDispatchOptionsApi } from "./api/rider-delivery-api";
 import { OperationalDashboard } from "./operational-dashboard";
 import { PilotOperationalPanels } from "./pilot-operational-panels";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -61,6 +62,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const showToast = useAdminToast();
   const api = useMemo(() => createIndividualApi(), []);
   const groupsApi = useMemo(() => createGroupOperationsApi(), []);
+  const dispatchApi = useMemo(() => createDeliveryDispatchOptionsApi(), []);
   const refundBusy = useRef(false);
   const refundKeys = useRef(new Map<string, string>());
   const [tab, setTab] = useAdminNavigation();
@@ -252,12 +254,12 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         storeId: updated.storeId,
         orders: previous.orders.map(order => order.id === updated.id && order.revision <= updated.revision ? updated : order)
       });
-      refresh();
     } catch (failure) {
+      if (input.action === "dispatch") throw failure;
       setError(errorText(failure));
-      refresh();
     } finally {
       setBusy(false);
+      refresh();
     }
   }
 
@@ -387,7 +389,8 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       : <p role="status">Caricamento degli ordini…</p>)}
     {storeId && tab === "orders" && (orders
       ? <><p role={groupError ? "alert" : undefined}>{groupError}</p><OperationalOrders key={storeId} orders={orders} groups={groups} products={store?.products ?? []}
-          timeZone={timeZone} busy={busy} onRefresh={refresh} onAction={action} onRefund={refundGroup} /></>
+          timeZone={timeZone} busy={busy} onRefresh={refresh} onAction={action} onRefund={refundGroup} dispatchApi={dispatchApi}
+          dispatchVersion={orderUpdates + (topicVersions.deliveries ?? 0) + (topicVersions.access ?? 0)} /></>
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}
     {isSettings(tab) && session?.actor && <div className={styles.operationalSettings}>
       {tab === "profile" && session.superadmin && !creating &&

@@ -9,6 +9,7 @@ import { validStoredHeader } from "./store-header-image";
 import { prepareSandwichMenu } from "./sandwich-bread";
 import { preparePizzaMenu } from "./pizza-catalog";
 import { assertIndividualCartState } from "./group/group-service";
+import { applyOperatorDispatch, readOperatorDispatch } from "./delivery/delivery-service";
 import { inventoryExtraProducts } from "./inventory-extras";
 import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
@@ -882,11 +883,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     publicStore.slots = remainingSlots(state, store, instant);
     return publicStore;
   }
-  async function performAction(actor: IndividualActor | null, orderId: string, input: IndividualAction, surface?: "rider" | "customer"): Promise<IndividualOrder> {
+  async function performAction(actor: IndividualActor | null, orderId: string, input: IndividualAction | { action: "dispatch" }, surface?: "rider" | "customer"): Promise<IndividualOrder> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Azione non valida.");
       const permittedActions = ["accept", "wait_for_customer", "cancel", "prepare", "ready", "dispatch", "complete", "retry_refund"];
       if (!permittedActions.includes(input.action)) fail("invalid_input", "Azione sconosciuta.");
+      const operatorDispatch = input.action === "dispatch" && surface !== "rider";
+      const dispatchRiderIds = operatorDispatch
+        ? ["riderId" in input ? input.riderId : null,
+            "expectedAssignment" in input && record(input.expectedAssignment) ? input.expectedAssignment.riderId : null]
+          .filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 200)
+        : undefined;
       const result = await transact(state => {
         const order = getOrder(state, orderId);
       const isOperator = surface !== "customer" && member(state, user, order.storeId);
@@ -899,6 +906,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           viewer(state, user, order);
           if (input.action !== "cancel" && !isOperator) fail("forbidden", "Questa azione è riservata agli operatori della sede.");
         }
+        const dispatch = operatorDispatch ? readOperatorDispatch(input) : null;
         if (deadlineExpired(order)) { cancelOrder(state, order); return { expired: true, order: copy(order) }; }
         if (input.action === "cancel") {
           if (order.status === "cancelled") return { expired: false, order: copy(order) };
@@ -931,8 +939,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             complete: { from: order.cart.mode === "delivery" ? ["out_for_delivery"] : ["ready"], to: "completed" }
           };
           const rule = transition[input.action];
-          if (order.status === rule.to) return { expired: false, order: copy(order) };
+          if (order.status === rule.to && !dispatch) return { expired: false, order: copy(order) };
           if (!rule.from.includes(order.status)) fail("invalid_transition", "Questo passaggio non è disponibile per l'ordine.");
+          if (dispatch) applyOperatorDispatch(state, order, dispatch, now());
           order.status = rule.to; order.acceptanceDeadline = null;
           if (rule.to === "completed") {
             const store = getStore(state, order.storeId); const recipe = reservations(state)[order.id]?.ingredients ?? {};
@@ -948,10 +957,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           changed(order);
         }
         return { expired: false, order: copy(order) };
-      }, { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
+      }, { kind: "order", operation: "transition", orderId, action: input.action, dispatchRiderIds, actorId: user.id, actorEmail: user.email });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
       await settleAdditions(orderId);
       if (result.expired && input.action !== "cancel") fail("invalid_transition", "L'ordine è scaduto ed è stato annullato.");
+      if (operatorDispatch) return read(state => copy(getOrder(state, orderId)), { kind: "order", operation: "read", orderId, actorId: user.id, actorEmail: user.email });
       return transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
   }
   const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
@@ -1520,7 +1530,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return { order: additions.order, ...(original.clientSecret || additions.clientSecret ? { clientSecret: original.clientSecret ?? additions.clientSecret } : {}) };
     },
     action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined); },
-    riderProgress(actor, orderId, action) { return performAction(actor, orderId, { action }, "rider"); },
+    riderProgress(actor, orderId, action) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete" }, "rider"); },
     async notes(actor, orderId, notes) {
       const user = authenticated(actor); text(notes, 2000, true);
       return transact(state => {

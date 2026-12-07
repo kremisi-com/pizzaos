@@ -177,6 +177,26 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
       if ((await ids("SELECT id FROM ordering_entity_group_index WHERE id=$1", [selection.referencedId], "groups")).length) groupIds.add(selection.referencedId);
     }
     if (orderIds.size) for (const id of await ids("SELECT DISTINCT group_id AS id FROM ordering_entity_group_orders WHERE order_id=ANY($1::text[])", [[...orderIds]], "group-orders")) groupIds.add(id);
+  } else if (selection.kind === "delivery" && selection.operation === "dispatch-options") {
+    for (const storeId of storeIds) {
+      const riders = await loadRows("ordering-delivery-riders", "store_id=$2 AND document->'value'->'active'='true'::jsonb", [storeId]);
+      if (riders.length < 2) continue;
+      const [lastOrderId] = await ids(`SELECT o.id
+        FROM ordering_entity_order_index o
+        JOIN ordering_entity_records entry ON entry.namespace='ordering-analytics-entries' AND entry.order_id=o.id
+        JOIN ordering_entity_records assignment ON assignment.namespace='ordering-delivery-assignments' AND assignment.id=o.id
+        JOIN ordering_entity_records canonical ON canonical.namespace='ordering-orders' AND canonical.id=o.id
+        WHERE o.store_id=$1 AND o.status='completed' AND entry.document->'value'->>'status'='completed'
+          AND canonical.document->'value'->'cart'->>'mode'='delivery'
+          AND entry.document->'value'->>'occurredAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'
+        ORDER BY entry.document->'value'->>'occurredAt' DESC, o.id COLLATE "C" DESC LIMIT 1`, [storeId], "last-completed-delivery");
+      if (lastOrderId) {
+        await loadMap("orders", lastOrderId);
+        await loadRows("ordering-analytics-entries", "order_id=$2", [lastOrderId]);
+        const assignment = await get({ namespace: "ordering-delivery-assignments", id: lastOrderId });
+        if (assignment) await inject(assignment);
+      }
+    }
   } else if (selection.kind === "delivery") {
     const riderIds = await ids(`SELECT id FROM ordering_entity_records WHERE namespace='ordering-delivery-riders'${selection.storeId ? " AND store_id=$1" : " AND lower(document->'value'->>'email')=lower($1)"}`, [selection.storeId ?? selection.actorEmail ?? ""], "riders");
     for (const id of riderIds) { const record = await get({ namespace: "ordering-delivery-riders", id }); if (record) await inject(record); }
@@ -349,7 +369,12 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const assignment = object(object(object(state.delivery).assignments)[orderId]); const riderId = string(assignment.riderId);
     if (riderId) { const record = await get({ namespace: "ordering-delivery-riders", id: riderId }); if (record) await inject(record); }
   }
-  if (selection.kind === "delivery" && selection.riderId) { const record = await get({ namespace: "ordering-delivery-riders", id: selection.riderId }); if (record) await inject(record); }
+  const requestedRiderIds = selection.kind === "order" ? selection.dispatchRiderIds
+    : selection.kind === "delivery" && selection.riderId ? [selection.riderId] : undefined;
+  for (const id of requestedRiderIds ?? []) {
+    const record = await get({ namespace: "ordering-delivery-riders", id });
+    if (record) await inject(record);
+  }
   // Empty containers are explicit local working sets, never claims of global completeness.
   if (state.promotions) {
     const promotions = document(state.promotions);

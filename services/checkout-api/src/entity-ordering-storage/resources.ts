@@ -28,7 +28,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],
     groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet", "completions", "automatic-coupon"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
     push: ["configuration", "subscribe", "unsubscribe", "deactivate-session", "claim", "finalize"],
-    delivery: ["session", "deliveries", "riders", "invite", "activate", "assignments", "assign", "failure"], analytics: ["report"], provider: ["lookup"],
+    delivery: ["session", "deliveries", "riders", "invite", "activate", "assignments", "dispatch-options", "assign", "failure"], analytics: ["report"], provider: ["lookup"],
     maintenance: ["order-targets", "group-targets", "email-targets", "group-cleanup", "bootstrap", "import", "cleanup"]
   };
   if (!operations[input.kind]?.includes(input.operation)) throw orderingSelectionError();
@@ -122,7 +122,14 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     }
   }
   for (const order of Object.values(orders).map(object)) if (typeof order.customerId === "string" && typeof order.storeId === "string") add({ namespace: "ordering-push-recipients", id: compositeId(order.customerId, order.storeId) }, "shared");
-  for (const rider of Object.values(object(object(raw.delivery).riders)).map(object)) if (typeof rider.id === "string") add({ namespace: "ordering-rider", id: rider.id }, selection.kind === "delivery" && selection.operation === "activate" && selection.riderId === rider.id ? "exclusive" : "shared");
+  // An operator dispatch can only write against its expected assignment. A rider
+  // appearing after the order lock was planned is read to detect that conflict.
+  const dispatchRiders = selection.kind === "order" ? selection.dispatchRiderIds : undefined;
+  for (const id of dispatchRiders ?? []) add({ namespace: "ordering-rider", id }, "shared");
+  if (!dispatchRiders) for (const rider of Object.values(object(object(raw.delivery).riders)).map(object)) {
+    if (typeof rider.id === "string") add({ namespace: "ordering-rider", id: rider.id },
+      selection.kind === "delivery" && selection.operation === "activate" && selection.riderId === rider.id ? "exclusive" : "shared");
+  }
   if (selection.kind === "preferences") add(mapRef("foodPreferences", selection.customerId));
   if (selection.kind === "delivery" && ["invite", "activate"].includes(selection.operation) && selection.storeId) add({ namespace: "ordering-rider-list", id: selection.storeId });
   if (selection.kind === "push") {

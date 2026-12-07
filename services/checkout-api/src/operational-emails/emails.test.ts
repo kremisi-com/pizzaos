@@ -5,7 +5,10 @@ import { createOperationalEmailServices, readOperationalEmailConfiguration, type
 import { buyer, cart, fixture, MemoryRepository, operator, root, store } from './emails.test-fixture';
 
 function deferred<T>() { let resolve!: (value: T | PromiseLike<T>) => void; let reject!: (reason?: unknown) => void; const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; }); return { promise, resolve, reject }; }
-async function progress(f: Awaited<ReturnType<typeof fixture>>, id: string, actions: ('accept' | 'prepare' | 'ready' | 'dispatch')[]) { for (const action of actions) await f.service.action(root, id, { action }); }
+async function progress(f: Awaited<ReturnType<typeof fixture>>, id: string, actions: ('accept' | 'prepare' | 'ready' | 'dispatch')[]) {
+  for (const action of actions) await f.service.action(root, id,
+    action === 'dispatch' ? { action, riderId: null, expectedAssignment: null } : { action });
+}
 
 describe('email operative: eventi canonici e accesso', () => {
   it('attivare email su ordini già esistenti non produce backfill da letture o tick', async () => {

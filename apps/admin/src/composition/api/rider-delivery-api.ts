@@ -1,14 +1,15 @@
-import type { DeliveryAdminApi, RiderDeliveryApi, RiderTrackingApi } from "@pizzaos/domain";
+import type { DeliveryAdminApi, DeliveryDispatchOptionsApi, RiderDeliveryApi, RiderTrackingApi } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 const base = "/api/pilot/v1/pilot";
 const id = encodeURIComponent;
 
-async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${base}${path}`, {
     method,
     cache: "no-store",
     credentials: "same-origin",
+    signal,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
@@ -20,6 +21,12 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+export function createDeliveryDispatchOptionsApi(): DeliveryDispatchOptionsApi {
+  return {
+    dispatchOptions: (orderId, signal) => request(`/orders/${id(orderId)}/dispatch-options`, "GET", undefined, signal),
+  };
 }
 
 export function createRiderDeliveryApi(): RiderDeliveryApi {

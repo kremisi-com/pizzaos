@@ -4,6 +4,8 @@ Owns rider-only memberships, manual assignments, failure reports, minimized ride
 
 `createDeliveryService` uses the existing `OrderingRepository`; its optional `delivery` state is persisted with canonical orders. The `progress` gateway must use the actual rider identity and recheck `isRiderProgressAllowed` within the same transaction that applies dispatch/completion. The canonical service retains responsibility for stock, cash settlement, and all cancellation/refund behavior.
 
+La lettura operatore `GET /v1/pilot/orders/:id/dispatch-options` restituisce le scelte della sede e l'assegnazione osservata. Il comando canonico `dispatch` per l'operatore richiede una scelta esplicita (anche `null`) e l'assegnazione attesa. Il servizio applica la scelta e avanza l'ordine nello stesso commit. Il suggerimento usa il journal dei completamenti esistente senza migrazione. [Contratto e verifiche](../../../../.agents/design/2026-12-07-dispatch-rider/dispatch/CONTRACT_DESIGN.md).
+
 Le selezioni dello storage per entità possono materializzare soltanto una parte di `delivery`: ogni scrittura inizializza separatamente le mappe mancanti di rider, assegnazioni e problemi, preservando quelle già lette. Il test PostgreSQL `../review-request.postgres.test.ts` percorre invito, assegnazione, partenza e completamento reali, verificando che soltanto il completamento canonico programmi la richiesta recensione. Lo stesso test copre l'ordine di gruppo con quota anticipata: l'email riguarda esclusivamente l'organizzatore.
 
 The service must be exposed through dedicated authenticated rider endpoints. Those endpoints return `RiderDelivery`, never `IndividualOrder`. Generic operator/customer routes must not gain rider access as a side effect of the progress guard.

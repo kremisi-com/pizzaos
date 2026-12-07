@@ -1,7 +1,7 @@
 "use client";
 
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { GroupOperationalOrder, IndividualAction, IndividualOrder } from "@pizzaos/domain";
+import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder } from "@pizzaos/domain";
 import Image from "next/image";
 import { useState } from "react";
 import { money, OperationalOrderDetails, paymentLabels, statusLabels } from "./operational-order-details";
@@ -27,7 +27,7 @@ function queueKey(order: IndividualOrder, groups: GroupOperationalOrder[]) {
   return groupId ? `group:${groupId}` : `order:${order.id}`;
 }
 
-export function OperationalOrders({ orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund }: {
+export function OperationalOrders({ orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund, dispatchApi, dispatchVersion }: {
   orders: IndividualOrder[];
   groups?: GroupOperationalOrder[];
   products?: import("@pizzaos/domain").IndividualProduct[];
@@ -36,6 +36,8 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
   onRefresh: () => void;
   onAction: (orderId: string, input: IndividualAction) => Promise<void>;
   onRefund?: RefundGroup;
+  dispatchApi?: DeliveryDispatchOptionsApi;
+  dispatchVersion?: number;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
@@ -133,7 +135,8 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
       {selected && <aside className={styles.detailColumn}>
         {selected.kind === "group"
           ? <OperationalGroupDetails key={selected.key} group={selected.group} products={products} busy={busy} onRefund={onRefund} />
-          : <OperationalOrderDetails key={selected.key} order={selected.order} timeZone={timeZone} busy={busy} action={onAction}
+          : <OperationalOrderDetails key={selected.order.id} order={selected.order} timeZone={timeZone} busy={busy} action={onAction}
+            dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
             group={groups.find(group => group.orderId === selected.id || group.id === selected.order.settlement?.groupId)} onRefund={onRefund} />}
       </aside>}
     </div>

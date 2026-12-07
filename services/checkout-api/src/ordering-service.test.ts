@@ -431,7 +431,7 @@ describe("operational transitions, waiting and refunds", () => {
     await f.service.action(operator, order.id, { action: "prepare" });
     await expect(f.service.notes(alice, order.id, "Troppo tardi")).rejects.toMatchObject({ code: "invalid_transition" });
     await f.service.action(operator, order.id, { action: "ready" });
-    await expect(f.service.action(operator, order.id, { action: "dispatch" })).rejects.toMatchObject({ code: "invalid_transition" });
+    await expect(f.service.action(operator, order.id, { action: "dispatch", riderId: null, expectedAssignment: null })).rejects.toMatchObject({ code: "invalid_transition" });
     expect(await f.service.action(operator, order.id, { action: "complete" })).toMatchObject({ status: "completed", payment: "cash_paid" });
     await f.service.action(operator, order.id, { action: "complete" });
     await expect(f.service.action(operator, order.id, { action: "prepare" })).rejects.toMatchObject({ code: "invalid_transition" });
@@ -442,7 +442,7 @@ describe("operational transitions, waiting and refunds", () => {
     const order = (await f.submit(alice, cart({ mode: "delivery", address: { text: "Casa", latitude: 41.9, longitude: 12.5 } }))).order;
     for (const action of ["accept", "prepare", "ready"] as const) await f.service.action(operator, order.id, { action });
     await expect(f.service.action(operator, order.id, { action: "complete" })).rejects.toMatchObject({ code: "invalid_transition" });
-    await f.service.action(operator, order.id, { action: "dispatch" });
+    await f.service.action(operator, order.id, { action: "dispatch", riderId: null, expectedAssignment: null });
     await f.service.action(operator, order.id, { action: "complete" });
     await expect(f.submit(bob, cart(), "same-slot")).rejects.toMatchObject({ code: "slot_unavailable" });
     await f.submit(bob, cart({ slotId: "later" }), "last-dough");

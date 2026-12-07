@@ -4,6 +4,8 @@ Owns the admin order queue and detail views. The demo `OrdersDashboard` displays
 
 Admin composition owns the active store and the source of each dataset. Both views render their supplied orders and request changes through callbacks.
 
+Nel dettaglio operativo, **Avvia consegna** apre una scelta singola per l'ordine pronto. La composizione fornisce la lettura delle opzioni e le invalidazioni di ordini, consegne e accessi. La conferma usa il comando canonico e il dialogo riconcilia gli esiti incerti prima di consentire altre scritture. [Flusso e casi limite](../../../../../.agents/product-definition/flows/operations-and-delivery.md#scelta-del-rider-allavvio).
+
 Run `pnpm --filter @pizzaos/admin test` for dashboard, detail, and shell integration coverage.
 
 `OperationalOrders` include i gruppi visibili dal primo incasso nella stessa tabella degli ordini individuali, con ricerca, filtro stato e paginazione comuni. Prima dell'invio mostra creatore, stato «Ordine di gruppo ancora in corso», anticipi attualmente pagati e trattini per contatti/orario non disponibili. La selezione apre `OperationalGroupDetails` nella colonna destra (sotto la tabella sui viewport stretti), senza comandi cucina. La Dashboard generale mostra soltanto il conteggio Gruppi aperti e rimanda alla coda per i dettagli.
