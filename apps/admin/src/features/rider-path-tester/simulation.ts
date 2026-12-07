@@ -4,13 +4,16 @@ import { compareTimedRoutes, type TimedComparison, type TimedOrder, type TimedRo
 export type PointDraft = Record<keyof Coordinates, string>;
 export type StopState = TimedOrder["state"] | "completed" | "issue";
 
+export interface SlotSelection {
+  start: number;
+  count: number;
+}
+
 export interface StopDraft {
   id: string;
   point: PointDraft;
   state: StopState;
-  starts: string;
-  ends: string;
-  dayOffset: number;
+  slots: SlotSelection | null;
 }
 
 interface Scenario {
@@ -21,6 +24,7 @@ interface Scenario {
   speed: string;
   delivery: string;
   pickup: string;
+  slotMinutes: number;
   nextStop: number;
   stops: StopDraft[];
 }
@@ -36,7 +40,9 @@ export interface Simulation {
 export type SimulationAction =
   | { type: "change"; patch: Partial<Pick<Scenario, "now" | "position" | "store" | "gps" | "speed" | "delivery" | "pickup">>; message: string }
   | { type: "add" }
-  | { type: "stop"; id: string; patch: Partial<Omit<StopDraft, "id">> }
+  | { type: "stop"; id: string; patch: Partial<Pick<StopDraft, "point" | "state">> }
+  | { type: "resize-slots"; minutes: number }
+  | { type: "select-slots"; id: string; first: number; last: number }
   | { type: "remove"; id: string }
   | { type: "next" }
   | { type: "reset" };
@@ -49,18 +55,18 @@ export const stateLabels: Record<StopState, string> = {
   issue: "Problema segnalato"
 };
 export const bustoCenter: Coordinates = { latitude: 45.611828, longitude: 8.852122 };
-const day = 1440;
+export const minutesPerDay = 1440;
 const km = new Intl.NumberFormat("it-IT", { style: "unit", unit: "kilometer", maximumFractionDigits: 2 });
 export const formatDistance = (distance: number) => km.format(distance);
 export const roundMinutes = (minutes: number) => Math.ceil(minutes - 1e-7);
 
 export function timeInput(minutes: number): string {
-  const minute = roundMinutes(minutes) % day;
+  const minute = roundMinutes(minutes) % minutesPerDay;
   return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
 export function formatTime(minutes: number): string {
-  const days = Math.floor(roundMinutes(minutes) / day);
+  const days = Math.floor(roundMinutes(minutes) / minutesPerDay);
   return days ? `${timeInput(minutes)} (+${days} g)` : timeInput(minutes);
 }
 
@@ -72,7 +78,7 @@ export function readTime(value: string): number | null {
 
 export function scenarioTime(current: number, clock: string): number | null {
   const minutes = readTime(clock);
-  return minutes === null ? null : Math.floor(roundMinutes(current) / day) * day + minutes;
+  return minutes === null ? null : Math.floor(roundMinutes(current) / minutesPerDay) * minutesPerDay + minutes;
 }
 
 export function pointDraft({ latitude, longitude }: Coordinates): PointDraft {
@@ -84,12 +90,25 @@ export function coordinates(point: PointDraft): Coordinates | null {
   return point.latitude !== "" && point.longitude !== "" && validCoordinates(value) ? value : null;
 }
 
-export function timeWindow(stop: StopDraft): { starts: number; ends: number } | null {
-  const starts = readTime(stop.starts);
-  const end = readTime(stop.ends);
-  if (starts === null || end === null) return null;
-  const offset = stop.dayOffset * day;
-  return { starts: offset + starts, ends: offset + end + (end < starts ? day : 0) };
+export function timeWindow(stop: StopDraft, slotMinutes: number): { starts: number; ends: number } | null {
+  return stop.slots ? { starts: stop.slots.start, ends: stop.slots.start + stop.slots.count * slotMinutes } : null;
+}
+
+export function validSlotDuration(minutes: number): boolean {
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 120;
+}
+
+function isSlotStart(start: number, minutes: number): boolean {
+  return Number.isSafeInteger(start) && start >= 0 && start % minutes === 0;
+}
+
+function resizeSlots(stop: StopDraft, previous: number, minutes: number): StopDraft {
+  const window = timeWindow(stop, previous);
+  if (!window) return stop;
+  const { starts, ends } = window;
+  const slots = isSlotStart(starts, minutes) && isSlotStart(ends, minutes)
+    ? { start: starts, count: (ends - starts) / minutes } : null;
+  return { ...stop, slots };
 }
 
 export function nextStopId(index: number): string {
@@ -114,7 +133,7 @@ function calculate(scenario: Scenario): TimedComparison | null {
   for (const stop of scenario.stops) {
     if (stop.state === "completed" || stop.state === "issue") continue;
     const point = coordinates(stop.point);
-    const window = timeWindow(stop);
+    const window = timeWindow(stop, scenario.slotMinutes);
     if (!point || !window) {
       incompleteLoad ||= stop.state !== "pending";
       continue;
@@ -152,10 +171,11 @@ const example: Scenario = {
   speed: "15",
   delivery: "3",
   pickup: "4",
+  slotMinutes: 30,
   nextStop: 2,
   stops: [
-    { id: "A", point: pointDraft({ latitude: 45.6131, longitude: 8.8422 }), state: "onboard", starts: "19:15", ends: "19:35", dayOffset: 0 },
-    { id: "B", point: pointDraft({ latitude: 45.6192, longitude: 8.8537 }), state: "onboard", starts: "19:25", ends: "19:40", dayOffset: 0 }
+    { id: "A", point: pointDraft({ latitude: 45.6131, longitude: 8.8422 }), state: "onboard", slots: { start: 19 * 60, count: 1 } },
+    { id: "B", point: pointDraft({ latitude: 45.6192, longitude: 8.8537 }), state: "onboard", slots: { start: 19 * 60 + 30, count: 1 } }
   ]
 };
 
@@ -187,14 +207,35 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
     }
     case "add": {
       const id = nextStopId(scenario.nextStop);
+      const start = Math.floor(scenario.now / scenario.slotMinutes) * scenario.slotMinutes;
       const stop: StopDraft = { id, point: { latitude: "", longitude: "" }, state: "pending",
-        starts: timeInput(scenario.now), ends: timeInput(scenario.now + 60), dayOffset: Math.floor(roundMinutes(scenario.now) / day) };
+        slots: { start, count: 1 } };
       return update(current, { ...scenario, stops: [...scenario.stops, stop], nextStop: scenario.nextStop + 1 }, `Aggiunto ordine ${id}, da ritirare.`);
     }
     case "stop": {
       const stops = scenario.stops.map(stop => stop.id === action.id ? { ...stop, ...action.patch } : stop);
-      const changed = action.patch.state ? stateLabels[action.patch.state] : action.patch.point ? "Coordinate aggiornate" : "Fascia aggiornata";
+      const changed = action.patch.state ? stateLabels[action.patch.state] : "Coordinate aggiornate";
       return update(current, { ...scenario, stops }, `Ordine ${action.id} · ${changed}.`);
+    }
+    case "resize-slots": {
+      const minutes = action.minutes;
+      if (!validSlotDuration(minutes) || minutes === scenario.slotMinutes) return current;
+      const stops = scenario.stops.map(stop => resizeSlots(stop, scenario.slotMinutes, minutes));
+      const cleared = stops.filter((stop, index) => !stop.slots && scenario.stops[index]?.slots).map(stop => stop.id);
+      const affected = cleared.length ? ` Riseleziona gli ordini ${cleared.join(", ")}.` : "";
+      return update(current, { ...scenario, slotMinutes: minutes, stops }, `Durata timeslot impostata a ${minutes} min.${affected}`);
+    }
+    case "select-slots": {
+      const { slotMinutes } = scenario;
+      const { first, last } = action;
+      const stop = scenario.stops.find(item => item.id === action.id);
+      if (!stop || !isSlotStart(first, slotMinutes) || !isSlotStart(last, slotMinutes)
+        || !Number.isSafeInteger(Math.max(first, last) + slotMinutes)) return current;
+      const slots = { start: Math.min(first, last), count: Math.abs(first - last) / slotMinutes + 1 };
+      if (stop.slots?.start === slots.start && stop.slots.count === slots.count) return current;
+      const stops = scenario.stops.map(item => item === stop ? { ...stop, slots } : item);
+      const end = slots.start + slots.count * slotMinutes;
+      return update(current, { ...scenario, stops }, `Ordine ${action.id} · timeslot ${formatTime(slots.start)}–${formatTime(end)}.`);
     }
     case "remove": return update(current, { ...scenario, stops: scenario.stops.filter(stop => stop.id !== action.id) },
       `Rimosso ordine ${action.id}.`);

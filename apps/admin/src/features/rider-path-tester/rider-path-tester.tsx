@@ -5,8 +5,9 @@ import type { Coordinates } from "../rider-path";
 import { RouteMap, type MapPoint, type MapTarget } from "./route-map";
 import {
   coordinates, formatDistance, formatTime, initialSimulation, nextStopId, pointDraft, roundMinutes, scenarioTime,
-  simulate, stateLabels, timeInput, timeWindow, type PointDraft, type StopState
+  simulate, stateLabels, timeInput, timeWindow, validSlotDuration, type PointDraft, type StopDraft, type StopState
 } from "./simulation";
+import { TimeslotPicker } from "./timeslot-picker";
 import type { TimedRoute } from "./timed-route";
 import styles from "./rider-path-tester.module.css";
 
@@ -74,6 +75,8 @@ function RouteList({ route, deadlines }: { route: TimedRoute; deadlines: Map<str
 export function RiderPathTester() {
   const [{ scenario, comparison, events }, dispatch] = useReducer(simulate, undefined, initialSimulation);
   const [target, setTarget] = useState<MapTarget | null>(null);
+  const [slotEditor, setSlotEditor] = useState<{ kind: "map" | "card"; id: string } | null>(null);
+  const [durationDraft, setDurationDraft] = useState<string | null>(null);
   const [mapVersion, setMapVersion] = useState(0);
   const rider = coordinates(scenario.position);
   const pizzeria = coordinates(scenario.store);
@@ -86,18 +89,21 @@ export function RiderPathTester() {
   for (const stop of scenario.stops) {
     const point = coordinates(stop.point);
     if (point && stop.state !== "completed") points.push({ target: { kind: "stop", id: stop.id }, point, label: stop.id });
-    const window = timeWindow(stop);
+    const window = timeWindow(stop, scenario.slotMinutes);
     if (window) deadlines.set(stop.id, window.ends);
   }
   const route = comparison?.suggested;
   const rejected = comparison?.rejected;
   const baseline = comparison?.baseline;
+  const editingOnMap = slotEditor?.kind === "map" ? scenario.stops.find(stop => stop.id === slotEditor.id) : undefined;
+  const editorPoint = editingOnMap ? coordinates(editingOnMap.point) : null;
 
   function isSelected(candidate: MapTarget): boolean {
     return target?.kind === candidate.kind && (candidate.kind !== "stop" || (target.kind === "stop" && target.id === candidate.id));
   }
 
   function selectPoint(candidate: MapTarget) {
+    setSlotEditor(null);
     setTarget(isSelected(candidate) ? null : candidate);
   }
 
@@ -112,12 +118,19 @@ export function RiderPathTester() {
       onSelect={() => selectPoint(kind)} onChange={value => changePoint(kind, value)} />;
   }
 
+  function timeslotPicker(stop: StopDraft) {
+    return <TimeslotPicker key={`${stop.id}:${scenario.slotMinutes}`} stop={stop} minutes={scenario.slotMinutes} now={scenario.now}
+      onSelect={(first, last) => dispatch({ type: "select-slots", id: stop.id, first, last })} />;
+  }
+
   return <main className={styles.page}>
     <header className={styles.header}>
       <h1>Tester percorso rider</h1>
       <button type="button" className={styles.secondary} onClick={() => {
         dispatch({ type: "reset" });
         setTarget(null);
+        setSlotEditor(null);
+        setDurationDraft(null);
         setMapVersion(version => version + 1);
       }}>Ripristina esempio</button>
     </header>
@@ -136,6 +149,17 @@ export function RiderPathTester() {
             dispatch({ type: "change", patch: { [key]: value }, message: `${label} · ${value || "—"}.` });
           }} />
         </label>)}
+        <label>Durata timeslot (min)
+          <input type="number" min={1} max={120} step={1} value={durationDraft ?? scenario.slotMinutes}
+            aria-invalid={durationDraft !== null && !validSlotDuration(Number(durationDraft)) ? true : undefined}
+            onChange={event => setDurationDraft(event.target.value)}
+            onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
+            onBlur={event => {
+              const minutes = event.currentTarget.valueAsNumber;
+              if (validSlotDuration(minutes)) dispatch({ type: "resize-slots", minutes });
+              setDurationDraft(null);
+            }} />
+        </label>
       </div>
     </fieldset>
     <div className={styles.layout}>
@@ -157,27 +181,40 @@ export function RiderPathTester() {
             {pointFields({ kind: "store" }, scenario.store)}
           </fieldset>
         </div>
-        {scenario.stops.map(stop => <fieldset className={styles.panel} key={stop.id}>
-          <legend>{stop.id}</legend>
-          {pointFields({ kind: "stop", id: stop.id }, stop.point)}
-          <div className={`${styles.coordinates} ${styles.windows}`}>
-            <label>Inizio fascia<input type="time" value={stop.starts}
-              onChange={event => dispatch({ type: "stop", id: stop.id, patch: { starts: event.target.value } })} /></label>
-            <label>Fine fascia<input type="time" value={stop.ends}
-              onChange={event => dispatch({ type: "stop", id: stop.id, patch: { ends: event.target.value } })} /></label>
-          </div>
-          <div className={styles.stopActions}>
-            <select aria-label="Stato" value={stop.state} onChange={event =>
-              dispatch({ type: "stop", id: stop.id, patch: { state: event.target.value as StopState } })}>
-              {Object.entries(stateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
-            </select>
-            <button type="button" className={styles.secondary} onClick={() => {
-              if (target?.kind === "stop" && target.id === stop.id) setTarget(null);
-              dispatch({ type: "remove", id: stop.id });
-            }}>Rimuovi tappa</button>
-          </div>
-        </fieldset>)}
+        {scenario.stops.map(stop => {
+          const window = timeWindow(stop, scenario.slotMinutes);
+          const showPicker = slotEditor?.kind === "card" && slotEditor.id === stop.id;
+          return <fieldset className={styles.panel} key={stop.id}>
+            <legend>{stop.id}</legend>
+            {pointFields({ kind: "stop", id: stop.id }, stop.point)}
+            <div className={styles.slotSummary}>
+              <button type="button" className={styles.secondary} aria-expanded={showPicker} onClick={() => {
+                setTarget(null);
+                setSlotEditor(showPicker ? null : { kind: "card", id: stop.id });
+              }}>Timeslot</button>
+              <span className={window ? undefined : styles.slotMissing}>
+                {window ? `${formatTime(window.starts)}–${formatTime(window.ends)}` : "Seleziona timeslot"}
+              </span>
+            </div>
+            {showPicker && timeslotPicker(stop)}
+            <div className={styles.stopActions}>
+              <select aria-label="Stato" value={stop.state} onChange={event => {
+                const state = event.target.value as StopState;
+                if (state === "completed" && slotEditor?.kind === "map" && slotEditor.id === stop.id) setSlotEditor(null);
+                dispatch({ type: "stop", id: stop.id, patch: { state } });
+              }}>
+                {Object.entries(stateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
+              </select>
+              <button type="button" className={styles.secondary} onClick={() => {
+                if (target?.kind === "stop" && target.id === stop.id) setTarget(null);
+                if (slotEditor?.id === stop.id) setSlotEditor(null);
+                dispatch({ type: "remove", id: stop.id });
+              }}>Rimuovi tappa</button>
+            </div>
+          </fieldset>;
+        })}
         <button type="button" className={styles.add} onClick={() => {
+          setSlotEditor(null);
           setTarget({ kind: "stop", id: nextStopId(scenario.nextStop) });
           dispatch({ type: "add" });
         }}>Aggiungi tappa</button>
@@ -189,6 +226,10 @@ export function RiderPathTester() {
             <dl><dt>Distanza totale</dt><dd>{route?.legs.length ? formatDistance(route.distanceKm) : "—"}</dd></dl>
           </div>
           <RouteMap key={mapVersion} points={points} origin={origin} route={route} rejected={rejected} target={target}
+            editor={editingOnMap && editorPoint && editingOnMap.state !== "completed"
+              ? { id: editingOnMap.id, point: editorPoint, content: timeslotPicker(editingOnMap) } : undefined}
+            onEditStop={id => setSlotEditor({ kind: "map", id })}
+            onCloseEditor={id => setSlotEditor(current => current?.kind === "map" && current.id === id ? null : current)}
             onPoint={(selected: MapTarget, point: Coordinates) => {
               changePoint(selected, pointDraft(point));
               setTarget(null);

@@ -83,11 +83,7 @@
 }
 
 .parameterFields {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.windows {
-  margin-top: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .panel legend {
@@ -212,12 +208,86 @@
   border-radius: 12px;
   background: var(--pizzaos-color-background);
   isolation: isolate;
+  overflow: hidden;
 }
 
-.placing,
-.placing :global(.leaflet-container),
+.mapSurface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.placing .mapSurface,
 .placing :global(.leaflet-interactive) {
   cursor: crosshair;
+}
+
+.slotSummary,
+.slotHeading,
+.slotDays {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.slotSummary {
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slotMissing {
+  color: var(--pizzaos-color-critical-foreground);
+}
+
+.slotPicker {
+  margin-top: 8px;
+}
+
+.slotHeading {
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.slotDays button,
+.slotOption {
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 6px;
+  background: var(--pizzaos-color-background-accent);
+  color: var(--pizzaos-color-foreground);
+  cursor: pointer;
+}
+
+.slotDays button {
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.slotDays button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.slotOptions {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  max-height: 158px;
+  padding: 3px 6px 3px 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.slotOption {
+  min-height: 40px;
+  padding: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slotOption[aria-pressed="true"] {
+  border-color: var(--pizzaos-color-primary);
+  background: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
 }
 
 .marker span {

@@ -1,0 +1,1 @@
+- [x] **timeslot**: Rendere modificabili i timeslot da scheda e marker, preservando la geometria della mappa.

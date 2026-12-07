@@ -1,8 +1,78 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const admin = "http://admin.localhost:3202";
 const rider = "http://rider.localhost:3202";
 const osmTile = /^https:\/\/(?:[a-z]+\.)?tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png(?:\?.*)?$/;
+
+function stopCard(page: Page, id: string) {
+  return page.getByRole("group", { name: id, exact: true });
+}
+
+function slotEditor(container: Page | Locator, id: string) {
+  return container.getByRole("group", { name: `Timeslot ordine ${id}`, exact: true });
+}
+
+function slot(editor: Locator, label: string) {
+  return editor.getByRole("button", { name: label, exact: true });
+}
+
+async function chooseWindow(page: Page, id: string, first: string, last: string) {
+  const card = stopCard(page, id);
+  await card.getByRole("button", { name: "Timeslot", exact: true }).click();
+  const editor = slotEditor(card, id);
+  await slot(editor, first).click();
+  await slot(editor, last).click();
+}
+
+async function tileLayout(map: Locator) {
+  return map.evaluate((region, tileUrlPattern) => {
+    const tileUrl = new RegExp(tileUrlPattern);
+    const bounds = region.getBoundingClientRect();
+    const tiles = Array.from(region.querySelectorAll("img")).flatMap((image) => {
+      const { left, top, right, bottom } = image.getBoundingClientRect();
+      if (!tileUrl.test(image.src) || !image.complete || !image.naturalWidth ||
+        left >= bounds.right || right <= bounds.left || top >= bounds.bottom || bottom <= bounds.top) return [];
+      const path = new URL(image.src).pathname;
+      const zoom = Number(path.split("/")[1]);
+      return [{ path, zoom, left: Math.round(left - bounds.left), top: Math.round(top - bounds.top) }];
+    }).sort((left, right) => left.path.localeCompare(right.path));
+    return { width: Math.round(bounds.width), height: Math.round(bounds.height), tiles };
+  }, osmTile.source);
+}
+
+async function expectMapClipping(map: Locator) {
+  const mapBounds = await map.boundingBox();
+  if (!mapBounds) throw new Error("Expected a visible map");
+  for (const control of [map.getByRole("button", { name: "Ingrandisci" }), map.getByRole("button", { name: "Riduci" }),
+    map.getByRole("link", { name: /OpenStreetMap/ })]) {
+    await expect(control).toBeVisible();
+    const bounds = await control.boundingBox();
+    if (!bounds) throw new Error("Expected a visible map control");
+    expect(bounds.x).toBeGreaterThanOrEqual(mapBounds.x);
+    expect(bounds.y).toBeGreaterThanOrEqual(mapBounds.y);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(mapBounds.x + mapBounds.width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(mapBounds.y + mapBounds.height);
+  }
+  await expect(map.locator("svg path, svg polyline").first()).toBeVisible();
+
+  const clipped = await map.evaluate((region, tileUrlPattern) => {
+    const tileUrl = new RegExp(tileUrlPattern);
+    const rect = region.getBoundingClientRect();
+    const mapImages = Array.from(region.querySelectorAll("img")).filter((image) => tileUrl.test(image.src));
+    const mapLines = Array.from(region.querySelectorAll("svg path, svg polyline"));
+    return [...mapImages, ...mapLines].every((layer) => {
+      for (let ancestor = layer.parentElement; ancestor && region.contains(ancestor); ancestor = ancestor.parentElement) {
+        const { overflowX, overflowY, clipPath } = getComputedStyle(ancestor);
+        const clipsOverflow = overflowX !== "visible" && overflowY !== "visible";
+        const bounds = ancestor.getBoundingClientRect();
+        if ((clipsOverflow || clipPath !== "none") && bounds.left >= rect.left - 1 && bounds.top >= rect.top - 1 &&
+          bounds.right <= rect.right + 1 && bounds.bottom <= rect.bottom + 1) return true;
+      }
+      return false;
+    });
+  }, osmTile.source);
+  expect(clipped).toBe(true);
+}
 
 test.beforeEach(async ({ context }) => {
   await context.route(osmTile, (route) => route.fulfill({
@@ -108,12 +178,14 @@ test("the route tester simulates pickups and deliveries from editable stops on t
   const speed = page.getByLabel("Velocità effettiva (km/h)", { exact: true });
   const deliveryTime = page.getByLabel("Tempo per consegna (min)", { exact: true });
   const pickupTime = page.getByLabel("Tempo di ritiro (min)", { exact: true });
+  const slotDuration = page.getByLabel("Durata timeslot (min)", { exact: true });
   const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
   const log = page.getByRole("region", { name: "Registro eventi" });
   await expect(clock).toHaveValue("19:15");
   await expect(speed).toHaveValue("15");
   await expect(deliveryTime).toHaveValue("3");
   await expect(pickupTime).toHaveValue("4");
+  await expect(slotDuration).toHaveValue("30");
   await expect(page.getByRole("heading", { name: "Sequenza", exact: true })).toBeVisible();
   await expect(map.getByRole("link", { name: /OpenStreetMap/ })).toBeVisible();
   await expect(log).toBeVisible();
@@ -147,8 +219,9 @@ test("the route tester simulates pickups and deliveries from editable stops on t
   await longitude.fill("8.88");
   await expect(latitude).toHaveValue("45.63");
   await expect(longitude).toHaveValue("8.88");
-  await stop.getByLabel("Inizio fascia", { exact: true }).fill("19:20");
-  await stop.getByLabel("Fine fascia", { exact: true }).fill("22:00");
+  await expect(stop).toContainText("19:00–19:30");
+  await chooseWindow(page, "C", "19:00–19:30", "21:30–22:00");
+  await expect(stop).toContainText("19:00–22:00");
   await state.selectOption({ label: "Da ritirare" });
   await expect(page.getByText("Giro attuale", { exact: true })).toBeVisible();
   for (const exampleStop of [firstExampleStop, secondExampleStop]) {
@@ -187,6 +260,109 @@ test("the route tester simulates pickups and deliveries from editable stops on t
   await expect(log).not.toContainText(/19:20|\bC\b/);
 });
 
+test("the route tester shares slot selections between a stop card and its map marker", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  await page.goto(`${admin}/tester/rider-path`);
+
+  const duration = page.getByLabel("Durata timeslot (min)", { exact: true });
+  const card = stopCard(page, "A");
+  const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
+  const marker = map.getByRole("button", { name: "A", exact: true });
+  const mapEditor = slotEditor(map, "A");
+  const cardEditor = slotEditor(card, "A");
+  await expect(card).toContainText("19:00–19:30");
+  await expect(stopCard(page, "B")).toContainText("19:30–20:00");
+
+  await marker.click();
+  await expect(slot(mapEditor, "19:00–19:30")).toHaveAttribute("aria-pressed", "true");
+  await slot(mapEditor, "20:00–20:30").click();
+  await expect(card).toContainText("20:00–20:30");
+  await expect(slot(mapEditor, "19:00–19:30")).toHaveAttribute("aria-pressed", "false");
+  await slot(mapEditor, "19:00–19:30").click();
+  await expect(card).toContainText("19:00–20:30");
+  await expect(slot(mapEditor, "19:30–20:00")).toHaveAttribute("aria-pressed", "true");
+  await slot(mapEditor, "19:00–19:30").click();
+  await expect(card).toContainText("19:00–19:30");
+  await expect(slot(mapEditor, "19:30–20:00")).toHaveAttribute("aria-pressed", "false");
+  await map.getByRole("button", { name: "Chiudi timeslot", exact: true }).click();
+
+  await card.getByRole("button", { name: "Timeslot", exact: true }).click();
+  await duration.fill("15");
+  await expect(slot(cardEditor, "19:00–19:30")).toHaveAttribute("aria-pressed", "true");
+  await expect(slot(cardEditor, "19:15–19:30")).toHaveCount(0);
+  await duration.press("Enter");
+  await expect(slot(cardEditor, "19:00–19:15")).toHaveAttribute("aria-pressed", "true");
+  await expect(slot(cardEditor, "19:15–19:30")).toHaveAttribute("aria-pressed", "true");
+
+  await duration.fill("0");
+  await duration.press("Tab");
+  await expect(duration).toHaveValue("15");
+  await expect(slot(cardEditor, "19:15–19:30")).toHaveAttribute("aria-pressed", "true");
+  await duration.fill("45");
+  await duration.press("Tab");
+  await expect(duration).toHaveValue("45");
+  await expect(card).toContainText("Seleziona timeslot");
+  await expect(page.getByRole("region", { name: "Registro eventi" })).toContainText(/timeslot/i);
+
+  await slot(cardEditor, "18:45–19:30").click();
+  await marker.click();
+  await expect(slot(mapEditor, "18:45–19:30")).toHaveAttribute("aria-pressed", "true");
+});
+
+for (const [layout, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
+  test.describe(layout, () => {
+    const mobile = layout === "mobile";
+    test.use({ viewport, isMobile: mobile, hasTouch: mobile });
+
+    test("the map retains its zoom, framing and clipping through stop placement", async ({ context, page }) => {
+      await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+      await page.goto(`${admin}/tester/rider-path`);
+
+      const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
+      const reference = stopCard(page, "A");
+      const target = map.getByRole("button", { name: "A", exact: true });
+      const card = stopCard(page, "B");
+      const placement = card.getByRole("button", { name: "Posiziona sulla mappa", exact: true });
+      const activate = (control: Locator) => mobile ? control.tap() : control.click();
+      await reference.getByLabel("Latitudine", { exact: true }).fill("45.61265");
+      await reference.getByLabel("Longitudine", { exact: true }).fill("8.8523");
+      await map.scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await tileLayout(map)).tiles.length).toBeGreaterThan(0);
+      const defaultLayout = await tileLayout(map);
+      const defaultZoom = Math.max(...defaultLayout.tiles.map(({ zoom }) => zoom));
+      await activate(map.getByRole("button", { name: "Ingrandisci", exact: true }));
+      await expect.poll(async () => {
+        const { tiles } = await tileLayout(map);
+        return [...new Set(tiles.map(({ zoom }) => zoom))];
+      }).toEqual([defaultZoom + 1]);
+      const original = await tileLayout(map);
+      await expectMapClipping(map);
+
+      await activate(placement);
+      await expect(placement).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(() => tileLayout(map)).toEqual(original);
+      await expectMapClipping(map);
+
+      await activate(placement);
+      await expect(placement).toHaveAttribute("aria-pressed", "false");
+      await expect.poll(() => tileLayout(map)).toEqual(original);
+      await expectMapClipping(map);
+
+      await activate(placement);
+      await activate(target);
+      await expect(placement).toHaveAttribute("aria-pressed", "false");
+      await expect(slotEditor(map, "A")).toHaveCount(0);
+      await expect(slotEditor(map, "B")).toHaveCount(0);
+      for (const coordinate of ["Latitudine", "Longitudine"]) {
+        await expect.poll(async () => Number(await card.getByLabel(coordinate, { exact: true }).inputValue()))
+          .toBeCloseTo(Number(await reference.getByLabel(coordinate, { exact: true }).inputValue()), 5);
+      }
+      await expect.poll(() => tileLayout(map)).toEqual(original);
+      await expectMapClipping(map);
+    });
+  });
+}
+
 test("the route tester keeps the onboard route and logs an incompatible return", async ({ context, page }) => {
   await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
   await page.goto(`${admin}/tester/rider-path`);
@@ -198,12 +374,15 @@ test("the route tester keeps the onboard route and logs an incompatible return",
     await group.getByLabel("Latitudine").fill("45.611828");
     await group.getByLabel("Longitudine").fill(longitude);
   }
-  await onboard.getByLabel("Fine fascia").fill("19:25");
+  const slotDuration = page.getByLabel("Durata timeslot (min)", { exact: true });
+  await slotDuration.fill("1");
+  await slotDuration.press("Enter");
+  await chooseWindow(page, "A", "19:15–19:16", "19:24–19:25");
   await page.getByRole("button", { name: "Aggiungi tappa" }).click();
   const pending = page.getByRole("group", { name: "C", exact: true });
   await pending.getByLabel("Latitudine").fill("45.611828");
   await pending.getByLabel("Longitudine").fill("8.861");
-  await pending.getByLabel("Fine fascia").fill("19:27");
+  await chooseWindow(page, "C", "19:15–19:16", "19:26–19:27");
 
   const conflict = page.getByRole("alert").filter({ hasText: "Conflitto di rientro" });
   await expect(conflict).toBeVisible();

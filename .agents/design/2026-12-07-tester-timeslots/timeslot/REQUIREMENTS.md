@@ -1,0 +1,7 @@
+# Requisiti
+
+- La durata globale parte da 30 minuti. Accetta interi da 1 a 120, applicati quando il campo perde il focus o si usa Invio. Un valore invalido conserva la durata corrente. La griglia parte da mezzanotte del primo giorno simulato e gli slot restano interi oltre la mezzanotte.
+- Le fasce si scelgono soltanto come timeslot. Il primo clic seleziona uno slot, il secondo costruisce l'intervallo contiguo dall'uno all'altro e il successivo ricomincia. Nell'esempio A ha 19:00–19:30 e B ha 19:30–20:00. Una nuova tappa alle 19:15 con durata 30 ha subito 19:00–19:30.
+- La scheda e il marker di una consegna mostrano lo stesso valore. L'editor aperto sulla mappa rimane utilizzabile al ricalcolo. Quando «Posiziona sulla mappa» è attivo, un clic mappa o marker imposta le coordinate, lasciando chiuso l'editor degli orari. Rider e pizzeria sono riferimenti di posizione.
+- Cambiando da 30 a 15 minuti una fascia 19:00–19:30 resta esattamente quella e seleziona due slot. Cambiando da 30 a 45 una fascia 19:00–19:30 viene svuotata e la tappa richiede una nuova selezione. Una tappa a bordo o in consegna senza timeslot impedisce di proporre il rientro. Il ricalcolo e il registro riflettono le modifiche.
+- Attivare, annullare e completare il posizionamento conserva zoom, inquadratura e ritaglio della mappa sia su desktop sia su mobile. Tile, controlli e tracciato restano nel riquadro. La mappa resta quella di Busto Arsizio.
