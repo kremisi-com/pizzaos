@@ -37,6 +37,7 @@
 }
 
 .editor,
+.preview,
 .origins {
   display: grid;
   gap: 14px;
@@ -58,10 +59,35 @@
 }
 
 .result {
-  position: sticky;
-  top: 24px;
   padding: clamp(14px, 2vw, 24px);
   box-shadow: var(--pizzaos-elevation-card);
+}
+
+.result > h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.result > .add {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.result > .add:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.parameters {
+  margin-bottom: 20px;
+}
+
+.parameterFields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.windows {
+  margin-top: 12px;
 }
 
 .panel legend {
@@ -127,6 +153,24 @@
   font-weight: 600;
 }
 
+.place {
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--pizzaos-color-primary);
+  text-decoration: underline;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.place[aria-pressed="true"] {
+  padding-inline: 5px;
+  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-primary);
+}
+
 .add {
   background: var(--pizzaos-color-primary);
   color: var(--pizzaos-color-primary-foreground);
@@ -162,14 +206,54 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  height: auto;
+  height: clamp(290px, 42vw, 430px);
   margin-top: 16px;
   border: 1px solid var(--pizzaos-color-border);
   border-radius: 12px;
-  background: linear-gradient(var(--pizzaos-color-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--pizzaos-color-border) 1px, transparent 1px),
-    var(--pizzaos-color-background);
-  background-size: 27px 27px;
+  background: var(--pizzaos-color-background);
+  isolation: isolate;
+}
+
+.placing,
+.placing :global(.leaflet-container),
+.placing :global(.leaflet-interactive) {
+  cursor: crosshair;
+}
+
+.marker span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  font: 700 12px/1 var(--pizzaos-font-family);
+  box-shadow: 0 1px 5px #1f202366;
+}
+
+.originMarker {
+  background: #123849;
+}
+
+.customerMarker {
+  background: #a83b1c;
+}
+
+.conflict {
+  margin-top: 16px;
+  padding: 13px;
+  border: 1px solid var(--pizzaos-color-critical-foreground);
+  border-radius: 8px;
+  background: var(--pizzaos-color-critical-soft);
+  color: var(--pizzaos-color-critical-foreground);
+}
+
+.conflict p,
+.conflict ul {
+  margin: 6px 0 0;
+  color: inherit;
 }
 
 .sequence {
@@ -182,14 +266,53 @@
   border-bottom: 1px solid var(--pizzaos-color-border);
 }
 
-.sequence li span {
-  float: inline-end;
+.leg {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legNotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--pizzaos-color-foreground-muted);
+  font-size: .8rem;
+}
+
+.legNotes strong {
+  margin: 0;
+}
+
+.events {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pizzaos-color-border);
+  font-size: .85rem;
+}
+
+.events time {
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 800px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .result { position: static; grid-row: 1; }
+  .preview { grid-row: 1; }
+  .parameterFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 480px) {

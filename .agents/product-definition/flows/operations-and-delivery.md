@@ -19,7 +19,11 @@ L'area rider usa la posizione del dispositivo come origine di un giro aperto che
 
 La posizione viene richiesta quando ci sono almeno due tappe da ordinare, quando la lista cambia e con **Aggiorna**. Le assegnazioni e le transizioni passano dal servizio e aggiornano la lista aperta tramite le revisioni esistenti. Se il GPS è negato o non disponibile, la vista mostra «Posizione non disponibile. Percorso calcolato dalla sede.» e usa le coordinate della sede per ciascun giro. Le coordinate del dispositivo restano nel browser. L'ordine suggerito non limita le azioni sulle consegne.
 
-Su `/tester/rider-path` del dominio admin, operatori di sede e superadmin possono simulare la posizione, la pizzeria, le tappe e i loro stati, confrontando sequenza, distanze e tracciato. Il tester usa lo stesso calcolo dell'area rider. Lo scenario vive nella pagina e non modifica ordini o assegnazioni. L'accesso usa la sessione operativa e la separazione fra host admin e rider. [Requisiti e contratto](../../design/2026-12-07-rider-path/design.md).
+Su `/tester/rider-path` del dominio admin, operatori di sede e superadmin simulano orario, posizione, pizzeria, fasce e carico degli ordini su una mappa OpenStreetMap di Busto Arsizio. L'esempio ripristinabile usa 15 km/h effettivi in linea d'aria, 3 minuti per cliente e 4 minuti per ritiro. L'orologio avanza su comando o eseguendo una tappa. Ogni evento rilevante entra nel registro locale con l'ora simulata.
+
+Il tester valuta anche l'inizio della fascia e confronta il giro a bordo con le varianti che passano in pizzeria prima delle nuove consegne. Gli ordini ritirabili nella stessa sosta condividono il tempo di ritiro. Un rientro suggerito preserva la puntualità degli ordini a bordo e non aumenta i loro ritardi già stimati. Se il nuovo carico può essere puntuale soltanto a costo di peggiorare il giro a bordo, il tester conserva il giro attuale ed espone gli ordini in conflitto con orari stimati e scadenza. Se il nuovo carico è in ritardo in tutte le varianti, mostra il giro compatibile con il carico a bordo e il ritardo stimato.
+
+La distanza in linea d'aria è condivisa con l'area rider. Fasce, ritiri e conflitti di questo incremento appartengono al tester e lo scenario rimane locale alla pagina. La lista operativa rider conserva il suo calcolo. L'accesso al tester usa la sessione operativa e la separazione fra host admin e rider. [Requisiti e contratto del tester](../../design/2026-12-07-rider-timed-tester/design.md).
 
 ## Alternative e casi limite
 

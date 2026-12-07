@@ -2,6 +2,14 @@ import { expect, test } from "@playwright/test";
 
 const admin = "http://admin.localhost:3202";
 const rider = "http://rider.localhost:3202";
+const osmTile = /^https:\/\/(?:[a-z]+\.)?tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png(?:\?.*)?$/;
+
+test.beforeEach(async ({ context }) => {
+  await context.route(osmTile, (route) => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dce4d9"/></svg>',
+  }));
+});
 
 test("dedicated homes and login ignore area and external callback overrides", async ({ page }) => {
   for (const [origin, title, callback] of [[admin, "Accesso ristorante", "/operazioni"], [rider, "Accesso rider", "/rider"]] as const) {
@@ -88,48 +96,125 @@ test("the route tester requires a verified live administrative session on the ad
   }
 });
 
-test("the route tester simulates GPS, editable stops and an in-memory reset", async ({ context, page }) => {
+test("the route tester simulates pickups and deliveries from editable stops on the Busto Arsizio map", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  const [tileResponse] = await Promise.all([
+    page.waitForResponse((response) => osmTile.test(response.url())),
+    page.goto(`${admin}/tester/rider-path`, { waitUntil: "domcontentloaded" }),
+  ]);
+  expect(tileResponse.ok()).toBe(true);
+
+  const clock = page.getByLabel("Ora simulata", { exact: true });
+  const speed = page.getByLabel("Velocità effettiva (km/h)", { exact: true });
+  const deliveryTime = page.getByLabel("Tempo per consegna (min)", { exact: true });
+  const pickupTime = page.getByLabel("Tempo di ritiro (min)", { exact: true });
+  const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
+  const log = page.getByRole("region", { name: "Registro eventi" });
+  await expect(clock).toHaveValue("19:15");
+  await expect(speed).toHaveValue("15");
+  await expect(deliveryTime).toHaveValue("3");
+  await expect(pickupTime).toHaveValue("4");
+  await expect(page.getByRole("heading", { name: "Sequenza", exact: true })).toBeVisible();
+  await expect(map.getByRole("link", { name: /OpenStreetMap/ })).toBeVisible();
+  await expect(log).toBeVisible();
+
+  const firstExampleStop = page.getByRole("group", { name: /^(Tappa )?A$/ });
+  const secondExampleStop = page.getByRole("group", { name: /^(Tappa )?B$/ });
+  const firstExampleLatitude = firstExampleStop.getByLabel("Latitudine", { exact: true });
+  const firstExampleLongitude = firstExampleStop.getByLabel("Longitudine", { exact: true });
+  await firstExampleLatitude.fill("45.63");
+  await firstExampleLongitude.fill("8.88");
+  await firstExampleStop.getByRole("button", { name: "Posiziona sulla mappa", exact: true }).click();
+  const mapBounds = await map.boundingBox();
+  if (!mapBounds) throw new Error("Expected a visible map");
+  await map.click({ position: { x: mapBounds.width / 2 + 20, y: mapBounds.height / 2 + 15 } });
+  await expect.poll(async () => Number(await firstExampleLatitude.inputValue())).toBeCloseTo(45.611828, 2);
+  await expect.poll(async () => Number(await firstExampleLongitude.inputValue())).toBeCloseTo(8.852122, 2);
+
+  await clock.fill("19:20");
+  await speed.fill("18");
+  await pickupTime.fill("5");
+  await deliveryTime.fill("2");
+  await expect(log).toContainText(/19:20/);
+  await expect(log).toContainText(/velocità/i);
+
+  await page.getByRole("button", { name: "Aggiungi tappa", exact: true }).click();
+  const stop = page.getByRole("group", { name: /^(Tappa )?C$/ });
+  const state = stop.getByLabel("Stato", { exact: true });
+  const latitude = stop.getByLabel("Latitudine", { exact: true });
+  const longitude = stop.getByLabel("Longitudine", { exact: true });
+  await latitude.fill("45.63");
+  await longitude.fill("8.88");
+  await expect(latitude).toHaveValue("45.63");
+  await expect(longitude).toHaveValue("8.88");
+  await stop.getByLabel("Inizio fascia", { exact: true }).fill("19:20");
+  await stop.getByLabel("Fine fascia", { exact: true }).fill("22:00");
+  await state.selectOption({ label: "Da ritirare" });
+  await expect(page.getByText("Giro attuale", { exact: true })).toBeVisible();
+  for (const exampleStop of [firstExampleStop, secondExampleStop]) {
+    await exampleStop.getByRole("button", { name: "Rimuovi tappa", exact: true }).click();
+  }
+  await expect(log).toContainText(/aggiunt[oa].*\bC\b|\bC\b.*aggiunt[oa]/i);
+  await expect(log).toContainText(/rimoss[oa]|rimozione|scart/i);
+  await expect(log).toContainText(/ricalcol/i);
+
+  const next = page.getByRole("button", { name: "Esegui prossima tappa", exact: true });
+  await next.click();
+  await expect(state.locator("option:checked")).toHaveText("A bordo");
+  await expect(clock).not.toHaveValue("19:20");
+  await expect(log).toContainText(/ritir\w*.*\bC\b|\bC\b.*ritir\w*/i);
+  const afterPickup = await clock.inputValue();
+  await expect(log).toContainText(afterPickup);
+  await next.click();
+  await expect(state.locator("option:checked")).toHaveText("Consegnata");
+  await expect(clock).not.toHaveValue(afterPickup);
+  await expect(log).toContainText(/consegn\w*.*\bC\b|\bC\b.*consegn\w*/i);
+  await expect(log).toContainText(await clock.inputValue());
+  const origin = page.getByRole("group", { name: "Posizione rider" });
+  await expect.poll(async () => Number(await origin.getByLabel("Latitudine", { exact: true }).inputValue()))
+    .toBeCloseTo(Number(await latitude.inputValue()), 5);
+  await expect.poll(async () => Number(await origin.getByLabel("Longitudine", { exact: true }).inputValue()))
+    .toBeCloseTo(Number(await longitude.inputValue()), 5);
+
+  await page.getByRole("button", { name: "Ripristina esempio" }).click();
+  await expect(clock).toHaveValue("19:15");
+  await expect(speed).toHaveValue("15");
+  await expect(deliveryTime).toHaveValue("3");
+  await expect(pickupTime).toHaveValue("4");
+  await expect(firstExampleStop).toBeVisible();
+  await expect(secondExampleStop).toBeVisible();
+  await expect(stop).toHaveCount(0);
+  await expect(log).not.toContainText(/19:20|\bC\b/);
+});
+
+test("the route tester keeps the onboard route and logs an incompatible return", async ({ context, page }) => {
   await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
   await page.goto(`${admin}/tester/rider-path`);
-  const sequence = page.getByRole("region", { name: "Sequenza" });
-  const stops = sequence.getByRole("listitem").getByText(/^[A-Z]$/);
-  const total = sequence.locator("dd").filter({ hasText: /km/ });
-  const gps = page.getByLabel("GPS disponibile", { exact: true });
-  await expect(page.getByText("Posizione rider", { exact: true })).toBeVisible();
-  await expect(page.getByText("Pizzeria", { exact: true })).toBeVisible();
-  await expect(stops).toHaveText(["A", "B"]);
-  await expect(sequence.getByText("Distanza totale", { exact: true })).toBeVisible();
-  await expect(total).toHaveText(/0,4\d*\s*km/);
-
-  await gps.uncheck();
-  await expect(stops).toHaveText(["B", "A"]);
-  await gps.check();
-  await expect(stops).toHaveText(["A", "B"]);
-
+  const position = page.getByRole("group", { name: "Posizione rider" });
+  const pizzeria = page.getByRole("group", { name: "Pizzeria" });
+  const onboard = page.getByRole("group", { name: "A", exact: true });
+  await page.getByRole("group", { name: "B", exact: true }).getByRole("button", { name: "Rimuovi tappa" }).click();
+  for (const [group, longitude] of [[position, "8.85"], [pizzeria, "8.86"], [onboard, "8.83"]] as const) {
+    await group.getByLabel("Latitudine").fill("45.611828");
+    await group.getByLabel("Longitudine").fill(longitude);
+  }
+  await onboard.getByLabel("Fine fascia").fill("19:25");
   await page.getByRole("button", { name: "Aggiungi tappa" }).click();
-  const c = page.getByRole("group", { name: /^(Tappa )?C$/ });
-  const latitude = c.getByLabel("Latitudine", { exact: true });
-  await latitude.fill("");
-  await expect(page.getByText("Coordinate non valide", { exact: true })).toBeVisible();
-  await latitude.fill("41.9");
-  await c.getByLabel("Longitudine", { exact: true }).fill("12.49");
-  await expect(stops).toHaveText(["B", "A", "C"]);
-  await expect(total).toHaveText(/1,3\d*\s*km/);
+  const pending = page.getByRole("group", { name: "C", exact: true });
+  await pending.getByLabel("Latitudine").fill("45.611828");
+  await pending.getByLabel("Longitudine").fill("8.861");
+  await pending.getByLabel("Fine fascia").fill("19:27");
 
-  await c.getByLabel("Stato", { exact: true }).selectOption({ label: "In consegna" });
-  await expect(stops).toHaveText(["C", "A", "B"]);
-  await expect(total).toHaveText(/1,9\d*\s*km/);
-
-  await c.getByRole("button", { name: "Rimuovi tappa" }).click();
-  await expect(stops).toHaveText(["A", "B"]);
-
-  await gps.uncheck();
-  await page.getByRole("button", { name: "Ripristina esempio" }).click();
-  await expect(gps).toBeChecked();
-  await expect(stops).toHaveText(["A", "B"]);
-
-  await gps.uncheck();
-  await page.reload();
-  await expect(gps).toBeChecked();
-  await expect(stops).toHaveText(["A", "B"]);
+  const conflict = page.getByRole("alert").filter({ hasText: "Conflitto di rientro" });
+  await expect(conflict).toBeVisible();
+  await expect(conflict).toContainText(/A.*giro attuale.*con rientro.*fine fascia 19:25/);
+  const suggested = page.getByRole("region", { name: "Sequenza" }).getByRole("listitem").filter({ hasText: "Margine" });
+  await expect(suggested).toHaveCount(1);
+  await expect(suggested.first()).toContainText("A");
+  await expect(page.getByRole("region", { name: "Registro eventi" })).toContainText("Conflitto di rientro");
+  await page.getByText("Rientro scartato", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Giro attuale" })).toContainText("Ritiro C");
+  await page.getByRole("button", { name: "Esegui prossima tappa" }).click();
+  await expect(onboard.getByLabel("Stato").locator("option:checked")).toHaveText("Consegnata");
+  await expect(pending.getByLabel("Stato").locator("option:checked")).toHaveText("Da ritirare");
 });

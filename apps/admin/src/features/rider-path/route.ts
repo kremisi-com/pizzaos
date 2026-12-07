@@ -45,7 +45,7 @@ const toleranceKm = 1e-9;
 const exactLimit = 14;
 const maxImprovementPasses = 8;
 
-function distanceKm(from: Coordinates, to: Coordinates): number {
+export function distanceKm(from: Coordinates, to: Coordinates): number {
   const lat = (to.latitude - from.latitude) * radians / 2;
   const lon = (to.longitude - from.longitude) * radians / 2;
   const h = Math.sin(lat) ** 2 + Math.cos(from.latitude * radians) * Math.cos(to.latitude * radians) * Math.sin(lon) ** 2;

@@ -1,0 +1,1 @@
+- [x] **simulazione**: Confrontare i giri nel tester, rispettare fasce e carico e mostrare mappa, eventi e conflitti.

@@ -1,54 +1,30 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { planRiderRoute, validCoordinates, type Coordinates, type RouteStop } from "../rider-path";
-import { RoutePlot } from "./route-plot";
+import { useId, useReducer, useState } from "react";
+import type { Coordinates } from "../rider-path";
+import { RouteMap, type MapPoint, type MapTarget } from "./route-map";
+import {
+  coordinates, formatDistance, formatTime, initialSimulation, nextStopId, pointDraft, roundMinutes, scenarioTime,
+  simulate, stateLabels, timeInput, timeWindow, type PointDraft, type StopState
+} from "./simulation";
+import type { TimedRoute } from "./timed-route";
 import styles from "./rider-path-tester.module.css";
 
-type PointDraft = Record<keyof Coordinates, string>;
-type StopState = "ready" | "out_for_delivery" | "issue";
-
-interface StopDraft {
-  id: string;
-  point: PointDraft;
-  state: StopState;
-}
-
-const stateLabels: Record<StopState, string> = {
-  ready: "Pronta per partire",
-  out_for_delivery: "In consegna",
-  issue: "Problema segnalato"
-};
-const km = new Intl.NumberFormat("it-IT", { style: "unit", unit: "kilometer", maximumFractionDigits: 2 });
 const coordinateFields = [
   { axis: "latitude", label: "Latitudine", limit: 90 },
   { axis: "longitude", label: "Longitudine", limit: 180 }
 ] as const;
+const parameterFields = [
+  { key: "speed", label: "Velocità effettiva (km/h)", min: 0.1 },
+  { key: "delivery", label: "Tempo per consegna (min)", min: 0 },
+  { key: "pickup", label: "Tempo di ritiro (min)", min: 0 }
+] as const;
 
-const example: { position: PointDraft; store: PointDraft; gps: boolean; nextStop: number; stops: StopDraft[] } = {
-  position: { latitude: "41.9", longitude: "12.5" },
-  store: { latitude: "41.9", longitude: "12.504" },
-  gps: true,
-  nextStop: 2,
-  stops: [
-    { id: "A", point: { latitude: "41.9", longitude: "12.499" }, state: "ready" },
-    { id: "B", point: { latitude: "41.9", longitude: "12.503" }, state: "ready" }
-  ]
-};
-
-function coordinates(point: PointDraft): Coordinates | null {
-  const value = { latitude: Number(point.latitude), longitude: Number(point.longitude) };
-  return point.latitude !== "" && point.longitude !== "" && validCoordinates(value) ? value : null;
-}
-
-function stopId(index: number): string {
-  const letter = String.fromCharCode(65 + index % 26);
-  return index < 26 ? letter : `${letter}${Math.floor(index / 26)}`;
-}
-
-function CoordinateFields({ point, disabled = false, onChange }: {
+function CoordinateFields({ point, disabled = false, selected, onSelect, onChange }: {
   point: PointDraft;
   disabled?: boolean;
+  selected: boolean;
+  onSelect: () => void;
   onChange: (point: PointDraft) => void;
 }) {
   const errorId = useId();
@@ -63,90 +39,194 @@ function CoordinateFields({ point, disabled = false, onChange }: {
         </label>
       ))}
     </div>
+    {!disabled && <button type="button" className={styles.place} aria-pressed={selected} onClick={onSelect}>
+      Posiziona sulla mappa
+    </button>}
     {invalid && <p className={styles.invalid} id={errorId}>Coordinate non valide</p>}
   </>;
 }
 
-export function RiderPathTester() {
-  const [draft, setDraft] = useState(example);
-  const route = useMemo(() => {
-    const storeLocation = coordinates(draft.store);
-    const stops = draft.stops.map(({ id, point, state }): RouteStop => ({
-      orderId: id,
-      storeId: "tester",
-      status: state === "ready" ? "ready" : "out_for_delivery",
-      issue: state === "issue" ? true : null,
-      address: coordinates(point),
-      storeLocation
-    }));
-    return planRiderRoute(stops, draft.gps ? coordinates(draft.position) : null);
-  }, [draft]);
-  const legs = new Map(route.paths.flatMap(path => path.legs.map(leg => [leg.orderId, leg.distanceKm] as const)));
+function RouteList({ route, deadlines }: { route: TimedRoute; deadlines: Map<string, number> }) {
+  if (!route.legs.length) return <p>Nessuna tappa nel giro.</p>;
+  return <ol className={styles.sequence}>
+    {route.legs.map(leg => {
+      const id = leg.ids[0]!;
+      const pickup = leg.kind === "pickup";
+      const deadline = deadlines.get(id);
+      return <li key={pickup ? "pizzeria" : id}>
+        <div className={styles.leg}>
+          <strong>{pickup ? "Pizzeria" : id}</strong>
+          <span>{formatTime(leg.time)} · {formatDistance(leg.distanceKm)}</span>
+        </div>
+        <div className={styles.legNotes}>
+          {pickup ? <span>Ritiro {leg.ids.join(", ")}</span> : <>
+            {leg.waitMinutes > 0.000001 && <span>Attesa {roundMinutes(leg.waitMinutes)} min</span>}
+            {leg.lateMinutes > 0
+              ? <strong className={styles.invalid}>+{roundMinutes(leg.lateMinutes)} min di ritardo</strong>
+              : deadline !== undefined && <span>Margine {Math.max(0, Math.floor(deadline - leg.time))} min</span>}
+          </>}
+        </div>
+      </li>;
+    })}
+  </ol>;
+}
 
-  function updateStop(id: string, change: Partial<Pick<StopDraft, "point" | "state">>) {
-    setDraft(current => ({ ...current, stops: current.stops.map(stop => stop.id === id ? { ...stop, ...change } : stop) }));
+export function RiderPathTester() {
+  const [{ scenario, comparison, events }, dispatch] = useReducer(simulate, undefined, initialSimulation);
+  const [target, setTarget] = useState<MapTarget | null>(null);
+  const [mapVersion, setMapVersion] = useState(0);
+  const rider = coordinates(scenario.position);
+  const pizzeria = coordinates(scenario.store);
+  const origin = scenario.gps ? rider : pizzeria;
+  const points: MapPoint[] = [];
+  if (scenario.gps && rider) points.push({ target: { kind: "position" }, point: rider, label: "R" });
+  if (pizzeria) points.push({ target: { kind: "store" }, point: pizzeria, label: "P" });
+  const deadlines = new Map<string, number>();
+  const pending = scenario.stops.some(stop => stop.state === "pending");
+  for (const stop of scenario.stops) {
+    const point = coordinates(stop.point);
+    if (point && stop.state !== "completed") points.push({ target: { kind: "stop", id: stop.id }, point, label: stop.id });
+    const window = timeWindow(stop);
+    if (window) deadlines.set(stop.id, window.ends);
+  }
+  const route = comparison?.suggested;
+  const rejected = comparison?.rejected;
+  const baseline = comparison?.baseline;
+
+  function isSelected(candidate: MapTarget): boolean {
+    return target?.kind === candidate.kind && (candidate.kind !== "stop" || (target.kind === "stop" && target.id === candidate.id));
   }
 
-  function addStop() {
-    setDraft(current => ({
-      ...current,
-      stops: [...current.stops, { id: stopId(current.nextStop), point: { latitude: "", longitude: "" }, state: "ready" }],
-      nextStop: current.nextStop + 1
-    }));
+  function selectPoint(candidate: MapTarget) {
+    setTarget(isSelected(candidate) ? null : candidate);
+  }
+
+  function changePoint(selected: MapTarget, point: PointDraft) {
+    if (selected.kind === "stop") dispatch({ type: "stop", id: selected.id, patch: { point } });
+    else if (selected.kind === "position") dispatch({ type: "change", patch: { position: point }, message: "Posizione rider aggiornata." });
+    else dispatch({ type: "change", patch: { store: point }, message: "Pizzeria aggiornata." });
+  }
+
+  function pointFields(kind: MapTarget, point: PointDraft, disabled = false) {
+    return <CoordinateFields point={point} disabled={disabled} selected={isSelected(kind)}
+      onSelect={() => selectPoint(kind)} onChange={value => changePoint(kind, value)} />;
   }
 
   return <main className={styles.page}>
     <header className={styles.header}>
       <h1>Tester percorso rider</h1>
-      <button type="button" className={styles.secondary} onClick={() => setDraft(example)}>Ripristina esempio</button>
+      <button type="button" className={styles.secondary} onClick={() => {
+        dispatch({ type: "reset" });
+        setTarget(null);
+        setMapVersion(version => version + 1);
+      }}>Ripristina esempio</button>
     </header>
+    <fieldset className={`${styles.panel} ${styles.parameters}`}>
+      <legend>Parametri della simulazione</legend>
+      <div className={`${styles.coordinates} ${styles.parameterFields}`}>
+        <label>Ora simulata
+          <input type="time" value={timeInput(scenario.now)} onChange={event => {
+            const now = scenarioTime(scenario.now, event.target.value);
+            if (now !== null) dispatch({ type: "change", patch: { now }, message: `Ora simulata impostata alle ${formatTime(now)}.` });
+          }} />
+        </label>
+        {parameterFields.map(({ key, label, min }) => <label key={key}>{label}
+          <input type="number" min={min} step="any" value={scenario[key]} onChange={event => {
+            const value = event.target.value;
+            dispatch({ type: "change", patch: { [key]: value }, message: `${label} · ${value || "—"}.` });
+          }} />
+        </label>)}
+      </div>
+    </fieldset>
     <div className={styles.layout}>
       <div className={styles.editor}>
         <div className={styles.origins}>
           <fieldset className={styles.panel}>
             <legend>Posizione rider</legend>
             <label className={styles.toggle}>
-              <input type="checkbox" checked={draft.gps} onChange={event => {
+              <input type="checkbox" checked={scenario.gps} onChange={event => {
                 const gps = event.target.checked;
-                setDraft(current => ({ ...current, gps }));
+                if (target?.kind === "position") setTarget(null);
+                dispatch({ type: "change", patch: { gps }, message: gps ? "GPS disponibile." : "GPS indisponibile. Partenza dalla pizzeria." });
               }} /> GPS disponibile
             </label>
-            <CoordinateFields point={draft.position} disabled={!draft.gps}
-              onChange={position => setDraft(current => ({ ...current, position }))} />
+            {pointFields({ kind: "position" }, scenario.position, !scenario.gps)}
           </fieldset>
           <fieldset className={styles.panel}>
             <legend>Pizzeria</legend>
-            <CoordinateFields point={draft.store} onChange={store => setDraft(current => ({ ...current, store }))} />
+            {pointFields({ kind: "store" }, scenario.store)}
           </fieldset>
         </div>
-        {draft.stops.map(stop => <fieldset className={styles.panel} key={stop.id}>
+        {scenario.stops.map(stop => <fieldset className={styles.panel} key={stop.id}>
           <legend>{stop.id}</legend>
-          <CoordinateFields point={stop.point} onChange={point => updateStop(stop.id, { point })} />
+          {pointFields({ kind: "stop", id: stop.id }, stop.point)}
+          <div className={`${styles.coordinates} ${styles.windows}`}>
+            <label>Inizio fascia<input type="time" value={stop.starts}
+              onChange={event => dispatch({ type: "stop", id: stop.id, patch: { starts: event.target.value } })} /></label>
+            <label>Fine fascia<input type="time" value={stop.ends}
+              onChange={event => dispatch({ type: "stop", id: stop.id, patch: { ends: event.target.value } })} /></label>
+          </div>
           <div className={styles.stopActions}>
-            <select aria-label="Stato" value={stop.state} onChange={event => updateStop(stop.id, { state: event.target.value as StopState })}>
+            <select aria-label="Stato" value={stop.state} onChange={event =>
+              dispatch({ type: "stop", id: stop.id, patch: { state: event.target.value as StopState } })}>
               {Object.entries(stateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
             </select>
-            <button type="button" className={styles.secondary}
-              onClick={() => setDraft(current => ({ ...current, stops: current.stops.filter(item => item.id !== stop.id) }))}>
-              Rimuovi tappa
-            </button>
+            <button type="button" className={styles.secondary} onClick={() => {
+              if (target?.kind === "stop" && target.id === stop.id) setTarget(null);
+              dispatch({ type: "remove", id: stop.id });
+            }}>Rimuovi tappa</button>
           </div>
         </fieldset>)}
-        <button type="button" className={styles.add} onClick={addStop}>Aggiungi tappa</button>
+        <button type="button" className={styles.add} onClick={() => {
+          setTarget({ kind: "stop", id: nextStopId(scenario.nextStop) });
+          dispatch({ type: "add" });
+        }}>Aggiungi tappa</button>
       </div>
-      <section className={styles.result} aria-labelledby="rider-path-sequence">
-        <div className={styles.resultHeader}>
-          <h2 id="rider-path-sequence">Sequenza</h2>
-          <dl><dt>Distanza totale</dt><dd>{legs.size > 0 ? km.format(route.totalDistanceKm) : "—"}</dd></dl>
-        </div>
-        <RoutePlot path={route.paths[0]} />
-        <ol className={styles.sequence}>
-          {route.deliveries.map(stop => {
-            const distance = legs.get(stop.orderId);
-            return <li key={stop.orderId}><strong>{stop.orderId}</strong><span>{distance === undefined ? "—" : km.format(distance)}</span></li>;
-          })}
-        </ol>
-      </section>
+      <div className={styles.preview}>
+        <section className={styles.result} aria-labelledby="rider-path-sequence">
+          <div className={styles.resultHeader}>
+            <h2 id="rider-path-sequence">Sequenza</h2>
+            <dl><dt>Distanza totale</dt><dd>{route?.legs.length ? formatDistance(route.distanceKm) : "—"}</dd></dl>
+          </div>
+          <RouteMap key={mapVersion} points={points} origin={origin} route={route} rejected={rejected} target={target}
+            onPoint={(selected: MapTarget, point: Coordinates) => {
+              changePoint(selected, pointDraft(point));
+              setTarget(null);
+            }} />
+          {comparison && comparison.conflicts.length > 0 && <div className={styles.conflict} role="alert">
+            <strong>Conflitto di rientro</strong>
+            <p>Il ritiro in tempo peggiorerebbe la consegna di ordini già a bordo.</p>
+            <ul>{comparison.conflicts.map(item => <li key={item.id}>
+              {item.id} · giro attuale {formatTime(item.baselineTime)}, con rientro {formatTime(item.proposedTime)} · fine fascia {formatTime(item.deadline)}
+              {" · "}+{roundMinutes(item.proposedTime - Math.max(item.baselineTime, item.deadline))} min
+            </li>)}</ul>
+          </div>}
+          {route ? <RouteList route={route} deadlines={deadlines} />
+            : <p className={styles.invalid}>Verifica coordinate e parametri della simulazione.</p>}
+          <button type="button" className={styles.add} disabled={!route?.legs.length}
+            onClick={() => dispatch({ type: "next" })}>Esegui prossima tappa</button>
+        </section>
+        {pending && baseline && <section className={styles.result} aria-labelledby="rider-path-current">
+          <div className={styles.resultHeader}>
+            <h2 id="rider-path-current">Giro attuale</h2>
+            <strong>{formatDistance(baseline.distanceKm)}</strong>
+          </div>
+          <RouteList route={baseline} deadlines={deadlines} />
+          {route && route !== baseline && <p>Deviazione {formatDistance(route.distanceKm - baseline.distanceKm)} · {roundMinutes(route.finish - baseline.finish)} min</p>}
+          {rejected && <details>
+            <summary>Rientro scartato</summary>
+            <RouteList route={rejected} deadlines={deadlines} />
+          </details>}
+        </section>}
+        <section className={styles.result} aria-labelledby="rider-path-events">
+          <h2 id="rider-path-events">Registro eventi</h2>
+          <ol className={styles.events}>
+            {[...events].sort((a, b) => a.time - b.time || a.id - b.id).map(event => (
+              <li key={event.id}><time>{formatTime(event.time)}</time><span>{event.message}</span></li>
+            ))}
+          </ol>
+        </section>
+      </div>
     </div>
   </main>;
 }
