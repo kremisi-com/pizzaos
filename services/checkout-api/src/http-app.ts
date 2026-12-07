@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
 import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, isIngredientPreparation, isStoreLogoCrop } from "@pizzaos/domain";
 import type { IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
-import type { DeliveryAddressAutocomplete } from "./delivery-address-autocomplete";
+import type { DeliveryAddressAutocomplete, DeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
@@ -31,12 +31,14 @@ export interface OrderingHttpOptions {
   diagnostics?: Diagnostics;
   orderingSites?: OrderingSites;
   deliveryAddressAutocomplete?: DeliveryAddressAutocomplete;
+  deliveryAddressLocation?: DeliveryAddressLocation;
   beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
   menuImages?: MenuImages;
   customerContacts?: CustomerContactRepository;
 }
 
 const deliveryAddressSearch = "/v1/pilot/stores/:id/delivery-address-search";
+const deliveryAddressLocation = "/v1/pilot/stores/:id/delivery-address-location";
 const text = { type: "string", minLength: 1, maxLength: 500 };
 const notes = { type: "string", maxLength: 2000 };
 const cents = { type: "integer", minimum: 0, maximum: 100000000 };
@@ -126,7 +128,9 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.addHook("onRequest", (request, reply, done) => {
     starts.set(request, performance.now());
     reply.header("x-request-id", request.id);
-    if (request.routeOptions.url === deliveryAddressSearch) reply.header("cache-control", "no-store");
+    if (request.routeOptions.url === deliveryAddressSearch || request.routeOptions.url === deliveryAddressLocation) {
+      reply.header("cache-control", "no-store");
+    }
     diagnostics.run({ operation: "http_request", requestId: request.id, method: request.method, route: request.routeOptions.url ?? "/unknown" }, done);
   });
   app.addHook("onResponse", async (request, reply) => {
@@ -208,6 +212,25 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       throw new OrderingError("service_unavailable", unavailable);
     }
   });
+  app.post<{ Params: { id: string }; Body: { latitude?: unknown; longitude?: unknown } | null }>(
+    deliveryAddressLocation, { bodyLimit: 4096 }, async (request, reply) => {
+      const body = request.body;
+      const { latitude, longitude } = body ?? {};
+      if (!body || Object.keys(body).length !== 2 || typeof latitude !== "number" || !Number.isFinite(latitude)
+        || Math.abs(latitude) > 90 || typeof longitude !== "number" || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+        throw new OrderingError("invalid_input", "Posizione non valida.");
+      }
+      await service.catalog(request.params.id, null);
+      const locate = options.deliveryAddressLocation;
+      const unavailable = "Ricerca indirizzi temporaneamente non disponibile.";
+      if (!locate) throw new OrderingError("service_unavailable", unavailable);
+      try {
+        const address = await locate({ latitude, longitude });
+        return reply.type("application/json").send(address);
+      } catch {
+        throw new OrderingError("service_unavailable", unavailable);
+      }
+    });
   async function rawEconomicInput(request: FastifyRequest) {
     const body: unknown = request.body;
     const invalid = () => { throw new OrderingError("invalid_input", "Controlla i dati inseriti."); };

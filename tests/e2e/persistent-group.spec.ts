@@ -288,13 +288,22 @@ test("il creatore verifica la consegna nel checkout separato usando il civico se
     const confirm = page.getByRole("button", { name: "Conferma e invia ordine", exact: true });
     await expect(confirm).toBeDisabled();
     await address.fill("Via Verdi 10");
-    const pending = page.waitForResponse(response => /\/v1\/pilot\/groups\/[^/]+\/quote$/.test(response.url()) && response.request().method() === "POST");
+    const pending = page.waitForResponse(response => /\/v1\/pilot\/groups\/[^/]+\/quote$/.test(response.url())
+      && response.request().postDataJSON().fulfillment?.address?.latitude === chosenAddress.latitude);
     await page.getByRole("option", { name: chosenAddress.text, exact: true }).click();
     await expect(confirm).toBeEnabled();
     const response = await pending;
     expect((response.request().postDataJSON() as { fulfillment: GroupFulfillment }).fulfillment.address).toEqual(chosenAddress);
     expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({ quote: { deliveryCents: 200, totalCents: 1000 }, remainingCents: 1000 });
+    await context.grantPermissions(["geolocation"], { origin: clientOrigin });
+    await context.setGeolocation({ latitude: 41.901, longitude: 12.501, accuracy: 10 });
+    const gpsQuote = page.waitForResponse(response => /\/v1\/pilot\/groups\/[^/]+\/quote$/.test(response.url())
+      && response.request().postDataJSON().fulfillment?.address?.latitude === 41.902);
+    await page.getByRole("button", { name: "Usa La Mia Posizione", exact: true }).click();
+    expect(await (await gpsQuote).json()).toMatchObject({ quote: { deliveryCents: 200 } });
+    await expect(address).toHaveValue("Via Verdi 10, Roma");
+    await expect(confirm).toBeEnabled();
     await resetActive(page);
   } finally { await context.close(); }
 });

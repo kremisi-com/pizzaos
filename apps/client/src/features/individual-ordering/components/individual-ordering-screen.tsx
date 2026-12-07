@@ -558,7 +558,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         <label>Modalità<select aria-label="Modalità" value={cart.mode} onChange={event => changeCart({ ...cart, mode: event.target.value === "delivery" ? "delivery" : "pickup", address: undefined })}><option value="pickup">Ritiro in pizzeria</option><option value="delivery">Consegna a domicilio</option></select></label>
         {cart.mode === "delivery" && <fieldset><legend>Dove consegniamo?</legend>
           <DeliveryAddressField key={cart.storeId} storeId={cart.storeId} address={cart.address} search={api.searchDeliveryAddresses}
-            disabled={busy} onChange={address => changeCart({ ...cart, address })} />
+            locate={api.locateDeliveryAddress} disabled={busy} onChange={address => changeCart({ ...cart, address })} />
         </fieldset>}
         <OrderSlotSelect store={store} value={cart.slotId} onChange={slotId => changeCart({ ...cart, slotId, flexibleSlotId: undefined })}
           onFocus={() => setCatalogReload(current => current + 1)} />

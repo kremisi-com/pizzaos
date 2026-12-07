@@ -158,9 +158,13 @@ describe("sottodomini di ordinazione per sede", () => {
     expect(stores.json<IndividualStore[]>().map(store => store.id)).toEqual([roma.id]);
     expect((await app.inject({ url: `${base}/stores/${roma.id}`, headers: own })).statusCode).toBe(200);
     const cart: IndividualCart = { storeId: napoli.id, mode: "pickup", slotId: null, notes: "", lines: [pizzaLine] };
+    const position = { latitude: 41.901, longitude: 12.501 };
+    const ownLookup = await app.inject({ method: "POST", url: `${base}/stores/${roma.id}/delivery-address-location`, headers: own, payload: position });
+    expect(ownLookup.statusCode).toBe(503); // The test runtime has no Google key.
     const offsite = await Promise.all([
       app.inject({ url: `${base}/stores/${napoli.id}`, headers: own }),
       app.inject({ method: "POST", url: `${base}/quote`, headers: own, payload: { cart } }),
+      app.inject({ method: "POST", url: `${base}/stores/${napoli.id}/delivery-address-location`, headers: own, payload: position }),
       app.inject({ url: `${base}/stores/${napoli.id}/loyalty`, headers: own })
     ]);
     for (const response of offsite) {

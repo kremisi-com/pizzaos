@@ -130,7 +130,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
           onChange={mode => onChange({ ...cart, mode, address: undefined })} />
         {cart.mode === "delivery" && <div className={styles.address}>
           <DeliveryAddressField key={cart.storeId} storeId={cart.storeId} address={cart.address} search={api.searchDeliveryAddresses}
-            disabled={frozen} onChange={address => onChange({ ...cart, address })} />
+            locate={api.locateDeliveryAddress} disabled={frozen} onChange={address => onChange({ ...cart, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
           <OrderSlotSelect store={store} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed

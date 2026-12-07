@@ -88,7 +88,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
           onChange={mode => onFulfillment({ ...fulfillment, mode, address: undefined })} />
         {fulfillment.mode === "delivery" && <div className={styles.address}>
           <DeliveryAddressField key={group.id} storeId={group.storeId} address={fulfillment.address} search={individualApi.searchDeliveryAddresses}
-            disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
+            locate={individualApi.locateDeliveryAddress} disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
           <OrderSlotSelect store={store} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed

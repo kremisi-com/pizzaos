@@ -159,6 +159,35 @@ test("l'ospite vede solo accesso e conserva le scelte di consegna", async ({ pag
   await expect(login).toBeVisible();
 });
 
+test("la posizione compila via e civico e aggiorna il preventivo di consegna", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);
+  await context.grantPermissions(["geolocation"], { origin });
+  await context.setGeolocation({ latitude: 41.901, longitude: 12.501, accuracy: 10 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCheckout(page);
+  const button = page.getByRole("button", { name: "Usa La Mia Posizione", exact: true });
+  await expect(button).toHaveCount(0);
+  await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
+  await expect(button).toBeVisible();
+  const input = page.getByRole("combobox", { name: "Indirizzo completo" });
+  await expect(input).toHaveValue("");
+  const address = { text: "Via Verdi 10, Roma", latitude: 41.902, longitude: 12.502 };
+  const lookup = page.waitForResponse(response => response.url().endsWith("/roma/delivery-address-location"));
+  const quote = page.waitForResponse(response => response.url().endsWith("/quote")
+    && response.request().postDataJSON().cart?.address?.text === address.text);
+  await button.click();
+  const locationResponse = await lookup;
+  expect(locationResponse.status()).toBe(200);
+  expect(locationResponse.request().postDataJSON()).toEqual({ latitude: 41.901, longitude: 12.501 });
+  expect(await locationResponse.json()).toEqual(address);
+  await expect(input).toHaveValue(address.text);
+  const response = await quote;
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ deliveryCents: 200 });
+  await expect(page.getByRole("button", { name: "Conferma e invia ordine", exact: true })).toBeEnabled();
+  await expect(input).toBeEditable();
+});
+
 
 test("indirizzo fuori zona: errore rosso e ritorno automatico alla modalità", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin, httpOnly: true, sameSite: "Lax" }]);

@@ -33,23 +33,26 @@ function fixture(providerConfigured = true) {
   });
   const search = vi.fn(async (query: string, store: Pick<IndividualStore, "id" | "latitude" | "longitude">) =>
     query === "Via Ver" && store.id === "torino" ? [street, address] : []);
+  const locate = vi.fn(async ({ latitude }: { latitude: number; longitude: number }) =>
+    latitude === 45.071 ? { text: address.text, latitude: address.latitude, longitude: address.longitude } : null);
   const options = {
     service,
     authenticate: async () => null,
     authorizeProxy: (request: FastifyRequest) => request.headers["x-test-proxy"] === "trusted",
     diagnostics: createDiagnostics({ level: "silent" }),
     deliveryAddressAutocomplete: providerConfigured ? { search } : undefined,
+    deliveryAddressLocation: providerConfigured ? locate : undefined,
   };
   const app = buildOrderingApp(options);
   apps.push(app);
 
-  function request(payload: Record<string, unknown>, storeId = store.id, trusted = true) {
+  function request(payload: Record<string, unknown>, storeId = store.id, trusted = true, lookup = "search") {
     return app.inject({
-      method: "POST", url: `/v1/pilot/stores/${storeId}/delivery-address-search`,
+      method: "POST", url: `/v1/pilot/stores/${storeId}/delivery-address-${lookup}`,
       headers: trusted ? { "x-test-proxy": "trusted" } : {}, payload,
     });
   }
-  return { app, request, search };
+  return { app, request, search, locate };
 }
 
 describe("customer delivery address search over HTTP", () => {
@@ -130,6 +133,44 @@ describe("customer delivery address search over HTTP", () => {
       expect(response.statusCode).toBe(503);
       expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.json()).toMatchObject({ code: "service_unavailable", message: expect.any(String) });
+      expect(response.body).not.toContain("Private provider failure");
+    }
+  });
+});
+
+describe("customer delivery address from device position", () => {
+  const position = { latitude: 45.071, longitude: 7.681 };
+
+  it("returns the civic address to a guest and leaves a miss unresolved", async () => {
+    const f = fixture();
+    const response = await f.request(position, store.id, true, "location");
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toBe(JSON.stringify({ text: address.text, latitude: address.latitude, longitude: address.longitude }));
+    expect(f.locate).toHaveBeenCalledWith(position);
+    const miss = await f.request({ ...position, latitude: 45.08 }, store.id, true, "location");
+    expect(miss.statusCode).toBe(200);
+    expect(miss.body).toBe("null");
+  });
+
+  it("rejects invalid coordinates, unknown stores and direct access before lookup", async () => {
+    const f = fixture();
+    for (const payload of [{}, { ...position, longitude: 181 }, { ...position, latitude: -91 },
+      { ...position, latitude: "45" }, { ...position, accuracy: 10 }]) {
+      expect((await f.request(payload, store.id, true, "location")).statusCode).toBe(400);
+    }
+    expect((await f.request(position, "missing", true, "location")).statusCode).toBe(404);
+    expect((await f.request(position, store.id, false, "location")).statusCode).toBe(403);
+    expect(f.locate).not.toHaveBeenCalled();
+  });
+
+  it("returns a sanitized 503 when location resolution is unavailable", async () => {
+    const failure = fixture();
+    failure.locate.mockRejectedValueOnce(new Error("Private provider failure"));
+    for (const f of [fixture(false), failure]) {
+      const response = await f.request(position, store.id, true, "location");
+      expect(response.statusCode).toBe(503);
+      expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.body).not.toContain("Private provider failure");
     }
   });

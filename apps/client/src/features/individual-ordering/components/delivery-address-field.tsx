@@ -2,7 +2,7 @@
 
 import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH } from "@pizzaos/domain";
 import type { DeliveryAddressSuggestion, IndividualApi, IndividualDeliveryAddress } from "@pizzaos/domain";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import styles from "./delivery-address-field.module.css";
 
 type SearchResult = { query: string } & (
@@ -10,21 +10,34 @@ type SearchResult = { query: string } & (
   | { status: "error" }
 );
 
+const locationMessages = {
+  idle: "",
+  pending: "Cerco l’indirizzo dalla tua posizione…",
+  denied: "Permesso per la posizione negato. Puoi inserire l’indirizzo a mano.",
+  unavailable: "Posizione non disponibile. Riprova o inserisci l’indirizzo a mano.",
+  notFound: "Nessun indirizzo completo trovato. Inserisci via e civico a mano.",
+  resolved: "Controlla che via e civico siano corretti.",
+};
+
 /** Older drafts can contain a typed address with coordinates still at their default. */
 export function hasDeliveryPoint(address: IndividualDeliveryAddress | undefined): boolean {
   return Boolean(address?.text.trim() && Math.abs(address.latitude) <= 90 && Math.abs(address.longitude) <= 180
     && (address.latitude !== 0 || address.longitude !== 0));
 }
 
-export function DeliveryAddressField({ storeId, address, search, onChange, disabled }: {
+export function DeliveryAddressField({ storeId, address, search, locate, onChange, disabled }: {
   storeId: string;
   address: IndividualDeliveryAddress | undefined;
   search: IndividualApi["searchDeliveryAddresses"];
+  locate?: IndividualApi["locateDeliveryAddress"];
   onChange: (address: IndividualDeliveryAddress | undefined) => void;
   disabled: boolean;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const locationRequest = useRef<AbortController | null>(null);
+  const latestOnChange = useRef(onChange);
+  const [locationStatus, setLocationStatus] = useState<keyof typeof locationMessages>("idle");
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [street, setStreet] = useState("");
@@ -39,6 +52,15 @@ export function DeliveryAddressField({ storeId, address, search, onChange, disab
   const suggestions = open && currentResult?.status === "ready" ? currentResult.suggestions : [];
   const listId = `${id}-suggestions`;
   const activeOption = suggestions[active];
+
+  useLayoutEffect(() => { latestOnChange.current = onChange; }, [onChange]);
+  useLayoutEffect(() => {
+    if (locationRequest.current?.signal.aborted) {
+      locationRequest.current = null;
+      setLocationStatus("idle");
+    }
+    return () => locationRequest.current?.abort();
+  }, [storeId, disabled, address?.text, address?.latitude, address?.longitude, locate]);
 
   useEffect(() => {
     if (!canSearch || !open || !search) return;
@@ -59,7 +81,51 @@ export function DeliveryAddressField({ storeId, address, search, onChange, disab
     setActive(-1);
   }
 
+  function cancelLocation() {
+    locationRequest.current?.abort();
+    locationRequest.current = null;
+    setLocationStatus("idle");
+  }
+
+  function useDeviceLocation() {
+    if (disabled || !locate || locationRequest.current) return;
+    const request = new AbortController();
+    locationRequest.current = request;
+    close();
+    setLocationStatus("pending");
+
+    function finish(status: keyof typeof locationMessages) {
+      if (request.signal.aborted) return;
+      locationRequest.current = null;
+      setLocationStatus(status);
+    }
+
+    try {
+      navigator.geolocation.getCurrentPosition(async ({ coords: { latitude, longitude } }) => {
+        if (request.signal.aborted) return;
+        try {
+          const found = await locate(storeId, { latitude, longitude }, request.signal);
+          if (request.signal.aborted) return;
+          if (!found || !hasDeliveryPoint(found)) return finish("notFound");
+          close();
+          setText("");
+          setStreet("");
+          setResult(null);
+          finish("resolved");
+          latestOnChange.current(found);
+        } catch {
+          finish("unavailable");
+        }
+      }, error => finish(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable"), {
+        enableHighAccuracy: true, timeout: 10000,
+      });
+    } catch {
+      finish("unavailable");
+    }
+  }
+
   function choose(suggestion: DeliveryAddressSuggestion) {
+    cancelLocation();
     close();
     setResult(null);
     if (suggestion.kind === "address") {
@@ -113,6 +179,7 @@ export function DeliveryAddressField({ storeId, address, search, onChange, disab
         autoComplete="off" placeholder="Via, numero civico e comune" maxLength={DELIVERY_ADDRESS_QUERY_MAX_LENGTH} disabled={disabled}
         onFocus={() => setOpen(true)} onBlur={close} onKeyDown={handleKey}
         onChange={event => {
+          cancelLocation();
           setText(event.target.value);
           setStreet("");
           setOpen(true);
@@ -128,14 +195,18 @@ export function DeliveryAddressField({ storeId, address, search, onChange, disab
         {suggestion.kind === "street" && <small>Aggiungi il civico</small>}
       </li>)}
     </ul>}
+    {locate && <button className={styles.location} type="button" aria-describedby={`${id}-status`}
+      disabled={disabled || locationStatus === "pending"} onClick={useDeviceLocation}>Usa La Mia Posizione</button>}
     <div id={`${id}-status`} className={styles.status} role="status">
-      {street && query === street && "Aggiungi il numero civico e scegli l’indirizzo suggerito."}
-      {unavailable && "Ricerca indirizzi non disponibile. Puoi riprovare o scegliere il ritiro."}
-      {!open && canSearch && !unavailable && "Scegli l’indirizzo suggerito per continuare."}
-      {open && canSearch && search && !currentResult && "Cerco gli indirizzi…"}
-      {open && currentResult?.status === "ready" && (suggestions.length
-        ? `Suggerimenti disponibili: ${suggestions.length}.`
-        : "Nessun indirizzo trovato. Controlla via, numero civico e comune.")}
+      {locationMessages[locationStatus] || <>
+        {street && query === street && "Aggiungi il numero civico e scegli l’indirizzo suggerito."}
+        {unavailable && "Ricerca indirizzi non disponibile. Puoi riprovare o scegliere il ritiro."}
+        {!open && canSearch && !unavailable && "Scegli l’indirizzo suggerito per continuare."}
+        {open && canSearch && search && !currentResult && "Cerco gli indirizzi…"}
+        {open && currentResult?.status === "ready" && (suggestions.length
+          ? `Suggerimenti disponibili: ${suggestions.length}.`
+          : "Nessun indirizzo trovato. Controlla via, numero civico e comune.")}
+      </>}
     </div>
     {unavailable && search && <button type="button" onClick={() => {
       setResult(null);

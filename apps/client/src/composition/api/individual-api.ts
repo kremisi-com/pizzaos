@@ -53,6 +53,7 @@ export function createIndividualApi(): IndividualApi {
     stores: () => request("/stores"),
     catalog: storeId => request(`/stores/${id(storeId)}`),
     searchDeliveryAddresses: (storeId, query, signal) => request(`/stores/${id(storeId)}/delivery-address-search`, "POST", { query }, signal),
+    locateDeliveryAddress: (storeId, coordinates, signal) => request(`/stores/${id(storeId)}/delivery-address-location`, "POST", coordinates, signal),
     quote: cart => request("/quote", "POST", { cart }),
     checkout: input => request("/checkouts", "POST", input),
     orders: storeId => request(`/orders${storeId ? `?storeId=${id(storeId)}` : ""}`),

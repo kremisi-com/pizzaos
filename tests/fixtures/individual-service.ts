@@ -142,6 +142,10 @@ const engagement = createCustomerEngagementService({ repository: engagementRepos
     setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
 });
 const app = buildOrderingApp({ service,
+  async deliveryAddressLocation({ latitude, longitude }) {
+    return latitude === 41.901 && longitude === 12.501
+      ? { text: "Via Verdi 10, Roma", latitude: 41.902, longitude: 12.502 } : null;
+  },
   customerContacts: {
     async get(customerId) { return customerPhones.get(customerId) ?? (process.env.PIZZAOS_E2E_EMPTY_CONTACT === "1" ? null : { phone: "3331234567" }); },
     async save(customerId, contact) { customerPhones.set(customerId, { ...contact }); return { ...contact }; }

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
-import { createGoogleAddressAutocomplete } from "./delivery-address-autocomplete";
+import { createGoogleAddressAutocomplete, createGoogleDeliveryAddressLocation } from "./delivery-address-autocomplete";
 
 const store = { id: "gallarate", latitude: 45.66, longitude: 8.79 };
 const prediction = (placeId: string, text: string, types: string[]) => ({ placePrediction: { placeId, text: { text }, types } });
@@ -65,4 +65,30 @@ it("surfaces quota, malformed responses and details failures without provider pa
     prediction("failed", "Via Manzoni 5", ["street_address"])
   ] })).mockResolvedValueOnce(new Response("secret provider error", { status: 403 })));
   await expect(autocomplete.search("Via Manzoni", store)).rejects.toThrow("Ricerca indirizzi non disponibile.");
+});
+
+it("reverse geocodes a position to a complete address and returns the civic point", async () => {
+  const fetchGoogle = vi.fn().mockResolvedValueOnce(Response.json({ results: [address(""), address("5", 100), address()] }));
+  vi.stubGlobal("fetch", fetchGoogle);
+  const locate = createGoogleDeliveryAddressLocation("test-key");
+  await expect(locate({ latitude: 45.66, longitude: 8.79 })).resolves.toEqual({
+    text: address().formattedAddress, latitude: 45.659, longitude: 8.794
+  });
+  const [url, init] = fetchGoogle.mock.calls[0];
+  expect(url.origin + url.pathname).toBe("https://geocode.googleapis.com/v4/geocode/location");
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    "location.latitude": "45.66", "location.longitude": "8.79", languageCode: "it"
+  });
+  expect(init.headers["X-Goog-Api-Key"]).toBe("test-key");
+  expect(url.href).not.toContain("test-key");
+});
+
+it("leaves streets without a civic number unresolved and distinguishes a provider failure", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ results: [address("")] }))
+    .mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response(null, { status: 403 })));
+  const locate = createGoogleDeliveryAddressLocation("test-key");
+  const coordinates = { latitude: 45.66, longitude: 8.79 };
+  await expect(locate(coordinates)).resolves.toBeNull();
+  await expect(locate(coordinates)).resolves.toBeNull();
+  await expect(locate(coordinates)).rejects.toThrow();
 });

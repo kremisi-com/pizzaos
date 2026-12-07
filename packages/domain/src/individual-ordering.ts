@@ -214,6 +214,8 @@ export interface IndividualApi {
   stores(): Promise<IndividualStore[]>;
   catalog(storeId: string): Promise<IndividualStore>;
   searchDeliveryAddresses?(storeId: string, query: string, signal?: AbortSignal): Promise<DeliveryAddressSuggestion[]>;
+  /** Resolves a device position to a complete delivery address, or null when no civic address is available. */
+  locateDeliveryAddress?(storeId: string, coordinates: Pick<IndividualDeliveryAddress, "latitude" | "longitude">, signal?: AbortSignal): Promise<IndividualDeliveryAddress | null>;
   quote(cart: IndividualCart): Promise<IndividualQuote>;
   checkout(input: IndividualCheckout): Promise<IndividualCheckoutResult>;
   orders(storeId?: string): Promise<IndividualOrder[]>;
