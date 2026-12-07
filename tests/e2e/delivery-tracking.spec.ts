@@ -11,7 +11,7 @@ async function login(context: BrowserContext, origin: string, value: string) {
 
 async function readyDelivery(customer: BrowserContext, operator: BrowserContext, riderId: string, label: string) {
   const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: null, notes: "",
-    address: { text: label, latitude: 41.9, longitude: 12.5 },
+    address: { text: label, latitude: 41.902, longitude: 12.5 },
     lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
   const quoted = await customer.request.post(`${client}${api}/quote`, { headers: { origin: client }, data: { cart } });
   expect(quoted.ok()).toBe(true);
@@ -95,7 +95,9 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     const map = (id: string) => order(id).getByRole("region", { name: "Mappa della consegna" });
     const emit = (latitude: number) => riderPage.evaluate(value => (window as TestRiderWindow).gps.emit(value), latitude);
     let orderReads = 0;
+    let trackingReads = 0;
     page.on("request", request => { if (new URL(request.url()).pathname === `${api}/orders`) orderReads++; });
+    page.on("request", request => { if (new URL(request.url()).pathname === `${api}/orders/${first}/tracking`) trackingReads++; });
 
     await riderPage.getByLabel("Mezzo", { exact: true }).selectOption("scooter");
     await riderPage.route(`**${api}/rider/tracking`, async route => {
@@ -118,6 +120,25 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     await expect(order(first).getByText("Arrivo stimato tra 5 min", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => (window as TestCustomerWindow).routeMode)).toBe("DRIVING");
     expect(orderReads).toBe(ordersBeforePosition);
+
+    const profile = await context.newPage();
+    await profile.goto(`${client}/ordina/profilo`);
+    const simulation = profile.getByRole("switch", { name: "posizione rider simulata", exact: true });
+    await expect(simulation).not.toBeChecked();
+    await simulation.check();
+    await profile.reload();
+    await expect(simulation).toBeChecked();
+    await page.bringToFront();
+    await expect(order(first).getByText("posizione rider simulata", { exact: true })).toBeVisible();
+    const readsDuringSimulation = trackingReads;
+    await expect.poll(async () => Number(await map(first).getAttribute("data-rider-latitude"))).toBeGreaterThan(41.9);
+    expect(trackingReads).toBe(readsDuringSimulation);
+    await simulation.uncheck();
+    await page.bringToFront();
+    await expect(order(first).getByText("posizione rider simulata", { exact: true })).toHaveCount(0);
+    await expect(map(first)).toHaveAttribute("data-rider-latitude", "41.894");
+    expect(trackingReads).toBeGreaterThan(readsDuringSimulation);
+    await profile.close();
 
     await riderPage.getByLabel("Mezzo", { exact: true }).selectOption("bike");
     await delivery(second).getByRole("button", { name: "Avvia consegna" }).click();

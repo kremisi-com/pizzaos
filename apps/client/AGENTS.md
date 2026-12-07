@@ -14,7 +14,7 @@ Use the warm-tech-premium expression of the shared PizzaOS brand: approachable a
 
 - Product-facing UI and copy remain Italian.
 - Features consume the public port for their experience through app composition: `ClientApiContract` for the demo and the persistent individual/group/promotions ports for operational flows. Features never depend on a concrete repository.
-- `localStorage` is limited to explicitly browser-owned state: the operational individual draft and non-secret recovery markers approved by the ordering flow, plus isolated demo state. It must not replace authoritative orders, groups, permissions or payments, and must not contain card data, capabilities, credentials or payment client secrets.
+- `localStorage` is limited to explicitly browser-owned state: the operational individual draft, non-secret recovery markers approved by the ordering flow, the temporary rider simulation preference, and isolated demo state. It must not replace authoritative orders, groups, permissions or payments, and must not contain card data, capabilities, credentials or payment client secrets.
 - Order timeline, availability, slot conflicts, and payment state must follow their owning contract; do not invent a second source of truth inside a feature.
 - Keep client code independent from `landing`, `admin`, and service implementation files.
 

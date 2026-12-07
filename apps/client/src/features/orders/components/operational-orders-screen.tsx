@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
 import { OrderTimeline } from "./operational-order-timeline";
-import { DeliveryTracking } from "./delivery-tracking";
+import { DeliveryTracking, SimulatedDeliveryTracking } from "./delivery-tracking";
+import { useRiderSimulation } from "../rider-simulation";
 import { OrderPushPrompt } from "../../order-push";
 import poc from "./orders-screen.module.css";
 import styles from "./operational-orders-screen.module.css";
@@ -60,7 +61,8 @@ function orderDate(order: IndividualOrder) {
 export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
-  const [contacts, setContacts] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone">[]>([]);
+  const [stores, setStores] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone" | "latitude" | "longitude">[]>([]);
+  const riderSimulation = useRiderSimulation(trackingApi ? session?.actor?.id ?? null : null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,7 +81,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
   const expireSession = useCallback(() => {
     account.current = null; requestVersion.current++;
     setSession({ actor: null, superadmin: false, storeIds: [] });
-    setOrders([]); setContacts([]); setNotes({}); setReordered(false);
+    setOrders([]); setStores([]); setNotes({}); setReordered(false);
   }, []);
   const readOrders = useCallback(async () => {
     const actorId = account.current;
@@ -111,7 +113,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
     try {
       const next = await api.session();
       if (!mounted.current || version !== requestVersion.current) return;
-      if (account.current !== (next.actor?.id ?? null)) { setOrders([]); setContacts([]); setNotes({}); setReordered(false); }
+      if (account.current !== (next.actor?.id ?? null)) { setOrders([]); setStores([]); setNotes({}); setReordered(false); }
       account.current = next.actor?.id ?? null; setSession(next);
       if (next.actor) await readOrders();
     } catch (failure) {
@@ -129,7 +131,9 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
   useEffect(() => {
     if (!session?.actor) return;
     let active = true;
-    void api.stores().then(stores => { if (active) setContacts(stores.map(({ id, contactEmail, contactPhone }) => ({ id, contactEmail, contactPhone }))); })
+    void api.stores().then(stores => {
+      if (active) setStores(stores.map(({ id, contactEmail, contactPhone, latitude, longitude }) => ({ id, contactEmail, contactPhone, latitude, longitude })));
+    })
       .catch(() => { /* Contact links are optional; purchased snapshots remain available. */ });
     return () => { active = false; };
   }, [api, session?.actor]);
@@ -165,7 +169,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
     finally { commandInFlight.current = false; if (mounted.current) setBusy(false); }
   }
   function details(order: IndividualOrder, open = false) {
-    const contact = contacts.find(store => store.id === order.storeId);
+    const contact = stores.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
     const additions = (["awaiting_acceptance", "awaiting_customer"].includes(order.status)
       || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)))
@@ -177,8 +181,10 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
       {open && trackingApi && session?.actor?.id === order.customerId && order.status === "out_for_delivery"
         && order.cart.mode === "delivery" && order.cart.address && (
-        <DeliveryTracking key={`${order.customerId}:${order.id}`} orderId={order.id}
-          api={trackingApi} destination={order.cart.address} refreshVersion={trackingRefreshVersion} />
+        riderSimulation
+          ? <SimulatedDeliveryTracking key={order.id} origin={contact} destination={order.cart.address} />
+          : <DeliveryTracking key={`${order.customerId}:${order.id}`} orderId={order.id}
+            api={trackingApi} destination={order.cart.address} refreshVersion={trackingRefreshVersion} />
       )}
       {order.acceptanceDeadline && order.status === "awaiting_acceptance" && <p>Risposta del ristorante entro le {new Date(order.acceptanceDeadline).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: order.quote.slotTimeZone })}</p>}
       <ul className={styles.lines}>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>

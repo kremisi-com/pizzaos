@@ -261,6 +261,8 @@ L'acquirente autenticato apre i dettagli di un ordine a domicilio in consegna. P
 
 La revisione di tracciamento rilegge soltanto il dettaglio. Quando il punto scade o viene revocato, il dettaglio rimuove mappa e stima e indica che la posizione è indisponibile. Se il fornitore del percorso risponde con un errore, i due punti restano visibili. Il ritiro e gli ordini terminali omettono la mappa. [Condivisione nell'area rider](operations-and-delivery.md#condivisione-della-posizione) · [Prova browser](../../../tests/e2e/delivery-tracking.spec.ts)
 
+Con «posizione rider simulata» attivo dal Profilo, il dettaglio in consegna sostituisce il GPS con uno spostamento di prova dalla sede alla destinazione. Il cliente vede l'indicazione di simulazione. La posizione fittizia resta nel browser e non modifica l'ordine o la condivisione del rider. Spegnere lo switch ripristina il GPS reale. [Prova browser](../../../tests/e2e/delivery-tracking.spec.ts)
+
 ## Invito alle notifiche dopo l’invio
 
 Dopo la submission autorevole, il checkout individuale e quello finale dell'organizzatore mostrano una pagina di conferma al posto di form, riepilogo e carrello vuoto. Un unico titolo **Ordine inviato** e il messaggio **Il ristorante deve ancora accettarlo.** (solo mentre lo stato canonico è `awaiting_acceptance`) sostituiscono i due avvisi precedenti. **Segui l'ordine** apre `/ordina/ordini#ordine-ID`; **Menu** torna al menu. La conferma è una vista dedicata nello stesso percorso checkout, senza stato locale persistito: reload e recupero mantengono i flussi esistenti. Il titolo riceve il focus. Pagamenti pendenti, 3DS, anticipi e invii falliti non mostrano un invio riuscito. L'invito push si sovrappone alla pagina come modale e non sposta il contenuto.

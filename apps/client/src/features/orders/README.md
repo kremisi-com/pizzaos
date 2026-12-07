@@ -14,6 +14,8 @@ L'aggiornamento manuale usa una piccola icona secondary a destra di «Storico»,
 
 Le schede operative mostrano data e ora di creazione al posto del codice, nel formato `2 dicembre 2026 - 16:43` e nel fuso già previsto dalla sede. La data non si ripete sotto i prodotti. Il codice completo compare nei dettagli sotto «Codice Ordine:».
 
+Con «posizione rider simulata» attivo dal Profilo, il dettaglio indica la modalità e simula nel browser lo spostamento dalla sede alla destinazione in due minuti. Alla riapertura del dettaglio il movimento riparte. La simulazione usa soltanto ordini reali a domicilio in consegna, senza leggere il GPS del rider o pubblicare punti nel servizio. [Prova browser](../../../../../tests/e2e/delivery-tracking.spec.ts)
+
 The separate demo `OrdersScreen` continues to use local orders, notifications, deterministic progression, simulated tracking and feedback. `orders-model` belongs to that demo; it is not used by the persistent screen.
 
 Run `pnpm --filter @pizzaos/client test` for model, demo and persistent screen coverage. Browser acceptance: `pnpm exec playwright test --config playwright.customer-orders.config.ts` from the repository root.

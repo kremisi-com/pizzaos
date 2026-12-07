@@ -10,6 +10,7 @@ import { createPromotionsApi } from "./api/promotions-api";
 import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { PromotionWalletPanel } from "../features/promotions";
+import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
 import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
@@ -51,6 +52,8 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const [refreshVersion, setRefreshVersion] = useState(0); const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
   const [membership, setMembership] = useState<CustomerMembership | null>(null);
   const [communicationsPending, setCommunicationsPending] = useState(false);
+  const [simulationError, setSimulationError] = useState(false);
+  const riderSimulation = useRiderSimulation(actor.id);
   const { editor, state } = useProfileEditor(profileApi, refreshVersion);
   const preferences = useMenuPreferences(foodApi, actor.id);
   usePilotUpdates(storeId ? [{ kind: "customer", id: "self" }, { kind: "public-store", id: storeId }] : [], () => setRefreshVersion(version => version + 1));
@@ -97,6 +100,12 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
     <ProfileSection id="fatturazione" title="Dati di fatturazione" description="I dati per i prossimi acquisti" icon="document"><ProfileBilling editor={editor} state={state} /></ProfileSection>
     <ProfileSection id="accesso" title="Accesso e account" icon="lock" open><p>{actor.email}</p>
       {state.value?.accessMethods?.map(method => <p key={method}>{method === "google" ? "Google" : "Link via email"}</p>)}
+      <label className={styles.switchRow}>
+        <span>{RIDER_SIMULATION_LABEL}</span>
+        <input type="checkbox" role="switch" checked={riderSimulation}
+          onChange={event => setSimulationError(!setRiderSimulation(actor.id, event.currentTarget.checked))} />
+      </label>
+      {simulationError && <p role="status">Salvataggio della preferenza non riuscito.</p>}
       <SignOutButton label="Effettua il log out" className={styles.logoutButton} /></ProfileSection>
   </>;
 }

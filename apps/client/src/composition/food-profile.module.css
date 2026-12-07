@@ -25,4 +25,23 @@
 .page button:disabled { opacity: .5; cursor: default; }
 .page :is(button,input,select,summary,a):focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .logoutButton { width: 100%; margin-top: 12px; }
+.switchRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
+.switchRow input {
+  appearance: none;
+  flex: 0 0 44px;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  height: 26px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--pizzaos-color-foreground-muted);
+  border-radius: 999px;
+  background: var(--pizzaos-color-background);
+  cursor: pointer;
+}
+.switchRow input::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--pizzaos-color-foreground-muted); }
+.switchRow input:checked { justify-items: end; border-color: var(--pizzaos-color-primary); background: var(--pizzaos-color-primary); }
+.switchRow input:checked::before { background: var(--pizzaos-color-primary-foreground); }
+@media (forced-colors: active) { .switchRow input { appearance: auto; } }
 @media (max-width: 360px) { .summary { gap: 8px; }.summary a { padding: 12px; }.section > summary { padding: 14px; gap: 8px; } }

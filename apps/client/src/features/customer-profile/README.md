@@ -8,4 +8,6 @@ La nascita facoltativa si salva con «Conferma nuovi dati», poi è di sola lett
 
 I piani usano acquisto separato: preparazione server idempotente, condizioni acquistate visibili, conferma carta tramite Stripe Elements e riconciliazione autorevole. `sessionStorage` contiene soltanto ID di recupero non segreti (account/sede, piano, richiesta, membership), mai clientSecret o carta. Un acquisto con risposta persa viene recuperato prima di iniziarne un altro. Letture precedenti non sostituiscono un'operazione più recente. Nessun prezzo/saldo fidato nel browser.
 
+Lo switch temporaneo «posizione rider simulata» è in **Accesso e account**. È spento di default. La preferenza di collaudo si conserva nel browser per il solo account corrente. Spegnerla ripristina la lettura del GPS reale della consegna. [Tracking negli ordini](../orders/README.md)
+
 Comportamento e limiti: [flusso proprietario](../../../../../.agents/product-definition/flows/customer-profile.md). Test indipendenti in `src/test/customer-profile-complete.contract.test.tsx`; prova browser `pnpm exec playwright test --config playwright.checkout-profile.config.ts` dalla root. Le fixture non attestano Stripe/email/push reali.

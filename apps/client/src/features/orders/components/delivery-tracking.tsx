@@ -3,15 +3,17 @@
 import type { CustomerDeliveryTracking, CustomerDeliveryTrackingApi, DeliveryVehicle } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { createGoogleDeliveryMap, type GoogleDeliveryMap } from "./google-delivery-map";
+import { RIDER_SIMULATION_LABEL } from "../rider-simulation";
 import styles from "./delivery-tracking.module.css";
 
 type Point = { latitude: number; longitude: number };
 type Position = NonNullable<CustomerDeliveryTracking["position"]>;
 type Estimate = { arrival: number; warnings: readonly string[] };
+type MapPosition = Point & Pick<Position, "vehicle">;
 const validPoint = ({ latitude, longitude }: Point) => Number.isFinite(latitude) && Math.abs(latitude) <= 90
   && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
 
-function DeliveryMap({ position, destination }: { position: Position; destination: Point }) {
+function DeliveryMap({ position, destination }: { position: MapPosition; destination: Point }) {
   const container = useRef<HTMLDivElement>(null);
   const destinationLat = destination.latitude;
   const destinationLng = destination.longitude;
@@ -76,6 +78,36 @@ function DeliveryMap({ position, destination }: { position: Position; destinatio
       {estimate.warnings.map((warning, index) => <p key={index}>{warning}</p>)}
     </> : <p>{estimate === undefined ? "Calcolo del percorso…" : "Stima di arrivo non disponibile."}</p>)}
   </>;
+}
+
+function SimulatedTrip({ origin, destination }: { origin: Point; destination: Point }) {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const next = Math.min(1, (performance.now() - started) / 120_000);
+      setProgress(next);
+      if (next === 1) window.clearInterval(timer);
+    }, 2_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const position = {
+    latitude: origin.latitude + (destination.latitude - origin.latitude) * progress,
+    longitude: origin.longitude + (destination.longitude - origin.longitude) * progress,
+    vehicle: "car" as const,
+  };
+  return <DeliveryMap position={position} destination={destination} />;
+}
+
+export function SimulatedDeliveryTracking({ origin, destination }: { origin?: Point; destination: Point }) {
+  return <section className={styles.tracking} aria-label="Posizione del rider" data-clarity-mask="true">
+    <p>{RIDER_SIMULATION_LABEL}</p>
+    {origin && validPoint(origin) && validPoint(destination)
+      ? <SimulatedTrip key={`${origin.latitude}:${origin.longitude}:${destination.latitude}:${destination.longitude}`}
+        origin={origin} destination={destination} />
+      : <p role="status">Posizione del rider al momento non disponibile.</p>}
+  </section>;
 }
 
 export function DeliveryTracking({ api, orderId, destination, refreshVersion }: {
