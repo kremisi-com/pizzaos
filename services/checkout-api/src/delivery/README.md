@@ -8,6 +8,8 @@ Le selezioni dello storage per entità possono materializzare soltanto una parte
 
 The service must be exposed through dedicated authenticated rider endpoints. Those endpoints return `RiderDelivery`, never `IndividualOrder`. Generic operator/customer routes must not gain rider access as a side effect of the progress guard.
 
+`RiderDelivery.storeLocation` proietta latitudine e longitudine della sede canonica già letta per l'ordine assegnato. Il client rider usa il campo come origine quando il GPS del dispositivo non è disponibile. La lista HTTP resta ordinata per fascia e ID come base stabile. Il servizio non riceve la posizione del rider.
+
 Current behavior: [operations and deliveries](../../../../.agents/product-definition/flows/operations-and-delivery.md). Historical design and integration checklist: [rider SDD](../../../../.agents/design/2026-11-05-rider-deliveries/design.md).
 
 From the repository root, run `pnpm exec vitest run services/checkout-api/src/delivery/delivery-service.test.ts`, then checkout-api typecheck/build and integration checks after runtime wiring is complete.

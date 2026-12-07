@@ -1,8 +1,10 @@
 "use client";
 
 import type { RiderDelivery, RiderDeliveryApi, RiderSession } from "@pizzaos/domain";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useAdminToast } from "../notifications";
+import { planRiderRoute, validCoordinates } from "../rider-path";
+import { useRiderPosition } from "./use-rider-position";
 import styles from "./rider-deliveries.module.css";
 
 export interface RiderDeliveriesScreenProps {
@@ -17,60 +19,76 @@ function message(error: unknown): string {
 }
 
 const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const emptyDeliveries: RiderDelivery[] = [];
+
+function sessionOwner(session: RiderSession | null): string | null {
+  if (!session?.actor || !session.storeIds.length) return null;
+  return JSON.stringify([session.actor.id, session.actor.email, [...session.storeIds].sort()]);
+}
 
 export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
   const showToast = useAdminToast();
   const lastNotifiedError = useRef("");
   const [session, setSession] = useState<RiderSession | null>(null);
-  const [deliveries, setDeliveries] = useState<RiderDelivery[]>([]);
+  const [snapshot, setSnapshot] = useState<{ owner: string; deliveries: RiderDelivery[]; manualRefresh: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [refresh, setRefresh] = useState({ action: 0, manual: 0 });
   const actionPending = useRef(false);
+
+  const current = snapshot?.owner === sessionOwner(session) ? snapshot : null;
+  const deliveries = current?.deliveries ?? emptyDeliveries;
+  const routeKey = useMemo(() => {
+    if (!current || deliveries.filter(stop => stop.status === "ready" && !stop.issue && validCoordinates(stop.address)).length < 2) return null;
+    return JSON.stringify([current.owner, current.manualRefresh, deliveries.map(stop => [
+      stop.orderId, stop.storeId, stop.status, Boolean(stop.issue),
+      stop.address.latitude, stop.address.longitude,
+      stop.storeLocation?.latitude, stop.storeLocation?.longitude
+    ])]);
+  }, [current, deliveries]);
+  const gps = useRiderPosition(routeKey);
+  const position = gps?.position ?? null;
+  const route = useMemo(() => planRiderRoute(deliveries, position), [deliveries, position]);
 
   useEffect(() => {
     let active = true;
-    let inFlight = false;
 
-    async function refresh(): Promise<void> {
-      if (inFlight || !active) return;
-      inFlight = true;
+    async function load(): Promise<void> {
       try {
         const currentSession = await api.session();
         if (!active) return;
         setSession(currentSession);
         onSessionChanged?.(currentSession);
-        if (!currentSession.actor || currentSession.storeIds.length === 0) {
-          setDeliveries([]);
+        const owner = sessionOwner(currentSession);
+        setSnapshot(previous => previous?.owner === owner ? previous : null);
+        if (!owner) {
           setError(null);
           setLoaded(true);
           return;
         }
         const currentDeliveries = await api.deliveries();
         if (!active) return;
-        setDeliveries(currentDeliveries);
+        setSnapshot({ owner, deliveries: currentDeliveries, manualRefresh: refresh.manual });
         setError(null);
         setLoaded(true);
       } catch (cause) {
         if (active) {
-          setDeliveries([]);
+          setSnapshot(null);
           setError(message(cause));
           if (lastNotifiedError.current !== message(cause)) showToast(message(cause), "error");
           lastNotifiedError.current = message(cause);
           setLoaded(true);
         }
-      } finally {
-        inFlight = false;
       }
     }
 
-    void refresh();
+    void load();
     return () => {
       active = false;
     };
-  }, [api, refreshVersion, refreshKey, showToast, onSessionChanged]);
+  }, [api, refreshVersion, refresh, showToast, onSessionChanged]);
 
   async function perform(orderId: string, action: () => Promise<void>): Promise<void> {
     if (actionPending.current) return;
@@ -80,7 +98,7 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
       lastNotifiedError.current = "";
     try {
       await action();
-      setRefreshKey(value => value + 1);
+      setRefresh(value => ({ ...value, action: value.action + 1 }));
     } catch (cause) {
       setError(message(cause));
       showToast(message(cause), "error");
@@ -98,7 +116,7 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
           <p>Le consegne assegnate a te dal ristorante.</p>
         </div>
         <button className={`${styles.button} ${styles.secondary}`} type="button" disabled={busy !== null}
-          onClick={() => { setRefreshKey(value => value + 1); }}>Aggiorna</button>
+          onClick={() => { setRefresh(value => ({ ...value, manual: value.manual + 1 })); }}>Aggiorna</button>
       </header>
 
       {!loaded && <p role="status">Caricamento delle consegne…</p>}
@@ -115,9 +133,10 @@ export function RiderDeliveriesScreen({ api, loginUrl, refreshVersion = 0, onSes
       {loaded && session?.actor && session.storeIds.length > 0 && !error && deliveries.length === 0 && (
         <p>Nessuna consegna assegnata in questo momento.</p>
       )}
+      {gps && !gps.position && <p className={styles.notice} role="status">Posizione non disponibile. Percorso calcolato dalla sede.</p>}
 
       <div className={styles.list}>
-        {deliveries.map(delivery => (
+        {route.deliveries.map(delivery => (
           <article className={styles.card} key={delivery.orderId} aria-labelledby={`delivery-${delivery.orderId}`}>
             <h2 id={`delivery-${delivery.orderId}`}>{delivery.storeName} · {delivery.orderId}</h2>
             <span className={styles.status}>{delivery.status === "ready" ? "Pronta per partire" : "In consegna"}</span>

@@ -57,3 +57,79 @@ test("rider proxy blocks administrative paths and cross-host writes", async ({ r
   const demo = await request.get("http://127.0.0.1:3202/api/pilot/auth/demo", { headers: { host: "rider.localhost:3202" } });
   expect(demo.status()).toBe(403);
 });
+
+test("the route tester requires a verified live administrative session on the admin host", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const heading = page.getByRole("heading", { name: "Tester percorso rider" });
+  const path = "/tester/rider-path";
+
+  for (const [origin, role, demo] of [
+    [admin, null, false],
+    [admin, "rider", false],
+    [admin, "customer", false],
+    [admin, "operator", true],
+    [rider, "rider", false],
+    [rider, "operator", false],
+    [rider, "superadmin", false]
+  ] as const) {
+    await context.clearCookies();
+    if (role) await context.addCookies([{ name: "host-test-role", value: role, url: origin }]);
+    if (demo) await context.addCookies([{ name: "pizzaos.demo-session", value: "host-test-demo", url: origin }]);
+    const response = await page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded" });
+    expect(response?.status()).toBeLessThan(500);
+    await expect(heading, `${origin} ${role ?? "anonymous"} ${demo ? "demo" : "live"}`).toHaveCount(0);
+  }
+
+  for (const role of ["operator", "superadmin"]) {
+    await context.addCookies([{ name: "host-test-role", value: role, url: admin }]);
+    await page.goto(`${admin}${path}`, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(`${admin}${path}`);
+    await expect(heading).toBeVisible();
+  }
+});
+
+test("the route tester simulates GPS, editable stops and an in-memory reset", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  await page.goto(`${admin}/tester/rider-path`);
+  const sequence = page.getByRole("region", { name: "Sequenza" });
+  const stops = sequence.getByRole("listitem").getByText(/^[A-Z]$/);
+  const total = sequence.locator("dd").filter({ hasText: /km/ });
+  const gps = page.getByLabel("GPS disponibile", { exact: true });
+  await expect(page.getByText("Posizione rider", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pizzeria", { exact: true })).toBeVisible();
+  await expect(stops).toHaveText(["A", "B"]);
+  await expect(sequence.getByText("Distanza totale", { exact: true })).toBeVisible();
+  await expect(total).toHaveText(/0,4\d*\s*km/);
+
+  await gps.uncheck();
+  await expect(stops).toHaveText(["B", "A"]);
+  await gps.check();
+  await expect(stops).toHaveText(["A", "B"]);
+
+  await page.getByRole("button", { name: "Aggiungi tappa" }).click();
+  const c = page.getByRole("group", { name: /^(Tappa )?C$/ });
+  const latitude = c.getByLabel("Latitudine", { exact: true });
+  await latitude.fill("");
+  await expect(page.getByText("Coordinate non valide", { exact: true })).toBeVisible();
+  await latitude.fill("41.9");
+  await c.getByLabel("Longitudine", { exact: true }).fill("12.49");
+  await expect(stops).toHaveText(["B", "A", "C"]);
+  await expect(total).toHaveText(/1,3\d*\s*km/);
+
+  await c.getByLabel("Stato", { exact: true }).selectOption({ label: "In consegna" });
+  await expect(stops).toHaveText(["C", "A", "B"]);
+  await expect(total).toHaveText(/1,9\d*\s*km/);
+
+  await c.getByRole("button", { name: "Rimuovi tappa" }).click();
+  await expect(stops).toHaveText(["A", "B"]);
+
+  await gps.uncheck();
+  await page.getByRole("button", { name: "Ripristina esempio" }).click();
+  await expect(gps).toBeChecked();
+  await expect(stops).toHaveText(["A", "B"]);
+
+  await gps.uncheck();
+  await page.reload();
+  await expect(gps).toBeChecked();
+  await expect(stops).toHaveText(["A", "B"]);
+});

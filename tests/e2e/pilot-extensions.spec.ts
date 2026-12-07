@@ -121,3 +121,77 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     await operationsContext.close(); await riderContext.close();
   }
 });
+
+test("an assignment reorders the active rider route from the device position without a reload", async ({ browser, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const operations = await browser.newContext();
+  const rider = await browser.newContext({ permissions: ["geolocation"], geolocation: { latitude: 41.9, longitude: 12.496 } });
+  try {
+    await operations.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+    await rider.addCookies([{ name: "pizzaos-e2e-actor", value: "rider", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+    const operatorHeaders = { origin: adminOrigin };
+    const customerHeaders = { origin: clientOrigin };
+    const enable = await operations.request.post(`${adminApi}/stores/roma/riders`, {
+      headers: operatorHeaders, data: { email: "rider@example.test", name: "Rider Pilota" }
+    });
+    expect(enable.ok()).toBe(true);
+    const membership = await enable.json() as DeliveryRider;
+
+    const names = ["Via del Giro 1, Roma", "Via del Giro 2, Roma", "Via del Giro 3, Roma"] as const;
+    const prepare = async (text: string, longitude: number) => {
+      const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: null, notes: "",
+        address: { text, latitude: 41.9, longitude }, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
+      const quoted = await context.request.post(`${clientApi}/quote`, { headers: customerHeaders, data: { cart } });
+      expect(quoted.ok()).toBe(true);
+      const quote = await quoted.json() as IndividualQuote;
+      const checkout = await context.request.post(`${clientApi}/checkouts`, { headers: customerHeaders,
+        data: { cart, fingerprint: quote.fingerprint, phone: "+39 3331234567", method: "cash", idempotencyKey: `route-${text}-${Date.now()}` } });
+      expect(checkout.ok()).toBe(true);
+      const { order } = await checkout.json() as IndividualCheckoutResult;
+      for (const action of ["accept", "prepare", "ready"]) {
+        const response = await operations.request.post(`${adminApi}/orders/${order.id}/actions`, { headers: operatorHeaders, data: { action } });
+        expect(response.ok(), action).toBe(true);
+      }
+      return order.id;
+    };
+    const assign = async (orderId: string, riderId: string) => {
+      const response = await operations.request.put(`${adminApi}/orders/${orderId}/assignment`, {
+        headers: operatorHeaders, data: { riderId }
+      });
+      expect(response.status()).toBe(204);
+    };
+    const a = await prepare(names[0], 12.495);
+    const b = await prepare(names[1], 12.499);
+    const c = await prepare(names[2], 12.486);
+    await assign(a, membership.id);
+    await assign(b, membership.id);
+
+    const page = await rider.newPage();
+    const waypoints = page.getByText(/^Via del Giro [123], Roma$/);
+    await page.goto(`${adminOrigin}/rider`);
+    await expect(waypoints).toHaveText([names[0], names[1]]);
+
+    await assign(c, membership.id);
+    await expect(waypoints).toHaveText([names[1], names[0], names[2]]);
+
+    const enableReplacement = await operations.request.post(`${adminApi}/stores/roma/riders`, {
+      headers: operatorHeaders, data: { email: "replacement@example.test", name: "Altro rider" }
+    });
+    expect(enableReplacement.ok()).toBe(true);
+    const replacement = await enableReplacement.json() as DeliveryRider;
+    await assign(c, replacement.id);
+    await expect(waypoints).toHaveText([names[0], names[1]]);
+
+    const dispatch = await rider.request.post(`${adminApi}/rider/deliveries/${a}/dispatch`, { headers: operatorHeaders, data: {} });
+    expect(dispatch.status()).toBe(204);
+    await page.getByRole("button", { name: /completa/i }).click();
+    await expect(waypoints).toHaveText([names[1]]);
+
+    const cancel = await operations.request.post(`${adminApi}/orders/${b}/actions`, { headers: operatorHeaders, data: { action: "cancel" } });
+    expect(cancel.status()).toBe(200);
+    await expect(waypoints).toHaveCount(0);
+  } finally {
+    await operations.close();
+    await rider.close();
+  }
+});

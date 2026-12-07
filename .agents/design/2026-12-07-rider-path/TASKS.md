@@ -1,0 +1,1 @@
+- [x] **percorso**: Calcolare il percorso nella lista rider e nel tester protetto con dati simulati.

@@ -11,14 +11,18 @@ const server = createServer((request, response) => {
     response.writeHead(403); response.end('{}'); return;
   }
   const role = request.headers.cookie?.match(/(?:^|;\s*)host-test-role=([^;]+)/)?.[1];
+  const demo = origin === "http://admin.localhost:3202" && /(?:^|;\s*)pizzaos\.demo-session=host-test-demo(?:;|$)/.test(request.headers.cookie ?? "");
   const actor = role ? { id: role, email: `${role}@example.test`, name: role } : null;
   const path = request.url?.split("?")[0];
   const json = (value: unknown) => response.end(JSON.stringify(value));
-  if (path === "/v1/pilot/session") { json({ actor, superadmin: role === "superadmin", storeIds: role === "operator" ? ["roma"] : [] }); return; }
+  if (path === "/v1/pilot/session") {
+    if (demo) { response.writeHead(403); json({ code: "demo_session" }); return; }
+    json({ actor, superadmin: role === "superadmin", storeIds: role === "operator" ? ["roma"] : [] }); return;
+  }
   if (path === "/v1/pilot/rider/session") { json({ actor, storeIds: role === "rider" ? ["roma"] : [] }); return; }
   if (path === "/api/pilot/auth/csrf") { json({ csrfToken: "test-csrf" }); return; }
-  if (path === "/api/pilot/auth/demo") { json({ enabled: false, active: false }); return; }
-  if (path === "/api/pilot/auth/mode") { json({ mode: "live" }); return; }
+  if (path === "/api/pilot/auth/demo") { json({ enabled: demo, active: demo }); return; }
+  if (path === "/api/pilot/auth/mode") { json({ mode: demo ? "demo" : "live" }); return; }
   if (path === "/api/pilot/auth/signin/google") {
     let body = "";
     request.on("data", chunk => { body += String(chunk); });

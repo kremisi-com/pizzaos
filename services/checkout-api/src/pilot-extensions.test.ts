@@ -48,7 +48,7 @@ function fakePayments() {
 }
 
 function store(id = "roma", timeZone?: string): IndividualStore & { timeZone?: string } {
-  return { id, name: `Sede ${id}`, latitude: 41.9, longitude: 12.5, acceptingOrders: true,
+  return { id, name: `Sede ${id}`, latitude: 41.9, longitude: 12.504, acceptingOrders: true,
     deliveryBands: [{ upToKm: 5, feeCents: 200, minimumCents: 800 }], ingredients: [{ id: "dough", name: "Impasto", stock: 20 }],
     products: [{ id: "pizza", name: "Margherita", description: "Pizza", priceCents: 800, available: true, allergens: [], ingredients: { dough: 1 }, options: [] }],
     slots: [{ id: "soon", startsAt: "2026-11-04T18:20:00.000Z", capacity: 20 }], ...(timeZone ? { timeZone } : {}) };
@@ -114,7 +114,7 @@ describe("operational pilot integration", () => {
     const response = await f.app.inject({ method: "GET", url: "/v1/pilot/rider/deliveries", headers: headers("rider") });
     expect(response.statusCode).toBe(200);
     const deliveries = response.json<RiderDelivery[]>();
-    expect(deliveries).toEqual([{ orderId: order.id, storeId: "roma", storeName: "Sede roma", status: "ready", address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 },
+    expect(deliveries).toEqual([{ orderId: order.id, storeId: "roma", storeName: "Sede roma", status: "ready", storeLocation: { latitude: 41.9, longitude: 12.504 }, address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 },
       contact: { name: "Destinatario", phone: "3331234567" }, notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1800, issue: null }]);
     expect(response.body).not.toMatch(/private-customer|providerIntentId|customerId|refundId|refund_pending|fingerprint|"stock"/);
     const deactivation = await f.app.inject({ method: "PATCH", url: `/v1/pilot/stores/roma/riders/${enabled.id}`, headers: headers("operator"), payload: { active: false } });

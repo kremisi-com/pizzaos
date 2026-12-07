@@ -1,0 +1,197 @@
+.page {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 56px) clamp(16px, 4vw, 42px) 56px;
+}
+
+.header,
+.resultHeader,
+.stopActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.header h1,
+.resultHeader h2,
+.resultHeader dl,
+.resultHeader dd {
+  margin: 0;
+}
+
+.header h1 {
+  font-size: clamp(1.7rem, 3.5vw, 2.45rem);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.editor,
+.origins {
+  display: grid;
+  gap: 14px;
+}
+
+.origins,
+.coordinates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.panel,
+.result {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-card);
+  background: var(--pizzaos-color-background-accent);
+}
+
+.result {
+  position: sticky;
+  top: 24px;
+  padding: clamp(14px, 2vw, 24px);
+  box-shadow: var(--pizzaos-elevation-card);
+}
+
+.panel legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.coordinates {
+  display: grid;
+  gap: 10px;
+}
+
+.coordinates label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: .85rem;
+}
+
+.toggle input {
+  accent-color: var(--pizzaos-color-primary);
+}
+
+.coordinates input,
+.stopActions select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 9px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 8px;
+  background: var(--pizzaos-color-background);
+  color: var(--pizzaos-color-foreground);
+  font-weight: 400;
+}
+
+.stopActions {
+  margin-top: 12px;
+}
+
+.stopActions select {
+  width: auto;
+  max-width: 100%;
+}
+
+.add,
+.secondary {
+  min-height: 42px;
+  padding: 7px 13px;
+  border: 1px solid var(--pizzaos-color-primary);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+.add {
+  background: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
+}
+
+.secondary {
+  background: var(--pizzaos-color-background-accent);
+  color: var(--pizzaos-color-primary);
+}
+
+.invalid {
+  margin: 8px 0 0;
+  color: var(--pizzaos-color-critical-foreground);
+  font-size: .85rem;
+}
+
+.resultHeader h2 {
+  font-size: 1.2rem;
+}
+
+.resultHeader dt {
+  opacity: .8;
+  font-size: .83rem;
+}
+
+.resultHeader dd {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 12px;
+  background: linear-gradient(var(--pizzaos-color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pizzaos-color-border) 1px, transparent 1px),
+    var(--pizzaos-color-background);
+  background-size: 27px 27px;
+}
+
+.sequence {
+  margin: 12px 0 0;
+  padding-inline-start: 28px;
+}
+
+.sequence li {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--pizzaos-color-border);
+}
+
+.sequence li span {
+  float: inline-end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 800px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .result { position: static; grid-row: 1; }
+}
+
+@media (max-width: 480px) {
+  .origins { grid-template-columns: minmax(0, 1fr); }
+}

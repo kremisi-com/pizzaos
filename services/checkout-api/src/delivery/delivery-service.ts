@@ -139,6 +139,7 @@ function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & 
     orderId: order.id,
     storeId: order.storeId,
     storeName: store.name,
+    storeLocation: { latitude: store.latitude, longitude: store.longitude },
     status: order.status,
     address: { text: address.text, latitude: address.latitude, longitude: address.longitude },
     contact: { name: order.contact.name, phone: order.contact.phone },

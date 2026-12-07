@@ -25,6 +25,7 @@ export interface RiderDelivery {
   orderId: string;
   storeId: string;
   storeName: string;
+  storeLocation: { latitude: number; longitude: number };
   status: "ready" | "out_for_delivery";
   address: { text: string; latitude: number; longitude: number };
   contact: { name: string; phone: string };

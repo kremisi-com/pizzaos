@@ -30,7 +30,7 @@ function initialState(): DeliveryOrderingState {
   const other = order("other");
   const unassigned = order("unassigned");
   const finished = order("finished"); finished.status = "completed";
-  return { stores: { a: store("a"), b: store("b") }, memberships: [{ storeId: "a", email: "operator@example.test" }],
+  return { stores: { a: { ...store("a"), longitude: 12.504 }, b: { ...store("b"), latitude: 0, longitude: 0 } }, memberships: [{ storeId: "a", email: "operator@example.test" }],
     orders: { ready: order(), travelling, other, foreign, unassigned, finished }, idempotency: {}, events: [], cursor: 0,
     delivery: { riders: {
       r1: { id: "r1", storeId: "a", email: "rider@example.test", name: "Rider Uno", active: true },
@@ -103,16 +103,35 @@ describe("delivery public service", () => {
     const deliveries = await h.service.deliveries(rider);
     const ready = deliveries.find(item => item.orderId === "ready");
     expect(ready).toEqual({ orderId: "ready", storeId: "a", storeName: "Sede a", status: "ready",
+      storeLocation: { latitude: 41.9, longitude: 12.504 },
       address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, contact: { name: "Destinatario", phone: "3331234567" },
       notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1200, issue: null });
     expect(JSON.stringify(deliveries)).not.toMatch(/private@example|customer-secret|provider-secret|refund-secret|fingerprint|Farina|refund_pending/);
     if (!ready) throw new Error("Fixture consegna mancante");
     ready.contact.name = "Mutato"; ready.address.text = "Altro indirizzo"; ready.items.length = 0;
-    expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")).toMatchObject({ contact: { name: "Destinatario" }, items: [{ name: "Margherita", quantity: 2 }] });
+    ready.storeLocation.longitude = 0;
+    expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")).toMatchObject({
+      contact: { name: "Destinatario" }, items: [{ name: "Margherita", quantity: 2 }], storeLocation: { latitude: 41.9, longitude: 12.504 }
+    });
     await h.repository.transact(state => { const current = state.orders.ready; if (current) current.payment = "cash_paid"; });
     expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")?.cashDueCents).toBe(0);
     await h.repository.transact(state => { const current = state.orders.ready; if (current) { current.method = "card"; current.payment = "paid"; } });
     expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")?.cashDueCents).toBe(0);
+  });
+
+  it("returns the canonical coordinates of each assigned order's store when a rider covers multiple stores", async () => {
+    const h = harness();
+    const secondMembership = await h.service.inviteRider(admin, "b", rider.email, rider.name);
+    await h.service.assign(admin, "foreign", secondMembership.id);
+
+    const deliveries = await h.service.deliveries(rider);
+
+    expect(deliveries.map(({ orderId, storeLocation }) => [orderId, storeLocation])).toEqual(expect.arrayContaining([
+      ["ready", { latitude: 41.9, longitude: 12.504 }],
+      ["travelling", { latitude: 41.9, longitude: 12.504 }],
+      ["foreign", { latitude: 0, longitude: 0 }]
+    ]));
+    expect(deliveries).toHaveLength(3);
   });
 
   it("normalizes invitations, deduplicates without implicit reactivation, and isolates memberships per store", async () => {

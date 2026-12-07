@@ -7,6 +7,7 @@ import { render } from "./render-with-admin-toasts";
 const rider: IndividualActor = { id: "rider", email: "rider@example.test", name: "Rider" };
 const delivery = (status: "ready" | "out_for_delivery" = "ready"): RiderDelivery => ({
   orderId: "ordine-123", storeId: "roma", storeName: "Sede Roma", status,
+  storeLocation: { latitude: 41.9, longitude: 12.504 },
   address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, contact: { name: "Destinatario", phone: "3331234567" },
   notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1200, issue: null
 });
@@ -23,7 +24,41 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+const waypoint = (letter: string, longitude: number): RiderDelivery => ({
+  ...delivery(), orderId: letter, address: { text: `Tappa ${letter}`, latitude: 41.9, longitude }
+});
+const a = waypoint("A", 12.499);
+const b = waypoint("B", 12.503);
+
+const renderedWaypoints = () => screen.getAllByText(/^Tappa [A-Z]$/).map(element => element.textContent);
+
+const originalGeolocation = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+function mockGeolocation() {
+  const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>();
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition } });
+  return {
+    getCurrentPosition,
+    succeed(request: number, longitude: number) {
+      const callback = getCurrentPosition.mock.calls[request]?.[0];
+      if (!callback) throw new Error("Richiesta posizione mancante");
+      const coordinates = { latitude: 41.9, longitude, accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null };
+      const position = { coords: { ...coordinates, toJSON: () => coordinates }, timestamp: Date.now() };
+      callback({ ...position, toJSON: () => position });
+    },
+    fail(request: number) {
+      const callback = getCurrentPosition.mock.calls[request]?.[1];
+      if (!callback) throw new Error("Callback errore posizione mancante");
+      callback({ code: 1, message: "Permesso negato", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    }
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  if (originalGeolocation) Object.defineProperty(navigator, "geolocation", originalGeolocation);
+  else Reflect.deleteProperty(navigator, "geolocation");
+});
 
 describe("RiderDeliveriesScreen public contract", () => {
   it("shows the supplied login URL without fetching private deliveries when anonymous", async () => {
@@ -137,5 +172,85 @@ describe("RiderDeliveriesScreen public contract", () => {
     const fetched = vi.mocked(api.deliveries).mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     expect(api.deliveries).toHaveBeenCalledTimes(fetched);
+  });
+
+  it("only requests position when at least two ready deliveries have usable coordinates and no issue", async () => {
+    const gps = mockGeolocation();
+    const invalid = waypoint("C", 181);
+    const underway = { ...waypoint("D", 12.501), status: "out_for_delivery" as const };
+    const problem = { ...b, issue: { note: "Cliente assente", reportedAt: "2026-11-05T13:00:00.000Z" } };
+    const api = port([a, problem, invalid, underway]);
+    render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+
+    await screen.findByText("Tappa C");
+    expect(gps.getCurrentPosition).not.toHaveBeenCalled();
+    expect(renderedWaypoints()).toEqual(["Tappa D", "Tappa A", "Tappa C", "Tappa B"]);
+  });
+
+  it("keeps deliveries usable during GPS lookup and retries from Aggiorna after an error", async () => {
+    const gps = mockGeolocation();
+    const api = port([a, b]);
+    render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+
+    await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledOnce());
+    expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A"]);
+    const dispatch = screen.getAllByRole("button", { name: /avvia/i });
+    expect(dispatch).toHaveLength(2);
+    for (const button of dispatch) expect(button.hasAttribute("disabled")).toBe(false);
+
+    await act(async () => gps.fail(0));
+    await screen.findByText("Posizione non disponibile. Percorso calcolato dalla sede.");
+    expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Aggiorna$/ }));
+    await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledTimes(2));
+    await act(async () => gps.succeed(1, 12.5));
+    expect(renderedWaypoints()).toEqual(["Tappa A", "Tappa B"]);
+    expect(screen.queryByText("Posizione non disponibile. Percorso calcolato dalla sede.")).toBeNull();
+  });
+
+  it("recalculates the open list on assignment and does not apply GPS from a superseded list", async () => {
+    const gps = mockGeolocation();
+    const c = waypoint("C", 12.498);
+    const api = port();
+    vi.mocked(api.deliveries).mockResolvedValueOnce([a, b]).mockResolvedValueOnce([a, b, c]);
+    const view = render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+    await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledOnce());
+
+    view.rerender(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" refreshVersion={1} />);
+    await screen.findByText("Tappa C");
+    expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A", "Tappa C"]);
+
+    await act(async () => gps.succeed(0, 12.5));
+    expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A", "Tappa C"]);
+
+    await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledTimes(2));
+    await act(async () => gps.succeed(1, 12.498));
+    expect(renderedWaypoints()).toEqual(["Tappa C", "Tappa A", "Tappa B"]);
+  });
+
+  it("discards a pending GPS callback from a revoked session even when another rider has signed in", async () => {
+    const gps = mockGeolocation();
+    const d = waypoint("D", 12.499);
+    const e = waypoint("E", 12.503);
+    const api = port();
+    vi.mocked(api.session)
+      .mockResolvedValueOnce({ actor: rider, storeIds: ["roma"] })
+      .mockResolvedValueOnce({ actor: null, storeIds: [] })
+      .mockResolvedValueOnce({ actor: { id: "another", email: "another@example.test", name: "Altro rider" }, storeIds: ["roma"] });
+    vi.mocked(api.deliveries).mockResolvedValueOnce([a, b]).mockResolvedValueOnce([d, e]);
+    const view = render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+    await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledOnce());
+
+    view.rerender(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" refreshVersion={1} />);
+    await screen.findByRole("link", { name: /accedi|login/i });
+    expect(screen.queryByText("Tappa A")).toBeNull();
+
+    view.rerender(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" refreshVersion={2} />);
+    await screen.findByText("Tappa D");
+    expect(renderedWaypoints()).toEqual(["Tappa E", "Tappa D"]);
+
+    await act(async () => gps.succeed(0, 12.5));
+    expect(renderedWaypoints()).toEqual(["Tappa E", "Tappa D"]);
   });
 });

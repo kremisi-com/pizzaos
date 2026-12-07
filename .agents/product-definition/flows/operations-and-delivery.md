@@ -8,10 +8,18 @@ Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile �
 
 1. L'ordine in contanti inviato o con carta confermata entra nella coda della sede in attesa di accettazione. La coda mostra scadenza, importi, contatti, articoli, note e stato pagamento/rimborso. Revisioni Neon Realtime invalidano le letture pertinenti, senza avanzamenti simulati nel browser o polling dati.
 2. L'operatore accetta, avvia la preparazione e dichiara l'ordine pronto. Per il ritiro completa e registra i contanti dovuti. Per la consegna assegna manualmente un rider attivo della stessa sede.
-3. Il rider vede solo le consegne proprie pronte/in corso. Avvia e completa la consegna; la transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
+3. Il rider vede solo le consegne proprie pronte/in corso, nella sequenza suggerita per il giro. Avvia e completa la consegna; la transizione canonica aggiorna scorte, incasso contanti, punti, analytics ed email una sola volta.
 4. Completati e annullati escono dall'elenco consegne attive. La coda/storico restano nel servizio dopo riavvio. La navigazione admin e la scelta sede sono descritte nelle [interfacce](poc-and-interface.md).
 
 Il completamento effettivo, da operatore per ritiro o da rider per consegna, programma nella stessa transazione la [richiesta recensione Google](customer-profile.md#richiesta-recensione-google-dopo-ordine) se attiva e con consenso email: ore 10 del giorno successivo e limite 180 giorni cliente/sede. Nei gruppi riceve soltanto l'organizzatore. Preparazione, partenza e anticipi dei partecipanti non programmano la richiesta.
+
+## Percorso suggerito per il rider
+
+L'area rider usa la posizione del dispositivo come origine di un giro aperto che riduce la distanza complessiva in linea d'aria, anche tra fasce orarie diverse. Le consegne già in corso restano in testa nel loro ordine di base. La parte successiva del giro si calcola dall'ultima di queste con coordinate valide. Una consegna pronta con coordinate non valide resta dopo le tappe calcolabili. Le consegne con un problema aperto restano visibili in fondo.
+
+La posizione viene richiesta quando ci sono almeno due tappe da ordinare, quando la lista cambia e con **Aggiorna**. Le assegnazioni e le transizioni passano dal servizio e aggiornano la lista aperta tramite le revisioni esistenti. Se il GPS è negato o non disponibile, la vista mostra «Posizione non disponibile. Percorso calcolato dalla sede.» e usa le coordinate della sede per ciascun giro. Le coordinate del dispositivo restano nel browser. L'ordine suggerito non limita le azioni sulle consegne.
+
+Su `/tester/rider-path` del dominio admin, operatori di sede e superadmin possono simulare la posizione, la pizzeria, le tappe e i loro stati, confrontando sequenza, distanze e tracciato. Il tester usa lo stesso calcolo dell'area rider. Lo scenario vive nella pagina e non modifica ordini o assegnazioni. L'accesso usa la sessione operativa e la separazione fra host admin e rider. [Requisiti e contratto](../../design/2026-12-07-rider-path/design.md).
 
 ## Alternative e casi limite
 
@@ -27,4 +35,4 @@ Il completamento effettivo, da operatore per ritiro o da rider per consegna, pro
 
 ## Verifiche e confini
 
-[Servizio ordini](../../../services/checkout-api/src/ordering-service.test.ts), [consegne](../../../services/checkout-api/src/delivery/delivery-service.test.ts), [integrazione](../../../services/checkout-api/src/pilot-extensions.test.ts), [UI rider](../../../apps/admin/src/test/rider-deliveries.test.tsx), [browser estensioni](../../../tests/e2e/pilot-extensions.spec.ts), [browser individuale](../../../tests/e2e/individual-ordering.spec.ts). GPS, ottimizzazione percorsi e logistica esterna non sono implementati da questo flusso. Le evidenze sandbox datate sono nel [registro online](../../../services/checkout-api/online-deployment.md).
+[Servizio ordini](../../../services/checkout-api/src/ordering-service.test.ts), [consegne](../../../services/checkout-api/src/delivery/delivery-service.test.ts), [integrazione](../../../services/checkout-api/src/pilot-extensions.test.ts), [UI rider](../../../apps/admin/src/test/rider-deliveries.test.tsx), [calcolo del percorso](../../../apps/admin/src/test/rider-path.contract.test.ts), [browser estensioni](../../../tests/e2e/pilot-extensions.spec.ts), [browser tester e host](../../../tests/e2e/operational-domains.spec.ts), [browser individuale](../../../tests/e2e/individual-ordering.spec.ts). Il percorso usa soltanto distanze in linea d'aria. Le evidenze sandbox datate sono nel [registro online](../../../services/checkout-api/online-deployment.md).
