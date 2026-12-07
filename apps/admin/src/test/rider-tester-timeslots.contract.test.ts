@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { initialSimulation, simulate, timeWindow } from "@/features/rider-path-tester/simulation";
+import { coordinates, initialSimulation, simulate, timeWindow } from "@/features/rider-path-tester/simulation";
 
 type Simulation = ReturnType<typeof initialSimulation>;
 
@@ -24,6 +24,36 @@ describe("rider tester timeslots", () => {
     const withStop = simulate(example, { type: "add" });
     expect(stop(withStop, "C").slots).toEqual({ start: 19 * 60, count: 1 });
     expect(windowFor(withStop, "C")).toEqual({ starts: 19 * 60, ends: 19 * 60 + 30 });
+  });
+
+  it("creates distinct simulated destinations in the current slot and restores their sequence on reset", () => {
+    const example = initialSimulation();
+    const resized = simulate(example, { type: "resize-slots", minutes: 10 });
+    const first = simulate(resized, { type: "add-simulated-order" });
+    const next = simulate(first, { type: "add-simulated-order" });
+    const order = stop(first, "C");
+
+    expect(order.state).toBe("pending");
+    expect(coordinates(order.point)).not.toBeNull();
+    expect(windowFor(first, "C")).toEqual({ starts: 19 * 60 + 10, ends: 19 * 60 + 20 });
+    expect(stop(next, "D").point).not.toEqual(order.point);
+    expect(next.scenario.stops.slice(0, -1)).toEqual(first.scenario.stops);
+
+    const reset = simulate(next, { type: "reset" });
+    expect(reset).toEqual(example);
+    const addedAgain = simulate(reset, { type: "add-simulated-order" });
+    expect(stop(addedAgain, "C").point).toEqual(order.point);
+  });
+
+  it("retains the simulated order if the route parameters are temporarily invalid", () => {
+    const invalid = simulate(initialSimulation(), { type: "change", patch: { speed: "" }, message: "Velocità" });
+    const added = simulate(invalid, { type: "add-simulated-order" });
+    expect(added.comparison).toBeNull();
+    expect(stop(added, "C").state).toBe("pending");
+    expect(added.events.at(-1)?.message).toContain("Aggiunto ordine C");
+
+    const corrected = simulate(added, { type: "change", patch: { speed: "30" }, message: "Velocità" });
+    expect(corrected.comparison?.suggested.legs.some(leg => leg.kind === "pickup" && leg.ids.includes("C"))).toBe(true);
   });
 
   it("selects a single slot or the contiguous inclusive range between either order of endpoints", () => {

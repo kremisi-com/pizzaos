@@ -260,6 +260,28 @@ test("the route tester simulates pickups and deliveries from editable stops on t
   await expect(log).not.toContainText(/19:20|\bC\b/);
 });
 
+test("the route tester adds a simulated order to the map and pickup route with one click", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  await page.goto(`${admin}/tester/rider-path`);
+
+  await page.getByLabel("Ora simulata", { exact: true }).fill("19:05");
+  await page.getByRole("button", { name: "Aggiungi ordine simulato", exact: true }).click();
+
+  const order = stopCard(page, "C");
+  const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
+  const route = page.getByRole("region", { name: "Sequenza" });
+  const log = page.getByRole("region", { name: "Registro eventi" });
+  await expect(order.getByLabel("Stato", { exact: true })).toHaveValue("pending");
+  await expect(order).toContainText("19:00–19:30");
+  await expect(map.getByRole("button", { name: "C", exact: true })).toBeVisible();
+  await expect(route).toContainText("Ritiro C");
+  await expect(log).toContainText("Aggiunto ordine C, da ritirare.");
+
+  await page.getByRole("button", { name: "Ripristina esempio", exact: true }).click();
+  await expect(order).toHaveCount(0);
+  await expect(map.getByRole("button", { name: "C", exact: true })).toHaveCount(0);
+});
+
 test("the route tester shares slot selections between a stop card and its map marker", async ({ context, page }) => {
   await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
   await page.goto(`${admin}/tester/rider-path`);

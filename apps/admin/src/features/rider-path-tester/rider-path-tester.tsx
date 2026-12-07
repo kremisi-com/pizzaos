@@ -126,13 +126,18 @@ export function RiderPathTester() {
   return <main className={styles.page}>
     <header className={styles.header}>
       <h1>Tester percorso rider</h1>
-      <button type="button" className={styles.secondary} onClick={() => {
-        dispatch({ type: "reset" });
-        setTarget(null);
-        setSlotEditor(null);
-        setDurationDraft(null);
-        setMapVersion(version => version + 1);
-      }}>Ripristina esempio</button>
+      <div className={styles.headerActions}>
+        <button type="button" className={styles.add} onClick={() => dispatch({ type: "add-simulated-order" })}>
+          Aggiungi ordine simulato
+        </button>
+        <button type="button" className={styles.secondary} onClick={() => {
+          dispatch({ type: "reset" });
+          setTarget(null);
+          setSlotEditor(null);
+          setDurationDraft(null);
+          setMapVersion(version => version + 1);
+        }}>Ripristina esempio</button>
+      </div>
     </header>
     <fieldset className={`${styles.panel} ${styles.parameters}`}>
       <legend>Parametri della simulazione</legend>

@@ -39,7 +39,7 @@ export interface Simulation {
 
 export type SimulationAction =
   | { type: "change"; patch: Partial<Pick<Scenario, "now" | "position" | "store" | "gps" | "speed" | "delivery" | "pickup">>; message: string }
-  | { type: "add" }
+  | { type: "add" | "add-simulated-order" }
   | { type: "stop"; id: string; patch: Partial<Pick<StopDraft, "point" | "state">> }
   | { type: "resize-slots"; minutes: number }
   | { type: "select-slots"; id: string; first: number; last: number }
@@ -114,6 +114,15 @@ function resizeSlots(stop: StopDraft, previous: number, minutes: number): StopDr
 export function nextStopId(index: number): string {
   const letter = String.fromCharCode(65 + index % 26);
   return index < 26 ? letter : `${letter}${Math.floor(index / 26)}`;
+}
+
+function simulatedDestination(index: number): PointDraft {
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const angle = index * goldenAngle;
+  return pointDraft({
+    latitude: bustoCenter.latitude + 0.008 * Math.cos(angle),
+    longitude: bustoCenter.longitude + 0.012 * Math.sin(angle)
+  });
 }
 
 function duration(value: string): number | null {
@@ -205,11 +214,13 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
       if (Object.entries(action.patch).every(([key, value]) => Object.is(scenario[key as keyof Scenario], value))) return current;
       return update(current, { ...scenario, ...action.patch }, action.message);
     }
-    case "add": {
+    case "add":
+    case "add-simulated-order": {
       const id = nextStopId(scenario.nextStop);
       const start = Math.floor(scenario.now / scenario.slotMinutes) * scenario.slotMinutes;
-      const stop: StopDraft = { id, point: { latitude: "", longitude: "" }, state: "pending",
-        slots: { start, count: 1 } };
+      const point = action.type === "add-simulated-order"
+        ? simulatedDestination(scenario.nextStop) : { latitude: "", longitude: "" };
+      const stop: StopDraft = { id, point, state: "pending", slots: { start, count: 1 } };
       return update(current, { ...scenario, stops: [...scenario.stops, stop], nextStop: scenario.nextStop + 1 }, `Aggiunto ordine ${id}, da ritirare.`);
     }
     case "stop": {
