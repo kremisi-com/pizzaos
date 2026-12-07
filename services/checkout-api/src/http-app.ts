@@ -28,6 +28,7 @@ export interface OrderingHttpOptions {
   authHandler?: (request: FastifyRequest) => Promise<Response>;
   isDemoRequest?: (request: FastifyRequest) => boolean;
   webhook?: (body: Buffer, signature: string) => Promise<void>;
+  connectWebhook?: (body: Buffer, signature: string) => Promise<void>;
   diagnostics?: Diagnostics;
   orderingSites?: OrderingSites;
   deliveryAddressAutocomplete?: DeliveryAddressAutocomplete;
@@ -153,7 +154,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       ...(availability ? { availability } : {}) });
   });
   app.addHook("onRequest", async (request, reply) => {
-    if (request.routeOptions.url === "/v1/stripe/webhook" || request.routeOptions.url === "/health") return;
+    if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health"].includes(request.routeOptions.url ?? "")) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
     }
@@ -366,12 +367,14 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.register(async webhookApp => {
     webhookApp.removeContentTypeParser("application/json");
     webhookApp.addContentTypeParser("application/json", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
-    webhookApp.post<{ Body: Buffer }>("/v1/stripe/webhook", async (request, reply) => {
-      const signature = request.headers["stripe-signature"];
-      if (!options.webhook || typeof signature !== "string") return reply.code(400).send({ code: "invalid_input", message: "Firma webhook mancante." });
-      await options.webhook(request.body, signature);
-      return { received: true };
-    });
+    for (const [path, handle] of [["/v1/stripe/webhook", options.webhook], ["/v1/stripe/connect-webhook", options.connectWebhook]] as const) {
+      webhookApp.post<{ Body: Buffer }>(path, async (request, reply) => {
+        const signature = request.headers["stripe-signature"];
+        if (!handle || typeof signature !== "string") return reply.code(400).send({ code: "invalid_input", message: "Firma webhook mancante." });
+        await handle(request.body, signature);
+        return { received: true };
+      });
+    }
   });
   return app;
 }

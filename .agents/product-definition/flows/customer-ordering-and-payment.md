@@ -272,3 +272,13 @@ Approvato da Andrea il 2 dicembre 2026 sulla base dei mockup; nessuna aggiunta d
 Dopo submission autorevole, il cliente può attivare gli aggiornamenti push dal banner con Ok/Non ora. Pagamenti pending e tentativi incerti completano prima il flusso esistente. Le regole di consenso, destinatari, logout, iOS e gestione errori sono nella [fonte F15](order-push.md). La verifica locale non attesta la disponibilità delle push sul deploy.
 
 Durante la conferma carta individuale, inclusi primo invio e recupero dello stesso pagamento, una lettura remota processing/requires_action non sostituisce i campi sicuri compilati mentre Stripe/3DS li sta ancora usando. L'operazione conserva un solo ordine/tentativo e continua a ricevere lo stato canonico; dopo la conferma torna a presentare il relativo esito o recupero. Nessun dato carta o clientSecret nello storage. [Contratto indipendente](../../../apps/client/src/test/individual-payment-live-update.contract.test.tsx).
+
+## Mancia dopo la consegna
+
+Nello storico operativo, l'intestatario di una consegna completata può aprire **Lascia una mancia** dal dettaglio. Negli ordini di gruppo la scelta spetta all'organizzatore. Vale anche per gli ordini pagati in contanti e per le consegne anteriori all'attivazione, senza scadenza. La sede deve avere l'incasso abilitato. Una consegna senza rider registrato consente la quota al locale.
+
+Gli importi rapidi sono 1 €, 2 € e 5 €. L'importo personalizzato va da 1 € a 20 € al centesimo. Le quote sono mostrate prima dell'addebito. Dividendo 3,01 € fra entrambi, 1,51 € spettano al rider e 1,50 € al locale. Il pagamento usa carta, sul conto Stripe Connect della sede, in una transazione distinta dall'ordine e dai punti fedeltà.
+
+Il cliente può recuperare lo stesso pagamento dopo ricarica, autenticazione 3DS, risposta persa o apertura in un'altra scheda. Un tentativo in verifica viene riletto e una scelta diversa richiede prima che l'annullamento del tentativo precedente sia confermato. Dopo l'incasso confermato, lo storico presenta l'importo e le quote. Il registro conserva l'unico incasso riuscito anche in caso di rimborso.
+
+[Contratto HTTP e scenari PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Percorso browser con API di pagamento simulata](../../../tests/e2e/customer-orders.spec.ts) · [Liquidazione](operations-and-delivery.md#mance-e-liquidazioni).

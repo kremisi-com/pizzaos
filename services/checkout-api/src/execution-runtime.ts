@@ -21,6 +21,8 @@ import { createCustomerMembershipService, createStripeMembershipProvider } from 
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "./customer-profile";
 import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
 import { OrderingError } from "./ordering-service";
+import { createDeliveryTipService } from "./delivery-tips/service";
+import { createStripeTipProvider, readTipConfiguration } from "./delivery-tips/stripe";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
 export async function createExecutionRuntime(env: Record<string,string | undefined> = process.env, diagnostics?: Diagnostics) {
@@ -29,10 +31,17 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
-    const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission());
+    const admission = createWorkflowAdmission();
+    const repository = createOrderingRuntimeRepository(pool, admission);
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const stripe = new Stripe(config.stripeSecretKey);
+    const tipConfig = readTipConfiguration(env);
+    if (tipConfig.accounts.size && config.environment === "production" && !/^[sr]k_live_/.test(config.stripeSecretKey)) {
+      throw new Error("Per abilitare le mance in produzione serve una chiave Stripe live.");
+    }
+    const tips = createDeliveryTipService({ pool, provider: createStripeTipProvider(stripe), accounts: tipConfig.accounts,
+      admission, superadminEmails: config.superadminEmails });
     const email = readOperationalEmailConfiguration(env);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
@@ -69,7 +78,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: config.superadminEmails }),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,emails:operational.emails,
+    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,tipConfig,emails:operational.emails,
       async close() { try { marketingSender.close(); await email.sender?.close?.(); } finally { await pool.end(); } } };
   } catch(error) { await pool.end(); throw error; }
 }

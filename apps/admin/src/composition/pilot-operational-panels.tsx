@@ -3,10 +3,11 @@
 import type { IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { useMemo, useState } from "react";
 import { DeliveryAssignmentsPanel } from "../features/delivery-assignment-panel";
+import { TipLedgerPanel } from "../features/delivery";
 import { PilotAnalyticsPanel } from "../features/pilot-analytics";
 import { PromotionAdminPanel } from "../features/promotions";
 import { OperationalEmailPanel } from "../features/operational-emails";
-import { createDeliveryAdminApi } from "./api/rider-delivery-api";
+import { createDeliveryAdminApi, createTipLedgerApi } from "./api/rider-delivery-api";
 import { createPilotAnalyticsApi } from "./api/pilot-analytics-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createOperationalEmailApi } from "./api/operational-email-api";
@@ -25,6 +26,7 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   riderHref?: string;
 }) {
   const deliveryApi = useMemo(() => createDeliveryAdminApi(), []);
+  const tipApi = useMemo(() => createTipLedgerApi(), []);
   const analyticsApi = useMemo(() => createPilotAnalyticsApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
   const emailApi = useMemo(() => createOperationalEmailApi(), []);
@@ -41,7 +43,9 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
       onChanged={() => { setMarketingVersion(value => value + 1); onChanged(); }} />
       <CustomerMarketingPanel key={`customers:${storeId}`} storeId={storeId} products={store.products} api={customerMarketingApi} plansApi={customerPlansApi} promotionsApi={promotionsApi} refreshVersion={refreshVersion + marketingVersion} /></>
     : <p role="status">Caricamento del catalogo promozioni…</p>;
-  return orders
-    ? <DeliveryAssignmentsPanel storeId={storeId} orders={orders} api={deliveryApi} onChanged={onChanged} refreshVersion={refreshVersion} riderHref={riderHref} />
-    : <p role="status">Caricamento degli ordini per le consegne…</p>;
+  return <>
+    {orders ? <DeliveryAssignmentsPanel storeId={storeId} orders={orders} api={deliveryApi} onChanged={onChanged} refreshVersion={refreshVersion} riderHref={riderHref} />
+      : <p role="status">Caricamento degli ordini per le consegne…</p>}
+    <TipLedgerPanel key={storeId} api={tipApi} storeId={storeId} timeZone={store?.timeZone} />
+  </>;
 }

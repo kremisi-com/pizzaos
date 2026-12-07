@@ -48,3 +48,11 @@ Si invia al massimo un punto ogni 5 secondi, dalla pagina visibile e online. Una
 ## Verifiche e confini
 
 [Servizio ordini](../../../services/checkout-api/src/ordering-service.test.ts), [consegne](../../../services/checkout-api/src/delivery/delivery-service.test.ts), [integrazione](../../../services/checkout-api/src/pilot-extensions.test.ts), [UI rider](../../../apps/admin/src/test/rider-deliveries.test.tsx), [calcolo del percorso](../../../apps/admin/src/test/rider-path.contract.test.ts), [browser estensioni](../../../tests/e2e/pilot-extensions.spec.ts), [browser tester e host](../../../tests/e2e/operational-domains.spec.ts), [browser individuale](../../../tests/e2e/individual-ordering.spec.ts). Il percorso usa soltanto distanze in linea d'aria. Le evidenze sandbox datate sono nel [registro online](../../../services/checkout-api/online-deployment.md).
+
+## Mance e liquidazioni
+
+In **Consegne → Mance**, un gestore della sede consulta gli incassi e filtra per rider e stato. La quota rider è calcolata sul lordo. Il locale sostiene le commissioni Stripe, riceve il pagamento sul proprio conto e paga il rider esternamente. Il gestore può registrare il pagamento già eseguito. Il servizio verifica revisione, autorizzazione e importo liquidabile nella stessa transazione e conserva data e operatore. Una risposta persa si risolve rileggendo la voce esatta, anche se il filtro corrente la esclude. Un rider disattivato resta associato ai movimenti precedenti.
+
+Una mancia rimborsata integralmente esce dal dovuto. Rimborso parziale e contestazione sospendono la liquidazione. Se il locale ha già registrato il pagamento al rider, lo storico conserva quel movimento e mostra lo stato della rettifica.
+
+Il team PizzaOS abilita l'incasso per sede con la configurazione riservata al servizio. [Attivazione e verifica Connect](../../../services/checkout-api/pilot-operations.md#attivazione-delle-mance-stripe-connect) · [Test PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Recupero nel pannello](../../../apps/admin/src/test/delivery-tip-ledger.test.tsx).

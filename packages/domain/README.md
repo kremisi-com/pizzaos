@@ -163,3 +163,5 @@ Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai
 ## Automazioni marketing
 
 `CustomerMarketingAutomationConfiguration`, `CustomerMarketingAutomationMutation` e `CustomerMarketingAutomationDelivery` descrivono configurazione per sede, patch expected/value e registro esiti. `CustomerMarketingApi` espone lettura/salvataggio e consegne; orari HH:mm nel fuso sede, campi omessi preservati e collegamenti null soltanto con configurazione risultante valida. [Comportamento proprietario](../../.agents/product-definition/flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine). Le offerte promozionali della sede restano distinte da questi coupon.
+
+`CustomerTipApi` definisce disponibilità, ripartizione ed esito del pagamento dopo la consegna. `TipLedgerApi` legge il registro per sede e registra la liquidazione della quota rider con revisione. `tipAllocation` calcola importi interi in EUR e assegna al rider il centesimo residuo della divisione a metà. Il servizio ricalcola le quote e decide permessi e idoneità.

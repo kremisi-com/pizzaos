@@ -19,7 +19,7 @@ export interface ResetDevelopmentDataReport {
 
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
-  "accounts", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tracking", "individual_ordering_state",
+  "accounts", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
   "ordering_entity_coupon_totals", "ordering_entity_coupon_uses", "ordering_entity_email_index", "ordering_entity_email_store_sequence",
   "ordering_entity_group_creations", "ordering_entity_group_index", "ordering_entity_group_members", "ordering_entity_group_orders",
   "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
@@ -122,7 +122,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       if (options.expectedFingerprint !== fingerprint) fail("reset_preview_changed");
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
       for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "payment_attempts", "checkout_idempotency", "checkout_orders",
-        "customer_ordering_contacts", "delivery_tracking", "sessions", "verification_token", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
+        "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "sessions", "verification_token", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
       }
       await connection.query("DELETE FROM realtime_revisions WHERE topic='delivery-tracking'");

@@ -230,3 +230,68 @@ test("azioni ordine affiancate e annullamento a larghezza piena con bordo rosso"
     await page.screenshot({ path: testInfo.outputPath(`azioni-ordine-${width}.png`), fullPage: true });
   }
 });
+
+test("la mancia compare dopo la consegna e recupera lo stesso tentativo nello storico", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = "/api/pilot/v1/pilot";
+  const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: null, notes: "",
+    address: { text: "Via del Pilota 21, Roma", latitude: 41.9, longitude: 12.5 },
+    lines: [{ productId: "pizza", quantity: 1, notes: "", optionIds: [] }] };
+  const quoted = await context.request.post(`${clientOrigin}${api}/quote`, { headers: { origin: clientOrigin }, data: { cart } });
+  expect(quoted.ok(), await quoted.text()).toBe(true);
+  const quote = await quoted.json() as IndividualQuote;
+  const checkout = await context.request.post(`${clientOrigin}${api}/checkouts`, { headers: { origin: clientOrigin },
+    data: { cart, fingerprint: quote.fingerprint, phone: "+39 3331234567", method: "cash", idempotencyKey: "delivery-tip-browser" } });
+  expect(checkout.ok(), await checkout.text()).toBe(true);
+  const { order } = await checkout.json() as IndividualCheckoutResult;
+  let tipPhase: "processing" | "paid" | null = null;
+  let starts = 0;
+  let reads = 0;
+  await page.route(`**${api}/orders/${order.id}/tip**`, async route => {
+    const request = route.request();
+    if (request.method() === "GET") reads++;
+    else if (request.url().endsWith("/reconcile")) tipPhase = "paid";
+    else {
+      starts++;
+      expect(request.postDataJSON()).toEqual({ amountCents: 301, recipient: "both" });
+      tipPhase = "processing";
+    }
+    const view = { recipients: ["rider", "store", "both"], tip: tipPhase ? {
+      id: "tip-browser", recipient: "both", amountCents: 301, riderCents: 151, storeCents: 150,
+      status: tipPhase, adjustment: null, paidAt: tipPhase === "paid" ? "2026-12-07T12:00:00Z" : null
+    } : null };
+    await route.fulfill({ json: request.method() === "GET" ? view : { view } });
+  });
+
+  await page.goto(`${clientOrigin}/ordina/ordini`);
+  await expect(page.getByRole("article", { name: `Ordine in corso ${order.id}` })).toBeVisible();
+  expect(reads).toBe(0);
+  await expect(page.getByRole("button", { name: "Lascia una mancia" })).toHaveCount(0);
+
+  for (const action of ["accept", "prepare", "ready", "dispatch", "complete"]) {
+    const response = await context.request.post(`${serviceOrigin}/v1/pilot/orders/${order.id}/actions`, {
+      headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": clientOrigin, origin: clientOrigin, cookie: "pizzaos-e2e-actor=operator" },
+      data: { action }
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+  await page.reload();
+  const delivered = page.getByRole("article", { name: `Ordine ${order.id}`, exact: true });
+  await expect(delivered).toBeVisible();
+  expect(reads).toBe(0);
+  await delivered.locator("summary").click();
+  await delivered.getByRole("button", { name: "Lascia una mancia" }).click();
+  await delivered.getByLabel("Importo personalizzato (1–20 €)").fill("3,01");
+  await delivered.getByRole("radio", { name: "Entrambi (50/50)" }).check();
+  await expect(delivered.getByText(/^1,51\s+€$/)).toBeVisible();
+  await expect(delivered.getByText(/^1,50\s+€$/)).toBeVisible();
+  await delivered.getByRole("button", { name: "Continua al pagamento" }).click();
+  await expect(delivered.getByText("Pagamento in verifica.")).toBeVisible();
+  await page.reload();
+  await delivered.locator("summary").click();
+  await delivered.getByRole("button", { name: "Verifica pagamento" }).click();
+  await expect(delivered.getByText(/Mancia inviata.*3,01/)).toBeVisible();
+  await expect(delivered.getByRole("button", { name: "Lascia una mancia" })).toHaveCount(0);
+  expect(starts).toBe(1);
+});

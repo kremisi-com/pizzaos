@@ -7,7 +7,7 @@ import { OperationalOrdersScreen } from "../features/orders";
 import { beginOrderModification } from "../features/individual-ordering";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createOrderPushApi } from "./api/order-push-api";
-import { createCustomerDeliveryTrackingApi, createIndividualApi } from "./api/individual-api";
+import { createCustomerDeliveryTrackingApi, createCustomerTipApi, createIndividualApi } from "./api/individual-api";
 import { useCustomerOrderUpdates } from "./use-customer-order-updates";
 import { reorderCustomerOrder } from "./reorder-customer-order";
 
@@ -42,8 +42,9 @@ export function CustomerOrdersShell() {
   const api = useMemo(() => createIndividualApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const trackingApi = useMemo(() => createCustomerDeliveryTrackingApi(), []);
+  const tipApi = useMemo(() => createCustomerTipApi(), []);
   const groups = useMemo(() => createGroupOrderingApi(), []);
   const updates = useCustomerOrderUpdates();
-  return <OperationalOrdersScreen api={api} pushApi={pushApi} trackingApi={trackingApi} {...updates} onReorder={order => reorderCustomerOrder(api, localStorage, order, groups)}
+  return <OperationalOrdersScreen api={api} pushApi={pushApi} trackingApi={trackingApi} tipApi={tipApi} {...updates} onReorder={order => reorderCustomerOrder(api, localStorage, order, groups)}
     renderAdditions={order => <CustomerOrderAdditions api={api} groups={groups} order={order} />} />;
 }

@@ -14,6 +14,7 @@ interface JobContext {
   diagnostics: Diagnostics;
   push?: import("../order-push").OrderPushService;
   memberships?: import("../customer-memberships").CustomerMembershipService;
+  tips?: import("../delivery-tips/service").DeliveryTipService;
 }
 let registered: JobContext | undefined;
 let initializing: Promise<void> | undefined;
@@ -41,6 +42,10 @@ export async function executeRuntimeJob(context: JobContext, row: StoredJobRow):
   if (row.kind === "customer-membership") {
     if (!context.memberships || !row.related_id) return { status: "blocked", code: "customer_membership_not_configured" };
     return context.memberships.reconcileJob(row.entity_id, row.related_id);
+  }
+  if (row.kind === "delivery-tip") {
+    if (!context.tips) return { status: "blocked", code: "delivery_tips_not_configured" };
+    return context.tips.reconcileJob(row.entity_id, row.attempts);
   }
   if (row.kind === "push") {
     if (!context.push) return { status: "blocked", code: "push_not_configured" };

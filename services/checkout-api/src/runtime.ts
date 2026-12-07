@@ -4,6 +4,8 @@ import Stripe from "stripe";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
+import { registerDeliveryTipRoutes } from "./delivery-tips/http";
+import { createConnectTipWebhook } from "./delivery-tips/stripe";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
@@ -32,6 +34,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
+      connectWebhook: context.tipConfig.webhookSecret
+        ? createConnectTipWebhook(stripe, context.tipConfig.webhookSecret, config.environment === "production", context.tips) : undefined,
       async webhook(body, signature) {
         let event: Stripe.Event;
         try { event = stripe.webhooks.constructEvent(body, signature, config.stripeWebhookSecret); }
@@ -51,6 +55,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
+    registerDeliveryTipRoutes(app, { tips: context.tips, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });

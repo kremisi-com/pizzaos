@@ -54,7 +54,8 @@ const customerRoutes = new Set([
   , `POST ${pilot}/realtime/subscriptions`
 ]);
 const orderRoutes = new Set([
-  `GET ${pilot}/orders/:id/tracking`,
+  `GET ${pilot}/orders/:id/tracking`, `GET ${pilot}/orders/:id/tip`, `POST ${pilot}/orders/:id/tip`,
+  `POST ${pilot}/orders/:id/tip/reconcile`, `POST ${pilot}/orders/:id/tip/cancel`,
   `POST ${pilot}/orders/:id/reconcile`, `POST ${pilot}/orders/:id/actions`,
   `PATCH ${pilot}/orders/:id/notes`, `POST ${pilot}/orders/:id/additions/quote`, `POST ${pilot}/orders/:id/additions`
 ]);

@@ -605,3 +605,7 @@ Andrea approva l'anteprima e richiede di applicarla ai gruppi Box che non consen
 ## Posizione del rider in tempo reale
 
 Andrea sceglie la mappa Google nel dettaglio Ordini con percorso stradale e stima di arrivo. Il rider sceglie il mezzo e **Avvia consegna** avvia la condivisione della prima tappa dopo il permesso del browser. Si condivide una sola tappa mentre la pagina rider è visibile. Scooter e auto usano il profilo auto di Google. Per la barra nel centro notifiche è sufficiente il ripiego concordato sulla mappa nella pagina Ordini. [Flusso cliente](flows/customer-ordering-and-payment.md#posizione-del-rider-e-arrivo-stimato) · [Flusso rider](flows/operations-and-delivery.md#condivisione-della-posizione)
+
+## Mance dopo la consegna
+
+Andrea approva l'incasso da parte di ciascun locale tramite Stripe Connect, con attivazione da parte del team PizzaOS e commissioni Stripe a carico del locale. La mancia operativa è successiva alla consegna, senza scadenza e inclusiva dello storico. L'intestatario sceglie 1 €, 2 €, 5 € o un importo da 1 € a 20 €. Il destinatario può essere rider, locale o entrambi, con il centesimo dispari al rider. Per un ordine di gruppo agisce l'organizzatore. Il gestore registra la liquidazione da **Consegne → Mance**. Il rinvio di D79 è superato per questo flusso operativo. [Specifiche](flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna) · [SDD](../design/2026-12-07-delivery-tips/design.md).

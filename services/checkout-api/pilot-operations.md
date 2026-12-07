@@ -66,3 +66,16 @@ Backup con ripristino provato, retention, alert recapitati, supporto e D16/D31 r
 ## Writer per entità
 
 Per conversione, pausa, recupero dei Workflow e riapertura usare il [runbook del cambio writer](entity-storage-cutover.md). È una migrazione di struttura nello stesso PostgreSQL18 test; non ripetere il precedente trasferimento tra progetti. Il gate della candidata e il verbale online restano obbligatori.
+
+## Attivazione delle mance Stripe Connect
+
+Il team PizzaOS gestisce il collegamento in Stripe. Per ogni sede, verificare che il conto associato appartenga all'esercente previsto, abbia pagamenti carta attivi, incassi e accrediti abilitati e sostenga le commissioni dei propri addebiti diretti. La configurazione è per ambiente. Usare un conto idoneo all'incasso in EUR e una piattaforma senza commissioni applicative per le mance.
+
+1. Applicare schema e verifica del database con il [rilascio coordinato](#rilascio-coordinato-con-github-actions).
+2. Registrare nel servizio la mappa JSON `PIZZAOS_TIP_STRIPE_ACCOUNTS` da ID della sede a ID del conto connesso. Usare chiave Stripe server e chiave pubblicabile client della stessa piattaforma e modalità.
+3. Configurare una destinazione per gli eventi dei conti connessi all'URL del servizio `/v1/stripe/connect-webhook` e salvare `STRIPE_CONNECT_WEBHOOK_SECRET`. Includere `payment_intent.succeeded`, `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, gli eventi di rimborso e gli eventi di apertura, aggiornamento e chiusura delle contestazioni. Il webhook del checkout ordinario ha il proprio endpoint.
+4. Collaudare in sandbox con due sedi e due conti: carta con 3DS, ricezione sul conto previsto, pagamento duplicato, recupero, rimborso e registro. Verificare che un account non pronto non mostri la mancia e che l'operatore dell'altra sede non legga il movimento. Registrare ambiente, SHA e prove prima di abilitare l'incasso reale.
+
+Per sospendere nuovi tentativi rimuovere la sede dalla mappa. Conservare il collegamento Stripe e gli eventi Connect per riconciliare gli addebiti preesistenti. Filtrare e verificare i movimenti da **Consegne → Mance** e usare il Dashboard del conto connesso per rimborsi e contestazioni.
+
+[Addebiti diretti](https://docs.stripe.com/connect/direct-charges?platform=web&ui=elements) · [Webhook Connect](https://docs.stripe.com/connect/webhooks).

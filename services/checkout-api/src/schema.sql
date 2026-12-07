@@ -89,7 +89,7 @@ create table if not exists runtime_job_dispatches (
 
 create table if not exists runtime_jobs (
   key text primary key,
-  kind text not null check (kind in ('order', 'group-payment', 'group-checkout', 'group-settlement', 'email', 'push', 'customer-membership')),
+  kind text not null check (kind in ('order', 'group-payment', 'group-checkout', 'group-settlement', 'email', 'push', 'customer-membership', 'delivery-tip')),
   entity_id text not null,
   related_id text,
   due_at timestamptz not null,
@@ -113,7 +113,7 @@ create table if not exists runtime_stripe_events (
 -- Additive extension for pre-existing deployments: no changes to pending job generations.
 alter table runtime_jobs drop constraint if exists runtime_jobs_kind_check;
 alter table runtime_jobs add constraint runtime_jobs_kind_check
-  check (kind in ('order','group-payment','group-checkout','group-settlement','email','push','customer-membership'));
+  check (kind in ('order','group-payment','group-checkout','group-settlement','email','push','customer-membership','delivery-tip'));
 
 -- Active delivery sharing. Revocation and position changes publish metadata only.
 CREATE TABLE IF NOT EXISTS delivery_tracking (
@@ -162,3 +162,33 @@ END;
 $$;
 CREATE OR REPLACE TRIGGER delivery_tracking_signout BEFORE UPDATE ON delivery_tracking
   FOR EACH ROW EXECUTE FUNCTION release_delivery_tracking_on_signout();
+
+CREATE TABLE IF NOT EXISTS delivery_tips (
+  id uuid PRIMARY KEY,
+  order_id text NOT NULL,
+  store_id text NOT NULL,
+  stripe_account text NOT NULL,
+  intent_id text,
+  rider_id text,
+  rider_name text,
+  recipient text NOT NULL CHECK (recipient IN ('rider','store','both')),
+  amount_cents integer NOT NULL CHECK (amount_cents BETWEEN 100 AND 2000),
+  rider_cents integer NOT NULL CHECK (rider_cents >= 0),
+  store_cents integer NOT NULL CHECK (store_cents >= 0),
+  phase text NOT NULL CHECK (phase IN ('pending','action','processing','paid','cancelled')),
+  adjustment text CHECK (adjustment IN ('refunded','partial_refund','disputed','dispute_lost')),
+  paid_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  settled_at timestamptz,
+  settled_by text,
+  revision integer NOT NULL DEFAULT 1,
+  provider_revision integer NOT NULL DEFAULT 0,
+  CHECK (rider_cents + store_cents = amount_cents),
+  CHECK (rider_cents = CASE recipient WHEN 'rider' THEN amount_cents WHEN 'both' THEN (amount_cents+1)/2 ELSE 0 END),
+  CHECK ((rider_cents > 0) = (rider_id IS NOT NULL AND rider_name IS NOT NULL)),
+  CHECK ((phase = 'paid') = (paid_at IS NOT NULL)),
+  CHECK ((settled_at IS NULL) = (settled_by IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS delivery_tips_live_order ON delivery_tips(order_id) WHERE phase <> 'cancelled';
+CREATE UNIQUE INDEX IF NOT EXISTS delivery_tips_provider ON delivery_tips(stripe_account,intent_id) WHERE intent_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS delivery_tips_ledger ON delivery_tips(store_id,paid_at DESC,id DESC) WHERE paid_at IS NOT NULL;

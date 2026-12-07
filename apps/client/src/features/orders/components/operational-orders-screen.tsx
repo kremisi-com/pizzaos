@@ -2,13 +2,14 @@
 
 import { PizzaLoading } from "@/features/loading";
 import { formatOrderWindow } from "@pizzaos/domain";
-import type { CustomerDeliveryTrackingApi, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
+import type { CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MealCompositionDetails } from "../../menu";
 import { PromotionSummary } from "../../promotions";
 import { OrderTimeline } from "./operational-order-timeline";
 import { DeliveryTracking } from "./delivery-tracking";
+import { DeliveryTip } from "./delivery-tip";
 import { OrderPushPrompt } from "../../order-push";
 import poc from "./orders-screen.module.css";
 import styles from "./operational-orders-screen.module.css";
@@ -17,6 +18,7 @@ export interface OperationalOrdersScreenProps {
   api: IndividualApi;
   pushApi?: OrderPushApi;
   trackingApi?: CustomerDeliveryTrackingApi;
+  tipApi?: CustomerTipApi;
   trackingRefreshVersion?: number;
   refreshVersion?: number;
   connection?: string;
@@ -57,7 +59,7 @@ function orderDate(order: IndividualOrder) {
   return `${day} - ${time}`;
 }
 
-export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [contacts, setContacts] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone">[]>([]);
@@ -69,6 +71,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState("");
   const [closedDetails, setClosedDetails] = useState<ReadonlySet<string>>(() => new Set());
+  const [openHistory, setOpenHistory] = useState<ReadonlySet<string>>(() => new Set());
   const account = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const mounted = useRef(false);
@@ -189,6 +192,8 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
       </li>)}</ul>
       <PromotionSummary quote={order.quote} />
       {!order.quote.promotions && order.quote.deliveryCents > 0 && <p>Consegna: {money(order.quote.deliveryCents)}</p>}
+      {open && tipApi && session?.actor?.id === order.customerId && order.status === "completed" && order.cart.mode === "delivery"
+        && <DeliveryTip key={`${order.customerId}:${order.id}`} api={tipApi} orderId={order.id} />}
       {order.additions?.filter(addition => ["refund_pending", "refund_failed", "refunded"].includes(addition.payment)).map(addition =>
         <p key={addition.id}>Rimborso aggiunta {money(addition.deltaCents)}: {paymentLabels[addition.payment]}</p>)}
       {order.status === "awaiting_customer" && <p className={styles.message}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
@@ -280,7 +285,16 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
               </div><div className={poc.historyItemRight}><p className={poc.historyItemTotal}>{money(order.quote.totalCents)}</p>
                 <Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge>
               </div></div>
-              <details open={selectedId === order.id || undefined}><summary>Vedi dettagli</summary>{details(order)}</details>
+              <details open={selectedId === order.id || undefined} onToggle={event => {
+                const open = event.currentTarget.open;
+                setOpenHistory(previous => {
+                  if (previous.has(order.id) === open) return previous;
+                  const next = new Set(previous);
+                  if (open) next.add(order.id);
+                  else next.delete(order.id);
+                  return next;
+                });
+              }}><summary>Vedi dettagli</summary>{details(order, openHistory.has(order.id))}</details>
               <button type="button" className={styles.reorderButton} disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</button>
             </article>
           </li>)}</ul>
