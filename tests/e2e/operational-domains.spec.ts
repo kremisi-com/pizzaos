@@ -260,12 +260,13 @@ test("the route tester simulates pickups and deliveries from editable stops on t
   await expect(log).not.toContainText(/19:20|\bC\b/);
 });
 
-test("the route tester adds a simulated order to the map and pickup route with one click", async ({ context, page }) => {
+test("the route tester uses the store's configured slot capacity within the simulated session", async ({ context, page }) => {
   await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
   await page.goto(`${admin}/tester/rider-path`);
 
   await page.getByLabel("Ora simulata", { exact: true }).fill("19:05");
-  await page.getByRole("button", { name: "Aggiungi ordine simulato", exact: true }).click();
+  const add = page.getByRole("button", { name: "Aggiungi ordine simulato", exact: true });
+  await add.click();
 
   const order = stopCard(page, "C");
   const map = page.getByRole("region", { name: "Mappa di Busto Arsizio" });
@@ -276,6 +277,13 @@ test("the route tester adds a simulated order to the map and pickup route with o
   await expect(map.getByRole("button", { name: "C", exact: true })).toBeVisible();
   await expect(route).toContainText("Ritiro C");
   await expect(log).toContainText("Aggiunto ordine C, da ritirare.");
+
+  await add.click();
+  await expect(stopCard(page, "D")).toContainText("20:00–20:25");
+  await expect(route.getByText(/min di ritardo/)).toHaveCount(0);
+  await add.click();
+  await expect(page.getByRole("status")).toContainText("Nessuna fascia con posto nella sessione.");
+  await expect(stopCard(page, "E")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Ripristina esempio", exact: true }).click();
   await expect(order).toHaveCount(0);

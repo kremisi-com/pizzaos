@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { coordinates, initialSimulation, simulate, timeWindow } from "@/features/rider-path-tester/simulation";
+import { distanceKm } from "@/features/rider-path";
+import { bustoCenter, coordinates, initialSimulation, simulate, timeWindow } from "@/features/rider-path-tester/simulation";
 
 type Simulation = ReturnType<typeof initialSimulation>;
+
+const sessionStart = 19 * 60;
+const sessionSlots = [
+  { starts: sessionStart, ends: sessionStart + 23, capacity: 24 },
+  { starts: sessionStart + 23, ends: sessionStart + 55, capacity: 24 },
+  { starts: sessionStart + 55, ends: 20 * 60 + 30, capacity: 24 },
+  { starts: 21 * 60, ends: 21 * 60 + 30, capacity: 24 },
+];
+const firstSessionSlot = sessionSlots.slice(0, 1);
 
 function stop(simulation: Simulation, id: string) {
   const found = simulation.scenario.stops.find((item) => item.id === id);
@@ -12,6 +22,26 @@ function stop(simulation: Simulation, id: string) {
 
 function windowFor(simulation: Simulation, id: string) {
   return timeWindow(stop(simulation, id), simulation.scenario.slotMinutes);
+}
+
+function addSimulatedOrders(example: Simulation, count: number) {
+  let simulation = simulate(example, { type: "change", patch: { speed: "" }, message: "Velocità" });
+  const orders = Array.from({ length: count }, () => {
+    const previousIds = new Set(simulation.scenario.stops.map(({ id }) => id));
+    simulation = simulate(simulation, { type: "add-simulated-order", slots: sessionSlots });
+    const added = simulation.scenario.stops.filter(({ id }) => !previousIds.has(id));
+    expect(added).toHaveLength(1);
+    return added[0];
+  });
+  return { simulation, orders };
+}
+
+function destinationsFor(orders: ReturnType<typeof addSimulatedOrders>["orders"]) {
+  return orders.map((order) => {
+    const destination = coordinates(order.point);
+    if (!destination) throw new Error(`Missing coordinates for stop ${order.id}`);
+    return destination;
+  });
 }
 
 describe("rider tester timeslots", () => {
@@ -26,28 +56,110 @@ describe("rider tester timeslots", () => {
     expect(windowFor(withStop, "C")).toEqual({ starts: 19 * 60, ends: 19 * 60 + 30 });
   });
 
-  it("creates distinct simulated destinations in the current slot and restores their sequence on reset", () => {
+  it("preserves a simulated order's configured window until the operator changes it on the manual grid", () => {
     const example = initialSimulation();
     const resized = simulate(example, { type: "resize-slots", minutes: 10 });
-    const first = simulate(resized, { type: "add-simulated-order" });
-    const next = simulate(first, { type: "add-simulated-order" });
-    const order = stop(first, "C");
+    const added = simulate(resized, { type: "add-simulated-order", slots: firstSessionSlot });
+    const configuredWindow = { starts: sessionStart, ends: sessionStart + 23 };
+    expect(stop(added, "C").state).toBe("pending");
+    expect(windowFor(added, "C")).toEqual(configuredWindow);
+    expect(added.scenario.stops.slice(0, -1)).toEqual(resized.scenario.stops);
 
-    expect(order.state).toBe("pending");
-    expect(coordinates(order.point)).not.toBeNull();
-    expect(windowFor(first, "C")).toEqual({ starts: 19 * 60 + 10, ends: 19 * 60 + 20 });
-    expect(stop(next, "D").point).not.toEqual(order.point);
-    expect(next.scenario.stops.slice(0, -1)).toEqual(first.scenario.stops);
+    const changedGrid = simulate(added, { type: "resize-slots", minutes: 15 });
+    expect(windowFor(changedGrid, "C")).toEqual(configuredWindow);
+    const changedWindow = simulate(changedGrid, {
+      type: "select-slots", id: "C", first: sessionStart + 15, last: sessionStart + 15,
+    });
+    expect(windowFor(changedWindow, "C")).toEqual({ starts: sessionStart + 15, ends: sessionStart + 30 });
+    expect(stop(changedWindow, "C").point).toEqual(stop(added, "C").point);
+  });
 
-    const reset = simulate(next, { type: "reset" });
+  it("distributes 16 distinct destinations within one kilometer of central Busto Arsizio and replays them on reset", () => {
+    const example = initialSimulation();
+    const { simulation, orders } = addSimulatedOrders(example, 16);
+    const destinations = destinationsFor(orders);
+    const distinctDestinations = new Set(destinations.map(({ latitude, longitude }) => `${latitude},${longitude}`));
+    expect(distinctDestinations.size).toBe(16);
+
+    const distances = destinations.map((destination) => distanceKm(bustoCenter, destination));
+    expect(Math.max(...distances)).toBeLessThanOrEqual(1);
+    expect(Math.min(...distances)).toBeLessThanOrEqual(0.4);
+    expect(Math.max(...distances)).toBeGreaterThan(0.7);
+
+    const reset = simulate(simulation, { type: "reset" });
     expect(reset).toEqual(example);
-    const addedAgain = simulate(reset, { type: "add-simulated-order" });
-    expect(stop(addedAgain, "C").point).toEqual(order.point);
+    expect(destinationsFor(addSimulatedOrders(reset, 16).orders)).toEqual(destinations);
+  });
+
+  it("prefers the first available window but also samples later windows in the same session and replays on reset", () => {
+    const { simulation, orders } = addSimulatedOrders(initialSimulation(), 16);
+    const windows = orders.map(({ id }) => windowFor(simulation, id));
+    const activeWindows = sessionSlots.slice(0, 3).map(({ starts, ends }) => ({ starts, ends }));
+    for (const window of windows) expect(activeWindows).toContainEqual(window);
+
+    const earliestCount = windows.filter((window) => window?.starts === sessionStart).length;
+    expect(earliestCount).toBeGreaterThan(windows.length / 2);
+    expect(earliestCount).toBeLessThan(windows.length);
+
+    const reset = simulate(simulation, { type: "reset" });
+    const replay = addSimulatedOrders(reset, 16);
+    expect(replay.orders.map(({ id }) => windowFor(replay.simulation, id))).toEqual(windows);
+  });
+
+  it("skips full windows when existing stops overlap their capacity intervals", () => {
+    const slots = sessionSlots.map((slot, index) => ({ ...slot, capacity: [1, 3, 1, 24][index] }));
+    const added = simulate(initialSimulation(), { type: "add-simulated-order", slots });
+    expect(windowFor(added, "C")).toEqual({ starts: sessionStart + 23, ends: sessionStart + 55 });
+  });
+
+  it("does not count a stop against a slot that begins when its window ends", () => {
+    const slots = [
+      { starts: sessionStart, ends: sessionStart + 30, capacity: 1 },
+      { starts: sessionStart + 30, ends: sessionStart + 60, capacity: 2 },
+    ];
+    const added = simulate(initialSimulation(), { type: "add-simulated-order", slots });
+    expect(windowFor(added, "C")).toEqual({ starts: sessionStart + 30, ends: sessionStart + 60 });
+  });
+
+  it("keeps completed stops in capacity and leaves the scenario and path intact until a stop is removed", () => {
+    const example = simulate(initialSimulation(), { type: "stop", id: "A", patch: { state: "completed" } });
+    const slots = sessionSlots.map((slot, index) => ({ ...slot, capacity: index < 3 ? 1 : slot.capacity }));
+    const attempted = simulate(example, { type: "add-simulated-order", slots });
+    expect(attempted.scenario).toEqual(example.scenario);
+    expect(attempted.comparison).toEqual(example.comparison);
+    expect(attempted.events).toHaveLength(example.events.length + 1);
+
+    const removed = simulate(attempted, { type: "remove", id: "A" });
+    const added = simulate(removed, { type: "add-simulated-order", slots });
+    expect(windowFor(added, "C")).toEqual({ starts: sessionStart, ends: sessionStart + 23 });
+  });
+
+  it("requires a delivery calendar and uses the next session when the clock is between sessions", () => {
+    const example = initialSimulation();
+    const unavailable = simulate(example, { type: "add-simulated-order", slots: [] });
+    expect(unavailable.scenario).toEqual(example.scenario);
+    expect(unavailable.comparison).toEqual(example.comparison);
+
+    const betweenSessions = simulate(example, { type: "change", patch: { now: 20 * 60 + 45 }, message: "Ora simulata" });
+    const added = simulate(betweenSessions, { type: "add-simulated-order", slots: sessionSlots });
+    expect(windowFor(added, "C")).toEqual({ starts: 21 * 60, ends: 21 * 60 + 30 });
+  });
+
+  it("keeps a generated stop's coordinates editable after another order is simulated", () => {
+    const example = initialSimulation();
+    const added = simulate(example, { type: "add-simulated-order", slots: sessionSlots });
+    const point = stop(example, "A").point;
+    expect(stop(added, "C").point).not.toEqual(point);
+
+    const edited = simulate(added, { type: "stop", id: "C", patch: { point } });
+    const next = simulate(edited, { type: "add-simulated-order", slots: sessionSlots });
+    expect(stop(next, "C").point).toEqual(point);
   });
 
   it("retains the simulated order if the route parameters are temporarily invalid", () => {
     const invalid = simulate(initialSimulation(), { type: "change", patch: { speed: "" }, message: "Velocità" });
-    const added = simulate(invalid, { type: "add-simulated-order" });
+    const slots = [{ starts: sessionStart, ends: sessionStart + 30, capacity: 24 }];
+    const added = simulate(invalid, { type: "add-simulated-order", slots });
     expect(added.comparison).toBeNull();
     expect(stop(added, "C").state).toBe("pending");
     expect(added.events.at(-1)?.message).toContain("Aggiunto ordine C");

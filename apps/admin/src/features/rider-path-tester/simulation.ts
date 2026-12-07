@@ -9,11 +9,15 @@ export interface SlotSelection {
   count: number;
 }
 
+interface TimeWindow { starts: number; ends: number }
+export interface SimulationSlot extends TimeWindow { capacity: number }
+
 export interface StopDraft {
   id: string;
   point: PointDraft;
   state: StopState;
   slots: SlotSelection | null;
+  assignedWindow?: TimeWindow;
 }
 
 interface Scenario {
@@ -35,11 +39,13 @@ export interface Simulation {
   scenario: Scenario;
   comparison: TimedComparison | null;
   events: Event[];
+  notice?: string;
 }
 
 export type SimulationAction =
   | { type: "change"; patch: Partial<Pick<Scenario, "now" | "position" | "store" | "gps" | "speed" | "delivery" | "pickup">>; message: string }
-  | { type: "add" | "add-simulated-order" }
+  | { type: "add" }
+  | { type: "add-simulated-order"; slots: readonly SimulationSlot[] }
   | { type: "stop"; id: string; patch: Partial<Pick<StopDraft, "point" | "state">> }
   | { type: "resize-slots"; minutes: number }
   | { type: "select-slots"; id: string; first: number; last: number }
@@ -90,7 +96,8 @@ export function coordinates(point: PointDraft): Coordinates | null {
   return point.latitude !== "" && point.longitude !== "" && validCoordinates(value) ? value : null;
 }
 
-export function timeWindow(stop: StopDraft, slotMinutes: number): { starts: number; ends: number } | null {
+export function timeWindow(stop: StopDraft, slotMinutes: number): TimeWindow | null {
+  if (stop.assignedWindow) return stop.assignedWindow;
   return stop.slots ? { starts: stop.slots.start, ends: stop.slots.start + stop.slots.count * slotMinutes } : null;
 }
 
@@ -103,6 +110,7 @@ function isSlotStart(start: number, minutes: number): boolean {
 }
 
 function resizeSlots(stop: StopDraft, previous: number, minutes: number): StopDraft {
+  if (stop.assignedWindow) return stop;
   const window = timeWindow(stop, previous);
   if (!window) return stop;
   const { starts, ends } = window;
@@ -119,10 +127,43 @@ export function nextStopId(index: number): string {
 function simulatedDestination(index: number): PointDraft {
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const angle = index * goldenAngle;
+  // Reverse the binary digits to sample the disk's area from near to far.
+  let area = 0;
+  let bitWeight = 0.5;
+  for (let digits = index + 1; digits > 0; digits = Math.floor(digits / 2)) {
+    area += (digits % 2) * bitWeight;
+    bitWeight /= 2;
+  }
+  const radius = Math.sqrt(area);
   return pointDraft({
-    latitude: bustoCenter.latitude + 0.008 * Math.cos(angle),
-    longitude: bustoCenter.longitude + 0.012 * Math.sin(angle)
+    latitude: bustoCenter.latitude + 0.008 * radius * Math.cos(angle),
+    longitude: bustoCenter.longitude + 0.012 * radius * Math.sin(angle)
   });
+}
+
+function availableSimulatedSlot(scenario: Scenario, slots: readonly SimulationSlot[]): SimulationSlot | undefined {
+  const dayStart = Math.floor(scenario.now / minutesPerDay) * minutesPerDay;
+  const dayEnd = dayStart + minutesPerDay;
+  const first = slots.findIndex(slot => slot.starts >= dayStart && slot.starts < dayEnd && slot.ends > scenario.now);
+  if (first === -1) return undefined;
+  const occupiedWindows = scenario.stops.map(stop => timeWindow(stop, scenario.slotMinutes));
+  const available: SimulationSlot[] = [];
+  let previousEnd = slots[first]!.starts;
+  for (const slot of slots.slice(first)) {
+    if (slot.starts !== previousEnd || slot.starts >= dayEnd) break;
+    previousEnd = slot.ends;
+    const occupied = occupiedWindows.filter(window => window && window.starts < slot.ends && window.ends > slot.starts).length;
+    if (occupied < slot.capacity) available.push(slot);
+  }
+  // Give each earlier choice 75% of the probability left, with the final choice absorbing the rest.
+  const sequence = scenario.nextStop * ((Math.sqrt(5) - 1) / 2);
+  let sample = sequence % 1;
+  let index = 0;
+  while (index < available.length - 1 && sample >= 0.75) {
+    sample = (sample - 0.75) * 4;
+    index++;
+  }
+  return available[index];
 }
 
 function duration(value: string): number | null {
@@ -217,10 +258,23 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
     case "add":
     case "add-simulated-order": {
       const id = nextStopId(scenario.nextStop);
-      const start = Math.floor(scenario.now / scenario.slotMinutes) * scenario.slotMinutes;
-      const point = action.type === "add-simulated-order"
-        ? simulatedDestination(scenario.nextStop) : { latitude: "", longitude: "" };
-      const stop: StopDraft = { id, point, state: "pending", slots: { start, count: 1 } };
+      let stop: StopDraft;
+      if (action.type === "add") {
+        const start = Math.floor(scenario.now / scenario.slotMinutes) * scenario.slotMinutes;
+        stop = { id, point: { latitude: "", longitude: "" }, state: "pending", slots: { start, count: 1 } };
+      } else {
+        const slot = availableSimulatedSlot(scenario, action.slots);
+        if (!slot) {
+          const notice = "Nessuna fascia con posto nella sessione.";
+          if (current.notice === notice) return current;
+          const last = current.events.at(-1)?.id ?? 0;
+          return { ...current, notice, events: [...current.events, { id: last + 1, time: scenario.now, message: notice }] };
+        }
+        stop = {
+          id, point: simulatedDestination(scenario.nextStop), state: "pending", slots: null,
+          assignedWindow: { starts: slot.starts, ends: slot.ends }
+        };
+      }
       return update(current, { ...scenario, stops: [...scenario.stops, stop], nextStop: scenario.nextStop + 1 }, `Aggiunto ordine ${id}, da ritirare.`);
     }
     case "stop": {
@@ -244,7 +298,7 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
         || !Number.isSafeInteger(Math.max(first, last) + slotMinutes)) return current;
       const slots = { start: Math.min(first, last), count: Math.abs(first - last) / slotMinutes + 1 };
       if (stop.slots?.start === slots.start && stop.slots.count === slots.count) return current;
-      const stops = scenario.stops.map(item => item === stop ? { ...stop, slots } : item);
+      const stops = scenario.stops.map(item => item === stop ? { ...stop, slots, assignedWindow: undefined } : item);
       const end = slots.start + slots.count * slotMinutes;
       return update(current, { ...scenario, stops }, `Ordine ${action.id} · timeslot ${formatTime(slots.start)}–${formatTime(end)}.`);
     }

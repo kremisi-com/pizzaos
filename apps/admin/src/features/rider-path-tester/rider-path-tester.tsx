@@ -5,7 +5,7 @@ import type { Coordinates } from "../rider-path";
 import { RouteMap, type MapPoint, type MapTarget } from "./route-map";
 import {
   coordinates, formatDistance, formatTime, initialSimulation, nextStopId, pointDraft, roundMinutes, scenarioTime,
-  simulate, stateLabels, timeInput, timeWindow, validSlotDuration, type PointDraft, type StopDraft, type StopState
+  simulate, stateLabels, timeInput, timeWindow, validSlotDuration, type PointDraft, type SimulationSlot, type StopDraft, type StopState
 } from "./simulation";
 import { TimeslotPicker } from "./timeslot-picker";
 import type { TimedRoute } from "./timed-route";
@@ -72,8 +72,11 @@ function RouteList({ route, deadlines }: { route: TimedRoute; deadlines: Map<str
   </ol>;
 }
 
-export function RiderPathTester() {
-  const [{ scenario, comparison, events }, dispatch] = useReducer(simulate, undefined, initialSimulation);
+export function RiderPathTester({ slots, calendarMessage }: {
+  slots: readonly SimulationSlot[] | null;
+  calendarMessage?: string;
+}) {
+  const [{ scenario, comparison, events, notice }, dispatch] = useReducer(simulate, undefined, initialSimulation);
   const [target, setTarget] = useState<MapTarget | null>(null);
   const [slotEditor, setSlotEditor] = useState<{ kind: "map" | "card"; id: string } | null>(null);
   const [durationDraft, setDurationDraft] = useState<string | null>(null);
@@ -127,7 +130,8 @@ export function RiderPathTester() {
     <header className={styles.header}>
       <h1>Tester percorso rider</h1>
       <div className={styles.headerActions}>
-        <button type="button" className={styles.add} onClick={() => dispatch({ type: "add-simulated-order" })}>
+        <button type="button" className={styles.add} disabled={slots === null || Boolean(calendarMessage)}
+          onClick={() => { if (slots) dispatch({ type: "add-simulated-order", slots }); }}>
           Aggiungi ordine simulato
         </button>
         <button type="button" className={styles.secondary} onClick={() => {
@@ -139,6 +143,7 @@ export function RiderPathTester() {
         }}>Ripristina esempio</button>
       </div>
     </header>
+    {(calendarMessage || notice) && <p className={styles.invalid} role="status">{calendarMessage || notice}</p>}
     <fieldset className={`${styles.panel} ${styles.parameters}`}>
       <legend>Parametri della simulazione</legend>
       <div className={`${styles.coordinates} ${styles.parameterFields}`}>

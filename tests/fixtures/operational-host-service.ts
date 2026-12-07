@@ -2,6 +2,22 @@
 import { createServer } from "node:http";
 
 const origins = new Set(["http://admin.localhost:3202", "http://rider.localhost:3202"]);
+const store = {
+  id: "roma", name: "Roma", latitude: 45.611828, longitude: 8.852122, timeZone: "Europe/Rome",
+  acceptingOrders: true, deliveryBands: [], ingredients: [], products: [], slots: [],
+  orderSchedule: {
+    revision: 1,
+    days: Array.from({ length: 7 }, (_, index) => ({
+      weekday: index + 1,
+      windows: [
+        { startMinute: 19 * 60, endMinute: 19 * 60 + 30, capacity: 2 },
+        { startMinute: 19 * 60 + 30, endMinute: 20 * 60, capacity: 1 },
+        { startMinute: 20 * 60, endMinute: 20 * 60 + 25, capacity: 1 },
+        { startMinute: 21 * 60, endMinute: 21 * 60 + 30, capacity: 20 }
+      ]
+    }))
+  }
+};
 const server = createServer((request, response) => {
   response.setHeader("content-type", "application/json");
   response.setHeader("cache-control", "no-store");
@@ -35,7 +51,7 @@ const server = createServer((request, response) => {
     return;
   }
   if (path === "/v1/pilot/rider/deliveries" && role === "rider") { json([]); return; }
-  if (path === "/v1/pilot/stores" && (role === "operator" || role === "superadmin")) { json([]); return; }
+  if (path === "/v1/pilot/stores" && (role === "operator" || role === "superadmin")) { json([store]); return; }
   response.writeHead(403); json({ code: "forbidden", message: "Accesso non consentito." });
 });
 server.listen(3204, "127.0.0.1");

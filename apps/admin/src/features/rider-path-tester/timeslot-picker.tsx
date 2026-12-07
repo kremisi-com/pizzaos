@@ -10,7 +10,11 @@ export function TimeslotPicker({ stop, minutes, now, onSelect }: {
   now: number;
   onSelect: (first: number, last: number) => void;
 }) {
-  const [initial] = useState(() => stop.slots?.start ?? Math.floor(now / minutes) * minutes);
+  const [initial] = useState(() => {
+    const starts = timeWindow(stop, minutes)?.starts ?? now;
+    const dayStart = Math.floor(starts / minutesPerDay) * minutesPerDay;
+    return Math.max(Math.ceil(dayStart / minutes), Math.floor(starts / minutes)) * minutes;
+  });
   const [day, setDay] = useState(() => Math.floor(initial / minutesPerDay));
   const [anchor, setAnchor] = useState<number | null>(null);
   const options = useRef<HTMLDivElement>(null);
@@ -38,7 +42,7 @@ export function TimeslotPicker({ stop, minutes, now, onSelect }: {
     <div className={styles.slotOptions} ref={options}>
       {starts.map(start => (
         <button type="button" className={styles.slotOption} key={start} data-slot={start}
-          aria-pressed={window !== null && start >= window.starts && start < window.ends}
+          aria-pressed={window !== null && start >= window.starts && start + minutes <= window.ends}
           onClick={() => {
             onSelect(anchor ?? start, start);
             setAnchor(anchor === null ? start : null);

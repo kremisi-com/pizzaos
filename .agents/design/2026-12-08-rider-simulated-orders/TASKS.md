@@ -1,0 +1,2 @@
+- [x] **destinations**: Distribuire le destinazioni nell’area della mappa a distanze diverse dal centro.
+- [x] **session**: Assegnare gli ordini generati agli slot della sessione della sede.
