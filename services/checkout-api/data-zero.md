@@ -23,7 +23,7 @@ Elimina tutte le altre sedi e i relativi cataloghi/immagini/grant; identità esc
 
 Tutte le tabelle applicative vengono bloccate esclusivamente nella stessa transazione: questo drena/esclude scritture economiche, sessioni e receipt webhook durante l'intervento. Nessun job attivo è ammesso. La procedura non contatta Stripe/SMTP/push. Alla riapertura un evento tardivo del provider può registrare una nuova receipt tecnica; i riferimenti economici eliminati non sono più risolvibili. Gli eventuali nuovi accessi e ordini successivi al reset sono nuovi dati.
 
-Anche snapshot congelato e manifest vengono riscritti con il solo stato rimasto. Gli indici sono ricostruiti, le revisioni realtime superstiti non arretrano e i grant orfani sono eliminati. Il confronto integrale di configurazione, identità OAuth e byte immagini prima del commit deve coincidere. Schema e privilegi restano invariati, modalità finale `entities`, scritture aperte e finestra rollback precedente chiusa.
+Anche snapshot congelato e manifest vengono riscritti con il solo stato rimasto. Il reset elimina tutte le condivisioni della posizione del rider e le relative revisioni. Gli indici sono ricostruiti, le altre revisioni realtime superstiti non arretrano e i grant orfani sono eliminati. Il confronto integrale di configurazione, identità OAuth e byte immagini prima del commit deve coincidere. Schema e privilegi restano invariati, modalità finale `entities`, scritture aperte e finestra rollback precedente chiusa.
 
 ## Verifica
 

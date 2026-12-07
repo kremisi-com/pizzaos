@@ -120,6 +120,10 @@ async function setup(active = true) {
     await pool.query('INSERT INTO customer_ordering_contacts(customer_id,phone) VALUES($1,$2)', [String(id), '+390000001']);
   }
   await pool.query('INSERT INTO verification_token VALUES(\'customer@example.test\',now()+interval \'1 day\',\'token-privato\')');
+  await pool.query(`INSERT INTO delivery_tracking(actor_id, version, session_id, order_id, customer_id, rider_id, vehicle, sequence, latitude, longitude, received_at)
+    SELECT '2', gen_random_uuid(), id, 'ordine-storico', '4', 'rider', 'car', 1, 41.9, 12.5, now()
+    FROM sessions WHERE "userId"=2`);
+  await pool.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,revision,value_hash) VALUES ('customer','4','delivery-tracking',9,'delivery-tracking-v1')");
   for (const storeId of ['A', 'B']) {
     await pool.query('INSERT INTO ordering_menu_images VALUES($1,\'foto\',\'image/webp\',$2)', [storeId, Buffer.from([0, 1, 200, 255])]);
   }
@@ -249,13 +253,14 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     expect(after.users).toEqual(before.users!.filter(row => [1, 2, 3].includes((row as { id: number }).id)));
     expect(after.accounts).toEqual(before.accounts!.filter(row => [1, 2, 3].includes((row as { userId: number }).userId)));
     expect(after.ordering_menu_images).toEqual(before.ordering_menu_images!.filter(row => (row as { store_id: string }).store_id === 'A'));
-    for (const table of ['sessions', 'verification_token', 'customer_ordering_contacts', 'runtime_jobs', 'runtime_job_dispatches',
+    for (const table of ['sessions', 'verification_token', 'customer_ordering_contacts', 'delivery_tracking', 'runtime_jobs', 'runtime_job_dispatches',
       'runtime_stripe_events', 'checkout_orders', 'payment_attempts', 'checkout_idempotency', 'ordering_entity_order_index',
       'ordering_entity_group_index', 'ordering_entity_group_members', 'ordering_entity_group_orders', 'ordering_entity_group_creations',
       'ordering_entity_provider_targets', 'ordering_entity_stock_reservations', 'ordering_entity_stock_totals',
       'ordering_entity_slot_occupations', 'ordering_entity_slot_totals', 'ordering_entity_coupon_uses',
       'ordering_entity_coupon_totals', 'ordering_entity_wallet_totals', 'ordering_entity_email_index',
       'ordering_entity_push_index', 'ordering_entity_subscription_index']) expect(after[table], table).toEqual([]);
+    expect(await pool.query("SELECT 1 FROM realtime_revisions WHERE topic='delivery-tracking'")).toMatchObject({ rows: [] });
     expect((await pool.query('SELECT mode,writes_paused,rollback_open FROM ordering_storage_control WHERE id=1')).rows)
       .toEqual([{ mode: 'entities', writes_paused: false, rollback_open: false }]);
     for (const forbidden of ['ordine-storico', 'nota privata storica', 'customer@example.test', 'invito-privato', 'pi_storico', 'Problema privato']) {
