@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS pizzaos_restaurant_onboarding (
   published_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE pizzaos_restaurant_onboarding ADD COLUMN IF NOT EXISTS adopting_existing_store boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
   id text PRIMARY KEY,
   registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),

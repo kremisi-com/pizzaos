@@ -6,6 +6,7 @@ export interface RestaurantOnboardingPort {
   registration(actor: IndividualActor): Promise<RestaurantRegistrationView>;
   saveRegistration(actor: IndividualActor, input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
   checkout(actor: IndividualActor): Promise<{ url: string }>;
+  existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
   store(actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview>;
   connect(actor: IndividualActor, storeId: string, mode: "new" | "existing"): Promise<{ url: string }>;
@@ -53,6 +54,8 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
     routes.put<{ Body: RestaurantRegistrationInput }>("/registration", { schema: body(registrationFields), preValidation: exactBody(Object.keys(registrationFields)) },
       async request => onboarding.saveRegistration(await actor(request), request.body));
     routes.post("/registration/checkout", async request => onboarding.checkout(await actor(request)));
+    routes.post<{ Params: { id: string } }>("/stores/:id/grow/checkout",
+      async request => onboarding.existingGrowCheckout(await actor(request), request.params.id));
     routes.get<{ Querystring: { from?: string; to?: string } }>("/platform", { schema: { querystring: strict({ from: textField(10), to: textField(10) }) } },
       async request => onboarding.platform(await actor(request), request.query));
     routes.get<{ Params: { id: string } }>("/stores/:id", async request => onboarding.store(await actor(request), request.params.id));

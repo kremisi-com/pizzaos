@@ -22,7 +22,7 @@ function registrationView(row?: RegistrationRow): RestaurantRegistrationView {
   return {
     plan: growPlan, registration: row ? {
       details: row.details, email: row.owner_email, storeId: row.provisioned ? row.store_id : null,
-      stage: row.provisioned ? "preparation" : row.checkout_id || row.paid_initial ? "payment_pending" : "plan"
+      stage: row.provisioned && row.paid_initial ? "preparation" : row.checkout_id || row.paid_initial ? "payment_pending" : "plan"
     } : null
   };
 }
@@ -71,7 +71,8 @@ export function createRestaurantOnboarding(options: {
       graceEndsAt: canManage && row?.first_failure_at ? new Date(row.first_failure_at.getTime() + 7 * 86400000).toISOString() : null,
       publishedAt: iso(row?.published_at), subdomain: store?.orderingSubdomain ?? null, canManage,
       canPublish: publication.status === "ready",
-      ...(superadminView ? { publication } : {}),
+      ...(superadminView ? { publication, canStartExistingGrowCheckout: Boolean(configuration
+        && row?.adopting_existing_store && row.provisioned && !row.paid_initial) } : {}),
       invoices
     };
   }
@@ -102,6 +103,14 @@ export function createRestaurantOnboarding(options: {
       return registrationView(row);
     },
     checkout: actor => billing.checkout(actor.id),
+    async existingGrowCheckout(actor, storeId) {
+      superadmin(actor);
+      const row = await registrationBy(pool, "store_id", storeId);
+      if (!row?.adopting_existing_store || !row.provisioned || row.paid_initial) {
+        throw new OrderingError("revision_conflict", "Questa sede non richiede un nuovo pagamento.");
+      }
+      return billing.checkout(row.owner_id, row.id);
+    },
     async platform(actor, range) {
       superadmin(actor);
       const now = new Date();

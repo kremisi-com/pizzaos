@@ -36,6 +36,7 @@ export const restaurantOnboardingApi = {
   registration: (signal?: AbortSignal) => request<RestaurantRegistrationView>("/registration", "GET", undefined, signal),
   register: (input: RestaurantRegistrationInput) => request<RestaurantRegistrationView>("/registration", "PUT", input),
   checkout: () => request<{ url: string }>("/registration/checkout", "POST", {}),
+  existingGrowCheckout: (storeId: string) => request<{ url: string }>(`${storePath(storeId)}/grow/checkout`, "POST", {}),
   platform: (from: string, to: string, signal?: AbortSignal) => {
     const query = new URLSearchParams();
     if (from) query.set("from", from);

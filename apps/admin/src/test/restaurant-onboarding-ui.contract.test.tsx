@@ -65,7 +65,7 @@ it("shows a separate platform dashboard and waits for confirmed renewal changes"
   let latest = store;
   const platform = vi.fn(async () => ({ restaurants: [latest], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }));
   const renewal = vi.fn(async () => (latest = { ...latest, renews: false, billingStatus: "ending" }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal, publish: vi.fn() }}>
+  render(<RestaurantPlatformProvider api={{ platform, renewal, publish: vi.fn(), existingGrowCheckout: vi.fn() }}>
     <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
   </RestaurantPlatformProvider>);
   expect((await screen.findByRole("link", { name: "Entra nella pizzeria" })).getAttribute("href")).toBe("/operazioni?sede=sede-a");
@@ -94,7 +94,7 @@ it("preserves the mounted detail when filters hide the selected row and lists pu
     status: "blocked", blockers: ["stripe", "address", "menu"]
   } };
   const platform = vi.fn(async () => ({ restaurants: [blocked], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn() }}>
+  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn() }}>
     <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
   </RestaurantPlatformProvider>);
   await screen.findByRole("heading", { name: "Pizzeria Alfa" });
@@ -114,7 +114,7 @@ it("filters invoices by issue day in Rome and keeps the existing confirmed payme
       { ...invoice, id: "in_pending", number: "04", issuedAt: "2026-12-01T10:00:00Z", url: null, status: "open" }
     ] }], collectedCents: 0, outstandingCents: 9900, upcomingRenewals: 1
   }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn() }}>
+  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn() }}>
     <RestaurantPlatformScreen section="billing" />
   </RestaurantPlatformProvider>);
   await screen.findByRole("heading", { name: "Fatture" });
@@ -140,7 +140,7 @@ it("reconciles an uncertain publication against the same restaurant after select
     };
   }));
   const platform = vi.fn(async () => ({ restaurants: [saved, second], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
-  const api = { platform, renewal: vi.fn(), publish };
+  const api = { platform, renewal: vi.fn(), publish, existingGrowCheckout: vi.fn() };
   const view = (selected: string) => <RestaurantPlatformProvider api={api}>
     <RestaurantPlatformScreen section="restaurants" selected={selected} />
   </RestaurantPlatformProvider>;

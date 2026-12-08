@@ -23,6 +23,7 @@ if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pat
 const now = new Date("2026-12-10T09:00:00.000Z");
 const merchant = "acct_MerchantA";
 const operator = { id: "operator", name: "Operatore", email: "operator@example.test" };
+const legacyOwner = { id: "legacy-owner", name: "Titolare", email: "legacy-owner@example.test" };
 
 function customer(id: string): IndividualActor {
   return { id, name: `Cliente ${id}`, email: `${id}@example.test` };
@@ -41,7 +42,7 @@ function cart(storeId: string): IndividualCart {
   return { storeId, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: "slot", notes: "" };
 }
 
-async function setup(published = true) {
+async function setup(published = true, adoption = false) {
   const schema = `merchant_fulfillment_${randomUUID().replaceAll("-", "")}`;
   const admin = new Pool({ connectionString: database, connectionTimeoutMillis: 2000 });
   const pools = [0, 1].map(() => new Pool({ connectionString: database, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 }));
@@ -60,7 +61,15 @@ async function setup(published = true) {
     }
     const legacy = store("legacy");
     if (!published) legacy.orderingSubdomain = "forno-occupato";
-    const snapshot: OrderingState = { stores: { managed, legacy }, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0 };
+    if (adoption) {
+      legacy.orderingSubdomain = "forno-esistente";
+      legacy.address = "Via Roma 12, Roma";
+      legacy.menu = { id: "menu-legacy", name: "Menu", sections: [{ id: "pizzas", name: "Pizze", productIds: ["pizza"] }] };
+    }
+    const snapshot: OrderingState = {
+      stores: { managed, legacy }, orders: {}, memberships: adoption ? [{ storeId: legacy.id, email: legacyOwner.email }] : [],
+      idempotency: {}, events: [], cursor: 0
+    };
     await writer.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(snapshot)]);
     await writer.query(entityOrderingSchemaSql);
     await writer.query(entityRealtimeSchemaSql);
@@ -93,6 +102,137 @@ async function setup(published = true) {
 }
 
 describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout: 45000 }, () => {
+  it.each(["pagamento", "Connect"])("adotta la sede esistente con %s confermato per primo e mantiene gli ordini precedenti", async first => {
+    const fixture = await setup(true, true);
+    try {
+      const domain = "pizzaos.example.test";
+      const origin = `https://admin.${domain}`;
+      const adoptedStore = "legacy";
+      const signup = "reg_legacy";
+      const checkoutUrl = "https://checkout.stripe.com/adopted";
+      const adoptionAccount = "acct_Adoption";
+      const customerId = "cus_adopted";
+      const subscriptionId = "sub_adopted";
+      const timestamp = Math.floor(Date.now() / 1000);
+      const periodEnd = Math.max(timestamp, Math.floor(now.getTime() / 1000)) + 30 * 86400;
+      const configuration = { adminOrigin: origin, priceId: "price_Grow", connectClientId: "ca_Connect",
+        connectWebhookSecret: "whsec_Connect", portalConfigurationId: "bpc_Billing" };
+      const metadata = { pizzaosRegistration: signup };
+      const subscription = {
+        id: subscriptionId, object: "subscription", customer: customerId, status: "incomplete", current_period_end: periodEnd, cancel_at_period_end: false,
+        metadata, items: { data: [{ quantity: 1, price: { id: configuration.priceId } }] }
+      };
+      const firstInvoice = {
+        id: "in_adopted_first", object: "invoice", livemode: false, number: "1", status: "open", total: 9900,
+        amount_paid: 0, amount_remaining: 9900, currency: "eur", billing_reason: "subscription_create",
+        created: timestamp, effective_at: timestamp, subscription: subscriptionId, customer: customerId,
+        subscription_details: { metadata }, status_transitions: { paid_at: null as number | null, finalized_at: timestamp }
+      };
+      const account = {
+        id: adoptionAccount, object: "account", charges_enabled: false, payouts_enabled: false, details_submitted: true,
+        capabilities: { card_payments: "pending" }, requirements: { currently_due: [], pending_verification: ["company.tax_id"] }
+      };
+      const session = { id: "cs_test_adopted", status: "open", url: checkoutUrl, livemode: false };
+      const createSession = vi.fn(async () => session);
+      const stripe = {
+        prices: { retrieve: vi.fn(async () => ({ active: true, livemode: false, currency: "eur", unit_amount: 9900,
+          type: "recurring", recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } })) },
+        customers: { create: vi.fn(async () => ({ id: customerId, livemode: false })) },
+        checkout: { sessions: { list: vi.fn(async () => ({ data: createSession.mock.calls.length ? [session] : [] })), create: createSession } },
+        invoices: { retrieve: vi.fn(async () => firstInvoice) },
+        subscriptions: { retrieve: vi.fn(async () => ({ ...subscription, latest_invoice: firstInvoice.id })) },
+        accounts: { create: vi.fn(async () => account), retrieve: vi.fn(async () => account) },
+        accountLinks: { create: vi.fn(async () => ({ url: "https://connect.stripe.com/setup/adopted" })) }
+      } as unknown as Stripe;
+      const event = (type: string, object: object, accountId?: string): Stripe.Event => ({
+        id: randomUUID(), object: "event", type, data: { object }, created: timestamp, livemode: false,
+        ...(accountId ? { account: accountId } : {})
+      } as Stripe.Event);
+      const service = fixture.runtime(fixture.writer);
+      const onboarding = createRestaurantOnboarding({
+        pool: fixture.writer, stripe, repository: fixture.repository(fixture.writer), ordering: service,
+        superadminEmails: [operator.email], orderingDomain: domain, configuration
+      });
+      const publicSites = { domain, origins: [origin], repository: fixture.repository(fixture.other) };
+      const buyer = customer("buyer-adoption");
+      const value = cart(adoptedStore);
+      const reserve = async (method: IndividualCheckout["method"], actor = buyer) => service.checkout(actor, {
+        cart: value, method, fingerprint: (await service.quote(value, actor)).fingerprint, phone: "+39061234567", idempotencyKey: randomUUID()
+      });
+      const before = await reserve("cash");
+      const originalStore = await service.catalog(adoptedStore, operator);
+
+      await fixture.writer.query(`INSERT INTO pizzaos_restaurant_onboarding
+        (id,owner_id,owner_email,details,store_id,provisioned,adopting_existing_store)
+        SELECT $1,$2,$3,details,$4,true,true FROM pizzaos_restaurant_onboarding WHERE id='reg'`,
+      [signup, legacyOwner.id, legacyOwner.email, adoptedStore]);
+
+      const { port } = onboarding;
+      expect((await port.registration(legacyOwner)).registration).toMatchObject({ stage: "plan", storeId: adoptedStore });
+      expect(await port.store(operator, adoptedStore)).toMatchObject({
+        publishedAt: null, subdomain: originalStore.orderingSubdomain, canPublish: false, publication: { status: "published", blockers: [] }
+      });
+      expect(await findOrderingSite(publicSites, "forno-esistente")).toMatchObject({ storeId: adoptedStore });
+      await expect(port.existingGrowCheckout(legacyOwner, adoptedStore)).rejects.toMatchObject({ code: "forbidden" });
+      expect(await port.existingGrowCheckout(operator, adoptedStore)).toEqual({ url: checkoutUrl });
+      expect(await port.checkout(legacyOwner)).toEqual({ url: checkoutUrl });
+      expect(createSession).toHaveBeenCalledTimes(1);
+      expect((await port.registration(legacyOwner)).registration).toMatchObject({ stage: "payment_pending", storeId: adoptedStore });
+      await onboarding.billingWebhook(event("invoice.payment_failed", firstInvoice));
+      expect(await port.store(legacyOwner, adoptedStore)).toMatchObject({ billingStatus: "pending", publishedAt: null });
+      await expect(reserve("cash")).resolves.toMatchObject({ order: { storeId: adoptedStore, payment: "cash_due" } });
+
+      await port.connect(legacyOwner, adoptedStore, "new");
+      const confirmPayment = async () => {
+        subscription.status = "active";
+        firstInvoice.status = "paid";
+        firstInvoice.amount_paid = 9900;
+        firstInvoice.amount_remaining = 0;
+        firstInvoice.status_transitions.paid_at = timestamp;
+        await onboarding.billingWebhook(event("invoice.paid", firstInvoice));
+      };
+      const confirmConnect = async () => {
+        account.charges_enabled = true;
+        account.payouts_enabled = true;
+        account.capabilities.card_payments = "active";
+        await onboarding.connectWebhook(event("account.updated", account, adoptionAccount));
+      };
+      const [firstConfirmation, secondConfirmation] = first === "pagamento" ? [confirmPayment, confirmConnect] : [confirmConnect, confirmPayment];
+      await firstConfirmation();
+      expect(await port.store(operator, adoptedStore)).toMatchObject({ publishedAt: null });
+      expect(await findOrderingSite(publicSites, "forno-esistente")).toMatchObject({ storeId: adoptedStore });
+      await expect(reserve("cash")).resolves.toMatchObject({ order: { storeId: adoptedStore } });
+      await secondConfirmation();
+
+      const activated = await port.store(operator, adoptedStore);
+      expect(activated).toMatchObject({ storeId: adoptedStore, subdomain: originalStore.orderingSubdomain, billingStatus: "active",
+        connectStatus: "ready", publishedAt: expect.any(String), invoices: [expect.objectContaining({ id: firstInvoice.id, status: "paid" })] });
+      await Promise.all([confirmPayment(), confirmConnect()]);
+      expect(await port.store(operator, adoptedStore)).toMatchObject({ publishedAt: activated.publishedAt });
+      expect(await service.catalog(adoptedStore, operator)).toMatchObject({
+        id: originalStore.id, name: originalStore.name, menu: originalStore.menu, orderingSubdomain: originalStore.orderingSubdomain
+      });
+      expect((await service.session(legacyOwner)).storeIds).toEqual([adoptedStore]);
+      expect((await service.orders(buyer)).map(order => order.id)).toContain(before.order.id);
+      expect((await port.platform(operator, {})).restaurants.map(row => row.storeId).sort()).toEqual([adoptedStore, "managed"]);
+      await expect(reserve("card")).resolves.toMatchObject({ stripeAccount: adoptionAccount, order: { storeId: adoptedStore } });
+
+      account.charges_enabled = false;
+      account.capabilities.card_payments = "inactive";
+      await onboarding.connectWebhook(event("account.updated", account, adoptionAccount));
+      const newBuyer = customer("buyer-adoption-restricted");
+      await expect(reserve("card", newBuyer)).rejects.toMatchObject({ code: "payment_method_unavailable" });
+      await expect(reserve("cash", newBuyer)).resolves.toMatchObject({ order: { storeId: adoptedStore, payment: "cash_due" } });
+      expect(await port.store(operator, adoptedStore)).toMatchObject({ publishedAt: activated.publishedAt, connectStatus: "restricted" });
+
+      subscription.status = "canceled";
+      await onboarding.billingWebhook(event("customer.subscription.deleted", subscription));
+      await expect(reserve("cash", newBuyer)).rejects.toMatchObject({ code: "ordering_suspended" });
+      expect(await findOrderingSite(publicSites, "forno-esistente")).toMatchObject({ storeId: adoptedStore });
+      expect((await service.orders(buyer)).map(order => order.id)).toContain(before.order.id);
+    } finally { await fixture.close(); }
+  });
+
   it("rende visibile la pizzeria preparata solo dopo pubblicazione esplicita e atomica", async () => {
     const fixture = await setup(false);
     try {

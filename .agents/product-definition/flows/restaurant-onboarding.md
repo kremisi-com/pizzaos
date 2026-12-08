@@ -19,6 +19,12 @@ Gli incassi sommano i pagamenti fattura confermati nel periodo selezionato, nel 
 
 Il super admin può disdire a fine periodo o ripristinare il rinnovo prima della scadenza. Se Stripe ha già cambiato lo stato, la dashboard mostra lo stato riconciliato e richiede una nuova azione. Quando il super admin entra nella sede, la fascia con il nome della pizzeria rimane visibile e offre il ritorno alla piattaforma. I collaboratori conservano l'accesso operativo sulle sedi assegnate. Fatture e azioni finanziarie sono riservate ai ruoli previsti dal contratto.
 
+## Associazione di una sede già pubblicata nel pilota
+
+Per una sede pilota già pubblicata l'operazione amministrativa può preparare Grow sull'ID esistente, con un account titolare già verificato e abilitato sulla sede. Il titolare usa il Checkout sandbox del flusso di registrazione e collega Stripe per gli ordini dalla schermata Integrazioni. Il sito continua a usare le regole del pilota mentre manca uno dei due passaggi. Quando il servizio ha confermato il primo pagamento, il canone attivo e l'abilitazione del conto Connect, Billing o Connect attivano le regole Grow nella propria transazione. Gli ordini successivi seguono le regole del canone. Identità, sottodominio, menu, permessi e storico appartengono alla sede originaria.
+
+Il superadmin può aprire lo stesso Checkout sandbox dal dettaglio della sede predisposta. La suite locale PostgreSQL verifica il passaggio in entrambi gli ordini di conferma Stripe, la ripresa del Checkout e la continuità del sito. [Test del collegamento](../../../services/checkout-api/src/restaurant-merchant-fulfillment.postgres.contract.test.ts)
+
 ## Casi limite e verifica
 
 - Sessioni scadute e link Connect interrotti consentono di riprendere il percorso dopo l'accesso. Il callback richiede la stessa identità titolare che ha avviato la richiesta. L'abilitazione del conto si basa sulle capacità confermate da Stripe.

@@ -1,0 +1,3 @@
+# Requisiti
+
+La sede esistente mantiene ID, nome, sottodominio, menu, permessi e ordini precedenti. Il titolare verificato può aprire Stripe Checkout sandbox per Grow e riprendere la stessa sessione aperta. Checkout annullato, primo pagamento rifiutato o Connect non pronto lasciano operativo il sito pilota. Alla conferma del pagamento e di Stripe Connect, in qualsiasi ordine, il servizio applica una sola volta le regole ordini Grow sulla medesima sede. Un rinnovo fallito o un conto ristretto dopo il passaggio seguono le normali regole Grow. Il collegamento già predisposto è ripetibile per lo stesso titolare e rifiuta titolari o abbonamenti in conflitto.

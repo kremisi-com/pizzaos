@@ -65,6 +65,11 @@ async function setup() {
       if (!drafts.has(actor.id)) throw new OrderingError("revision_conflict", "Completa la registrazione.");
       return { url: "https://checkout.stripe.com/test" };
     }),
+    existingGrowCheckout: vi.fn(async (actor: IndividualActor, storeId: string) => {
+      requireActor(actor, root);
+      requireStore(storeId);
+      return { url: "https://checkout.stripe.com/test" };
+    }),
     platform: vi.fn(async (actor: IndividualActor): Promise<RestaurantPlatformOverview> => {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };

@@ -65,6 +65,7 @@ export interface RestaurantStoreOverview {
   /** Requisiti di pubblicazione condivisi soltanto con il superadmin. */
   publication?: RestaurantPublication;
   canManage: boolean;
+  canStartExistingGrowCheckout?: boolean;
   invoices: RestaurantInvoice[];
 }
 

@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import type { IndividualActor, RestaurantConnectStatus } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import type { RestaurantStripeConfiguration } from "./configuration";
-import { inTransaction, registrationBy, type RegistrationRow } from "./repository";
+import { activateExistingStore, inTransaction, registrationBy, type RegistrationRow } from "./repository";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const integrationPath = (storeId: string) => `/operazioni/integrazioni?sede=${encodeURIComponent(storeId)}`;
@@ -26,6 +26,7 @@ async function saveAccount(connection: PoolClient, row: RegistrationRow, account
   try {
     await connection.query(`UPDATE pizzaos_restaurant_onboarding SET connect_account_id=$2,connect_status=$3,connect_ready=$4,
       oauth_state=NULL,oauth_expires_at=NULL WHERE id=$1`, [row.id, account.id, status, status === "ready"]);
+    if (row.adopting_existing_store && !row.published_at && status === "ready") await activateExistingStore(connection, row.id);
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "23505") {
       throw new OrderingError("revision_conflict", "Il conto Stripe è già associato a una pizzeria.");
@@ -113,6 +114,7 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
           const account = await stripe.accounts.retrieve(accountId);
           const status = connectStatus(account, row.connect_ready || row.connect_status === "restricted");
           await connection.query("UPDATE pizzaos_restaurant_onboarding SET connect_status=$2,connect_ready=$3 WHERE id=$1", [row.id, status, status === "ready"]);
+        if (row.adopting_existing_store && !row.published_at && status === "ready") await activateExistingStore(connection, row.id);
         } catch (error) {
           if (row.connect_status === "restricted" && error instanceof Stripe.errors.StripePermissionError) return;
           throw error;

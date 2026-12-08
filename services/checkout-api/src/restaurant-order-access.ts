@@ -19,15 +19,17 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
   if (!storeIds.length) return;
   const result = await connection.query<{
     store_id: string; published: boolean; paid_initial: boolean; billing_allowed_until: Date | null;
-    connect_account_id: string | null; connect_ready: boolean;
+    connect_account_id: string | null; connect_ready: boolean; adopting_existing_store: boolean;
   }>(`
-    SELECT store_id, published_at IS NOT NULL AS published, paid_initial, billing_allowed_until, connect_account_id, connect_ready
+    SELECT store_id, published_at IS NOT NULL AS published, paid_initial, billing_allowed_until,
+      connect_account_id, connect_ready, adopting_existing_store
     FROM pizzaos_restaurant_onboarding
     WHERE store_id = ANY($1::text[])
     ORDER BY store_id${write && economic ? " FOR SHARE" : ""}
   `, [storeIds]);
   const instant = selection.at ? Date.parse(selection.at) : Date.now();
-  context.restaurantAccess = Object.fromEntries(result.rows.map(row => [row.store_id, {
+  // Keep the pending row in the lock set, so checkout and cutover serialize.
+  context.restaurantAccess = Object.fromEntries(result.rows.filter(row => !row.adopting_existing_store || row.published).map(row => [row.store_id, {
     published: row.published,
     open: row.published && row.paid_initial && (row.billing_allowed_until?.getTime() ?? 0) > instant,
     stripeAccount: row.connect_account_id,

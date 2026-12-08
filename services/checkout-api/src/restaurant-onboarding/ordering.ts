@@ -19,7 +19,7 @@ export function restaurantPublication(
   row: RegistrationRow | undefined, store: IndividualStore | undefined, orderingDomain: string | undefined, now: Date
 ): RestaurantPublication {
   if (!row) return { status: "pilot", blockers: [] };
-  if (row.published_at) return { status: "published", blockers: [] };
+  if (row.published_at || (row.adopting_existing_store && store?.orderingSubdomain)) return { status: "published", blockers: [] };
 
   const blockers: RestaurantPublicationBlocker[] = [];
   if (!row.paid_initial) blockers.push("first_payment");

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { RestaurantInvoices, invoiceStatuses } from "./store-panels";
-import { billingLabels, errorMessage, formatDate, formatMoney, stripeLabels } from "./presentation";
+import { billingLabels, errorMessage, formatDate, formatMoney, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
@@ -15,6 +15,7 @@ export interface PlatformActions {
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
   renewal(storeId: string, expected: boolean, enabled: boolean): Promise<RestaurantStoreOverview>;
   publish(storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
+  existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
 export type PlatformSection = "dashboard" | "restaurants" | "billing";
@@ -42,7 +43,7 @@ function currentMonth() {
 function publicationLabel(row: RestaurantStoreOverview) {
   if (!row.storeId) return row.billingStatus === "pending" ? stages[0] : stages[1];
   if (row.registrationId === null) return row.subdomain ? stages[3] : stages[4];
-  return row.publishedAt ? stages[3] : row.canPublish ? stages[2] : stages[1];
+  return row.publishedAt || row.publication?.status === "published" ? stages[3] : row.canPublish ? stages[2] : stages[1];
 }
 
 const publicationLabels = {
@@ -154,7 +155,28 @@ function usePlatformState(api: PlatformActions) {
     }
   }
 
-  return { view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate };
+  async function startGrowCheckout(row: RestaurantStoreOverview, isCurrent: () => boolean) {
+    const storeId = row.storeId;
+    if (!storeId || !row.canStartExistingGrowCheckout || reading || readError || writing.current || pendingCheck.current) return;
+    const key = rowKey(row);
+    writing.current = true;
+    setBusy(true);
+    setFeedback(previous => ({ ...previous, [key]: { message: "", error: false } }));
+    try {
+      const checkout = await api.existingGrowCheckout(storeId);
+      if (alive.current && isCurrent()) openStripePage(checkout.url);
+    } catch (failure) {
+      if (alive.current) setFeedback(previous => ({ ...previous, [key]: { message: errorMessage(failure), error: true } }));
+    } finally {
+      writing.current = false;
+      if (alive.current) {
+        refresh();
+        setBusy(false);
+      }
+    }
+  }
+
+  return { view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
@@ -228,8 +250,9 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
 }
 
 function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
-  const { busy, reading, readError, feedback, drafts, setDrafts, mutate } = usePlatform();
+  const { busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
+  const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
   const key = rowKey(detail);
   const subdomain = drafts[key] ?? detail.subdomain ?? "";
@@ -237,14 +260,18 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
   const disabled = busy || reading || Boolean(readError);
   const changed = confirmation !== null && confirmation.expected !== detail.renews;
 
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    displayed.current = true;
+    heading.current?.focus();
+    return () => { displayed.current = false; };
+  }, []);
 
   return <section className={`${consoleStyles.card} ${consoleStyles.detail}`} aria-labelledby="platform-restaurant-title">
     <div className={styles.pageTitle}>
       <h2 id="platform-restaurant-title" tabIndex={-1} ref={heading}>{detail.name}</h2>
       <Link aria-label="Chiudi dettaglio" className={consoleStyles.close} href={navigation.restaurants.href}>×</Link>
     </div>
-    <p><span className={detail.publishedAt || detail.subdomain && !detail.registrationId ? consoleStyles.published : undefined}>
+    <p><span className={publicationLabel(detail) === stages[3] ? consoleStyles.published : undefined}>
       {publicationLabel(detail)}
     </span>{detail.publication?.status === "pilot" && detail.subdomain && <small className={consoleStyles.pilot}>{stages[4]}</small>}</p>
     <dl className={consoleStyles.facts}>
@@ -257,6 +284,8 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
       {detail.publication.blockers.map(blocker => <li key={blocker}>{publicationLabels[blocker]}</li>)}
     </ul>}
     {result?.message && <p className={result.error ? styles.error : undefined} role={result.error ? "alert" : "status"}>{result.message}</p>}
+    {detail.canStartExistingGrowCheckout && <Button type="button" disabled={disabled}
+      onClick={() => void startGrowCheckout(detail, () => displayed.current)}>Vai al pagamento</Button>}
     {detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
       confirmation === null
         ? <Button type="button" variant="secondary" disabled={disabled}

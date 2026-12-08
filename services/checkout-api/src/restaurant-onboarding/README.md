@@ -19,3 +19,7 @@ Dopo l'aggiornamento del Checkout API nel pilota e prima del collaudo della vist
 Il comando legge da Stripe le fatture già registrate senza `issuedAt`, verifica registrazione, cliente e abbonamento e aggiunge soltanto il campo mancante. La data è quella effettiva del documento, con ripiego sulla finalizzazione. Per una bozza recuperata salva `null`.
 
 Il riepilogo riporta gli aggiornamenti, le bozze, le scritture concorrenti e gli errori. Un codice di uscita 2 richiede una nuova esecuzione per verificare gli elementi ancora mancanti. Le righe già aggiornate vengono saltate.
+
+## Collega Grow a una sede pilota esistente
+
+Dopo il rilascio del supporto, il responsabile del pilota può eseguire [la preparazione parametrizzata](prepare-existing-grow.sql) in `pizzaos_test` con l'ID della sede già pubblicata e l'email Auth.js verificata di un suo operatore. La query inserisce soltanto l'associazione pendente. Se non inserisce righe, verificare l'associazione esistente e i conflitti di titolare o sede prima di procedere. Il titolare apre `/registrazione` per Checkout e `/operazioni/integrazioni` per Connect. La verifica online include il confronto di identità, sottodominio, menu, accessi e storico e la conferma della fattura sandbox nei canoni.

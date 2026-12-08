@@ -9,6 +9,7 @@ export interface RegistrationRow extends QueryResultRow {
   details: RestaurantRegistrationInput;
   store_id: string;
   provisioned: boolean;
+  adopting_existing_store: boolean;
   customer_id: string | null;
   checkout_id: string | null;
   subscription_id: string | null;
@@ -61,6 +62,14 @@ export async function registrationBy(
   return (await connection.query<RegistrationRow>(
     `SELECT * FROM pizzaos_restaurant_onboarding WHERE ${field}=$1${"release" in connection ? " FOR UPDATE" : ""}`, [value]
   )).rows[0];
+}
+
+// Both callers hold the registration lock and have just persisted Stripe state.
+export async function activateExistingStore(connection: PoolClient, id: string) {
+  await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=now()
+    WHERE id=$1 AND adopting_existing_store AND provisioned AND published_at IS NULL
+      AND paid_initial AND subscription_status='active' AND first_failure_at IS NULL
+      AND billing_allowed_until > now() AND connect_ready AND connect_account_id IS NOT NULL`, [id]);
 }
 
 export async function listInvoices(connection: Pool, registrationId?: string) {

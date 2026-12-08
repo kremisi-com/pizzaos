@@ -4,7 +4,7 @@ import type { RestaurantInvoice, RestaurantPlan } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import { billingAllowedUntil } from "./billing-state";
 import { invoiceIssuedAt } from "./invoice-issue-date";
-import { billingState, inTransaction, registrationBy, type RegistrationRow } from "./repository";
+import { activateExistingStore, billingState, inTransaction, registrationBy, type RegistrationRow } from "./repository";
 import type { RestaurantStripeConfiguration } from "./configuration";
 
 export const growPlan: RestaurantPlan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" };
@@ -54,6 +54,9 @@ export async function persistSubscription(connection: PoolClient, row: Registrat
       state.firstFailureAt, delinquentInvoiceId, billingAllowedUntil(state)]);
   if (invoice) await connection.query(`INSERT INTO pizzaos_restaurant_invoices(id,registration_id,document) VALUES($1,$2,$3)
     ON CONFLICT(id) DO UPDATE SET document=EXCLUDED.document`, [invoice.id, row.id, invoiceDto(invoice)]);
+  if (row.adopting_existing_store && !row.published_at && state.paidInitial && row.connect_ready) {
+    await activateExistingStore(connection, row.id);
+  }
   return state.paidInitial;
 }
 
@@ -64,7 +67,7 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
   }
 
   return {
-    async checkout(ownerId: string): Promise<{ url: string }> {
+    async checkout(ownerId: string, registrationId?: string): Promise<{ url: string }> {
       const { priceId, adminOrigin } = configured();
       const price = await stripe.prices.retrieve(priceId);
       if (!price.active || price.currency !== growPlan.currency || price.unit_amount !== growPlan.amountCents
@@ -74,7 +77,9 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
       }
       const customerId = await inTransaction(pool, async connection => {
         const row = await registrationBy(connection, "owner_id", ownerId);
-        if (!row || row.paid_initial) throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
+        if (!row || row.paid_initial || (registrationId && row.id !== registrationId)) {
+          throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
+        }
         if (row.customer_id) return row.customer_id;
         const customer = await stripe.customers.create({
           email: row.owner_email, name: row.details.restaurantName, metadata: { pizzaosRegistration: row.id }
@@ -85,7 +90,9 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
 
       return inTransaction(pool, async connection => {
         const row = await registrationBy(connection, "owner_id", ownerId);
-        if (!row || row.paid_initial) throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
+        if (!row || row.paid_initial || (registrationId && row.id !== registrationId) || row.customer_id !== customerId) {
+          throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
+        }
         const sessions = await stripe.checkout.sessions.list({ customer: customerId, limit: 1 });
         const previous = sessions.data[0];
         if (previous?.status === "open" && previous.url) {
@@ -96,12 +103,15 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
           throw new OrderingError("revision_conflict", "Il pagamento è in verifica. Ricarica tra poco.");
         }
         const attempt = previous?.status === "expired" ? previous.id : "first";
+        const returnPath = row.adopting_existing_store ? `/operazioni/abbonamento?sede=${encodeURIComponent(row.store_id)}` : "/registrazione";
         const session = await stripe.checkout.sessions.create({
           mode: "subscription", customer: customerId, line_items: [{ price: priceId, quantity: 1 }],
           payment_method_types: ["card"], billing_address_collection: "required",
           customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
           subscription_data: { metadata: { pizzaosRegistration: row.id } },
-          client_reference_id: row.id, success_url: `${adminOrigin}/registrazione?pagamento=ritorno`, cancel_url: `${adminOrigin}/registrazione`
+          client_reference_id: row.id,
+          success_url: `${adminOrigin}${returnPath}${row.adopting_existing_store ? "&" : "?"}pagamento=ritorno`,
+          cancel_url: `${adminOrigin}${returnPath}`
         }, { idempotencyKey: `pizzaos-grow-checkout:${row.id}:${attempt}` });
         if (!session.url) throw new OrderingError("service_unavailable", "Stripe Checkout non disponibile.");
         await connection.query("UPDATE pizzaos_restaurant_onboarding SET checkout_id=$2 WHERE id=$1", [row.id, session.id]);
