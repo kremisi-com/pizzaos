@@ -67,10 +67,16 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const estimate = amounts.every(amount => amount !== null) ? amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : null;
   const hasLines = cart.lines.length > 0;
   const recovering = Boolean(attempt || pendingOrder);
-  const retainedCard = useRef(false);
-  useEffect(() => { if (quote && !busy && !recovering) retainedCard.current = quote.totalCents > 0; }, [quote, busy, recovering]);
+  const retainedCard = useRef<{ storeId: string; quote: IndividualQuote } | null>(null);
+  useEffect(() => {
+    if (quote && !busy && !recovering) retainedCard.current = { storeId: cart.storeId, quote };
+  }, [cart.storeId, quote, busy, recovering]);
+  const cardQuote = quote ?? (retainedCard.current?.storeId === cart.storeId ? retainedCard.current.quote : null);
   const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
-    : method === "card" && (quote ? quote.totalCents > 0 : retainedCard.current));
+    : method === "card" && Boolean(cardQuote && cardQuote.totalCents > 0));
+  const cardUnavailable = !pendingOrder && cardQuote?.cardAvailability?.available === false && cardQuote.totalCents > 0;
+  const stripeAccount = pendingOrder ? pendingOrder.stripeAccount
+    : cardQuote?.cardAvailability?.available ? cardQuote.cardAvailability.accountId : undefined;
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
@@ -95,10 +101,11 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
+  else if (needsCard && cardUnavailable) reason = "Il pagamento con carta non è disponibile per questa sede. Puoi scegliere i contanti.";
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
-  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (!hasCardKey || !cardReady));
+  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (!hasCardKey || !cardReady || cardUnavailable));
   const helpId = `${id}-next-step`;
   const frozen = busy || recovering || !contextReady;
 
@@ -156,10 +163,12 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
     {session?.actor && (confirmingPayment || hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
       {!recovering && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-        options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta" }]}
+        options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: cardUnavailable }]}
         onChange={onMethod} />}
       {pendingOrder && <h2>Pagamento da completare</h2>}
-      {needsCard && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} /></div>}
+      {needsCard && !cardUnavailable && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}>
+        <IndividualStripeFields onReady={onCardReady} stripeAccount={stripeAccount} />
+      </div>}
       <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
     </section>}
 

@@ -67,6 +67,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const search = useAdminSearch();
   const parameters = new URLSearchParams(search);
   const requestedStoreId = parameters.get("sede") ?? "";
+  const stripeOnboardingReturn = parameters.get("stripe");
   const requestedMenuId = parameters.get("menu");
   const requestedProductId = parameters.get("prodotto");
   const initialProduct = requestedMenuId && requestedProductId
@@ -429,7 +430,9 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         </form>}
     </div>}
     {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "integrations") &&
-      <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders}
+      <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders} canManageStripe={session?.superadmin === true}
+        stripeOnboardingReturn={requestedStoreId === storeId && (stripeOnboardingReturn === "return" || stripeOnboardingReturn === "refresh")
+          ? stripeOnboardingReturn : undefined}
         refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0)} onChanged={refresh} riderHref={riderHref} />}
   </AdminFrame>;
 }

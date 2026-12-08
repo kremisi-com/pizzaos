@@ -1,3 +1,4 @@
+import { cardAvailability, requireStoreCard, paymentConfirmation } from "../store-stripe-context";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult } from "@pizzaos/domain";
 import type { GroupCanonicalContext, OrderingPayments, OrderingRepository, OrderingService, OrderingState, ProviderPayment } from "../ordering-contract";
@@ -49,7 +50,7 @@ interface Member extends GroupParticipant { actorId?: string; capabilityHash?: s
 interface Charge extends GroupSharePayment {
   actor: IndividualActor; compositionHash?: string; key: string; clientKey: string; kind: "share" | "balance";
   recipe: Record<string, number>; quotedLines: NonNullable<GroupParticipant["quotedLines"]>;
-  orderId?: string; productCents?: number; providerId?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
+  orderId?: string; productCents?: number; providerId?: string; reservedAt?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
 }
 interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
 interface RecordGroup {
@@ -82,14 +83,16 @@ function requireHost(group: RecordGroup, access: GroupAccess): Member { const ow
 function editable(group: RecordGroup) { if (group.frozen || group.status === "submitted" || group.status === "cancelled") fail("checkout_pending", 409, "Il carrello è in conferma o è già stato concluso."); }
 function expected(group: RecordGroup, value: number) { if (group.revision !== value) fail("revision_conflict", 409, "Il gruppo è cambiato: aggiorna il riepilogo."); }
 function busyCharge(group: RecordGroup, participantId: string) { return group.participants.find(person => person.id === participantId)?.exitPaymentId || group.payments?.find(payment => payment.participantId === participantId && ["processing", "requires_action", "paid"].includes(payment.status)); }
-function publicPayment(payment: Charge, canRefund: boolean, own = false): GroupSharePayment { return { id: payment.id, participantId: payment.participantId, participantName: payment.participantName, amountCents: payment.amountCents, status: payment.status, method: payment.method ?? "card", canRefund, own }; }
-function snapshot(group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
+function publicPayment(payment: Charge, canRefund: boolean, own = false): GroupSharePayment { return { id: payment.id, participantId: payment.participantId, participantName: payment.participantName, amountCents: payment.amountCents, status: payment.status, method: payment.method ?? "card", canRefund, own, ...(own && payment.stripeAccount ? { stripeAccount: payment.stripeAccount } : {}) }; }
+function snapshot(group: RecordGroup, access: GroupAccess, state: GroupState, invitation?: string): GroupSnapshot {
+  const availability = cardAvailability(state, group.storeId);
   const own = member(group, access);
   const historical = Boolean(access.actor && group.payments?.some(payment => payment.actor.id === access.actor!.id));
   if (!own && !historical && !matches(invitation, group.inviteHash)) fail("forbidden", 403, "Invito o accesso personale non valido.");
   const payments = (group.payments ?? []).map(payment => publicPayment(payment, group.status !== "submitted" && !group.frozen && payment.actor.id === access.actor?.id && ["paid", "refund_failed"].includes(payment.status), payment.actor.id === access.actor?.id));
   const exitPayment = own?.exitPaymentId ? group.payments?.find(payment => payment.id === own.exitPaymentId) : undefined;
   return { id: group.id, name: group.name ?? "Gruppo", storeId: group.storeId, status: group.status, revision: group.revision,
+    ...(availability ? { cardAvailability: availability } : {}),
     participants: group.participants.map(person => { const current = [...payments].reverse().find(payment => payment.participantId === person.id && !["refunded", "failed"].includes(payment.status)); const quoted = group.payments?.find(payment => payment.id === current?.id)?.quotedLines; return { id: person.id, name: person.name, host: person.host, lines: structuredClone(person.lines), ...(current ? { payment: current } : {}), ...(quoted?.length ? { quotedLines: structuredClone(quoted) } : {}) }; }),
     role: own?.host ? "host" : own ? "participant" : "visitor", participantId: own?.id ?? null,
     ...(own ? { inviteToken: group.inviteToken } : {}), ...(group.orderId ? { orderId: group.orderId } : {}), checkoutPending: Boolean(group.frozen && !group.checkoutCompleted),
@@ -183,8 +186,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     if (!Object.hasOwn(contexts, key) && guestKey && Object.hasOwn(contexts, guestKey)) contexts[key] = contexts[guestKey];
     const active = groups.find(group => group.id === contexts[key]) ?? groups.find(group => access.actor && group.participants.some(person => person.actorId === access.actor!.id)) ?? groups[0];
     if (active && groups.length === 1) { bindIdentity(state, active, access); contexts[key] = active.id; }
-    return { activeId: active?.id ?? null, groups: active ? [snapshot(active, access)] : [],
-      ...(groups.length > 1 ? { conflicts: groups.filter(group => group.id !== active?.id).map(group => snapshot(group, access)) } : {}) };
+    return { activeId: active?.id ?? null, groups: active ? [snapshot(active, access, state)] : [],
+      ...(groups.length > 1 ? { conflicts: groups.filter(group => group.id !== active?.id).map(group => snapshot(group, access, state)) } : {}) };
   }
   function transitionRequest(state: GroupState, access: GroupAccess, groupId: string, operation: "leave" | "cancel", input: { revision: number; idempotencyKey: string }) {
     const requests = state.groupTransitions ??= {};
@@ -214,7 +217,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       const requestKeys = collection === "groupRefundRequests" ? access.actor ? [hash([access.actor.id, key])] : [] : keys.map(principal => hash([principal, key]));
       for (const requestKey of requestKeys) requests.push({ collection, key: requestKey });
     }
-    return { kind: "group", operation, groupId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: keys, requests, networkKey: access.networkKey };
+    return { kind: "group", operation, storeStripe: "read", groupId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: keys, requests, networkKey: access.networkKey };
   }
   async function work<T>(groupId: string, action: (group: RecordGroup, state: GroupState) => T | Promise<T>, selection: OrderingSelection = { kind: "group", operation: "reconcile", groupId }) {
     return repository.transact(async (state: GroupState) => {
@@ -229,7 +232,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     let index = 0; const context: GroupCanonicalContext = { groupId: group.id, reservationIds: [], lockedLines: [], prepaidCents: 0 };
     for (const person of group.participants) {
       const paid = group.payments?.find(payment => payment.participantId === person.id && payment.kind === "share" && payment.status === "paid");
-      if (paid) { context.prepaidCents += paid.amountCents; context.reservationIds.push(paid.id); for (let n = 0; n < person.lines.length; n++) context.lockedLines.push({ index: index + n, line: paid.quotedLines[n], recipe: n === 0 ? paid.recipe : {} }); }
+      if (paid) { (context.prepaidStripeAccounts ??= []).push(paid.stripeAccount ?? null); context.prepaidCents += paid.amountCents; context.reservationIds.push(paid.id); for (let n = 0; n < person.lines.length; n++) context.lockedLines.push({ index: index + n, line: paid.quotedLines[n], recipe: n === 0 ? paid.recipe : {} }); }
       index += person.lines.length;
     }
     return context;
@@ -260,8 +263,9 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       if (!charge || !["processing", "requires_action"].includes(charge.status) || charge.method === "cash") return;
       let remote: ProviderPayment;
       try {
-        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key });
-        if (charge.expiresAt && Date.parse(charge.expiresAt) <= now().getTime() && ["processing", "requires_action"].includes(remote.status)) remote = await provider().cancel(remote.id);
+        remote = charge.providerId ? await provider().read(charge.providerId, charge.stripeAccount) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key,
+          ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount, reservedAt: charge.reservedAt } : {}) });
+        if (charge.expiresAt && Date.parse(charge.expiresAt) <= now().getTime() && ["processing", "requires_action"].includes(remote.status)) remote = await provider().cancel(remote.id, charge.stripeAccount);
       } catch (failure) {
         options.diagnostics?.report(failure, { operation: "group_payment", code: "payment_uncertain", provider: "stripe", category: "dependency", orderId: groupId });
         if (failure && typeof failure === "object" && "definitive" in failure && failure.definitive === true) await work(groupId, (group, state) => { const current = group.payments!.find(payment => payment.id === paymentId)!; current.status = "failed"; delete state.groupReservations?.[current.id]; touch(group); });
@@ -280,7 +284,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     const original = await work(groupId, group => structuredClone(group.payments!.find(payment => payment.id === paymentId)));
     if (!original || original.status !== "refund_pending" || !original.providerId || original.method === "cash") return;
     try {
-      const result = original.refundId ? await provider().readRefund(original.refundId) : await provider().refund({ intentId: original.providerId, amountCents: original.amountCents, key: original.refundKey! });
+      const result = original.refundId ? await provider().readRefund(original.refundId, original.stripeAccount) : await provider().refund({ intentId: original.providerId, amountCents: original.amountCents, key: original.refundKey!, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
       await work(groupId, (group, state) => {
         const current = group.payments!.find(payment => payment.id === paymentId)!; if (current.refundKey !== original.refundKey || current.status !== "refund_pending") return;
         const status = result.status === "succeeded" ? "refunded" : result.status === "failed" ? "refund_failed" : "refund_pending";
@@ -342,7 +346,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           let amountCents = paid ? 0 : rows.reduce((total, row, index) => total + (result.order.quote.promotions?.lines[offset + index]?.netCents ?? row.unitCents * row.quantity), 0);
           const productCents = amountCents;
           if (person.host) amountCents += result.order.quote.deliveryCents;
-          if (amountCents > 0) group.payments!.push({ id: id(), participantId: person.id, participantName: person.name, amountCents, status: result.order.method === "cash" && result.order.payment !== "cash_paid" ? "processing" : "paid", method: result.order.method, actor: structuredClone(group.frozen.actor), key: "", clientKey: "", kind: "balance", orderId: result.order.id, productCents, recipe: {}, quotedLines: structuredClone(rows), ...(result.order.providerIntentId ? { providerId: result.order.providerIntentId } : {}) });
+          if (amountCents > 0) group.payments!.push({ id: id(), participantId: person.id, participantName: person.name, amountCents, status: result.order.method === "cash" && result.order.payment !== "cash_paid" ? "processing" : "paid", method: result.order.method, actor: structuredClone(group.frozen.actor), key: "", clientKey: "", kind: "balance", orderId: result.order.id, productCents, recipe: {}, quotedLines: structuredClone(rows), ...(result.order.providerIntentId ? { providerId: result.order.providerIntentId, ...(result.order.stripeAccount ? { stripeAccount: result.order.stripeAccount } : {}) } : {}) });
           offset += person.lines.length;
         }
       }
@@ -350,7 +354,14 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     }, { kind: "group", operation: "settlement", groupId, orderId: result.order.id });
   }
   async function submit(groupId: string) {
-    const frozen = await work(groupId, group => structuredClone(group.frozen)); if (!frozen) fail("not_found", 404, "Nessun checkout da recuperare.");
+    const frozen = await work(groupId, group => {
+      if (!group.frozen) return undefined;
+      const prepaidStripeAccounts = group.frozen.pricing.prepaidStripeAccounts ?? pricing(group).prepaidStripeAccounts;
+      const frozen = structuredClone(group.frozen);
+      if (prepaidStripeAccounts) frozen.pricing.prepaidStripeAccounts = prepaidStripeAccounts;
+      return frozen;
+    });
+    if (!frozen) fail("not_found", 404, "Nessun checkout da recuperare.");
     const canonicalKey = await work(groupId, group => group.canonicalKey);
     try {
       const result = await capability().checkout(frozen.actor, { cart: frozen.cart, fingerprint: frozen.input.fingerprint, phone: frozen.input.phone, method: frozen.input.method, idempotencyKey: canonicalKey }, frozen.pricing);
@@ -369,7 +380,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     const paymentIds = await work(groupId, (group, state) => { const order = state.orders[orderId]; if (order?.status !== "cancelled") return [];
       if (!order.submittedAt && order.providerIntentId && (order.settlement?.remainingCents ?? 0) > 0 && !group.payments!.some(payment => payment.orderId === orderId)) {
         const own = group.participants.find(person => person.host)!;
-        group.payments!.push({ id: id(), participantId: own.id, participantName: own.name, amountCents: order.settlement!.remainingCents, status: "paid", method: "card", actor: { id: order.customerId, name: order.contact.name, email: order.contact.email }, key: "", clientKey: "", kind: "balance", orderId, recipe: {}, quotedLines: structuredClone(order.quote.lines), providerId: order.providerIntentId });
+        group.payments!.push({ id: id(), participantId: own.id, participantName: own.name, amountCents: order.settlement!.remainingCents, status: "paid", method: "card", actor: { id: order.customerId, name: order.contact.name, email: order.contact.email }, key: "", clientKey: "", kind: "balance", orderId, recipe: {}, quotedLines: structuredClone(order.quote.lines), providerId: order.providerIntentId, ...(order.stripeAccount ? { stripeAccount: order.stripeAccount } : {}) });
       }
       const attempts = group.orderRefundAttempts ??= {}; const retryFailed = order.refundAttempt > (attempts[orderId] ?? 0); attempts[orderId] = order.refundAttempt;
       for (const payment of group.payments!.filter(payment => payment.orderId === orderId && (payment.status === "paid" || (retryFailed && payment.status === "refund_failed")) && payment.method !== "cash")) requestRefund(group, state, payment, false); return group.payments!.filter(payment => payment.status === "refund_pending").map(payment => payment.id); }, { kind: "group", operation: "settlement", groupId, orderId: orderId });
@@ -391,9 +402,9 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       const current = await repository.transact((state: GroupState) => {
         identifier(storeId); if (!Object.hasOwn(state.stores, storeId)) fail("not_found", 404, "Sede non disponibile.");
         return Object.values(records(state)).filter(group => group.storeId === storeId && operational(group) && member(group, access)).map(group => group.id);
-      }, selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
+      }, selectionAt({ kind: "group-context", operation: "context", storeStripe: "read", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
       for (const groupId of current) await service.read(access, groupId);
-      return repository.transact((state: GroupState) => contextIn(state, access, storeId), selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
+      return repository.transact((state: GroupState) => contextIn(state, access, storeId), selectionAt({ kind: "group-context", operation: "context", storeStripe: "read", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
     },
     assertIndividualCart: async (access, storeId) => repository.transact((state: GroupState) => {
       if (!access.actor && !access.capability) return;
@@ -421,7 +432,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         return { storeId: group.storeId, paymentIds: payment ? [payment.id] : [] };
       }, groupSelection(access, groupId, "leave", input.idempotencyKey));
       for (const paymentId of transfer.paymentIds) await settleRefund(groupId, paymentId);
-      return repository.transact((state: GroupState) => contextIn(state, access, transfer.storeId), selectionAt({ kind: "group-context", operation: "context", storeId: transfer.storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
+      return repository.transact((state: GroupState) => contextIn(state, access, transfer.storeId), selectionAt({ kind: "group-context", operation: "context", storeStripe: "read", storeId: transfer.storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
     },
     cancel: async (access, groupId, input) => {
       validateGroupInput("cancel", input);
@@ -436,25 +447,25 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const ids = cancelGroup(group, state); request.save(ids); return ids;
       }, groupSelection(access, groupId, "cancel", input.idempotencyKey));
       for (const paymentId of paymentIds) await settleRefund(groupId, paymentId);
-      return work(groupId, group => snapshot(group, access), groupSelection(access, groupId, "cancel", input.idempotencyKey));
+      return work(groupId, (group, state) => snapshot(group, access, state), groupSelection(access, groupId, "cancel", input.idempotencyKey));
     },
     create: async (access, input) => {
       validateGroupInput("create", input);
       const plannedGroupId = id(); const plannedParticipantId = id();
-      const creationSelection: OrderingSelection = { kind: "group-context", operation: "create", storeId: input.storeId,
+      const creationSelection: OrderingSelection = { kind: "group-context", operation: "create", storeStripe: "read", storeId: input.storeId,
         actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access), creationKey: input.idempotencyKey,
         networkKey: access.networkKey, offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []), creates: [{ collection: "groups", id: plannedGroupId }, { collection: "participants", id: plannedParticipantId, ownerId: plannedGroupId }] };
       return repository.transact((state: GroupState) => {
         scope(access); if (!Object.hasOwn(state.stores, input.storeId)) fail("not_found", 404, "Sede non disponibile.");
         const previous = Object.values(records(state)).find(group => group.storeId === input.storeId && group.creationKey === input.idempotencyKey && member(group, access)?.host);
-        if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(previous, access); }
+        if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(previous, access, state); }
         ensureCurrent(state, access, input.storeId);
         limit(state, `create:${scope(access)}`, 5);
         if (access.networkKey) limit(state, `create-network:${access.networkKey}`, 100);
         const groupId = plannedGroupId; const inviteToken = token();
         const group: RecordGroup = { id: groupId, createdAt: now().toISOString(), name: nickname(), storeId: input.storeId, hostId: access.actor?.id, revision: 1, status: "open", inviteToken, inviteHash: hash(inviteToken), canonicalKey: `group:${randomBytes(32).toString("base64url")}`, creationKey: input.idempotencyKey, creationHash: hash(input), ...(input.fulfillment ? { fulfillment: structuredClone(input.fulfillment) } : {}), participants: [{ id: plannedParticipantId, name: access.actor?.name ?? nickname(), host: true, lines: structuredClone(input.lines), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) }], payments: [] };
         identifier(group.id); if (Object.hasOwn(records(state), group.id)) fail("revision_conflict", 409, "Riprova la creazione.");
-        records(state)[group.id] = group; state.groupContexts ??= {}; state.groupContexts[pointer(access, input.storeId)] = group.id; return snapshot(group, access);
+        records(state)[group.id] = group; state.groupContexts ??= {}; state.groupContexts[pointer(access, input.storeId)] = group.id; return snapshot(group, access, state);
       }, selectionAt(creationSelection, now));
     },
     read: async (access, groupId, inviteToken) => {
@@ -469,13 +480,13 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           if (!Object.hasOwn(groups, groupId)) fail("not_found", 404, "Gruppo non disponibile.");
           const group = groups[groupId]; const own = member(group, access);
           if ((access.actor && own && !own.actorId) || group.orderId || group.frozen) return null;
-          return { value: snapshot(group, access, inviteToken) };
+          return { value: snapshot(group, access, state, inviteToken) };
         }, selectionAt(groupSelection(access, groupId, "read"), now));
         if (current) return current.value;
       }
-      const order = await work(groupId, (group, state) => { bindIdentity(state, group, access); snapshot(group, access, inviteToken); const orderId = group.orderId ?? (group.frozen && state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId); return orderId ? state.orders[orderId] : undefined; }, groupSelection(access, groupId, "read"));
+      const order = await work(groupId, (group, state) => { bindIdentity(state, group, access); snapshot(group, access, state, inviteToken); const orderId = group.orderId ?? (group.frozen && state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId); return orderId ? state.orders[orderId] : undefined; }, groupSelection(access, groupId, "read"));
       if (order) await synchronize(groupId, { order });
-      return work(groupId, group => snapshot(group, access, inviteToken), groupSelection(access, groupId, "read"));
+      return work(groupId, (group, state) => snapshot(group, access, state, inviteToken), groupSelection(access, groupId, "read"));
     },
     join: async (access, groupId, input) => {
       validateGroupInput("join", input);
@@ -490,13 +501,13 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           if (previousRequest.fingerprint !== fingerprint) fail("idempotency_conflict", 409, "Questa richiesta riguarda già un altro ingresso.");
           if (!group.participants.some(person => person.id === previousRequest.participantId)) fail("invalid_transition", 409, "Questa partecipazione è terminata. Riapri il link per entrare nuovamente.");
           bindIdentity(state, group, access);
-          return snapshot(group, access);
+          return snapshot(group, access, state);
         }
         const previous = member(group, access);
         if (previous) {
           if (input.lines?.length) fail("invalid_transition", 409, "Sei già nel gruppo: conferma il trasferimento delle nuove scelte nel carrello corrente.");
           for (const key of keys) requests[key] = { fingerprint, groupId, participantId: previous.id };
-          bindIdentity(state, group, access); return snapshot(group, access);
+          bindIdentity(state, group, access); return snapshot(group, access, state);
         }
         ensureCurrent(state, access, group.storeId, group.id);
         editable(group); if (group.status !== "open") fail("group_closed", 409, "Il carrello è chiuso alle nuove scelte.");
@@ -506,7 +517,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const participantId = id();
         group.participants.push({ id: participantId, name: access.actor?.name ?? nickname(group), host: false, lines: structuredClone(input.lines ?? []), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) });
         for (const key of keys) requests[key] = { fingerprint, groupId, participantId };
-        touch(group); state.groupContexts ??= {}; state.groupContexts[pointer(access, group.storeId)] = group.id; return snapshot(group, access);
+        touch(group); state.groupContexts ??= {}; state.groupContexts[pointer(access, group.storeId)] = group.id; return snapshot(group, access, state);
       }, { ...groupSelection(access, groupId, "join", input.idempotencyKey), offerActivationIds: input.lines?.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     transfer: async (access, groupId, input) => {
@@ -518,7 +529,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (previous) {
           if (previous.fingerprint !== fingerprint) fail("idempotency_conflict", 409, "Questa richiesta trasferisce già altre scelte.");
           if (!group.participants.some(person => person.id === previous.participantId)) fail("invalid_transition", 409, "La partecipazione del trasferimento è terminata.");
-          bindIdentity(state, group, access); return snapshot(group, access);
+          bindIdentity(state, group, access); return snapshot(group, access, state);
         }
         const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel gruppo prima di trasferire le scelte.");
         ensureCurrent(state, access, group.storeId, group.id); editable(group); expected(group, input.revision);
@@ -528,14 +539,14 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         bindIdentity(state, group, access);
         own.lines.push(...structuredClone(input.lines)); touch(group);
         for (const key of keys) requests[key] = { fingerprint, participantId: own.id };
-        return snapshot(group, access);
+        return snapshot(group, access, state);
       }, { ...groupSelection(access, groupId, "transfer", input.idempotencyKey), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     rename: async (access, groupId, input) => {
-      validateGroupInput("rename", input); return work(groupId, group => {
+      validateGroupInput("rename", input); return work(groupId, (group, state) => {
         if (access.actor) fail("forbidden", 403, "Il nome dell’account si modifica dal profilo.");
         const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel carrello per cambiare nome.");
-        editable(group); expected(group, input.revision); own.name = input.name.trim(); touch(group); return snapshot(group, access);
+        editable(group); expected(group, input.revision); own.name = input.name.trim(); touch(group); return snapshot(group, access, state);
       }, groupSelection(access, groupId, "rename"));
     },
     replaceLines: async (access, groupId, input) => {
@@ -547,7 +558,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const target = group.participants.find(person => person.id === input.participantId); if (!target) fail("not_found", 404, "Partecipante non disponibile.");
         if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (group.participants.reduce((sum, person) => sum + (person === target ? input.lines.length : person.lines.length), 0) > 100) invalid();
-        target.lines = structuredClone(input.lines); touch(group); return snapshot(group, access);
+        target.lines = structuredClone(input.lines); touch(group); return snapshot(group, access, state);
       }, { ...groupSelection(access, groupId, "edit"), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     removeParticipant: async (access, groupId, input) => {
@@ -557,10 +568,10 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         bindIdentity(state, group, access);
         const target = group.participants.find(person => person.id === input.participantId); if (!target) fail("not_found", 404, "Partecipante non disponibile.");
         if (target.host) invalid(); if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Non puoi rimuovere una quota pagata o in verifica.");
-        group.participants = group.participants.filter(person => person.id !== target.id); touch(group); return snapshot(group, access);
+        group.participants = group.participants.filter(person => person.id !== target.id); touch(group); return snapshot(group, access, state);
       }, groupSelection(access, groupId, "edit"));
     },
-    close: async (access, groupId, input) => { validateGroupInput("close", input); return work(groupId, (group, state) => { requireHost(group, access); ensureCurrent(state, access, group.storeId, group.id); bindIdentity(state, group, access); editable(group); expected(group, input.revision); if (group.status === "open") { group.status = "closed"; touch(group); } return snapshot(group, access); }, groupSelection(access, groupId, "close")); },
+    close: async (access, groupId, input) => { validateGroupInput("close", input); return work(groupId, (group, state) => { requireHost(group, access); ensureCurrent(state, access, group.storeId, group.id); bindIdentity(state, group, access); editable(group); expected(group, input.revision); if (group.status === "open") { group.status = "closed"; touch(group); } return snapshot(group, access, state); }, groupSelection(access, groupId, "close")); },
     quote: async (access, groupId, input) => {
       validateGroupInput("quote", input); return work(groupId, (group, state) => {
         requireHost(group, access); if (!access.actor) fail("unauthorized", 401, "Accedi per confermare l'ordine."); editable(group); expected(group, input.revision);
@@ -600,7 +611,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const priced = capability().price(state, group.storeId, own.lines);
         return { configurationRevision: orderingCommercialRevision(state.stores[group.storeId]), ingredientIds: Object.keys(priced.recipe), slotIds: [] };
       }, selectionAt(groupSelection(access, groupId, "quote"), now));
-      const shareSelection: OrderingSelection = { ...groupSelection(access, groupId, "pay-share"), plan,
+      const shareSelection: OrderingSelection = { ...groupSelection(access, groupId, "pay-share"), plan, storeStripe: "reserve",
         paymentRequestKey: input.idempotencyKey,
         creates: [{ collection: "payments", id: plannedPaymentId, ownerId: groupId }] };
       const paymentId = await work(groupId, (group, state) => {
@@ -612,16 +623,20 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Recupera il pagamento già in corso."); if (!own.lines.length) invalid();
         const priced = capability().price(state, group.storeId, own.lines); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
-        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString() };
+        const stripeAccount = requireStoreCard(state, group.storeId);
+        if (stripeAccount && group.payments!.some(payment => payment.method !== "cash" && !["refunded", "failed"].includes(payment.status) && payment.stripeAccount !== stripeAccount)) {
+          fail("invalid_transition", 409, "Riconcilia le quote già pagate prima di incassare sul nuovo conto della sede.");
+        }
+        const charge: Charge = { ...(stripeAccount ? { stripeAccount, reservedAt: now().toISOString() } : {}), id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString() };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret } : {}) }; }, groupSelection(access, groupId, "pay-share"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access, state), payment: publicPayment(payment, payment.status === "paid", true), ...(remote && payment.status === "requires_action" ? paymentConfirmation(remote, payment.stripeAccount) : {}) }; }, groupSelection(access, groupId, "pay-share"));
     },
     reconcileShare: async (access, groupId, paymentId) => {
       await work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId); if (!payment || payment.actor.id !== access.actor?.id) fail("forbidden", 403, "Non puoi leggere il pagamento altrui."); }, groupSelection(access, groupId, "reconcile"));
       const remote = await settleCharge(groupId, paymentId); await settleRefund(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret } : {}) }; }, groupSelection(access, groupId, "reconcile"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access, state), payment: publicPayment(payment, payment.status === "paid", true), ...(remote && payment.status === "requires_action" ? paymentConfirmation(remote, payment.stripeAccount) : {}) }; }, groupSelection(access, groupId, "reconcile"));
     },
     refundShare: async (access, groupId, input) => {
       validateGroupInput("refundShare", input);
@@ -635,7 +650,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         requestRefund(group, state, payment, false, Boolean(own?.exitPaymentId)); request.save([payment.id]); return [payment.id];
       }, groupSelection(access, groupId, "refund", input.idempotencyKey));
       for (const paymentId of ids) await settleRefund(groupId, paymentId);
-      return work(groupId, group => snapshot(group, access), groupSelection(access, groupId, "refund", input.idempotencyKey));
+      return work(groupId, (group, state) => snapshot(group, access, state), groupSelection(access, groupId, "refund", input.idempotencyKey));
     },
     operations: async (actor, storeId) => {
       await repository.transact((state: GroupState) => capability().authorizeOperator(state, actor, storeId), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));

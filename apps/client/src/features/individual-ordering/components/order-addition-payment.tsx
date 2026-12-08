@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isIndividualCart, copyIndividualCart } from "../draft";
 import { CartProductRow, OrderActionDock } from "../../cart";
 import { MealCompositionDetails, MenuLineDetails } from "../../menu";
-import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
+import { confirmScopedCardPayment, IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import styles from "./order-modification.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
@@ -38,6 +38,9 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
   const pending = order.additions?.find(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
   const signature = JSON.stringify([lines, order.revision, revision]);
   const quote = verified?.signature === signature ? verified.value : null;
+  const cardAvailability = quote?.quote.cardAvailability;
+  const cardUnavailable = !pending && cardAvailability?.available === false;
+  const stripeAccount = pending ? pending.stripeAccount : cardAvailability?.available ? cardAvailability.accountId : order.stripeAccount;
   const keyName = `pizzaos.individual-addition-request.${order.id}`;
 
   useEffect(() => { current.current = true; return () => { current.current = false; }; }, []);
@@ -79,7 +82,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
     try { localStorage.removeItem(keyName); localStorage.removeItem(`pizzaos.individual-addition.${order.id}`); } catch { /* No payment credentials are stored. */ }
   }
   async function settle(resume: boolean) {
-    if (inFlight.current || !api.additions || (!resume && (!quote || disabled || pending || attemptRef.current))) return;
+    if (inFlight.current || !api.additions || (!resume && (!quote || disabled || pending || attemptRef.current || order.method === "card" && cardUnavailable))) return;
     if (beforeSubmit && !beforeSubmit()) return;
     inFlight.current = true; setBusy(true); setConfirming(true); setError(""); setNotice("");
     try {
@@ -91,11 +94,13 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
         try { localStorage.setItem(keyName, JSON.stringify(original)); } catch { /* Keep the same request in memory. */ }
       }
       let result = original ? await api.additions(order.id, original.input) : await api.reconcile(order.id);
+      if (!current.current) return;
       if (result.clientSecret && order.method === "card") {
-        if (!confirm.current) throw new Error("Completa il caricamento del pagamento sicuro prima di continuare.");
-        await confirm.current(result.clientSecret);
+        await confirmScopedCardPayment(confirm.current, result.clientSecret, result);
+        if (!current.current) return;
         result = await api.reconcile(order.id);
       }
+      if (!current.current) return;
       if (result.order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment))) {
         setNotice("Pagamento dell'aggiunta in verifica. Non inviare un'altra aggiunta.");
       } else {
@@ -105,6 +110,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
       }
       await onChanged();
     } catch (failure) {
+      if (!current.current) return;
       setError(failure instanceof Error ? failure.message : "Verifica lo stato del pagamento prima di riprovare.");
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition"].includes(code)) { forget(); setVerified(null); }
@@ -116,7 +122,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
   const newLines = canonical?.quote.lines.slice(-summaryLines.length);
   const action = pending || attempt
     ? <button type="button" disabled={busy} onClick={() => void settle(true)}>Recupera pagamento aggiunta</button>
-    : <button type="button" disabled={disabled || busy || !quote || (order.method === "card" && !ready)} onClick={() => void settle(false)}>{order.method === "card" ? `Conferma e paga aggiunta${quote ? ` · ${money(quote.deltaCents)}` : ""}` : `Conferma aggiunta${quote ? ` ${money(quote.deltaCents)}` : ""} in contanti`}</button>;
+    : <button type="button" disabled={disabled || busy || !quote || (order.method === "card" && (!ready || cardUnavailable))} onClick={() => void settle(false)}>{order.method === "card" ? `Conferma e paga aggiunta${quote ? ` · ${money(quote.deltaCents)}` : ""}` : `Conferma aggiunta${quote ? ` ${money(quote.deltaCents)}` : ""} in contanti`}</button>;
   return <section className={styles.payment} aria-label="Conferma aggiunta" aria-busy={busy || verifying}>
     {summaryLines.length > 0 && <section className={styles.additionSummary} aria-label="Riepilogo da confermare">
       <h2>Riepilogo da confermare</h2>
@@ -138,7 +144,8 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
     {error && <p className={styles.error} role="alert">{error}</p>}
     {error && !pending && !attempt && <button className={styles.retry} type="button" disabled={disabled || busy || verifying} onClick={() => setRetry(value => value + 1)}>Riprova</button>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {(quote || pending || attempt || confirming) && order.method === "card" && <IndividualStripeFields onReady={onReady} />}
+    {order.method === "card" && cardUnavailable && <p role="status">Il pagamento con carta non è disponibile per questa aggiunta.</p>}
+    {(quote || pending || attempt || confirming) && order.method === "card" && !cardUnavailable && <IndividualStripeFields onReady={onReady} stripeAccount={stripeAccount} />}
     {(pending || attempt) && <p className={styles.notice}>L&apos;aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato.</p>}
     {dock ? <OrderActionDock label="Da aggiungere" amount={canonical?.deltaCents ?? null}>{action}</OrderActionDock> : action}
   </section>;

@@ -29,6 +29,7 @@ interface SelectionIdentity {
   requests?: readonly OrderingRequestSelection[];
   creates?: readonly OrderingCreatedEntity[];
   plan?: OrderingReservationPlan;
+  storeStripe?: "read" | "reserve";
 }
 export type OrderingSelection = SelectionIdentity & (
   | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string }
@@ -114,6 +115,7 @@ export interface OrderingContext {
   pendingIndividualCheckoutOrderIds?: readonly string[];
   activeGroupIds?: readonly string[];
   queues?: Readonly<Record<string, OrderingQueueContext>>;
+  stripeAccounts?: Readonly<Record<string, string | null>>;
 }
 
 export function orderingSelectionError(): Error & { code: "service_unavailable"; statusCode: 503 } {

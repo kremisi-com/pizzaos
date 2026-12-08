@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { TIP_RECIPIENTS, tipAllocation, type DeliveryTip, type IndividualActor, type TipLedgerFilters, type TipPayment,
   type TipRecipient, type TipSelection, type TipView } from "@pizzaos/domain";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { admitRuntimeJobBatch } from "../jobs/admission";
 import type { DurableAdmission, JobOutcome } from "../jobs/contract";
 import { OrderingError } from "../ordering-service";
@@ -38,14 +38,20 @@ function recipients(order: TipOrder, enabled: boolean): TipRecipient[] {
 type Reconciled = { row: TipRow; clientSecret?: string; authenticationRequired?: boolean };
 
 export function createDeliveryTipService({ pool, provider, accounts, admission, superadminEmails, now = () => new Date() }: {
-  pool: Pool; provider: TipProvider; accounts: ReadonlyMap<string, string>; admission: DurableAdmission; superadminEmails: string[]; now?: () => Date;
+  pool: Pool; provider: TipProvider;
+  accounts: ReadonlyMap<string, string> | ((storeId: string, connection?: PoolClient, reserve?: boolean) => Promise<string | null>);
+  admission: DurableAdmission; superadminEmails: string[]; now?: () => Date;
 }) {
   const superadmins = new Set(superadminEmails.map(email => email.trim().toLowerCase()));
   const superadmin = (actor: IndividualActor) => superadmins.has(actor.email.trim().toLowerCase());
 
-  async function readyFor(order: TipOrder): Promise<boolean> {
-    const account = accounts.get(order.store_id);
-    return !!account && order.delivered && await provider.ready(account);
+  const accountFor = (storeId: string, connection?: PoolClient) => typeof accounts === "function"
+    ? accounts(storeId, connection, Boolean(connection)) : accounts.get(storeId);
+
+  async function readyFor(order: TipOrder): Promise<string | null> {
+    if (!order.delivered) return null;
+    const account = await accountFor(order.store_id);
+    return account && await provider.ready(account) ? account : null;
   }
 
   async function locate(actor: IndividualActor, orderId: string) {
@@ -58,7 +64,7 @@ export function createDeliveryTipService({ pool, provider, accounts, admission, 
   async function result(order: TipOrder, reconciliation?: Reconciled): Promise<TipPayment> {
     const row = reconciliation?.row;
     const active = row && row.phase !== "cancelled" ? row : undefined;
-    const enabled = active ? accounts.get(order.store_id) === active.stripe_account : await readyFor(order);
+    const enabled = active ? await accountFor(order.store_id) === active.stripe_account : Boolean(await readyFor(order));
     return {
       view: { recipients: recipients(order, enabled), tip: active ? publicTip(active) : null },
       ...(active?.phase === "action" && reconciliation?.clientSecret && enabled
@@ -118,9 +124,8 @@ export function createDeliveryTipService({ pool, provider, accounts, admission, 
       if (!allocation) throw new OrderingError("invalid_input", "Scegli un importo e un destinatario validi.");
       const initial = await locate(actor, orderId);
       if (initial.row) return result(initial.order, initial.row.phase === "paid" ? { row: initial.row } : await reconcile(initial.row));
-      const account = accounts.get(initial.order.store_id);
-      const enabled = await readyFor(initial.order);
-      if (!account || !recipients(initial.order, enabled).includes(selection.recipient)) {
+      const account = await readyFor(initial.order);
+      if (!account || !recipients(initial.order, true).includes(selection.recipient)) {
         throw new OrderingError("invalid_transition", "Destinatario della mancia non disponibile.");
       }
       const reserved = await writeTip(pool, async connection => {
@@ -128,7 +133,8 @@ export function createDeliveryTipService({ pool, provider, accounts, admission, 
         const order = await tipOrder(connection, actor, orderId);
         const existing = await currentTip(connection, orderId);
         if (existing) return { order, row: existing };
-        if (order.store_id !== initial.order.store_id || !recipients(order, enabled).includes(selection.recipient)) throw tipConflict();
+        if (order.store_id !== initial.order.store_id || !recipients(order, true).includes(selection.recipient)
+          || await accountFor(order.store_id, connection) !== account) throw tipConflict();
         const id = randomUUID();
         const { rows } = await connection.query<TipRow>(`INSERT INTO delivery_tips
           (id,order_id,store_id,stripe_account,recipient,amount_cents,rider_cents,store_cents,rider_id,rider_name,phase,created_at)
@@ -176,7 +182,7 @@ export function createDeliveryTipService({ pool, provider, accounts, admission, 
 
     async list(actor: IndividualActor, storeId: string, filters: TipLedgerFilters) {
       await authorizeTipLedger(pool, actor, storeId, superadmin(actor));
-      return { enabled: accounts.has(storeId), ...await tipLedger(pool, storeId, filters) };
+      return { enabled: Boolean(await accountFor(storeId)), ...await tipLedger(pool, storeId, filters) };
     },
 
     async ledgerEntry(actor: IndividualActor, storeId: string, tipId: string) {

@@ -45,6 +45,6 @@ export function IndividualAdditions({ api, order, avoid, onChanged }: { api: Ind
         </li>;
       })}</ul>}
     </>}
-    <OrderAdditionPayment api={api} order={order} lines={lines} products={store?.products} onChanged={onChanged} onLocked={setBusy} onApplied={() => { setLines([]); void onChanged(); }} />
+    <OrderAdditionPayment key={order.id} api={api} order={order} lines={lines} products={store?.products} onChanged={onChanged} onLocked={setBusy} onApplied={() => { setLines([]); void onChanged(); }} />
   </details>;
 }

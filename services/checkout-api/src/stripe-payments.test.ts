@@ -23,7 +23,7 @@ function fixture() {
       retrieve: vi.fn(async () => refund()),
     },
   };
-  return { sdk, payments: createStripeOrderingPayments(sdk as unknown as Stripe) };
+  return { sdk, payments: createStripeOrderingPayments(sdk as unknown as Stripe, undefined, { requireConnectedAccount: false }) };
 }
 const checkout = { orderId: "order-1", totalCents: 1800, key: "charge-operation-1" };
 const refundInput = { intentId: "pi_test", key: "refund-operation-1" };

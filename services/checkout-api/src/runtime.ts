@@ -6,6 +6,7 @@ import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
 import { registerDeliveryTipRoutes } from "./delivery-tips/http";
 import { createConnectTipWebhook } from "./delivery-tips/stripe";
+import { registerStoreStripeRoutes } from "./store-stripe/http";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
@@ -35,7 +36,9 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
       connectWebhook: context.tipConfig.webhookSecret
-        ? createConnectTipWebhook(stripe, context.tipConfig.webhookSecret, config.environment === "production", context.tips) : undefined,
+        ? createConnectTipWebhook(stripe, context.tipConfig.webhookSecret, config.environment === "production", context.tips, {
+          accountUpdated: context.storeStripe.accountUpdated, orderEvent: handleStripeEvent
+        }) : undefined,
       async webhook(body, signature) {
         let event: Stripe.Event;
         try { event = stripe.webhooks.constructEvent(body, signature, config.stripeWebhookSecret); }
@@ -44,6 +47,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
           throw error;
         }
         if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
+        if (event.account) return;
         await reconcileCustomerMembershipWebhook(context.memberships, event);
         await handleStripeEvent(event);
       }
@@ -56,6 +60,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
     registerDeliveryTipRoutes(app, { tips: context.tips, authenticate: auth.authenticate });
+    registerStoreStripeRoutes(app, { service: context.storeStripe, authenticate: auth.authenticate, origins: config.origins });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });

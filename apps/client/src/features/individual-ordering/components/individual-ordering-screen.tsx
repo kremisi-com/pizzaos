@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
 import { orderingValueSnapshot } from "../ordering-value";
-import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
+import { confirmScopedCardPayment, IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { IndividualAdditions } from "./individual-additions";
 import { IndividualCheckout as OperationalCheckout } from "./individual-checkout";
 import { OrderSlotSelect } from "./order-slot-select";
@@ -365,7 +365,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   async function sendOrder() {
     if (!currentCart() || !ordersReadyRef.current || sending.current) return;
     if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
-    if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
+    if (method === "card" && quote.totalCents > 0) {
+      if (quote.cardAvailability?.available === false) { setError("Il pagamento con carta non è disponibile per questa sede."); return; }
+      if (!confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
+    }
     if (view !== "checkout") {
       const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
@@ -380,6 +383,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!ordersReadyRef.current || ordersRef.current.some(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment))
         || refresh !== latestRefreshVersion.current || request !== quoteRequest.current || candidate !== cartRef.current || !currentCart()) return;
       setQuote(next);
+      if (method === "card" && next.totalCents > 0 && orderingValueSnapshot(next.cardAvailability) !== orderingValueSnapshot(quote.cardAvailability)) {
+        setError(next.cardAvailability?.available === false ? "Il pagamento con carta non è disponibile per questa sede."
+          : "Il conto della sede è cambiato. Controlla il riepilogo e conferma di nuovo.");
+        return;
+      }
       if (confirmedTerms(next) !== confirmedTerms(quote)) {
         setError(next.totalCents !== quote.totalCents ? "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo."
           : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
@@ -412,12 +420,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     try {
       const result = await api.checkout(submitted.input);
       receivedOrder = true;
-      if (!screenMounted.current) return;
+      if (!screenMounted.current || attemptRef.current?.key !== submitted.key) return;
       const known = { ...submitted, orderId: result.order.id }; rememberAttempt(known);
       if (completePayment && result.clientSecret && submitted.input.method === "card") {
         try {
-          if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-          await confirmPayment.current(result.clientSecret);
+          await confirmScopedCardPayment(confirmPayment.current, result.clientSecret, result);
         }
         catch (failure) { setError(errorText(failure)); }
       }
@@ -435,7 +442,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
-      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
+      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "invalid_transition", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       const latest = await reloadOrders().catch(() => undefined);
       const known = attemptRef.current;
       const recovered = known?.key === submitted.key && known.orderId
@@ -452,8 +459,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       let result = await api.reconcile(order.id);
       if (!screenMounted.current) return;
       if (completePayment && result.clientSecret) {
-        if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-        await confirmPayment.current(result.clientSecret);
+        await confirmScopedCardPayment(confirmPayment.current, result.clientSecret, result);
         if (!screenMounted.current) return;
         result = await api.reconcile(order.id);
       }
@@ -486,6 +492,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const unresolved = orders.some(order => (order.status === "pending_payment" && (order.payment === "requires_action" || order.payment === "processing")) || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const pendingOrder = orders.find(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)
     && (!attempt || attempt.orderId === order.id));
+  const inlineResumeOrder = resumeOrderId && pendingOrder?.id === resumeOrderId ? pendingOrder : undefined;
+  const inlineCardUnavailable = !inlineResumeOrder && Boolean(quote && quote.totalCents > 0 && quote.cardAvailability?.available === false);
+  const inlineStripeAccount = inlineResumeOrder ? inlineResumeOrder.stripeAccount
+    : quote?.cardAvailability?.available ? quote.cardAvailability.accountId : undefined;
 
   if (confirmation && view !== "all") {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
@@ -575,10 +585,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
         {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}</p>
-          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card">Carta</option></select></label>
-          {method === "card" && quote?.totalCents !== 0 && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} /></div>}
+          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card" disabled={inlineCardUnavailable}>Carta</option></select></label>
+          {method === "card" && inlineCardUnavailable && <p role="status">Il pagamento con carta non è disponibile per questa sede. Puoi scegliere i contanti.</p>}
+          {method === "card" && !inlineCardUnavailable && (inlineResumeOrder || quote && quote.totalCents > 0) && <div className={styles.stripe}>
+            <IndividualStripeFields onReady={onCardReady} stripeAccount={inlineStripeAccount} />
+          </div>}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={busy || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && (inlineCardUnavailable || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
         {unresolved && <p className={styles.notice}>Hai un pagamento da verificare. Recuperalo nei tuoi ordini prima di inviarne un altro.</p>}

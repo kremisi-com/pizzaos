@@ -1,6 +1,6 @@
 # Stripe Connect per sede
 
-Piano proposto per implementazione e collaudo sandbox. Base di lavoro `6675fe54`, che include le mance dopo la consegna. L’incasso commerciale richiederà un rilascio dedicato.
+Piano approvato e implementato sul ramo dedicato. Base di lavoro `6675fe54`, che include le mance dopo la consegna. [Risultati locali e in sandbox](REVIEW.md). L’incasso commerciale richiede un rilascio dedicato.
 
 ## Obiettivo
 

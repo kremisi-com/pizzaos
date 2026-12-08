@@ -3,7 +3,7 @@
 import { TIP_QUICK_AMOUNTS, tipAllocation, type CustomerTipApi, type TipPayment, type TipRecipient } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
+import { confirmScopedCardPayment, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import styles from "./delivery-tip.module.css";
 
 const format = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -75,7 +75,7 @@ export function DeliveryTip({ api, orderId }: { api: CustomerTipApi; orderId: st
     if (!payment || !confirmCard) return;
     await run(async () => {
       let cardError = "";
-      try { await confirmCard(payment.clientSecret); }
+      try { await confirmScopedCardPayment(confirmCard, payment.clientSecret, payment); }
       catch (failure) { cardError = failure instanceof Error ? failure.message : "Verifica i dati della carta."; }
       // A failure from Stripe.js can follow a successful charge. Read the reserved intent either way.
       const current = await api.reconcile(orderId);

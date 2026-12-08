@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualOrder, IndividualStore } from '@pizzaos/domain';
 import { Pool } from 'pg';
+import Stripe from 'stripe';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql,
   lockOrderingMaintenance, readOrderingMaintenanceState } from './entity-ordering-repository';
@@ -15,6 +16,8 @@ import { entityRealtimeSchemaSql, projectRealtimeChanges, reconcileEntityRealtim
 import type { DurableAdmission } from './jobs/contract';
 import { planRuntimeJobs } from './jobs/planner';
 import { createTargetedStripeWebhook } from './jobs/webhook';
+import { createConnectTipWebhook } from './delivery-tips/stripe';
+import { buildOrderingApp } from './http-app';
 import { bootstrapRuntimeState } from './bootstrap-state';
 import { ACCEPTANCE_DATE, createAcceptanceSnapshot } from './benchmarks/acceptance-fixture';
 
@@ -39,19 +42,34 @@ function store(id: string): IndividualStore {
     slots: [1, 2].map((index) => ({ id: `slot-${index}`, startsAt: `2026-12-02T${index === 1 ? '12' : '13'}:00:00.000Z`, capacity: 20 })),
   };
 }
+function existingCardOrder(id: string, actor: IndividualActor, storeId: string, stripeAccount?: string): IndividualOrder {
+  return {
+    id, storeId, customerId: actor.id, cart: cart(storeId),
+    quote: { fingerprint: `fingerprint-${id}`, subtotalCents: 1000, deliveryCents: 0, totalCents: 1000,
+      slotId: 'slot-1', slotStartsAt: '2026-12-02T12:00:00.000Z',
+      lines: [{ ...line(), name: 'Prodotto fotografato', unitCents: 1000 }] },
+    contact: { name: actor.name, email: actor.email, phone: '+390000000000' }, method: 'card', notes: '',
+    status: 'pending_payment', payment: 'requires_action', createdAt: instant, submittedAt: null, acceptanceDeadline: null,
+    reservationExpiresAt: '2026-12-02T10:15:00.000Z', reservationReleased: false, unavailableProductIds: [],
+    providerIntentId: `pi_${id}`, refundId: null, refundAttempt: 0, revision: 1,
+    ...(stripeAccount === undefined ? {} : { stripeAccount }),
+  };
+}
 function gateway() {
   let nextStatus: ProviderPayment['status'] = 'paid';
+  let loseNextResponse = false;
   const intents = new Map<string, ProviderPayment>();
-  const creates = new Map<string, { orderId: string; totalCents: number; key: string }>();
-  const refunds = new Map<string, { intentId: string; amountCents?: number; key: string }>();
-  const create = vi.fn(async (request: { orderId: string; totalCents: number; key: string }) => {
+  const creates = new Map<string, Parameters<OrderingPayments['create']>[0]>();
+  const refunds = new Map<string, Parameters<OrderingPayments['refund']>[0]>();
+  const create = vi.fn(async (request: Parameters<OrderingPayments['create']>[0]) => {
     const previous = creates.get(request.key);
     if (previous) expect(request).toEqual(previous); else creates.set(request.key, structuredClone(request));
     const id = `pi_${request.key}`;
     if (!intents.has(id)) intents.set(id, { id, status: nextStatus, ...(nextStatus === 'requires_action' ? { clientSecret: `secret_${id}` } : {}) });
+    if (loseNextResponse) { loseNextResponse = false; throw new Error('Risposta provider persa'); }
     return structuredClone(intents.get(id)!);
   });
-  const read = vi.fn(async (id: string) => {
+  const read = vi.fn<(id: string, stripeAccount?: string) => Promise<ProviderPayment>>(async (id) => {
     const intent = intents.get(id); if (!intent) throw new Error('Intent simulato assente'); return structuredClone(intent);
   });
   const payments: OrderingPayments = { create, read, cancel: async (id) => { const result: ProviderPayment = { id, status: 'cancelled' }; intents.set(id, result); return result; },
@@ -59,7 +77,8 @@ function gateway() {
       else refunds.set(request.key, structuredClone(request)); return { id: `re_${request.key}`, status: 'succeeded' }; },
     readRefund: async (id) => ({ id, status: 'succeeded' }),
   };
-  return { payments, intents, creates, refunds, create, read, setNext: (status: ProviderPayment['status']) => { nextStatus = status; } };
+  return { payments, intents, creates, refunds, create, read,
+    setNext: (status: ProviderPayment['status']) => { nextStatus = status; }, loseNextResponse: () => { loseNextResponse = true; } };
 }
 function gate() {
   let release = () => {}; const promise = new Promise<void>((resolve) => { release = resolve; }); return { promise, release };
@@ -87,8 +106,9 @@ async function setup(extraOrders: Record<string, IndividualOrder> = {}, configur
   const clock = { value: new Date(instant) }; const provider = gateway();
   const admission: DurableAdmission = { admit: vi.fn(async () => ({ runId: `run_${randomUUID()}` })) };
   await bootstrapRuntimeState(a, { apply: true, environment: 'test', admission, now: clock.value });
-  function runtime(pool: Pool, custom: { admission?: DurableAdmission; repository?: OrderingRepository; sender?: OperationalEmailSender; activateOrderCalendar?: boolean } = {}) {
-    const repository = custom.repository ?? createOrderingRuntimeRepository(pool, custom.admission ?? admission);
+  function runtime(pool: Pool, custom: { admission?: DurableAdmission; repository?: OrderingRepository; sender?: OperationalEmailSender;
+    activateOrderCalendar?: boolean; storeStripeAccount?: Parameters<typeof createOrderingRuntimeRepository>[2] } = {}) {
+    const repository = custom.repository ?? createOrderingRuntimeRepository(pool, custom.admission ?? admission, custom.storeStripeAccount);
     const operational = createOperationalEmailServices({ repository, payments: provider.payments, now: () => new Date(clock.value),
       superadminEmails: [operator.email], activateOrderCalendar: custom.activateOrderCalendar,
       email: { environment: 'test', mode: 'test_open', from: 'noreply@example.test',
@@ -99,7 +119,7 @@ async function setup(extraOrders: Record<string, IndividualOrder> = {}, configur
   return { a, b, provider, clock, admission, runtime };
 }
 type Runtime = ReturnType<Awaited<ReturnType<typeof setup>>['runtime']>;
-async function request(runtime: Runtime, actor: IndividualActor, value = cart(), key = randomUUID()): Promise<IndividualCheckout> {
+async function request(runtime: Runtime, actor: IndividualActor, value = cart(), key: string = randomUUID()): Promise<IndividualCheckout> {
   const quote = await runtime.service.quote(value, actor);
   return { cart: value, fingerprint: quote.fingerprint, phone: '+390000000000', method: 'cash', idempotencyKey: key };
 }
@@ -328,6 +348,115 @@ describe('effetti canonici atomici e segnali pubblici', () => {
     expect((await fixture.a.query('SELECT id FROM runtime_stripe_events WHERE id=$1', [event.id])).rowCount).toBe(1);
     expect(fixture.provider.creates.size).toBe(2); expect(fixture.provider.refunds.size).toBe(0);
     expect([...fixture.provider.creates.values()].map((item) => item.totalCents)).toEqual([1000, 1000]);
+  }, 30000);
+
+  it('recupera un addebito incerto nel conto originale anche quando cambia il conto idoneo', async () => {
+    const alice = customer('alice');
+    const fixture = await setup();
+    let activeAccount = 'acct_Originale';
+    const storeStripeAccount = async (storeId: string) => storeId === 'A' ? activeAccount : null;
+    const first = fixture.runtime(fixture.a, { storeStripeAccount });
+    const input = { ...await request(first, alice, cart(), 'lost-create-response'), method: 'card' as const };
+    expect(await first.service.quote(input.cart, alice)).toMatchObject({ cardAvailability: { available: true, accountId: activeAccount } });
+    fixture.provider.setNext('requires_action');
+    fixture.provider.loseNextResponse();
+    await first.service.checkout(alice, input).catch(() => undefined);
+    const attempted = (await first.service.orders(alice))[0];
+    expect(attempted).toMatchObject({ stripeAccount: activeAccount, status: 'pending_payment' });
+    expect(fixture.provider.intents.size).toBe(1);
+
+    activeAccount = 'acct_Nuovo';
+    const restarted = fixture.runtime(fixture.b, { storeStripeAccount });
+    expect(await restarted.service.quote(input.cart, alice)).toMatchObject({ cardAvailability: { available: true, accountId: activeAccount } });
+    await expect(restarted.service.checkout(alice, input)).resolves.toMatchObject({
+      order: { id: attempted!.id, stripeAccount: 'acct_Originale' }, stripeAccount: 'acct_Originale', clientSecret: expect.any(String),
+    });
+    expect(fixture.provider.intents.size).toBe(1);
+    expect(fixture.provider.creates.size).toBe(1);
+    expect(fixture.provider.create.mock.calls.every(([call]) => call.stripeAccount === 'acct_Originale')).toBe(true);
+  }, 30000);
+
+  it('rimborsa tentativi connessi e storici nei rispettivi conti dopo la sostituzione del conto della sede', async () => {
+    const alice = customer('alice');
+    const connected = existingCardOrder('connected', alice, 'A', 'acct_Originale');
+    const historical = existingCardOrder('legacy', alice, 'A');
+    const fixture = await setup({ [connected.id]: connected, [historical.id]: historical });
+    let activeAccount = 'acct_Originale';
+    const storeStripeAccount = async (storeId: string) => storeId === 'A' ? activeAccount : null;
+    const app = fixture.runtime(fixture.a, { storeStripeAccount });
+    for (const order of [connected, historical]) {
+      fixture.provider.intents.set(order.providerIntentId!, { id: order.providerIntentId!, status: 'paid' });
+      await expect(app.service.reconcile(alice, order.id)).resolves.toMatchObject({ order: { payment: 'paid' } });
+    }
+    expect(fixture.provider.read).toHaveBeenCalledWith(connected.providerIntentId, 'acct_Originale');
+    expect(fixture.provider.read.mock.calls.find(([id]) => id === historical.providerIntentId)?.[1]).toBeUndefined();
+
+    activeAccount = 'acct_Nuovo';
+    const restarted = fixture.runtime(fixture.b, { storeStripeAccount });
+    for (const order of [connected, historical]) {
+      await restarted.service.action(alice, order.id, { action: 'cancel' });
+      await restarted.service.reconcile(alice, order.id);
+      expect((await restarted.service.orders(alice)).find((candidate) => candidate.id === order.id))
+        .toMatchObject({ status: 'cancelled', payment: 'refunded' });
+    }
+    const refunds = [...fixture.provider.refunds.values()];
+    expect(refunds).toHaveLength(2);
+    expect(refunds.find(({ intentId }) => intentId === connected.providerIntentId)?.stripeAccount).toBe('acct_Originale');
+    expect(refunds.find(({ intentId }) => intentId === historical.providerIntentId)?.stripeAccount).toBeUndefined();
+  }, 30000);
+
+  it('il webhook Connect isola conto e ambiente e riconcilia retry, duplicati ed eventi tardivi', async () => {
+    const alice = customer('alice'); const bob = customer('bob');
+    const a = existingCardOrder('orderA', alice, 'A', 'acct_SedeA');
+    const b = existingCardOrder('orderB', bob, 'B', 'acct_SedeB');
+    const fixture = await setup({ [a.id]: a, [b.id]: b });
+    for (const order of [a, b]) fixture.provider.intents.set(order.providerIntentId!, { id: order.providerIntentId!, status: 'paid' });
+    let rejectAdmission = false;
+    const admission: DurableAdmission = { admit: async () => {
+      if (rejectAdmission) throw new Error('Ammissione webhook indisponibile');
+      return { runId: `run_${randomUUID()}` };
+    } };
+    const runtime = fixture.runtime(fixture.a, { admission });
+    const stripe = new Stripe('sk_test_fixture');
+    const connectSecret = 'whsec_connect_fixture';
+    const orderEvent = createTargetedStripeWebhook({ pool: fixture.a, repository: runtime.repository,
+      service: runtime.service, groups: runtime.groups, environment: 'test' });
+    const connectWebhook = createConnectTipWebhook(stripe, connectSecret, false, { providerEvent: vi.fn(async () => {}) }, { orderEvent });
+    const http = buildOrderingApp({ service: runtime.service, authenticate: async () => null, authorizeProxy: () => false, connectWebhook });
+    const send = async (id: string, updates: { account?: string; livemode?: boolean; intentId?: string; type?: string } = {}, secret = connectSecret) => {
+      const event = { id, type: updates.type ?? 'payment_intent.succeeded', livemode: updates.livemode ?? false,
+        account: updates.account ?? a.stripeAccount,
+        data: { object: { object: 'payment_intent', id: updates.intentId ?? a.providerIntentId, metadata: { individualOrderId: a.id } } } };
+      const payload = JSON.stringify(event, null, 2);
+      return http.inject({ method: 'POST', url: '/v1/stripe/connect-webhook', payload, headers: {
+        'content-type': 'application/json', 'stripe-signature': stripe.webhooks.generateTestHeaderString({ payload, secret }),
+      } });
+    };
+    try {
+      expect((await send('evt_Signature', {}, 'whsec_platform_fixture')).statusCode).toBe(400);
+      expect((await send('evt_Environment', { livemode: true })).statusCode).toBe(400);
+      expect((await send('evt_ForeignAccount', { account: b.stripeAccount })).statusCode).toBe(200);
+      expect((await send('evt_UnboundIntent', { intentId: 'pi_unrelated' })).statusCode).toBe(200);
+      expect(fixture.provider.read).not.toHaveBeenCalled();
+      expect((await runtime.service.orders(alice))[0]).toMatchObject({ payment: 'requires_action', revision: a.revision });
+      expect((await runtime.service.orders(bob))[0]).toMatchObject({ payment: 'requires_action', revision: b.revision });
+
+      rejectAdmission = true;
+      expect((await send('evt_Confirmed')).statusCode).toBeGreaterThanOrEqual(500);
+      expect((await runtime.service.orders(alice))[0]).toMatchObject({ payment: 'requires_action', revision: a.revision });
+      rejectAdmission = false;
+      expect((await send('evt_Confirmed')).statusCode).toBe(200);
+      expect(fixture.provider.read).toHaveBeenLastCalledWith(a.providerIntentId, a.stripeAccount);
+      const paid = (await runtime.service.orders(alice))[0];
+      expect(paid).toMatchObject({ payment: 'paid', status: 'awaiting_acceptance' });
+
+      expect((await send('evt_Confirmed')).statusCode).toBe(200);
+      expect((await send('evt_Delayed', { type: 'payment_intent.processing' })).statusCode).toBe(200);
+      expect((await runtime.service.orders(alice))[0]).toEqual(paid);
+      expect((await runtime.service.orders(bob))[0]).toMatchObject({ payment: 'requires_action', revision: b.revision });
+      expect(fixture.provider.creates.size).toBe(0);
+      expect(fixture.provider.refunds.size).toBe(0);
+    } finally { await http.close(); }
   }, 30000);
 });
 

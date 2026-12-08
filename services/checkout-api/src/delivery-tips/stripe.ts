@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import type { DeliveryTip } from "@pizzaos/domain";
+import type { VerifiedStripeEvent } from "../jobs/webhook";
 import { OrderingError } from "../ordering-service";
 import type { DeliveryTipService, TipIntent, TipProvider } from "./service";
 
@@ -91,7 +92,10 @@ export function createStripeTipProvider(stripe: Stripe): TipProvider {
   };
 }
 
-export function createConnectTipWebhook(stripe: Stripe, secret: string, live: boolean, tips: Pick<DeliveryTipService, "providerEvent">) {
+export function createConnectTipWebhook(stripe: Stripe, secret: string, live: boolean, tips: Pick<DeliveryTipService, "providerEvent">, handlers?: {
+  accountUpdated?: (accountId: string) => Promise<void>;
+  orderEvent?: (event: VerifiedStripeEvent) => Promise<void>;
+}) {
   return async (body: Buffer, signature: string) => {
     let event: Stripe.Event;
     try { event = stripe.webhooks.constructEvent(body, signature, secret); }
@@ -99,13 +103,18 @@ export function createConnectTipWebhook(stripe: Stripe, secret: string, live: bo
       if (error instanceof Stripe.errors.StripeSignatureVerificationError) throw new OrderingError("invalid_input", "Firma webhook non valida.");
       throw error;
     }
-    if (!event.account || event.livemode !== live) throw new OrderingError("invalid_input", "Evento Stripe Connect non valido.");
+    if (!event.account || !/^acct_[a-zA-Z0-9]+$/.test(event.account) || event.livemode !== live) throw new OrderingError("invalid_input", "Evento Stripe Connect non valido.");
     const object = event.data.object;
+    if (event.type === "account.updated" && object.object === "account" && object.id === event.account) {
+      await handlers?.accountUpdated?.(event.account);
+      return;
+    }
     if (object.object === "payment_intent" && event.type.startsWith("payment_intent.")) {
       await tips.providerEvent(event.account, object.id, object.metadata.pizzaosDeliveryTipId);
     } else if ((object.object === "charge" && event.type === "charge.refunded") || object.object === "refund" || object.object === "dispute") {
       const intent = object.payment_intent;
       if (intent) await tips.providerEvent(event.account, typeof intent === "string" ? intent : intent.id);
     }
+    await handlers?.orderEvent?.(event);
   };
 }

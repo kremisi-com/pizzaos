@@ -1,11 +1,12 @@
 export type { OrderSettlementSummary } from "./order-settlement";
-import type { IndividualCart, IndividualCheckoutResult, IndividualLine, IndividualQuote } from "./individual-ordering";
+import type { IndividualCart, IndividualCheckoutResult, IndividualLine, IndividualQuote, StoreCardAvailability } from "./individual-ordering";
 
 export interface GroupCreate { storeId: string; lines: IndividualLine[]; fulfillment?: GroupFulfillment; idempotencyKey: string; }
 export interface GroupSharePayment {
   id: string; participantId: string; amountCents: number;
   status: "processing" | "requires_action" | "failed" | "paid" | "refund_pending" | "refunded" | "refund_failed";
   canRefund?: boolean; own?: boolean; participantName?: string; method?: "card" | "cash";
+  stripeAccount?: string;
 }
 export interface GroupParticipant {
   id: string; name: string; host: boolean; lines: IndividualLine[];
@@ -15,6 +16,7 @@ export interface GroupSnapshot {
   id: string; name: string; storeId: string; status: "open" | "closed" | "submitted" | "cancelled"; revision: number;
   participants: GroupParticipant[]; role: "host" | "participant" | "visitor"; participantId: string | null;
   inviteToken?: string; orderId?: string; checkoutPending?: boolean;
+  cardAvailability?: StoreCardAvailability;
   /** Creator-only delivery preferences, order notes and benefit selection. Omitted for all invitees. */
   fulfillment?: GroupFulfillment;
   payments?: GroupSharePayment[];
@@ -22,7 +24,13 @@ export interface GroupSnapshot {
   exitStatus?: "refund_pending" | "refund_failed";
 }
 export interface GroupContext { activeId: string | null; groups: GroupSnapshot[]; conflicts?: GroupSnapshot[]; }
-export interface GroupPaymentResult { group: GroupSnapshot; payment: GroupSharePayment; clientSecret?: string; }
+export interface GroupPaymentResult {
+  group: GroupSnapshot;
+  payment: GroupSharePayment;
+  clientSecret?: string;
+  stripeAccount?: string;
+  authenticationRequired?: boolean;
+}
 export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
 export interface GroupCheckout {

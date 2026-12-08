@@ -6,13 +6,14 @@ import { withOrderPush } from "./order-push";
 import { projectRealtimeChanges } from "./realtime/repository";
 import { createReviewRequestOrderHook } from "./customer-engagement/review-requests";
 import { createCustomerEngagementAdmission } from "./customer-engagement/admission";
+import type { OrderingRepositoryHooks } from "./postgres-repository";
 import { revokeDeliveryTracking } from "./delivery/tracking-repository";
 
 /** Common authoritative composition for HTTP, durable steps, and explicit maintenance writers. */
-export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission) {
+export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, storeStripeAccount?: OrderingRepositoryHooks["storeStripeAccount"]) {
   const jobs = createRuntimeJobHooks({ admission });
   const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
-  return withOrderPush(createEntityOrderingRepository(pool, { async beforeCommit(connection, context) {
+  return withOrderPush(createEntityOrderingRepository(pool, { storeStripeAccount, async beforeCommit(connection, context) {
     // Admission may wait on the provider: acquire common revision/grant rows only afterwards.
     await jobs.beforeCommit(connection, context);
     await reviewRequests(connection, context);

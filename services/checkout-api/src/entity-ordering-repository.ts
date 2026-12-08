@@ -61,6 +61,14 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
         const store = materialized.state.stores[storeId];
         if (!store || orderingCommercialRevision(store) !== selection.plan.configurationRevision) throw Object.assign(new Error("Il catalogo è cambiato: verifica nuovamente il carrello."), { code: "price_changed", statusCode: 409 });
       }
+      if (selection.storeStripe && hooks.storeStripeAccount) {
+        const lookup = hooks.storeStripeAccount;
+        const accounts: Record<string, string | null> = {};
+        for (const id of Object.keys(materialized.state.stores).sort()) {
+          Object.defineProperty(accounts, id, { value: await lookup(id, connection, selection.storeStripe === "reserve"), enumerable: true });
+        }
+        materialized.context.stripeAccounts = accounts;
+      }
       const before = write ? cloneOrderingValue({ ...materialized.state }, hooks) : materialized.state;
       if (write) Object.defineProperty(before, "__context", { value: cloneOrderingValue(materialized.context, hooks), enumerable: false });
       const result = cloneOrderingValue(await work(materialized.state, materialized.context), hooks);

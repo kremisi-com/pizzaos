@@ -138,7 +138,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     </div>}
     {(view === "checkout" || view === "all") && <div className={`${styles.content} ${styles.checkoutContent}`}>
       {view === "all" && <a className={styles.backLink} href="/ordina/carrello">← Carrello</a>}
-      {order && valid && <OrderAdditionPayment api={api} order={order} lines={cart.lines} products={store?.products} disabled={!editable}
+      {order && valid && <OrderAdditionPayment key={order.id} api={api} order={order} lines={cart.lines} products={store?.products} disabled={!editable}
         dock={view === "checkout"}
         revision={JSON.stringify([refreshVersion, generation.current, store?.products, store?.menu])} onChanged={refresh} onLocked={setLocked} onBusyChange={setPaying} beforeSubmit={currentModification} onApplied={() => exit(true)} />}
     </div>}

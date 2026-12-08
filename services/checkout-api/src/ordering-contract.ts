@@ -45,14 +45,15 @@ export interface ProviderPayment {
   id: string;
   status: "requires_action" | "processing" | "failed" | "paid" | "cancelled";
   clientSecret?: string;
+  authenticationRequired?: boolean;
 }
 export interface ProviderRefund { id: string; status: "pending" | "failed" | "succeeded"; }
 export interface OrderingPayments {
-  create(input: { orderId: string; totalCents: number; key: string }): Promise<ProviderPayment>;
-  read(intentId: string): Promise<ProviderPayment>;
-  cancel(intentId: string): Promise<ProviderPayment>;
-  refund(input: { intentId: string; key: string; amountCents?: number }): Promise<ProviderRefund>;
-  readRefund(refundId: string): Promise<ProviderRefund>;
+  create(input: { orderId: string; totalCents: number; key: string; stripeAccount?: string; reservedAt?: string }): Promise<ProviderPayment>;
+  read(intentId: string, stripeAccount?: string): Promise<ProviderPayment>;
+  cancel(intentId: string, stripeAccount?: string): Promise<ProviderPayment>;
+  refund(input: { intentId: string; key: string; amountCents?: number; stripeAccount?: string }): Promise<ProviderRefund>;
+  readRefund(refundId: string, stripeAccount?: string): Promise<ProviderRefund>;
 }
 export interface MenuOperations {
   updatePublishedSuggestions(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
@@ -67,7 +68,7 @@ export interface MenuOperations {
 }
 /** Server-only trusted snapshots; never accepted from browser input. */
 export interface GroupLockedLine { index: number; line: IndividualQuote["lines"][number]; recipe: Record<string, number>; }
-export interface GroupCanonicalContext { groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number; }
+export interface GroupCanonicalContext { groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number; prepaidStripeAccounts?: (string | null)[]; }
 export interface GroupLinePrice { lines: IndividualQuote["lines"]; subtotalCents: number; recipe: Record<string, number>; }
 export interface GroupOrderingCapability {
   price(state: OrderingState, storeId: string, lines: IndividualLine[], reservationIds?: string[]): GroupLinePrice;

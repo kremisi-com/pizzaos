@@ -44,6 +44,7 @@ export const schemaContract = {
   "runtime_jobs": {"columns":{"key":{"type":"text","notNull":true},"kind":{"type":"text","notNull":true},"entity_id":{"type":"text","notNull":true},"related_id":{"type":"text","notNull":false},"due_at":{"type":"timestamp with time zone","notNull":true},"fingerprint":{"type":"text","notNull":true},"generation":{"type":"integer","notNull":true},"dispatch_id":{"type":"uuid","notNull":true},"status":{"type":"text","notNull":true},"run_id":{"type":"text","notNull":false},"attempts":{"type":"integer","notNull":true},"last_error_code":{"type":"text","notNull":false},"updated_at":{"type":"timestamp with time zone","notNull":true}},"primaryKey":["key"]},
   "runtime_stripe_events": {"columns":{"id":{"type":"text","notNull":true},"created_at":{"type":"timestamp with time zone","notNull":true}},"primaryKey":["id"]},
   "sessions": {"columns":{"id":{"type":"integer","notNull":true},"userId":{"type":"integer","notNull":true},"expires":{"type":"timestamp with time zone","notNull":true},"sessionToken":{"type":"character varying(255)","notNull":true}},"primaryKey":["id"]},
+  "store_stripe_accounts": {"columns":{"environment":{"type":"text","notNull":true},"store_id":{"type":"text","notNull":true},"account_id":{"type":"text","notNull":false},"enabled":{"type":"boolean","notNull":true},"readiness":{"type":"text","notNull":true},"revision":{"type":"integer","notNull":true},"creation_id":{"type":"uuid","notNull":false},"creation_started_at":{"type":"timestamp with time zone","notNull":false}},"primaryKey":["environment","store_id"]},
   "users": {"columns":{"id":{"type":"integer","notNull":true},"name":{"type":"character varying(255)","notNull":false},"email":{"type":"character varying(255)","notNull":false},"emailVerified":{"type":"timestamp with time zone","notNull":false},"image":{"type":"text","notNull":false}},"primaryKey":["id"]},
   "verification_token": {"columns":{"identifier":{"type":"text","notNull":true},"expires":{"type":"timestamp with time zone","notNull":true},"token":{"type":"text","notNull":true}},"primaryKey":["identifier","token"]},
 };
@@ -139,6 +140,8 @@ export const requiredIndexes = {
   "runtime_stripe_events_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX runtime_stripe_events_pkey ON runtime_stripe_events USING btree (id)"},
   "sessions_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX sessions_pkey ON sessions USING btree (id)"},
   "sessions_sessionToken_key": {"unique":true,"definition":"CREATE UNIQUE INDEX \"sessions_sessionToken_key\" ON sessions USING btree (\"sessionToken\")"},
+  "store_stripe_accounts_environment_account_id_key": {"unique":true,"definition":"CREATE UNIQUE INDEX store_stripe_accounts_environment_account_id_key ON store_stripe_accounts USING btree (environment, account_id)"},
+  "store_stripe_accounts_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX store_stripe_accounts_pkey ON store_stripe_accounts USING btree (environment, store_id)"},
   "users_email_key": {"unique":true,"definition":"CREATE UNIQUE INDEX users_email_key ON users USING btree (email)"},
   "users_normalized_email": {"unique":true,"definition":"CREATE UNIQUE INDEX users_normalized_email ON users USING btree (lower((email)::text))"},
   "users_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX users_pkey ON users USING btree (id)"},

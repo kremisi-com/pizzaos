@@ -51,6 +51,8 @@ Si invia al massimo un punto ogni 5 secondi, dalla pagina visibile e online. Una
 
 ## Mance e liquidazioni
 
+In **Integrazioni → Stripe**, il team PizzaOS autorizza il collegamento per sede. Il gestore completa l’onboarding ospitato da Stripe. Dallo stesso collegamento dipendono carta al checkout e mance dopo consegna. Quando il conto è sospeso, nuovi addebiti sono indisponibili e i rimborsi dei movimenti esistenti usano il conto originario.
+
 In **Consegne → Mance**, un gestore della sede consulta gli incassi e filtra per rider e stato. La quota rider è calcolata sul lordo. Il locale sostiene le commissioni Stripe, riceve il pagamento sul proprio conto e paga il rider esternamente. Il gestore può registrare il pagamento già eseguito. Il servizio verifica revisione, autorizzazione e importo liquidabile nella stessa transazione e conserva data e operatore. Una risposta persa si risolve rileggendo la voce esatta, anche se il filtro corrente la esclude. Un rider disattivato resta associato ai movimenti precedenti.
 
 Una mancia rimborsata integralmente esce dal dovuto. Rimborso parziale e contestazione sospendono la liquidazione. Se il locale ha già registrato il pagamento al rider, lo storico conserva quel movimento e mostra lo stato della rettifica.

@@ -23,6 +23,7 @@ import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCam
 import { OrderingError } from "./ordering-service";
 import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider, readTipConfiguration } from "./delivery-tips/stripe";
+import { createStoreStripeService } from "./store-stripe/service";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
 export async function createExecutionRuntime(env: Record<string,string | undefined> = process.env, diagnostics?: Diagnostics) {
@@ -32,20 +33,24 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
     const admission = createWorkflowAdmission();
-    const repository = createOrderingRuntimeRepository(pool, admission);
-    if (!repository.read) throw new Error("Letture canoniche non configurate.");
-    await repository.read(() => true, { kind: "identity", operation: "session" });
     const stripe = new Stripe(config.stripeSecretKey);
     const tipConfig = readTipConfiguration(env);
-    if (tipConfig.accounts.size && config.environment === "production" && !/^[sr]k_live_/.test(config.stripeSecretKey)) {
-      throw new Error("Per abilitare le mance in produzione serve una chiave Stripe live.");
+    if (tipConfig.webhookSecret && config.environment === "production" && !/^[sr]k_live_/.test(config.stripeSecretKey)) {
+      throw new Error("Per abilitare Stripe Connect in produzione serve una chiave Stripe live.");
     }
-    const tips = createDeliveryTipService({ pool, provider: createStripeTipProvider(stripe), accounts: tipConfig.accounts,
+    const storeStripe = createStoreStripeService({ pool, stripe, environment: config.environment, superadminEmails: config.superadminEmails,
+      existingAccounts: tipConfig.accounts, connectConfigured: Boolean(tipConfig.webhookSecret) });
+    const activeAccount = storeStripe.activeAccount;
+    const repository = createOrderingRuntimeRepository(pool, admission, activeAccount);
+    if (!repository.read) throw new Error("Letture canoniche non configurate.");
+    await repository.read(() => true, { kind: "identity", operation: "session" });
+    const payments = createStripeOrderingPayments(stripe, reporting);
+    const tips = createDeliveryTipService({ pool, provider: createStripeTipProvider(stripe), accounts: activeAccount,
       admission, superadminEmails: config.superadminEmails });
     const email = readOperationalEmailConfiguration(env);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
-    const operational = createOperationalEmailServices({ repository, payments: createStripeOrderingPayments(stripe, reporting),
+    const operational = createOperationalEmailServices({ repository, payments,
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
@@ -58,7 +63,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
         ? operational.offers.generationContext(actor, storeId, draftId.slice(6), productId)
         : loadMenuImageContext(service, actor, storeId, draftId, productId),
       provider: createOpenAIImageProvider(env.OPENAI_API_KEY ?? ""), admit: createImageGenerationAdmission() });
-    const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments: createStripeOrderingPayments(stripe, reporting), diagnostics: reporting });
+    const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments, diagnostics: reporting });
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,
       orderingDomain: config.orderingDomain, orderingAuthOrigin: config.orderingAuthOrigin,
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
@@ -78,7 +83,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: config.superadminEmails }),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,tipConfig,emails:operational.emails,
+    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,tipConfig,storeStripe,emails:operational.emails,
       async close() { try { marketingSender.close(); await email.sender?.close?.(); } finally { await pool.end(); } } };
   } catch(error) { await pool.end(); throw error; }
 }

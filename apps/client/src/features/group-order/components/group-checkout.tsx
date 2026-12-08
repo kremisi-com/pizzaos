@@ -1,6 +1,6 @@
 "use client";
 
-import type { GroupFulfillment, GroupQuote, GroupSnapshot, IndividualApi, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
+import type { GroupFulfillment, GroupQuote, GroupSnapshot, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
 import { OrderActionDock } from "../../cart";
 import {
@@ -26,6 +26,7 @@ interface GroupCheckoutProps {
   method: "cash" | "card";
   busy: boolean;
   pending: boolean;
+  pendingOrder?: IndividualOrder;
   error: string;
   errorRecovery: "cart" | "retry" | null;
   outsideDeliveryArea?: boolean;
@@ -46,7 +47,7 @@ interface GroupCheckoutProps {
 
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
-  phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
+  phone, method, busy, pending, pendingOrder, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true }: GroupCheckoutProps) {
   const id = useId();
   const hasLines = group.participants.some(person => person.lines.length > 0);
@@ -59,9 +60,17 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
     (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address));
   // Retain only card fields already required by the verified amount, including while the quote is hidden for 3DS.
   const needsCard = remaining !== null && remaining >= 50;
-  const retainedCard = useRef(false);
-  useEffect(() => { if (quote && !busy && !pending) retainedCard.current = needsCard; }, [busy, pending, needsCard, quote]);
-  const showCard = method === "card" && (needsCard || (!quote || busy || pending) && retainedCard.current);
+  const retainedCard = useRef<{ groupId: string; quote: GroupQuote } | null>(null);
+  useEffect(() => {
+    if (quote && !busy && !pending) retainedCard.current = { groupId: group.id, quote };
+  }, [busy, pending, group.id, quote]);
+  const cardQuote = quote ?? (retainedCard.current?.groupId === group.id ? retainedCard.current.quote : null);
+  const cardAvailability = cardQuote?.quote.cardAvailability ?? group.cardAvailability;
+  const cardUnavailable = !pendingOrder && cardAvailability?.available === false && remaining !== 0;
+  const hasRetainedCard = Boolean(cardQuote && (cardQuote.remainingCents ?? cardQuote.quote.totalCents) >= 50);
+  const showCard = pendingOrder ? pendingOrder.payment === "requires_action"
+    : method === "card" && !cardUnavailable && (needsCard || (!quote || busy || pending) && hasRetainedCard);
+  const stripeAccount = pendingOrder ? pendingOrder.stripeAccount : cardAvailability?.available ? cardAvailability.accountId : undefined;
 
   let reason = "";
   if (sessionLoading) reason = "Verifica dell’accesso…";
@@ -76,6 +85,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
+  else if (method === "card" && cardUnavailable) reason = "Il pagamento con carta non è disponibile per questa sede. Puoi scegliere i contanti.";
   else if (method === "card" && belowCardMinimum) reason = "Il residuo sotto 0,50 € si salda in contanti.";
   else if (method === "card" && remaining !== 0 && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
@@ -110,10 +120,10 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
         </div>}
         <section className={styles.section} aria-label="Pagamento">
           <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-            options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: belowCardMinimum }]}
+            options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: belowCardMinimum || cardUnavailable }]}
             onChange={onMethod} />
           {belowCardMinimum && <p className={styles.small}>Il residuo sotto 0,50 € si salda in contanti.</p>}
-          {showCard && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} /></div>}
+          {showCard && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={stripeAccount} /></div>}
           <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>
         </section>
       </>}
@@ -139,7 +149,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
       </>}
       {!session || sessionLoading || sessionError ? <button type="button" disabled>Conferma e invia ordine</button>
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
-            : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
+            : pending ? <button type="button" disabled={busy || pendingOrder?.payment === "requires_action" && !cardReady} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
             : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && belowCardMinimum}
                 aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}

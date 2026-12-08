@@ -273,9 +273,13 @@ Dopo submission autorevole, il cliente può attivare gli aggiornamenti push dal 
 
 Durante la conferma carta individuale, inclusi primo invio e recupero dello stesso pagamento, una lettura remota processing/requires_action non sostituisce i campi sicuri compilati mentre Stripe/3DS li sta ancora usando. L'operazione conserva un solo ordine/tentativo e continua a ricevere lo stato canonico; dopo la conferma torna a presentare il relativo esito o recupero. Nessun dato carta o clientSecret nello storage. [Contratto indipendente](../../../apps/client/src/test/individual-payment-live-update.contract.test.tsx).
 
+## Incasso Stripe della sede
+
+Con carta, ordine individuale, aggiunte, quote e saldo di gruppo sono addebitati direttamente sul conto Stripe Connect della sede. La carta è disponibile quando il collegamento autorizzato è attivo e il conto è idoneo. In caso di conto indisponibile, il cliente può usare i contanti dove la sede li prevede. Un totale a zero non richiede un addebito. A ogni tentativo è associato il conto originario per recuperi, annullamenti e rimborsi, anche dopo una sospensione. [Piano e contratti](../../design/2026-12-08-stripe-connect-per-sede/design.md)
+
 ## Mancia dopo la consegna
 
-Nello storico operativo, l'intestatario di una consegna completata può aprire **Lascia una mancia** dal dettaglio. Negli ordini di gruppo la scelta spetta all'organizzatore. Vale anche per gli ordini pagati in contanti e per le consegne anteriori all'attivazione, senza scadenza. La sede deve avere l'incasso abilitato. Una consegna senza rider registrato consente la quota al locale.
+Nello storico operativo, l'intestatario di una consegna completata può aprire **Lascia una mancia** dal dettaglio. Negli ordini di gruppo la scelta spetta all'organizzatore. Vale anche per gli ordini pagati in contanti e per le consegne anteriori all'attivazione, senza scadenza. La sede deve avere l’incasso abilitato sullo stesso conto Stripe Connect degli ordini. Una consegna senza rider registrato consente la quota al locale.
 
 Gli importi rapidi sono 1 €, 2 € e 5 €. L'importo personalizzato va da 1 € a 20 € al centesimo. Le quote sono mostrate prima dell'addebito. Dividendo 3,01 € fra entrambi, 1,51 € spettano al rider e 1,50 € al locale. Il pagamento usa carta, sul conto Stripe Connect della sede, in una transazione distinta dall'ordine e dai punti fedeltà.
 
