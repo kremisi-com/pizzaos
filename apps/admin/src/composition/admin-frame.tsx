@@ -38,12 +38,13 @@ const NAV_ITEMS = [
 export type { AdminTab } from "./admin-navigation";
 
 
-export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFooter, children, overlay, demo = false,
+export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFooter, topBar, children, overlay, demo = false,
   showSubscription = false, scopedStoreId }: {
   activeTab: AdminTab;
   onTabChange: (tab: AdminTab) => void;
   storeSelector: ReactNode;
   sidebarFooter?: ReactNode;
+  topBar?: ReactNode;
   children: ReactNode;
   overlay?: ReactNode;
   demo?: boolean;
@@ -56,8 +57,9 @@ export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFoote
     <div
       className={`${styles.shell} ${demo ? styles.shellDemo : ""} ${
         isSidebarCollapsed ? styles.shellSidebarCollapsed : ""
-      }`}
+      } ${topBar ? styles.shellWithTopBar : ""}`}
     >
+      {topBar}
       <button
         aria-controls="admin-sidebar-content"
         aria-expanded={!isSidebarCollapsed}

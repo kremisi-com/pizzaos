@@ -395,17 +395,16 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
 
   return <AdminFrame activeTab={tab} onTabChange={navigate} showSubscription={showSubscription}
     scopedStoreId={scopedStoreId}
-    storeSelector={<StoreSwitcher stores={stores.map(item => ({ id: item.id, displayName: item.name }))}
-      activeStoreId={storeId} onStoreChange={selectStore} disabled={busy || loading} />}
-    sidebarFooter={session?.actor && <>
-      <strong>{session.actor.name || session.actor.email}</strong>
-      <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={busy || loading}>Ricarica sedi</Button>
-      <div className={styles.operationalSignOut}><SignOutButton allowDemo={false} /></div>
-    </>}>
-    {isPlatformContext && <aside className={styles.platformContext} aria-label="Contesto super admin">
+    topBar={isPlatformContext && <aside className={styles.platformContext} aria-label="Contesto super admin">
       {activeStoreName ? <strong>Pizzeria: {activeStoreName}</strong> : <strong>{creating ? "Nuova sede" : "Nessuna pizzeria selezionata"}</strong>}
       <a href="/piattaforma">Torna alla dashboard PizzaOS</a>
     </aside>}
+    storeSelector={<StoreSwitcher stores={stores.map(item => ({ id: item.id, displayName: item.name }))}
+      activeStoreId={storeId} onStoreChange={selectStore} disabled={busy || loading} />}
+    sidebarFooter={session?.actor && <>
+      <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={busy || loading}>Ricarica sedi</Button>
+      <div className={styles.operationalSignOut}><SignOutButton allowDemo={false} /></div>
+    </>}>
     {session?.actor && !session.superadmin && <StoreBillingNotice overview={restaurantState.overview}
       subscriptionHref={tab === "subscription" ? undefined : adminHref("subscription", false, storeId)} />}
     {tab !== "catalog" && <header className={styles.operationalHeading}>

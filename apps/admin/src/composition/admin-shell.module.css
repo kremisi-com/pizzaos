@@ -26,6 +26,30 @@
   grid-template-columns: 0 1fr;
 }
 
+.shellWithTopBar {
+  grid-template-rows: auto [workspace-start] minmax(0, 1fr) [workspace-end];
+}
+
+.shellWithTopBar .sidebar {
+  padding-block: 20px;
+}
+
+.shellWithTopBar .sidebarContent {
+  gap: 20px;
+}
+
+.shellWithTopBar .nav {
+  flex: none;
+  gap: 6px;
+}
+
+.shellWithTopBar .sidebarFooter {
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .shell.shellDemo
 {
   position: relative;
@@ -99,6 +123,11 @@
   left: 12px;
 }
 
+.shellWithTopBar .sidebarToggle {
+  grid-row: workspace-start / workspace-end;
+  top: 8px;
+}
+
 .sidebarToggle:hover
 {
   border-color: rgba(var(--pizzaos-color-primary-rgb), 0.32);
@@ -127,17 +156,14 @@
 }
 
 .platformContext {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
-  margin-bottom: 18px;
-  padding: 10px 16px;
-  border-radius: var(--pizzaos-radius-control);
+  padding: 10px 24px;
+  overflow-wrap: anywhere;
   color: var(--pizzaos-color-primary-foreground);
   background: var(--pizzaos-brand-navy);
 }
@@ -1993,6 +2019,14 @@
 
   .shellSidebarCollapsed {
     grid-template-columns: 0 1fr;
+  }
+
+  .shellWithTopBar {
+    grid-template-rows: auto [workspace-start] auto [workspace-end] 1fr;
+  }
+
+  .shellWithTopBar.shellSidebarCollapsed {
+    grid-template-rows: auto [workspace-start] 1fr [workspace-end];
   }
 
   .dashboardGrid {

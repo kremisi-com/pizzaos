@@ -197,6 +197,7 @@ test("restaurant registration preserves the exact login return and resumes from 
 
 test("super admin starts globally and retains the pizzeria banner across operations and reload", async ({ context, page }) => {
   test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1634, height: 946 });
   await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
   await context.route(`${admin}${onboardingApi}/platform*`, route => route.fulfill({
     json: { restaurants: [restaurant], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }
@@ -214,6 +215,21 @@ test("super admin starts globally and retains the pizzeria banner across operati
   await expect(page).toHaveURL(`${admin}/operazioni/integrazioni?sede=roma`);
   await page.reload();
   await expect(banner).toContainText("Pizzeria: Roma");
+  await expect(banner).toHaveJSProperty("offsetWidth", 1634);
+  await expect(banner).toHaveJSProperty("offsetTop", 0);
+  const navigation = page.getByRole("navigation", { name: "Navigazione admin" });
+  const sidebar = page.getByRole("complementary").filter({ has: navigation });
+  await expect(sidebar.getByRole("button", { name: "Ricarica sedi" })).toBeInViewport();
+  await expect(sidebar.getByRole("button", { name: "Esci" })).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByText("superadmin", { exact: true })).toHaveCount(0);
+  expect(await sidebar.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
+  const collapse = page.getByRole("button", { name: "Nascondi sidebar" });
+  expect((await collapse.boundingBox())!.y).toBeGreaterThanOrEqual((await banner.boundingBox())!.height);
+  await collapse.click();
+  await expect(navigation).toHaveCount(0);
+  await expect(banner).toHaveJSProperty("offsetWidth", 1634);
+  await page.getByRole("button", { name: "Mostra sidebar" }).click();
+  await expect(navigation).toBeVisible();
   await expect(page.getByRole("button", { name: "Collega un conto esistente" })).toHaveCount(0);
   await banner.getByRole("link", { name: "Torna alla dashboard PizzaOS" }).click();
   await expect(page).toHaveURL(`${admin}/piattaforma`);
