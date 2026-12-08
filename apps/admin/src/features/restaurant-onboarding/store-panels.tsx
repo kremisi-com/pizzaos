@@ -1,14 +1,15 @@
 "use client";
 
-import type { RestaurantInvoice, RestaurantStoreOverview } from "@pizzaos/domain";
+import type { RestaurantStoreOverview } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useEffect, useRef, useState } from "react";
-import { billingLabels, errorMessage, formatDate, formatMoney, openStripePage, stripeLabels } from "./presentation";
+import { billingLabels, errorMessage, formatDate, openStripePage, stripeLabels } from "./presentation";
+import type { RestaurantBillingApi } from "./billing-contract";
+import { RestaurantBillingManagement } from "./billing-management";
+import { StoreRenewalActions } from "./renewal-actions";
+import { RestaurantInvoices } from "./restaurant-invoices";
 import styles from "./restaurant-onboarding.module.css";
 
-export const invoiceStatuses: Record<string, string> = {
-  draft: "Bozza", open: "Da pagare", paid: "Pagata", void: "Annullata", uncollectible: "Inesigibile", incomplete: "In attesa"
-};
 const stripeDescriptions = {
   not_connected: "Collega Stripe per ricevere i pagamenti degli ordini sul conto della pizzeria.",
   action_required: "Stripe ha bisogno di altri dati per completare il collegamento.",
@@ -16,25 +17,6 @@ const stripeDescriptions = {
   ready: "La pizzeria può ricevere i pagamenti con carta tramite Stripe.",
   restricted: "Stripe ha limitato gli incassi con carta. Controlla cosa serve per ripristinarli."
 } as const;
-
-export function RestaurantInvoices({ invoices }: { invoices: RestaurantInvoice[] }) {
-  return <section className={styles.invoices}>
-    <h3>Fatture Stripe</h3>
-    {!invoices.length ? <p>Nessuna fattura disponibile.</p>
-      : <div className={styles.tableWrap}><table className={styles.table}>
-        <thead><tr><th>Numero</th><th>Data</th><th>Stato</th><th>Importo</th><th>Documento</th></tr></thead>
-        <tbody>{invoices.map(invoice => <tr key={invoice.id}>
-          <th scope="row">{invoice.number ?? "—"}</th>
-          <td>{formatDate(invoice.createdAt)}</td>
-          <td>{invoiceStatuses[invoice.status] ?? "Stato non disponibile"}</td>
-          <td>{formatMoney(invoice.totalCents)}</td>
-          <td>{invoice.url?.startsWith("https://")
-            ? <a href={invoice.url} target="_blank" rel="noreferrer">Apri fattura{invoice.number ? ` ${invoice.number}` : ""}</a>
-            : "—"}</td>
-        </tr>)}</tbody>
-      </table></div>}
-  </section>;
-}
 
 interface PanelProps {
   overview: RestaurantStoreOverview | null;
@@ -121,13 +103,15 @@ export function StoreStripePanel({ overview, reading, error, onRefresh, isSupera
   </section>;
 }
 
-export function StoreSubscriptionPanel({ overview, reading, error, onRefresh, isSuperadmin, onPortal }: PanelProps & {
-  onPortal: () => Promise<{ url: string }>;
+export function StoreSubscriptionPanel({ overview, reading, error, onRefresh, isSuperadmin, storeId, api, onOverview }: PanelProps & {
+  storeId: string;
+  api: RestaurantBillingApi;
+  onOverview: (overview: RestaurantStoreOverview) => void;
 }) {
-  const stripe = useStripeRedirect();
+  const canManageBilling = overview?.canManageBilling === true && !isSuperadmin;
   return <div className={styles.storeSection}>
     <section className={styles.card}>
-      {(error || stripe.error) && <p className={styles.error} role="alert">{error || stripe.error}</p>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
       {reading && <p role="status">Aggiornamento dell’abbonamento…</p>}
       {overview?.billingStatus && overview.canManage && <>
         <h2>Grow</h2>
@@ -136,13 +120,15 @@ export function StoreSubscriptionPanel({ overview, reading, error, onRefresh, is
           {overview.periodEndsAt && <div><dt>{overview.renews ? "Prossimo rinnovo" : "Fine servizio"}</dt><dd>{formatDate(overview.periodEndsAt)}</dd></div>}
           {overview.graceEndsAt && <div><dt>Fine tolleranza</dt><dd>{formatDate(overview.graceEndsAt)}</dd></div>}
         </dl>
-        {!isSuperadmin && <Button type="button" disabled={stripe.pending || reading || Boolean(error)}
-          onClick={() => void stripe.launch(onPortal)}>{stripe.pending ? "Apertura di Stripe…" : "Gestisci abbonamento su Stripe"}</Button>}
+        {canManageBilling && <StoreRenewalActions storeId={storeId} overview={overview} disabled={reading || Boolean(error)}
+          api={api} onOverview={onOverview} key={storeId} />}
       </>}
       {overview && (!overview.billingStatus || !overview.canManage) && <p>Abbonamento non disponibile per questo account.</p>}
-      {error && !reading && <Button type="button" variant="secondary" disabled={stripe.pending}
-        onClick={onRefresh}>Riprova</Button>}
+      {error && !reading && <Button type="button" variant="secondary" onClick={onRefresh}>Riprova</Button>}
     </section>
-    {overview?.billingStatus && overview.canManage && <div className={styles.card}><RestaurantInvoices invoices={overview.invoices} /></div>}
+    {overview?.billingStatus && overview.canManage && (canManageBilling
+      ? <RestaurantBillingManagement key={storeId} storeId={storeId} api={api} invoices={overview.invoices}
+          overviewReading={reading} canChangeCard={overview.billingStatus !== "ended"} onRefresh={onRefresh} />
+      : <div className={styles.card}><RestaurantInvoices invoices={overview.invoices} pdfHref={id => api.invoicePdf(storeId, id)} /></div>)}
   </div>;
 }

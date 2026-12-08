@@ -1,0 +1,6 @@
+# Requisiti
+
+- Il titolare di una sede già attivata programma la disdetta a fine periodo dopo conferma e ripristina il rinnovo prima della scadenza. La console super admin conserva le azioni esistenti. Collaboratori e altri titolari non possono leggere il profilo finanziario o agire sulla sede. La visita super admin nella singola sede mantiene la consultazione delle fatture.
+- Cambiare una carta richiede verifica riuscita. Una fattura può essere saldata con la carta di rinnovo o un'altra carta. Il pagamento usa la scadenza e l'importo correnti della fattura e non cambia la carta del rinnovo. Un esito in verifica non equivale a una fattura pagata. Saldare una fattura di un canone scaduto non riattiva l'abbonamento.
+- Ragione sociale, email di fatturazione, indirizzo e partita IVA si aggiornano per le fatture future. Un campo indipendente modificato da un'altra sessione viene preservato. Un campo modificato da entrambe le sessioni restituisce un conflitto. Le fatture già finalizzate conservano gli estremi di emissione.
+- Gli esiti incerti conservano la bozza, lo stato atteso e il riferimento all'operazione. Il servizio riconcilia prima di ripetere una scrittura. La UI ignora risultati tardivi dopo il cambio sede. Il documento PDF è accessibile in presenza di autorizzazione sulla fattura.

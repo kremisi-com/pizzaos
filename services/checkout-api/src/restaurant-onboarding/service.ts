@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type Stripe from "stripe";
 import {
   isOrderingSubdomain, type IndividualActor, type IndividualStore, type RestaurantInvoice,
@@ -8,12 +8,14 @@ import {
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { createRestaurantBilling, growPlan } from "./billing";
+import { createRestaurantBillingProfile } from "./billing-profile";
 import { billingStatus } from "./billing-state";
 import { createRestaurantConnect } from "./connect";
 import type { RestaurantStripeConfiguration } from "./configuration";
 import type { RestaurantOnboardingPort } from "./http";
 import { provisionRestaurant, restaurantPublication } from "./ordering";
-import { billingState, listInvoices, registrationBy, type RegistrationRow } from "./repository";
+import { billingState, inTransaction, listInvoices, registrationBy, type RegistrationRow } from "./repository";
+import { createRestaurantSelfServicePayments } from "./self-service-payments";
 
 const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
 const iso = (value: Date | null | undefined) => value?.toISOString() ?? null;
@@ -54,10 +56,21 @@ export function createRestaurantOnboarding(options: {
 }) {
   const { pool, stripe, configuration, ordering, repository } = options;
   const billing = createRestaurantBilling(pool, stripe, configuration);
+  const profile = createRestaurantBillingProfile(pool, stripe);
+  const payments = createRestaurantSelfServicePayments(stripe);
   const connect = createRestaurantConnect(pool, stripe, configuration);
   const isSuper = (actor: IndividualActor) => options.superadminEmails.includes(actor.email.toLowerCase());
   function superadmin(actor: IndividualActor) {
     if (!isSuper(actor)) throw new OrderingError("forbidden", "Funzione riservata al super admin.");
+  }
+  async function billingRegistration(connection: Pool | PoolClient, actor: IndividualActor, storeId: string, allowSuperadmin = false) {
+    const row = await registrationBy(connection, "store_id", storeId);
+    if (!row?.provisioned || (!(allowSuperadmin && isSuper(actor)) && row.owner_id !== actor.id)) {
+      throw new OrderingError("forbidden", "Solo il titolare può gestire il canone.");
+    }
+    if (!row.customer_id || !row.subscription_id || !row.paid_initial) throw new OrderingError("not_found", "Abbonamento non trovato.");
+    if (!configuration) throw new OrderingError("service_unavailable", "Gestione dell’abbonamento non disponibile.");
+    return { ...row, customer_id: row.customer_id };
   }
   function overview(row: RegistrationRow | undefined, store: IndividualStore | undefined, canManage: boolean,
     invoices: RestaurantInvoice[], now: Date, superadminView: boolean): RestaurantStoreOverview {
@@ -82,7 +95,11 @@ export function createRestaurantOnboarding(options: {
     const [row, store] = await Promise.all([registrationBy(pool, "store_id", storeId), ordering.catalog(storeId, actor)]);
     const canManage = Boolean(session.superadmin || row?.owner_id === actor.id);
     const invoices = row && canManage ? (await listInvoices(pool, row.id)).map(value => value.document) : [];
-    return overview(row, store, canManage, invoices, new Date(), session.superadmin);
+    return {
+      ...overview(row, store, canManage, invoices, new Date(), session.superadmin),
+      canManageBilling: Boolean(configuration && row?.provisioned && row.paid_initial
+        && row.customer_id && row.subscription_id && row.owner_id === actor.id)
+    };
   }
   const port: RestaurantOnboardingPort = {
     async registration(actor) {
@@ -144,14 +161,30 @@ export function createRestaurantOnboarding(options: {
     },
     store: storeView,
     connect: connect.connect,
-    async portal(actor, storeId) {
-      const row = await registrationBy(pool, "store_id", storeId);
-      if (!row?.provisioned || !row.customer_id || row.owner_id !== actor.id) throw new OrderingError("forbidden", "Solo il titolare può gestire il canone.");
-      return billing.portal(row.customer_id);
+    async billingProfile(actor, storeId) {
+      const row = await billingRegistration(pool, actor, storeId);
+      const [details, card] = await Promise.all([profile.read(row), payments.card(row)]);
+      return { ...details, card };
     },
+    saveBillingDetails: (actor, storeId, input) =>
+      profile.saveDetails(connection => billingRegistration(connection, actor, storeId), input),
+    saveBillingVat: (actor, storeId, input) =>
+      profile.saveVat(connection => billingRegistration(connection, actor, storeId), input),
+    startBillingCard: (actor, storeId, requestId) =>
+      inTransaction(pool, async connection => payments.startCardSetup(await billingRegistration(connection, actor, storeId), requestId)),
+    confirmBillingCard: (actor, storeId, input) =>
+      inTransaction(pool, async connection => payments.confirmCard(await billingRegistration(connection, actor, storeId), input)),
+    async invoicePdf(actor, storeId, invoiceId) {
+      return payments.invoicePdf(await billingRegistration(pool, actor, storeId, true), invoiceId);
+    },
+    prepareInvoicePayment: (actor, storeId, invoiceId, input) =>
+      inTransaction(pool, async connection =>
+        payments.prepareInvoicePayment(connection, await billingRegistration(connection, actor, storeId), invoiceId, input)),
+    reconcileInvoicePayment: (actor, storeId, invoiceId) =>
+      inTransaction(pool, async connection =>
+        payments.reconcileInvoicePayment(connection, await billingRegistration(connection, actor, storeId), invoiceId)),
     async renewal(actor, storeId, input) {
-      superadmin(actor);
-      await billing.renewal(storeId, input);
+      await billing.renewal(storeId, input, isSuper(actor) ? undefined : actor.id);
       return storeView(actor, storeId);
     },
     async publish(actor, storeId, subdomain) {

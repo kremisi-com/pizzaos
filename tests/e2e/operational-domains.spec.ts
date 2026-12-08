@@ -167,7 +167,22 @@ test("restaurant registration preserves the exact login return and resumes from 
   await context.route("https://checkout.stripe.com/pizzaos-test", route => route.fulfill({
     contentType: "text/html", body: '<a href="http://admin.localhost:3202/registrazione">Torna a PizzaOS</a>'
   }));
-  await context.route(`${admin}${onboardingApi}/stores/roma`, route => route.fulfill({ json: restaurant }));
+  let subscription: RestaurantStoreOverview = {
+    ...restaurant, canManageBilling: true, periodEndsAt: new Date(Date.now() + 30 * 86400000).toISOString()
+  };
+  await context.route(`${admin}${onboardingApi}/stores/roma`, route => route.fulfill({ json: subscription }));
+  await context.route(`${admin}${onboardingApi}/stores/roma/billing`, route => route.fulfill({ json: {
+    details: { name: "Roma", email: "operator@example.test", line1: "Via Roma 1", line2: null, city: "Roma",
+      state: "RM", postalCode: "00100", country: "IT" }, vatIds: [],
+    card: { revision: "saved-card", brand: "visa", last4: "4242", expMonth: 12, expYear: 2035 }
+  } }));
+  await context.route(`${admin}${onboardingApi}/stores/roma/renewal`, route => {
+    expect(route.request().postDataJSON()).toEqual({
+      expected: subscription.renews, enabled: !subscription.renews, expectedPeriodEndsAt: subscription.periodEndsAt
+    });
+    subscription = { ...subscription, renews: !subscription.renews, billingStatus: subscription.renews ? "ending" : "active" };
+    return route.fulfill({ json: subscription });
+  });
   await page.goto(`${admin}/registrazione`);
   await expect(page).toHaveURL(`${admin}/accesso?area=registrazione`);
   await expect(page.getByRole("heading", { name: "Verifica la tua email" })).toBeVisible();
@@ -191,8 +206,18 @@ test("restaurant registration preserves the exact login return and resumes from 
   await expect(page.getByRole("heading", { name: "Email operative" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Collega un conto esistente" })).toBeVisible();
   await page.getByRole("link", { name: "Abbonamento" }).click();
-  await expect(page.getByRole("link", { name: "Apri fattura 01" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Gestisci abbonamento su Stripe" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Scarica PDF/ })).toHaveAttribute(
+    "href", `${onboardingApi}/stores/roma/billing/invoices/in_test_roma/pdf`
+  );
+  await expect(page.getByRole("heading", { name: "Carta di rinnovo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dati di fatturazione" })).toBeVisible();
+  await page.getByRole("button", { name: "Programma disdetta" }).click();
+  await page.getByRole("button", { name: "Conferma" }).click();
+  await expect(page.getByText("Fine servizio", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Riattiva rinnovo" }).click();
+  await page.getByRole("button", { name: "Conferma" }).click();
+  await expect(page.getByText("Prossimo rinnovo", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gestisci abbonamento su Stripe" })).toHaveCount(0);
 });
 
 test("super admin starts globally and retains the pizzeria banner across operations and reload", async ({ context, page }) => {

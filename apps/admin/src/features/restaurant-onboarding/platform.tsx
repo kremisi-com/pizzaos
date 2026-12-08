@@ -6,8 +6,8 @@ import { BrandLogo, Button } from "@pizzaos/ui";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
-import { RestaurantInvoices, invoiceStatuses } from "./store-panels";
-import { billingLabels, errorMessage, formatDate, formatMoney, openStripePage, stripeLabels } from "./presentation";
+import { RestaurantInvoices } from "./restaurant-invoices";
+import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 

@@ -40,7 +40,57 @@ export interface RestaurantInvoice {
   issuedAt: string | null;
   paidAt: string | null;
   url: string | null;
+  hasPdf?: boolean;
 }
+
+export interface RestaurantBillingDetails {
+  name: string | null;
+  email: string | null;
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+}
+
+export type RestaurantBillingDetailsPatch = Partial<{
+  [K in keyof RestaurantBillingDetails]: { expected: RestaurantBillingDetails[K]; value: RestaurantBillingDetails[K] };
+}>;
+
+export interface RestaurantBillingVat { id: string; value: string }
+export interface RestaurantBillingVatChange {
+  requestId: string;
+  expected: RestaurantBillingVat | null;
+  value: string | null;
+}
+
+export interface RestaurantBillingCard {
+  revision: string;
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+}
+
+export interface RestaurantBillingProfile {
+  details: RestaurantBillingDetails;
+  vatIds: RestaurantBillingVat[];
+  card: RestaurantBillingCard | null;
+  pendingVat?: RestaurantBillingVatChange;
+}
+
+export interface RestaurantCardSetup { id: string; clientSecret: string }
+export interface RestaurantCardSetupConfirmation { setupId: string; expected: string | null }
+
+export type RestaurantInvoicePayment =
+  | { status: "ready"; clientSecret: string; paymentMethodId: string | null; actionRequired: false }
+  | { status: "ready"; clientSecret: string; paymentMethodId: null; actionRequired: true; actionCard: { brand: string; last4: string } | null }
+  | { status: "paid" | "processing" | "retry" | "unavailable" };
+
+export type RestaurantInvoicePaymentChoice =
+  | { method: "saved"; expectedDueCents: number; expectedCardRevision: string }
+  | { method: "new"; expectedDueCents: number };
 
 export type RestaurantPublicationBlocker =
   | "first_payment" | "store_not_provisioned" | "billing" | "stripe" | "address" | "menu" | "ordering_domain";
@@ -65,6 +115,7 @@ export interface RestaurantStoreOverview {
   /** Requisiti di pubblicazione condivisi soltanto con il superadmin. */
   publication?: RestaurantPublication;
   canManage: boolean;
+  canManageBilling?: boolean;
   canStartExistingGrowCheckout?: boolean;
   invoices: RestaurantInvoice[];
 }

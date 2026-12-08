@@ -116,7 +116,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       const timestamp = Math.floor(Date.now() / 1000);
       const periodEnd = Math.max(timestamp, Math.floor(now.getTime() / 1000)) + 30 * 86400;
       const configuration = { adminOrigin: origin, priceId: "price_Grow", connectClientId: "ca_Connect",
-        connectWebhookSecret: "whsec_Connect", portalConfigurationId: "bpc_Billing" };
+        connectWebhookSecret: "whsec_Connect" };
       const metadata = { pizzaosRegistration: signup };
       const subscription = {
         id: subscriptionId, object: "subscription", customer: customerId, status: "incomplete", current_period_end: periodEnd, cancel_at_period_end: false,
@@ -238,7 +238,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
     try {
       const domain = "pizzaos.example.test";
       const adminOrigin = `https://admin.${domain}`;
-      const configuration = { adminOrigin, priceId: "price_Grow", connectClientId: "ca_Connect", connectWebhookSecret: "whsec_Connect", portalConfigurationId: "bpc_Billing" };
+      const configuration = { adminOrigin, priceId: "price_Grow", connectClientId: "ca_Connect", connectWebhookSecret: "whsec_Connect" };
       const open = (pool: Pool, orderingDomain?: string) => createRestaurantOnboarding({
         pool, stripe: fixture.stripe as unknown as Stripe, repository: fixture.repository(pool), ordering: fixture.runtime(pool),
         superadminEmails: [operator.email], orderingDomain, configuration

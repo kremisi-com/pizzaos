@@ -17,6 +17,7 @@ export interface ResetDevelopmentDataReport {
   before: Record<string, number>; after: Record<string, number>;
 }
 
+const billingTables = ["pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
   "accounts", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tracking", "individual_ordering_state",
@@ -26,7 +27,7 @@ const tables = [
   "ordering_entity_records", "ordering_entity_resources", "ordering_entity_slot_occupations", "ordering_entity_slot_totals",
   "ordering_entity_stock_reservations", "ordering_entity_stock_totals", "ordering_entity_subscription_index", "ordering_entity_wallet_totals",
   "ordering_entity_write_receipts", "ordering_menu_images", "ordering_storage_control", "payment_attempts",
-  "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding",
+  ...billingTables,
   "realtime_entity_grant_sources", "realtime_entity_state", "realtime_entity_values", "realtime_grants", "realtime_revisions",
   "runtime_job_dispatches", "runtime_jobs", "runtime_stripe_events", "sessions", "users", "verification_token",
 ] as const;
@@ -68,7 +69,7 @@ async function inventory(connection: PoolClient) {
      FROM (SELECT md5(to_jsonb(t)::text) AS digest FROM "${table}" t) rows`).join(" UNION ALL "))).rows.sort((left, right) => left.name.localeCompare(right.name, "en"));
   return { counts: Object.fromEntries(rows.map(row => [row.name, row.count])),
     hashes: rows.map(row => [row.name, row.count, row.hash]),
-    billing: rows.filter(row => row.name === "pizzaos_restaurant_onboarding" || row.name === "pizzaos_restaurant_invoices") };
+    billing: rows.filter(row => billingTables.some(table => table === row.name)) };
 }
 
 async function identity(connection: PoolClient, emails: string[]) {
@@ -118,13 +119,12 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     const after: Record<string, number> = Object.fromEntries(tables.map(table => [table, 0]));
     Object.assign(after, {
       users: identities.users.length, accounts: identities.accounts.length, ordering_menu_images: media.count,
-      pizzaos_restaurant_onboarding: before.counts.pizzaos_restaurant_onboarding,
-      pizzaos_restaurant_invoices: before.counts.pizzaos_restaurant_invoices,
       individual_ordering_state: 1, ordering_storage_control: 1, ordering_entity_records: records.length,
       realtime_entity_state: 1, realtime_entity_values: projection.revisions.length, realtime_entity_grant_sources: projection.grants.length,
       realtime_revisions: unique(projection.revisions.map(row => [row.scopeKind, row.scopeId, row.topic])),
       realtime_grants: unique(projection.grants.map(row => [row.subjectKind, row.subjectId, row.scopeKind, row.scopeId, row.topic])),
     });
+    for (const table of billingTables) after[table] = before.counts[table];
     if (options.apply) {
       if (options.expectedFingerprint !== fingerprint) fail("reset_preview_changed");
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.

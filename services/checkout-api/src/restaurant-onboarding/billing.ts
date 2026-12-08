@@ -24,7 +24,8 @@ function invoiceDto(invoice: Stripe.Invoice): RestaurantInvoice {
     createdAt: new Date(invoice.created * 1000).toISOString(),
     issuedAt: invoiceIssuedAt(invoice),
     paidAt: invoice.status_transitions.paid_at ? new Date(invoice.status_transitions.paid_at * 1000).toISOString() : null,
-    url: invoice.hosted_invoice_url ?? null
+    url: invoice.hosted_invoice_url ?? null,
+    hasPdf: Boolean(invoice.invoice_pdf)
   };
 }
 
@@ -118,21 +119,22 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
         return { url: session.url };
       });
     },
-    async portal(customerId: string): Promise<{ url: string }> {
-      const { adminOrigin, portalConfigurationId } = configured();
-      const session = await stripe.billingPortal.sessions.create({
-        customer: customerId, configuration: portalConfigurationId, return_url: `${adminOrigin}/operazioni/abbonamento`
-      });
-      return { url: session.url };
-    },
-    async renewal(storeId: string, input: { expected: boolean; enabled: boolean }): Promise<void> {
+    async renewal(storeId: string, input: { expected: boolean; enabled: boolean; expectedPeriodEndsAt?: string }, ownerId?: string): Promise<void> {
       configured();
       const conflict = await inTransaction(pool, async connection => {
         const row = await registrationBy(connection, "store_id", storeId);
+        if (ownerId && (!row?.provisioned || row.owner_id !== ownerId)) {
+          throw new OrderingError("forbidden", "Solo il titolare può gestire il canone.");
+        }
         if (!row?.subscription_id || !row.paid_initial) throw new OrderingError("not_found", "Abbonamento non trovato.");
         const subscription = await stripe.subscriptions.retrieve(row.subscription_id);
+        if (reference(subscription.customer) !== row.customer_id || subscription.metadata.pizzaosRegistration !== row.id) {
+          throw new OrderingError("not_found", "Abbonamento non trovato.");
+        }
         const renews = renewsAutomatically(subscription);
-        if (subscription.status === "canceled" || renews !== input.expected) {
+        const endsAt = Math.min(subscription.current_period_end, subscription.cancel_at ?? Infinity) * 1000;
+        if (subscription.status === "canceled" || endsAt <= Date.now() || renews !== input.expected
+          || (input.expectedPeriodEndsAt && Date.parse(input.expectedPeriodEndsAt) !== endsAt)) {
           await persistSubscription(connection, row, subscription);
           return true;
         }

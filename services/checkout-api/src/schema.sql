@@ -195,3 +195,15 @@ CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
   document jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS pizzaos_restaurant_invoices_registration ON pizzaos_restaurant_invoices(registration_id);
+
+CREATE TABLE IF NOT EXISTS pizzaos_restaurant_billing_vat_changes (
+  registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),
+  request_id text NOT NULL,
+  expected_id text,
+  expected_value text,
+  next_value text,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'invalid')),
+  PRIMARY KEY (registration_id, request_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_restaurant_billing_vat_pending
+  ON pizzaos_restaurant_billing_vat_changes(registration_id) WHERE status = 'pending';

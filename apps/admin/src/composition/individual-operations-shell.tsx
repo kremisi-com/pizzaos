@@ -475,6 +475,6 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
           interrupted={parameters.get("stripe") === "interrotto"}
           onConnect={mode => restaurantOnboardingApi.connect(storeId, mode)} />} />}
     {storeId && tab === "subscription" && <StoreSubscriptionPanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
-      onPortal={() => restaurantOnboardingApi.portal(storeId)} />}
+      storeId={storeId} api={restaurantOnboardingApi} />}
   </AdminFrame>;
 }

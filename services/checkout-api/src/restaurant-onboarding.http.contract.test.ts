@@ -24,12 +24,15 @@ const plan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "mont
 const invoice = {
   id: "in_test", number: "CANONE-1", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
   createdAt: "2026-12-10T09:00:00.000Z", issuedAt: "2026-12-10T09:01:00.000Z",
-  paidAt: "2026-12-10T09:02:00.000Z", url: "https://invoice.stripe.com/example"
+  paidAt: "2026-12-10T09:02:00.000Z", url: "https://invoice.stripe.com/example", hasPdf: true
 };
+const billingDetails = { name: details.restaurantName, email: owner.email, line1: null, line2: null, city: null, state: null, postalCode: null, country: null };
+const card = { revision: "billing-revision", brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 };
+const billingProfile = { details: billingDetails, vatIds: [], card };
 const overview: RestaurantStoreOverview = {
   storeId: "store-a", registrationId: "registration-a", name: details.restaurantName, email: owner.email,
   billingStatus: "active", connectStatus: "ready", renews: true, periodEndsAt: "2027-01-10T09:00:00.000Z", graceEndsAt: null,
-  publishedAt: null, subdomain: null, canPublish: true, canManage: true,
+  publishedAt: null, subdomain: null, canPublish: true, canManage: true, canManageBilling: true,
   publication: { status: "ready", blockers: [] }, invoices: [invoice]
 };
 
@@ -76,7 +79,7 @@ async function setup() {
     }),
     store: vi.fn(async (actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview> => {
       requireStore(storeId);
-      if (actor.id === operator.id) return { ...overview, email: null, canManage: false, canPublish: false, invoices: [] };
+      if (actor.id === operator.id) return { ...overview, email: null, canManage: false, canManageBilling: false, canPublish: false, invoices: [] };
       if (actor.id !== root.id) requireActor(actor, owner);
       return { ...overview, renews };
     }),
@@ -85,11 +88,18 @@ async function setup() {
       requireActor(actor, owner);
       return { url: "https://connect.stripe.com/test" };
     }),
-    portal: vi.fn(async (actor: IndividualActor, storeId: string) => {
+    billingProfile: vi.fn(async (actor: IndividualActor, storeId: string) => {
       requireStore(storeId);
       requireActor(actor, owner);
-      return { url: "https://billing.stripe.com/test" };
+      return billingProfile;
     }),
+    saveBillingDetails: vi.fn(async () => billingDetails),
+    saveBillingVat: vi.fn(async () => []),
+    startBillingCard: vi.fn(async () => ({ id: "seti_test", clientSecret: "seti_test_secret_fixture" })),
+    confirmBillingCard: vi.fn(async () => card),
+    invoicePdf: vi.fn(async () => "https://pay.stripe.com/invoice/test/pdf"),
+    prepareInvoicePayment: vi.fn(async () => ({ status: "unavailable" } as const)),
+    reconcileInvoicePayment: vi.fn(async () => ({ status: "unavailable" } as const)),
     renewal: vi.fn(async (actor: IndividualActor, storeId: string, input: { expected: boolean; enabled: boolean }): Promise<RestaurantStoreOverview> => {
       requireStore(storeId);
       requireActor(actor, root);
@@ -152,7 +162,7 @@ describe("contratto HTTP onboarding pizzeria", () => {
     expect(onboarding.saveRegistration).not.toHaveBeenCalled();
   });
 
-  it("inoltra al servizio il periodo globale e usa l’identità autenticata per viste e portale", async () => {
+  it("inoltra al servizio il periodo globale e usa l’identità autenticata per viste e profilo di fatturazione", async () => {
     const { app, onboarding } = await setup();
     const path = `${prefix}/platform?from=2026-12-01&to=2026-12-31`;
     const forbidden = await app.inject({ method: "GET", url: path, headers: signedIn(owner) });
@@ -163,21 +173,22 @@ describe("contratto HTTP onboarding pizzeria", () => {
       collectedCents: 9900, restaurants: [{ publication: { status: "ready", blockers: [] }, invoices: [invoice] }]
     });
     expect(onboarding.platform).toHaveBeenLastCalledWith(root, { from: "2026-12-01", to: "2026-12-31" });
-    expect(onboarding.portal).not.toHaveBeenCalled();
+    expect(onboarding.billingProfile).not.toHaveBeenCalled();
 
     const storePath = `${prefix}/stores/store-a`;
     const collaborator = await app.inject({ method: "GET", url: storePath, headers: signedIn(operator) });
     expect(collaborator.statusCode, collaborator.body).toBe(200);
-    expect(collaborator.json()).toMatchObject({ invoices: [], canManage: false });
+    expect(collaborator.json()).toMatchObject({ invoices: [], canManage: false, canManageBilling: false });
     const other = await app.inject({ method: "GET", url: storePath, headers: signedIn(foreignOwner) });
     expect(other.statusCode, other.body).toBe(403);
 
-    const blockedPortal = await app.inject({ method: "POST", url: `${storePath}/portal`, headers: signedIn(operator) });
-    expect(blockedPortal.statusCode, blockedPortal.body).toBe(403);
-    const portal = await app.inject({ method: "POST", url: `${storePath}/portal`, headers: signedIn(owner) });
-    expect(portal.statusCode, portal.body).toBe(200);
-    expect(portal.json()).toEqual({ url: "https://billing.stripe.com/test" });
-    expect(onboarding.portal).toHaveBeenLastCalledWith(owner, "store-a");
+    const blockedBilling = await app.inject({ method: "GET", url: `${storePath}/billing`, headers: signedIn(operator) });
+    expect(blockedBilling.statusCode, blockedBilling.body).toBe(403);
+    const billing = await app.inject({ method: "GET", url: `${storePath}/billing`, headers: signedIn(owner) });
+    expect(billing.statusCode, billing.body).toBe(200);
+    expect(billing.json()).toEqual(billingProfile);
+    expect(billing.headers["cache-control"]).toContain("no-store");
+    expect(onboarding.billingProfile).toHaveBeenLastCalledWith(owner, "store-a");
   });
 
   it("preserva l’esito di conflitto della precondizione e inoltra solo azioni Stripe valide", async () => {

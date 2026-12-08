@@ -1,14 +1,17 @@
 // @vitest-environment node
+import type { RestaurantBillingProfile } from "@pizzaos/domain";
 import { randomUUID } from "node:crypto";
-import Fastify from "fastify";
+import Fastify, { type FastifyRequest } from "fastify";
 import { Pool } from "pg";
 import Stripe from "stripe";
 import { afterAll, expect, it, vi } from "vitest";
 import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-ordering-repository";
 import { databaseSchemaSql } from "./database-schema/schema";
+import { buildOrderingApp } from "./http-app";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { createOrderingService } from "./ordering-service";
 import { recoverInvoiceIssueDates } from "./restaurant-onboarding/recover-invoice-issue-dates";
+import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import type { OrderingPayments } from "./ordering-contract";
 
@@ -39,10 +42,11 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const superadmin = { id: "super", email: "super@example.test", name: "Super admin" };
   const owner = { id: "owner", email: "owner@example.test", name: "Titolare" };
   const collaborator = { id: "collaborator", email: "collaborator@example.test", name: "Collaboratore" };
+  const foreignOwner = { id: "foreign", email: "foreign@example.test", name: "Altro titolare" };
   const now = Math.floor(Date.now() / 1000);
   const subscription = {
     object: "subscription", id: "sub_fixture", status: "active", customer: "cus_fixture", metadata: { pizzaosRegistration: "" },
-    latest_invoice: "in_first", current_period_end: now + 30 * 86400, cancel_at_period_end: false,
+    latest_invoice: "in_first", current_period_end: now + 30 * 86400, cancel_at_period_end: false, default_payment_method: null as string | null,
     items: { data: [{ price: { id: "price_grow" }, quantity: 1 }] }
   };
   const firstInvoice = {
@@ -51,16 +55,43 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     amount_paid: 9900, amount_remaining: 0, number: "FIRST", total: 9900, created: now - 86400,
     effective_at: now - 3600, status_transitions: { paid_at: now, finalized_at: now - 7200 },
     hosted_invoice_url: "https://invoice.stripe.com/first",
+    invoice_pdf: "https://pay.stripe.com/invoice/test/first/pdf",
+    due_date: null,
+    customer_name: "Pizzeria all’emissione", customer_email: "original@example.test",
+    payment_intent: null as string | null,
     subscription_details: { metadata: subscription.metadata }
   };
   const renewalInvoice = {
     ...firstInvoice, id: "in_renewal", status: "open", billing_reason: "subscription_cycle", amount_paid: 0, amount_remaining: 9900,
-    number: "SECOND", effective_at: null, status_transitions: { paid_at: 0, finalized_at: now - 60 }
+    number: "SECOND", effective_at: null, status_transitions: { paid_at: 0, finalized_at: now - 60 },
+    invoice_pdf: "https://pay.stripe.com/invoice/test/second/pdf",
+    payment_intent: "pi_renewal"
   };
   const draftInvoice = {
     ...renewalInvoice, id: "in_draft", status: "draft", number: null,
-    status_transitions: { paid_at: null, finalized_at: null }
+    status_transitions: { paid_at: null, finalized_at: null }, invoice_pdf: null
   };
+  const expiredInvoice = { ...renewalInvoice, id: "in_expired", number: "EXPIRED", payment_intent: null,
+    status_transitions: { paid_at: 0, finalized_at: now - 60 } };
+  const foreignInvoice = { ...firstInvoice, id: "in_foreign", customer: "cus_foreign" };
+  const savedCard = { id: "pm_saved", type: "card", livemode: false, customer: "cus_fixture", card: { brand: "visa", last4: "4242", exp_month: 8, exp_year: 2030 } };
+  const newCard = { id: "pm_new", type: "card", livemode: false, customer: "cus_fixture", card: { brand: "mastercard", last4: "4444", exp_month: 9, exp_year: 2031 } };
+  const customer = {
+    object: "customer", id: "cus_fixture", name: "Pizzeria iniziale", email: "original@example.test",
+    address: { line1: "Via Roma 1", line2: "Scala A", city: "Milano", state: "MI", postal_code: "20121", country: "IT" },
+    invoice_settings: { default_payment_method: savedCard.id }
+  };
+  const taxIds = [{ id: "txi_old", type: "eu_vat", value: "IT11111111111" }, { id: "txi_other", type: "us_ein", value: "12-3456789" }];
+  const taxIdIdempotency = new Map<string, { id: string; type: string; value: string }>();
+  const setupIntent = { id: "seti_billing", object: "setup_intent", customer: customer.id, livemode: false, usage: "off_session",
+    client_secret: "seti_billing_secret_fixture", payment_method: newCard.id, status: "requires_action", metadata: {} };
+  const paymentIntent = { id: renewalInvoice.payment_intent, object: "payment_intent", customer: customer.id, invoice: renewalInvoice.id,
+    client_secret: "pi_renewal_secret_fixture", payment_method: null as string | null, amount: 9900, currency: "eur",
+    status: "requires_payment_method", livemode: false, confirmation_method: "automatic", payment_method_types: ["card"] };
+  let loseProfileResponse = false;
+  let loseVatResponse = false;
+  let profileUpdates = 0;
+  let subscriptionUpdates = 0;
   let checkoutCreates = 0;
   let customerCreates = 0;
   let completed = false;
@@ -78,6 +109,57 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   fake.get("/v1/prices/price_grow", async () => ({ id: "price_grow", active: true, currency: "eur", unit_amount: 9900,
     type: "recurring", recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } }));
   fake.post("/v1/customers", async () => { customerCreates++; return { id: "cus_fixture" }; });
+  fake.get("/v1/customers/cus_fixture", async () => customer);
+  fake.post("/v1/customers/cus_fixture", async (request, reply) => {
+    if (!(request.body instanceof URLSearchParams)) throw new Error("Aggiornamento cliente inatteso.");
+    const form = request.body;
+    for (const key of ["name", "email"] as const) {
+      if (form.has(key)) customer[key] = form.get(key) ?? "";
+    }
+    for (const key of ["line1", "line2", "city", "state", "postal_code", "country"] as const) {
+      if (form.has(`address[${key}]`)) customer.address[key] = form.get(`address[${key}]`) ?? "";
+    }
+    const defaultCard = form.get("invoice_settings[default_payment_method]");
+    if (defaultCard) customer.invoice_settings.default_payment_method = defaultCard;
+    profileUpdates++;
+    if (loseProfileResponse) {
+      loseProfileResponse = false;
+      return reply.code(500).send({ error: { type: "api_error", message: "Risposta simulata persa" } });
+    }
+    return customer;
+  });
+  fake.get("/v1/customers/cus_fixture/tax_ids", async () => ({ object: "list", data: taxIds, has_more: false }));
+  fake.post("/v1/customers/cus_fixture/tax_ids", async (request, reply) => {
+    if (!(request.body instanceof URLSearchParams)) throw new Error("Identificativo fiscale inatteso.");
+    const key = request.headers["idempotency-key"];
+    const replay = typeof key === "string" ? taxIdIdempotency.get(key) : undefined;
+    if (replay) return replay;
+    const taxId = { id: `txi_${randomUUID()}`, type: request.body.get("type") ?? "", value: request.body.get("value") ?? "" };
+    taxIds.push(taxId);
+    if (typeof key === "string") taxIdIdempotency.set(key, taxId);
+    if (loseVatResponse) {
+      loseVatResponse = false;
+      return reply.code(500).send({ error: { type: "api_error", message: "Risposta simulata persa" } });
+    }
+    return taxId;
+  });
+  fake.delete<{ Params: { id: string } }>("/v1/customers/cus_fixture/tax_ids/:id", async request => {
+    const index = taxIds.findIndex(taxId => taxId.id === request.params.id);
+    if (index >= 0) taxIds.splice(index, 1);
+    return { id: request.params.id, deleted: true };
+  });
+  fake.post("/v1/setup_intents", async request => {
+    if (!(request.body instanceof URLSearchParams)) throw new Error("Verifica carta inattesa.");
+    setupIntent.metadata = Object.fromEntries([...request.body].flatMap(([key, value]) => {
+      const field = /^metadata\[([^\]]+)\]$/.exec(key)?.[1];
+      return field ? [[field, value]] : [];
+    }));
+    return setupIntent;
+  });
+  fake.get("/v1/setup_intents/seti_billing", async () => setupIntent);
+  fake.get("/v1/payment_methods/pm_saved", async () => savedCard);
+  fake.get("/v1/payment_methods/pm_new", async () => newCard);
+  fake.get("/v1/payment_intents/pi_renewal", async () => paymentIntent);
   fake.get("/v1/checkout/sessions", async () => ({ data: checkoutCreates ? [checkout()] : [] }));
   fake.post("/v1/checkout/sessions", async request => {
     checkoutCreates++;
@@ -90,17 +172,26 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   fake.get("/v1/subscriptions/sub_fixture", async () => subscription);
   fake.post("/v1/subscriptions/sub_fixture", async (request, reply) => {
     if (!(request.body instanceof URLSearchParams)) throw new Error("Disdetta inattesa.");
-    subscription.cancel_at_period_end = request.body.get("cancel_at_period_end") === "true";
+    if (request.body.has("cancel_at_period_end")) {
+      subscriptionUpdates++;
+      subscription.cancel_at_period_end = request.body.get("cancel_at_period_end") === "true";
+    }
+    if (request.body.has("default_payment_method")) subscription.default_payment_method = request.body.get("default_payment_method");
     if (loseRenewalResponse) return reply.code(500).send({ error: { type: "api_error", message: "Risposta simulata persa" } });
     return subscription;
   });
   fake.get("/v1/invoices/in_first", async () => firstInvoice);
-  fake.get("/v1/invoices/in_renewal", async () => renewalInvoice);
+  fake.get("/v1/invoices/in_renewal", async request => {
+    const search = new URL(request.url, "http://localhost").searchParams;
+    return search.getAll("expand[]").some(value => value.startsWith("payment_intent"))
+      ? { ...renewalInvoice, payment_intent: paymentIntent } : renewalInvoice;
+  });
   fake.get("/v1/invoices/in_draft", async () => draftInvoice);
+  fake.get("/v1/invoices/in_expired", async () => expiredInvoice);
+  fake.get("/v1/invoices/in_foreign", async () => foreignInvoice);
   fake.post("/v1/accounts", async () => account());
   fake.get("/v1/accounts/acct_fixture", async () => account());
   fake.post("/v1/account_links", async () => { accountLinkCreates++; return { url: "https://connect.stripe.com/setup/fixture" }; });
-  fake.post("/v1/billing_portal/sessions", async () => ({ url: "https://billing.stripe.com/fixture" }));
   const stripeBase = new URL(await fake.listen({ host: "127.0.0.1", port: 0 }));
   cleanup.push(() => fake.close());
   const stripe = new Stripe("sk_test_fixture", { host: stripeBase.hostname, port: Number(stripeBase.port), protocol: "http", maxNetworkRetries: 0 });
@@ -111,8 +202,13 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const ordering = createOrderingService({ repository, payments, superadminEmails: [superadmin.email] });
   const onboarding = createRestaurantOnboarding({ pool, stripe, repository, ordering, superadminEmails: [superadmin.email],
     orderingDomain: "example.test", configuration: { adminOrigin, priceId: "price_grow", connectClientId: "ca_fixture",
-      connectWebhookSecret: "whsec_fixture", portalConfigurationId: "bpc_fixture" } });
+      connectWebhookSecret: "whsec_fixture" } });
   const { port } = onboarding;
+  const authenticate = async (request: FastifyRequest) =>
+    [owner, collaborator, foreignOwner, superadmin].find(actor => actor.id === request.headers["x-test-actor"]) ?? null;
+  const app = buildOrderingApp({ service: ordering, authenticate, authorizeProxy: () => true });
+  registerRestaurantOnboardingRoutes(app, { authenticate, onboarding: port });
+  cleanup.push(() => app.close());
   function stripeEvent(type: string, object: object, created = now, connected = false) {
     const payload = JSON.stringify({ id: randomUUID(), object: "event", type, data: { object }, created, livemode: false,
       ...(connected ? { account: "acct_fixture" } : {}) });
@@ -139,6 +235,16 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const storeId = (await port.registration(owner)).registration?.storeId;
   expect(storeId).toBeTruthy();
   if (!storeId) throw new Error("Sede non creata.");
+  const storePath = `/v1/pilot/restaurant-onboarding/stores/${storeId}`;
+  const inject = (actor: { id: string } | null, method: "GET" | "PATCH" | "POST", path: string, payload?: object) =>
+    app.inject({ method, url: storePath + path, headers: { origin: adminOrigin, "x-pizzaos-origin": adminOrigin,
+      ...(actor ? { "x-test-actor": actor.id } : {}) }, ...(payload ? { payload } : {}) });
+  const readBilling = async () => {
+    const response = await inject(owner, "GET", "/billing");
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    return response.json<RestaurantBillingProfile>();
+  };
   expect((await ordering.session(owner)).storeIds).toEqual([storeId]);
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "active", connectStatus: "not_connected", invoices: [{ id: "in_first" }] });
   expect(await port.store(owner, storeId)).not.toHaveProperty("publication");
@@ -153,8 +259,97 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await expect(port.store(collaborator, storeId)).rejects.toMatchObject({ code: "forbidden" });
   await ordering.invite(superadmin, storeId, collaborator.email);
   expect(await port.store(collaborator, storeId)).toMatchObject({ canManage: false, invoices: [], email: null });
-  await expect(port.portal(collaborator, storeId)).rejects.toMatchObject({ code: "forbidden" });
-  await expect(port.portal(owner, storeId)).resolves.toEqual({ url: "https://billing.stripe.com/fixture" });
+  const activeStore = await inject(owner, "GET", "");
+  expect(activeStore.statusCode, activeStore.body).toBe(200);
+  expect(activeStore.json()).toMatchObject({ canManageBilling: true, invoices: expect.arrayContaining([expect.objectContaining({ id: "in_first", hasPdf: true })]) });
+  const firstPdf = "/billing/invoices/in_first/pdf";
+  expect((await inject(null, "GET", "/billing")).statusCode).toBe(401);
+  for (const actor of [collaborator, foreignOwner]) {
+    for (const [method, path, payload] of [
+      ["GET", "/billing"],
+      ["PATCH", "/billing/details", { name: { expected: "Pizzeria iniziale", value: "Intrusione" } }],
+      ["POST", "/billing/card/setup", { requestId: randomUUID() }],
+      ["POST", "/billing/invoices/in_first/payment", { method: "new", expectedDueCents: 9900 }],
+      ["GET", firstPdf],
+      ["POST", "/renewal", { expected: true, enabled: false, expectedPeriodEndsAt: new Date(subscription.current_period_end * 1000).toISOString() }]
+    ] as const) {
+      const denied = await inject(actor, method, path, payload);
+      expect(denied.statusCode, denied.body).toBe(403);
+      expect(denied.json()).toMatchObject({ code: "forbidden" });
+    }
+  }
+  for (const actor of [owner, superadmin]) {
+    const pdf = await inject(actor, "GET", firstPdf);
+    expect(pdf.statusCode, pdf.body).toBeGreaterThanOrEqual(300);
+    expect(pdf.statusCode, pdf.body).toBeLessThan(400);
+    expect(pdf.headers.location).toBe(firstInvoice.invoice_pdf);
+    expect(pdf.headers["cache-control"]).toContain("no-store");
+  }
+  for (const invoiceId of [draftInvoice.id, foreignInvoice.id]) {
+    const missingPdf = await inject(owner, "GET", `/billing/invoices/${invoiceId}/pdf`);
+    expect(missingPdf.statusCode, missingPdf.body).toBe(404);
+  }
+  const profile = await readBilling();
+  expect(profile).toMatchObject({ details: { name: "Pizzeria iniziale", email: "original@example.test", line2: "Scala A" },
+    vatIds: expect.arrayContaining([{ id: "txi_old", value: "IT11111111111" }]), card: { revision: expect.any(String), brand: "visa", last4: "4242", expMonth: 8, expYear: 2030 } });
+  if (!profile.card) throw new Error("Carta di rinnovo iniziale assente.");
+  const saveDetails = (payload: object) => inject(owner, "PATCH", "/billing/details", payload);
+  const independent = await Promise.all([
+    saveDetails({ email: { expected: "original@example.test", value: "nuova@example.test" } }),
+    saveDetails({ name: { expected: "Pizzeria iniziale", value: "Ragione sociale nuova" } })
+  ]);
+  expect(independent.map(result => result.statusCode)).toEqual([200, 200]);
+  expect((await readBilling()).details).toMatchObject({ email: "nuova@example.test", name: "Ragione sociale nuova", line2: "Scala A" });
+  const conflicting = await Promise.all([
+    saveDetails({ city: { expected: "Milano", value: "Monza" } }),
+    saveDetails({ city: { expected: "Milano", value: "Bergamo" }, line2: { expected: "Scala A", value: null } })
+  ]);
+  expect(conflicting.map(result => result.statusCode).sort()).toEqual([200, 409]);
+  const winningCity = conflicting[0].statusCode === 200 ? "Monza" : "Bergamo";
+  expect(conflicting.find(result => result.statusCode === 409)?.json()).toMatchObject({ code: "revision_conflict" });
+  const updatedDetails = (await readBilling()).details;
+  expect(updatedDetails.city).toBe(winningCity);
+  expect(updatedDetails.line2).toBe(conflicting[0].statusCode === 200 ? "Scala A" : null);
+  loseProfileResponse = true;
+  const beforeLostProfile = profileUpdates;
+  const uncertainProfile = await saveDetails({ state: { expected: "MI", value: null } });
+  expect([200, 503]).toContain(uncertainProfile.statusCode);
+  const reconciledDetails = (await readBilling()).details;
+  expect(reconciledDetails).toMatchObject({ city: winningCity, line2: updatedDetails.line2 });
+  expect(reconciledDetails.state).toBeNull();
+  expect(profileUpdates).toBe(beforeLostProfile + 1);
+  expect(firstInvoice).toMatchObject({ customer_name: "Pizzeria all’emissione", customer_email: "original@example.test" });
+
+  const vatChange = { requestId: randomUUID(), expected: { id: "txi_old", value: "IT11111111111" }, value: "IT12345678903" };
+  loseVatResponse = true;
+  const uncertainVat = await inject(owner, "PATCH", "/billing/vat", vatChange);
+  expect([200, 503]).toContain(uncertainVat.statusCode);
+  const vatReplay = await inject(owner, "PATCH", "/billing/vat", vatChange);
+  expect(vatReplay.statusCode, vatReplay.body).toBe(200);
+  expect((await readBilling()).vatIds).toEqual(expect.arrayContaining([{ id: expect.any(String), value: vatChange.value }]));
+  expect(taxIds.map(taxId => taxId.value).sort()).toEqual(["12-3456789", vatChange.value]);
+  const staleVat = await inject(owner, "PATCH", "/billing/vat", { ...vatChange, requestId: randomUUID(), value: null });
+  expect(staleVat.statusCode, staleVat.body).toBe(409);
+
+  const setupRequest = { requestId: randomUUID() };
+  const setup = await inject(owner, "POST", "/billing/card/setup", setupRequest);
+  expect(setup.statusCode, setup.body).toBe(200);
+  expect(setup.json()).toEqual({ id: setupIntent.id, clientSecret: setupIntent.client_secret });
+  const confirmCard = (expected: string | null) => inject(owner, "POST", "/billing/card/confirm", { setupId: setupIntent.id, expected });
+  const pendingCard = await confirmCard(profile.card.revision);
+  expect(pendingCard.statusCode, pendingCard.body).toBeGreaterThanOrEqual(400);
+  expect((await readBilling()).card).toMatchObject({ last4: "4242", revision: profile.card.revision });
+  setupIntent.status = "succeeded";
+  setupIntent.customer = "cus_foreign";
+  const foreignCard = await confirmCard(profile.card.revision);
+  expect(foreignCard.statusCode, foreignCard.body).toBeGreaterThanOrEqual(400);
+  setupIntent.customer = customer.id;
+  const confirmedCard = await confirmCard(profile.card.revision);
+  expect(confirmedCard.statusCode, confirmedCard.body).toBe(200);
+  const changedCard = (await readBilling()).card;
+  expect(changedCard).toMatchObject({ brand: "mastercard", last4: "4444", expMonth: 9, expYear: 2031 });
+  if (!changedCard) throw new Error("Carta di rinnovo aggiornata assente.");
+  expect(changedCard.revision).not.toEqual(profile.card.revision);
   await expect(port.publish(superadmin, storeId, "la-pizzeria")).rejects.toMatchObject({ code: "revision_conflict" });
   await expect(port.connect(collaborator, storeId, "new")).rejects.toMatchObject({ code: "forbidden" });
 
@@ -179,10 +374,23 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   allowCard = false;
   await onboarding.connectWebhook(stripeEvent("account.updated", account(), now, true));
   expect((await port.store(owner, storeId)).connectStatus).toBe("restricted");
-  await expect(port.renewal(superadmin, storeId, { expected: true, enabled: false })).resolves.toMatchObject({ billingStatus: "ending", renews: false });
-  await expect(port.renewal(superadmin, storeId, { expected: true, enabled: false })).rejects.toMatchObject({ code: "revision_conflict" });
+  const expectedPeriodEndsAt = new Date(subscription.current_period_end * 1000).toISOString();
+  const stalePeriod = await inject(owner, "POST", "/renewal", { expected: true, enabled: false,
+    expectedPeriodEndsAt: new Date((subscription.current_period_end - 86400) * 1000).toISOString() });
+  expect(stalePeriod.statusCode, stalePeriod.body).toBe(409);
+  expect(subscriptionUpdates).toBe(0);
+  const renewalRequests = await Promise.all([owner, superadmin].map(actor =>
+    inject(actor, "POST", "/renewal", { expected: true, enabled: false, ...(actor === owner ? { expectedPeriodEndsAt } : {}) })));
+  expect(renewalRequests.map(result => result.statusCode).sort()).toEqual([200, 409]);
+  expect(renewalRequests.find(result => result.statusCode === 200)?.json()).toMatchObject({ billingStatus: "ending", renews: false });
+  expect(renewalRequests.find(result => result.statusCode === 409)?.json()).toMatchObject({ code: "revision_conflict" });
+  expect(subscriptionUpdates).toBe(1);
   loseRenewalResponse = true;
-  await expect(port.renewal(superadmin, storeId, { expected: false, enabled: true })).resolves.toMatchObject({ billingStatus: "active", renews: true });
+  const resumed = await inject(owner, "POST", "/renewal", { expected: false, enabled: true, expectedPeriodEndsAt });
+  expect([200, 503]).toContain(resumed.statusCode);
+  expect((await inject(owner, "GET", "")).json()).toMatchObject({ billingStatus: "active", renews: true });
+  expect(subscriptionUpdates).toBe(2);
+  loseRenewalResponse = false;
 
   subscription.latest_invoice = renewalInvoice.id;
   subscription.status = "past_due";
@@ -195,11 +403,48 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
       expect.objectContaining({ id: "in_renewal", issuedAt: new Date((now - 60) * 1000).toISOString() })
     ])
   });
+  const paymentPath = "/billing/invoices/in_renewal";
+  const outdatedAmount = await inject(owner, "POST", `${paymentPath}/payment`, { method: "new", expectedDueCents: 9800 });
+  expect(outdatedAmount.statusCode, outdatedAmount.body).toBe(409);
+  const outdatedCard = await inject(owner, "POST", `${paymentPath}/payment`, {
+    method: "saved", expectedDueCents: 9900, expectedCardRevision: profile.card.revision
+  });
+  expect(outdatedCard.statusCode, outdatedCard.body).toBe(409);
+  const [savedPayment, newPayment] = await Promise.all([
+    inject(owner, "POST", `${paymentPath}/payment`, {
+      method: "saved", expectedDueCents: 9900, expectedCardRevision: changedCard.revision
+    }),
+    inject(owner, "POST", `${paymentPath}/payment`, { method: "new", expectedDueCents: 9900 })
+  ]);
+  expect(savedPayment.statusCode, savedPayment.body).toBe(200);
+  expect(savedPayment.json()).toMatchObject({ status: "ready", clientSecret: paymentIntent.client_secret, paymentMethodId: newCard.id,
+    actionRequired: false });
+  expect(newPayment.statusCode, newPayment.body).toBe(200);
+  expect(newPayment.json()).toMatchObject({ status: "ready", clientSecret: paymentIntent.client_secret, paymentMethodId: null,
+    actionRequired: false });
+  paymentIntent.status = "requires_action";
+  paymentIntent.payment_method = savedCard.id;
+  const existingChallenge = await inject(owner, "POST", `${paymentPath}/payment`, { method: "new", expectedDueCents: 9900 });
+  expect(existingChallenge.statusCode, existingChallenge.body).toBe(200);
+  expect(existingChallenge.json()).toEqual({ status: "ready", clientSecret: paymentIntent.client_secret, paymentMethodId: null,
+    actionRequired: true, actionCard: { brand: "visa", last4: "4242" } });
+  paymentIntent.status = "processing";
+  const processing = await inject(owner, "POST", `${paymentPath}/reconcile`);
+  expect(processing.statusCode, processing.body).toBe(200);
+  expect(processing.json()).toEqual({ status: "processing" });
+  expect((await inject(owner, "GET", "")).json()).toMatchObject({
+    invoices: expect.arrayContaining([expect.objectContaining({ id: "in_renewal", status: "open" })])
+  });
   renewalInvoice.status = "paid";
   renewalInvoice.amount_paid = 9900;
   renewalInvoice.amount_remaining = 0;
   renewalInvoice.status_transitions.paid_at = now;
   subscription.status = "active";
+  paymentIntent.status = "succeeded";
+  const paid = await inject(owner, "POST", `${paymentPath}/reconcile`);
+  expect(paid.statusCode, paid.body).toBe(200);
+  expect(paid.json()).toEqual({ status: "paid" });
+  expect((await readBilling()).card).toMatchObject({ last4: "4444", revision: changedCard.revision });
   await onboarding.billingWebhook(stripeEvent("invoice.paid", renewalInvoice));
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 30));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "active", graceEndsAt: null });
@@ -233,4 +478,21 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   recover.mockClear();
   await expect(recoverInvoiceIssueDates(pool, recover)).resolves.toMatchObject({ updated: 0, concurrent: 0, failed: 0 });
   expect(recover).not.toHaveBeenCalled();
-}, 20000);
+
+  subscription.latest_invoice = expiredInvoice.id;
+  subscription.current_period_end = now - 60;
+  subscription.status = "canceled";
+  await onboarding.billingWebhook(stripeEvent("invoice.finalized", expiredInvoice, now + 60));
+  await onboarding.billingWebhook(stripeEvent("customer.subscription.deleted", subscription, now + 61));
+  expect((await inject(owner, "GET", "")).json()).toMatchObject({ billingStatus: "ended" });
+  expiredInvoice.status = "paid";
+  expiredInvoice.amount_paid = 9900;
+  expiredInvoice.amount_remaining = 0;
+  expiredInvoice.status_transitions.paid_at = now + 62;
+  const paidAfterExpiry = await inject(owner, "POST", "/billing/invoices/in_expired/reconcile");
+  expect(paidAfterExpiry.statusCode, paidAfterExpiry.body).toBe(200);
+  expect(paidAfterExpiry.json()).toEqual({ status: "paid" });
+  expect((await inject(owner, "GET", "")).json()).toMatchObject({
+    billingStatus: "ended", invoices: expect.arrayContaining([expect.objectContaining({ id: "in_expired", status: "paid" })])
+  });
+}, 60000);

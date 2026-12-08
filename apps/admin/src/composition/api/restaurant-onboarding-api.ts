@@ -1,6 +1,11 @@
 import type {
-  RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview
+  RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
+  RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
+  RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
+  RestaurantRegistrationView, RestaurantStoreOverview
 } from "@pizzaos/domain";
+
+const basePath = "/api/pilot/v1/pilot/restaurant-onboarding";
 
 export class RestaurantOnboardingApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -11,7 +16,7 @@ export class RestaurantOnboardingApiError extends Error {
 
 async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   try {
-    const response = await fetch(`/api/pilot/v1/pilot/restaurant-onboarding${path}`, {
+    const response = await fetch(`${basePath}${path}`, {
       method, signal, cache: "no-store", credentials: "same-origin",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body)
@@ -31,6 +36,9 @@ async function request<T>(path: string, method = "GET", body?: unknown, signal?:
 }
 
 function storePath(storeId: string) { return `/stores/${encodeURIComponent(storeId)}`; }
+function invoicePath(storeId: string, invoiceId: string) {
+  return `${storePath(storeId)}/billing/invoices/${encodeURIComponent(invoiceId)}`;
+}
 
 export const restaurantOnboardingApi = {
   registration: (signal?: AbortSignal) => request<RestaurantRegistrationView>("/registration", "GET", undefined, signal),
@@ -45,9 +53,23 @@ export const restaurantOnboardingApi = {
   },
   store: (storeId: string, signal?: AbortSignal) => request<RestaurantStoreOverview>(storePath(storeId), "GET", undefined, signal),
   connect: (storeId: string, mode: "new" | "existing") => request<{ url: string }>(`${storePath(storeId)}/connect`, "POST", { mode }),
-  portal: (storeId: string) => request<{ url: string }>(`${storePath(storeId)}/portal`, "POST", {}),
-  renewal: (storeId: string, expected: boolean, enabled: boolean) =>
-    request<RestaurantStoreOverview>(`${storePath(storeId)}/renewal`, "POST", { expected, enabled }),
+  billingProfile: (storeId: string, signal?: AbortSignal) =>
+    request<RestaurantBillingProfile>(`${storePath(storeId)}/billing`, "GET", undefined, signal),
+  saveBillingDetails: (storeId: string, patch: RestaurantBillingDetailsPatch) =>
+    request<RestaurantBillingDetails>(`${storePath(storeId)}/billing/details`, "PATCH", patch),
+  saveBillingVat: (storeId: string, change: RestaurantBillingVatChange) =>
+    request<RestaurantBillingVat[]>(`${storePath(storeId)}/billing/vat`, "PATCH", change),
+  startCardSetup: (storeId: string, requestId: string) =>
+    request<RestaurantCardSetup>(`${storePath(storeId)}/billing/card/setup`, "POST", { requestId }),
+  confirmCardSetup: (storeId: string, confirmation: RestaurantCardSetupConfirmation) =>
+    request<RestaurantBillingCard>(`${storePath(storeId)}/billing/card/confirm`, "POST", confirmation),
+  invoicePdf: (storeId: string, invoiceId: string) => `${basePath}${invoicePath(storeId, invoiceId)}/pdf`,
+  prepareInvoicePayment: (storeId: string, invoiceId: string, choice: RestaurantInvoicePaymentChoice) =>
+    request<RestaurantInvoicePayment>(`${invoicePath(storeId, invoiceId)}/payment`, "POST", choice),
+  reconcileInvoicePayment: (storeId: string, invoiceId: string) =>
+    request<RestaurantInvoicePayment>(`${invoicePath(storeId, invoiceId)}/reconcile`, "POST", {}),
+  renewal: (storeId: string, expected: boolean, enabled: boolean, expectedPeriodEndsAt?: string) =>
+    request<RestaurantStoreOverview>(`${storePath(storeId)}/renewal`, "POST", { expected, enabled, expectedPeriodEndsAt }),
   publish: (storeId: string, subdomain: string) =>
     request<RestaurantStoreOverview>(`${storePath(storeId)}/publish`, "POST", { subdomain })
 };

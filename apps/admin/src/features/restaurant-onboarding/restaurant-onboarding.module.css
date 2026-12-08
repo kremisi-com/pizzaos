@@ -129,6 +129,32 @@
 }
 .actions { margin-bottom: 12px; }
 .invoices { margin-top: 16px; }
+.vat,
+.paymentPanel {
+  border-top: 1px solid var(--pizzaos-color-border);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.vat ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.vat li,
+.invoiceActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cardField {
+  width: min(100%, 480px);
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+}
+.cardField:focus-within { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.paymentChoice { display: grid; gap: 10px; padding: 0; border: 0; }
+.paymentChoice legend { margin-bottom: 8px; font-weight: 600; }
+.paymentChoice label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.paymentChoice span { color: var(--pizzaos-color-foreground-muted); }
 .storeSection { margin: 0 0 20px; }
 .billingWarning,
 .billingSuspended {

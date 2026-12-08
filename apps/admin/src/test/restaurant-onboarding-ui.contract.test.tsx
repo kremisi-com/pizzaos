@@ -1,11 +1,29 @@
-import type { RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { RestaurantBillingDetails, RestaurantBillingProfile, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
+import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RestaurantRegistrationScreen } from "../features/restaurant-onboarding/registration";
+import type { RestaurantBillingApi } from "../features/restaurant-onboarding/billing-contract";
 import { RestaurantPlatformProvider, RestaurantPlatformScreen } from "../features/restaurant-onboarding/platform";
 import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
 
-afterEach(() => cleanup());
+const stripe = vi.hoisted(() => ({
+  confirmCardPayment: vi.fn(),
+  card: { fixture: "card-element" }
+}));
+vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: vi.fn(async () => stripe) }));
+vi.mock("@stripe/react-stripe-js", () => ({
+  Elements: ({ children }: { children: ReactNode }) => children,
+  CardElement: () => null,
+  useStripe: () => stripe,
+  useElements: () => ({ getElement: () => stripe.card })
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  stripe.confirmCardPayment.mockReset();
+});
 
 const details: RestaurantRegistrationInput = {
   firstName: "Giulia", lastName: "Rossi", phone: "+39 02123456", restaurantName: "Pizzeria Alfa", address: "Via Roma 1, Milano"
@@ -17,9 +35,36 @@ const store: RestaurantStoreOverview = {
   billingStatus: "active", connectStatus: "ready", renews: true, periodEndsAt: "2027-01-08T00:00:00.000Z",
   graceEndsAt: null, publishedAt: null, subdomain: null, canPublish: true, canManage: true, invoices: [{
     id: "in_test", number: "01", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
-    createdAt: "2026-12-08T10:00:00.000Z", issuedAt: "2026-12-08T10:00:00.000Z", paidAt: "2026-12-08T10:00:01.000Z", url: "https://invoice.stripe.com/test"
+    createdAt: "2026-12-08T10:00:00.000Z", issuedAt: "2026-12-08T10:00:00.000Z", paidAt: "2026-12-08T10:00:01.000Z",
+    url: "https://invoice.stripe.com/test", hasPdf: true
   }]
 };
+const profile: RestaurantBillingProfile = {
+  details: { name: "Ragione Alfa", email: "fatture@example.test", line1: "Via Roma 1", line2: null, city: "Milano", state: "MI", postalCode: "20121", country: "IT" },
+  vatIds: [],
+  card: { revision: "card-a", brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 }
+};
+
+function billingFixture() {
+  return {
+    store: vi.fn(async () => store),
+    billingProfile: vi.fn<RestaurantBillingApi["billingProfile"]>(async () => profile),
+    invoicePdf: vi.fn((storeId: string, invoiceId: string) => `/api/sedi/${storeId}/fatture/${invoiceId}/pdf`),
+    renewal: vi.fn<RestaurantBillingApi["renewal"]>(),
+    saveBillingDetails: vi.fn<RestaurantBillingApi["saveBillingDetails"]>(),
+    saveBillingVat: vi.fn<RestaurantBillingApi["saveBillingVat"]>(),
+    startCardSetup: vi.fn<RestaurantBillingApi["startCardSetup"]>(),
+    confirmCardSetup: vi.fn<RestaurantBillingApi["confirmCardSetup"]>(),
+    prepareInvoicePayment: vi.fn<RestaurantBillingApi["prepareInvoicePayment"]>(),
+    reconcileInvoicePayment: vi.fn<RestaurantBillingApi["reconcileInvoicePayment"]>()
+  } satisfies RestaurantBillingApi;
+}
+
+function subscriptionProps(overview = store, isSuperadmin = false) {
+  if (!overview.storeId) throw new Error("Sede del test assente.");
+  return { overview, storeId: overview.storeId, reading: false, error: "", isSuperadmin,
+    onRefresh: vi.fn(), onOverview: vi.fn(), api: billingFixture() };
+}
 
 it("requests account details before showing the complete recurring plan", async () => {
   const read = vi.fn(async (): Promise<RestaurantRegistrationView> => ({ plan, registration: null }));
@@ -48,21 +93,23 @@ it("continues from confirmed payment to the same restaurant's Stripe setup", asy
     .toBe("/operazioni/integrazioni?sede=sede-a");
 });
 
-it("keeps the restaurant Stripe connection separate from invoices and the SaaS billing portal", () => {
+it("keeps the restaurant Stripe connection separate from native subscription and invoice actions", async () => {
   const shared = { overview: { ...store, connectStatus: "not_connected" as const }, reading: false, error: "", isSuperadmin: false, onRefresh: vi.fn() };
   const stripe = render(<StoreStripePanel {...shared} onConnect={vi.fn()} />);
   expect(screen.getByRole("button", { name: "Collega un conto esistente" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Apri un conto Stripe" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Fatture Stripe" })).toBeNull();
   stripe.unmount();
-  render(<StoreSubscriptionPanel {...shared} onPortal={vi.fn()} />);
-  expect(screen.getByRole("button", { name: "Gestisci abbonamento su Stripe" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Apri fattura 01" }).getAttribute("href")).toBe("https://invoice.stripe.com/test");
+  const props = subscriptionProps({ ...shared.overview, canManageBilling: true });
+  render(<StoreSubscriptionPanel {...props} />);
+  expect(await screen.findByRole("heading", { name: "Carta di rinnovo" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Dati di fatturazione" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /Scarica PDF/ }).getAttribute("href")).toBe("/api/sedi/sede-a/fatture/in_test/pdf");
   expect(screen.queryByRole("button", { name: "Collega un conto esistente" })).toBeNull();
 });
 
 it("offers a subscription reload only after a read failure", () => {
-  const props = { overview: store, reading: false, error: "", isSuperadmin: true, onRefresh: vi.fn(), onPortal: vi.fn() };
+  const props = subscriptionProps(store, true);
   const view = render(<StoreSubscriptionPanel {...props} />);
   expect(screen.queryByRole("button")).toBeNull();
 
@@ -73,6 +120,122 @@ it("offers a subscription reload only after a read failure", () => {
 
   view.rerender(<StoreSubscriptionPanel {...props} error={error} reading />);
   expect(screen.queryByRole("button", { name: "Riprova" })).toBeNull();
+});
+
+it("shows invoices to a superadmin visiting the store and keeps owner actions private", () => {
+  const props = subscriptionProps({ ...store, canManageBilling: false }, true);
+  const view = render(<StoreSubscriptionPanel {...props} />);
+  expect(screen.getByRole("link", { name: /Scarica PDF/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cambia carta" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Programma disdetta" })).toBeNull();
+  expect(props.api.billingProfile).not.toHaveBeenCalled();
+
+  view.rerender(<StoreSubscriptionPanel {...props} overview={{ ...props.overview, canManage: false, invoices: [] }} isSuperadmin={false} />);
+  expect(screen.queryByRole("link", { name: /Scarica PDF/ })).toBeNull();
+  expect(props.api.billingProfile).not.toHaveBeenCalled();
+});
+
+it("requires the holder's confirmation before scheduling renewal cancellation", async () => {
+  const props = subscriptionProps({ ...store, canManageBilling: true, periodEndsAt: "2099-01-08T00:00:00.000Z" });
+  const confirmed: RestaurantStoreOverview = { ...props.overview, renews: false, billingStatus: "ending" };
+  props.api.renewal.mockResolvedValue(confirmed);
+  render(<StoreSubscriptionPanel {...props} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Programma disdetta" }));
+  expect(props.api.renewal).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+  expect(props.api.renewal).toHaveBeenCalledWith("sede-a", true, false, props.overview.periodEndsAt);
+  await waitFor(() => expect(props.onOverview).toHaveBeenCalledWith(confirmed));
+});
+
+it("sends changed billing fields with their expected values and ignores a late save after changing stores", async () => {
+  const props = subscriptionProps({ ...store, canManageBilling: true });
+  const otherStore = { ...props.overview, storeId: "sede-b" };
+  let resolveSave: ((updated: RestaurantBillingDetails) => void) | undefined;
+  props.api.billingProfile.mockImplementation(async (storeId?: string) =>
+    storeId === "sede-b" ? { ...profile, details: { ...profile.details, name: "Ragione Beta" } } : profile);
+  props.api.saveBillingDetails.mockImplementation(async () => new Promise(resolve => { resolveSave = resolve; }));
+  const view = render(<StoreSubscriptionPanel {...props} />);
+  const field = await screen.findByDisplayValue("Ragione Alfa");
+  fireEvent.change(field, { target: { value: "Ragione Alfa aggiornata" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(props.api.saveBillingDetails).toHaveBeenCalledWith("sede-a", { name: { expected: "Ragione Alfa", value: "Ragione Alfa aggiornata" } });
+  view.rerender(<StoreSubscriptionPanel {...props} storeId="sede-b" overview={otherStore} />);
+  expect(await screen.findByDisplayValue("Ragione Beta")).toBeTruthy();
+  await act(async () => resolveSave?.({ ...profile.details, name: "Ragione Alfa aggiornata" }));
+  expect(screen.getByDisplayValue("Ragione Beta")).toBeTruthy();
+  expect(screen.queryByDisplayValue("Ragione Alfa aggiornata")).toBeNull();
+});
+
+it("reconciles a lost billing response with a fresh read and keeps independent changes", async () => {
+  const props = subscriptionProps({ ...store, canManageBilling: true });
+  let authoritative = profile;
+  props.api.billingProfile.mockImplementation(async () => authoritative);
+  props.api.saveBillingDetails.mockImplementation(async () => {
+    authoritative = { ...profile, details: { ...profile.details, name: "Ragione Alfa aggiornata", email: "contabilita@example.test" } };
+    throw new Error("Connessione persa dopo il salvataggio.");
+  });
+  render(<StoreSubscriptionPanel {...props} />);
+  fireEvent.change(await screen.findByDisplayValue("Ragione Alfa"), { target: { value: "Ragione Alfa aggiornata" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(await screen.findByText("Esito del salvataggio da verificare. Le modifiche inserite sono conservate.")).toBeTruthy();
+  expect(screen.getByDisplayValue("Ragione Alfa aggiornata")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(await screen.findByDisplayValue("contabilita@example.test")).toBeTruthy();
+  expect(screen.getByDisplayValue("Ragione Alfa aggiornata")).toBeTruthy();
+  expect(props.api.saveBillingDetails).toHaveBeenCalledOnce();
+});
+
+function openInvoiceFixture() {
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_test_fixture");
+  const [invoice] = store.invoices;
+  const openInvoice: RestaurantStoreOverview["invoices"][number] = { ...invoice, status: "open", paidAt: null, paidCents: 0, dueCents: 9900 };
+  return subscriptionProps({ ...store, canManageBilling: true, invoices: [openInvoice] });
+}
+
+it.each(["saved", "new"] as const)("confirms an invoice with the %s card and reconciles the result", async method => {
+  const props = openInvoiceFixture();
+  const paymentMethodId = method === "saved" ? "pm_saved" : null;
+  props.api.prepareInvoicePayment.mockResolvedValue({
+    status: "ready", clientSecret: "pi_secret", paymentMethodId, actionRequired: false
+  });
+  props.api.reconcileInvoicePayment.mockResolvedValue({ status: "paid" });
+  props.api.store.mockResolvedValue(store);
+  stripe.confirmCardPayment.mockResolvedValue({ paymentIntent: { status: "succeeded" } });
+  render(<StoreSubscriptionPanel {...props} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Paga fattura/ }));
+  const radio = await screen.findByRole("radio", { name: method === "saved" ? /Usa la carta di rinnovo/ : /Usa un’altra carta/ });
+  fireEvent.click(radio);
+  fireEvent.click(await screen.findByRole("button", { name: "Conferma" }));
+  expect(await screen.findByText("Pagamento della fattura confermato.")).toBeTruthy();
+  expect(props.api.prepareInvoicePayment).toHaveBeenCalledWith("sede-a", "in_test", {
+    method, expectedDueCents: 9900, ...(method === "saved" ? { expectedCardRevision: "card-a" } : {})
+  });
+  expect(stripe.confirmCardPayment).toHaveBeenCalledWith("pi_secret", { payment_method: paymentMethodId ?? { card: stripe.card } });
+  expect(props.api.reconcileInvoicePayment).toHaveBeenCalledWith("sede-a", "in_test");
+});
+
+it("asks again before continuing an existing card challenge and treats processing as unpaid", async () => {
+  const props = openInvoiceFixture();
+  props.api.prepareInvoicePayment.mockResolvedValue({
+    status: "ready", clientSecret: "pi_existing", paymentMethodId: null, actionRequired: true, actionCard: { brand: "visa", last4: "3456" }
+  });
+  props.api.reconcileInvoicePayment.mockResolvedValueOnce({ status: "processing" }).mockResolvedValueOnce({ status: "paid" });
+  stripe.confirmCardPayment.mockResolvedValue({ paymentIntent: { status: "processing" } });
+  render(<StoreSubscriptionPanel {...props} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Paga fattura/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Usa un’altra carta/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Conferma" }));
+  expect(await screen.findByText(/già in attesa di autenticazione/)).toBeTruthy();
+  expect(stripe.confirmCardPayment).not.toHaveBeenCalled();
+  expect(props.api.reconcileInvoicePayment).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+  expect(await screen.findByText("Pagamento in verifica. Controlla l’esito prima di riprovare.")).toBeTruthy();
+  expect(stripe.confirmCardPayment).toHaveBeenCalledWith("pi_existing");
+  expect(stripe.confirmCardPayment).toHaveBeenCalledOnce();
+  expect(screen.queryByText("Pagamento della fattura confermato.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Verifica esito" }));
+  expect(await screen.findByText("Pagamento della fattura confermato.")).toBeTruthy();
+  expect(stripe.confirmCardPayment).toHaveBeenCalledOnce();
 });
 
 it("shows a separate platform dashboard and waits for confirmed renewal changes", async () => {

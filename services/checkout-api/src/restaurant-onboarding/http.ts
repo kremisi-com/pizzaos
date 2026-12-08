@@ -1,5 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { IndividualActor, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
+import type {
+  IndividualActor, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
+  RestaurantBillingProfile, RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup,
+  RestaurantCardSetupConfirmation, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice,
+  RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview
+} from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 
 export interface RestaurantOnboardingPort {
@@ -10,8 +15,15 @@ export interface RestaurantOnboardingPort {
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
   store(actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview>;
   connect(actor: IndividualActor, storeId: string, mode: "new" | "existing"): Promise<{ url: string }>;
-  portal(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
-  renewal(actor: IndividualActor, storeId: string, input: { expected: boolean; enabled: boolean }): Promise<RestaurantStoreOverview>;
+  billingProfile(actor: IndividualActor, storeId: string): Promise<RestaurantBillingProfile>;
+  saveBillingDetails(actor: IndividualActor, storeId: string, input: RestaurantBillingDetailsPatch): Promise<RestaurantBillingDetails>;
+  saveBillingVat(actor: IndividualActor, storeId: string, input: RestaurantBillingVatChange): Promise<RestaurantBillingVat[]>;
+  startBillingCard(actor: IndividualActor, storeId: string, requestId: string): Promise<RestaurantCardSetup>;
+  confirmBillingCard(actor: IndividualActor, storeId: string, input: RestaurantCardSetupConfirmation): Promise<RestaurantBillingCard>;
+  invoicePdf(actor: IndividualActor, storeId: string, invoiceId: string): Promise<string>;
+  prepareInvoicePayment(actor: IndividualActor, storeId: string, invoiceId: string, input: RestaurantInvoicePaymentChoice): Promise<RestaurantInvoicePayment>;
+  reconcileInvoicePayment(actor: IndividualActor, storeId: string, invoiceId: string): Promise<RestaurantInvoicePayment>;
+  renewal(actor: IndividualActor, storeId: string, input: { expected: boolean; enabled: boolean; expectedPeriodEndsAt?: string }): Promise<RestaurantStoreOverview>;
   publish(actor: IndividualActor, storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
 }
 
@@ -21,14 +33,95 @@ const registrationFields = { firstName: textField(100), lastName: textField(100)
 const strict = (properties: Record<string, object>) => ({ type: "object", properties, additionalProperties: false });
 const body = (properties: Record<string, object>) => ({ body: { ...strict(properties), required: Object.keys(properties) } });
 
-function exactBody(keys: string[], fieldType: "string" | "boolean" = "string") {
+function exactBody(keys: string[]) {
   return async (request: FastifyRequest) => {
     const value = request.body;
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== keys.length
-      || keys.some(key => !Object.hasOwn(value, key) || typeof (value as Record<string, unknown>)[key] !== fieldType)) {
+      || keys.some(key => !Object.hasOwn(value, key) || typeof (value as Record<string, unknown>)[key] !== "string")) {
       throw new OrderingError("invalid_input", "Dati della richiesta non validi.");
     }
   };
+}
+
+function invalid(): never {
+  throw new OrderingError("invalid_input", "Dati della richiesta non validi.");
+}
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) invalid();
+  return value as Record<string, unknown>;
+}
+
+function fields(value: unknown, keys: string[]) {
+  const record = object(value);
+  if (Object.keys(record).length !== keys.length || keys.some(key => !Object.hasOwn(record, key))) invalid();
+  return record;
+}
+
+function identifier(value: unknown, prefix = "") {
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,120}$/.test(value) || !value.startsWith(prefix)) invalid();
+  return value;
+}
+
+const detailFields = {
+  name: 150, email: 254, line1: 200, line2: 200, city: 100, state: 100, postalCode: 32, country: 2
+} satisfies Record<keyof RestaurantBillingDetails, number>;
+
+function detailsPatch(value: unknown): RestaurantBillingDetailsPatch {
+  const record = object(value);
+  const patch: RestaurantBillingDetailsPatch = {};
+  for (const [field, raw] of Object.entries(record)) {
+    if (!Object.hasOwn(detailFields, field)) invalid();
+    const key = field as keyof RestaurantBillingDetails;
+    const change = fields(raw, ["expected", "value"]);
+    const expected = change.expected;
+    const replacement = change.value;
+    if (expected !== null && (typeof expected !== "string" || expected.length > 500)) invalid();
+    if (replacement === null && (key === "line2" || key === "state")) {
+      patch[key] = { expected, value: null };
+      continue;
+    }
+    if (typeof replacement !== "string" || [...replacement].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) invalid();
+    const text = replacement.trim();
+    if (!text || text.length > detailFields[key]
+      || (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text))
+      || (key === "country" && !/^[A-Z]{2}$/.test(text))) invalid();
+    patch[key] = { expected, value: text };
+  }
+  return patch;
+}
+
+function vatInput(value: unknown): RestaurantBillingVatChange {
+  const input = fields(value, ["requestId", "expected", "value"]);
+  const expected = input.expected === null ? null : fields(input.expected, ["id", "value"]);
+  if (expected && (typeof expected.value !== "string" || !/^[A-Z0-9]{3,32}$/.test(expected.value))) invalid();
+  const replacement = typeof input.value === "string" ? input.value.toUpperCase().replace(/\s/g, "") : input.value;
+  if (replacement !== null && (typeof replacement !== "string" || !/^[A-Z]{2}[A-Z0-9]{2,20}$/.test(replacement))) invalid();
+  if (!expected && replacement === null) invalid();
+  return { requestId: identifier(input.requestId), expected: expected
+    ? { id: identifier(expected.id, "txi_"), value: String(expected.value) } : null, value: replacement };
+}
+
+function paymentChoice(value: unknown): RestaurantInvoicePaymentChoice {
+  const method = object(value).method;
+  if (method !== "saved" && method !== "new") invalid();
+  const input = fields(value, method === "saved" ? ["method", "expectedDueCents", "expectedCardRevision"] : ["method", "expectedDueCents"]);
+  const expectedDueCents = input.expectedDueCents;
+  if (typeof expectedDueCents !== "number" || !Number.isSafeInteger(expectedDueCents) || expectedDueCents < 1) invalid();
+  return method === "saved" ? { method, expectedDueCents, expectedCardRevision: identifier(input.expectedCardRevision) }
+    : { method, expectedDueCents };
+}
+
+function renewalInput(value: unknown) {
+  const record = object(value);
+  const hasPeriod = Object.hasOwn(record, "expectedPeriodEndsAt");
+  const input = fields(value, hasPeriod ? ["expected", "enabled", "expectedPeriodEndsAt"] : ["expected", "enabled"]);
+  const { expected, enabled, expectedPeriodEndsAt } = input;
+  if (typeof expected !== "boolean" || typeof enabled !== "boolean") invalid();
+  if (!hasPeriod) return { expected, enabled };
+  if (typeof expectedPeriodEndsAt !== "string" || expectedPeriodEndsAt.length > 32
+    || !Number.isFinite(Date.parse(expectedPeriodEndsAt))) invalid();
+  return { expected, enabled, expectedPeriodEndsAt };
 }
 
 export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options: {
@@ -62,10 +155,36 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
     routes.post<{ Params: { id: string }; Body: { mode: "new" | "existing" } }>("/stores/:id/connect",
       { schema: body({ mode: { type: "string", enum: ["new", "existing"] } }), preValidation: exactBody(["mode"]) },
       async request => onboarding.connect(await actor(request), request.params.id, request.body.mode));
-    routes.post<{ Params: { id: string } }>("/stores/:id/portal", async request => onboarding.portal(await actor(request), request.params.id));
-    routes.post<{ Params: { id: string }; Body: { expected: boolean; enabled: boolean } }>("/stores/:id/renewal",
-      { schema: body({ expected: { type: "boolean" }, enabled: { type: "boolean" } }), preValidation: exactBody(["expected", "enabled"], "boolean") },
-      async request => onboarding.renewal(await actor(request), request.params.id, request.body));
+    routes.get<{ Params: { id: string } }>("/stores/:id/billing",
+      async request => onboarding.billingProfile(await actor(request), request.params.id));
+    routes.patch<{ Params: { id: string } }>("/stores/:id/billing/details",
+      async request => onboarding.saveBillingDetails(await actor(request), request.params.id, detailsPatch(request.body)));
+    routes.patch<{ Params: { id: string } }>("/stores/:id/billing/vat",
+      async request => onboarding.saveBillingVat(await actor(request), request.params.id, vatInput(request.body)));
+    routes.post<{ Params: { id: string } }>("/stores/:id/billing/card/setup", async request =>
+      onboarding.startBillingCard(await actor(request), request.params.id, identifier(fields(request.body, ["requestId"]).requestId)));
+    routes.post<{ Params: { id: string } }>("/stores/:id/billing/card/confirm", async request => {
+      const current = await actor(request);
+      const input = fields(request.body, ["setupId", "expected"]);
+      return onboarding.confirmBillingCard(current, request.params.id, {
+        setupId: identifier(input.setupId, "seti_"), expected: input.expected === null ? null : identifier(input.expected)
+      });
+    });
+    routes.get<{ Params: { id: string; invoiceId: string } }>("/stores/:id/billing/invoices/:invoiceId/pdf", async (request, reply) => {
+      const { id, invoiceId } = request.params;
+      const url = await onboarding.invoicePdf(await actor(request), id, identifier(invoiceId, "in_"));
+      return reply.header("referrer-policy", "no-referrer").redirect(url);
+    });
+    routes.post<{ Params: { id: string; invoiceId: string } }>("/stores/:id/billing/invoices/:invoiceId/payment", async request => {
+      const { id, invoiceId } = request.params;
+      return onboarding.prepareInvoicePayment(await actor(request), id, identifier(invoiceId, "in_"), paymentChoice(request.body));
+    });
+    routes.post<{ Params: { id: string; invoiceId: string } }>("/stores/:id/billing/invoices/:invoiceId/reconcile", async request => {
+      const { id, invoiceId } = request.params;
+      return onboarding.reconcileInvoicePayment(await actor(request), id, identifier(invoiceId, "in_"));
+    });
+    routes.post<{ Params: { id: string } }>("/stores/:id/renewal",
+      async request => onboarding.renewal(await actor(request), request.params.id, renewalInput(request.body)));
     routes.post<{ Params: { id: string }; Body: { subdomain: string } }>("/stores/:id/publish",
       { schema: body({ subdomain: textField(63) }), preValidation: exactBody(["subdomain"]) },
       async request => onboarding.publish(await actor(request), request.params.id, request.body.subdomain));
