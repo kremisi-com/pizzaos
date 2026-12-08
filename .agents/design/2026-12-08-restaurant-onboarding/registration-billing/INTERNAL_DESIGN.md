@@ -1,0 +1,3 @@
+# Disegno interno
+
+Il servizio lega una registrazione al soggetto autenticato. Per la fatturazione conserva riferimenti Customer, Checkout, Subscription e proiezioni fatture. Operazioni concorrenti sullo stesso flusso sono serializzate. Il pagamento è proiettato da eventi firmati e riferimenti provider autorizzati. La transazione di provisioning aggiunge configurazione iniziale e membership del titolare e aggiorna la registrazione. La pubblicazione e il blocco ordini usano gli stessi dati canonici. La UI rilegge senza dedurre conferma dai redirect. Esiti incerti e retry mantengono i riferimenti e precondizioni precedenti.

@@ -191,6 +191,23 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     expect(await dump(pool)).toEqual(before);
   }, 20000);
 
+  it('conserva il canone della sede mantenuta e rifiuta il reset in presenza di altre registrazioni', async () => {
+    const pool = await setup();
+    await pool.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned,paid_initial,subscription_id)
+      VALUES ('reg-a','1','owner@example.test','{}','A',true,true,'sub_a')`);
+    await pool.query("INSERT INTO pizzaos_restaurant_invoices VALUES ('in_a','reg-a','{}')");
+    const before = await dump(pool);
+    const report = await apply(pool);
+    for (const table of ["pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices"]) {
+      expect((await dump(pool))[table]).toEqual(before[table]);
+      expect(report.after[table]).toBe(1);
+    }
+    await pool.query("INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id) VALUES ('reg-b','2','other@example.test','{}','B')");
+    const other = await dump(pool);
+    await expect(resetDevelopmentData(pool, options)).rejects.toMatchObject({ code: "reset_restaurant_onboarding_present" });
+    expect(await dump(pool)).toEqual(other);
+  }, 30000);
+
   it('un errore tardivo durante la bonifica dello snapshot ripristina tutte le tabelle', async () => {
     const pool = await setup();
     await pool.query(`CREATE FUNCTION reject_reset_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$

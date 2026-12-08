@@ -1,0 +1,5 @@
+# Contratto HTTP
+
+DTO pubblici in `@pizzaos/domain`, file `src/restaurant-onboarding.ts`. Prefisso `/v1/pilot/restaurant-onboarding`. GET e PUT /registration leggono/salvano la propria registrazione. PUT richiede tutti i campi non nulli. Un secondo invio identico recupera la registrazione e un invio concorrente con dati diversi restituisce conflitto. POST /registration/checkout restituisce {url}. GET /platform (super admin) restituisce RestaurantPlatformOverview, con from/to opzionali nel formato data inclusiva. GET /stores/:id restituisce RestaurantStoreOverview ai membri, con fatture ai soli titolare e super admin. POST /stores/:id/portal (titolare) restituisce {url}. POST /stores/:id/renewal (super admin) accetta {expected,enabled} booleans e restituisce RestaurantStoreOverview. Fatture e importi sono in centesimi EUR.
+
+403 con ruolo/sede inadeguati, 409 con stato in conflitto, 503 quando provider o configurazione non permettono conferma. Nessuna promozione dei permessi da input browser. GET conserva stati canonici e non crea sessioni provider.

@@ -20,6 +20,9 @@ import { registerImageGenerationRoutes } from "./image-generation/http";
 import { registerCustomerProfileRoutes } from "./customer-profile";
 import { registerCustomerEngagementRoutes } from "./customer-engagement";
 import { registerCustomerMembershipRoutes, reconcileCustomerMembershipWebhook } from "./customer-memberships";
+import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
+import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
+import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -28,22 +31,40 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
   try {
     registerRuntimeJobExecutor(context);
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
+    const { adminOrigin, stripeConfiguration } = restaurantStripeConfiguration(env, config);
+    const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
+    const onboarding = createRestaurantOnboarding({ pool, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
+      repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails });
+    const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
+      let event: Stripe.Event;
+      try { event = stripe.webhooks.constructEvent(body, signature, secret); }
+      catch (error) {
+        if (error !== null && typeof error === "object" && "type" in error && error.type === "StripeSignatureVerificationError") throw new OrderingError("invalid_input", "Firma webhook non valida.");
+        throw error;
+      }
+      if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
+      return event;
+    };
     const app = buildOrderingApp({ service, ...auth, customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
       async webhook(body, signature) {
-        let event: Stripe.Event;
-        try { event = stripe.webhooks.constructEvent(body, signature, config.stripeWebhookSecret); }
-        catch (error) {
-          if (error !== null && typeof error === "object" && "type" in error && error.type === "StripeSignatureVerificationError") throw new OrderingError("invalid_input", "Firma webhook non valida.");
-          throw error;
-        }
-        if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
+        const event = stripeEvent(body, signature, config.stripeWebhookSecret);
+        if (event.account) throw new OrderingError("invalid_input", "Evento Connect su un ingresso diverso.");
+        await onboarding.billingWebhook(event);
         await reconcileCustomerMembershipWebhook(context.memberships, event);
         await handleStripeEvent(event);
-      }
+      },
+      connectWebhook: stripeConfiguration ? async (body, signature) => {
+        const event = stripeEvent(body, signature, stripeConfiguration.connectWebhookSecret);
+        if (!event.account) throw new OrderingError("invalid_input", "Evento senza conto Stripe Connect.");
+        await onboarding.connectWebhook(event);
+        await reconcileCustomerMembershipWebhook(context.memberships, event);
+        await handleStripeEvent(event);
+      } : undefined
     });
+    registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
     registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });
     registerCustomerEngagementRoutes(app, { engagement: context.engagement, authenticate: auth.authenticate });

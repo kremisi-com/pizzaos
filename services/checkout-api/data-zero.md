@@ -19,6 +19,8 @@ Sono richiesti storage `entities`, scritture aperte e nessun job `pending`/`runn
 
 Conserva esattamente sede scelta, ingredienti/giacenze correnti, prodotti, ricette, prezzi, bozze, calendario protetto, configurazione promozionale, rider e immagini della sede. Mantiene identità e collegamenti OAuth degli operatori/rider di quella sede e dei superadmin; le abilitazioni senza account restano valide per il prossimo accesso.
 
+Conserva anche registrazione, collegamento Stripe e fatture del canone della sede scelta. La presenza di altre registrazioni blocca il reset, perché eliminare i relativi dati locali lascerebbe eventuali abbonamenti Stripe senza collegamento.
+
 Elimina tutte le altre sedi e i relativi cataloghi/immagini/grant; identità esclusivamente clienti; contatti, preferenze, sessioni e token di accesso anche dello staff. Ordini, gruppi, partecipanti, pagamenti, rimborsi, riserve, idempotenza, statistiche, punti/benefici cliente, email, push, code e risorse storiche vengono cancellati. La configurazione promozionale resta, lo storico di utilizzo riparte vuoto. Le giacenze configurate non vengono ricostruite dagli ordini eliminati.
 
 Tutte le tabelle applicative vengono bloccate esclusivamente nella stessa transazione: questo drena/esclude scritture economiche, sessioni e receipt webhook durante l'intervento. Nessun job attivo è ammesso. La procedura non contatta Stripe/SMTP/push. Alla riapertura un evento tardivo del provider può registrare una nuova receipt tecnica; i riferimenti economici eliminati non sono più risolvibili. Gli eventuali nuovi accessi e ordini successivi al reset sono nuovi dati.

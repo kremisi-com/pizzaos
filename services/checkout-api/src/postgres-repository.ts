@@ -21,6 +21,7 @@ const committedSnapshot = lockedSnapshot.replace("FOR UPDATE", "");
 export interface OrderingTransactionContext { before: OrderingState; after: OrderingState; now: Date; }
 export interface OrderingRepositoryHooks {
   beforeCommit?(connection: PoolClient, context: OrderingTransactionContext): Promise<void>;
+  enrichContext?(connection: PoolClient, state: OrderingState, context: import("./ordering-selection").OrderingContext, write: boolean): Promise<void>;
   /** Opt-in local diagnostics. Contains durations only, never domain data or SQL parameters. */
   observePhase?(phase: string, elapsedMs: number): void;
   /** Opt-in entity-adapter evidence: actual rows transferred per batch, without identifiers or payloads. */

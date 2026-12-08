@@ -19,12 +19,16 @@ import { OperationalDashboard } from "./operational-dashboard";
 import { PilotOperationalPanels } from "./pilot-operational-panels";
 import { usePilotUpdates } from "./use-pilot-updates";
 import { UnsavedChangesProvider, useConfirmNavigation } from "../features/unsaved-changes";
+import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
+import { restaurantOnboardingApi } from "./api/restaurant-onboarding-api";
+import { useRestaurantStore } from "./use-restaurant-store";
+import { adminHref } from "./admin-navigation";
 import styles from "./admin-shell.module.css";
 
 const titles: Record<AdminTab, string> = {
   dashboard: "Dashboard", orders: "Ordini", catalog: "Menu", inventory: "Magazzino",
   marketing: "Marketing", analytics: "Analytics & AI", delivery: "Consegne",
-  integrations: "Integrazioni", profile: "Profilo"
+  integrations: "Integrazioni", subscription: "Abbonamento", profile: "Profilo"
 };
 const emptyStore: IndividualStore = {
   id: "", name: "", latitude: 0, longitude: 0, acceptingOrders: false,
@@ -53,11 +57,13 @@ function mergeStoreChanges(current: IndividualStore, original: IndividualStore, 
   return next;
 }
 
-export function IndividualOperationsShell({ riderHref, orderingDomain }: { riderHref?: string; orderingDomain?: string }) {
-  return <UnsavedChangesProvider><OperationalShell riderHref={riderHref} orderingDomain={orderingDomain} /></UnsavedChangesProvider>;
+type ShellOptions = { riderHref?: string; orderingDomain?: string; requireSuperadminStore?: boolean; initialStoreId?: string };
+
+export function IndividualOperationsShell(options: ShellOptions) {
+  return <UnsavedChangesProvider><OperationalShell {...options} /></UnsavedChangesProvider>;
 }
 
-function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; orderingDomain?: string }) {
+function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = false, initialStoreId }: ShellOptions) {
   const confirmNavigation = useConfirmNavigation();
   const showToast = useAdminToast();
   const api = useMemo(() => createIndividualApi(), []);
@@ -69,6 +75,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const search = useAdminSearch();
   const parameters = new URLSearchParams(search);
   const requestedStoreId = parameters.get("sede") ?? "";
+  const manualCreation = parameters.get("nuova") === "1";
   const requestedMenuId = parameters.get("menu");
   const requestedProductId = parameters.get("prodotto");
   const initialProduct = requestedMenuId && requestedProductId
@@ -103,6 +110,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
     }
   }, []);
   const [loading, setLoading] = useState(true);
+  const loadGeneration = useRef(0);
   const [loadError, setLoadError] = useState("");
   const [orderError, setOrderError] = useState("");
   const [catalogError, setCatalogError] = useState("");
@@ -112,31 +120,38 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   const [configurationVersion, setConfigurationVersion] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [topicVersions, setTopicVersions] = useState<Partial<Record<UpdateTopic, number>>>({});
+  const restaurantState = useRestaurantStore(requireSuperadminStore ? storeId : "", refreshVersion + (topicVersions.access ?? 0));
   const orderUpdates = refreshVersion + (topicVersions.orders ?? 0);
   const groupUpdates = refreshVersion + (topicVersions.groups ?? 0);
   const catalogUpdates = refreshVersion + (topicVersions.catalog ?? 0) + (topicVersions.configuration ?? 0);
   const refresh = useCallback(() => setRefreshVersion(value => value + 1), []);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setLoadError("");
     try {
       const current = await api.session();
-      setSession(current);
       const available = current.actor
         ? (await api.stores()).filter(item => current.superadmin || current.storeIds.includes(item.id))
         : [];
+      if (!mounted.current || generation !== loadGeneration.current) return;
+      setSession(current);
       setStores(available);
-      setStoreId(previous => resolveActiveStore(available, requestedStoreId || previous));
+      const scoped = current.superadmin && requireSuperadminStore;
+      setStoreId(previous => scoped
+        ? (available.some(item => item.id === requestedStoreId) ? requestedStoreId : "")
+        : resolveActiveStore(available, requestedStoreId || previous));
+      if (scoped && manualCreation) setCreating(true);
       setCatalog(null);
       setCatalogError("");
       refresh();
     } catch (failure) {
-      setLoadError(errorText(failure));
+      if (mounted.current && generation === loadGeneration.current) setLoadError(errorText(failure));
     } finally {
-      setLoading(false);
+      if (mounted.current && generation === loadGeneration.current) setLoading(false);
     }
-  }, [api, refresh, requestedStoreId]);
+  }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -215,7 +230,9 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       void api.session().then(async identity => {
         const available = identity.actor ? (await api.stores()).filter(item => identity.superadmin || identity.storeIds.includes(item.id)) : [];
         setSession(identity); setStores(available);
-        setStoreId(previous => resolveActiveStore(available, previous));
+        setStoreId(previous => identity.superadmin && requireSuperadminStore
+          ? (available.some(item => item.id === previous) ? previous : "")
+          : resolveActiveStore(available, previous));
       }).catch(() => { setStores([]); setStoreId(""); setCatalog(null); setQueue(null); });
     }
   });
@@ -224,7 +241,11 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
 
   function navigate(next: AdminTab) {
     if (next === tab || !confirmNavigation()) return;
-    setTab(next);
+    if (session?.superadmin && requireSuperadminStore && !scopedStoreId) {
+      window.location.assign("/piattaforma");
+      return;
+    }
+    setTab(next, scopedStoreId);
     setCreating(false);
     setError("");
     setNotice("");
@@ -233,6 +254,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   function selectStore(id: string) {
     if (id === storeId || !confirmNavigation()) return;
     setStoreId(id);
+    if (session?.superadmin && requireSuperadminStore) setTab(tab, id);
     setCatalog(null);
     setQueue(null);
     setGroupQueue(null);
@@ -312,6 +334,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         ? previous.map(item => item.id === saved.id ? saved : item)
         : [...previous, saved]);
       if (creating) setNotice("Configurazione salvata.");
+      if (creating && requireSuperadminStore) setTab("profile", saved.id);
       if (tab !== "inventory") refresh();
       return saved;
     } catch (failure) {
@@ -356,6 +379,10 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   }
 
   const store = catalog?.id === storeId ? catalog : null;
+  const isPlatformContext = session?.superadmin === true && requireSuperadminStore;
+  const scopedStoreId = isPlatformContext ? storeId || requestedStoreId : !session ? initialStoreId : undefined;
+  const showSubscription = Boolean(restaurantState.overview?.billingStatus && restaurantState.overview.canManage);
+  const activeStoreName = stores.find(item => item.id === storeId)?.name;
   const orders = useMemo(() => queue?.storeId === storeId
     ? queue.orders.filter(order => !order.settlement || Boolean(order.submittedAt)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     : null, [queue, storeId]);
@@ -366,7 +393,8 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
   useEffect(() => { if (failure) showToast(failure, "error"); }, [failure, showToast]);
   useEffect(() => { if (notice) showToast(notice, "success"); }, [notice, showToast]);
 
-  return <AdminFrame activeTab={tab} onTabChange={navigate}
+  return <AdminFrame activeTab={tab} onTabChange={navigate} showSubscription={showSubscription}
+    scopedStoreId={scopedStoreId}
     storeSelector={<StoreSwitcher stores={stores.map(item => ({ id: item.id, displayName: item.name }))}
       activeStoreId={storeId} onStoreChange={selectStore} disabled={busy || loading} />}
     sidebarFooter={session?.actor && <>
@@ -374,6 +402,12 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
       <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={busy || loading}>Ricarica sedi</Button>
       <div className={styles.operationalSignOut}><SignOutButton allowDemo={false} /></div>
     </>}>
+    {isPlatformContext && <aside className={styles.platformContext} aria-label="Contesto super admin">
+      {activeStoreName ? <strong>Pizzeria: {activeStoreName}</strong> : <strong>{creating ? "Nuova sede" : "Nessuna pizzeria selezionata"}</strong>}
+      <a href="/piattaforma">Torna alla dashboard PizzaOS</a>
+    </aside>}
+    {session?.actor && !session.superadmin && <StoreBillingNotice overview={restaurantState.overview}
+      subscriptionHref={tab === "subscription" ? undefined : adminHref("subscription", false, storeId)} />}
     {tab !== "catalog" && <header className={styles.operationalHeading}>
       <h1>{titles[tab]}</h1>
       {tab === "orders" && <p>Gestione ordini · {connection}</p>}
@@ -393,7 +427,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
           dispatchVersion={orderUpdates + (topicVersions.deliveries ?? 0) + (topicVersions.access ?? 0)} /></>
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}
     {isSettings(tab) && session?.actor && <div className={styles.operationalSettings}>
-      {tab === "profile" && session.superadmin && !creating &&
+      {tab === "profile" && session.superadmin && !creating && !isPlatformContext &&
         <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (!confirmNavigation()) return; setCreating(true); setError(""); setNotice(""); }}>Nuova sede</Button>}
       {tab === "catalog" && store && <OperationalCatalog key={storeId} api={api} storeId={storeId}
         palette={store.clientPalette}
@@ -403,7 +437,7 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
       {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
         store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
-        orderingDomain={orderingDomain} canPublish={session.superadmin}
+        orderingDomain={orderingDomain} canPublish={session.superadmin && (!isPlatformContext || creating || restaurantState.overview?.registrationId === null)}
         loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
           sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
         })}`}
@@ -420,7 +454,11 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
           refresh();
         }} />}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
-      {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => { if (confirmNavigation()) setCreating(false); }}>Annulla creazione</Button>}
+      {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => {
+        if (!confirmNavigation()) return;
+        if (manualCreation) window.location.assign("/piattaforma");
+        else setCreating(false);
+      }}>Annulla creazione</Button>}
       {tab === "profile" && session.superadmin && storeId && !creating &&
         <form className={styles.operationalInvite} onSubmit={event => { event.preventDefault(); void invite(); }}>
           <h2>Invita un operatore</h2>
@@ -433,6 +471,11 @@ function OperationalShell({ riderHref, orderingDomain }: { riderHref?: string; o
     </div>}
     {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "integrations") &&
       <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders}
-        refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0)} onChanged={refresh} riderHref={riderHref} />}
+        refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0)} onChanged={refresh} riderHref={riderHref}
+        stripePanel={requireSuperadminStore && <StoreStripePanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
+          interrupted={parameters.get("stripe") === "interrotto"}
+          onConnect={mode => restaurantOnboardingApi.connect(storeId, mode)} />} />}
+    {storeId && tab === "subscription" && <StoreSubscriptionPanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
+      onPortal={() => restaurantOnboardingApi.portal(storeId)} />}
   </AdminFrame>;
 }

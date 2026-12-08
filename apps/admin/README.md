@@ -42,6 +42,12 @@ La mappa seguente riguarda le feature della demo autenticata. Le superfici opera
 - `src/features/integrations`: supported-only placeholder integrations for the POC scope
 - [`src/features/profile`](src/features/profile/README.md): operator profile and mock billing
 
+## Onboarding pizzerie e amministrazione PizzaOS
+
+Il link diretto `/registrazione` apre la verifica email e il salvataggio dei dati della pizzeria. Il titolare conferma Grow con rinnovo automatico in Stripe Checkout e riprende dalla schermata di preparazione quando il servizio conferma l’incasso. In «Integrazioni» trova stato e azioni di Stripe per gli ordini. La scheda «Abbonamento» mostra il canone PizzaOS, le fatture di Stripe e l’accesso al portale per il titolare. Durante la tolleranza o la sospensione per rinnovo non riuscito, il titolare vede l’avviso e il collegamento al pagamento anche nelle altre schede operative.
+
+Il super admin entra da `/piattaforma`, filtra le pizzerie, consulta canoni e fatture, gestisce il rinnovo e pubblica il sito ordini delle sedi pronte. «Entra nella pizzeria» apre l’area operativa con la sede esplicita nell’URL e una fascia persistente per tornare alla dashboard PizzaOS. Le sedi pilota continuano a essere disponibili nell’elenco.
+
 ## Shared Dependencies
 
 - `@pizzaos/brand`

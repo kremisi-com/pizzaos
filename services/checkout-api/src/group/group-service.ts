@@ -10,6 +10,7 @@ import { orderingSelectionError } from "../ordering-selection";
 import type { OrderingReservationPlan, OrderingSelection, OrderingRequestSelection } from "../ordering-selection";
 import { readOrdering } from "../ordering-read";
 import { reconcileOfferUsage } from "../store-promotions/state";
+import { requireRestaurantOrderAccess } from "../restaurant-order-access";
 export { GroupOrderingError } from "./group-validation";
 
 export interface GroupAccess { actor: IndividualActor | null; capability?: string; networkKey?: string; }
@@ -50,6 +51,7 @@ interface Charge extends GroupSharePayment {
   actor: IndividualActor; compositionHash?: string; key: string; clientKey: string; kind: "share" | "balance";
   recipe: Record<string, number>; quotedLines: NonNullable<GroupParticipant["quotedLines"]>;
   orderId?: string; productCents?: number; providerId?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
+  stripeAccount?: string;
 }
 interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
 interface RecordGroup {
@@ -260,7 +262,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       if (!charge || !["processing", "requires_action"].includes(charge.status) || charge.method === "cash") return;
       let remote: ProviderPayment;
       try {
-        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key });
+        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key, ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount } : {}) });
         if (charge.expiresAt && Date.parse(charge.expiresAt) <= now().getTime() && ["processing", "requires_action"].includes(remote.status)) remote = await provider().cancel(remote.id);
       } catch (failure) {
         options.diagnostics?.report(failure, { operation: "group_payment", code: "payment_uncertain", provider: "stripe", category: "dependency", orderId: groupId });
@@ -448,6 +450,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         scope(access); if (!Object.hasOwn(state.stores, input.storeId)) fail("not_found", 404, "Sede non disponibile.");
         const previous = Object.values(records(state)).find(group => group.storeId === input.storeId && group.creationKey === input.idempotencyKey && member(group, access)?.host);
         if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(previous, access); }
+        requireRestaurantOrderAccess(state, input.storeId);
         ensureCurrent(state, access, input.storeId);
         limit(state, `create:${scope(access)}`, 5);
         if (access.networkKey) limit(state, `create-network:${access.networkKey}`, 100);
@@ -583,6 +586,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");
         if (!group.confirmed || group.confirmed.revision !== group.revision || group.confirmed.fingerprint !== input.fingerprint || group.confirmed.fulfillmentHash !== hash(input.fulfillment)) fail("price_changed", 409, "Verifica nuovamente il totale.");
+        requireRestaurantOrderAccess(state, group.storeId);
         group.frozen = { input: structuredClone(input), cart: cart(group, input.fulfillment), actor: structuredClone(access.actor), pricing: pricing(group) };
       }, groupSelection(access, groupId, "checkout")); return submit(groupId);
     },
@@ -612,16 +616,17 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Recupera il pagamento già in corso."); if (!own.lines.length) invalid();
         const priced = capability().price(state, group.storeId, own.lines); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
-        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString() };
+        const stripeAccount = requireRestaurantOrderAccess(state, group.storeId, "card");
+        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret } : {}) }; }, groupSelection(access, groupId, "pay-share"));
+      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "pay-share"));
     },
     reconcileShare: async (access, groupId, paymentId) => {
       await work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId); if (!payment || payment.actor.id !== access.actor?.id) fail("forbidden", 403, "Non puoi leggere il pagamento altrui."); }, groupSelection(access, groupId, "reconcile"));
       const remote = await settleCharge(groupId, paymentId); await settleRefund(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret } : {}) }; }, groupSelection(access, groupId, "reconcile"));
+      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "reconcile"));
     },
     refundShare: async (access, groupId, input) => {
       validateGroupInput("refundShare", input);

@@ -31,13 +31,15 @@ const NAV_ITEMS = [
     label: "Integrazioni",
     iconSrc: "/images/sidebar/plugin.png",
   },
+  { id: "subscription", label: "Abbonamento", iconSrc: "/images/sidebar/bag.png" },
   { id: "profile", label: "Profilo", iconSrc: "/images/sidebar/user.png" },
 ] as const;
 
 export type { AdminTab } from "./admin-navigation";
 
 
-export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFooter, children, overlay, demo = false }: {
+export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFooter, children, overlay, demo = false,
+  showSubscription = false, scopedStoreId }: {
   activeTab: AdminTab;
   onTabChange: (tab: AdminTab) => void;
   storeSelector: ReactNode;
@@ -45,6 +47,8 @@ export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFoote
   children: ReactNode;
   overlay?: ReactNode;
   demo?: boolean;
+  showSubscription?: boolean;
+  scopedStoreId?: string;
 }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -85,13 +89,13 @@ export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFoote
             </div>
 
             <nav className={styles.nav} aria-label="Navigazione admin">
-              {NAV_ITEMS.map((item) => (
+              {NAV_ITEMS.filter(item => item.id !== "subscription" || (showSubscription && !demo)).map((item) => (
                 <a
                   key={item.id}
                   aria-label={
                     item.id === "analytics" && demo ? "Analytics and AI" : undefined
                   }
-                  href={adminHref(item.id, demo)}
+                  href={adminHref(item.id, demo, scopedStoreId)}
                   aria-current={activeTab === item.id ? "page" : undefined}
                   onClick={event => {
                     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

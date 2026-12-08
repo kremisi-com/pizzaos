@@ -41,7 +41,8 @@ export function validateReleaseConfiguration(configuration: DatabaseReleaseConfi
 function permissions(table: string): string[] {
   if (["individual_ordering_state", "realtime_entity_state"].includes(table)) return ["SELECT"];
   if (["customer_profile_audit", "ordering_entity_write_receipts", "ordering_menu_images"].includes(table)) return ["SELECT", "INSERT"];
-  if (["customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "customer_ordering_contacts"].includes(table)) return ["SELECT", "INSERT", "UPDATE"];
+  if (["customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "customer_ordering_contacts",
+    "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices"].includes(table)) return ["SELECT", "INSERT", "UPDATE"];
   if (table === "ordering_storage_control") return ["SELECT"];
   return ["SELECT", "INSERT", "UPDATE", "DELETE"];
 }

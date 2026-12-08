@@ -4,7 +4,7 @@ Questa cartella descrive il prodotto corrente. Iniziare dallo [stato del sistema
 
 ## Stato
 
-- [`flow-inventory.md`](flow-inventory.md) — indice corrente dei 24 flussi, delle fonti proprietarie e delle lacune residue.
+- [`flow-inventory.md`](flow-inventory.md) — indice corrente dei flussi, delle fonti proprietarie e delle lacune residue.
 - `decisions.md` — registro canonico delle decisioni, stato, dipendenze e blocchi.
 - `flows/` — specifiche per flussi utente e operativi; l'ordinazione pilota è in `flows/customer-ordering-and-payment.md`.
 - `architecture/` — topologia del pilota e configurazione per ambiente.

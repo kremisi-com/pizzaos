@@ -417,7 +417,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (completePayment && result.clientSecret && submitted.input.method === "card") {
         try {
           if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-          await confirmPayment.current(result.clientSecret);
+          await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
         }
         catch (failure) { setError(errorText(failure)); }
       }
@@ -435,7 +435,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
-      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
+      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "ordering_suspended", "payment_method_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       const latest = await reloadOrders().catch(() => undefined);
       const known = attemptRef.current;
       const recovered = known?.key === submitted.key && known.orderId
@@ -453,7 +453,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!screenMounted.current) return;
       if (completePayment && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-        await confirmPayment.current(result.clientSecret);
+        await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
         if (!screenMounted.current) return;
         result = await api.reconcile(order.id);
       }
@@ -575,10 +575,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
         {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}</p>
-          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card">Carta</option></select></label>
-          {method === "card" && quote?.totalCents !== 0 && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} /></div>}
+          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card" disabled={store?.acceptingCards === false}>Carta</option></select></label>
+          {method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false && !resumeOrderId ? <p>La carta è temporaneamente indisponibile. Puoi pagare in contanti.</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={busy || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
         {unresolved && <p className={styles.notice}>Hai un pagamento da verificare. Recuperalo nei tuoi ordini prima di inviarne un altro.</p>}

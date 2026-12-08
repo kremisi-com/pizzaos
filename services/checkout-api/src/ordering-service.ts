@@ -59,6 +59,7 @@ function observeProviderCancellation(state: OrderingState, payment: ProviderPaym
 
 import { OrderingError } from "./ordering-error";
 export { OrderingError } from "./ordering-error";
+import { requireRestaurantOrderAccess } from "./restaurant-order-access";
 
 function fail(code: IndividualErrorCode, message: string): never { throw new OrderingError(code, message); }
 function invalid(message: string): never { return fail("invalid_input", message); }
@@ -404,6 +405,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
   function priceLinesIn(state: State, storeId: string, cartLines: IndividualLine[], context?: GroupCanonicalContext) {
     const store = getStore(state, storeId);
+    requireRestaurantOrderAccess(state, storeId);
     if (!store.acceptingOrders) fail("slot_unavailable", "La sede non accetta ordini in questo momento.");
     const recipe: Record<string, number> = {};
     let subtotalCents = 0;
@@ -659,7 +661,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       let remote: ProviderPayment;
       try {
         remote = addition.providerIntentId ? await options.payments.read(addition.providerIntentId)
-          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}` });
+          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}`, ...(addition.stripeAccount ? { stripeAccount: addition.stripeAccount } : {}) });
       } catch (error) { return handleProviderFailure(error); }
       if ((original.order.status === "cancelled" || (addition.reservationExpiresAt && Date.parse(addition.reservationExpiresAt) <= now().getTime())) && ["processing", "requires_action"].includes(remote.status)) {
         if (forceRead && original.cancellationConfirmed) {
@@ -692,7 +694,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           } else current.payment = remote.status;
         }
         if (JSON.stringify(order) !== before) changed(order);
-        return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret } : {}) };
+        return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) };
       }, { kind: "order", operation: "reconcile", orderId, additionId });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
       await refundAddition(orderId, additionId);
@@ -707,13 +709,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return (order.additions ?? []).filter(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
         || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition, forceRead))).map(addition => addition.id);
     }, { kind: "order", operation: "reconcile", orderId });
-    let clientSecret: string | undefined;
+    let pendingPayment: Pick<IndividualCheckoutResult, "clientSecret" | "stripeAccount"> | undefined;
     for (const additionId of additionIds) {
-      const result = await additionPayment(orderId, additionId, forceRead); clientSecret ??= result.clientSecret;
+      const { clientSecret, stripeAccount } = await additionPayment(orderId, additionId, forceRead);
+      if (clientSecret && !pendingPayment) pendingPayment = { clientSecret, ...(stripeAccount ? { stripeAccount } : {}) };
     }
     const settled = await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId });
     if (settled.settlement && settled.status === "cancelled") await groupCallbacks.refundOrder?.(orderId);
-    return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }), ...(clientSecret ? { clientSecret } : {}) };
+    return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }), ...pendingPayment };
   }
   async function applyPayment(orderId: string, payment: ProviderPayment): Promise<IndividualCheckoutResult> {
     return transact(state => {
@@ -733,7 +736,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         } else { order.payment = payment.status; }
       }
       if (JSON.stringify(order) !== before) changed(order);
-      return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret } : {}) };
+      return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret, ...(payment.stripeAccount ? { stripeAccount: payment.stripeAccount } : {}) } : {}) };
     }, { kind: "order", operation: "reconcile", orderId, providerIds: [payment.id] });
   }
   async function refundOrder(orderId: string): Promise<void> {
@@ -785,7 +788,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       let remote: ProviderPayment;
       try {
         remote = original.providerIntentId ? await options.payments.read(original.providerIntentId)
-          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}` });
+          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}`, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
       } catch (error) {
         options.diagnostics?.report(error, { operation: "payment", orderId, storeId: original.storeId, provider: "stripe", code: record(error) && error.definitive === true ? "payment_declined" : "payment_uncertain", category: record(error) && error.definitive === true ? "expected" : "dependency" });
         if (!original.providerIntentId && record(error) && error.definitive === true) {
@@ -843,6 +846,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     const reserved = ingredientsReserved(state, store.id);
     const publicStore = copy(store);
+    const restaurantAccess = state.__context?.restaurantAccess?.[store.id];
+    if (restaurantAccess) {
+      if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");
+      publicStore.acceptingOrders &&= restaurantAccess.open;
+      publicStore.checkoutCard = restaurantAccess.stripeAccount;
+      publicStore.acceptingCards = restaurantAccess.open && restaurantAccess.card;
+    }
     delete publicStore.configurationRevision;
     publicStore.openingHours = store.orderSchedule?.days.map(day => ({
       weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
@@ -1058,6 +1068,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote);
         verifyReservationPlan(state, recipe, quote.slotId);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
+        const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, remainingCents > 0 ? input.method : undefined);
         if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid("Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
         if (pending) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
@@ -1069,7 +1080,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           ...(context ? { settlement: { groupId: context.groupId, prepaidCents: context.prepaidCents, remainingCents, paidCents: context.prepaidCents, cashDueCents: input.method === "cash" ? remainingCents : 0, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 } } : {}),
           notes: input.cart.notes, createdAt, submittedAt: null, acceptanceDeadline: null,
           reservationExpiresAt: new Date(now().getTime() + reservationMs).toISOString(), reservationReleased: false,
-          unavailableProductIds: [], providerIntentId: null, refundId: null, refundAttempt: 0, revision: 0
+          unavailableProductIds: [], providerIntentId: null, refundId: null, refundAttempt: 0, revision: 0,
+          ...(stripeAccount ? { stripeAccount } : {})
         };
         identifier(created.id);
         if (Object.hasOwn(state.orders, created.id)) fail("service_unavailable", "Identificatore ordine già esistente.");
@@ -1508,7 +1520,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return read(state => ({ actor: copy(actor), superadmin: isSuper(actor), storeIds: isSuper(actor) ? Object.keys(state.stores)
         : state.memberships.filter(item => item.email.toLowerCase() === actor.email.trim().toLowerCase()).map(item => item.storeId) }), { kind: "identity", operation: "session", actorId: actor.id, actorEmail: actor.email, superadmin: isSuper(actor) });
     },
-    async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores).map(store => visibleStore(state, store, actor))); },
+    async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores)
+      .filter(store => state.__context?.restaurantAccess?.[store.id]?.published !== false || member(state, actor, store.id))
+      .map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
     async quote(cart, actor) { const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
@@ -1527,7 +1541,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await expireOrder(orderId);
       const original = await paymentOrder(orderId, true);
       const additions = await settleAdditions(orderId, true);
-      return { order: additions.order, ...(original.clientSecret || additions.clientSecret ? { clientSecret: original.clientSecret ?? additions.clientSecret } : {}) };
+      const pending = original.clientSecret ? original : additions;
+      return { order: additions.order, ...(pending.clientSecret ? { clientSecret: pending.clientSecret, ...(pending.stripeAccount ? { stripeAccount: pending.stripeAccount } : {}) } : {}) };
     },
     action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined); },
     riderProgress(actor, orderId, action) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete" }, "rider"); },
@@ -1546,6 +1561,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await expireOrder(orderId);
       return transact(state => {
         const order = getOrder(state, orderId); customerBeforeAcceptance(actor, order);
+        requireRestaurantOrderAccess(state, order.storeId, order.method);
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica.");
         return copy(additionQuoteIn(state, order, lines).result);
       }, { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
@@ -1588,13 +1604,15 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (deadlineExpired(order)) return null;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);
+        const stripeAccount = requireRestaurantOrderAccess(state, order.storeId, order.method);
         verifyReservationPlan(state, recipe);
         if (input.fingerprint !== result.fingerprint) fail("price_changed", "Il prezzo dell'aggiunta è cambiato: riconferma il riepilogo.");
         const addition: IndividualAddition = {
           id: plannedAdditionId, lines, quote: result.quote, deltaCents: result.deltaCents, method: order.method,
           payment: order.method === "cash" ? "cash_due" : "processing", applied: false,
           providerIntentId: null, refundId: null, refundAttempt: 0,
-          reservationExpiresAt: new Date(now().getTime() + reservationMs).toISOString(), reservationReleased: false, createdAt: now().toISOString()
+          reservationExpiresAt: new Date(now().getTime() + reservationMs).toISOString(), reservationReleased: false, createdAt: now().toISOString(),
+          ...(stripeAccount ? { stripeAccount } : {})
         };
         identifier(addition.id);
         if (Object.hasOwn(reservations(state), addition.id)) fail("service_unavailable", "Identificatore aggiunta già esistente.");

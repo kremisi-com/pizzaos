@@ -371,7 +371,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || expectedGroupId !== activeIdRef.current) return;
     setResult(next);
     if (next.clientSecret && confirmPayment.current) {
-      await confirmPayment.current(next.clientSecret);
+      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
       if (!identityMounted.current || expectedGroupId !== activeIdRef.current) return;
       setResult(await individualApi.reconcile(next.order.id));
     }
@@ -415,7 +415,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
     // Keep the current Elements mounted until its confirmation, including 3DS, completes.
     if (next.payment.amountCents !== amount) { applyGroup(next.group); setChangedSharePayment(next); return; }
-    if (next.clientSecret && confirmPayment.current) await confirmPayment.current(next.clientSecret);
+    if (next.clientSecret && confirmPayment.current) await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
     const reconciled = await api.reconcileShare(current.id, next.payment.id);
     applyGroup(reconciled.group);
@@ -424,7 +424,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   async function confirmChangedShare() {
     if (!changedSharePayment || !groupRef.current) return;
     const currentId = groupRef.current.id;
-    if (changedSharePayment.clientSecret && confirmPayment.current) await confirmPayment.current(changedSharePayment.clientSecret);
+    if (changedSharePayment.clientSecret && confirmPayment.current) await confirmPayment.current(changedSharePayment.clientSecret, ...(changedSharePayment.stripeAccount ? [changedSharePayment.stripeAccount] as const : []));
     if (!identityMounted.current || currentId !== activeIdRef.current) return;
     const next = await api.reconcileShare(currentId, changedSharePayment.payment.id);
     applyGroup(next.group); setChangedSharePayment(null);
@@ -437,7 +437,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || currentId !== activeIdRef.current) return;
     applyGroup(next.group);
     if (next.clientSecret && confirmPayment.current) {
-      await confirmPayment.current(next.clientSecret);
+      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
       if (!identityMounted.current || currentId !== activeIdRef.current) return;
       applyGroup((await api.reconcileShare(currentId, payment.id)).group);
     }
@@ -502,8 +502,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const groupEstimate = participantAmounts.every(value => value !== null) ? participantAmounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
   const prepaidCents = group?.participants.reduce((sum, person) => sum + (person.payment?.status === "paid" ? person.payment.amountCents : 0), 0) ?? 0;
   const ownCount = own?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
+  const shareCardUnavailable = store?.acceptingCards === false;
   const showShareFields = Boolean(session?.actor && (sharePaymentInFlight || changedSharePayment || shareNeedsRecovery
-    || showSharePayment && open && ownCount > 0 && !ownLocked && amount !== null && amount >= 50));
+    || !shareCardUnavailable && showSharePayment && open && ownCount > 0 && !ownLocked && amount !== null && amount >= 50));
   const hasLines = Boolean(group?.participants.some(person => person.lines.length));
   const active = group && !["submitted", "cancelled"].includes(group.status);
   const leaveGroup = () => void run(async () => {
@@ -624,13 +625,14 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy || !contextReady} aria-haspopup="dialog" onClick={event => { refundTrigger.current = event.currentTarget; setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id }); }}>Rimborsa la mia quota</button>}
           {open && own.lines.length > 0 && !ownLocked && <>
-            {amount !== null && amount < 50 ? <p className={styles.small}>La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €.</p>
+            {shareCardUnavailable ? <p className={styles.small}>La carta è temporaneamente indisponibile. La quota resta nel residuo dell’organizzatore.</p>
+              : amount !== null && amount < 50 ? <p className={styles.small}>La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €.</p>
               : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy} onClick={beginSharePayment}>Paga la mia quota</button>}</>
                 : session && host ? <a href={signIn}>Accedi per pagare la tua quota</a> : null}
           </>}
           {showShareFields && <div ref={sharePaymentRef} tabIndex={-1} className={changedSharePayment ? styles.notice : styles.stripe}>
             {changedSharePayment && <p role="status">Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>. Conferma questo importo per pagare.</p>}
-            <IndividualStripeFields onReady={onCardReady} />
+            <IndividualStripeFields onReady={onCardReady} stripeAccount={changedSharePayment?.stripeAccount ?? store?.checkoutCard ?? undefined} />
             {host && (sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
               : sharePaymentAction === "recover" && ownPayment ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
                 : sharePaymentAction === "pay" && <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>)}
@@ -664,7 +666,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
               ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
               : session ? <a href={signIn}>Accedi per pagare la tua quota</a> : <button type="button" disabled>Paga la mia quota</button>
             : ownLocked && !sharePaymentInFlight ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
-              : !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
+              : shareCardUnavailable || !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
                 : !session.actor ? <a href={signIn}>Accedi per pagare la tua quota</a>
                   : showSharePayment ? <button type="button" disabled={busy || pending || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>
                   : <button type="button" disabled={busy || pending || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}

@@ -1,0 +1,205 @@
+// @vitest-environment node
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { IndividualActor, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildOrderingApp } from "./http-app";
+import { OrderingError } from "./ordering-service";
+import { fixture, operator, root } from "./promotions/promotions.test-fixture";
+import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
+
+const applications: FastifyInstance[] = [];
+const prefix = "/v1/pilot/restaurant-onboarding";
+const origin = "http://localhost:4061";
+const proxyHeaders = { "x-test-proxy": "authorized", origin, "x-pizzaos-origin": origin };
+const owner: IndividualActor = { id: "owner", email: "owner@example.test", name: "Titolare" };
+const foreignOwner: IndividualActor = { id: "foreign-owner", email: "foreign@example.test", name: "Altro titolare" };
+const details: RestaurantRegistrationInput = {
+  firstName: "Mario",
+  lastName: "Rossi",
+  phone: "+39 061234567",
+  restaurantName: "Forno del Borgo",
+  address: "Via Roma 12, Roma"
+};
+const plan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" } as const;
+const invoice = {
+  id: "in_test", number: "CANONE-1", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
+  createdAt: "2026-12-10T09:00:00.000Z", paidAt: "2026-12-10T09:02:00.000Z", url: "https://invoice.stripe.com/example"
+};
+const overview: RestaurantStoreOverview = {
+  storeId: "store-a", registrationId: "registration-a", name: details.restaurantName, email: owner.email,
+  billingStatus: "active", connectStatus: "ready", renews: true, periodEndsAt: "2027-01-10T09:00:00.000Z", graceEndsAt: null,
+  publishedAt: null, subdomain: null, canPublish: true, canManage: true, invoices: [invoice]
+};
+
+afterEach(async () => { await Promise.all(applications.splice(0).map(app => app.close())); });
+
+function signedIn(actor: IndividualActor) {
+  return { ...proxyHeaders, "x-test-actor": actor.id };
+}
+
+async function setup() {
+  const { service } = await fixture();
+  const authenticate = async (request: FastifyRequest) =>
+    [owner, operator, root, foreignOwner].find(actor => actor.id === request.headers["x-test-actor"]) ?? null;
+  const drafts = new Map<string, RestaurantRegistrationInput>();
+  let renews = true;
+  const readRegistration = (actor: IndividualActor): RestaurantRegistrationView => {
+    const saved = drafts.get(actor.id);
+    return { plan, registration: saved ? { details: saved, email: actor.email, stage: "plan", storeId: null } : null };
+  };
+  const requireActor = (actual: IndividualActor, expected: IndividualActor) => {
+    if (actual.id !== expected.id) throw new OrderingError("forbidden", "Operazione non consentita.");
+  };
+  const requireStore = (storeId: string) => {
+    if (storeId !== overview.storeId) throw new OrderingError("not_found", "Sede non trovata.");
+  };
+  const onboarding = {
+    registration: vi.fn(async (actor: IndividualActor) => readRegistration(actor)),
+    saveRegistration: vi.fn(async (actor: IndividualActor, input: RestaurantRegistrationInput) => {
+      drafts.set(actor.id, input);
+      return readRegistration(actor);
+    }),
+    checkout: vi.fn(async (actor: IndividualActor) => {
+      if (!drafts.has(actor.id)) throw new OrderingError("revision_conflict", "Completa la registrazione.");
+      return { url: "https://checkout.stripe.com/test" };
+    }),
+    platform: vi.fn(async (actor: IndividualActor): Promise<RestaurantPlatformOverview> => {
+      requireActor(actor, root);
+      return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
+    }),
+    store: vi.fn(async (actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview> => {
+      requireStore(storeId);
+      if (actor.id === operator.id) return { ...overview, email: null, canManage: false, canPublish: false, invoices: [] };
+      if (actor.id !== root.id) requireActor(actor, owner);
+      return { ...overview, renews };
+    }),
+    connect: vi.fn(async (actor: IndividualActor, storeId: string) => {
+      requireStore(storeId);
+      requireActor(actor, owner);
+      return { url: "https://connect.stripe.com/test" };
+    }),
+    portal: vi.fn(async (actor: IndividualActor, storeId: string) => {
+      requireStore(storeId);
+      requireActor(actor, owner);
+      return { url: "https://billing.stripe.com/test" };
+    }),
+    renewal: vi.fn(async (actor: IndividualActor, storeId: string, input: { expected: boolean; enabled: boolean }): Promise<RestaurantStoreOverview> => {
+      requireStore(storeId);
+      requireActor(actor, root);
+      if (renews !== input.expected) throw new OrderingError("revision_conflict", "Stato aggiornato da un altro operatore.");
+      renews = input.enabled;
+      return { ...overview, renews, billingStatus: renews ? "active" : "ending" };
+    }),
+    publish: vi.fn(async (actor: IndividualActor, storeId: string, subdomain: string): Promise<RestaurantStoreOverview> => {
+      requireStore(storeId);
+      requireActor(actor, root);
+      return { ...overview, subdomain, publishedAt: "2026-12-12T10:00:00.000Z", canPublish: false };
+    })
+  };
+  const app = buildOrderingApp({ service, authenticate, authorizeProxy: request => request.headers["x-test-proxy"] === "authorized" });
+  registerRestaurantOnboardingRoutes(app, { authenticate, onboarding });
+  applications.push(app);
+  await app.ready();
+  return { app, onboarding };
+}
+
+describe("contratto HTTP onboarding pizzeria", () => {
+  it("riprende la bozza dell’indirizzo verificato e avvia Checkout con il piano del servizio", async () => {
+    const { app, onboarding } = await setup();
+    const headers = signedIn(owner);
+    const registration = `${prefix}/registration`;
+    const read = await app.inject({ method: "GET", url: registration, headers });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.json()).toEqual({ registration: null, plan });
+    expect(onboarding.checkout).not.toHaveBeenCalled();
+
+    const saved = await app.inject({ method: "PUT", url: registration, headers, payload: details });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json()).toEqual({ registration: { details, email: owner.email, stage: "plan", storeId: null }, plan });
+    expect(onboarding.saveRegistration).toHaveBeenCalledWith(owner, details);
+
+    const resumed = await app.inject({ method: "GET", url: registration, headers });
+    const other = await app.inject({ method: "GET", url: registration, headers: signedIn(foreignOwner) });
+    expect(resumed.json()).toEqual(saved.json());
+    expect(other.json()).toEqual({ registration: null, plan });
+    const checkout = await app.inject({ method: "POST", url: `${registration}/checkout`, headers });
+    expect(checkout.statusCode, checkout.body).toBe(200);
+    expect(checkout.json()).toEqual({ url: "https://checkout.stripe.com/test" });
+    expect(onboarding.checkout).toHaveBeenCalledWith(owner);
+  });
+
+  it("richiede un accesso verificato e rifiuta input con identità o prezzo scelti dal browser", async () => {
+    const { app, onboarding } = await setup();
+    const registration = `${prefix}/registration`;
+    const guest = await app.inject({ method: "GET", url: registration, headers: { ...proxyHeaders, "x-email": owner.email } });
+    expect(guest.statusCode, guest.body).toBe(401);
+    expect(onboarding.registration).not.toHaveBeenCalled();
+    const invalid = [{ ...details, phone: null }, { ...details, email: foreignOwner.email }, { ...details, amountCents: 1 }, { address: details.address }];
+    for (const payload of invalid) {
+      const response = await app.inject({ method: "PUT", url: registration, headers: signedIn(owner), payload });
+      expect(response.statusCode, response.body).toBe(400);
+    }
+    expect(onboarding.saveRegistration).not.toHaveBeenCalled();
+  });
+
+  it("inoltra al servizio il periodo globale e usa l’identità autenticata per viste e portale", async () => {
+    const { app, onboarding } = await setup();
+    const path = `${prefix}/platform?from=2026-12-01&to=2026-12-31`;
+    const forbidden = await app.inject({ method: "GET", url: path, headers: signedIn(owner) });
+    expect(forbidden.statusCode, forbidden.body).toBe(403);
+    const platform = await app.inject({ method: "GET", url: path, headers: signedIn(root) });
+    expect(platform.statusCode, platform.body).toBe(200);
+    expect(platform.json()).toMatchObject({ collectedCents: 9900, restaurants: [{ invoices: [invoice] }] });
+    expect(onboarding.platform).toHaveBeenLastCalledWith(root, { from: "2026-12-01", to: "2026-12-31" });
+    expect(onboarding.portal).not.toHaveBeenCalled();
+
+    const storePath = `${prefix}/stores/store-a`;
+    const collaborator = await app.inject({ method: "GET", url: storePath, headers: signedIn(operator) });
+    expect(collaborator.statusCode, collaborator.body).toBe(200);
+    expect(collaborator.json()).toMatchObject({ invoices: [], canManage: false });
+    const other = await app.inject({ method: "GET", url: storePath, headers: signedIn(foreignOwner) });
+    expect(other.statusCode, other.body).toBe(403);
+
+    const blockedPortal = await app.inject({ method: "POST", url: `${storePath}/portal`, headers: signedIn(operator) });
+    expect(blockedPortal.statusCode, blockedPortal.body).toBe(403);
+    const portal = await app.inject({ method: "POST", url: `${storePath}/portal`, headers: signedIn(owner) });
+    expect(portal.statusCode, portal.body).toBe(200);
+    expect(portal.json()).toEqual({ url: "https://billing.stripe.com/test" });
+    expect(onboarding.portal).toHaveBeenLastCalledWith(owner, "store-a");
+  });
+
+  it("preserva l’esito di conflitto della precondizione e inoltra solo azioni Stripe valide", async () => {
+    const { app, onboarding } = await setup();
+    const path = `${prefix}/stores/store-a`;
+    const cancellation = { expected: true, enabled: false };
+    const action = await app.inject({ method: "POST", url: `${path}/renewal`, headers: signedIn(root), payload: cancellation });
+    expect(action.statusCode, action.body).toBe(200);
+    expect(action.json()).toMatchObject({ renews: false, billingStatus: "ending" });
+    const stale = await app.inject({ method: "POST", url: `${path}/renewal`, headers: signedIn(root), payload: cancellation });
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(stale.json().code).toBe("revision_conflict");
+    expect(onboarding.renewal).toHaveBeenLastCalledWith(root, "store-a", cancellation);
+
+    const invalid = await app.inject({ method: "POST", url: `${path}/connect`, headers: signedIn(owner), payload: { mode: "manual" } });
+    expect(invalid.statusCode, invalid.body).toBe(400);
+    expect(onboarding.connect).not.toHaveBeenCalled();
+    for (const mode of ["new", "existing"] as const) {
+      const connected = await app.inject({ method: "POST", url: `${path}/connect`, headers: signedIn(owner), payload: { mode } });
+      expect(connected.statusCode, connected.body).toBe(200);
+      expect(connected.json()).toEqual({ url: "https://connect.stripe.com/test" });
+      expect(onboarding.connect).toHaveBeenLastCalledWith(owner, "store-a", mode);
+    }
+  });
+
+  it("mantiene esplicita la pubblicazione sulla sede richiesta", async () => {
+    const { app, onboarding } = await setup();
+    const url = `${prefix}/stores/store-a/publish`;
+    const payload = { subdomain: "forno-del-borgo" };
+    const denied = await app.inject({ method: "POST", url, headers: signedIn(owner), payload });
+    expect(denied.statusCode, denied.body).toBe(403);
+    const published = await app.inject({ method: "POST", url, headers: signedIn(root), payload });
+    expect(published.statusCode, published.body).toBe(200);
+    expect(published.json()).toMatchObject({ storeId: "store-a", subdomain: payload.subdomain, canPublish: false });
+    expect(onboarding.publish).toHaveBeenLastCalledWith(root, "store-a", payload.subdomain);
+  });
+});

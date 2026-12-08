@@ -12,12 +12,13 @@ const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "curren
 interface Attempt { customerId: string; input: IndividualAdditionRequest; }
 
 /** Shared canonical delta payment. An uncertain request retains its original payload. */
-export function OrderAdditionPayment({ api, order, lines, products = [], disabled = false, revision = "", dock = false, onChanged, onApplied, onLocked, onBusyChange, beforeSubmit }: {
+export function OrderAdditionPayment({ api, order, lines, products = [], stripeAccount, disabled = false, revision = "", dock = false, onChanged, onApplied, onLocked, onBusyChange, beforeSubmit }: {
   api: IndividualApi; order: IndividualOrder; lines: IndividualLine[]; disabled?: boolean; revision?: string;
   onChanged: () => Promise<void>; onApplied: () => void; onLocked?: (locked: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
   beforeSubmit?: () => boolean;
   products?: readonly IndividualProduct[];
+  stripeAccount?: string;
   dock?: boolean;
 }) {
   const [verified, setVerified] = useState<{ signature: string; value: IndividualAdditionQuote } | null>(null);
@@ -93,7 +94,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
       let result = original ? await api.additions(order.id, original.input) : await api.reconcile(order.id);
       if (result.clientSecret && order.method === "card") {
         if (!confirm.current) throw new Error("Completa il caricamento del pagamento sicuro prima di continuare.");
-        await confirm.current(result.clientSecret);
+        await confirm.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
         result = await api.reconcile(order.id);
       }
       if (result.order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment))) {
@@ -107,7 +108,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Verifica lo stato del pagamento prima di riprovare.");
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition"].includes(code)) { forget(); setVerified(null); }
+      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition", "ordering_suspended", "payment_method_unavailable"].includes(code)) { forget(); setVerified(null); }
       await onChanged().catch(() => undefined);
     } finally { inFlight.current = false; if (current.current) { setBusy(false); setConfirming(false); } }
   }
@@ -138,7 +139,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], disable
     {error && <p className={styles.error} role="alert">{error}</p>}
     {error && !pending && !attempt && <button className={styles.retry} type="button" disabled={disabled || busy || verifying} onClick={() => setRetry(value => value + 1)}>Riprova</button>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {(quote || pending || attempt || confirming) && order.method === "card" && <IndividualStripeFields onReady={onReady} />}
+    {(quote || pending || attempt || confirming) && order.method === "card" && <IndividualStripeFields onReady={onReady} stripeAccount={pending?.stripeAccount ?? stripeAccount ?? order.stripeAccount} />}
     {(pending || attempt) && <p className={styles.notice}>L&apos;aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato.</p>}
     {dock ? <OrderActionDock label="Da aggiungere" amount={canonical?.deltaCents ?? null}>{action}</OrderActionDock> : action}
   </section>;

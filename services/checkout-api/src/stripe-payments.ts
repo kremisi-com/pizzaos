@@ -1,20 +1,25 @@
 import Stripe from "stripe";
 import type { OrderingPayments, ProviderPayment, ProviderRefund } from "./ordering-contract";
 import type { Diagnostics } from "./diagnostics";
+import { splitStripeReference, stripeReference } from "./stripe-account-reference";
 
-function payment(intent: Stripe.PaymentIntent): ProviderPayment {
+function payment(intent: Stripe.PaymentIntent, account?: string): ProviderPayment {
   const status: ProviderPayment["status"] = intent.status === "succeeded" ? "paid" : intent.status === "canceled" ? "cancelled" : intent.status === "requires_payment_method" && intent.last_payment_error ? "failed" : ["requires_payment_method", "requires_confirmation", "requires_action"].includes(intent.status) ? "requires_action" : "processing";
-  return { id: intent.id, status, ...(intent.client_secret && status === "requires_action" ? { clientSecret: intent.client_secret } : {}) };
+  return { id: stripeReference(intent.id, account), status, ...(intent.client_secret && status === "requires_action" ? { clientSecret: intent.client_secret, ...(account ? { stripeAccount: account } : {}) } : {}) };
 }
-function refund(value: Stripe.Refund): ProviderRefund {
-  return { id: value.id, status: value.status === "succeeded" ? "succeeded" : ["failed", "canceled"].includes(value.status ?? "") ? "failed" : "pending" };
+function refund(value: Stripe.Refund, account?: string): ProviderRefund {
+  return { id: stripeReference(value.id, account), status: value.status === "succeeded" ? "succeeded" : ["failed", "canceled"].includes(value.status ?? "") ? "failed" : "pending" };
 }
 
 export function createStripeOrderingPayments(stripe: Stripe, diagnostics?: Diagnostics): OrderingPayments {
+  const read = async (reference: string) => {
+    const { id, account } = splitStripeReference(reference);
+    return payment(await (account ? stripe.paymentIntents.retrieve(id, { stripeAccount: account }) : stripe.paymentIntents.retrieve(id)), account);
+  };
   return {
     async create(input) {
       try {
-        return payment(await stripe.paymentIntents.create({ amount: input.totalCents, currency: "eur", payment_method_types: ["card"], metadata: { individualOrderId: input.orderId } }, { idempotencyKey: input.key }));
+        return payment(await stripe.paymentIntents.create({ amount: input.totalCents, currency: "eur", payment_method_types: ["card"], metadata: { individualOrderId: input.orderId } }, { idempotencyKey: input.key, ...(input.stripeAccount ? { stripeAccount: input.stripeAccount } : {}) }), input.stripeAccount);
       } catch (error) {
         if (error instanceof Stripe.errors.StripeInvalidRequestError || error instanceof Stripe.errors.StripeCardError) {
           throw Object.assign(new Error("Pagamento rifiutato dal provider.", { cause: error }), { definitive: true });
@@ -22,29 +27,32 @@ export function createStripeOrderingPayments(stripe: Stripe, diagnostics?: Diagn
         throw error;
       }
     },
-    async read(id) { return payment(await stripe.paymentIntents.retrieve(id)); },
-    async cancel(id) {
-      try { return payment(await stripe.paymentIntents.cancel(id, {}, { idempotencyKey: `cancel:${id}` })); }
+    read,
+    async cancel(reference) {
+      const { id, account } = splitStripeReference(reference);
+      try { return payment(await stripe.paymentIntents.cancel(id, {}, { idempotencyKey: `cancel:${id}`, ...(account ? { stripeAccount: account } : {}) }), account); }
       catch (error) {
-        const recovered = payment(await stripe.paymentIntents.retrieve(id));
+        const recovered = await read(reference);
         diagnostics?.report(error, { operation: "cancel_payment", code: "payment_uncertain", provider: "stripe", category: "dependency" });
         return recovered;
       }
     },
     async refund(input) {
+      const { id, account } = splitStripeReference(input.intentId);
       // Recover an acknowledged operation even after the provider's idempotency
       // cache expires. A failed lookup remains uncertain and never starts a refund.
       let startingAfter: string | undefined;
       for (;;) {
-        const previous = await stripe.refunds.list({ payment_intent: input.intentId, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) });
+        const query: Stripe.RefundListParams = { payment_intent: id, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) };
+        const previous = await (account ? stripe.refunds.list(query, { stripeAccount: account }) : stripe.refunds.list(query));
         const existing = previous.data.find(value => value.metadata?.pizzaosOperationKey === input.key);
-        if (existing) return refund(existing);
+        if (existing) return refund(existing, account);
         if (!previous.has_more) break;
         const last = previous.data.at(-1)?.id;
         if (!last || last === startingAfter) throw new Error("Elenco rimborsi incompleto.");
         startingAfter = last;
       }
-      try { return refund(await stripe.refunds.create({ payment_intent: input.intentId, ...(input.amountCents === undefined ? {} : { amount: input.amountCents }), metadata: { pizzaosOperationKey: input.key } }, { idempotencyKey: input.key })); }
+      try { return refund(await stripe.refunds.create({ payment_intent: id, ...(input.amountCents === undefined ? {} : { amount: input.amountCents }), metadata: { pizzaosOperationKey: input.key } }, { idempotencyKey: input.key, ...(account ? { stripeAccount: account } : {}) }), account); }
       catch (error) {
         if (error instanceof Stripe.errors.StripeInvalidRequestError || error instanceof Stripe.errors.StripeCardError) {
           throw Object.assign(new Error("Rimborso rifiutato dal provider.", { cause: error }), { definitive: true });
@@ -52,6 +60,9 @@ export function createStripeOrderingPayments(stripe: Stripe, diagnostics?: Diagn
         throw error;
       }
     },
-    async readRefund(id) { return refund(await stripe.refunds.retrieve(id)); }
+    async readRefund(reference) {
+      const { id, account } = splitStripeReference(reference);
+      return refund(await (account ? stripe.refunds.retrieve(id, { stripeAccount: account }) : stripe.refunds.retrieve(id)), account);
+    }
   };
 }

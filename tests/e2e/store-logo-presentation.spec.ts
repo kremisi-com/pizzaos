@@ -19,8 +19,7 @@ test("sceglie sfondo, trascina e ingrandisce il crop, poi lo ritrova nel client"
     await route.fulfill({ response });
   });
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = 480; canvas.height = 320;
     const context = canvas.getContext("2d")!;

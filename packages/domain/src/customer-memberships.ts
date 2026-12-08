@@ -9,7 +9,7 @@ export interface CustomerMembership {
   refundPending?: boolean;
   refundFailed?: boolean;
 }
-export interface CustomerMembershipPurchase { membership: CustomerMembership; clientSecret?: string; }
+export interface CustomerMembershipPurchase { membership: CustomerMembership; clientSecret?: string; stripeAccount?: string; }
 export interface CustomerMembershipApi {
   plans(storeId: string): Promise<CustomerPlan[]>;
   current(storeId: string): Promise<CustomerMembership | null>;

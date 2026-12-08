@@ -34,9 +34,7 @@ test.afterEach(async ({ context }) => {
 
 test("il superadmin pubblica Roma e il link apre menu e gruppo della stessa sede", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni`);
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
-  await page.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true }).click();
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`);
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("lapizzaspeciale");
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
 
@@ -90,9 +88,7 @@ test("Bella Napoli conserva il pilota fino all’assegnazione e poi apre solo la
   await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
 
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni`);
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Napoli" });
-  await page.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true }).click();
+  await page.goto(`${admin}/operazioni/profilo?sede=napoli`);
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("bella-napoli");
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
   const link = page.getByRole("link", { name: "bella-napoli.pizzaos.app" });

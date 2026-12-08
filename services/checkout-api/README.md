@@ -35,6 +35,8 @@ La policy `IndividualStore.outOfStockBehavior` governa scorte zero: `allow`, `di
 
 ## Responsibility
 
+Il servizio gestisce anche [onboarding pizzerie, canone Grow e Stripe Connect](src/restaurant-onboarding/README.md). Il canone appartiene all'account Stripe PizzaOS. I nuovi ordini delle sedi collegate sono addebitati sul conto della sede. L'abilitazione all'onboarding si configura per il solo ambiente test.
+
 Owns durable individual ordering for the pilot: Auth.js identity, store configuration and operator invitations, authoritative catalog/prices/recipes, delivery bands, slot and inventory reservations, checkout, Stripe payments/refunds, restaurant acceptance and fulfillment, and atomic live revisions. Client and admin call versioned HTTP contracts; neither accesses this implementation or its database.
 
 ## Public HTTP surface

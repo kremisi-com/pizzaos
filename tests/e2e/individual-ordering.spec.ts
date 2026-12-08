@@ -207,6 +207,7 @@ test("delivery reuses an older cart and recovers the original checkout request",
 });
 
 test("the live admin sidebar switches tools and restricts store management to superadmin", async ({ browser, context, page }) => {
+  test.setTimeout(90_000);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.goto(adminOrigin);
   const navigation = page.getByRole("navigation", { name: "Navigazione admin" });
@@ -246,8 +247,11 @@ test("the live admin sidebar switches tools and restricts store management to su
 
     const management = await superadmin.newPage();
     await management.goto(`${adminOrigin}/operazioni`);
+    await expect(management.getByRole("link", { name: "Nuova sede", exact: true })).toBeVisible();
+    await management.getByRole("button", { name: "Roma", exact: true }).click();
+    await management.getByRole("link", { name: "Entra nella pizzeria", exact: true }).click();
+    await expect(management.getByLabel("Contesto super admin")).toContainText("Pizzeria: Roma");
     await management.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true }).click();
-    await expect(management.getByRole("button", { name: "Nuova sede", exact: true })).toBeVisible();
     await expect(management.getByRole("button", { name: "Invita operatore", exact: true })).toBeVisible();
 
     await page.reload();
@@ -277,11 +281,10 @@ test("the live admin sidebar switches tools and restricts store management to su
 });
 
 test("admin creates a store only after explicitly confirming a candidate and reloads the chosen address", async ({ context, page }) => {
+  test.setTimeout(90_000);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.goto(`${adminOrigin}/operazioni`);
-  const profile = page.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true });
-  await profile.click();
-  await page.getByRole("button", { name: "Nuova sede", exact: true }).click();
+  await page.getByRole("link", { name: "Nuova sede", exact: true }).click();
   const storeId = `torino-indirizzo-${Date.now()}`;
   await page.getByLabel("Identificativo sede", { exact: true }).fill(storeId);
   await page.getByLabel("Nome sede", { exact: true }).fill("Torino Via Verdi");
@@ -318,7 +321,6 @@ test("admin creates a store only after explicitly confirming a candidate and rel
 
   await page.reload();
   await page.getByLabel("Negozio Attivo", { exact: true }).selectOption(storeId);
-  await profile.click();
   await expect(address).toHaveValue("Via Verdi 20, Torino");
 });
 

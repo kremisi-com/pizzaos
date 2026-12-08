@@ -1,6 +1,6 @@
 /** Isolated browser-test server. Never imported by the production entry point. */
 import { randomUUID } from "node:crypto";
-import type { IndividualActor, IndividualStore } from "@pizzaos/domain";
+import type { IndividualActor, IndividualStore, RestaurantStoreOverview } from "@pizzaos/domain";
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
@@ -169,6 +169,25 @@ const app = buildOrderingApp({ service,
   authenticate
 });
 const initialState = structuredClone(state);
+function legacyRestaurant(store: IndividualStore, superadmin: boolean): RestaurantStoreOverview {
+  return {
+    storeId: store.id, registrationId: null, name: store.name, email: null, billingStatus: null, connectStatus: null,
+    renews: null, periodEndsAt: null, graceEndsAt: null, publishedAt: null, subdomain: store.orderingSubdomain ?? null,
+    canManage: superadmin, canPublish: false, invoices: []
+  };
+}
+app.get("/v1/pilot/restaurant-onboarding/platform", async (request, reply) => {
+  const actor = await authenticate(request);
+  if (!actor || !(await service.session(actor)).superadmin) return reply.code(403).send({ code: "forbidden" });
+  return { restaurants: (await service.stores(actor)).map(store => legacyRestaurant(store, true)), collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 };
+});
+app.get<{ Params: { id: string } }>("/v1/pilot/restaurant-onboarding/stores/:id", async (request, reply) => {
+  const actor = await authenticate(request);
+  if (!actor) return reply.code(403).send({ code: "forbidden" });
+  const session = await service.session(actor);
+  if (!session.superadmin && !session.storeIds.includes(request.params.id)) return reply.code(403).send({ code: "forbidden" });
+  return legacyRestaurant(await service.catalog(request.params.id, actor), session.superadmin);
+});
 app.post("/_test/reset-menu-state", async (request, reply) => {
   if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ reset: false });
   await repository.transact(value => {

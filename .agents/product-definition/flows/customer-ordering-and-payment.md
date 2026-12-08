@@ -37,6 +37,12 @@ Gli abbonamenti non sono integrati. Lo stato delle prove e i limiti residui sono
 
 Consentire al cliente di comporre un ordine come ospite, autenticarsi al termine senza percepire interruzioni, pagare e seguire l'accettazione del ristorante. Il carrello deve sopravvivere a un reload; ordine e pagamento confermati devono essere recuperabili dallo stato autorevole del servizio.
 
+## Incassi delle sedi registrate
+
+Il sito di una nuova sede diventa raggiungibile dopo la pubblicazione esplicita. Il servizio verifica il diritto a ricevere ordini nella stessa transazione che ammette l’ordine, un nuovo pagamento di gruppo, un’aggiunta o l’acquisto di un piano cliente. La verifica vale anche per un preventivo già mostrato. Un canone sospeso chiude i nuovi invii e conserva la gestione degli ordini e la riconciliazione dei tentativi già riservati. Con un canone valido, una restrizione Stripe disabilita la carta e lascia disponibili i contanti secondo il flusso della sede.
+
+Gli addebiti delle nuove sedi sono diretti sul loro account Stripe. Il tentativo conserva il conto selezionato al momento della riserva. Lettura, annullamento, riconciliazione e rimborso usano lo stesso conto anche dopo un cambio di stato del collegamento. Il browser inizializza Stripe.js per il conto della sede e controlla che corrisponda alla risposta di pagamento prima di confermare. Gli ordini delle sedi pilota continuano a usare l’account Stripe di origine.
+
 ## Percorso approvato
 
 Il percorso operativo usa un solo carrello per identità e sede. Creazione o ingresso nel gruppo rendono condiviso il carrello; uscita o annullamento riportano a un individuale vuoto secondo le [regole del gruppo](group-ordering.md#uscita-annullamento-e-riordino-carrello-unico). Non esistono un draft individuale sospeso e un condiviso selezionabili in parallelo. Un riordino durante un gruppo aggiunge, dopo conferma, le scelte al proprio contributo modificabile. Le richieste economiche individuali da una scheda obsoleta vengono rifiutate prima dell’invio se il contesto è diventato condiviso.

@@ -3,11 +3,13 @@ import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import type { GroupOrderingService } from "../group/group-service";
 import { record } from "./planner";
 import { readOrdering } from "../ordering-read";
+import { stripeReference } from "../stripe-account-reference";
 
 export interface VerifiedStripeEvent {
   id: string;
   type: string;
   livemode: boolean;
+  account?: string;
   data: { object: unknown };
 }
 
@@ -23,17 +25,20 @@ export function createTargetedStripeWebhook(options: {
     if (!/^(?:payment_intent\.|refund\.|charge\.refund(?:ed$|\.))/.test(event.type)) return;
     if ((await options.pool.query("SELECT id FROM runtime_stripe_events WHERE id=$1", [event.id])).rowCount) return;
     const remote = record(event.data.object);
-    const paymentId = typeof remote.payment_intent === "string" ? remote.payment_intent
+    const rawPaymentId = typeof remote.payment_intent === "string" ? remote.payment_intent
       : String(remote.id ?? "").startsWith("pi_") ? String(remote.id) : undefined;
+    const paymentId = rawPaymentId ? stripeReference(rawPaymentId, event.account) : undefined;
     const referencedId = record(remote.metadata).individualOrderId;
     const targets = await readOrdering(options.repository, state => {
-      const orders = Object.values(state.orders).filter(order => order.id === referencedId
+      const orders = Object.values(state.orders).filter(order => order.id === referencedId && (
+        order.stripeAccount === event.account || order.additions?.some(addition => addition.stripeAccount === event.account)
+      )
         || paymentId && (order.providerIntentId === paymentId || order.additions?.some(addition => addition.providerIntentId === paymentId))).map(order => order.id);
       const groups = Object.entries(record(record(state).groups)).flatMap(([id, value]) => {
         const group = record(value);
         const payments = Array.isArray(group.payments) ? group.payments.map(record) : [];
         const selected = payments.filter(payment => paymentId && payment.providerId === paymentId
-          || id === referencedId && ["processing", "requires_action", "refund_pending"].includes(String(payment.status)));
+          || id === referencedId && payment.stripeAccount === event.account && ["processing", "requires_action", "refund_pending"].includes(String(payment.status)));
         return selected.length || orders.includes(String(group.orderId)) ? [{ id, paymentIds: selected.map(payment => String(payment.id)) }] : [];
       });
       return { orders, groups };

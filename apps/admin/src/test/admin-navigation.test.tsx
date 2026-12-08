@@ -12,9 +12,10 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function Navigation({ demo = false }: { demo?: boolean }) {
+function Navigation({ demo = false, storeId }: { demo?: boolean; storeId?: string }) {
   const [tab, navigate] = useAdminNavigation(demo);
-  return <AdminFrame activeTab={tab} onTabChange={navigate} storeSelector={null} demo={demo}>
+  return <AdminFrame activeTab={tab} onTabChange={next => navigate(next, storeId)} storeSelector={null} demo={demo}
+    showSubscription={!demo} scopedStoreId={storeId}>
     <output data-testid="section">{tab}</output>
   </AdminFrame>;
 }
@@ -23,6 +24,7 @@ describe("admin sidebar URLs", () => {
   for (const demo of [false, true]) {
     it(`restores every section from its URL, including remounts (demo=${demo})`, () => {
       for (const [tab, section] of Object.entries(ADMIN_PATHS)) {
+        if (demo && tab === "subscription") continue;
         window.history.replaceState(null, "", `${demo ? "/poc" : "/operazioni"}/${section}`);
         const view = render(<Navigation demo={demo} />);
         expect(screen.getByTestId("section").textContent).toBe(tab);
@@ -51,6 +53,21 @@ describe("admin sidebar URLs", () => {
     expect(window.location.pathname).toBe(adminHref("inventory"));
     expect(result.current[0]).toBe("inventory");
     expect(getAdminTab("inesistente")).toBeUndefined();
+  });
+
+  it("keeps the explicit pizzeria in links and browser history", () => {
+    window.history.replaceState(null, "", "/operazioni?sede=sede-a");
+    render(<Navigation storeId="sede-a" />);
+    const subscription = screen.getByRole("link", { name: "Abbonamento" });
+    expect(subscription.getAttribute("href")).toBe("/operazioni/abbonamento?sede=sede-a");
+    fireEvent.click(subscription);
+    expect(window.location.pathname + window.location.search).toBe("/operazioni/abbonamento?sede=sede-a");
+    expect(screen.getByTestId("section").textContent).toBe("subscription");
+  });
+
+  it("keeps Abbonamento out of the demo sidebar", () => {
+    render(<Navigation demo />);
+    expect(screen.queryByRole("link", { name: "Abbonamento" })).toBeNull();
   });
 });
 

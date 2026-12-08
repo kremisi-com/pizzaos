@@ -16,8 +16,7 @@ async function theme(element: Locator, primary: string, secondary: string) {
 
 test("il Profilo salva la palette, il client la conserva dopo reload e la isola per sede fino al reset", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   for (const [label, value] of [["Colore primario", palette.primary], ["Colore secondario", palette.secondary]]) {
     const saving = page.waitForResponse(response => response.url().endsWith(`${path}/profile`) && response.request().method() === "PUT");
     await page.getByLabel(label, { exact: true }).fill(value);
@@ -74,8 +73,7 @@ test("il Profilo salva la palette, il client la conserva dopo reload e la isola 
 
 test("bianco e giallo mantengono leggibili azioni, carrello e navigazione attiva", async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   for (const [label, value] of [["Colore primario", "#FFFFFF"], ["Colore secondario", "#FFFF00"]]) {
     const saving = page.waitForResponse(response => response.url().endsWith(`${path}/profile`) && response.request().method() === "PUT");
     await page.getByLabel(label, { exact: true }).fill(value);

@@ -134,6 +134,10 @@ export interface IndividualStore {
   /** Opaque operator-only version. Required when saving an existing store. */
   configurationRevision?: string;
   orderingSubdomain?: string;
+  /** Connected-account identifier for Stripe.js, exposed only by the customer catalog. */
+  checkoutCard?: string | null;
+  /** Omission preserves legacy platform checkout behavior. */
+  acceptingCards?: boolean;
   menu?: PublishedMenu;
   id: string; name: string; latitude: number; longitude: number; acceptingOrders: boolean;
   /** Confirmed store address, also visible to customers. */
@@ -182,6 +186,7 @@ export interface IndividualAddition {
   method: "card" | "cash"; payment: IndividualPaymentStatus; applied: boolean;
   providerIntentId: string | null; refundId: string | null; refundAttempt: number;
   reservationExpiresAt: string | null; reservationReleased: boolean; createdAt: string;
+  stripeAccount?: string;
 }
 export interface IndividualOrder {
   settlement?: import("./order-settlement").OrderSettlementSummary;
@@ -193,13 +198,14 @@ export interface IndividualOrder {
   unavailableProductIds: string[]; providerIntentId: string | null; refundId: string | null;
   refundAttempt: number; revision: number;
   additions?: IndividualAddition[];
+  stripeAccount?: string;
 }
 export interface IndividualCheckout {
   cart: IndividualCart; fingerprint: string; phone: string; method: "card" | "cash";
   /** Reused for retries of identical input; never replaced after an uncertain result. */
   idempotencyKey: string;
 }
-export interface IndividualCheckoutResult { order: IndividualOrder; clientSecret?: string; }
+export interface IndividualCheckoutResult { order: IndividualOrder; clientSecret?: string; stripeAccount?: string; }
 export type IndividualOrderAction = "accept" | "wait_for_customer" | "cancel" | "prepare" | "ready" | "dispatch" | "complete" | "retry_refund";
 export interface DispatchAssignment { riderId: string; assignedAt: string; }
 export interface DeliveryDispatchAction {
@@ -215,7 +221,7 @@ export interface StoreAddressApi {
   searchStoreAddresses(storeId: string, query: string): Promise<StoreAddressCandidate[]>;
 }
 /** Public error payload, shared by HTTP and direct service callers. */
-export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
+export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
 export interface IndividualApi {
   session(): Promise<IndividualSession>;
   stores(): Promise<IndividualStore[]>;

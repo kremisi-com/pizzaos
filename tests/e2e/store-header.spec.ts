@@ -3,8 +3,7 @@ const client = process.env.PIZZAOS_E2E_CLIENT_URL!;
 const admin = process.env.PIZZAOS_E2E_ADMIN_URL!;
 test("il Profilo salva la copertina e il menu cliente la mostra fino al ripristino", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   const preview = page.getByRole("img", { name: "Anteprima immagine header" });
   await expect(preview).toHaveAttribute("src", /photo-1513104890138-7c749659a591/);
   const data = await page.evaluate(() => {
@@ -31,7 +30,7 @@ test("il Profilo salva la copertina e il menu cliente la mostra fino al ripristi
   expect(imageResponse.ok()).toBe(true);
   expect(imageResponse.headers()["content-type"]).toBe("image/webp");
   await page.screenshot({ path: "test-results/store-header/client-mobile.png" });
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   const reset = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Ripristina immagine predefinita" }).click();
   expect((await reset).ok()).toBe(true);

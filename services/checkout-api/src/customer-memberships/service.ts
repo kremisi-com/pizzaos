@@ -3,6 +3,7 @@ import type { CustomerMembershipPurchase, CustomerPlan, CustomerPlanInput, Indiv
 import type { OrderingSelection } from "../ordering-selection";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
+import { requireRestaurantOrderAccess } from "../restaurant-order-access";
 import { customerMembershipKey, membershipView } from "./benefits";
 import type { CustomerMembershipService, MembershipOrderingState, MembershipProviderState, MembershipServiceOptions, StoredCustomerMembership, StoredCustomerPlan } from "./contract";
 
@@ -56,7 +57,7 @@ export function createCustomerMembershipService(options: MembershipServiceOption
         current.cancelAtPeriodEnd = remote.cancelAtPeriodEnd;
         if (remote.refundFailed !== undefined || remote.status === "refunded") current.refundFailed = remote.status === "refunded" ? false : remote.refundFailed;
       }
-      return { membership: membershipView(current, now()), ...(remote.clientSecret && current.status !== "refunded" ? { clientSecret: remote.clientSecret } : {}) };
+      return { membership: membershipView(current, now()), ...(remote.clientSecret && current.status !== "refunded" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) };
     }, selection(storeId, "reconcile", null, customerId));
   }
   async function recover(current: StoredCustomerMembership): Promise<CustomerMembershipPurchase> {
@@ -64,7 +65,7 @@ export function createCustomerMembershipService(options: MembershipServiceOption
     if (current.refundRequestId && !current.refundFailed && current.reference) remote = await options.provider.refund(current.refundReference ?? current.reference, current.refundRequestId);
     else if (current.cancelRequestId && !current.cancelAtPeriodEnd && current.reference) remote = await options.provider.cancel(current.reference, current.cancelRequestId);
     else if (current.reference) remote = await options.provider.read(current.reference);
-    else remote = await options.provider.create({ membershipId: current.id, customerId: current.customerId, email: current.email, storeId: current.storeId, plan: current.plan, requestId: current.purchaseRequestId });
+    else remote = await options.provider.create({ membershipId: current.id, customerId: current.customerId, email: current.email, storeId: current.storeId, plan: current.plan, requestId: current.purchaseRequestId, ...(current.stripeAccount ? { stripeAccount: current.stripeAccount } : {}) });
     return apply(current.customerId, current.storeId, current.id, remote, current);
   }
   const service: CustomerMembershipService = {
@@ -102,7 +103,8 @@ export function createCustomerMembershipService(options: MembershipServiceOption
         if (existing?.purchaseRequestId === requestId) { if (existing.plan.id !== planId) fail("idempotency_conflict", "La richiesta appartiene a un altro piano."); return structuredClone(existing); }
         if (existing && (["active", "pending", "past_due"].includes(membershipView(existing, now()).status) || existing.refundRequestId && !existing.refundFailed && existing.status !== "refunded")) fail("revision_conflict", "Hai già un piano attivo o un acquisto/rimborso da completare.");
         const plan = typed.customerPlans?.[planId]; if (!plan || plan.storeId !== storeId || !plan.published && !plan.publishedPlan) return fail("not_found", "Piano non disponibile.");
-        const next: StoredCustomerMembership = { id: id(), storeId, customerId: user.id, email: user.email, plan: structuredClone(plan.publishedPlan ?? viewPlan(plan)), status: "pending", startsAt: null, endsAt: null, cancelAtPeriodEnd: false, reference: null, purchaseRequestId: requestId, uses: {} };
+        const stripeAccount = requireRestaurantOrderAccess(state, storeId, "card");
+        const next: StoredCustomerMembership = { id: id(), storeId, customerId: user.id, email: user.email, plan: structuredClone(plan.publishedPlan ?? viewPlan(plan)), status: "pending", startsAt: null, endsAt: null, cancelAtPeriodEnd: false, reference: null, purchaseRequestId: requestId, uses: {}, ...(stripeAccount ? { stripeAccount } : {}) };
         identity(next.id); records[key] = next; return structuredClone(next);
       }, selection(storeId, "purchase", user));
       try { return await recover(current); } catch (error) { if (error instanceof OrderingError) throw error; return fail("payment_unresolved", "L'esito dell'acquisto è da verificare. Riprova per recuperare lo stesso pagamento."); }
@@ -128,9 +130,10 @@ export function createCustomerMembershipService(options: MembershipServiceOption
       }, selection(storeId, "refund", user));
       return (await recover(saved)).membership;
     },
-    reconcileJob: async (customerId, storeId) => {
+    reconcileJob: async (customerId, storeId, provider) => {
       const current = await readOrdering(options.repository, state => (state as MembershipOrderingState).customerMemberships?.[customerMembershipKey(customerId, storeId)], selection(storeId, "current", null, customerId));
       if (!current || current.status === "refunded" || current.status === "expired" && !(current.refundRequestId && !current.refundFailed)) return { status: "done" };
+      if (provider && (provider.account !== current.stripeAccount || provider.membershipId && provider.membershipId !== current.id)) return { status: "done" };
       try {
         const result = await recover(structuredClone(current)); const membership = result.membership;
         if (membership.status === "refunded" || membership.status === "expired" && !membership.refundPending) return { status: "done" };

@@ -126,6 +126,23 @@
   background-color: transparent;
 }
 
+.platformContext {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-radius: var(--pizzaos-radius-control);
+  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-brand-navy);
+}
+.platformContext a { color: inherit; }
+
 .logo
 {
   margin: 0;

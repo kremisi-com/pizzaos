@@ -1,0 +1,5 @@
+# Requisiti
+
+La registrazione richiede email verificata, nome, cognome, telefono, nome e indirizzo pizzeria. È riprendibile dopo login e ammette una sola registrazione per titolare. Grow costa 9900 centesimi mensili in sandbox e include le funzionalità disponibili. La sede è gestibile dal titolare soltanto dopo il primo pagamento confermato. I collaboratori ricevono solo gestione operativa. Il super admin vede registrazioni, sedi, stato, fatture e aggregati canoni.
+
+Una fattura di rinnovo fallita il 10 dicembre alle 10:00 concede accesso fino al 17 dicembre alle 10:00. Nuovi retry non spostano l'inizio. Successo confermato ripristina il servizio. La disdetta a fine periodo conserva l'accesso fino alla scadenza. Il super admin può ripristinare il rinnovo prima della scadenza. Un'operazione con precondizione obsoleta fallisce senza sostituire la scelta remota. Una risposta persa si riconcilia prima del retry. Per insoluto scaduto, nuovo ordine rifiutato, ordini già ricevuti e storico accessibili.

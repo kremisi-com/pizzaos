@@ -65,10 +65,11 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       setStores(value); setStoreId(current => value.some(store => store.id === current) ? current : value.find(store => store.id === requested)?.id ?? value[0]?.id ?? ""); setStoreError("");
     }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); });
     return () => { active = false; };
-  }, [api, retry]);
+  }, [api, retry, refreshVersion]);
   useEffect(() => { const refresh = () => setRefreshVersion(version => version + 1); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
   const selectedWallet = wallet?.storeId === storeId ? wallet : null;
-  const storeName = stores.find(store => store.id === storeId)?.name;
+  const selectedStore = stores.find(store => store.id === storeId);
+  const storeName = selectedStore?.name;
   return <>
     <header className={styles.identity}><span className={styles.avatar} aria-hidden="true">{(state.value?.name ?? actor.name).slice(0, 1).toUpperCase()}</span><strong>{state.value?.name ?? actor.name}</strong></header>
     <SaveStatus state={state} retry={editor.retry} discard={editor.discardConflict} />
@@ -90,7 +91,8 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
         <ProfileCoupons key={`coupons:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} />
       </ProfileSection>
       <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici e rinnovo" icon="card">
-        <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion} onMembership={setMembership} />
+        <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
+          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards} onMembership={setMembership} />
       </ProfileSection>
       <ProfileSection id="comunicazioni" title="Notifiche e comunicazioni" icon="bell">
         <ProfileOrderPush key={`push:${storeId}`} api={pushApi} storeId={storeId} />

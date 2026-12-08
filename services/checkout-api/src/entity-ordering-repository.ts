@@ -62,6 +62,7 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
         if (!store || orderingCommercialRevision(store) !== selection.plan.configurationRevision) throw Object.assign(new Error("Il catalogo è cambiato: verifica nuovamente il carrello."), { code: "price_changed", statusCode: 409 });
       }
       const before = write ? cloneOrderingValue({ ...materialized.state }, hooks) : materialized.state;
+      await hooks.enrichContext?.(connection, materialized.state, materialized.context, write);
       if (write) Object.defineProperty(before, "__context", { value: cloneOrderingValue(materialized.context, hooks), enumerable: false });
       const result = cloneOrderingValue(await work(materialized.state, materialized.context), hooks);
       phase("domainCallbackAndDecorators");

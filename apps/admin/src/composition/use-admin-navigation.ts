@@ -20,9 +20,9 @@ export function useAdminSearch() {
 
 export function useAdminNavigation(demo = false) {
   const tab = useSyncExternalStore(subscribe, currentTab, serverTab);
-  const navigate = useCallback((next: AdminTab) => {
-    const href = adminHref(next, demo);
-    if (window.location.pathname === href) return;
+  const navigate = useCallback((next: AdminTab, storeId?: string) => {
+    const href = adminHref(next, demo, storeId);
+    if (window.location.pathname + window.location.search === href) return;
     window.history.pushState(null, "", href);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, [demo]);

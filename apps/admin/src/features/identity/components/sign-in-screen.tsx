@@ -6,7 +6,12 @@ import { BrandLogo } from "@pizzaos/ui";
 import styles from "./sign-in.module.css";
 import { useAdminToast } from "../../notifications";
 
-export function SignInScreen({ returnTo, area = "admin", demoOnly = false }: { returnTo: string; area?: "admin" | "rider"; demoOnly?: boolean }) {
+export function SignInScreen({ returnTo, area = "admin", demoOnly = false, registration = false }: {
+  returnTo: string;
+  area?: "admin" | "rider";
+  demoOnly?: boolean;
+  registration?: boolean;
+}) {
   const showToast = useAdminToast();
   const [csrf, setCsrf] = useState("");
   const [verification, setVerification] = useState(false);
@@ -14,7 +19,7 @@ export function SignInScreen({ returnTo, area = "admin", demoOnly = false }: { r
   const [email, setEmail] = useState("");
   const [demoCsrf, setDemoCsrf] = useState("");
   const [demoEnabled, setDemoEnabled] = useState<boolean | null>(null);
-  const demoEmail = area === "admin" && email.trim().toLowerCase() === "poc@pizzaos.app";
+  const demoEmail = area === "admin" && !registration && email.trim().toLowerCase() === "poc@pizzaos.app";
   useEffect(() => { if (error) showToast(error, "error"); }, [error, showToast]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -29,13 +34,13 @@ export function SignInScreen({ returnTo, area = "admin", demoOnly = false }: { r
       if (!data.csrfToken) throw new Error("Impossibile preparare l'accesso. Riprova.");
       if (active) setCsrf(data.csrfToken);
     }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Accesso non disponibile."); });
-    if (area === "admin") void fetch("/api/pilot/auth/demo", { cache: "no-store" }).then(async response => {
+    if (area === "admin" && !registration) void fetch("/api/pilot/auth/demo", { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error("Accesso demo non disponibile.");
       const data = await response.json() as { enabled?: boolean; csrfToken?: string };
       if (active) { setDemoEnabled(data.enabled === true); setDemoCsrf(data.csrfToken ?? ""); }
     }).catch(() => { if (active) setDemoEnabled(false); });
     return () => { active = false; };
-  }, [area, demoOnly]);
+  }, [area, demoOnly, registration]);
   if (demoOnly) return <div className={styles.page}><a href={returnTo}>← Torna all’area ristorante</a>
     <section className={styles.card}>
       <div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={180} /></div>
@@ -53,10 +58,10 @@ export function SignInScreen({ returnTo, area = "admin", demoOnly = false }: { r
     </section>
   </div>;
   const rider = area === "rider";
-  return <div className={styles.page}><a href={returnTo}>← Torna all&apos;area {rider ? "rider" : "ristorante"}</a><section className={styles.card}><div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={180} /></div>
-    <h1>{verification ? "Controlla la tua email" : rider ? "Accesso rider" : "Accesso ristorante"}</h1>
-    {verification ? <><p>Ti abbiamo inviato un link per accedere all&apos;area {rider ? "rider" : "ristorante"}. Aprilo sullo stesso dispositivo.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href={rider ? "/accesso?area=rider" : "/accesso"}>Richiedi un altro link</a></> : <>
-      <p>{rider ? "Accedi con l'email abilitata dal ristorante per vedere le tue consegne." : "Accedi con l'email abilitata per gestire il ristorante."} Usa Google oppure ricevi un link sicuro via email.</p>
+  return <div className={styles.page}>{!registration && <a href={returnTo}>← Torna all&apos;area {rider ? "rider" : "ristorante"}</a>}<section className={styles.card}><div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={180} /></div>
+    <h1>{verification ? "Controlla la tua email" : registration ? "Verifica la tua email" : rider ? "Accesso rider" : "Accesso ristorante"}</h1>
+    {verification ? <><p>Ti abbiamo inviato un link {registration ? "per continuare la registrazione" : rider ? "per accedere all’area rider" : "per accedere all’area ristorante"}. Aprilo sullo stesso dispositivo.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href={registration ? "/accesso?area=registrazione" : rider ? "/accesso?area=rider" : "/accesso"}>Richiedi un altro link</a></> : <>
+      <p>{registration ? "Accedi con l’email che userai per gestire la pizzeria." : rider ? "Accedi con l'email abilitata dal ristorante per vedere le tue consegne." : "Accedi con l'email abilitata per gestire il ristorante."} Usa Google oppure ricevi un link sicuro via email.</p>
       <form method="post" action="/api/pilot/auth/signin/google"><input type="hidden" name="csrfToken" value={csrf} /><input type="hidden" name="callbackUrl" value={returnTo} /><button disabled={!csrf} type="submit">Continua con Google</button></form>
       <div className={styles.divider}>oppure</div>
       <form method="post" action={demoEmail ? "/api/pilot/auth/demo" : "/api/pilot/auth/signin/nodemailer"}>

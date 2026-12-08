@@ -1,8 +1,19 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
 
 const admin = "http://admin.localhost:3202";
 const rider = "http://rider.localhost:3202";
 const osmTile = /^https:\/\/(?:[a-z]+\.)?tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png(?:\?.*)?$/;
+const onboardingApi = "/api/pilot/v1/pilot/restaurant-onboarding";
+const restaurant: RestaurantStoreOverview = {
+  storeId: "roma", registrationId: "test-roma", name: "Roma", email: "operator@example.test",
+  billingStatus: "active", connectStatus: "not_connected", renews: true, periodEndsAt: "2027-01-08T00:00:00Z",
+  graceEndsAt: null, publishedAt: null, subdomain: null, canPublish: false, canManage: true,
+  invoices: [{
+    id: "in_test_roma", number: "01", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
+    createdAt: "2026-12-08T12:00:00Z", paidAt: "2026-12-08T12:01:00Z", url: "https://invoice.stripe.com/pizzaos-test"
+  }]
+};
 
 function stopCard(page: Page, id: string) {
   return page.getByRole("group", { name: id, exact: true });
@@ -134,6 +145,77 @@ test("rider proxy blocks administrative paths and cross-host writes", async ({ r
   expect(await own.json()).toMatchObject({ storeIds: ["roma"] });
   const demo = await request.get("http://127.0.0.1:3202/api/pilot/auth/demo", { headers: { host: "rider.localhost:3202" } });
   expect(demo.status()).toBe(403);
+});
+
+test("restaurant registration preserves the exact login return and resumes from payment confirmation", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const details = { firstName: "Giulia", lastName: "Rossi", phone: "+39 02123456", restaurantName: "Roma", address: "Via Roma 1, Milano" };
+  let registration: RestaurantRegistrationView["registration"] = null;
+  await context.route(`${admin}${onboardingApi}/registration`, async route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual(details);
+      registration = { details, stage: "plan", email: "operator@example.test", storeId: null };
+    }
+    return route.fulfill({ json: { plan: { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" }, registration } });
+  });
+  await context.route(`${admin}${onboardingApi}/registration/checkout`, route => {
+    registration = { details, stage: "payment_pending", email: "operator@example.test", storeId: null };
+    return route.fulfill({ json: { url: "https://checkout.stripe.com/pizzaos-test" } });
+  });
+  await context.route("https://checkout.stripe.com/pizzaos-test", route => route.fulfill({
+    contentType: "text/html", body: '<a href="http://admin.localhost:3202/registrazione">Torna a PizzaOS</a>'
+  }));
+  await context.route(`${admin}${onboardingApi}/stores/roma`, route => route.fulfill({ json: restaurant }));
+  await page.goto(`${admin}/registrazione`);
+  await expect(page).toHaveURL(`${admin}/accesso?area=registrazione`);
+  await expect(page.getByRole("heading", { name: "Verifica la tua email" })).toBeVisible();
+  await context.addCookies([{ name: "host-test-role", value: "customer", url: admin }]);
+  await page.getByRole("button", { name: "Continua con Google" }).click();
+  await expect(page).toHaveURL(`${admin}/registrazione`);
+  for (const [label, value] of [
+    ["Nome", details.firstName], ["Cognome", details.lastName], ["Telefono", details.phone],
+    ["Nome della pizzeria", details.restaurantName], ["Indirizzo della sede", details.address]
+  ]) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole("button", { name: "Continua al piano" }).click();
+  await expect(page.getByRole("heading", { name: "Grow" })).toBeVisible();
+  await expect(page.getByText(/si rinnova automaticamente/)).toBeVisible();
+  await page.getByRole("button", { name: "Vai al pagamento" }).click();
+  await page.getByRole("link", { name: "Torna a PizzaOS" }).click();
+  await expect(page.getByText("In attesa della conferma del pagamento da Stripe.")).toBeVisible();
+  registration = { details, stage: "preparation", email: "operator@example.test", storeId: "roma" };
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  await page.getByRole("link", { name: "Continua con Stripe" }).click();
+  await expect(page.getByRole("heading", { name: "Stripe per gli ordini" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Email operative" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Collega un conto esistente" })).toBeVisible();
+  await page.getByRole("link", { name: "Abbonamento" }).click();
+  await expect(page.getByRole("link", { name: "Apri fattura 01" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gestisci abbonamento su Stripe" })).toBeVisible();
+});
+
+test("super admin starts globally and retains the pizzeria banner across operations and reload", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
+  await context.route(`${admin}${onboardingApi}/platform?*`, route => route.fulfill({
+    json: { restaurants: [restaurant], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }
+  }));
+  await context.route(`${admin}${onboardingApi}/stores/roma`, route => route.fulfill({ json: restaurant }));
+  await page.goto(admin);
+  await expect(page).toHaveURL(`${admin}/piattaforma`);
+  await expect(page.getByRole("heading", { name: "Canoni PizzaOS" })).toBeVisible();
+  await page.getByRole("button", { name: "Roma", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Apri fattura 01" })).toBeVisible();
+  await page.getByRole("link", { name: "Entra nella pizzeria" }).click();
+  const banner = page.getByLabel("Contesto super admin");
+  await expect(banner).toContainText("Pizzeria: Roma");
+  await page.getByRole("link", { name: "Integrazioni" }).click();
+  await expect(page).toHaveURL(`${admin}/operazioni/integrazioni?sede=roma`);
+  await page.reload();
+  await expect(banner).toContainText("Pizzeria: Roma");
+  await expect(page.getByRole("button", { name: "Collega un conto esistente" })).toHaveCount(0);
+  await banner.getByRole("link", { name: "Torna alla dashboard PizzaOS" }).click();
+  await expect(page).toHaveURL(`${admin}/piattaforma`);
+  await expect(banner).toHaveCount(0);
 });
 
 test("the route tester requires a verified live administrative session on the admin host", async ({ context, page }) => {

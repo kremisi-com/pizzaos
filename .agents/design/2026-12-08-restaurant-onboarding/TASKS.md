@@ -1,0 +1,3 @@
+- [x] **registration-billing**: Registrazione, fatturazione, provisioning e dashboard.
+- [x] **connection-ordering**: Connessione Stripe, pubblicazione e pagamenti ordini.
+- [x] **admin**: Ingresso, recupero, integrazioni, abbonamento e contesto globale.

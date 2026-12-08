@@ -37,7 +37,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string }
+  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite"; storeId: string; ingredientId?: string; restaurantOnboarding?: "provision" | "publish" }
   | { kind: "pricing"; operation: "quote" | "preflight"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
@@ -99,9 +99,16 @@ export interface OrderingQueueContext {
   leaseUntil?: string | null;
   active?: boolean;
 }
+export interface RestaurantOrderAccess {
+  published: boolean;
+  open: boolean;
+  stripeAccount: string | null;
+  card: boolean;
+}
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
   selection: OrderingSelection;
+  restaurantAccess?: Readonly<Record<string, RestaurantOrderAccess>>;
   loadedOrderIds: ReadonlySet<string>;
   loadedGroupIds: ReadonlySet<string>;
   createdOrderIds: ReadonlySet<string>;

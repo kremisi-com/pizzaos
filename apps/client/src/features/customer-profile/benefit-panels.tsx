@@ -100,8 +100,9 @@ export function ProfileOrderPush({ api, storeId }: { api: OrderPushApi; storeId:
 }
 
 interface Recovery { requestId: string; planId: string; membershipId?: string; }
-export function ProfileMemberships({ api, storeId, actorId, refreshVersion, onMembership }: {
+export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stripeAccount, acceptingCards = true, onMembership }: {
   api: CustomerMembershipApi; storeId: string; actorId: string; refreshVersion: number; onMembership: (value: CustomerMembership | null) => void;
+  stripeAccount?: string; acceptingCards?: boolean;
 }) {
   const [plans, setPlans] = useState<CustomerPlan[] | null>(null); const [membership, setMembership] = useState<CustomerMembership | null>(null);
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
@@ -141,7 +142,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, onMe
       let result = original.membershipId ? await api.reconcile(storeId, original.membershipId) : await api.purchase(storeId, planId, original.requestId);
       if (!live.current) return;
       remember({ ...original, membershipId: result.membership.id }); setMembership(result.membership);
-      if (result.clientSecret) { await confirm.current(result.clientSecret); result = await api.reconcile(storeId, result.membership.id); }
+      if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : [])); result = await api.reconcile(storeId, result.membership.id); }
       if (!live.current) return;
       setMembership(result.membership); onMembership(result.membership);
       if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); }
@@ -162,7 +163,12 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, onMe
       setMembership(result.membership); onMembership(result.membership);
       if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); }
       else { remember({ ...original, membershipId: result.membership.id }); setPaymentPlan(result.membership.plan.id); }
-    } catch (value) { if (live.current) setError(failure(value)); }
+    } catch (value) {
+      if (!live.current) return;
+      if (value && typeof value === "object" && "code" in value
+        && (value.code === "ordering_suspended" || value.code === "payment_method_unavailable")) remember(null);
+      setError(failure(value));
+    }
     finally { writing.current = false; if (live.current) setBusy(false); }
   }
   async function reconcile() {
@@ -201,12 +207,13 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, onMe
       <h3>{plan.name}</h3><strong>{money(plan.priceCents)} / {plan.months} {plan.months === 1 ? "mese" : "mesi"}</strong>
       <p>{plan.recurring ? "Rinnovo automatico, disdettabile a fine periodo." : "Card prepagata senza rinnovo automatico."}</p>
       <p>{plan.kind === "percent" ? `${plan.value / 100}%` : money(plan.value)} di sconto {plan.productIds.length ? "sui prodotti selezionati" : "sui prodotti"}.{plan.orderLimit !== null ? ` Fino a ${plan.orderLimit} ordini per periodo.` : ""}</p>
-      <button type="button" disabled={busy || Boolean(recovery.current && recovery.current.planId !== plan.id)} onClick={() => void prepare(plan.id)}>Acquista</button>
+      <button type="button" disabled={busy || !acceptingCards || Boolean(recovery.current && recovery.current.planId !== plan.id)} onClick={() => void prepare(plan.id)}>Acquista</button>
     </li>)}</ul>}
     {!loading && plans?.length === 0 && !membership && <p>Nessun abbonamento disponibile per questa pizzeria.</p>}
+    {!acceptingCards && !active && Boolean(plans?.length) && <p>Gli acquisti con carta sono temporaneamente indisponibili.</p>}
     {paymentPlan && !active && <div className={styles.card}>
       {membership && <><strong>{membership.plan.name} · {money(membership.plan.priceCents)}</strong><p>{membership.plan.months} {membership.plan.months === 1 ? "mese" : "mesi"} · {membership.plan.recurring ? "Rinnovo automatico" : "Senza rinnovo"}</p></>}
-      {process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ? <><IndividualStripeFields onReady={ready} />
+      {process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ? <><IndividualStripeFields onReady={ready} stripeAccount={stripeAccount} />
         <button type="button" disabled={busy || !cardReady} onClick={() => void purchase(paymentPlan)}>{busy ? "Verifica pagamento…" : "Conferma acquisto con carta"}</button></>
         : <p role="alert">Pagamento carta non configurato. L&apos;acquisto non è disponibile.</p>}
     </div>}

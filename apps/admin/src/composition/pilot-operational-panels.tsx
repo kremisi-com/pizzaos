@@ -1,7 +1,7 @@
 "use client";
 
 import type { IndividualOrder, IndividualStore } from "@pizzaos/domain";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { DeliveryAssignmentsPanel } from "../features/delivery-assignment-panel";
 import { PilotAnalyticsPanel } from "../features/pilot-analytics";
 import { PromotionAdminPanel } from "../features/promotions";
@@ -15,7 +15,7 @@ import { createCustomerMarketingApi, createCustomerPlansAdminApi } from "./api/c
 import { StorePromotionsPanel } from "../features/store-promotions";
 import { createStorePromotionsAdminApi } from "./api/store-promotions-api";
 
-export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVersion, onChanged, riderHref }: {
+export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVersion, onChanged, riderHref, stripePanel }: {
   tab: "delivery" | "analytics" | "marketing" | "integrations";
   storeId: string;
   store: IndividualStore | null;
@@ -23,6 +23,7 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   refreshVersion: number;
   onChanged: () => void;
   riderHref?: string;
+  stripePanel?: ReactNode;
 }) {
   const deliveryApi = useMemo(() => createDeliveryAdminApi(), []);
   const analyticsApi = useMemo(() => createPilotAnalyticsApi(), []);
@@ -33,7 +34,7 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   const storePromotionsApi = useMemo(() => createStorePromotionsAdminApi(), []);
   const [marketingVersion, setMarketingVersion] = useState(0);
 
-  if (tab === "integrations") return <OperationalEmailPanel api={emailApi} storeId={storeId} refreshVersion={refreshVersion} />;
+  if (tab === "integrations") return <>{stripePanel}<OperationalEmailPanel api={emailApi} storeId={storeId} refreshVersion={refreshVersion} /></>;
   if (tab === "analytics") return <PilotAnalyticsPanel storeId={storeId} api={analyticsApi} refreshVersion={refreshVersion} />;
   if (tab === "marketing") return store
     ? <><StorePromotionsPanel key={`offers:${storeId}`} storeId={storeId} storeName={store.name} palette={store.clientPalette} products={store.products} api={storePromotionsApi} refreshVersion={refreshVersion} />

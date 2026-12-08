@@ -1,0 +1,51 @@
+import type { PoolClient } from "pg";
+import type { OrderingContext } from "./ordering-selection";
+import type { OrderingState } from "./ordering-contract";
+import { OrderingError } from "./ordering-error";
+
+/** In write transactions, the same row serializes adjustments and new commitments. */
+export async function loadRestaurantOrderAccess(connection: PoolClient, state: OrderingState, context: OrderingContext, write: boolean) {
+  const { selection } = context;
+  const economic = selection.kind === "checkout" && selection.operation === "reserve"
+    || selection.kind === "group-context" && selection.operation === "create"
+    || selection.kind === "group" && ["pay-share", "checkout"].includes(selection.operation)
+    || selection.kind === "order" && selection.operation === "addition"
+    || selection.kind === "customer-membership" && selection.operation === "purchase";
+  const storefront = selection.kind === "site" || selection.kind === "stores" || selection.kind === "store" && selection.operation === "catalog";
+  const quote = selection.kind === "pricing" || selection.kind === "order" && selection.operation === "addition-quote"
+    || selection.kind === "group" && selection.operation === "quote";
+  if (!economic && !storefront && !quote) return;
+  const storeIds = Object.keys(state.stores);
+  if (!storeIds.length) return;
+  const result = await connection.query<{
+    store_id: string; published: boolean; paid_initial: boolean; billing_allowed_until: Date | null;
+    connect_account_id: string | null; connect_ready: boolean;
+  }>(`
+    SELECT store_id, published_at IS NOT NULL AS published, paid_initial, billing_allowed_until, connect_account_id, connect_ready
+    FROM pizzaos_restaurant_onboarding
+    WHERE store_id = ANY($1::text[])
+    ORDER BY store_id${write && economic ? " FOR SHARE" : ""}
+  `, [storeIds]);
+  const instant = selection.at ? Date.parse(selection.at) : Date.now();
+  context.restaurantAccess = Object.fromEntries(result.rows.map(row => [row.store_id, {
+    published: row.published,
+    open: row.published && row.paid_initial && (row.billing_allowed_until?.getTime() ?? 0) > instant,
+    stripeAccount: row.connect_account_id,
+    card: row.connect_ready && Boolean(row.connect_account_id)
+  }]));
+}
+
+export function requireRestaurantOrderAccess(state: OrderingState, storeId: string, method?: "card" | "cash"): string | undefined {
+  const access = state.__context?.restaurantAccess?.[storeId];
+  if (!access) return undefined;
+  if (!access.open) {
+    throw new OrderingError("ordering_suspended", "La sede non accetta nuovi ordini in questo momento.");
+  }
+  if (method === "card") {
+    if (!access.card || !access.stripeAccount) {
+      throw new OrderingError("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
+    }
+    return access.stripeAccount;
+  }
+  return undefined;
+}

@@ -38,8 +38,7 @@ test("caricamento ottimizzato, identità del locale e footer su mobile e desktop
   });
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   const data = await page.evaluate(async () => {
     const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = 800;
     const ctx = canvas.getContext("2d")!; const image = ctx.createImageData(canvas.width, canvas.height);
@@ -94,7 +93,7 @@ test("caricamento ottimizzato, identità del locale e footer su mobile e desktop
   await page.setViewportSize({ width: 1280, height: 800 });
   await footerVisible(page);
 
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   const removed = page.waitForResponse(response => response.url().endsWith("/stores/roma/profile") && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Rimuovi logo" }).click();
   expect((await removed).ok()).toBe(true);

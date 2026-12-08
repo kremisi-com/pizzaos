@@ -6,8 +6,7 @@ const client = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3961";
 
 test("salva il Profilo e presenta le informazioni al cliente e all'ospite su desktop e mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
-  await page.goto(`${admin}/operazioni/profilo`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Negozio Attivo", { exact: true }).selectOption({ label: "Roma" });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`, { waitUntil: "domcontentloaded" });
   for (const [label, value] of [
     ["Avviso informativo", "Ingresso dal cortile"], ["Sito web", "https://example.test/locale"],
     ["Facebook", "https://facebook.com/example"], ["Instagram", "https://instagram.com/example"],

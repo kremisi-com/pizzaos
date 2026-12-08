@@ -4,6 +4,7 @@ import PocPage from "../page";
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
-  if (!getAdminTab(section)) notFound();
+  const tab = getAdminTab(section);
+  if (!tab || tab === "subscription") notFound();
   return <PocPage />;
 }

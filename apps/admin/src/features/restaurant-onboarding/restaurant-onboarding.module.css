@@ -1,0 +1,166 @@
+.registration,
+.platform {
+  color: var(--pizzaos-color-foreground);
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 48px);
+}
+.registration { max-width: 720px; }
+.platform { max-width: 1400px; }
+.registrationHeader,
+.platformHeader,
+.pageTitle,
+.actions,
+.confirmation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.registrationHeader,
+.platformHeader,
+.pageTitle { justify-content: space-between; }
+.registrationHeader,
+.platformHeader { margin-bottom: 20px; }
+.registrationHeader button,
+.platformHeader button {
+  background: var(--pizzaos-color-background-accent);
+  border: 1px solid var(--pizzaos-color-border);
+  color: inherit;
+  border-radius: var(--pizzaos-radius-control);
+  padding: 8px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+.brand {
+  display: inline-flex;
+  padding: 12px 16px;
+  background: var(--pizzaos-brand-navy);
+  border-radius: var(--pizzaos-radius-control);
+}
+.card {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 16px;
+  background: var(--pizzaos-color-background-accent);
+  margin-bottom: 16px;
+}
+.card h1,
+.card h2,
+.card h3 { margin-top: 0; }
+.card p { line-height: 1.55; }
+.fields,
+.formGrid { display: grid; gap: 16px; }
+.fields { justify-items: start; }
+.formGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.formGrid label:last-child { grid-column: 1 / -1; }
+.formGrid label,
+.filters label { display: grid; gap: 6px; font-size: .92rem; font-weight: 600; }
+.formGrid input,
+.filters input,
+.filters select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-background-accent);
+  color: inherit;
+  font: inherit;
+}
+.plan {
+  padding: 16px;
+  border-radius: var(--pizzaos-radius-control);
+  border: 1px solid var(--pizzaos-color-border);
+  margin: 16px 0;
+}
+.plan h2,
+.plan p { margin: 0 0 8px; }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.metrics div {
+  border-top: 1px solid var(--pizzaos-color-border);
+  padding: 12px 0;
+}
+.metrics dt,
+.table small { color: var(--pizzaos-color-foreground-muted); }
+.metrics dd { margin: 0; font-size: 1.2rem; font-weight: 700; }
+.tableWrap { max-width: 100%; overflow: auto; }
+.table { width: 100%; border-collapse: collapse; text-align: left; }
+.table th,
+.table td { border-bottom: 1px solid var(--pizzaos-color-border); padding: 10px 12px; }
+.table small { display: block; font-weight: 400; }
+.textButton {
+  border: 0;
+  border-radius: 4px;
+  padding: 0;
+  color: var(--pizzaos-color-primary);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.primaryLink {
+  display: inline-flex;
+  padding: 10px 16px;
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+.primaryLink:hover { background: var(--pizzaos-color-primary-hover); }
+.formGrid input:focus-visible,
+.filters input:focus-visible,
+.filters select:focus-visible,
+.primaryLink:focus-visible,
+.textButton:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+.error {
+  padding: 12px;
+  border-radius: var(--pizzaos-radius-control);
+  color: var(--pizzaos-color-critical-foreground);
+  background: var(--pizzaos-color-critical-soft);
+}
+.actions { margin-bottom: 12px; }
+.invoices { margin-top: 16px; }
+.storeSection { margin: 0 0 20px; }
+.billingWarning,
+.billingSuspended {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-radius: var(--pizzaos-radius-control);
+}
+.billingWarning {
+  color: var(--pizzaos-color-warning-foreground);
+  background: var(--pizzaos-color-warning-soft);
+}
+.billingSuspended {
+  color: var(--pizzaos-color-critical-foreground);
+  background: var(--pizzaos-color-critical-soft);
+}
+.billingWarning a,
+.billingSuspended a { color: inherit; }
+
+@media (max-width: 540px) {
+  .formGrid { grid-template-columns: 1fr; }
+  .filters label { flex: 1 1 140px; }
+}

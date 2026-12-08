@@ -4,11 +4,11 @@ import type { JobOutcome } from "../jobs/contract";
 
 export interface MembershipProviderState {
   reference: string; status: CustomerMembership["status"]; startsAt: string | null; endsAt: string | null;
-  cancelAtPeriodEnd: boolean; clientSecret?: string;
+  cancelAtPeriodEnd: boolean; clientSecret?: string; stripeAccount?: string;
   refundFailed?: boolean;
 }
 export interface MembershipProvider {
-  create(input: { membershipId: string; customerId: string; email: string; storeId: string; plan: CustomerPlan; requestId: string }): Promise<MembershipProviderState>;
+  create(input: { membershipId: string; customerId: string; email: string; storeId: string; plan: CustomerPlan; requestId: string; stripeAccount?: string }): Promise<MembershipProviderState>;
   read(reference: string): Promise<MembershipProviderState>;
   cancel(reference: string, requestId: string): Promise<MembershipProviderState>;
   refund(reference: string, requestId: string): Promise<MembershipProviderState>;
@@ -26,7 +26,7 @@ export interface CustomerMembershipService {
   cancelRenewal(actor: IndividualActor | null, storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
   memberships(actor: IndividualActor | null, storeId: string): Promise<(CustomerMembership & { customerId: string })[]>;
   refund(actor: IndividualActor | null, storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
-  reconcileJob(customerId: string, storeId: string): Promise<JobOutcome>;
+  reconcileJob(customerId: string, storeId: string, provider?: { account?: string; membershipId?: string }): Promise<JobOutcome>;
 }
 export interface StoredCustomerPlan extends CustomerPlan { storeId: string; creationRequestId?: string; creationInputHash?: string; createdBy?: string; publishedPlan?: CustomerPlan; }
 export interface StoredCustomerMembership {
@@ -35,6 +35,7 @@ export interface StoredCustomerMembership {
   purchaseRequestId: string; cancelRequestId?: string; refundRequestId?: string;
   refundReference?: string;
   refundFailed?: boolean;
+  stripeAccount?: string;
   uses: Record<string, { period: string; status: "reserved" | "spent" | "released" }>;
 }
 export interface MembershipOrderingState extends OrderingState {

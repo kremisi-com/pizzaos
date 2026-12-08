@@ -1,0 +1,189 @@
+// @vitest-environment node
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
+import { Pool } from "pg";
+import type Stripe from "stripe";
+import { describe, expect, it, vi } from "vitest";
+import { activateOrderingEntityStorage, convertOrderingStorage, entityOrderingSchemaSql } from "./entity-ordering-repository";
+import { entityRealtimeSchemaSql } from "./realtime/repository";
+import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { createOperationalEmailServices } from "./operational-emails";
+import { createStripeOrderingPayments } from "./stripe-payments";
+import type { OrderingState } from "./ordering-contract";
+import { createGroupOrderingService } from "./group/group-service";
+import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
+import { findOrderingSite } from "./ordering-sites";
+
+const database = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
+const target = new URL(database);
+if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/pizzaos_individual_test") {
+  throw new Error("Il test richiede il database locale pizzaos_individual_test.");
+}
+const now = new Date("2026-12-10T09:00:00.000Z");
+const merchant = "acct_MerchantA";
+const operator = { id: "operator", name: "Operatore", email: "operator@example.test" };
+
+function customer(id: string): IndividualActor {
+  return { id, name: `Cliente ${id}`, email: `${id}@example.test` };
+}
+
+function store(id: string): IndividualStore {
+  return {
+    id, name: `Sede ${id}`, acceptingOrders: true, latitude: 45, longitude: 9, timeZone: "Europe/Rome", deliveryBands: [],
+    ingredients: [{ id: "dough", name: "Impasto", stock: 20 }],
+    products: [{ id: "pizza", name: "Pizza", description: "", priceCents: 1600, available: true, allergens: [], ingredients: { dough: 1 }, options: [] }],
+    slots: [{ id: "slot", startsAt: "2026-12-10T12:00:00.000Z", capacity: 20 }]
+  };
+}
+
+function cart(storeId: string): IndividualCart {
+  return { storeId, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: "slot", notes: "" };
+}
+
+async function setup(published = true) {
+  const schema = `merchant_fulfillment_${randomUUID().replaceAll("-", "")}`;
+  const admin = new Pool({ connectionString: database, connectionTimeoutMillis: 2000 });
+  const pools = [0, 1].map(() => new Pool({ connectionString: database, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 }));
+  const [writer, other] = pools;
+  const close = async () => {
+    await Promise.all(pools.map(pool => pool.end()));
+    try { await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); } finally { await admin.end(); }
+  };
+  try {
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    await writer.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
+    const managed = store("managed");
+    if (!published) {
+      managed.address = "Via Roma 12, Roma";
+      managed.menu = { id: "menu-pizza", name: "Menu", sections: [{ id: "pizzas", name: "Pizze", productIds: ["pizza"] }] };
+    }
+    const snapshot: OrderingState = { stores: { managed, legacy: store("legacy") }, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0 };
+    await writer.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(snapshot)]);
+    await writer.query(entityOrderingSchemaSql);
+    await writer.query(entityRealtimeSchemaSql);
+    const preview = await convertOrderingStorage(writer, { apply: false, environment: "test" });
+    await convertOrderingStorage(writer, { apply: true, environment: "test", expectedSourceHash: preview.sourceHash });
+    await activateOrderingEntityStorage(writer, { environment: "test", expectedSourceHash: preview.sourceHash, writersStopped: true });
+    const paidThrough = published ? "2026-12-17T09:00:00.000Z" : new Date(Date.now() + 7 * 86_400_000).toISOString();
+    await writer.query(`INSERT INTO pizzaos_restaurant_onboarding
+      (id,owner_id,owner_email,details,store_id,provisioned,paid_initial,billing_allowed_until,connect_account_id,connect_ready,
+       published_at,subscription_status,renews,period_ends_at,connect_status)
+      VALUES ('reg','owner','owner@example.test',$4,'managed',true,true,$1,$2,true,$3,'active',true,$1,'ready')`,
+    [paidThrough, merchant, published ? now : null, JSON.stringify({ firstName: "Mario", lastName: "Rossi", phone: "+39061234567", restaurantName: "Pizzeria", address: managed.address ?? "Via Roma 12, Roma" })]);
+
+    let remoteStatus = "requires_action";
+    const response = () => ({ id: "pi_OriginalMerchant", status: remoteStatus, client_secret: "buyer-action-secret" });
+    const stripe = { paymentIntents: { create: vi.fn(async () => response()), retrieve: vi.fn(async () => response()) } };
+    const repository = (pool: Pool) => createOrderingRuntimeRepository(pool, { admit: async () => ({ runId: randomUUID() }) });
+    const payments = createStripeOrderingPayments(stripe as unknown as Stripe);
+    const runtime = (pool: Pool) => {
+      return createOperationalEmailServices({
+        repository: repository(pool),
+        payments, now: () => now, superadminEmails: [operator.email],
+        email: { environment: "test", mode: "test_open", from: "noreply@example.test", retryBaseMs: 1000, leaseMs: 1000, batchSize: 1,
+          sender: { send: async () => {} } }
+      }).service;
+    };
+    const groups = (pool: Pool) => createGroupOrderingService({ repository: repository(pool), ordering: runtime(pool), payments, now: () => now });
+    return { writer, other, stripe, repository, runtime, groups, close, settle: () => { remoteStatus = "succeeded"; } };
+  } catch (error) { await close(); throw error; }
+}
+
+describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout: 45000 }, () => {
+  it("rende visibile la pizzeria preparata solo dopo pubblicazione esplicita e atomica", async () => {
+    const fixture = await setup(false);
+    try {
+      const domain = "pizzaos.example.test";
+      const adminOrigin = `https://admin.${domain}`;
+      const configuration = { adminOrigin, priceId: "price_Grow", connectClientId: "ca_Connect", connectWebhookSecret: "whsec_Connect", portalConfigurationId: "bpc_Billing" };
+      const open = (pool: Pool) => createRestaurantOnboarding({
+        pool, stripe: fixture.stripe as unknown as Stripe, repository: fixture.repository(pool), ordering: fixture.runtime(pool),
+        superadminEmails: [operator.email], orderingDomain: domain, configuration
+      }).port;
+      const platform = open(fixture.writer);
+      const secondPlatform = open(fixture.other);
+      const publicSites = { domain, origins: [adminOrigin], repository: fixture.repository(fixture.other) };
+      const storeProfile = await fixture.runtime(fixture.writer).catalog("managed", operator);
+      await expect(fixture.runtime(fixture.writer).saveStore(operator, { ...storeProfile, orderingSubdomain: "forno-bypass" })).rejects.toBeInstanceOf(Error);
+      expect(await findOrderingSite(publicSites, "forno-bypass")).toBeNull();
+      expect(await platform.store(operator, "managed")).toMatchObject({ publishedAt: null, canPublish: true });
+
+      const outcomes = await Promise.allSettled([
+        platform.publish(operator, "managed", "forno-uno"),
+        secondPlatform.publish(operator, "managed", "forno-due")
+      ]);
+      const fulfilled = outcomes.filter(outcome => outcome.status === "fulfilled");
+      expect(fulfilled).toHaveLength(1);
+      expect(outcomes.filter(outcome => outcome.status === "rejected")).toHaveLength(1);
+      const publication = fulfilled[0].value;
+      expect(publication).toMatchObject({ storeId: "managed", publishedAt: expect.any(String), canPublish: false });
+      expect(await findOrderingSite(publicSites, publication.subdomain!)).toMatchObject({ storeId: "managed" });
+      const losingName = publication.subdomain === "forno-uno" ? "forno-due" : "forno-uno";
+      expect(await findOrderingSite(publicSites, losingName)).toBeNull();
+      expect(await secondPlatform.store(operator, "managed")).toMatchObject({ subdomain: publication.subdomain, publishedAt: publication.publishedAt });
+    } finally { await fixture.close(); }
+  });
+
+  it("mantiene gli ordini ammessi e blocca una nuova richiesta con preventivo già ottenuto", async () => {
+    const fixture = await setup();
+    try {
+      const service = fixture.runtime(fixture.writer);
+      const restarted = fixture.runtime(fixture.other);
+      const alice = customer("alice");
+      const bob = customer("bob");
+      const value = cart("managed");
+      const checkout = async (actor: IndividualActor, method: IndividualCheckout["method"], currentCart = value): Promise<IndividualCheckout> => {
+        return { cart: currentCart, method, fingerprint: (await service.quote(currentCart, actor)).fingerprint, phone: "+390000000000", idempotencyKey: randomUUID() };
+      };
+
+      const admitted = await service.checkout(alice, await checkout(alice, "card"));
+      expect(admitted).toMatchObject({ order: { status: "pending_payment" }, clientSecret: "buyer-action-secret", stripeAccount: merchant });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ stripeAccount: merchant }));
+
+      const cardBeforeRestriction = await checkout(bob, "card");
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false WHERE store_id='managed'");
+      await expect(restarted.checkout(bob, cardBeforeRestriction)).rejects.toMatchObject({ code: "payment_method_unavailable" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+      expect(await restarted.orders(bob)).toEqual([]);
+      const cash = await service.checkout(bob, await checkout(bob, "cash"));
+      expect(cash.order).toMatchObject({ status: "awaiting_acceptance", payment: "cash_due" });
+
+      const cashBeforeExpiry = await checkout(bob, "cash");
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=$1 WHERE store_id='managed'", ["2026-12-10T08:59:59.999Z"]);
+      await expect(restarted.checkout(bob, cashBeforeExpiry)).rejects.toMatchObject({ code: "ordering_suspended" });
+      await expect(restarted.quote(value, bob)).rejects.toMatchObject({ code: "ordering_suspended" });
+      expect((await restarted.orders(bob)).map(order => order.id)).toEqual([cash.order.id]);
+      await expect(restarted.action(operator, cash.order.id, { action: "accept" })).resolves.toMatchObject({ status: "accepted" });
+
+      fixture.settle();
+      expect(await restarted.reconcile(alice, admitted.order.id)).toMatchObject({ order: { payment: "paid", status: "awaiting_acceptance" } });
+      expect(fixture.stripe.paymentIntents.retrieve.mock.calls).toContainEqual(["pi_OriginalMerchant", expect.objectContaining({ stripeAccount: merchant })]);
+      const legacy = cart("legacy");
+      expect((await restarted.checkout(bob, await checkout(bob, "cash", legacy))).order).toMatchObject({ storeId: "legacy", payment: "cash_due" });
+    } finally { await fixture.close(); }
+  });
+
+  it("riconcilia la quota di gruppo sul conto originale e rifiuta nuovi addebiti dopo la restrizione", async () => {
+    const fixture = await setup();
+    try {
+      const groups = fixture.groups(fixture.writer);
+      const restarted = fixture.groups(fixture.other);
+      const alice = { actor: customer("alice") };
+      const bob = { actor: customer("bob") };
+      const lines = cart("managed").lines;
+      const firstGroup = await groups.create(alice, { storeId: "managed", lines, idempotencyKey: "alice-create" });
+      const secondGroup = await groups.create(bob, { storeId: "managed", lines, idempotencyKey: "bob-create" });
+      const pending = await groups.payShare(alice, firstGroup.id, { revision: firstGroup.revision, idempotencyKey: "alice-pay" });
+      expect(pending).toMatchObject({ clientSecret: "buyer-action-secret", stripeAccount: merchant });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ stripeAccount: merchant }));
+
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false WHERE store_id='managed'");
+      await expect(restarted.payShare(bob, secondGroup.id, { revision: secondGroup.revision, idempotencyKey: "bob-pay" })).rejects.toMatchObject({ code: "payment_method_unavailable" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+      fixture.settle();
+      expect(await restarted.reconcileShare(alice, firstGroup.id, pending.payment.id)).toMatchObject({ payment: { id: pending.payment.id, status: "paid" } });
+      expect(fixture.stripe.paymentIntents.retrieve.mock.calls).toContainEqual(["pi_OriginalMerchant", expect.objectContaining({ stripeAccount: merchant })]);
+    } finally { await fixture.close(); }
+  });
+});

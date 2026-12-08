@@ -1,11 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { getOperationalAccess } from "./operational-access";
+import { getOperationalAccess, getOperationalIdentity } from "./operational-access";
 import { resolveOperationalHost, type OperationalSurface } from "./operational-host";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import styles from "./pilot-extensions.module.css";
 import { OperationalServiceError } from "./operational-service-error";
+import { hasRestaurantRegistration } from "./restaurant-registration-access";
 
 export async function getRequestOperationalHost() {
   const requestHeaders = await headers();
@@ -14,16 +15,28 @@ export async function getRequestOperationalHost() {
 }
 
 /** Page access is checked independently of middleware; APIs enforce their own permissions. */
-export async function OperationalPage({ surface, children }: { surface: OperationalSurface; children: ReactNode }) {
+export async function OperationalPage({ surface, children, storeId, section, createStore = false }: {
+  surface: OperationalSurface;
+  children: ReactNode;
+  storeId?: string;
+  section?: "operations" | "platform";
+  createStore?: boolean;
+}) {
   const host = await getRequestOperationalHost();
   if (!host) return <main className={styles.panels}><h1>Servizio non disponibile</h1><p>Questo indirizzo non è configurato.</p></main>;
   if (host.separateHosts && host.surface !== surface) redirect("/");
   const cookieHeader = (await cookies()).toString();
-  const access = await getOperationalAccess(surface, cookieHeader, host.origin);
-  if (access === "allowed") return children;
+  const identity = await getOperationalIdentity(surface, cookieHeader, host.origin);
+  const { access } = identity;
+  if (access === "allowed" && "superadmin" in identity) {
+    if (section === "platform" && !identity.superadmin) redirect("/operazioni");
+    if (section === "operations" && identity.superadmin && !storeId && !createStore) redirect("/piattaforma");
+    return children;
+  }
   // Keep the original single-host local/preview entry useful for rider-only accounts.
   if (access === "denied" && surface === "admin" && !host.separateHosts
     && await getOperationalAccess("rider", cookieHeader, host.origin) === "allowed") redirect("/rider");
+  if (access === "denied" && section === "operations" && await hasRestaurantRegistration(cookieHeader, host.origin)) redirect("/registrazione");
   const label = surface === "rider" ? "rider" : "ristorante";
   if (access === "anonymous") return <main className={styles.panels}><h1>Accesso {label}</h1><p>Accedi con l&apos;email abilitata per questa area.</p><a href={surface === "rider" ? "/accesso?area=rider" : "/accesso"}>Accedi con Google o email</a></main>;
   if (access === "denied") return <main className={styles.panels}><h1>Accesso non abilitato</h1><p>Il tuo account non è abilitato per l&apos;area {label}. Contatta il ristorante o l&apos;amministratore PizzaOS.</p><SignOutButton allowDemo={surface === "admin"} /></main>;

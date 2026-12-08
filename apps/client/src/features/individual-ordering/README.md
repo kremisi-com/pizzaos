@@ -54,6 +54,8 @@ Questa feature possiede presentazione e interazioni del primo flusso individuale
 
 L'entry pubblico `index.ts` esporta `IndividualStripeFields` e `ConfirmIndividualPayment`: il flusso gruppo riusa questa capability Stripe Elements senza accedere ai componenti privati della feature o introdurre un secondo provider di pagamento.
 
+Per una sede connessa, il catalogo espone disponibilità della carta e riferimento al conto Stripe. Gli Elements usano il conto confermato dal servizio per il tentativo originale, anche nel recupero. Il servizio applica le restrizioni del conto e del canone prima di ammettere nuovi impegni. [Regole di attivazione](../../../../../.agents/product-definition/flows/restaurant-onboarding.md)
+
 Il selettore pubblico `OrderSlotSelect` è condiviso con il checkout gruppo. Mostra le finestre del catalogo nel fuso orario della sede, incluse quelle in corso, e disabilita quelle esaurite.
 
 `DeliveryAddressField` è condiviso con il checkout gruppo. Usa `IndividualApi.searchDeliveryAddresses` per cercare vie e civici vicino alla sede tramite Google Places e `IndividualApi.locateDeliveryAddress` per compilare il campo dalla posizione del dispositivo. Il punto nel carrello proviene dal civico ottenuto. Il campo mostra l’attribuzione Google Maps e mantiene disponibile la compilazione manuale. La card condivisa si nasconde durante l’apertura della tastiera e ricompare alla chiusura. Il backend conserva le regole di area, costo e minimo. [Flusso e casi limite](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#indirizzo-di-consegna).

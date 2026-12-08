@@ -34,7 +34,7 @@ export function orderingSubdomainForOrigin(origin: string, domain: string | unde
 
 export function findOrderingSite(sites: OrderingSites, subdomain: string): Promise<OrderingSite | null> {
   return readOrdering(sites.repository, state => {
-    const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain);
+    const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain && state.__context?.restaurantAccess?.[candidate.id]?.published !== false);
     return store ? { storeId: store.id, name: store.name,
       ...(store.headerImageId !== undefined ? { headerImageId: store.headerImageId } : {}),
       ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}),

@@ -71,6 +71,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   useEffect(() => { if (quote && !busy && !recovering) retainedCard.current = quote.totalCents > 0; }, [quote, busy, recovering]);
   const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
     : method === "card" && (quote ? quote.totalCents > 0 : retainedCard.current));
+  const cardUnavailable = !recovering && !busy && store?.acceptingCards === false;
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
@@ -95,10 +96,11 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
+  else if (needsCard && cardUnavailable) reason = "La carta è temporaneamente indisponibile. Puoi pagare in contanti.";
   else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
   else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
 
-  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (!hasCardKey || !cardReady));
+  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (cardUnavailable || !hasCardKey || !cardReady));
   const helpId = `${id}-next-step`;
   const frozen = busy || recovering || !contextReady;
 
@@ -156,10 +158,10 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
     {session?.actor && (confirmingPayment || hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
       {!recovering && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-        options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta" }]}
+        options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: cardUnavailable }]}
         onChange={onMethod} />}
       {pendingOrder && <h2>Pagamento da completare</h2>}
-      {needsCard && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} /></div>}
+      {needsCard && !cardUnavailable && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
       <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
     </section>}
 

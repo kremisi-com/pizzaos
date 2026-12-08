@@ -512,6 +512,10 @@ test("una quota pagata arriva alla pizzeria e il suo rimborso richiede un nuovo 
     await expect(bob.page.getByRole("heading", { level: 1, name: "Ordine di gruppo" })).toBeVisible();
     await expect.poll(async () => (await bob.page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}`)).status()).toBe(200);
     await addProduct(bob.page);
+    await expect.poll(async () => {
+      const current = await snapshot(bob.page, id);
+      return current.participants.find(person => person.id === current.participantId)?.lines.length;
+    }).toBeGreaterThan(0);
     const before = await snapshot(bob.page, id);
     const paidResponse = await bob.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/pay-share`, {
       headers: { origin: clientOrigin }, data: { revision: before.revision, idempotencyKey: `e2e-quota-${id}` }

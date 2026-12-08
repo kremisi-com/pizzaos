@@ -162,3 +162,35 @@ END;
 $$;
 CREATE OR REPLACE TRIGGER delivery_tracking_signout BEFORE UPDATE ON delivery_tracking
   FOR EACH ROW EXECUTE FUNCTION release_delivery_tracking_on_signout();
+
+CREATE TABLE IF NOT EXISTS pizzaos_restaurant_onboarding (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL UNIQUE,
+  owner_email text NOT NULL,
+  details jsonb NOT NULL,
+  store_id text NOT NULL UNIQUE,
+  provisioned boolean NOT NULL DEFAULT false,
+  customer_id text UNIQUE,
+  checkout_id text,
+  subscription_id text UNIQUE,
+  subscription_status text,
+  renews boolean,
+  period_ends_at timestamptz,
+  first_failure_at timestamptz,
+  delinquent_invoice_id text,
+  paid_initial boolean NOT NULL DEFAULT false,
+  billing_allowed_until timestamptz,
+  connect_account_id text UNIQUE,
+  connect_ready boolean NOT NULL DEFAULT false,
+  connect_status text NOT NULL DEFAULT 'not_connected',
+  oauth_state text UNIQUE,
+  oauth_expires_at timestamptz,
+  published_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
+  id text PRIMARY KEY,
+  registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),
+  document jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pizzaos_restaurant_invoices_registration ON pizzaos_restaurant_invoices(registration_id);
