@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { LayerGroup, LeafletMouseEvent, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { Coordinates } from "../rider-path";
+import type { Coordinates, TimedRoute } from "../rider-path";
 import { bustoCenter } from "./simulation";
-import type { TimedRoute } from "./timed-route";
 import styles from "./rider-path-tester.module.css";
 
 export type MapTarget = { kind: "position" | "store" } | { kind: "stop"; id: string };

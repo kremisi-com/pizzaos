@@ -1,0 +1,1 @@
+- [x] **suggestion**: Collegare le fasce canoniche al giro suggerito per il rider assegnatario.

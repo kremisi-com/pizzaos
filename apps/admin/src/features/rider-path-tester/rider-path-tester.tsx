@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useReducer, useRef, useState } from "react";
-import type { Coordinates } from "../rider-path";
+import type { BenchmarkMethod, Coordinates, TimedBenchmarkRow, TimedRoute } from "../rider-path";
 import { parseOrdersCsv } from "./orders-csv";
 import { RouteMap, type MapPoint, type MapTarget } from "./route-map";
 import {
@@ -9,7 +9,6 @@ import {
   simulate, stateLabels, timeInput, timeWindow, validSlotDuration, type PointDraft, type SimulationSlot, type StopDraft, type StopState
 } from "./simulation";
 import { TimeslotPicker } from "./timeslot-picker";
-import type { BenchmarkMethod, TimedBenchmarkRow, TimedRoute } from "./timed-route";
 import styles from "./rider-path-tester.module.css";
 
 const coordinateFields = [

@@ -5,7 +5,7 @@ import {
   compareTimedRoutes,
   type TimedInput,
   type TimedRoute,
-} from "@/features/rider-path-tester/timed-route";
+} from "@/features/rider-path";
 
 const start = 19 * 60 + 15;
 

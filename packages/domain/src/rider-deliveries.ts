@@ -36,6 +36,9 @@ export interface RiderDelivery {
   storeName: string;
   storeLocation: { latitude: number; longitude: number };
   status: "ready" | "out_for_delivery";
+  /** Promised UTC instants from the original quote. Historical orders may lack the end. */
+  slotStartsAt?: string;
+  slotEndsAt?: string;
   address: { text: string; latitude: number; longitude: number };
   contact: { name: string; phone: string };
   notes: string;

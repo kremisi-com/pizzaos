@@ -187,6 +187,29 @@ describe("RiderDeliveriesScreen public contract", () => {
     expect(renderedWaypoints()).toEqual(["Tappa D", "Tappa A", "Tappa C", "Tappa B"]);
   });
 
+  it("uses the current promised windows to suggest the sequence without dispatching an order", async () => {
+    mockGeolocation();
+    const now = Date.now();
+    const start = new Date(now - 20 * 60_000).toISOString();
+    const end = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+    const near = { ...waypoint("A", 12.503), slotStartsAt: start, slotEndsAt: end(60) };
+    const urgent = { ...waypoint("B", 12.535), slotStartsAt: start, slotEndsAt: end(15) };
+    const api = port([near, urgent]);
+    vi.mocked(api.deliveries).mockResolvedValueOnce([near, urgent]).mockResolvedValueOnce([
+      { ...near, slotEndsAt: end(5) },
+      { ...urgent, slotEndsAt: end(60) }
+    ]);
+
+    render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+    await screen.findByText("Tappa A");
+    expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /aggiorna/i }));
+    await waitFor(() => expect(renderedWaypoints()).toEqual(["Tappa A", "Tappa B"]));
+    expect(api.dispatch).not.toHaveBeenCalled();
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
   it("keeps deliveries usable during GPS lookup and retries from Aggiorna after an error", async () => {
     const gps = mockGeolocation();
     const api = port([a, b]);

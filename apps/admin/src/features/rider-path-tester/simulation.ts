@@ -1,7 +1,7 @@
-import { validCoordinates, type Coordinates } from "../rider-path";
 import {
-  benchmarkTimedRoutes, compareTimedRoutes, type TimedBenchmarkRow, type TimedComparison, type TimedInput, type TimedOrder, type TimedRoute
-} from "./timed-route";
+  benchmarkTimedRoutes, compareTimedRoutes, riderTimingDefaults, validCoordinates,
+  type Coordinates, type TimedBenchmarkRow, type TimedComparison, type TimedInput, type TimedOrder, type TimedRoute
+} from "../rider-path";
 
 export type PointDraft = Record<keyof Coordinates, string>;
 export type StopState = TimedOrder["state"] | "completed" | "issue";
@@ -235,9 +235,9 @@ const example: Scenario = {
   position: pointDraft({ latitude: 45.6105, longitude: 8.8453 }),
   store: pointDraft(bustoCenter),
   gps: true,
-  speed: "15",
-  delivery: "3",
-  pickup: "4",
+  speed: String(riderTimingDefaults.speedKmH),
+  delivery: String(riderTimingDefaults.deliveryMinutes),
+  pickup: String(riderTimingDefaults.pickupMinutes),
   slotMinutes: 30,
   nextStop: 2,
   stops: [

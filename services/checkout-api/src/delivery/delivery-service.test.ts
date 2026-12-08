@@ -25,13 +25,19 @@ function order(id = "ready", storeId = "a"): IndividualOrder {
 }
 
 function initialState(): DeliveryOrderingState {
+  const ready = order();
+  ready.quote.slotStartsAt = "2026-11-05T18:12:34.567Z";
+  ready.quote.slotEndsAt = "2026-11-05T18:27:45.678Z";
+  ready.quote.slotTimeZone = "Europe/Rome";
   const travelling = order("travelling"); travelling.status = "out_for_delivery";
   const foreign = order("foreign", "b");
   const other = order("other");
   const unassigned = order("unassigned");
   const finished = order("finished"); finished.status = "completed";
-  return { stores: { a: { ...store("a"), longitude: 12.504 }, b: { ...store("b"), latitude: 0, longitude: 0 } }, memberships: [{ storeId: "a", email: "operator@example.test" }],
-    orders: { ready: order(), travelling, other, foreign, unassigned, finished }, idempotency: {}, events: [], cursor: 0,
+  return { stores: { a: { ...store("a"), longitude: 12.504,
+    slots: [{ id: "slot", startsAt: "2026-11-05T19:00:00.000Z", endsAt: "2026-11-05T19:30:00.000Z", capacity: 20 }] },
+    b: { ...store("b"), latitude: 0, longitude: 0 } }, memberships: [{ storeId: "a", email: "operator@example.test" }],
+    orders: { ready, travelling, other, foreign, unassigned, finished }, idempotency: {}, events: [], cursor: 0,
     delivery: { riders: {
       r1: { id: "r1", storeId: "a", email: "rider@example.test", name: "Rider Uno", active: true },
       r2: { id: "r2", storeId: "a", email: "other@example.test", name: "Rider Due", active: true },
@@ -98,12 +104,13 @@ describe("delivery public service", () => {
     expect(await h.service.riders(admin, "b")).toHaveLength(1);
   });
 
-  it("returns copied, sanitized delivery details and authoritative cash due", async () => {
+  it("returns copied, sanitized details with the quoted window and authoritative cash due", async () => {
     const h = harness();
     const deliveries = await h.service.deliveries(rider);
     const ready = deliveries.find(item => item.orderId === "ready");
     expect(ready).toEqual({ orderId: "ready", storeId: "a", storeName: "Sede a", status: "ready",
       storeLocation: { latitude: 41.9, longitude: 12.504 },
+      slotStartsAt: "2026-11-05T18:12:34.567Z", slotEndsAt: "2026-11-05T18:27:45.678Z",
       address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, contact: { name: "Destinatario", phone: "3331234567" },
       notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1200, issue: null });
     expect(JSON.stringify(deliveries)).not.toMatch(/private@example|customer-secret|provider-secret|refund-secret|fingerprint|Farina|refund_pending/);
@@ -117,6 +124,14 @@ describe("delivery public service", () => {
     expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")?.cashDueCents).toBe(0);
     await h.repository.transact(state => { const current = state.orders.ready; if (current) { current.method = "card"; current.payment = "paid"; } });
     expect((await h.service.deliveries(rider)).find(item => item.orderId === "ready")?.cashDueCents).toBe(0);
+  });
+
+  it("returns the quoted start and omits the end for a historical order", async () => {
+    const h = harness();
+    const historicalDelivery = (await h.service.deliveries(rider)).find(item => item.orderId === "travelling");
+
+    expect(historicalDelivery).toMatchObject({ slotStartsAt: "2026-11-05T18:00:00.000Z" });
+    expect(historicalDelivery).not.toHaveProperty("slotEndsAt");
   });
 
   it("returns the canonical coordinates of each assigned order's store when a rider covers multiple stores", async () => {

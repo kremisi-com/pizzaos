@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareTimedRoutes, type TimedInput, type TimedOrder, type TimedRoute } from "@/features/rider-path-tester/timed-route";
+import { compareTimedRoutes, type TimedInput, type TimedOrder, type TimedRoute } from "@/features/rider-path";
 
 const start = 19 * 60 + 15;
 

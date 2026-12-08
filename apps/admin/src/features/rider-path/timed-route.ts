@@ -1,4 +1,4 @@
-import { distanceKm, planRiderRoute, type Coordinates } from "../rider-path";
+import { distanceKm, planRiderRoute, type Coordinates } from "./route";
 
 export interface TimedOrder {
   id: string;
@@ -18,6 +18,8 @@ export interface TimedInput {
   pickupMinutes: number;
   orders: readonly TimedOrder[];
 }
+
+export const riderTimingDefaults = { speedKmH: 15, deliveryMinutes: 3, pickupMinutes: 4 } as const;
 
 export interface TimedLeg {
   kind: "pickup" | "delivery";

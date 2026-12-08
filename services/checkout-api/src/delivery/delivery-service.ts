@@ -211,6 +211,8 @@ function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & 
     storeName: store.name,
     storeLocation: { latitude: store.latitude, longitude: store.longitude },
     status: order.status,
+    slotStartsAt: order.quote.slotStartsAt,
+    ...(order.quote.slotEndsAt === undefined ? {} : { slotEndsAt: order.quote.slotEndsAt }),
     address: { text: address.text, latitude: address.latitude, longitude: address.longitude },
     contact: { name: order.contact.name, phone: order.contact.phone },
     notes: order.notes,

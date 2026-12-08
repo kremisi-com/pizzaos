@@ -30,6 +30,9 @@ export interface RiderRoute<T extends RouteStop> {
 }
 
 type Located<T extends RouteStop> = T & { address: Coordinates };
+type ReadyOrder<T extends RouteStop> = (
+  ready: Located<T>[], underway: Located<T>[], origin: Coordinates
+) => Located<T>[] | undefined;
 
 export function validCoordinates(value: Coordinates | null | undefined): value is Coordinates {
   return value != null && Number.isFinite(value.latitude) && Math.abs(value.latitude) <= 90
@@ -147,7 +150,9 @@ function optimize<T extends RouteStop>(stops: Located<T>[], origin: Coordinates)
   return order.map(index => stops[index]!);
 }
 
-export function planRiderRoute<T extends RouteStop>(stops: readonly T[], position: Coordinates | null): RiderRoute<T> {
+export function planRiderRoute<T extends RouteStop>(
+  stops: readonly T[], position: Coordinates | null, orderReady?: ReadyOrder<T>
+): RiderRoute<T> {
   const blocked = stops.filter(stop => stop.issue != null);
   const open = stops.filter(stop => stop.issue == null);
   const underway = open.filter(stop => stop.status === "out_for_delivery");
@@ -171,7 +176,7 @@ export function planRiderRoute<T extends RouteStop>(stops: readonly T[], positio
       continue;
     }
     const prefix = group.filter(stop => stop.status === "out_for_delivery").filter(located);
-    const ordered = optimize(valid, prefix.at(-1)?.address ?? origin);
+    const ordered = orderReady?.(valid, prefix, origin) ?? optimize(valid, prefix.at(-1)?.address ?? origin);
     scheduled.push(...ordered);
     let from = origin;
     const legs = [...prefix, ...ordered].map(({ orderId, address }) => {

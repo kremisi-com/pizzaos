@@ -3,7 +3,7 @@
 import { DELIVERY_VEHICLES, type DeliveryVehicle, type RiderDelivery, type RiderDeliveryApi, type RiderSession, type RiderTrackingApi } from "@pizzaos/domain";
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { useAdminToast } from "../notifications";
-import { planRiderRoute, validCoordinates } from "../rider-path";
+import { planOperationalRiderRoute, validCoordinates } from "../rider-path";
 import { useRiderPosition } from "./use-rider-position";
 import { useDeliverySharing } from "./use-delivery-sharing";
 import styles from "./rider-deliveries.module.css";
@@ -52,12 +52,12 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
     return JSON.stringify([current.owner, current.manualRefresh, deliveries.map(stop => [
       stop.orderId, stop.storeId, stop.status, Boolean(stop.issue),
       stop.address.latitude, stop.address.longitude,
-      stop.storeLocation?.latitude, stop.storeLocation?.longitude
+      stop.storeLocation?.latitude, stop.storeLocation?.longitude, stop.slotStartsAt, stop.slotEndsAt
     ])]);
   }, [current, deliveries]);
   const gps = useRiderPosition(routeKey);
   const position = gps?.position ?? null;
-  const route = useMemo(() => planRiderRoute(deliveries, position), [deliveries, position]);
+  const route = useMemo(() => planOperationalRiderRoute(deliveries, position, Date.now()), [deliveries, position]);
 
   useEffect(() => {
     let active = true;
