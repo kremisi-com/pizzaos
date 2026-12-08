@@ -114,7 +114,9 @@ describe("operational pilot integration", () => {
     const response = await f.app.inject({ method: "GET", url: "/v1/pilot/rider/deliveries", headers: headers("rider") });
     expect(response.statusCode).toBe(200);
     const deliveries = response.json<RiderDelivery[]>();
-    expect(deliveries).toEqual([{ orderId: order.id, storeId: "roma", storeName: "Sede roma", status: "ready", storeLocation: { latitude: 41.9, longitude: 12.504 }, address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 },
+    expect(deliveries).toEqual([{ orderId: order.id, storeId: "roma", storeName: "Sede roma", status: "ready",
+      slotStartsAt: "2026-11-04T18:20:00.000Z",
+      storeLocation: { latitude: 41.9, longitude: 12.504 }, address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 },
       contact: { name: "Destinatario", phone: "3331234567" }, notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1800, issue: null }]);
     expect(response.body).not.toMatch(/private-customer|providerIntentId|customerId|refundId|refund_pending|fingerprint|"stock"/);
     const deactivation = await f.app.inject({ method: "PATCH", url: `/v1/pilot/stores/roma/riders/${enabled.id}`, headers: headers("operator"), payload: { active: false } });
