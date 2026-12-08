@@ -140,8 +140,8 @@ export function StoreSubscriptionPanel({ overview, reading, error, onRefresh, is
           onClick={() => void stripe.launch(onPortal)}>{stripe.pending ? "Apertura di Stripe…" : "Gestisci abbonamento su Stripe"}</Button>}
       </>}
       {overview && (!overview.billingStatus || !overview.canManage) && <p>Abbonamento non disponibile per questo account.</p>}
-      {!reading && <Button type="button" variant="secondary" disabled={stripe.pending}
-        onClick={onRefresh}>{error ? "Riprova" : "Aggiorna abbonamento"}</Button>}
+      {error && !reading && <Button type="button" variant="secondary" disabled={stripe.pending}
+        onClick={onRefresh}>Riprova</Button>}
     </section>
     {overview?.billingStatus && overview.canManage && <div className={styles.card}><RestaurantInvoices invoices={overview.invoices} /></div>}
   </div>;

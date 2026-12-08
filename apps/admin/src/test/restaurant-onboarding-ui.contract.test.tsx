@@ -61,6 +61,20 @@ it("keeps the restaurant Stripe connection separate from invoices and the SaaS b
   expect(screen.queryByRole("button", { name: "Collega un conto esistente" })).toBeNull();
 });
 
+it("offers a subscription reload only after a read failure", () => {
+  const props = { overview: store, reading: false, error: "", isSuperadmin: true, onRefresh: vi.fn(), onPortal: vi.fn() };
+  const view = render(<StoreSubscriptionPanel {...props} />);
+  expect(screen.queryByRole("button")).toBeNull();
+
+  const error = "Impossibile leggere lo stato della sede.";
+  view.rerender(<StoreSubscriptionPanel {...props} error={error} />);
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect(props.onRefresh).toHaveBeenCalledOnce();
+
+  view.rerender(<StoreSubscriptionPanel {...props} error={error} reading />);
+  expect(screen.queryByRole("button", { name: "Riprova" })).toBeNull();
+});
+
 it("shows a separate platform dashboard and waits for confirmed renewal changes", async () => {
   let latest = store;
   const platform = vi.fn(async () => ({ restaurants: [latest], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }));
