@@ -60,8 +60,8 @@ export function BillingVatEditor({ storeId, api, profile, onConfirmed }: {
         if (!active()) return;
         const remote = await api.billingProfile(storeId).catch(() => null);
         if (!active()) return;
-        if (remote && !remote.pendingVat) {
-          if (wasSaved(remote.vatIds, change)) return complete(remote.vatIds);
+        if (remote && remote.pendingVat?.requestId !== change.requestId) {
+          if (!remote.pendingVat && wasSaved(remote.vatIds, change)) return complete(remote.vatIds);
           if (failure && typeof failure === "object" && "status" in failure && typeof failure.status === "number"
             && failure.status >= 400 && failure.status < 500) setPending(null);
           setVatIds(remote.vatIds);

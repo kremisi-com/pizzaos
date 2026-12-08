@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RestaurantRegistrationScreen } from "../features/restaurant-onboarding/registration";
+import { BillingVatEditor } from "../features/restaurant-onboarding/billing-vat-editor";
 import type { RestaurantBillingApi } from "../features/restaurant-onboarding/billing-contract";
 import { RestaurantPlatformProvider, RestaurantPlatformScreen } from "../features/restaurant-onboarding/platform";
 import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
@@ -65,6 +66,24 @@ function subscriptionProps(overview = store, isSuperadmin = false) {
   return { overview, storeId: overview.storeId, reading: false, error: "", isSuperadmin,
     onRefresh: vi.fn(), onOverview: vi.fn(), api: billingFixture() };
 }
+
+it("preserves an editable VAT draft when another session owns the pending update", async () => {
+  const api = billingFixture();
+  api.saveBillingVat.mockRejectedValue(Object.assign(new Error("Completa la modifica della partita IVA in corso."), { status: 409 }));
+  api.billingProfile.mockResolvedValue({
+    ...profile,
+    pendingVat: { requestId: "another-session", expected: null, value: "IT11111111111" }
+  });
+  render(<BillingVatEditor storeId="sede-a" profile={profile} api={api} onConfirmed={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Partita IVA" }), { target: { value: "IT22222222222" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  const draft = screen.getByRole<HTMLInputElement>("textbox", { name: "Partita IVA" });
+  expect(draft.value).toBe("IT22222222222");
+  expect(draft.disabled).toBe(false);
+  expect(screen.queryByRole("button", { name: "Verifica esito" })).toBeNull();
+});
 
 it("requests account details before showing the complete recurring plan", async () => {
   const read = vi.fn(async (): Promise<RestaurantRegistrationView> => ({ plan, registration: null }));
