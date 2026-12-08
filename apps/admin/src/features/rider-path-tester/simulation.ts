@@ -11,6 +11,11 @@ export interface SlotSelection {
 
 interface TimeWindow { starts: number; ends: number }
 export interface SimulationSlot extends TimeWindow { capacity: number }
+export interface ImportedOrder extends TimeWindow {
+  id: string;
+  point: Coordinates;
+  receivedAt?: number;
+}
 
 export interface StopDraft {
   id: string;
@@ -18,6 +23,7 @@ export interface StopDraft {
   state: StopState;
   slots: SlotSelection | null;
   assignedWindow?: TimeWindow;
+  receivedAt?: number;
 }
 
 interface Scenario {
@@ -46,6 +52,7 @@ export type SimulationAction =
   | { type: "change"; patch: Partial<Pick<Scenario, "now" | "position" | "store" | "gps" | "speed" | "delivery" | "pickup">>; message: string }
   | { type: "add" }
   | { type: "add-simulated-order"; slots: readonly SimulationSlot[] }
+  | { type: "import-orders"; orders: readonly ImportedOrder[] }
   | { type: "stop"; id: string; patch: Partial<Pick<StopDraft, "point" | "state">> }
   | { type: "resize-slots"; minutes: number }
   | { type: "select-slots"; id: string; first: number; last: number }
@@ -122,6 +129,12 @@ function resizeSlots(stop: StopDraft, previous: number, minutes: number): StopDr
 export function nextStopId(index: number): string {
   const letter = String.fromCharCode(65 + index % 26);
   return index < 26 ? letter : `${letter}${Math.floor(index / 26)}`;
+}
+
+function freeStopIndex(index: number, stops: readonly StopDraft[]): number {
+  const occupied = new Set(stops.map(stop => stop.id));
+  while (occupied.has(nextStopId(index))) index++;
+  return index;
 }
 
 function simulatedDestination(index: number): PointDraft {
@@ -255,6 +268,20 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
       if (Object.entries(action.patch).every(([key, value]) => Object.is(scenario[key as keyof Scenario], value))) return current;
       return update(current, { ...scenario, ...action.patch }, action.message);
     }
+    case "import-orders": {
+      if (!action.orders.length) return current;
+      const offset = Math.floor(roundMinutes(scenario.now) / minutesPerDay) * minutesPerDay;
+      const stops: StopDraft[] = action.orders.map(order => ({
+        id: order.id,
+        point: { latitude: String(order.point.latitude), longitude: String(order.point.longitude) },
+        state: "pending",
+        slots: null,
+        assignedWindow: { starts: offset + order.starts, ends: offset + order.ends },
+        ...(order.receivedAt === undefined ? {} : { receivedAt: offset + order.receivedAt })
+      }));
+      const message = stops.length === 1 ? "Importato 1 ordine." : `Importati ${stops.length} ordini.`;
+      return update(current, { ...scenario, stops, nextStop: freeStopIndex(0, stops) }, message);
+    }
     case "add":
     case "add-simulated-order": {
       const id = nextStopId(scenario.nextStop);
@@ -275,7 +302,9 @@ export function simulate(current: Simulation, action: SimulationAction): Simulat
           assignedWindow: { starts: slot.starts, ends: slot.ends }
         };
       }
-      return update(current, { ...scenario, stops: [...scenario.stops, stop], nextStop: scenario.nextStop + 1 }, `Aggiunto ordine ${id}, da ritirare.`);
+      const stops = [...scenario.stops, stop];
+      return update(current, { ...scenario, stops, nextStop: freeStopIndex(scenario.nextStop + 1, stops) },
+        `Aggiunto ordine ${id}, da ritirare.`);
     }
     case "stop": {
       const stops = scenario.stops.map(stop => stop.id === action.id ? { ...stop, ...action.patch } : stop);

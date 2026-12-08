@@ -1,0 +1,1 @@
+- [x] **import**: Leggere il CSV e caricare soltanto gli ordini del file.

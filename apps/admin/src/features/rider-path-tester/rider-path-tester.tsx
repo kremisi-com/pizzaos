@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useReducer, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import type { Coordinates } from "../rider-path";
+import { parseOrdersCsv } from "./orders-csv";
 import { RouteMap, type MapPoint, type MapTarget } from "./route-map";
 import {
   coordinates, formatDistance, formatTime, initialSimulation, nextStopId, pointDraft, roundMinutes, scenarioTime,
@@ -81,6 +82,10 @@ export function RiderPathTester({ slots, calendarMessage }: {
   const [slotEditor, setSlotEditor] = useState<{ kind: "map" | "card"; id: string } | null>(null);
   const [durationDraft, setDurationDraft] = useState<string | null>(null);
   const [mapVersion, setMapVersion] = useState(0);
+  const [importFeedback, setImportFeedback] = useState<{ message: string; error?: boolean } | null>(null);
+  const csvInput = useRef<HTMLInputElement>(null);
+  const importRequest = useRef(0);
+  useEffect(() => () => { importRequest.current++; }, []);
   const rider = coordinates(scenario.position);
   const pizzeria = coordinates(scenario.store);
   const origin = scenario.gps ? rider : pizzeria;
@@ -126,15 +131,42 @@ export function RiderPathTester({ slots, calendarMessage }: {
       onSelect={(first, last) => dispatch({ type: "select-slots", id: stop.id, first, last })} />;
   }
 
+  async function importCsv(file: File) {
+    const request = ++importRequest.current;
+    setImportFeedback(null);
+    try {
+      const csv = await file.text().catch(() => { throw new Error("Impossibile leggere il file CSV."); });
+      if (request !== importRequest.current) return;
+      const orders = parseOrdersCsv(csv);
+      dispatch({ type: "import-orders", orders });
+      setTarget(null);
+      setSlotEditor(null);
+      setImportFeedback({ message: orders.length === 1 ? "Importato 1 ordine." : `Importati ${orders.length} ordini.` });
+    } catch (error) {
+      if (request === importRequest.current) {
+        setImportFeedback({ message: error instanceof Error ? error.message : "Importazione CSV non riuscita.", error: true });
+      }
+    }
+  }
+
   return <main className={styles.page}>
     <header className={styles.header}>
       <h1>Tester percorso rider</h1>
       <div className={styles.headerActions}>
+        <input ref={csvInput} type="file" accept=".csv,text/csv" hidden aria-label="File CSV ordini"
+          onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void importCsv(file);
+          }} />
+        <button type="button" className={styles.secondary} onClick={() => csvInput.current?.click()}>Importa CSV</button>
         <button type="button" className={styles.add} disabled={slots === null || Boolean(calendarMessage)}
           onClick={() => { if (slots) dispatch({ type: "add-simulated-order", slots }); }}>
           Aggiungi ordine simulato
         </button>
         <button type="button" className={styles.secondary} onClick={() => {
+          importRequest.current++;
+          setImportFeedback(null);
           dispatch({ type: "reset" });
           setTarget(null);
           setSlotEditor(null);
@@ -143,6 +175,9 @@ export function RiderPathTester({ slots, calendarMessage }: {
         }}>Ripristina esempio</button>
       </div>
     </header>
+    {importFeedback && <p className={importFeedback.error ? styles.invalid : undefined} role={importFeedback.error ? "alert" : "status"}>
+      {importFeedback.message}
+    </p>}
     {(calendarMessage || notice) && <p className={styles.invalid} role="status">{calendarMessage || notice}</p>}
     <fieldset className={`${styles.panel} ${styles.parameters}`}>
       <legend>Parametri della simulazione</legend>
@@ -196,6 +231,7 @@ export function RiderPathTester({ slots, calendarMessage }: {
           const showPicker = slotEditor?.kind === "card" && slotEditor.id === stop.id;
           return <fieldset className={styles.panel} key={stop.id}>
             <legend>{stop.id}</legend>
+            {stop.receivedAt !== undefined && <p>Ricevuto alle {formatTime(stop.receivedAt)}</p>}
             {pointFields({ kind: "stop", id: stop.id }, stop.point)}
             <div className={styles.slotSummary}>
               <button type="button" className={styles.secondary} aria-expanded={showPicker} onClick={() => {

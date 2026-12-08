@@ -290,6 +290,68 @@ test("the route tester uses the store's configured slot capacity within the simu
   await expect(map.getByRole("button", { name: "C", exact: true })).toHaveCount(0);
 });
 
+test("the route tester replaces the simulated stops only after validating the whole CSV", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
+  await page.goto(`${admin}/tester/rider-path`);
+  const clock = page.getByLabel("Ora simulata", { exact: true });
+  await clock.fill("18:43");
+  const importButton = page.getByRole("button", { name: "Importa CSV", exact: true });
+  const header = "id;ricevuto_alle;inizio_fascia;fine_fascia;latitudine;longitudine";
+  const first = "1;18:43;19:00;19:30;45,614;8,85";
+  const second = "2;18:52;19:30;20:00;45,608;8,854";
+  const chooseCsv = async (rows: string[], name = "ordini.csv") => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), importButton.click()]);
+    await chooser.setFiles({ name, mimeType: "text/csv", buffer: Buffer.from([header, ...rows].join("\r\n")) });
+  };
+
+  await chooseCsv([first, second]);
+  await expect(page.getByRole("status")).toContainText("Importati 2 ordini.");
+  await expect(stopCard(page, "A")).toHaveCount(0);
+  await expect(stopCard(page, "B")).toHaveCount(0);
+  await expect(clock).toHaveValue("18:43");
+  await expect(stopCard(page, "1")).toContainText("Ricevuto alle 18:43");
+  await expect(stopCard(page, "2")).toContainText("19:30–20:00");
+  await expect(page.getByRole("region", { name: "Mappa di Busto Arsizio" }).getByRole("button", { name: "2", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sequenza" })).toContainText("Ritiro 1, 2");
+
+  await chooseCsv([first, "3;18:52;20:00;19:30;45,61;8,85"]);
+  await expect(page.getByRole("alert").filter({ hasText: "Riga 3" })).toContainText("Fascia oraria non valida.");
+  await expect(stopCard(page, "2")).toBeVisible();
+  await expect(stopCard(page, "3")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    const readText = File.prototype.text;
+    File.prototype.text = function () {
+      const read = readText.call(this);
+      if (this.name !== "lento.csv") return read;
+      document.body.dataset.csvRead = "pending";
+      return new Promise<string>((resolve, reject) => {
+        window.addEventListener("release-csv-read", () => {
+          void read.then(resolve, reject).finally(() => { delete document.body.dataset.csvRead; });
+        }, { once: true });
+      });
+    };
+  });
+  const releaseRead = async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("release-csv-read")));
+    await expect(page.locator("body")).not.toHaveAttribute("data-csv-read", "pending");
+  };
+  await chooseCsv([first], "lento.csv");
+  await expect(page.locator("body")).toHaveAttribute("data-csv-read", "pending");
+  await chooseCsv([second]);
+  await expect(page.getByRole("status")).toContainText("Importato 1 ordine.");
+  await releaseRead();
+  await expect(stopCard(page, "2")).toBeVisible();
+  await expect(stopCard(page, "1")).toHaveCount(0);
+
+  await chooseCsv([first], "lento.csv");
+  await expect(page.locator("body")).toHaveAttribute("data-csv-read", "pending");
+  await page.getByRole("button", { name: "Ripristina esempio", exact: true }).click();
+  await releaseRead();
+  await expect(stopCard(page, "A")).toBeVisible();
+  await expect(stopCard(page, "1")).toHaveCount(0);
+});
+
 test("the route tester shares slot selections between a stop card and its map marker", async ({ context, page }) => {
   await context.addCookies([{ name: "host-test-role", value: "operator", url: admin }]);
   await page.goto(`${admin}/tester/rider-path`);
