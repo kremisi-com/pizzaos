@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "operational-domains.spec.ts",
+  testMatch: ["operational-domains.spec.ts", "rider-routing-benchmark.spec.ts"],
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },

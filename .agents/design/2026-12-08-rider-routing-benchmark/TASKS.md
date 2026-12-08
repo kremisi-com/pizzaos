@@ -1,0 +1,1 @@
+- [x] **comparison**: Calcolare e mostrare le metriche dei quattro metodi sugli stessi ordini.

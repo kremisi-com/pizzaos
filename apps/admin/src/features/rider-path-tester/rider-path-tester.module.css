@@ -327,6 +327,56 @@
   color: inherit;
 }
 
+.benchmark {
+  margin-top: 20px;
+}
+
+.benchmark h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.benchmark table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.benchmark caption {
+  padding-bottom: 6px;
+  color: var(--pizzaos-color-foreground-muted);
+  text-align: start;
+}
+
+.benchmark th,
+.benchmark td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--pizzaos-color-border);
+  text-align: end;
+}
+
+.benchmark th:first-child {
+  text-align: start;
+}
+
+.benchmark tbody th {
+  font-weight: 500;
+}
+
+.benchmark tbody tr:first-child th {
+  font-weight: 700;
+}
+
+.benchmark td {
+  white-space: nowrap;
+}
+
+.benchmark small {
+  display: block;
+  color: var(--pizzaos-color-foreground-muted);
+}
+
 .sequence {
   margin: 12px 0 0;
   padding-inline-start: 28px;

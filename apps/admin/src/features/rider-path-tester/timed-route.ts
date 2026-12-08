@@ -6,6 +6,7 @@ export interface TimedOrder {
   starts: number;
   ends: number;
   state: "onboard" | "underway" | "pending";
+  receivedAt?: number;
 }
 
 export interface TimedInput {
@@ -36,6 +37,17 @@ export interface TimedComparison {
   suggested: TimedRoute;
   rejected: TimedRoute | null;
   conflicts: RouteConflict[];
+}
+
+const referenceMethods = ["arrival", "nearest", "deadline"] as const;
+type ReferenceMethod = (typeof referenceMethods)[number];
+export type BenchmarkMethod = "suggested" | ReferenceMethod;
+
+export interface TimedBenchmarkRow {
+  method: BenchmarkMethod;
+  route: TimedRoute;
+  lateCount: number;
+  lateMinutes: number;
 }
 
 type Step = { kind: "delivery"; order: TimedOrder } | { kind: "pickup"; ids: string[] };
@@ -205,4 +217,76 @@ export function compareTimedRoutes(input: TimedInput): TimedComparison {
     return { baseline: baseline.route, suggested: baseline.route, rejected: rejected.route, conflicts: rejected.conflicts };
   }
   return { baseline: baseline.route, suggested: best.route, rejected: null, conflicts: [] };
+}
+
+function orderBlock(
+  orders: TimedOrder[],
+  method: ReferenceMethod,
+  origin: Coordinates,
+  inputOrder: ReadonlyMap<string, number>
+): TimedOrder[] {
+  const byInput = (a: TimedOrder, b: TimedOrder) => inputOrder.get(a.id)! - inputOrder.get(b.id)!;
+  if (method === "arrival") {
+    return orders.sort((a, b) => (a.receivedAt ?? Infinity) - (b.receivedAt ?? Infinity) || byInput(a, b));
+  }
+  if (method === "deadline") return orders.sort((a, b) => a.ends - b.ends || byInput(a, b));
+
+  const remaining = orders.sort(byInput);
+  const ordered: TimedOrder[] = [];
+  let position = origin;
+  while (remaining.length) {
+    let closest = 0;
+    let shortest = Infinity;
+    remaining.forEach((order, index) => {
+      const distance = distanceKm(position, order.point);
+      if (distance < shortest) {
+        closest = index;
+        shortest = distance;
+      }
+    });
+    const [order] = remaining.splice(closest, 1);
+    ordered.push(order!);
+    position = order!.point;
+  }
+  return ordered;
+}
+
+export function benchmarkTimedRoutes(input: TimedInput, suggested: TimedRoute): TimedBenchmarkRow[] {
+  if (!suggested.legs.some(leg => leg.kind === "delivery")) return [];
+  const orders = new Map(input.orders.map(order => [order.id, order]));
+  const inputOrder = new Map(input.orders.map((order, index) => [order.id, index]));
+
+  function summarize(method: BenchmarkMethod, route: TimedRoute): TimedBenchmarkRow {
+    const late = route.legs.filter(leg => leg.lateMinutes > 0);
+    return { method, route, lateCount: late.length, lateMinutes: late.reduce((total, leg) => total + leg.lateMinutes, 0) };
+  }
+
+  return [summarize("suggested", suggested), ...referenceMethods.map(method => {
+    const steps: Step[] = [];
+    let block: TimedOrder[] = [];
+    let origin = input.origin;
+    const flush = () => {
+      steps.push(...orderBlock(block, method, origin, inputOrder).map(deliver));
+      block = [];
+    };
+
+    for (const leg of suggested.legs) {
+      if (leg.kind === "pickup") {
+        flush();
+        steps.push({ kind: "pickup", ids: leg.ids });
+        origin = leg.point;
+      } else {
+        const order = orders.get(leg.ids[0]!)!;
+        if (order.state === "underway") {
+          flush();
+          steps.push(deliver(order));
+          origin = order.point;
+        } else {
+          block.push(order);
+        }
+      }
+    }
+    flush();
+    return summarize(method, evaluate(input, steps, new Map()).route);
+  })];
 }

@@ -1,5 +1,7 @@
 import { validCoordinates, type Coordinates } from "../rider-path";
-import { compareTimedRoutes, type TimedComparison, type TimedOrder, type TimedRoute } from "./timed-route";
+import {
+  benchmarkTimedRoutes, compareTimedRoutes, type TimedBenchmarkRow, type TimedComparison, type TimedInput, type TimedOrder, type TimedRoute
+} from "./timed-route";
 
 export type PointDraft = Record<keyof Coordinates, string>;
 export type StopState = TimedOrder["state"] | "completed" | "issue";
@@ -43,7 +45,7 @@ interface Event { id: number; time: number; message: string }
 
 export interface Simulation {
   scenario: Scenario;
-  comparison: TimedComparison | null;
+  comparison: (TimedComparison & { benchmark: TimedBenchmarkRow[] }) | null;
   events: Event[];
   notice?: string;
 }
@@ -184,7 +186,7 @@ function duration(value: string): number | null {
   return value !== "" && Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-function calculate(scenario: Scenario): TimedComparison | null {
+function calculate(scenario: Scenario): Simulation["comparison"] {
   const store = coordinates(scenario.store);
   const origin = scenario.gps ? coordinates(scenario.position) : store;
   const speedKmH = duration(scenario.speed);
@@ -201,10 +203,12 @@ function calculate(scenario: Scenario): TimedComparison | null {
       incompleteLoad ||= stop.state !== "pending";
       continue;
     }
-    orders.push({ id: stop.id, state: stop.state, point, ...window });
+    orders.push({ id: stop.id, state: stop.state, point, receivedAt: stop.receivedAt, ...window });
   }
-  return compareTimedRoutes({ origin, store, now: scenario.now, speedKmH, deliveryMinutes, pickupMinutes,
-    orders: incompleteLoad ? orders.filter(order => order.state !== "pending") : orders });
+  const input: TimedInput = { origin, store, now: scenario.now, speedKmH, deliveryMinutes, pickupMinutes,
+    orders: incompleteLoad ? orders.filter(order => order.state !== "pending") : orders };
+  const comparison = compareTimedRoutes(input);
+  return { ...comparison, benchmark: benchmarkTimedRoutes(input, comparison.suggested) };
 }
 
 export function routeSequence(route: TimedRoute): string {

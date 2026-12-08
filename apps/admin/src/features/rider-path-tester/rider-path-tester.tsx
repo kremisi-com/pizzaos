@@ -9,7 +9,7 @@ import {
   simulate, stateLabels, timeInput, timeWindow, validSlotDuration, type PointDraft, type SimulationSlot, type StopDraft, type StopState
 } from "./simulation";
 import { TimeslotPicker } from "./timeslot-picker";
-import type { TimedRoute } from "./timed-route";
+import type { BenchmarkMethod, TimedBenchmarkRow, TimedRoute } from "./timed-route";
 import styles from "./rider-path-tester.module.css";
 
 const coordinateFields = [
@@ -21,6 +21,12 @@ const parameterFields = [
   { key: "delivery", label: "Tempo per consegna (min)", min: 0 },
   { key: "pickup", label: "Tempo di ritiro (min)", min: 0 }
 ] as const;
+const benchmarkLabels: Record<BenchmarkMethod, string> = {
+  suggested: "Giro suggerito PizzaOS",
+  arrival: "Ordine di arrivo",
+  nearest: "Tappa più vicina",
+  deadline: "Prima scadenza della fascia"
+};
 
 function CoordinateFields({ point, disabled = false, selected, onSelect, onChange }: {
   point: PointDraft;
@@ -71,6 +77,30 @@ function RouteList({ route, deadlines }: { route: TimedRoute; deadlines: Map<str
       </li>;
     })}
   </ol>;
+}
+
+function RouteBenchmark({ rows }: { rows: readonly TimedBenchmarkRow[] }) {
+  const suggested = rows[0];
+  if (!suggested) return null;
+  const count = suggested.route.legs.filter(leg => leg.kind === "delivery").length;
+  return <section className={styles.benchmark} aria-labelledby="rider-path-benchmark">
+    <h3 id="rider-path-benchmark">Benchmark percorsi</h3>
+    <table aria-labelledby="rider-path-benchmark">
+      <caption>{count === 1 ? "1 consegna" : `${count} consegne`} del giro suggerito · stessi ritiri, distanze in linea d’aria.</caption>
+      <thead><tr>
+        <th scope="col">Metodo</th>
+        <th scope="col">Distanza</th>
+        <th scope="col">Ritardi</th>
+      </tr></thead>
+      <tbody>{rows.map(({ method, route, lateCount, lateMinutes }) => <tr key={method}>
+        <th scope="row">{benchmarkLabels[method]}</th>
+        <td>{formatDistance(route.distanceKm)}</td>
+        <td>{lateCount} su {count}
+          {lateCount > 0 && <small>{roundMinutes(lateMinutes)} min totali</small>}
+        </td>
+      </tr>)}</tbody>
+    </table>
+  </section>;
 }
 
 export function RiderPathTester({ slots, calendarMessage }: {
@@ -288,6 +318,7 @@ export function RiderPathTester({ slots, calendarMessage }: {
               {" · "}+{roundMinutes(item.proposedTime - Math.max(item.baselineTime, item.deadline))} min
             </li>)}</ul>
           </div>}
+          {comparison && <RouteBenchmark rows={comparison.benchmark} />}
           {route ? <RouteList route={route} deadlines={deadlines} />
             : <p className={styles.invalid}>Verifica coordinate e parametri della simulazione.</p>}
           <button type="button" className={styles.add} disabled={!route?.legs.length}
