@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
   if (!host) return new NextResponse("Indirizzo non disponibile.", { status: 404 });
   const path = request.nextUrl.pathname;
   const operations = path === "/operazioni" || path.startsWith("/operazioni/");
-  const onboarding = path === "/registrazione" || path === "/piattaforma";
+  const onboarding = path === "/registrazione" || path === "/piattaforma" || path.startsWith("/piattaforma/");
   const tester = path === "/tester/rider-path";
   const rider = path === "/rider" || path.startsWith("/rider/");
   if (host.separateHosts && ((host.surface === "rider" && (operations || onboarding || tester)) || (host.surface === "admin" && rider))) {
@@ -19,4 +19,4 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/accesso", "/registrazione", "/piattaforma", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path"] };
+export const config = { matcher: ["/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path"] };

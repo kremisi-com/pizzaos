@@ -8,6 +8,7 @@ import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-
 import { databaseSchemaSql } from "./database-schema/schema";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { createOrderingService } from "./ordering-service";
+import { recoverInvoiceIssueDates } from "./restaurant-onboarding/recover-invoice-issue-dates";
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import type { OrderingPayments } from "./ordering-contract";
 
@@ -45,14 +46,20 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     items: { data: [{ price: { id: "price_grow" }, quantity: 1 }] }
   };
   const firstInvoice = {
-    object: "invoice", id: "in_first", subscription: subscription.id, status: "paid", currency: "eur", billing_reason: "subscription_create",
-    amount_paid: 9900, amount_remaining: 0, number: "FIRST", total: 9900, created: now,
-    status_transitions: { paid_at: now }, hosted_invoice_url: "https://invoice.stripe.com/first",
+    object: "invoice", id: "in_first", subscription: subscription.id, customer: subscription.customer, livemode: false,
+    status: "paid", currency: "eur", billing_reason: "subscription_create",
+    amount_paid: 9900, amount_remaining: 0, number: "FIRST", total: 9900, created: now - 86400,
+    effective_at: now - 3600, status_transitions: { paid_at: now, finalized_at: now - 7200 },
+    hosted_invoice_url: "https://invoice.stripe.com/first",
     subscription_details: { metadata: subscription.metadata }
   };
   const renewalInvoice = {
     ...firstInvoice, id: "in_renewal", status: "open", billing_reason: "subscription_cycle", amount_paid: 0, amount_remaining: 9900,
-    number: "SECOND", status_transitions: { paid_at: 0 }
+    number: "SECOND", effective_at: null, status_transitions: { paid_at: 0, finalized_at: now - 60 }
+  };
+  const draftInvoice = {
+    ...renewalInvoice, id: "in_draft", status: "draft", number: null,
+    status_transitions: { paid_at: null, finalized_at: null }
   };
   let checkoutCreates = 0;
   let customerCreates = 0;
@@ -89,6 +96,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   });
   fake.get("/v1/invoices/in_first", async () => firstInvoice);
   fake.get("/v1/invoices/in_renewal", async () => renewalInvoice);
+  fake.get("/v1/invoices/in_draft", async () => draftInvoice);
   fake.post("/v1/accounts", async () => account());
   fake.get("/v1/accounts/acct_fixture", async () => account());
   fake.post("/v1/account_links", async () => { accountLinkCreates++; return { url: "https://connect.stripe.com/setup/fixture" }; });
@@ -121,6 +129,9 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(urls).toEqual([{ url: "https://checkout.stripe.com/fixture" }, { url: "https://checkout.stripe.com/fixture" }]);
   expect([checkoutCreates, customerCreates]).toEqual([1, 1]);
   expect((await port.registration(owner)).registration).toMatchObject({ stage: "payment_pending", storeId: null });
+  expect((await port.platform(superadmin, {})).restaurants).toEqual([
+    expect.objectContaining({ storeId: null, publication: { status: "blocked", blockers: ["first_payment"] } })
+  ]);
   expect((await ordering.session(owner)).storeIds).toEqual([]);
   completed = true;
   const firstPaid = stripeEvent("invoice.paid", firstInvoice);
@@ -130,6 +141,15 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   if (!storeId) throw new Error("Sede non creata.");
   expect((await ordering.session(owner)).storeIds).toEqual([storeId]);
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "active", connectStatus: "not_connected", invoices: [{ id: "in_first" }] });
+  expect(await port.store(owner, storeId)).not.toHaveProperty("publication");
+  expect(await port.store(superadmin, storeId)).toMatchObject({
+    publication: { status: "blocked", blockers: ["stripe", "address", "menu"] },
+    invoices: [{ id: "in_first", issuedAt: new Date((now - 3600) * 1000).toISOString() }]
+  });
+  await onboarding.billingWebhook(stripeEvent("invoice.updated", draftInvoice));
+  expect(await port.store(superadmin, storeId)).toMatchObject({
+    invoices: expect.arrayContaining([expect.objectContaining({ id: "in_draft", status: "draft", issuedAt: null })])
+  });
   await expect(port.store(collaborator, storeId)).rejects.toMatchObject({ code: "forbidden" });
   await ordering.invite(superadmin, storeId, collaborator.email);
   expect(await port.store(collaborator, storeId)).toMatchObject({ canManage: false, invoices: [], email: null });
@@ -169,6 +189,12 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 60));
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 20));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "grace", graceEndsAt: new Date((now - 60 + 7 * 86400) * 1000).toISOString() });
+  expect(await port.store(superadmin, storeId)).toMatchObject({
+    publication: { status: "blocked", blockers: ["billing", "stripe", "address", "menu"] },
+    invoices: expect.arrayContaining([
+      expect.objectContaining({ id: "in_renewal", issuedAt: new Date((now - 60) * 1000).toISOString() })
+    ])
+  });
   renewalInvoice.status = "paid";
   renewalInvoice.amount_paid = 9900;
   renewalInvoice.amount_remaining = 0;
@@ -178,4 +204,33 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 30));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "active", graceEndsAt: null });
   expect(await port.platform(superadmin, {})).toMatchObject({ collectedCents: 19800, outstandingCents: 0 });
+
+  await pool.query("UPDATE pizzaos_restaurant_invoices SET document = document - 'issuedAt' WHERE id IN ('in_first', 'in_renewal')");
+  expect(await port.store(superadmin, storeId)).toMatchObject({
+    invoices: expect.arrayContaining([expect.objectContaining({ id: "in_first", issuedAt: null })])
+  });
+  const concurrentDate = new Date((now - 50) * 1000).toISOString();
+  const recover = vi.fn(async (id: string) => {
+    const invoice = await stripe.invoices.retrieve(id);
+    if (id === firstInvoice.id) {
+      await pool.query("UPDATE pizzaos_restaurant_invoices SET document = document || $2::jsonb WHERE id = $1", [
+        id, JSON.stringify({ number: "FIRST-UPDATED", totalCents: 10900 })
+      ]);
+    } else {
+      await pool.query("UPDATE pizzaos_restaurant_invoices SET document = document || $2::jsonb WHERE id = $1", [
+        id, JSON.stringify({ issuedAt: concurrentDate })
+      ]);
+    }
+    return invoice;
+  });
+  await expect(recoverInvoiceIssueDates(pool, recover)).resolves.toMatchObject({ updated: 1, concurrent: 1, failed: 0 });
+  expect(await port.store(superadmin, storeId)).toMatchObject({
+    invoices: expect.arrayContaining([
+      expect.objectContaining({ id: "in_first", issuedAt: new Date((now - 3600) * 1000).toISOString(), number: "FIRST-UPDATED", totalCents: 10900 }),
+      expect.objectContaining({ id: "in_renewal", issuedAt: concurrentDate })
+    ])
+  });
+  recover.mockClear();
+  await expect(recoverInvoiceIssueDates(pool, recover)).resolves.toMatchObject({ updated: 0, concurrent: 0, failed: 0 });
+  expect(recover).not.toHaveBeenCalled();
 }, 20000);

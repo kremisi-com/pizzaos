@@ -23,12 +23,14 @@ const details: RestaurantRegistrationInput = {
 const plan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" } as const;
 const invoice = {
   id: "in_test", number: "CANONE-1", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
-  createdAt: "2026-12-10T09:00:00.000Z", paidAt: "2026-12-10T09:02:00.000Z", url: "https://invoice.stripe.com/example"
+  createdAt: "2026-12-10T09:00:00.000Z", issuedAt: "2026-12-10T09:01:00.000Z",
+  paidAt: "2026-12-10T09:02:00.000Z", url: "https://invoice.stripe.com/example"
 };
 const overview: RestaurantStoreOverview = {
   storeId: "store-a", registrationId: "registration-a", name: details.restaurantName, email: owner.email,
   billingStatus: "active", connectStatus: "ready", renews: true, periodEndsAt: "2027-01-10T09:00:00.000Z", graceEndsAt: null,
-  publishedAt: null, subdomain: null, canPublish: true, canManage: true, invoices: [invoice]
+  publishedAt: null, subdomain: null, canPublish: true, canManage: true,
+  publication: { status: "ready", blockers: [] }, invoices: [invoice]
 };
 
 afterEach(async () => { await Promise.all(applications.splice(0).map(app => app.close())); });
@@ -93,7 +95,10 @@ async function setup() {
     publish: vi.fn(async (actor: IndividualActor, storeId: string, subdomain: string): Promise<RestaurantStoreOverview> => {
       requireStore(storeId);
       requireActor(actor, root);
-      return { ...overview, subdomain, publishedAt: "2026-12-12T10:00:00.000Z", canPublish: false };
+      return {
+        ...overview, subdomain, publishedAt: "2026-12-12T10:00:00.000Z", canPublish: false,
+        publication: { status: "published", blockers: [] }
+      };
     })
   };
   const app = buildOrderingApp({ service, authenticate, authorizeProxy: request => request.headers["x-test-proxy"] === "authorized" });
@@ -149,7 +154,9 @@ describe("contratto HTTP onboarding pizzeria", () => {
     expect(forbidden.statusCode, forbidden.body).toBe(403);
     const platform = await app.inject({ method: "GET", url: path, headers: signedIn(root) });
     expect(platform.statusCode, platform.body).toBe(200);
-    expect(platform.json()).toMatchObject({ collectedCents: 9900, restaurants: [{ invoices: [invoice] }] });
+    expect(platform.json()).toMatchObject({
+      collectedCents: 9900, restaurants: [{ publication: { status: "ready", blockers: [] }, invoices: [invoice] }]
+    });
     expect(onboarding.platform).toHaveBeenLastCalledWith(root, { from: "2026-12-01", to: "2026-12-31" });
     expect(onboarding.portal).not.toHaveBeenCalled();
 

@@ -2,7 +2,7 @@ import type { RestaurantRegistrationInput, RestaurantRegistrationView, Restauran
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RestaurantRegistrationScreen } from "../features/restaurant-onboarding/registration";
-import { RestaurantPlatformScreen } from "../features/restaurant-onboarding/platform";
+import { RestaurantPlatformProvider, RestaurantPlatformScreen } from "../features/restaurant-onboarding/platform";
 import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
 
 afterEach(() => cleanup());
@@ -17,7 +17,7 @@ const store: RestaurantStoreOverview = {
   billingStatus: "active", connectStatus: "ready", renews: true, periodEndsAt: "2027-01-08T00:00:00.000Z",
   graceEndsAt: null, publishedAt: null, subdomain: null, canPublish: true, canManage: true, invoices: [{
     id: "in_test", number: "01", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
-    createdAt: "2026-12-08T10:00:00.000Z", paidAt: "2026-12-08T10:00:01.000Z", url: "https://invoice.stripe.com/test"
+    createdAt: "2026-12-08T10:00:00.000Z", issuedAt: "2026-12-08T10:00:00.000Z", paidAt: "2026-12-08T10:00:01.000Z", url: "https://invoice.stripe.com/test"
   }]
 };
 
@@ -65,9 +65,10 @@ it("shows a separate platform dashboard and waits for confirmed renewal changes"
   let latest = store;
   const platform = vi.fn(async () => ({ restaurants: [latest], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }));
   const renewal = vi.fn(async () => (latest = { ...latest, renews: false, billingStatus: "ending" }));
-  render(<RestaurantPlatformScreen api={{ platform, renewal, publish: vi.fn() }} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Pizzeria Alfa" }));
-  expect(screen.getByRole("link", { name: "Entra nella pizzeria" }).getAttribute("href")).toBe("/operazioni?sede=sede-a");
+  render(<RestaurantPlatformProvider api={{ platform, renewal, publish: vi.fn() }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  expect((await screen.findByRole("link", { name: "Entra nella pizzeria" })).getAttribute("href")).toBe("/operazioni?sede=sede-a");
   fireEvent.click(screen.getByRole("button", { name: "Programma disdetta" }));
   expect(renewal).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
@@ -86,4 +87,73 @@ it("shows the holder's renewal deadline and a direct billing action during grace
   expect(screen.getByRole("status").textContent).toContain("Nuovi ordini sospesi.");
   view.rerender(<StoreBillingNotice {...props} overview={{ ...props.overview, canManage: false }} />);
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("preserves the mounted detail when filters hide the selected row and lists publication blockers", async () => {
+  const blocked: RestaurantStoreOverview = { ...store, canPublish: false, publication: {
+    status: "blocked", blockers: ["stripe", "address", "menu"]
+  } };
+  const platform = vi.fn(async () => ({ restaurants: [blocked], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn() }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  await screen.findByRole("heading", { name: "Pizzeria Alfa" });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Cerca" }), { target: { value: "non presente" } });
+  expect(screen.getByText("Nessuna pizzeria trovata.")).toBeTruthy();
+  expect(screen.getByRole("list", { name: "Requisiti di pubblicazione" }).children).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Pubblica pizzeria" })).toBeNull();
+});
+
+it("filters invoices by issue day in Rome and keeps the existing confirmed payment total", async () => {
+  const [invoice] = store.invoices;
+  const platform = vi.fn(async () => ({
+    restaurants: [{ ...store, invoices: [
+      { ...invoice, issuedAt: "2026-12-01T22:59:59Z", paidAt: "2027-01-03T10:00:00Z" },
+      { ...invoice, id: "in_midnight", number: "02", issuedAt: "2026-12-01T23:00:00Z" },
+      { ...invoice, id: "in_draft", number: "03", issuedAt: null, status: "draft" },
+      { ...invoice, id: "in_pending", number: "04", issuedAt: "2026-12-01T10:00:00Z", url: null, status: "open" }
+    ] }], collectedCents: 0, outstandingCents: 9900, upcomingRenewals: 1
+  }));
+  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn() }}>
+    <RestaurantPlatformScreen section="billing" />
+  </RestaurantPlatformProvider>);
+  await screen.findByRole("heading", { name: "Fatture" });
+  fireEvent.change(screen.getByLabelText("Al"), { target: { value: "2026-12-01" } });
+  fireEvent.change(screen.getByLabelText("Dal"), { target: { value: "2026-12-01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Applica periodo" }));
+  expect((await screen.findByRole("link", { name: "Apri fattura 01" })).getAttribute("href")).toBe(invoice.url);
+  expect(screen.queryByRole("link", { name: "Apri fattura 02" })).toBeNull();
+  expect(screen.queryByText("03")).toBeNull();
+  expect(screen.getByText("04")).toBeTruthy();
+  expect(screen.getByText("0,00 €")).toBeTruthy();
+  expect(platform).toHaveBeenLastCalledWith("2026-12-01", "2026-12-01", expect.any(AbortSignal));
+});
+
+it("reconciles an uncertain publication against the same restaurant after selection changes", async () => {
+  const second = { ...store, name: "Pizzeria Beta", storeId: "sede-b", registrationId: "registra-b", invoices: [] };
+  let saved = store;
+  let finish: (() => void) | undefined;
+  const publish = vi.fn(() => new Promise<RestaurantStoreOverview>((_resolve, reject) => {
+    finish = () => {
+      saved = { ...store, canPublish: false, subdomain: "alfa", publishedAt: "2026-12-08T10:00:00Z" };
+      reject(new Error("Connessione persa."));
+    };
+  }));
+  const platform = vi.fn(async () => ({ restaurants: [saved, second], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const api = { platform, renewal: vi.fn(), publish };
+  const view = (selected: string) => <RestaurantPlatformProvider api={api}>
+    <RestaurantPlatformScreen section="restaurants" selected={selected} />
+  </RestaurantPlatformProvider>;
+  const rendered = render(view("registra-a"));
+  const field = await screen.findByLabelText("Sottodominio ordini");
+  fireEvent.change(field, { target: { value: "alfa" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pubblica pizzeria" }));
+  expect(publish).toHaveBeenCalledWith("sede-a", "alfa");
+  rendered.rerender(view("registra-b"));
+  await act(async () => finish?.());
+  expect(screen.queryByText("Pizzeria pubblicata.")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Pizzeria Beta" })).toBeTruthy();
+  rendered.rerender(view("registra-a"));
+  expect(await screen.findByText("Pizzeria pubblicata.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Pubblica pizzeria" })).toBeNull();
 });

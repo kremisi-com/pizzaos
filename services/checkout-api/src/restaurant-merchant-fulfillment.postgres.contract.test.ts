@@ -58,7 +58,9 @@ async function setup(published = true) {
       managed.address = "Via Roma 12, Roma";
       managed.menu = { id: "menu-pizza", name: "Menu", sections: [{ id: "pizzas", name: "Pizze", productIds: ["pizza"] }] };
     }
-    const snapshot: OrderingState = { stores: { managed, legacy: store("legacy") }, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0 };
+    const legacy = store("legacy");
+    if (!published) legacy.orderingSubdomain = "forno-occupato";
+    const snapshot: OrderingState = { stores: { managed, legacy }, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0 };
     await writer.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(snapshot)]);
     await writer.query(entityOrderingSchemaSql);
     await writer.query(entityRealtimeSchemaSql);
@@ -97,17 +99,45 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       const domain = "pizzaos.example.test";
       const adminOrigin = `https://admin.${domain}`;
       const configuration = { adminOrigin, priceId: "price_Grow", connectClientId: "ca_Connect", connectWebhookSecret: "whsec_Connect", portalConfigurationId: "bpc_Billing" };
-      const open = (pool: Pool) => createRestaurantOnboarding({
+      const open = (pool: Pool, orderingDomain?: string) => createRestaurantOnboarding({
         pool, stripe: fixture.stripe as unknown as Stripe, repository: fixture.repository(pool), ordering: fixture.runtime(pool),
-        superadminEmails: [operator.email], orderingDomain: domain, configuration
+        superadminEmails: [operator.email], orderingDomain, configuration
       }).port;
-      const platform = open(fixture.writer);
-      const secondPlatform = open(fixture.other);
+      const platform = open(fixture.writer, domain);
+      const secondPlatform = open(fixture.other, domain);
+      const withoutDomain = open(fixture.other);
       const publicSites = { domain, origins: [adminOrigin], repository: fixture.repository(fixture.other) };
       const storeProfile = await fixture.runtime(fixture.writer).catalog("managed", operator);
       await expect(fixture.runtime(fixture.writer).saveStore(operator, { ...storeProfile, orderingSubdomain: "forno-bypass" })).rejects.toBeInstanceOf(Error);
       expect(await findOrderingSite(publicSites, "forno-bypass")).toBeNull();
-      expect(await platform.store(operator, "managed")).toMatchObject({ publishedAt: null, canPublish: true });
+      expect((await platform.platform(operator, {})).restaurants).toEqual(expect.arrayContaining([
+        expect.objectContaining({ storeId: "managed", canPublish: true, publication: { status: "ready", blockers: [] } }),
+        expect.objectContaining({ storeId: "legacy", canPublish: false, publication: { status: "pilot", blockers: [] } })
+      ]));
+      expect(await withoutDomain.store(operator, "managed")).toMatchObject({
+        canPublish: false, publication: { status: "blocked", blockers: ["ordering_domain"] }
+      });
+      await fixture.writer.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,paid_initial)
+        SELECT 'reg_pending','owner_pending','pending@example.test',details,'pending',true FROM pizzaos_restaurant_onboarding WHERE id='reg'`);
+      expect((await withoutDomain.platform(operator, {})).restaurants).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          storeId: null, registrationId: "reg_pending", canPublish: false,
+          publication: { status: "blocked", blockers: ["store_not_provisioned", "ordering_domain"] }
+        })
+      ]));
+
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_status='restricted' WHERE store_id='managed'");
+      await expect(platform.publish(operator, "managed", "forno-scaduto")).rejects.toMatchObject({ code: "revision_conflict" });
+      expect(await findOrderingSite(publicSites, "forno-scaduto")).toBeNull();
+      expect(await platform.store(operator, "managed")).toMatchObject({
+        publishedAt: null, subdomain: null, canPublish: false, publication: { status: "blocked", blockers: ["stripe"] }
+      });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=true, connect_status='ready', renews=false WHERE store_id='managed'");
+      expect(await platform.store(operator, "managed")).toMatchObject({
+        billingStatus: "ending", canPublish: true, publication: { status: "ready", blockers: [] }
+      });
+      await expect(platform.publish(operator, "managed", "forno-occupato")).rejects.toMatchObject({ code: "revision_conflict" });
+      expect(await platform.store(operator, "managed")).toMatchObject({ publishedAt: null, subdomain: null, canPublish: true });
 
       const outcomes = await Promise.allSettled([
         platform.publish(operator, "managed", "forno-uno"),
@@ -117,7 +147,9 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       expect(fulfilled).toHaveLength(1);
       expect(outcomes.filter(outcome => outcome.status === "rejected")).toHaveLength(1);
       const publication = fulfilled[0].value;
-      expect(publication).toMatchObject({ storeId: "managed", publishedAt: expect.any(String), canPublish: false });
+      expect(publication).toMatchObject({
+        storeId: "managed", publishedAt: expect.any(String), canPublish: false, publication: { status: "published", blockers: [] }
+      });
       expect(await findOrderingSite(publicSites, publication.subdomain!)).toMatchObject({ storeId: "managed" });
       const losingName = publication.subdomain === "forno-uno" ? "forno-due" : "forno-uno";
       expect(await findOrderingSite(publicSites, losingName)).toBeNull();

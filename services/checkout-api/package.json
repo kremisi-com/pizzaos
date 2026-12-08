@@ -18,6 +18,7 @@
     "release:database": "tsx src/prepare-database-release.ts",
     "storage:convert": "tsx src/convert-ordering-storage.ts",
     "runtime:bootstrap": "tsx src/bootstrap-runtime.ts",
+    "invoices:recover-issue-dates": "tsx src/recover-restaurant-invoice-issue-dates.ts",
     "menu:cleanup-legacy": "tsx src/cleanup-menu.ts",
     "benchmark:runtime": "tsx src/benchmarks/runtime-benchmark.ts",
     "benchmark:entities": "tsx src/benchmarks/entity-benchmark.ts",

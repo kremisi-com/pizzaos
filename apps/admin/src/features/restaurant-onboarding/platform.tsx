@@ -3,11 +3,13 @@
 import { BRAND_ASSETS } from "@pizzaos/brand";
 import type { RestaurantPlatformOverview, RestaurantStoreOverview } from "@pizzaos/domain";
 import { BrandLogo, Button } from "@pizzaos/ui";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
-import { RestaurantInvoices } from "./store-panels";
+import { RestaurantInvoices, invoiceStatuses } from "./store-panels";
 import { billingLabels, errorMessage, formatDate, formatMoney, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
+import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions {
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
@@ -15,38 +17,76 @@ export interface PlatformActions {
   publish(storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
 }
 
+export type PlatformSection = "dashboard" | "restaurants" | "billing";
+
+const navigation = {
+  dashboard: { href: "/piattaforma", label: "Dashboard PizzaOS", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
+  restaurants: { href: "/piattaforma/pizzerie", label: "Pizzerie", icon: "M3 9l2-5h14l2 5v3H3z M5 12v8h14v-8 M9 20v-5h6v5" },
+  billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" }
+} as const;
+
+const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
+const invoiceDate = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric" });
+const stages = ["In attesa del primo pagamento", "In preparazione", "Pronta da pubblicare", "Pubblicata", "Sede esistente"];
+
 function rowKey(row: RestaurantStoreOverview) { return row.registrationId ?? row.storeId ?? ""; }
+function restaurantHref(row: RestaurantStoreOverview) {
+  return `${navigation.restaurants.href}?${new URLSearchParams({ pizzeria: rowKey(row) })}`;
+}
 
 function currentMonth() {
-  const to = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const to = romeDate.format(new Date());
   return { from: `${to.slice(0, 7)}-01`, to };
 }
 
 function publicationLabel(row: RestaurantStoreOverview) {
-  if (!row.storeId) return "In attesa del primo pagamento";
-  if (row.registrationId === null) return row.subdomain ? "Pubblicata" : "Sede esistente";
-  return row.publishedAt ? "Pubblicata" : row.canPublish ? "Pronta da pubblicare" : "In preparazione";
+  if (!row.storeId) return row.billingStatus === "pending" ? stages[0] : stages[1];
+  if (row.registrationId === null) return row.subdomain ? stages[3] : stages[4];
+  return row.publishedAt ? stages[3] : row.canPublish ? stages[2] : stages[1];
 }
 
-export function RestaurantPlatformScreen({ api }: { api: PlatformActions }) {
+const publicationLabels = {
+  first_payment: "Primo pagamento da confermare.",
+  store_not_provisioned: "Creazione della sede in attesa.",
+  billing: "Canone da regolarizzare.",
+  stripe: "Stripe deve abilitare carte e versamenti.",
+  address: "Conferma l’indirizzo nel Profilo della sede.",
+  menu: "Pubblica un menu con almeno un prodotto disponibile in una categoria visibile.",
+  ordering_domain: "Dominio ordini della piattaforma da configurare."
+} as const;
+
+type Change =
+  | { kind: "renewal"; expected: boolean; enabled: boolean }
+  | { kind: "publish"; subdomain: string };
+
+type Feedback = { message: string; error: boolean };
+type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean };
+
+function matchesChange(row: RestaurantStoreOverview | undefined, change: Change) {
+  return change.kind === "publish" ? Boolean(row?.publishedAt && row.subdomain === change.subdomain)
+    : row?.renews === change.enabled;
+}
+
+function successMessage(change: Change) {
+  return change.kind === "publish" ? "Pizzeria pubblicata."
+    : change.enabled ? "Rinnovo automatico riattivato." : "Disdetta programmata a fine periodo.";
+}
+
+function usePlatformState(api: PlatformActions) {
   const [view, setView] = useState<RestaurantPlatformOverview | null>(null);
-  const [dates, setDates] = useState(currentMonth);
-  const [period, setPeriod] = useState(dates);
-  const [query, setQuery] = useState("");
-  const [billing, setBilling] = useState("");
-  const [connect, setConnect] = useState("");
-  const [stage, setStage] = useState("");
-  const [selected, setSelected] = useState("");
-  const [subdomain, setSubdomain] = useState("");
-  const [renewalConfirmation, setRenewalConfirmation] = useState<boolean | null>(null);
+  const [period, setPeriod] = useState(currentMonth);
+  const [dates, setDates] = useState(period);
+  const [loadedPeriod, setLoadedPeriod] = useState(period);
   const [version, setVersion] = useState(0);
   const [reading, setReading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [readError, setReadError] = useState("");
-  const [writeError, setWriteError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const alive = useRef(false);
   const writing = useRef(false);
+  const latestRead = useRef<AbortController | null>(null);
+  const pendingCheck = useRef<PendingCheck | null>(null);
 
   useEffect(() => {
     alive.current = true;
@@ -55,10 +95,21 @@ export function RestaurantPlatformScreen({ api }: { api: PlatformActions }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    latestRead.current = controller;
     setReading(true);
     setReadError("");
     void api.platform(period.from, period.to, controller.signal).then(result => {
-      if (!controller.signal.aborted) setView(result);
+      if (controller.signal.aborted) return;
+      const check = pendingCheck.current;
+      if (check) {
+        const updated = result.restaurants.find(row => rowKey(row) === check.key);
+        const confirmed = check.canConfirm && matchesChange(updated, check.change);
+        const message = confirmed ? successMessage(check.change) : check.message;
+        setFeedback(previous => ({ ...previous, [check.key]: { message, error: !confirmed } }));
+        pendingCheck.current = null;
+      }
+      setView(result);
+      setLoadedPeriod(period);
     }).catch(failure => {
       if (!controller.signal.aborted) setReadError(errorMessage(failure));
     }).finally(() => {
@@ -67,95 +118,206 @@ export function RestaurantPlatformScreen({ api }: { api: PlatformActions }) {
     return () => controller.abort();
   }, [api, period, version]);
 
-  const normalized = query.trim().toLocaleLowerCase("it-IT");
-  const rows = view?.restaurants.filter(row =>
-    (!normalized || [row.name, row.email, row.subdomain].some(value => value?.toLocaleLowerCase("it-IT").includes(normalized))) &&
-    (!billing || row.billingStatus === billing) && (!connect || row.connectStatus === connect) &&
-    (!stage || publicationLabel(row) === stage)) ?? [];
-  const detail = view?.restaurants.find(row => rowKey(row) === selected);
-  const disabled = busy || reading || Boolean(readError);
-
-  function select(row: RestaurantStoreOverview) {
-    const key = rowKey(row);
-    setSelected(selected === key ? "" : key);
-    setSubdomain(row.subdomain ?? "");
-    setRenewalConfirmation(null);
-    setWriteError("");
-    setNotice("");
+  function refresh(nextPeriod?: typeof period) {
+    latestRead.current?.abort();
+    setReading(true);
+    setReadError("");
+    if (nextPeriod) setPeriod({ ...nextPeriod });
+    else setVersion(value => value + 1);
   }
 
-  async function mutate(operation: "renewal" | "publish") {
-    if (!detail?.storeId || disabled || writing.current) return;
-    const storeId = detail.storeId;
-    const expected = detail.renews;
-    const enabled = renewalConfirmation;
-    const run = operation === "publish" ? () => api.publish(storeId, subdomain)
-      : expected !== null && enabled !== null && expected !== enabled ? () => api.renewal(storeId, expected, enabled) : null;
-    if (!run) return;
+  async function mutate(row: RestaurantStoreOverview, change: Change) {
+    const storeId = row.storeId;
+    if (!storeId || reading || readError || writing.current || pendingCheck.current) return;
+    const key = rowKey(row);
     writing.current = true;
     setBusy(true);
-    setWriteError("");
-    setNotice("");
+    setFeedback(previous => ({ ...previous, [key]: { message: "", error: false } }));
     try {
-      const updated = await run();
+      await (change.kind === "publish" ? api.publish(storeId, change.subdomain)
+        : api.renewal(storeId, change.expected, change.enabled));
       if (alive.current) {
-        setView(previous => previous && { ...previous, restaurants: previous.restaurants.map(row => rowKey(row) === selected ? updated : row) });
-        setNotice(operation === "publish" ? "Pizzeria pubblicata." : updated.renews ? "Rinnovo automatico riattivato." : "Disdetta programmata a fine periodo.");
+        pendingCheck.current = { key, change, message: "Modifica non confermata. Verifica lo stato e riprova.", canConfirm: true };
       }
     } catch (failure) {
-      if (alive.current) setWriteError(errorMessage(failure));
+      if (alive.current) {
+        const status = failure instanceof Error && "status" in failure ? failure.status : undefined;
+        const rejected = typeof status === "number" && status >= 400 && status < 500;
+        pendingCheck.current = { key, change, message: errorMessage(failure), canConfirm: !rejected };
+      }
     } finally {
       writing.current = false;
       if (alive.current) {
-        setRenewalConfirmation(null);
-        setReading(true);
-        setVersion(value => value + 1);
+        refresh();
         setBusy(false);
       }
     }
   }
 
-  return <main className={styles.platform}>
-    <header className={styles.platformHeader}>
-      <div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={156} /></div>
-      <SignOutButton allowDemo={false} />
-    </header>
+  return { view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate };
+}
+
+const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
+
+export function RestaurantPlatformProvider({ api, children }: { api: PlatformActions; children: ReactNode }) {
+  const state = usePlatformState(api);
+  return <PlatformContext.Provider value={state}>{children}</PlatformContext.Provider>;
+}
+
+function usePlatform() {
+  const state = useContext(PlatformContext);
+  if (!state) throw new Error("Missing RestaurantPlatformProvider.");
+  return state;
+}
+
+function PeriodForm() {
+  const { dates, setDates, busy, reading, refresh } = usePlatform();
+  return <form className={`${styles.filters} ${consoleStyles.period}`} onSubmit={event => {
+    event.preventDefault();
+    if (!busy && !reading) refresh(dates);
+  }}>
+    <label>Dal<input type="date" value={dates.from} max={dates.to || undefined} required
+      onChange={event => setDates(previous => ({ ...previous, from: event.target.value }))} /></label>
+    <label>Al<input type="date" value={dates.to} min={dates.from || undefined} required
+      onChange={event => setDates(previous => ({ ...previous, to: event.target.value }))} /></label>
+    <Button type="submit" disabled={busy || reading}>Applica periodo</Button>
+  </form>;
+}
+
+function PlatformIcon({ path }: { path: string }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+    <path d={path} strokeLinejoin="round" strokeLinecap="round" />
+  </svg>;
+}
+
+function Metrics({ view, dashboard }: { view: RestaurantPlatformOverview; dashboard: boolean }) {
+  const metrics = [
+    { label: "Canoni incassati nel periodo", value: formatMoney(view.collectedCents),
+      icon: "M20 6c0 2-3.6 3.5-8 3.5S4 8 4 6s3.6-3.5 8-3.5S20 4 20 6z M4 6v6c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5V6 M4 12v6c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5v-6" },
+    { label: "Insoluti", value: formatMoney(view.outstandingCents), icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v6 M12 17h.01" },
+    { label: "Rinnovi nei prossimi 30 giorni", value: view.upcomingRenewals, icon: "M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16" }
+  ];
+  return <dl className={consoleStyles.metrics}>
+    {metrics.map(({ label, value, icon }) => <div key={label}>
+      <dt>{dashboard && <span className={consoleStyles.metricIcon}><PlatformIcon path={icon} /></span>}{label}</dt>
+      <dd>{value}</dd>
+    </div>)}
+  </dl>;
+}
+
+function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[]; selected?: string }) {
+  if (!rows.length) return <p>Nessuna pizzeria trovata.</p>;
+  return <div className={styles.tableWrap}><table className={`${styles.table} ${consoleStyles.table}`}>
+    <thead><tr><th>Pizzeria</th><th>Avanzamento</th><th>Canone</th><th>Stripe ordini</th><th>Fine periodo</th></tr></thead>
+    <tbody>{rows.map(row => {
+      const current = rowKey(row) === selected;
+      const stage = publicationLabel(row);
+      return <tr key={rowKey(row)} className={current ? consoleStyles.selected : undefined}>
+        <th scope="row">
+          <Link id={`platform-restaurant-${rowKey(row)}`} className={styles.textButton} href={restaurantHref(row)}
+            aria-current={current ? "true" : undefined}>{row.name}</Link>
+          {row.email && <small>{row.email}</small>}
+        </th>
+        <td><span className={stage === stages[3] ? consoleStyles.published : undefined}>{stage}</span></td>
+        <td>{row.billingStatus ? billingLabels[row.billingStatus] : "—"}</td>
+        <td>{row.connectStatus ? stripeLabels[row.connectStatus] : "—"}</td>
+        <td>{row.periodEndsAt ? formatDate(row.periodEndsAt) : "—"}</td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
+}
+
+function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
+  const { busy, reading, readError, feedback, drafts, setDrafts, mutate } = usePlatform();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
+  const key = rowKey(detail);
+  const subdomain = drafts[key] ?? detail.subdomain ?? "";
+  const result = feedback[key];
+  const disabled = busy || reading || Boolean(readError);
+  const changed = confirmation !== null && confirmation.expected !== detail.renews;
+
+  useEffect(() => { heading.current?.focus(); }, []);
+
+  return <section className={`${consoleStyles.card} ${consoleStyles.detail}`} aria-labelledby="platform-restaurant-title">
     <div className={styles.pageTitle}>
-      <h1>Dashboard PizzaOS</h1>
-      <a href="/operazioni/profilo?nuova=1">Nuova sede</a>
+      <h2 id="platform-restaurant-title" tabIndex={-1} ref={heading}>{detail.name}</h2>
+      <Link aria-label="Chiudi dettaglio" className={consoleStyles.close} href={navigation.restaurants.href}>×</Link>
     </div>
-    <section className={styles.card}>
-      <h2>Canoni PizzaOS</h2>
-      <form className={styles.filters} onSubmit={event => {
-        event.preventDefault();
-        setReading(true);
-        setPeriod({ ...dates });
-      }}>
-        <label>Dal<input type="date" value={dates.from} max={dates.to || undefined} required
-          onChange={event => setDates(current => ({ ...current, from: event.target.value }))} /></label>
-        <label>Al<input type="date" value={dates.to} min={dates.from || undefined} required
-          onChange={event => setDates(current => ({ ...current, to: event.target.value }))} /></label>
-        <Button type="submit" disabled={busy || reading}>Applica periodo</Button>
-      </form>
-      {readError && <p className={styles.error} role="alert">{readError}</p>}
-      {reading && <p role="status">Aggiornamento dati…</p>}
-      {!reading && <Button variant="secondary" type="button" disabled={busy} onClick={() => { setReading(true); setVersion(value => value + 1); }}>
-        {readError ? "Riprova" : "Aggiorna dati"}
-      </Button>}
-      {view && !readError && <dl className={styles.metrics}>
-        <div><dt>Canoni incassati nel periodo</dt><dd>{formatMoney(view.collectedCents)}</dd></div>
-        <div><dt>Insoluti</dt><dd>{formatMoney(view.outstandingCents)}</dd></div>
-        <div><dt>Rinnovi nei prossimi 30 giorni</dt><dd>{view.upcomingRenewals}</dd></div>
-      </dl>}
-    </section>
-    {view && !readError && <section className={styles.card}>
-      <h2>Pizzerie</h2>
-      <div className={styles.filters}>
-        <label>Cerca<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+    <p><span className={detail.publishedAt || detail.subdomain && !detail.registrationId ? consoleStyles.published : undefined}>
+      {publicationLabel(detail)}
+    </span>{detail.publication?.status === "pilot" && detail.subdomain && <small className={consoleStyles.pilot}>{stages[4]}</small>}</p>
+    <dl className={consoleStyles.facts}>
+      {detail.subdomain && <div><dt>Sottodominio ordini</dt><dd>{detail.subdomain}</dd></div>}
+      <div><dt>Canone</dt><dd>{detail.billingStatus ? billingLabels[detail.billingStatus] : "—"}</dd></div>
+      <div><dt>Stripe ordini</dt><dd>{detail.connectStatus ? stripeLabels[detail.connectStatus] : "—"}</dd></div>
+      {detail.graceEndsAt && <div><dt>Fine tolleranza</dt><dd>{formatDate(detail.graceEndsAt)}</dd></div>}
+    </dl>
+    {detail.publication?.status === "blocked" && <ul aria-label="Requisiti di pubblicazione" className={consoleStyles.blockers}>
+      {detail.publication.blockers.map(blocker => <li key={blocker}>{publicationLabels[blocker]}</li>)}
+    </ul>}
+    {result?.message && <p className={result.error ? styles.error : undefined} role={result.error ? "alert" : "status"}>{result.message}</p>}
+    {detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
+      confirmation === null
+        ? <Button type="button" variant="secondary" disabled={disabled}
+            onClick={() => setConfirmation({ kind: "renewal", expected: detail.renews === true, enabled: detail.renews === false })}>
+            {detail.renews ? "Programma disdetta" : "Riattiva rinnovo"}
+          </Button>
+        : <div className={styles.confirmation}>
+          <p>{changed ? "Il rinnovo è cambiato. Verifica lo stato prima di confermare."
+            : confirmation.enabled ? "Riattivare il rinnovo automatico?" : "Disattivare il rinnovo alla fine del periodo corrente?"}</p>
+          <Button type="button" disabled={disabled || changed} onClick={() => {
+            void mutate(detail, confirmation);
+            setConfirmation(null);
+          }}>Conferma</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmation(null)}>Annulla</Button>
+        </div>
+    )}
+    {detail.canPublish && !detail.publishedAt && <form className={styles.filters} onSubmit={event => {
+      event.preventDefault();
+      void mutate(detail, { kind: "publish", subdomain });
+    }}>
+      <label>Sottodominio ordini<input value={subdomain} onChange={event => {
+        const value = event.target.value.toLowerCase();
+        setDrafts(previous => ({ ...previous, [key]: value }));
+      }} autoCapitalize="none" spellCheck={false} maxLength={63} pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?"
+        required disabled={disabled} /></label>
+      <Button type="submit" disabled={disabled}>Pubblica pizzeria</Button>
+    </form>}
+    {detail.registrationId && <RestaurantInvoices invoices={detail.invoices} />}
+    {detail.storeId && <Link className={styles.primaryLink}
+      href={`/operazioni?${new URLSearchParams({ sede: detail.storeId })}`}>Entra nella pizzeria</Link>}
+  </section>;
+}
+
+function Restaurants({ view, selected }: { view: RestaurantPlatformOverview; selected: string }) {
+  const [query, setQuery] = useState("");
+  const [billing, setBilling] = useState("");
+  const [connect, setConnect] = useState("");
+  const [stage, setStage] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const previousSelection = useRef(selected);
+  const normalized = query.trim().toLocaleLowerCase("it-IT");
+  const rows = view.restaurants.filter(row =>
+    (!normalized || [row.name, row.email, row.subdomain].some(value => value?.toLocaleLowerCase("it-IT").includes(normalized))) &&
+    (!billing || row.billingStatus === billing) && (!connect || row.connectStatus === connect) &&
+    (!stage || publicationLabel(row) === stage));
+  const detail = view.restaurants.find(row => rowKey(row) === selected);
+
+  useEffect(() => {
+    if (!selected && previousSelection.current) {
+      const link = document.getElementById(`platform-restaurant-${previousSelection.current}`);
+      (link ?? search.current)?.focus();
+    }
+    previousSelection.current = selected;
+  }, [selected]);
+
+  return <div className={detail ? consoleStyles.split : undefined}>
+    <section className={consoleStyles.card} aria-label="Pizzerie">
+      <div className={`${styles.filters} ${consoleStyles.filterGrid}`}>
+        <label>Cerca<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
         <label>Avanzamento<select value={stage} onChange={event => setStage(event.target.value)}>
-          <option value="">Tutti</option>
-          {["In attesa del primo pagamento", "In preparazione", "Pronta da pubblicare", "Pubblicata", "Sede esistente"].map(label =>
-            <option key={label}>{label}</option>)}
+          <option value="">Tutti</option>{stages.map(label => <option key={label}>{label}</option>)}
         </select></label>
         <label>Canone<select value={billing} onChange={event => setBilling(event.target.value)}>
           <option value="">Tutti</option>
@@ -166,47 +328,83 @@ export function RestaurantPlatformScreen({ api }: { api: PlatformActions }) {
           {Object.entries(stripeLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
         </select></label>
       </div>
-      {!rows.length ? <p>Nessuna pizzeria trovata.</p>
-        : <div className={styles.tableWrap}><table className={styles.table}>
-          <thead><tr><th>Pizzeria</th><th>Avanzamento</th><th>Canone</th><th>Stripe ordini</th><th>Fine periodo</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={rowKey(row)}>
-            <th scope="row"><button className={styles.textButton} type="button" aria-expanded={selected === rowKey(row)}
-              aria-controls={selected === rowKey(row) ? "restaurant-platform-detail" : undefined}
-              disabled={busy} onClick={() => select(row)}>{row.name}</button>{row.email && <small>{row.email}</small>}</th>
-            <td>{publicationLabel(row)}</td><td>{row.billingStatus ? billingLabels[row.billingStatus] : "—"}</td>
-            <td>{row.connectStatus ? stripeLabels[row.connectStatus] : "—"}</td>
-            <td>{row.periodEndsAt ? formatDate(row.periodEndsAt) : "—"}</td>
-          </tr>)}</tbody>
-        </table></div>}
-    </section>}
-    {detail && !readError && <section id="restaurant-platform-detail" className={styles.card} aria-label={`Dettaglio ${detail.name}`}>
-      <div className={styles.pageTitle}><h2>{detail.name}</h2>
-        {detail.storeId && <a className={styles.primaryLink}
-          href={`/operazioni?${new URLSearchParams({ sede: detail.storeId })}`}>Entra nella pizzeria</a>}
-      </div>
-      <p>{publicationLabel(detail)}</p>
-      {detail.subdomain && <p>Sottodominio ordini: <strong>{detail.subdomain}</strong></p>}
-      {detail.billingStatus && <p>Canone: <strong>{billingLabels[detail.billingStatus]}</strong></p>}
-      {detail.connectStatus && <p>Stripe ordini: <strong>{stripeLabels[detail.connectStatus]}</strong></p>}
-      {detail.graceEndsAt && <p>Fine tolleranza: {formatDate(detail.graceEndsAt)}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {writeError && <p className={styles.error} role="alert">{writeError}</p>}
-      {detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
-        renewalConfirmation === null
-          ? <Button type="button" variant="secondary" disabled={disabled}
-              onClick={() => setRenewalConfirmation(!detail.renews)}>{detail.renews ? "Programma disdetta" : "Riattiva rinnovo"}</Button>
-          : <div className={styles.confirmation}>
-            <p>{renewalConfirmation ? "Riattivare il rinnovo automatico?" : "Disattivare il rinnovo alla fine del periodo corrente?"}</p>
-            <Button type="button" disabled={disabled} onClick={() => void mutate("renewal")}>Conferma</Button>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => setRenewalConfirmation(null)}>Annulla</Button>
+      <RestaurantsTable rows={rows} selected={selected} />
+    </section>
+    {detail && <RestaurantDetail key={rowKey(detail)} detail={detail} />}
+    {selected && !detail && <p role="status">Nessuna pizzeria trovata.</p>}
+  </div>;
+}
+
+function PlatformInvoices({ view }: { view: RestaurantPlatformOverview }) {
+  const { loadedPeriod } = usePlatform();
+  const invoices = view.restaurants.flatMap(row => row.invoices.flatMap(invoice => {
+    if (!invoice.issuedAt || invoice.status === "draft") return [];
+    const day = romeDate.format(new Date(invoice.issuedAt));
+    return loadedPeriod.from <= day && day <= loadedPeriod.to ? [{ row, invoice, issuedAt: invoice.issuedAt }] : [];
+  })).sort((left, right) => right.issuedAt.localeCompare(left.issuedAt) || left.invoice.id.localeCompare(right.invoice.id));
+
+  return <section className={consoleStyles.card} aria-labelledby="platform-invoices-title">
+    <h2 id="platform-invoices-title">Fatture</h2>
+    <p className={consoleStyles.hint}>Le fatture seguono la data di emissione. Gli incassi seguono la data di pagamento.</p>
+    <div className={styles.tableWrap}><table className={`${styles.table} ${consoleStyles.table}`}>
+      <thead><tr><th>Pizzeria</th><th>Fattura</th><th>Stato</th><th>Totale</th><th>Data</th></tr></thead>
+      <tbody>{invoices.length ? invoices.map(({ row, invoice, issuedAt }) => <tr key={invoice.id}>
+        <th scope="row"><Link className={styles.textButton} href={restaurantHref(row)}>{row.name}</Link></th>
+        <td>{invoice.url?.startsWith("https://")
+          ? <a href={invoice.url} target="_blank" rel="noreferrer" aria-label={`Apri fattura ${invoice.number ?? ""}`.trim()}>{invoice.number ?? "Apri fattura"}</a>
+          : invoice.number ?? "—"}</td>
+        <td>{invoiceStatuses[invoice.status] ?? "Stato non disponibile"}</td>
+        <td>{formatMoney(invoice.totalCents)}</td><td>{invoiceDate.format(new Date(issuedAt))}</td>
+      </tr>) : <tr><td className={consoleStyles.empty} colSpan={5}>Nessuna fattura</td></tr>}</tbody>
+    </table></div>
+  </section>;
+}
+
+function RefreshButton() {
+  const { busy, reading, readError, refresh } = usePlatform();
+  return <Button variant="secondary" type="button" disabled={busy || reading} onClick={() => refresh()}>
+    {readError ? "Riprova" : "Aggiorna dati"}
+  </Button>;
+}
+
+export function RestaurantPlatformScreen({ section, selected = "" }: { section: PlatformSection; selected?: string }) {
+  const { view, reading, readError } = usePlatform();
+  return <div className={consoleStyles.shell}>
+    <aside className={consoleStyles.sidebar}>
+      <BrandLogo src={BRAND_ASSETS.logo} width={156} />
+      <nav aria-label="Piattaforma">
+        {Object.entries(navigation).map(([key, item]) => <Link key={key} href={item.href} aria-current={key === section ? "page" : undefined}>
+          <PlatformIcon path={item.icon} />{item.label}
+        </Link>)}
+      </nav>
+      <SignOutButton allowDemo={false} />
+    </aside>
+    <main className={consoleStyles.content}>
+      <header className={consoleStyles.header}>
+        <h1>{navigation[section].label}</h1>
+        <div className={styles.actions}>
+          {section !== "dashboard" && <RefreshButton />}
+          {section !== "billing" && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
+        </div>
+      </header>
+      {readError && <p className={styles.error} role="alert">{readError}</p>}
+      {reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
+      {section !== "restaurants" && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">
+        <div className={consoleStyles.toolbar}>
+          {section === "dashboard" && <h2>Canoni PizzaOS</h2>}
+          <div className={consoleStyles.periodActions}>
+            <PeriodForm />
+            {section === "dashboard" && <RefreshButton />}
           </div>
-      )}
-      {detail.canPublish && !detail.publishedAt && <form className={styles.filters} onSubmit={event => { event.preventDefault(); void mutate("publish"); }}>
-        <label>Sottodominio ordini<input value={subdomain} onChange={event => setSubdomain(event.target.value.toLowerCase())}
-          autoCapitalize="none" spellCheck={false} maxLength={63} pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" required disabled={disabled} /></label>
-        <Button type="submit" disabled={disabled}>Pubblica pizzeria</Button>
-      </form>}
-      {detail.registrationId && <RestaurantInvoices invoices={detail.invoices} />}
-    </section>}
-  </main>;
+        </div>
+        {view && !readError && <Metrics view={view} dashboard={section === "dashboard"} />}
+      </section>}
+      {view && !readError && section === "dashboard" && <section className={consoleStyles.card}>
+        <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
+        <RestaurantsTable rows={view.restaurants.slice(0, 5)} />
+      </section>}
+      {view && !readError && section === "restaurants" && <Restaurants view={view} selected={selected} />}
+      {view && !readError && section === "billing" && <PlatformInvoices view={view} />}
+    </main>
+  </div>;
 }

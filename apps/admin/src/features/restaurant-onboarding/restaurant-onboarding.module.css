@@ -1,13 +1,10 @@
-.registration,
-.platform {
+.registration {
   color: var(--pizzaos-color-foreground);
   margin: 0 auto;
+  max-width: 720px;
   padding: clamp(16px, 4vw, 48px);
 }
-.registration { max-width: 720px; }
-.platform { max-width: 1400px; }
 .registrationHeader,
-.platformHeader,
 .pageTitle,
 .actions,
 .confirmation {
@@ -17,12 +14,9 @@
   gap: 12px;
 }
 .registrationHeader,
-.platformHeader,
 .pageTitle { justify-content: space-between; }
-.registrationHeader,
-.platformHeader { margin-bottom: 20px; }
-.registrationHeader button,
-.platformHeader button {
+.registrationHeader { margin-bottom: 20px; }
+.registrationHeader button {
   background: var(--pizzaos-color-background-accent);
   border: 1px solid var(--pizzaos-color-border);
   color: inherit;

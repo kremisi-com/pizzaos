@@ -1,12 +1,38 @@
-import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
+import {
+  createDefaultWeeklyOrderSchedule, type IndividualStore, type RestaurantPublication, type RestaurantPublicationBlocker
+} from "@pizzaos/domain";
 import type { PoolClient } from "pg";
 import type { OrderingRepository } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import type { OrderingTransactionContext } from "../postgres-repository";
+import type { RegistrationRow } from "./repository";
 
-export function isRestaurantPrepared(store: IndividualStore): boolean {
+function missingStoreRequirements(store: IndividualStore): RestaurantPublicationBlocker[] {
+  const blockers: RestaurantPublicationBlocker[] = [];
   const visibleProducts = new Set(store.menu?.sections.filter(section => !section.hidden).flatMap(section => section.productIds));
-  return Boolean(store.address && store.products.some(product => product.available && visibleProducts.has(product.id)));
+  if (!store.address) blockers.push("address");
+  if (!store.products.some(product => product.available && visibleProducts.has(product.id))) blockers.push("menu");
+  return blockers;
+}
+
+export function restaurantPublication(
+  row: RegistrationRow | undefined, store: IndividualStore | undefined, orderingDomain: string | undefined, now: Date
+): RestaurantPublication {
+  if (!row) return { status: "pilot", blockers: [] };
+  if (row.published_at) return { status: "published", blockers: [] };
+
+  const blockers: RestaurantPublicationBlocker[] = [];
+  if (!row.paid_initial) blockers.push("first_payment");
+  else if (!row.provisioned || !store) blockers.push("store_not_provisioned");
+  else {
+    // Keep these checks aligned with the conditional UPDATE in synchronizeRestaurantStore.
+    if (row.subscription_status !== "active" || row.first_failure_at
+      || !row.billing_allowed_until || row.billing_allowed_until <= now) blockers.push("billing");
+    if (!row.connect_ready) blockers.push("stripe");
+    blockers.push(...missingStoreRequirements(store));
+  }
+  if (!orderingDomain) blockers.push("ordering_domain");
+  return blockers.length ? { status: "blocked", blockers } : { status: "ready", blockers: [] };
 }
 
 export async function provisionRestaurant(repository: OrderingRepository, input: { storeId: string; email: string; name: string }) {
@@ -41,7 +67,7 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
     if (managed.rowCount) throw new OrderingError("forbidden", "Pubblica la sede dalla dashboard PizzaOS.");
     return;
   }
-  if (!saved.orderingSubdomain || !isRestaurantPrepared(saved)) {
+  if (!saved.orderingSubdomain || missingStoreRequirements(saved).length) {
     throw new OrderingError("revision_conflict", "Conferma l’indirizzo e pubblica il menu prima di aprire il sito.");
   }
   const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=$2

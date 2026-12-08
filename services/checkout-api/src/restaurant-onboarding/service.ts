@@ -12,7 +12,7 @@ import { billingStatus } from "./billing-state";
 import { createRestaurantConnect } from "./connect";
 import type { RestaurantStripeConfiguration } from "./configuration";
 import type { RestaurantOnboardingPort } from "./http";
-import { isRestaurantPrepared, provisionRestaurant } from "./ordering";
+import { provisionRestaurant, restaurantPublication } from "./ordering";
 import { billingState, listInvoices, registrationBy, type RegistrationRow } from "./repository";
 
 const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -59,8 +59,10 @@ export function createRestaurantOnboarding(options: {
   function superadmin(actor: IndividualActor) {
     if (!isSuper(actor)) throw new OrderingError("forbidden", "Funzione riservata al super admin.");
   }
-  function overview(row: RegistrationRow | undefined, store: IndividualStore | undefined, canManage: boolean, invoices: RestaurantInvoice[], now: Date): RestaurantStoreOverview {
+  function overview(row: RegistrationRow | undefined, store: IndividualStore | undefined, canManage: boolean,
+    invoices: RestaurantInvoice[], now: Date, superadminView: boolean): RestaurantStoreOverview {
     const status = row ? billingStatus(billingState(row), now) : null;
+    const publication = restaurantPublication(row, store, options.orderingDomain, now);
     return {
       storeId: store?.id ?? null, registrationId: row?.id ?? null,
       name: store?.name ?? row?.details.restaurantName ?? "",
@@ -68,8 +70,8 @@ export function createRestaurantOnboarding(options: {
       renews: canManage ? row?.renews ?? null : null, periodEndsAt: canManage ? iso(row?.period_ends_at) : null,
       graceEndsAt: canManage && row?.first_failure_at ? new Date(row.first_failure_at.getTime() + 7 * 86400000).toISOString() : null,
       publishedAt: iso(row?.published_at), subdomain: store?.orderingSubdomain ?? null, canManage,
-      canPublish: Boolean(options.orderingDomain && row?.provisioned && row.connect_ready && !row.published_at
-        && (status === "active" || status === "ending") && store && isRestaurantPrepared(store)),
+      canPublish: publication.status === "ready",
+      ...(superadminView ? { publication } : {}),
       invoices
     };
   }
@@ -79,7 +81,7 @@ export function createRestaurantOnboarding(options: {
     const [row, store] = await Promise.all([registrationBy(pool, "store_id", storeId), ordering.catalog(storeId, actor)]);
     const canManage = Boolean(session.superadmin || row?.owner_id === actor.id);
     const invoices = row && canManage ? (await listInvoices(pool, row.id)).map(value => value.document) : [];
-    return overview(row, store, canManage, invoices, new Date());
+    return overview(row, store, canManage, invoices, new Date(), session.superadmin);
   }
   const port: RestaurantOnboardingPort = {
     async registration(actor) {
@@ -123,9 +125,9 @@ export function createRestaurantOnboarding(options: {
       const restaurants = registrations.rows.map(row => {
         const store = row.provisioned ? storeById.get(row.store_id) : undefined;
         storeById.delete(row.store_id);
-        return overview(row, store, true, invoices.get(row.id) ?? [], now);
+        return overview(row, store, true, invoices.get(row.id) ?? [], now, true);
       });
-      for (const store of storeById.values()) restaurants.push(overview(undefined, store, true, [], now));
+      for (const store of storeById.values()) restaurants.push(overview(undefined, store, true, [], now, true));
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       return { restaurants, collectedCents, outstandingCents,
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at

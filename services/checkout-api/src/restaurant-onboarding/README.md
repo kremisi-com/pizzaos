@@ -11,3 +11,11 @@ Questo modulo gestisce registrazione, pagamenti Stripe Billing, titolarità, Str
 5. Aprire `/registrazione` nell'admin di test e verificare sia un conto test nuovo sia un conto esistente idoneo. Provare la fattura iniziale, un rinnovo fallito e recuperato, una disdetta, la pubblicazione, un pagamento ordine e il relativo rimborso sul conto della sede.
 
 Le variabili Stripe del modulo si configurano insieme. Il runtime rifiuta l'abilitazione di questo onboarding in ambiente production. Le suite usano un database PostgreSQL 18 locale dedicato e un provider Stripe simulato. Una prova locale non attesta la configurazione del provider online.
+
+## Recupero delle date di emissione storiche
+
+Dopo l'aggiornamento del Checkout API nel pilota e prima del collaudo della vista fatture, dalla root eseguire `pnpm --filter @pizzaos/checkout-api invoices:recover-issue-dates` con `PIZZAOS_ENVIRONMENT=test`, `DATABASE_URL` sul database `pizzaos_test` e la chiave `STRIPE_SECRET_KEY` dell'account test associato. Caricare i valori dall'ambiente del processo o da un file locale ignorato.
+
+Il comando legge da Stripe le fatture già registrate senza `issuedAt`, verifica registrazione, cliente e abbonamento e aggiunge soltanto il campo mancante. La data è quella effettiva del documento, con ripiego sulla finalizzazione. Per una bozza recuperata salva `null`.
+
+Il riepilogo riporta gli aggiornamenti, le bozze, le scritture concorrenti e gli errori. Un codice di uscita 2 richiede una nuova esecuzione per verificare gli elementi ancora mancanti. Le righe già aggiornate vengono saltate.

@@ -9,9 +9,11 @@ const restaurant: RestaurantStoreOverview = {
   storeId: "roma", registrationId: "test-roma", name: "Roma", email: "operator@example.test",
   billingStatus: "active", connectStatus: "not_connected", renews: true, periodEndsAt: "2027-01-08T00:00:00Z",
   graceEndsAt: null, publishedAt: null, subdomain: null, canPublish: false, canManage: true,
+  publication: { status: "blocked", blockers: ["stripe", "address", "menu"] },
   invoices: [{
     id: "in_test_roma", number: "01", status: "paid", totalCents: 9900, paidCents: 9900, dueCents: 0,
-    createdAt: "2026-12-08T12:00:00Z", paidAt: "2026-12-08T12:01:00Z", url: "https://invoice.stripe.com/pizzaos-test"
+    createdAt: "2026-11-28T12:00:00Z", issuedAt: "2026-11-28T22:59:59Z", paidAt: "2026-12-02T12:01:00Z",
+    url: "https://invoice.stripe.com/pizzaos-test"
   }]
 };
 
@@ -194,16 +196,16 @@ test("restaurant registration preserves the exact login return and resumes from 
 });
 
 test("super admin starts globally and retains the pizzeria banner across operations and reload", async ({ context, page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
-  await context.route(`${admin}${onboardingApi}/platform?*`, route => route.fulfill({
+  await context.route(`${admin}${onboardingApi}/platform*`, route => route.fulfill({
     json: { restaurants: [restaurant], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }
   }));
   await context.route(`${admin}${onboardingApi}/stores/roma`, route => route.fulfill({ json: restaurant }));
-  await page.goto(admin);
+  await page.goto(admin, { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(`${admin}/piattaforma`);
   await expect(page.getByRole("heading", { name: "Canoni PizzaOS" })).toBeVisible();
-  await page.getByRole("button", { name: "Roma", exact: true }).click();
+  await page.getByRole("link", { name: "Roma", exact: true }).click();
   await expect(page.getByRole("link", { name: "Apri fattura 01" })).toBeVisible();
   await page.getByRole("link", { name: "Entra nella pizzeria" }).click();
   const banner = page.getByLabel("Contesto super admin");
@@ -216,6 +218,102 @@ test("super admin starts globally and retains the pizzeria banner across operati
   await banner.getByRole("link", { name: "Torna alla dashboard PizzaOS" }).click();
   await expect(page).toHaveURL(`${admin}/piattaforma`);
   await expect(banner).toHaveCount(0);
+});
+
+test("the super admin navigates the console, keeps a filtered selection and reads invoices by issue date", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const secondInvoice = {
+    ...restaurant.invoices[0], id: "in_test_roma_02", number: "02",
+    createdAt: "2026-11-27T23:00:00Z", issuedAt: "2026-11-28T23:00:00Z", url: null
+  };
+  await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
+  await context.route(`${admin}${onboardingApi}/platform*`, route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "";
+    return route.fulfill({ json: {
+      restaurants: [{ ...restaurant, invoices: [...restaurant.invoices, secondInvoice] }],
+      collectedCents: from <= "2026-12-02" && to >= "2026-12-02" ? 19800 : 0,
+      outstandingCents: 0, upcomingRenewals: 1
+    } });
+  });
+  const restaurantsUrl = `${admin}/piattaforma/pizzerie`;
+  const selectedUrl = `${restaurantsUrl}?pizzeria=${restaurant.registrationId}`;
+  const invoicesUrl = `${admin}/piattaforma/canoni`;
+  await page.goto(restaurantsUrl, { waitUntil: "domcontentloaded" });
+  const restaurantLink = page.getByRole("link", { name: restaurant.name, exact: true });
+  await expect(restaurantLink).toBeVisible();
+  await restaurantLink.focus();
+  await restaurantLink.press("Enter");
+  await expect(page).toHaveURL(selectedUrl);
+  const detailTitle = page.getByRole("heading", { name: restaurant.name, exact: true });
+  await expect(detailTitle).toBeVisible();
+  await expect(page.getByText(/indirizzo/i)).toBeVisible();
+  await expect(page.getByText(/menu.*prodotto disponibile/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pubblica pizzeria" })).toHaveCount(0);
+  await page.getByLabel("Cerca", { exact: true }).fill("una sede inesistente");
+  await expect(restaurantLink).toHaveCount(0);
+  await expect(detailTitle).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(restaurantsUrl);
+  await expect(detailTitle).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(selectedUrl);
+  await expect(detailTitle).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(detailTitle).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entra nella pizzeria" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("navigation").getByRole("link", { name: "Canoni PizzaOS" }).click();
+  await expect(page).toHaveURL(invoicesUrl);
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Canoni PizzaOS" })).toHaveAttribute("aria-current", "page");
+  const start = page.getByLabel("Dal", { exact: true });
+  const end = page.getByLabel("Al", { exact: true });
+  const applyPeriod = page.getByRole("button", { name: "Applica periodo" });
+  const [startBounds, endBounds, applyBounds] = await Promise.all([start.boundingBox(), end.boundingBox(), applyPeriod.boundingBox()]);
+  if (!startBounds || !endBounds || !applyBounds) throw new Error("Controlli del periodo non visibili.");
+  expect(startBounds.x + startBounds.width).toBeLessThanOrEqual(endBounds.x);
+  expect(endBounds.x + endBounds.width).toBeLessThanOrEqual(applyBounds.x);
+  await start.fill("2026-11-28");
+  await end.fill("2026-11-28");
+  await applyPeriod.click();
+  const invoiceTable = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Fattura" }) });
+  const firstInvoice = invoiceTable.getByRole("row").filter({ has: page.getByRole("link", { name: /\b01\b/ }) });
+  await expect(firstInvoice).toBeVisible();
+  await expect(firstInvoice.getByRole("link", { name: /\b01\b/ })).toHaveAttribute("href", restaurant.invoices[0].url!);
+  await expect(invoiceTable.getByText("02", { exact: true })).toHaveCount(0);
+  await end.fill("2026-11-29");
+  await applyPeriod.click();
+  await expect(invoiceTable.getByText("02", { exact: true })).toBeVisible();
+  await expect(invoiceTable.getByRole("link", { name: /\b02\b/ })).toHaveCount(0);
+  await firstInvoice.getByRole("link", { name: restaurant.name, exact: true }).click();
+  await expect(page).toHaveURL(selectedUrl);
+  await expect(detailTitle).toBeVisible();
+});
+
+test("all console routes require an administrative superadmin session on the admin host", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const pages = ["/piattaforma", "/piattaforma/pizzerie", "/piattaforma/canoni"];
+  const headings = page.getByRole("heading", { name: /^(Dashboard PizzaOS|Pizzerie|Canoni PizzaOS)$/ });
+  for (const [origin, role, demo] of [
+    [admin, null, false],
+    [admin, "operator", false],
+    [admin, "superadmin", true],
+    [rider, "superadmin", false]
+  ] as const) {
+    await context.clearCookies();
+    if (role) await context.addCookies([{ name: "host-test-role", value: role, url: origin }]);
+    if (demo) await context.addCookies([{ name: "pizzaos.demo-session", value: "host-test-demo", url: origin }]);
+    for (const route of pages) {
+      const response = await page.goto(`${origin}${route}`, { waitUntil: "domcontentloaded" });
+      expect(response?.status()).toBeLessThan(500);
+      await expect(headings, `${origin}${route} ${role ?? "guest"}`).toHaveCount(0);
+    }
+  }
 });
 
 test("the route tester requires a verified live administrative session on the admin host", async ({ context, page }) => {

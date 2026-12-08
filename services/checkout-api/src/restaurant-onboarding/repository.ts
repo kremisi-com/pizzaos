@@ -16,6 +16,7 @@ export interface RegistrationRow extends QueryResultRow {
   renews: boolean | null;
   period_ends_at: Date | null;
   first_failure_at: Date | null;
+  billing_allowed_until: Date | null;
   delinquent_invoice_id: string | null;
   paid_initial: boolean;
   connect_account_id: string | null;
@@ -63,8 +64,12 @@ export async function registrationBy(
 }
 
 export async function listInvoices(connection: Pool, registrationId?: string) {
-  return (await connection.query<{ registration_id: string; document: RestaurantInvoice }>(
+  type StoredInvoice = Omit<RestaurantInvoice, "issuedAt"> & { issuedAt?: string | null };
+  const { rows } = await connection.query<{ registration_id: string; document: StoredInvoice }>(
     `SELECT registration_id,document FROM pizzaos_restaurant_invoices
      WHERE ($1::text IS NULL OR registration_id=$1) ORDER BY document->>'createdAt' DESC,id`, [registrationId ?? null]
-  )).rows;
+  );
+  return rows.map(({ registration_id, document }) => ({
+    registration_id, document: { ...document, issuedAt: document.issuedAt ?? null }
+  }));
 }

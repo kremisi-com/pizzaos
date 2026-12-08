@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { billingLabels, errorMessage, formatDate, formatMoney, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 
-const invoiceStatuses: Record<string, string> = {
+export const invoiceStatuses: Record<string, string> = {
   draft: "Bozza", open: "Da pagare", paid: "Pagata", void: "Annullata", uncollectible: "Inesigibile", incomplete: "In attesa"
 };
 const stripeDescriptions = {

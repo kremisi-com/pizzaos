@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import type { RestaurantInvoice, RestaurantPlan } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import { billingAllowedUntil } from "./billing-state";
+import { invoiceIssuedAt } from "./invoice-issue-date";
 import { billingState, inTransaction, registrationBy, type RegistrationRow } from "./repository";
 import type { RestaurantStripeConfiguration } from "./configuration";
 
@@ -21,6 +22,7 @@ function invoiceDto(invoice: Stripe.Invoice): RestaurantInvoice {
     id: invoice.id, number: invoice.number, status: invoice.status ?? "draft",
     totalCents: invoice.total, paidCents: invoice.amount_paid, dueCents: invoice.amount_remaining,
     createdAt: new Date(invoice.created * 1000).toISOString(),
+    issuedAt: invoiceIssuedAt(invoice),
     paidAt: invoice.status_transitions.paid_at ? new Date(invoice.status_transitions.paid_at * 1000).toISOString() : null,
     url: invoice.hosted_invoice_url ?? null
   };

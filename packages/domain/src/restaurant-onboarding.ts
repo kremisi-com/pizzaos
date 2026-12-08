@@ -36,9 +36,18 @@ export interface RestaurantInvoice {
   paidCents: number;
   dueCents: number;
   createdAt: string;
+  /** Data di emissione del documento Stripe, se disponibile. */
+  issuedAt: string | null;
   paidAt: string | null;
   url: string | null;
 }
+
+export type RestaurantPublicationBlocker =
+  | "first_payment" | "store_not_provisioned" | "billing" | "stripe" | "address" | "menu" | "ordering_domain";
+
+export type RestaurantPublication =
+  | { status: "pilot" | "published" | "ready"; blockers: [] }
+  | { status: "blocked"; blockers: RestaurantPublicationBlocker[] };
 
 export interface RestaurantStoreOverview {
   storeId: string | null;
@@ -53,6 +62,8 @@ export interface RestaurantStoreOverview {
   publishedAt: string | null;
   subdomain: string | null;
   canPublish: boolean;
+  /** Requisiti di pubblicazione condivisi soltanto con il superadmin. */
+  publication?: RestaurantPublication;
   canManage: boolean;
   invoices: RestaurantInvoice[];
 }
