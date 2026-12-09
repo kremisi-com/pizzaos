@@ -249,11 +249,9 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(await codexLogin(codexConsent).then(response => response.text())).toContain("Collega Codex a PizzaOS");
 
       const oauth = browser();
-      function exchange(values: Record<string, string>) {
-        return oauth("/oauth/mcp/token", {
-          method: "POST", body: new URLSearchParams({ client_id: chatGptClientId, resource, ...values })
-        });
-      }
+      const exchange = (values: Record<string, string>) => oauth("/oauth/mcp/token", {
+        method: "POST", body: new URLSearchParams({ client_id: chatGptClientId, resource, ...values })
+      });
       const grant = { grant_type: "authorization_code", redirect_uri: chatGptRedirectUri, code };
       expect((await exchange({ ...grant, code_verifier: verifier.replace("pizzaos", "wrong-v") })).status).toBe(400);
       const exchanged = await exchange({ ...grant, code_verifier: verifier });
