@@ -3,17 +3,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import type { IndividualStore } from "@pizzaos/domain";
 import { StoreConfiguration } from "../features/individual-ordering/components/store-configuration";
+import { reconcileStoreChanges } from "../features/individual-ordering";
 
 afterEach(cleanup);
 
-function setup(isNew = false) {
+function setup(isNew = false, options: Partial<React.ComponentProps<typeof StoreConfiguration>> = {}) {
   const store: IndividualStore = {
     id: "roma", name: "Roma", address: "Via Roma 1", latitude: 41.9, longitude: 12.5,
     acceptingOrders: true, ingredients: [], products: [], slots: [], deliveryBands: []
   };
   const onSave = vi.fn<(draft: IndividualStore, original: IndividualStore, confirmation?: string) => Promise<boolean | IndividualStore>>().mockResolvedValue(true);
   const onSearchAddress = vi.fn(async () => [{ address: "Via Roma 2", confirmation: "confirmed" }]);
-  const props = { store, isNew, section: "profile" as const, busy: false, onSave, onSearchAddress };
+  const props = { store, isNew, section: "profile" as const, busy: false, onSave, onSearchAddress, ...options };
   const view = render(<StoreConfiguration {...props} />);
   return { ...view, props, onSave };
 }
@@ -107,4 +108,86 @@ it("mantiene la creazione sede esplicita", () => {
   fireEvent.blur(screen.getByLabelText("Nome sede"));
   expect(onSave).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Crea sede" })).toBeInTheDocument();
+});
+
+const publishing = { orderingDomain: "pizzaos.app", canPublish: true };
+
+it("salva solo al clic di conferma e continua ad autosalvare gli altri campi", async () => {
+  const { onSave } = setup(false, publishing);
+  const field = screen.getByLabelText(/Sottodominio ordini/);
+  const confirm = screen.getByRole("button", { name: "Salva e conferma" });
+  fireEvent.change(field, { target: { value: "non valido" } });
+  expect(confirm).toBeDisabled();
+  fireEvent.click(screen.getByLabelText("Accetta nuovi ordini"));
+  expect(onSave.mock.lastCall?.[0]).toMatchObject({ acceptingOrders: false });
+  expect(onSave.mock.lastCall?.[0].orderingSubdomain).toBeUndefined();
+  await act(async () => {});
+
+  fireEvent.change(field, { target: { value: "ROMA" } });
+  expect(fireEvent.keyDown(field, { key: "Enter", cancelable: true })).toBe(false);
+  fireEvent.blur(field);
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(field).toHaveValue("roma");
+
+  let finish!: (value: IndividualStore) => void;
+  onSave.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  fireEvent.click(confirm);
+  expect(onSave).toHaveBeenCalledTimes(2);
+  expect(confirm).toBeDisabled();
+  expect(screen.queryByRole("link", { name: "roma.pizzaos.app" })).toBeNull();
+  const submitted = onSave.mock.lastCall![0];
+  expect(submitted.orderingSubdomain).toBe("roma");
+  fireEvent.click(screen.getByLabelText("Accetta nuovi ordini"));
+  expect(onSave).toHaveBeenCalledTimes(2);
+  await act(async () => finish(submitted));
+  expect(screen.getByRole("link", { name: "roma.pizzaos.app" })).toHaveAttribute("href", "https://roma.pizzaos.app");
+  expect(screen.queryByLabelText(/Sottodominio ordini/)).toBeNull();
+  expect(onSave.mock.calls[2][1].orderingSubdomain).toBe("roma");
+  expect(onSave.mock.calls[2][0]).toMatchObject({ acceptingOrders: true, orderingSubdomain: "roma" });
+});
+
+it("mantiene la bozza dopo un rifiuto e richiede una nuova conferma per inviarla", async () => {
+  const { onSave } = setup(false, publishing);
+  onSave.mockResolvedValueOnce(false);
+  const field = screen.getByLabelText(/Sottodominio ordini/);
+  const confirm = screen.getByRole("button", { name: "Salva e conferma" });
+  fireEvent.change(field, { target: { value: "roma" } });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(field).toHaveValue("roma");
+  fireEvent.click(screen.getByLabelText("Accetta nuovi ordini"));
+  expect(onSave.mock.lastCall?.[0].orderingSubdomain).toBeUndefined();
+  await act(async () => {});
+  fireEvent.click(confirm);
+  expect(onSave.mock.lastCall?.[0].orderingSubdomain).toBe("roma");
+  expect(await screen.findByRole("link", { name: "roma.pizzaos.app" })).toBeInTheDocument();
+});
+
+it("riconosce una conferma con risposta persa prima del salvataggio successivo", async () => {
+  const onReconcile = vi.fn(async (draft: IndividualStore, original: IndividualStore) =>
+    reconcileStoreChanges({ ...original, orderingSubdomain: "roma" }, original, draft, false));
+  const { onSave } = setup(false, { ...publishing, onReconcile });
+  onSave.mockRejectedValueOnce(new TypeError("Connessione interrotta"));
+  const field = screen.getByLabelText(/Sottodominio ordini/);
+  const confirm = screen.getByRole("button", { name: "Salva e conferma" });
+  fireEvent.change(field, { target: { value: "roma" } });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(screen.getByLabelText("Accetta nuovi ordini"));
+  expect(await screen.findByRole("link", { name: "roma.pizzaos.app" })).toBeInTheDocument();
+  expect(onReconcile).toHaveBeenCalledWith(expect.objectContaining({ orderingSubdomain: "roma" }), expect.anything());
+  expect(onSave).toHaveBeenCalledTimes(2);
+  expect(onSave.mock.calls[1][1].orderingSubdomain).toBe("roma");
+  expect(onSave.mock.calls[1][0].acceptingOrders).toBe(false);
+});
+
+it("mostra l’assegnazione remota durante la digitazione e non trasferisce la bozza al cambio sede", () => {
+  const { props, rerender, onSave } = setup(false, publishing);
+  fireEvent.change(screen.getByLabelText(/Sottodominio ordini/), { target: { value: "roma" } });
+  rerender(<StoreConfiguration {...props} store={{ ...props.store, orderingSubdomain: "centro" }} />);
+  expect(screen.getByRole("link", { name: "centro.pizzaos.app" })).toBeInTheDocument();
+  rerender(<StoreConfiguration {...props} store={{ ...props.store, id: "milano" }} />);
+  expect(screen.getByLabelText(/Sottodominio ordini/)).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Salva e conferma" })).toBeDisabled();
+  expect(onSave).not.toHaveBeenCalled();
 });

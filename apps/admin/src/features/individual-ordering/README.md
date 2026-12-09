@@ -29,7 +29,7 @@ La modalità demo è separata. Specifica corrente: [configurazione sede](../../.
 
 La creazione sede permette di inserire prodotti senza aggiungere personalizzazioni manuali. Per salse e aggiunte usare prodotti, categorie e abbinamenti nel Menu; le eventuali opzioni già presenti si conservano.
 
-Il Profilo mostra il link pubblico di una sede con sottodominio. Il superadmin può assegnare una nuova etichetta a una sede al momento della creazione o al primo salvataggio dell'indirizzo pubblico. [Regole del servizio](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#sottodomini-delle-sedi).
+Il Profilo mostra il link pubblico di una sede con sottodominio. Per una sede esistente il superadmin assegna l'etichetta con **Salva e conferma**; il campo resta in bozza fino al clic. In creazione si usa **Crea sede**. [Regole del servizio](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#sottodomini-delle-sedi).
 
 Il Magazzino conserva scorte null per ingredienti non tracciati; zero rappresenta esaurimento confermato. Si può salvare una configurazione con scorte ignote se non vengono compromesse le riserve degli ordini.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, isOrderingSubdomain } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../inventory-filters";
@@ -24,7 +24,7 @@ import styles from "./individual-operations.module.css";
 
 export type StoreConfigurationSection = "inventory" | "profile";
 
-interface ConfigurationDraft { store: IndividualStore; confirmation?: string; }
+interface ConfigurationDraft { store: IndividualStore; confirmation?: string; confirmedSubdomain?: string; }
 interface ConfigurationChange { draft: IndividualStore; original: IndividualStore; confirmation?: string; recordedConfirmation?: string; }
 
 interface StoreConfigurationProps {
@@ -54,6 +54,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const [original] = useState(store);
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
+  const [subdomain, setSubdomain] = useState("");
   const observedStore = useRef(store);
   const form = useRef<HTMLFormElement>(null);
   const editingText = useRef(false);
@@ -62,7 +63,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   const pendingSuccess = useRef(false);
   const [initial] = useState<ConfigurationDraft>(() => ({ store }));
   const { controller, snapshot } = useAutosaveController<ConfigurationDraft, ConfigurationChange>(initial, {
-    same: (left, right) => left.confirmation === right.confirmation && sameStoreValue(
+    same: (left, right) => left.confirmedSubdomain === right.confirmedSubdomain && left.confirmation === right.confirmation && sameStoreValue(
       isNew || section === "inventory" ? withIngredientFood(left.store) : left.store,
       isNew || section === "inventory" ? withIngredientFood(right.store) : right.store
     ),
@@ -70,8 +71,10 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     classify: classifyStoreFailure,
     changes: (baseline, queued) => {
       const confirmation = queued.confirmation !== baseline.confirmation ? queued.confirmation : undefined;
-      if (sameStoreValue(section === "inventory" ? withIngredientFood(baseline.store) : baseline.store, section === "inventory" ? withIngredientFood(queued.store) : queued.store) && !confirmation) return null;
+      const confirmedSubdomain = baseline.store.orderingSubdomain ? undefined : queued.confirmedSubdomain;
+      if (sameStoreValue(section === "inventory" ? withIngredientFood(baseline.store) : baseline.store, section === "inventory" ? withIngredientFood(queued.store) : queued.store) && !confirmation && !confirmedSubdomain) return null;
       const draft = { ...queued.store, configurationRevision: baseline.store.configurationRevision,
+        ...(confirmedSubdomain ? { orderingSubdomain: confirmedSubdomain } : {}),
         ...(queued.store.orderSchedule && baseline.store.orderSchedule ? {
           orderSchedule: { ...queued.store.orderSchedule, revision: baseline.store.orderSchedule.revision }
         } : {}) };
@@ -86,10 +89,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     },
     rebase: (local, submitted, saved) => ({
       store: rebaseSavedStore(local.store, submitted.store, saved.store),
-      confirmation: local.confirmation === submitted.confirmation ? saved.confirmation : local.confirmation
+      confirmation: local.confirmation === submitted.confirmation ? saved.confirmation : local.confirmation,
+      confirmedSubdomain: saved.store.orderingSubdomain ? undefined : local.confirmedSubdomain
     }),
-    ...(onReconcile ? { reconcile: async (baseline: ConfigurationDraft, submitted: ConfigurationDraft) => {
-      const result = await onReconcile(submitted.store, baseline.store);
+    ...(onReconcile ? { reconcile: async (baseline: ConfigurationDraft, submitted: ConfigurationDraft, change: ConfigurationChange) => {
+      const result = await onReconcile(change.draft, baseline.store);
       if (result.kind === "confirmed") pendingSuccess.current = true;
       return result.kind === "confirmed" ? { kind: "confirmed" as const, value: {
         store: result.value,
@@ -108,8 +112,10 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     draftRef.current = next;
     controller.setDraft({ ...current, store: next });
   }
-  function queueSave(next: IndividualStore, confirmation = confirmedAddress?.confirmation) {
-    controller.enqueue({ store: next, confirmation });
+  function queueSave(next: IndividualStore, confirmation = confirmedAddress?.confirmation, confirmedSubdomain?: string) {
+    const current = controller.getSnapshot();
+    const pendingSubdomain = ["pending", "saving"].includes(current.state) ? current.draft.confirmedSubdomain : undefined;
+    controller.enqueue({ store: next, confirmation, confirmedSubdomain: confirmedSubdomain ?? pendingSubdomain });
   }
   useEffect(() => {
     if (failed) pendingSuccess.current = false;
@@ -143,7 +149,11 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   addressRef.current = address;
   function setAddress(value: string) { addressRef.current = value; setAddressState(value); }
   const unsaved = snapshot.hasUnsavedChanges || busy || address.trim() !== (baseline.address ?? "").trim();
-  useUnsavedChanges(unsaved || removingIngredientId !== null);
+  const assignedSubdomain = store.orderingSubdomain ?? baseline.orderingSubdomain;
+  const subdomainPending = Boolean(snapshot.draft.confirmedSubdomain) && !failed;
+  const canRetryProfile = failed && (assignedSubdomain || !snapshot.draft.confirmedSubdomain
+    || !sameStoreValue(draft, baseline) || snapshot.draft.confirmation !== snapshot.baseline.confirmation);
+  useUnsavedChanges(unsaved || removingIngredientId !== null || (!assignedSubdomain && Boolean(subdomain)));
   useEffect(() => {
     if (isNew || busy || unsaved || observedStore.current === store || editingText.current) return;
     if (addressRef.current.trim() !== (controller.getSnapshot().baseline.store.address ?? "").trim()) return;
@@ -165,7 +175,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
   return <><form ref={form} className={`${styles.page} ${styles.configuration}`}
     onChangeCapture={event => {
       const target = event.target;
-      if (target instanceof Element && target.closest('[role="search"]')) return;
+      if (target instanceof Element && target.closest('[role="search"], [data-explicit-subdomain]')) return;
       editingText.current = target instanceof HTMLTextAreaElement && target.hasAttribute("data-public-information")
         || target instanceof HTMLInputElement && !["checkbox", "radio", "file"].includes(target.type);
     }}
@@ -173,7 +183,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       if (event.target instanceof Element && event.target.closest("button")) editingText.current = false;
     }}
     onBlur={event => {
-      if (event.target instanceof Element && event.target.closest('[role="search"]')) return;
+      if (event.target instanceof Element && event.target.closest('[role="search"], [data-explicit-subdomain]')) return;
       if (!automatic || !(event.target instanceof HTMLInputElement
         || event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-public-information"))
         || event.target instanceof HTMLInputElement && ["checkbox", "radio", "search", "file"].includes(event.target.type)) return;
@@ -204,15 +214,24 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         setConfirmedAddress(null);
       }} /></label>
       <label>Nome sede<input required maxLength={150} value={draft.name} onChange={event => update("name", event.target.value)} /></label>
-      {orderingDomain && (store.orderingSubdomain ? <div>
+      {orderingDomain && (assignedSubdomain ? <div>
         <p>Sito ordini</p>
-        <a href={`https://${store.orderingSubdomain}.${orderingDomain}`}>{store.orderingSubdomain}.{orderingDomain}</a>
-      </div> : canPublish && <label>Sottodominio ordini
+        <a href={`https://${assignedSubdomain}.${orderingDomain}`}>{assignedSubdomain}.{orderingDomain}</a>
+      </div> : canPublish && (automatic ? <div data-explicit-subdomain>
+        <label>Sottodominio ordini
+          <input value={subdomain} maxLength={63} placeholder="lapizzaspeciale" disabled={subdomainPending}
+            autoCapitalize="none" spellCheck={false} onChange={event => setSubdomain(event.target.value.toLowerCase())}
+            onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />
+          <span>{subdomain && `${subdomain}.`}{orderingDomain}. L’indirizzo resta fisso dopo il salvataggio.</span>
+        </label>
+        <button type="button" disabled={subdomainPending || !isOrderingSubdomain(subdomain)}
+          onClick={() => queueSave(draftRef.current, confirmedAddress?.confirmation, subdomain)}>Salva e conferma</button>
+      </div> : <label>Sottodominio ordini
         <input value={draft.orderingSubdomain ?? ""} maxLength={63} placeholder="lapizzaspeciale"
           pattern={String.raw`[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?`}
           autoCapitalize="none" spellCheck={false} onChange={event => update("orderingSubdomain", event.target.value.toLowerCase() || undefined)} />
         <span>{draft.orderingSubdomain && `${draft.orderingSubdomain}.`}{orderingDomain}. L’indirizzo resta fisso dopo il salvataggio.</span>
-      </label>)}
+      </label>))}
       <label>Fuso orario della sede<input required maxLength={100} value={draft.timeZone ?? "Europe/Rome"} placeholder="Europe/Rome" onChange={event => update("timeZone", event.target.value)} /><span>Usato per il calendario degli ordini e le statistiche.</span></label>
       <label>Email del ristorante<input type="email" value={draft.contactEmail ?? ""} onChange={event => update("contactEmail", event.target.value)} /></label>
       <label>WhatsApp del ristorante<input type="tel" placeholder="+39…" value={draft.contactPhone ?? ""} onChange={event => update("contactPhone", event.target.value)} /></label>
@@ -351,7 +370,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         <button className={styles.secondary} type="button" onClick={() => update("deliveryBands", draft.deliveryBands.filter((_, i) => i !== index))}>Rimuovi zona</button>
       </div>)}<button className={styles.secondary} type="button" onClick={() => update("deliveryBands", [...draft.deliveryBands, { upToKm: (draft.deliveryBands.at(-1)?.upToKm ?? 0) + 1, feeCents: 0, minimumCents: 0 }])}>Aggiungi zona di consegna</button>
     </fieldset>}
-    {automatic ? failed && <button type="button" onClick={() => queueSave(draft)}>Riprova salvataggio</button>
+    {automatic ? canRetryProfile && <button type="button" onClick={() => queueSave(draft)}>Riprova salvataggio</button>
       : <button type="submit" disabled={busy || needsConfirmation}>{busy ? "Salvataggio…" : isNew ? "Crea sede" : "Salva configurazione"}</button>}
   </form>
     {removingIngredientId && ingredientRemovalApi && <IngredientRemovalDialog api={ingredientRemovalApi} storeId={draft.id} ingredientId={removingIngredientId}
