@@ -57,8 +57,8 @@ describe("carrello condiviso persistente", () => {
     api.prices = vi.fn(async () => empty);
     render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" />);
     expect(screen.queryByRole("region", { name: "Garanzia prezzi" })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi Pizza", exact: true }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aggiungi", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Aggiungi Pizza$/ }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Aggiungi$/ }));
     await waitFor(() => expect(api.replaceLines).toHaveBeenCalledWith("group", expect.objectContaining({ expectedPrices: [800] })));
   });
 

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Timer e modali della garanzia prezzi del carrello individuale",
+      "reason": "Presentazione nel Client e scelte legate alla sessione e alla scadenza del carrello. Il servizio riusa la garanzia esistente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/cart/components/cart-price-timer.tsx",
+          "digest": "df6e198f87cd7999babe38062fe777130607cbfbbc25e57ea6d5f1a728ef1873"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.module.css",
+          "digest": "d85eca385cfbf5bb815db76ebf9df639d4c99de12e784da3b459b36ad5d715b3"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.tsx",
+          "digest": "4b426400323aa85da3bdc0579849fc263c9fe655362a8f211bc0fcf4c5ad380f"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/individual-cart.tsx",
+          "digest": "f9b942f3121c83cae20b4cb9efd4696c9694b2989c9639b84dc62c70ed115068"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/operational-cart.module.css",
+          "digest": "dfe8ce530580b09d4245692e88d229b6e365dcbbdfa3a91c603f81dd8151fd5e"
+        },
+        {
+          "path": "apps/client/src/features/cart/index.ts",
+          "digest": "28115f043de66bd193ba8ea3b2369b5cf5f8b0a093428c453c6abf21e4b05e71"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "02b6128afbc2dbad3188301899b293c82f78cd56c9a58cebf5af6a1e8551cbca"
+        }
+      ]
+    }
+  ]
+}

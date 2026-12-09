@@ -15,12 +15,12 @@ import liveStyles from "./operational-cart.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 
-export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification, storePromotionsApi, refreshVersion = 0, pricing, checkoutBlocked = false, lineAmounts }: {
+export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification, storePromotionsApi, refreshVersion = 0, pricing, priceTimer, checkoutBlocked = false, lineAmounts }: {
   cart: IndividualCart; store: IndividualStore | null; avoid: string[]; disabled: boolean;
   onChange: (cart: IndividualCart) => void;
   modification?: { header: ReactNode; purchased: ReactNode; purchasedCount: number };
   storePromotionsApi?: StorePromotionsClientApi; refreshVersion?: number;
-  pricing?: ReactNode; checkoutBlocked?: boolean;
+  pricing?: ReactNode; priceTimer?: ReactNode; checkoutBlocked?: boolean;
   lineAmounts?: CartPriceView["lineAmounts"];
 }) {
   const contexts = usePromotionLineContexts(storePromotionsApi, cart.storeId, cart.lines, refreshVersion);
@@ -50,7 +50,10 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
   return <div className={`${styles.screen} ${liveStyles.screen} ${!visibleCount && !modification ? liveStyles.emptyScreen : ""}`}>
     <header className={styles.hero}>
       <div className={styles.heroTopRow}><Link className={styles.backButton} href="/ordina#il-menu">← Menu</Link></div>
-      <h1 className={styles.heroTitle}>{modification ? "Modifica ordine" : "Carrello"}</h1>
+      <div className={liveStyles.titleRow}>
+        <h1 className={styles.heroTitle}>{modification ? "Modifica ordine" : "Carrello"}</h1>
+        {priceTimer}
+      </div>
       {modification ? modification.header : <p className={styles.heroCopy}>Rivedi prodotti, quantità e totale prima del checkout.</p>}
       {visibleCount > 0 && <div className={styles.itemCount}>{visibleCount} {visibleCount === 1 ? "prodotto" : "prodotti"}</div>}
     </header>

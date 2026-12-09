@@ -1,6 +1,6 @@
 # Ordine individuale persistente
 
-Menu, carrello e checkout mostrano la garanzia restituita da `IndividualApi.cartPrices`. Il browser conserva nel draft il token casuale insieme alle scelte e rilegge la garanzia a rientro, scadenza e invalidazione, senza sostituire i prezzi garantiti con il catalogo generico durante la lettura. Il servizio conferma avvio, proroga, rinnovo o revisione di una riga. L'invio di un nuovo ordine attende i prezzi verificati, mentre il recupero dei pagamenti usa la richiesta originale. Verifica UI in `individual-cart.test.tsx`.
+Menu, carrello e checkout usano la garanzia restituita da `IndividualApi.cartPrices`. Il carrello mostra il timer compatto e offre la proroga negli ultimi tre minuti. Il browser conserva nel draft il token casuale insieme alle scelte e rilegge la garanzia a rientro, scadenza e invalidazione, senza sostituire i prezzi garantiti con il catalogo generico durante la lettura. Il servizio conferma avvio, proroga, rinnovo o revisione di una riga. L'invio di un nuovo ordine attende i prezzi verificati, mentre il recupero dei pagamenti usa la richiesta originale. Verifica UI in `individual-cart.test.tsx`.
 
 L’attesa iniziale mantiene il marker di pagina finché sessione/sedi e catalogo selezionato sono disponibili. Non monta header o un carrello vuoto temporaneo tra queste fasi. Il layout possiede la pizza persistente; con dati validi i refresh conservano draft e Stripe senza nuova grafica. Errori/riprova e guard economici rimangono nel flusso.
 

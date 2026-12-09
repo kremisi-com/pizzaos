@@ -8,3 +8,13 @@
 :global(main) > :has(.emptyScreen) { display: flex; flex-direction: column; }
 .screen.emptyScreen { flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }
 .emptyScreen > :last-child { flex: 1; padding-block: clamp(16px, 5svh, 60px); }
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: .5rem;
+  margin-bottom: 8px;
+}
+
+.titleRow h1 { margin-bottom: 0; }

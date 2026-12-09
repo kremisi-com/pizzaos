@@ -21,3 +21,57 @@
   font: inherit;
 }
 .panel button:disabled { opacity: .6; }
+
+.timerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .23rem .55rem;
+  border-radius: 999px;
+  background: var(--pizzaos-color-primary-soft);
+  color: var(--pizzaos-color-foreground);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: min(25rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 5vw, 1.5rem);
+  border: 0;
+  border-radius: 1rem;
+  background: var(--pizzaos-color-background);
+  color: var(--pizzaos-color-foreground);
+}
+
+.dialog::backdrop { background: rgb(0 0 0 / 35%); }
+.dialog p { margin: 0; }
+.dialog p + p { margin-top: .75rem; }
+.dialogActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.dialogActions button, .notices button {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid currentColor;
+  border-radius: .6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dialogActions .primary {
+  border-color: transparent;
+  background: var(--pizzaos-color-primary-text);
+  color: white;
+}
+
+.dialogActions button:disabled, .notices button:disabled { opacity: .6; cursor: default; }
+.notices { display: grid; gap: .75rem; margin: .5rem 1.25rem 1rem; }
+.notices p { margin: 0; }
+.notices .actions:empty { display: none; }
+.dialog .notices { margin: 0; }

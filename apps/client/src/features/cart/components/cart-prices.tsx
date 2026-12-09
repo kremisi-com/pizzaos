@@ -59,7 +59,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   return <p>Prezzi garantiti ancora per <time dateTime={expiresAt} role="timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</time></p>;
 }
 
-export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, onReview, canReview, onClear, onRetry, reviewLink, participantName }: {
+export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, onReview, canReview, onClear, onRetry, reviewLink, participantName, noticesOnly = false }: {
   prices: CartPriceView | null;
   expired?: boolean;
   busy: boolean;
@@ -71,15 +71,17 @@ export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, o
   onRetry?: () => void;
   reviewLink?: string;
   participantName?: (participantId: string) => string | undefined;
+  noticesOnly?: boolean;
 }) {
   const needsRenew = prices?.reviewRequired && (!prices.expiresAt || expired || Date.parse(prices.expiresAt) <= Date.now() || prices.changes.some(change => !change.structural));
   const changes = prices?.changes ?? [];
-  return <section className={styles.panel} aria-label="Garanzia prezzi">
-    {prices?.expiresAt && !expired && <Countdown expiresAt={prices.expiresAt} />}
+  if (noticesOnly && !expired && !prices?.reviewRequired && !onRetry) return null;
+  return <section className={noticesOnly ? styles.notices : styles.panel} aria-label="Garanzia prezzi">
+    {!noticesOnly && prices?.expiresAt && !expired && <Countdown expiresAt={prices.expiresAt} />}
     {prices?.reviewRequired && <p role="status">{needsRenew
       ? "Il carrello potrebbe aver subito variazioni. Controlla i prezzi aggiornati prima di continuare."
       : "La composizione di alcune scelte è cambiata. Controlla le righe indicate prima di continuare."}</p>}
-    {expired && !prices?.reviewRequired && <p role="status">Garanzia scaduta. Stiamo verificando i prezzi correnti.</p>}
+    {expired && !prices?.reviewRequired && !onRetry && <p role="status">Garanzia scaduta. Stiamo verificando i prezzi correnti.</p>}
     {!prices && onRetry && <p role="status">Non è stato possibile verificare la garanzia dei prezzi.</p>}
     {changes.length > 0 && <ul className={styles.changes}>{changes.map((change, index) => {
       const person = change.participantId ? participantName?.(change.participantId) : undefined;
