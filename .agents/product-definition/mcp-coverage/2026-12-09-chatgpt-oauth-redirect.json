@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "coverage": "exposed",
+      "tools": [
+        "capabilities"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "7bafe79150588836afa9b1640b311d49556ce79d4ed6d1258d8358e4c64823f1"
+        }
+      ],
+      "reason": "La policy del consenso ChatGPT consente il callback predefinito dopo il POST; i controlli del servizio e del grant restano attivi.",
+      "feature": "Ritorno OAuth da Admin a ChatGPT"
+    }
+  ]
+}

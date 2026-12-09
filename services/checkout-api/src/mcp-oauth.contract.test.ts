@@ -234,7 +234,9 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       }
 
       const consent = await authorize(login, chatGpt);
-      expect(await login(consent).then(response => response.text())).toContain("Collega ChatGPT a PizzaOS");
+      const preview = await login(consent);
+      expect(await preview.text()).toContain("Collega ChatGPT a PizzaOS");
+      expect(preview.headers.get("content-security-policy")).toContain(`form-action 'self' ${chatGptRedirectUri};`);
       const approved = await login(consent, {
         method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" })
       });

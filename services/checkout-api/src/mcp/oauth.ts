@@ -19,13 +19,16 @@ const scope = "pizzaos:mcp";
 const path = "/oauth/mcp";
 const flowId = /^[A-Za-z0-9_-]{20,128}$/;
 const ttl = { access: 600, refresh: 8 * 60 * 60, interaction: 10 * 60 };
+const sameOriginForm = "form-action 'self'";
 const safeHeaders = {
   "cache-control": "no-store",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+  "content-security-policy": `default-src 'none'; frame-ancestors 'none'; ${sameOriginForm}; base-uri 'none'`
 };
 const pagePolicy = `${safeHeaders["content-security-policy"]}; ${oauthPageContentSources}`;
+// Chrome applica form-action anche ai redirect dopo il POST del consenso.
+const chatGptConsentPolicy = pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${chatGptRedirectUri}`);
 
 interface McpIdentityOptions {
   pool: Pool;
@@ -183,7 +186,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     }
     if (request.method === "GET") {
       // Un form nativo con no-referrer invierebbe Origin: null.
-      return reply.header("content-security-policy", pagePolicy).header("referrer-policy", "same-origin")
+      const consentPolicy = clientId === chatGptClientId ? chatGptConsentPolicy : pagePolicy;
+      return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")
         .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName));
     }
     if (typeof request.body !== "string" || new URLSearchParams(request.body).get("decision") !== "allow") {
