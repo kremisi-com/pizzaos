@@ -6,9 +6,15 @@ import type { Pool } from "pg";
 import type { createOrderingAuth } from "../auth-runtime";
 import type { OrderingService } from "../ordering-contract";
 import { collectExpiredOAuthRecords, createOAuthAdapter } from "./oauth-adapter";
-import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthErrorPage } from "./oauth-page";
+import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
 
-const clientId = "pizzaos-codex";
+const codexClientId = "pizzaos-codex";
+const chatGptClientId = "https://chatgpt.com/oauth/client.json";
+const chatGptRedirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
+const clientNames: ReadonlyMap<unknown, OAuthClientName> = new Map([
+  [codexClientId, "Codex"],
+  [chatGptClientId, "ChatGPT"]
+]);
 const scope = "pizzaos:mcp";
 const path = "/oauth/mcp";
 const flowId = /^[A-Za-z0-9_-]{20,128}$/;
@@ -56,10 +62,10 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
   const provider = new Provider(issuer.origin, {
     adapter: kind => createOAuthAdapter(pool, kind),
     jwks: { keys: [{ ...signingKey.export({ format: "jwk" }), kid: "pizzaos-mcp" }] },
+    clientDefaults: { id_token_signed_response_alg: "EdDSA" },
     clients: [{
-      client_id: clientId, client_name: "Codex", application_type: "native",
+      client_id: codexClientId, client_name: "Codex", application_type: "native",
       token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
-      id_token_signed_response_alg: "EdDSA",
       redirect_uris: ["http://127.0.0.1/callback"]
     }],
     clientAuthMethods: ["none"],
@@ -82,6 +88,13 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     features: {
       devInteractions: { enabled: false }, userinfo: { enabled: false }, rpInitiatedLogout: { enabled: false },
       revocation: { enabled: true },
+      clientIdMetadataDocument: {
+        enabled: true,
+        ack: "draft-03",
+        allowFetch: (_context, id) => id === chatGptClientId,
+        allowClient: (_context, client) => client.clientId === chatGptClientId
+          && client.redirectUris?.length === 1 && client.redirectUris[0] === chatGptRedirectUri
+      },
       resourceIndicators: {
         enabled: true, defaultResource: () => resource, useGrantedResource: () => true,
         getResourceServerInfo: (_context, indicator) => {
@@ -147,7 +160,9 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       }
       return reply.code(400).type("text/plain").send("La richiesta di collegamento è scaduta.");
     }
-    if (details.uid !== uid || details.params.client_id !== clientId) return reply.code(404).send();
+    const clientId = details.params.client_id;
+    const clientName = clientNames.get(clientId);
+    if (details.uid !== uid || typeof clientId !== "string" || !clientName) return reply.code(404).send();
     const actor = await auth.authenticate(request);
     if (!actor && request.method === "GET") {
       const search = new URLSearchParams({ mcp: uid });
@@ -168,7 +183,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     }
     if (request.method === "GET") {
       return reply.header("content-security-policy", pagePolicy)
-        .type("text/html; charset=utf-8").send(renderOAuthConsentPage("Codex"));
+        .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName));
     }
     if (typeof request.body !== "string" || new URLSearchParams(request.body).get("decision") !== "allow") {
       return finish({ error: "access_denied" }, false);
@@ -190,6 +205,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
         issuer: issuer.origin, authorization_endpoint: `${issuer.origin}${authorizationEndpoint}`,
         token_endpoint: `${issuer.origin}${tokenEndpoint}`, revocation_endpoint: `${issuer.origin}${revocationEndpoint}`,
         authorization_response_iss_parameter_supported: true,
+        client_id_metadata_document_supported: true,
         scopes_supported: [scope], response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"],
         token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"]
       });
@@ -206,7 +222,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
   async function verify(token: string): Promise<IndividualActor | null> {
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
     const access = await provider.AccessToken.find(token);
-    if (!access || !access.isValid || access.clientId !== clientId || access.aud !== resource || !access.scope?.split(" ").includes(scope)) return null;
+    if (!access || !access.isValid || !clientNames.has(access.clientId) || access.aud !== resource || !access.scope?.split(" ").includes(scope)) return null;
     return liveActor(access.grantId, access.accountId);
   }
   return { issuer: issuer.origin, verify, register };

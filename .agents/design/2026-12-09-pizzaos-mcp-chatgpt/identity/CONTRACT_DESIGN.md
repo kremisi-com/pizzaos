@@ -1,0 +1,5 @@
+# Contratto
+
+Il discovery OAuth indica `client_id_metadata_document_supported: true`. `https://chatgpt.com/oauth/client.json` può usare `https://chatgpt.com/connector_platform_oauth_redirect` con authorization code, PKCE S256, `resource` e scope `pizzaos:mcp`. Lo scambio pubblico usa `none`. Un callback differente è rifiutato, come qualsiasi client non autorizzato. Il consenso salva un grant per il client che ha avviato il flusso. Il token è legato alla risorsa, al grant e alla sessione Admin. Il client Codex mantiene il contratto originario.
+
+La scrittura della bozza riusa i servizi menu del checkout e le precondizioni di revisione. Nel flusso d’importazione la bozza e le eventuali modifiche di Magazzino sono atomiche. Un esito incerto si riconcilia con la ricevuta originale. A una revisione cambiata si rilegge la bozza e si rifà l’anteprima. La prova Dot verifica la richiesta umana di conferma e la revisione pubblicata tramite una rilettura. Il tool di pubblicazione esistente verifica la revisione e richiede `confirm: true`.

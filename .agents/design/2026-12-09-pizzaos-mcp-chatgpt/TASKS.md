@@ -1,0 +1,1 @@
+- [ ] **identity**: Collegare ChatGPT via OAuth e collaudare il menu demo in Dot.

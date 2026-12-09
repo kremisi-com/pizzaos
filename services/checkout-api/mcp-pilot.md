@@ -9,6 +9,12 @@ codex mcp list
 
 Il collegamento si apre nell’Admin PizzaOS. Accedi con il tuo account operatore e conferma l’accesso. Il client pubblico preregistrato usa il callback loopback locale scelto da Codex e PKCE. L’account resta soggetto ai permessi e alle assegnazioni del pannello. Dopo il collegamento, chiedi a Codex di invocare `capabilities`. La risposta identifica la versione del protocollo applicativo, le capacità attive e le operazioni disponibili nel pannello. Per un problema di accesso, controlla prima che il tuo account possa aprire la sede in Admin, poi ripeti `codex mcp login pizzaos`.
 
+## Collega ChatGPT e prova Dot
+
+Su ChatGPT web, apri **Plugin → + → Aggiungi server MCP personalizzato** e usa `https://api.pizzaos.app/mcp`. Seleziona OAuth e il documento di metadati del client (CIMD). L’Admin accetta il client `https://chatgpt.com/oauth/client.json`, con ritorno a `https://chatgpt.com/connector_platform_oauth_redirect`. Completa il login e autorizza ChatGPT nell’Admin con il tuo account operatore.
+
+Controlla `capabilities` in ChatGPT, poi chiedi a Dot di usare il plugin PizzaOS sulla sede demo specificata. Leggi il menu con `menu_read`, salva la modifica richiesta con l’anteprima e l’applicazione dell’importazione, quindi rileggi la bozza. Usa `menu_publication_preview` per mostrare l’impatto e chiedi conferma all’operatore. Ferma il collaudo a quella richiesta e verifica che la revisione pubblicata sia ancora quella iniziale. La conferma è parte del flusso di Dot e delle impostazioni del plugin. PizzaOS verifica le revisioni e il parametro di conferma della chiamata di pubblicazione.
+
 ## Abilitazione e rilascio
 
 Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.

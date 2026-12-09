@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createOrderingAuth } from "./auth-runtime";
 import { databaseSchemaSql } from "./database-schema/schema";
 import { buildOrderingApp } from "./http-app";
@@ -23,6 +23,8 @@ const proxySecret = "pizzaos-mcp-test-proxy-secret-32-characters";
 const cookieName = "__Secure-authjs.session-token";
 const challenge = createHash("sha256").update(verifier).digest("base64url");
 const clientId = "pizzaos-codex";
+const chatGptClientId = "https://chatgpt.com/oauth/client.json";
+const chatGptRedirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
 const baseAuthorize = {
   client_id: clientId, response_type: "code", redirect_uri: redirectUri, resource,
   code_challenge: challenge, code_challenge_method: "S256", scope: "pizzaos:mcp", state: "required-test-state"
@@ -102,8 +104,12 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     return location ?? "";
   }
 
-  async function authorize(login: ReturnType<typeof browser>) {
-    const start = await login(`/oauth/mcp/authorize?${new URLSearchParams(baseAuthorize)}`);
+  function startAuthorization(login: ReturnType<typeof browser>, values: Record<string, string>) {
+    return login(`/oauth/mcp/authorize?${new URLSearchParams({ ...baseAuthorize, ...values })}`);
+  }
+
+  async function authorize(login: ReturnType<typeof browser>, values: Record<string, string> = {}) {
+    const start = await startAuthorization(login, values);
     if (start.status >= 400) throw new Error(await start.text());
     const authenticate = await login(dest(start));
     const resume = await login(dest(authenticate));
@@ -114,7 +120,8 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const discovery = await browser()("/.well-known/oauth-authorization-server");
     expect(await discovery.json()).toMatchObject({
       issuer, token_endpoint: `${issuer}/oauth/mcp/token`, code_challenge_methods_supported: ["S256"],
-      scopes_supported: ["pizzaos:mcp"], authorization_response_iss_parameter_supported: true
+      scopes_supported: ["pizzaos:mcp"], authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: true
     });
     expect((await fetch(`${address}/.well-known/oauth-authorization-server`)).status).toBe(403);
     const anonymous = browser();
@@ -186,6 +193,91 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(html).toContain(`<h1 id="page-title">${message}</h1>`);
       expect(html).toContain('alt="PizzaOS"');
       expect(html).not.toContain("<form");
+    }
+  });
+
+  it("collega il client pubblico ChatGPT con un consenso separato e revoca i token al logout", async () => {
+    const fetchRequest = globalThis.fetch;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === chatGptClientId) {
+        return Response.json({
+          client_id: chatGptClientId,
+          client_name: "ChatGPT",
+          redirect_uris: [chatGptRedirectUri],
+          grant_types: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+          response_types: ["code"],
+          token_endpoint_auth_method: "private_key_jwt",
+          token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+          jwks_uri: "https://chatgpt.com/oauth/jwks.json"
+        });
+      }
+      return fetchRequest(input, init);
+    });
+
+    try {
+      const sessionToken = await seedSession();
+      const login = browser(sessionToken);
+      const chatGpt = { client_id: chatGptClientId, redirect_uri: chatGptRedirectUri };
+      for (const invalid of [
+        { ...chatGpt, client_id: `${chatGptClientId}?other=1` },
+        { ...chatGpt, redirect_uri: `${chatGptRedirectUri}/` },
+        { ...chatGpt, redirect_uri: redirectUri },
+        { client_id: clientId, redirect_uri: chatGptRedirectUri }
+      ]) {
+        const rejected = await startAuthorization(login, invalid);
+        expect(rejected.status, JSON.stringify(invalid)).toBeGreaterThanOrEqual(400);
+        expect(rejected.status, JSON.stringify(invalid)).toBeLessThan(500);
+        expect(rejected.headers.get("location")).toBeNull();
+      }
+
+      const consent = await authorize(login, chatGpt);
+      expect(await login(consent).then(response => response.text())).toContain("Collega ChatGPT a PizzaOS");
+      const approved = await login(consent, {
+        method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" })
+      });
+      const callback = new URL(dest(await login(dest(approved))));
+      expect(callback.origin + callback.pathname).toBe(chatGptRedirectUri);
+      expect(callback.searchParams.get("iss")).toBe(issuer);
+      expect(callback.searchParams.get("state")).toBe(baseAuthorize.state);
+      const code = callback.searchParams.get("code") ?? "";
+      expect(code).not.toBe("");
+      expect(fetchSpy.mock.calls.some(([input]) => (input instanceof Request ? input.url : String(input)) === chatGptClientId)).toBe(true);
+
+      const codexLogin = browser(sessionToken);
+      const codexConsent = await authorize(codexLogin);
+      expect(await codexLogin(codexConsent).then(response => response.text())).toContain("Collega Codex a PizzaOS");
+
+      const oauth = browser();
+      function exchange(values: Record<string, string>) {
+        return oauth("/oauth/mcp/token", {
+          method: "POST", body: new URLSearchParams({ client_id: chatGptClientId, resource, ...values })
+        });
+      }
+      const grant = { grant_type: "authorization_code", redirect_uri: chatGptRedirectUri, code };
+      expect((await exchange({ ...grant, code_verifier: verifier.replace("pizzaos", "wrong-v") })).status).toBe(400);
+      const exchanged = await exchange({ ...grant, code_verifier: verifier });
+      expect(exchanged.status).toBe(200);
+      const tokens = await exchanged.json();
+      expect(tokens).toMatchObject({ token_type: "Bearer", scope: "pizzaos:mcp", access_token: expect.any(String), refresh_token: expect.any(String) });
+      expect(await verify(tokens.access_token)).toMatchObject({ id: actorId });
+      operator = false;
+      try {
+        expect(await verify(tokens.access_token)).toBeNull();
+      } finally {
+        operator = true;
+      }
+
+      const refreshed = await exchange({ grant_type: "refresh_token", refresh_token: tokens.refresh_token });
+      expect(refreshed.status).toBe(200);
+      const rotated = await refreshed.json();
+      expect(rotated).toMatchObject({ access_token: expect.any(String), refresh_token: expect.any(String) });
+      expect(await verify(rotated.access_token)).toMatchObject({ id: actorId });
+      await pool.query('DELETE FROM sessions WHERE "sessionToken"=$1', [sessionToken]);
+      expect(await verify(rotated.access_token)).toBeNull();
+      expect((await exchange({ grant_type: "refresh_token", refresh_token: rotated.refresh_token })).status).toBe(400);
+    } finally {
+      fetchSpy.mockRestore();
     }
   });
 });

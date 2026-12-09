@@ -1,0 +1,19 @@
+{
+  "decisions": [
+    {
+      "tools": [
+        "capabilities"
+      ],
+      "feature": "Collegamento OAuth di ChatGPT al pilota",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "7a2c968e482025fa1cd7b56b9ab57e113708ffc2173d1a2a13f780f4b63553fd"
+        }
+      ],
+      "coverage": "exposed",
+      "reason": "ChatGPT e Dot riusano il registro MCP e i permessi Admin esistenti tramite CIMD."
+    }
+  ],
+  "schemaVersion": 1
+}
