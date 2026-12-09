@@ -129,6 +129,11 @@ test("l’oscuramento chiude il menu e conserva lo storico privato sullo stesso 
   const catalog = await request.get(`${service}/v1/pilot/stores/roma`, { headers });
   expect(catalog.ok()).toBe(true);
   const store = await catalog.json() as IndividualStore;
+  const cachedImageUrl = new URL("/_next/image", client);
+  cachedImageUrl.search = new URLSearchParams({ url: "/api/pilot/v1/pilot/stores/roma/offer-images/banner", w: "640", q: "75" }).toString();
+  const optimizedImage = await request.get(cachedImageUrl.toString());
+  expect(optimizedImage.status()).toBe(400);
+  expect(await optimizedImage.text()).toContain('"url" parameter is not allowed');
   const cart = { storeId: store.id, mode: "pickup", slotId: store.slots[0]?.id, notes: "",
     lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
   const quote = await request.post(`${service}/v1/pilot/quote`, { headers, data: { cart } });

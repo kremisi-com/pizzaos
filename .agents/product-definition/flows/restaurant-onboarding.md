@@ -27,6 +27,8 @@ Il super admin può disdire a fine periodo o ripristinare il rinnovo prima della
 
 In **Pizzerie**, il superadmin apre una sede già creata e conferma **Oscura sito**. L’elenco mostra **Sito oscurato**. Il menu, le promozioni e le immagini pubbliche diventano indisponibili e il servizio rifiuta nuovi ordini e pagamenti. Gli operatori possono continuare a lavorare dalla sede. I clienti autorizzati possono accedere allo storico, seguire gli ordini e completare i pagamenti già impegnati.
 
+Il client carica i media delle sedi attraverso il proxy ordini per applicare il controllo di visibilità a ogni richiesta. Next.js ottimizza solo le risorse statiche incluse nell’app.
+
 **Riattiva sito** ripristina le regole ordinarie di pubblicazione e ordinazione della sede. Il servizio mantiene l’indirizzo pubblico e i dati e confronta la revisione dell’oscuramento nella stessa transazione che aggiorna la sede. Dopo un conflitto o una risposta persa, il pannello rilegge lo stato prima di consentire un altro comando.
 
 ## Consumo AI della piattaforma

@@ -44,7 +44,7 @@ export function StorePromotionsCarousel({ api, storeId, refreshVersion = 0 }: {
       {items.map((promotion, index) => <a className={styles.banner} key={promotion.id}
         href={`/ordina/promozioni/${encodeURIComponent(promotion.id)}?sede=${encodeURIComponent(storeId)}`}
         aria-label={`${promotion.title}, promozione ${index + 1} di ${items.length}`}>
-        {promotion.imageId && <Image fill sizes="(max-width: 700px) 95vw, 700px" className={styles.bannerImage} src={storePromotionImagePath(storeId, promotion.imageId)} alt=""
+        {promotion.imageId && <Image unoptimized fill className={styles.bannerImage} src={storePromotionImagePath(storeId, promotion.imageId)} alt=""
           style={{ objectPosition: `${promotion.imagePosition.x * 100}% ${promotion.imagePosition.y * 100}%` }} />}
         <div className={styles.bannerText}><h2>{promotion.title}</h2><p>{promotion.caption}</p></div>
       </a>)}

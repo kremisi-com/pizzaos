@@ -40,6 +40,14 @@
           "digest": "36b9625d4ff7e69bc9cf4b0020150e8ca86e59c9042c58a010527797529cb416"
         },
         {
+          "path": "apps/client/src/features/store-promotions/store-promotions-carousel.tsx",
+          "digest": "a02d4039e55e4c82e3785faf80861cd0e072faff945fadb8188b5d868ecc97e2"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-screen.tsx",
+          "digest": "b76f0445e265f94511de576263af6e6dfae15daff1fdb2ed8b691dd20058d251"
+        },
+        {
           "path": "packages/domain/src/restaurant-onboarding.ts",
           "digest": "ec7401d64470a8e25e5d8c3045e86ca2f0cb1f8a409499017e0bc61b9d4f80bd"
         },

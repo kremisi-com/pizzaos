@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // Preserve the canonical host on redirects: demo cookies are bound to that origin.
   skipMiddlewareUrlNormalize: true,
   outputFileTracingRoot: path.join(__dirname, "../.."),
+  // Store images must pass the live publication check on each request.
+  images: { localPatterns: [{ pathname: "/images/**" }, { pathname: "/_next/static/media/**" }] },
   transpilePackages: [
     "@pizzaos/brand",
     "@pizzaos/domain",

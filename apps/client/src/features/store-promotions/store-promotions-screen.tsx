@@ -93,12 +93,12 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
       <button className={styles.primary} type="button" disabled={busy || disabled} onClick={() => void add(pending)}>{busy ? "Verifica dell’aggiunta…" : "Recupera aggiunta"}</button></div>}
     {!promotionId && !loading && <><h1>Promozioni</h1>{!items.length && !error && <p>Non ci sono promozioni disponibili.</p>}
       <div className={styles.list}>{items.map(item => <a className={styles.banner} key={item.id} href={`/ordina/promozioni/${encodeURIComponent(item.id)}?sede=${encodeURIComponent(storeId)}`}>
-        {item.imageId && <Image fill sizes="(max-width: 700px) 95vw, 700px" className={styles.bannerImage} src={storePromotionImagePath(storeId, item.imageId)} alt=""
+        {item.imageId && <Image unoptimized fill className={styles.bannerImage} src={storePromotionImagePath(storeId, item.imageId)} alt=""
           style={{ objectPosition: `${item.imagePosition.x * 100}% ${item.imagePosition.y * 100}%` }} />}
         <div className={styles.bannerText}><h2>{item.title}</h2><p>{item.caption}</p></div>
       </a>)}</div></>}
     {promotion && <>
-      {promotion.imageId && <div className={styles.hero}><Image fill sizes="(max-width: 800px) 100vw, 800px" src={storePromotionImagePath(storeId, promotion.imageId)} alt=""
+      {promotion.imageId && <div className={styles.hero}><Image unoptimized fill src={storePromotionImagePath(storeId, promotion.imageId)} alt=""
         style={{ objectPosition: `${promotion.imagePosition.x * 100}% ${promotion.imagePosition.y * 100}%` }} /></div>}
       <h1>{promotion.title}</h1><p>{promotion.caption}</p><p className={styles.description}>{promotion.description}</p>
       <div className={styles.offer}><strong>{promotionOfferLabel(promotion.offer)}</strong>
