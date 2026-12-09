@@ -149,7 +149,7 @@ test("l’oscuramento chiude il menu e conserva lo storico privato sullo stesso 
     await expect(page.getByRole("heading", { name: "Sito ordini temporaneamente non disponibile" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Il menu" })).toHaveCount(0);
     await page.goto(`${assigned}/ordina/ordini`, { waitUntil: "domcontentloaded" });
-    const privateOrder = page.getByRole("article", { name: `Ordine ${order.id}`, exact: true });
+    const privateOrder = page.getByRole("article", { name: `Ordine in corso ${order.id}`, exact: true });
     await expect(privateOrder).toBeVisible({ timeout: 60_000 });
     await setCustomer("bob");
     const history = page.waitForResponse(response => response.url() === `${assigned}/api/pilot/v1/pilot/orders`);
