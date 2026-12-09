@@ -171,6 +171,7 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
       await reader.query("BEGIN READ ONLY");
       await reader.query("SELECT writes_paused,rollback_open FROM ordering_storage_control");
       await reader.query("SELECT position FROM ordering_entity_push_index");
+      await reader.query("SELECT adopting_existing_store FROM pizzaos_restaurant_onboarding");
       migration = migrateDatabase(owner, { applicationRole });
       const completed = await Promise.race([
         migration.then(() => true),
@@ -190,15 +191,17 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     await expect(migrateDatabase(owner)).resolves.toBeUndefined();
     expect((await owner.query("SELECT to_regclass('customer_engagement_documents') IS NOT NULL AS installed")).rows[0].installed).toBe(true);
   }, 20000);
-  it("aggiunge ancora le colonne dei controlli e della coda push mancanti negli schemi precedenti", async () => {
+  it("aggiunge ancora le colonne mancanti di controlli, coda push e onboarding negli schemi precedenti", async () => {
     const { owner, runtime } = await installed();
     await owner.query("ALTER TABLE ordering_storage_control DROP COLUMN writes_paused,DROP COLUMN rollback_open");
     await owner.query("ALTER TABLE ordering_entity_push_index DROP COLUMN position CASCADE");
+    await owner.query("ALTER TABLE pizzaos_restaurant_onboarding DROP COLUMN adopting_existing_store");
     await migrateDatabase(owner, { applicationRole });
     await expect(verifyDatabaseSchema(runtime, { applicationRole })).resolves.toBeUndefined();
     expect((await runtime.query("SELECT writes_paused,rollback_open FROM ordering_storage_control WHERE id=1")).rows)
       .toEqual([{ writes_paused: false, rollback_open: false }]);
     await expect(runtime.query("SELECT position FROM ordering_entity_push_index")).resolves.toHaveProperty("rowCount", 0);
+    await expect(runtime.query("SELECT adopting_existing_store FROM pizzaos_restaurant_onboarding")).resolves.toHaveProperty("rowCount", 0);
   }, 20000);
   it("la verifica è di sola lettura e non cambia catalogo, grant o dati", async () => {
     const { owner } = await installed();

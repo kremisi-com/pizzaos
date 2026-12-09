@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Rilascio coordinato del pilota",
+      "reason": "La verifica della colonna già installata evita un lock durante la migrazione. La pipeline GitHub Actions resta il percorso operativo e il contratto dei tool MCP resta invariato.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "d8b51f085dd8416ec38cfba12ab03cc54b6d09f2e532c926c4542da1d5b57585"
+        }
+      ]
+    }
+  ]
+}
