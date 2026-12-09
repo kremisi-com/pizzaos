@@ -1,5 +1,7 @@
 # Demo commerciale via MCP
 
+Il consenso si apre nell’Admin e identifica il client che richiede il collegamento. La schermata usa il tema Admin di PizzaOS, si adatta agli schermi piccoli e offre le azioni **Consenti** e **Annulla** anche da tastiera. Una richiesta non valida o scaduta mostra il relativo messaggio senza riproporre il consenso. [Collegamento e verifica](../../../services/checkout-api/mcp-pilot.md)
+
 Il superadmin crea la sede nel pilota test, mentre l’operatore può gestire le proprie sedi con ordini disattivati. La sessione OAuth collega l’account Admin a Codex. Il servizio applica i permessi del pannello a ogni operazione, compresa l’assegnazione esplicita di un operatore. Il contatto pubblico resta un campo indipendente del Profilo. [Identità e permessi](identity-and-access.md) · [Configurazione della sede](store-configuration.md)
 
 La demo parte da una sede già identificata o appena creata con palette e ordini disattivati. L’indirizzo si salva dopo la scelta di una corrispondenza confermata. L’importazione crea una bozza e aggiunge le nuove voci di Magazzino nell’unità di scrittura del servizio. L’anteprima lega i contenuti alle revisioni lette. Dopo una risposta incerta, si legge la ricevuta associata alla chiave originale prima di tentare un nuovo invio. La riapertura degli ordini durante il flusso blocca le nuove scritture MCP. Deliberare un nuovo import solo dopo avere risolto le differenze nella nuova anteprima. [Menu e composizione](menu-ordering.md) · [Specifiche dell’incremento](../../design/2026-12-09-pizzaos-mcp/design.md)

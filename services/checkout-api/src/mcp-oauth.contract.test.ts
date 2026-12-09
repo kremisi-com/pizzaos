@@ -128,8 +128,17 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const login = browser(sessionToken);
     const consent = await authorize(login);
     const preview = await login(consent);
-    expect(await preview.text()).toContain("Collega Codex a PizzaOS");
-    expect(preview.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    const html = await preview.text();
+    expect(html).toContain('<h1 id="page-title">Collega Codex a PizzaOS</h1>');
+    expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
+    expect(html).toContain('name="decision" value="allow">Consenti</button>');
+    expect(html).toContain('name="decision" value="deny">Annulla</button>');
+    const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+    expect(style).not.toBe("");
+    const styleHash = createHash("sha256").update(style).digest("base64");
+    const policy = preview.headers.get("content-security-policy");
+    expect(policy).toContain("default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    expect(policy).toContain(`style-src 'sha256-${styleHash}'; img-src data:; font-src 'self'`);
     expect((await login(consent, { method: "POST", headers: { origin: "https://example.test" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);
     const accepted = await login(consent, { method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" }) });
     const callback = new URL(dest(await login(dest(accepted))));
@@ -160,5 +169,23 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     await pool.query('DELETE FROM sessions WHERE "sessionToken"=$1', [sessionToken]);
     expect(await verify(refreshed.access_token)).toBeNull();
     expect((await exchange({ grant_type: "refresh_token", refresh_token: refreshed.refresh_token })).status).toBe(400);
+  });
+
+  it("mostra una pagina PizzaOS per richieste non valide o scadute", async () => {
+    const login = browser();
+    const invalid = await login(`/oauth/mcp/authorize?${new URLSearchParams({ ...baseAuthorize, client_id: "client-sconosciuto" })}`);
+    const expired = await login("/oauth/mcp/interaction/fixture_interazione_scaduta");
+    for (const [response, message] of [
+      [invalid, "Richiesta di collegamento non valida o scaduta."],
+      [expired, "La richiesta di collegamento è scaduta."]
+    ] as const) {
+      expect(response.status).toBe(400);
+      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const html = await response.text();
+      expect(html).toContain(`<h1 id="page-title">${message}</h1>`);
+      expect(html).toContain('alt="PizzaOS"');
+      expect(html).not.toContain("<form");
+    }
   });
 });

@@ -6,6 +6,7 @@ import type { Pool } from "pg";
 import type { createOrderingAuth } from "../auth-runtime";
 import type { OrderingService } from "../ordering-contract";
 import { collectExpiredOAuthRecords, createOAuthAdapter } from "./oauth-adapter";
+import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthErrorPage } from "./oauth-page";
 
 const clientId = "pizzaos-codex";
 const scope = "pizzaos:mcp";
@@ -18,6 +19,7 @@ const safeHeaders = {
   "referrer-policy": "no-referrer",
   "content-security-policy": "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 };
+const pagePolicy = `${safeHeaders["content-security-policy"]}; ${oauthPageContentSources}`;
 
 interface McpIdentityOptions {
   pool: Pool;
@@ -97,6 +99,12 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     },
     renderError(ctx) {
       ctx.set(safeHeaders);
+      if (ctx.method === "GET") {
+        ctx.set("content-security-policy", pagePolicy);
+        ctx.type = "html";
+        ctx.body = renderOAuthErrorPage("invalid");
+        return;
+      }
       ctx.type = "text";
       ctx.body = "Richiesta di collegamento non valida o scaduta.";
     }
@@ -133,6 +141,10 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     try { details = await provider.interactionDetails(request.raw, reply.raw); }
     catch (error) {
       if (!(error instanceof errors.SessionNotFound)) throw error;
+      if (request.method === "GET") {
+        return reply.code(400).header("content-security-policy", pagePolicy)
+          .type("text/html; charset=utf-8").send(renderOAuthErrorPage("expired"));
+      }
       return reply.code(400).type("text/plain").send("La richiesta di collegamento è scaduta.");
     }
     if (details.uid !== uid || details.params.client_id !== clientId) return reply.code(404).send();
@@ -155,11 +167,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       return finish({ error: "access_denied" }, false);
     }
     if (request.method === "GET") {
-      return reply.type("text/html; charset=utf-8").send(`<!doctype html><html lang="it"><meta charset="utf-8">
-        <title>Collega Codex a PizzaOS</title><main><h1>Collega Codex a PizzaOS</h1>
-        <p>Consenti a Codex di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.</p>
-        <form method="post"><button name="decision" value="allow">Consenti</button>
-        <button name="decision" value="deny">Annulla</button></form></main></html>`);
+      return reply.header("content-security-policy", pagePolicy)
+        .type("text/html; charset=utf-8").send(renderOAuthConsentPage("Codex"));
     }
     if (typeof request.body !== "string" || new URLSearchParams(request.body).get("decision") !== "allow") {
       return finish({ error: "access_denied" }, false);

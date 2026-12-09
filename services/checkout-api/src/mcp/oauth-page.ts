@@ -1,0 +1,154 @@
+import { createHash } from "node:crypto";
+import { BRAND_ASSETS, getThemeStyleVariables } from "@pizzaos/brand";
+
+const theme = getThemeStyleVariables("admin");
+const css = `
+@font-face {
+  font-family: Poppins;
+  src: url("/fonts/poppins-400.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("/fonts/poppins-600.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("/fonts/poppins-800.ttf") format("truetype");
+  font-weight: 800;
+  font-display: swap;
+}
+:root {
+  ${Object.entries(theme).map(([name, value]) => `${name}: ${value};`).join("\n  ")}
+  color-scheme: light;
+  font-family: var(--pizzaos-font-family);
+  color: var(--pizzaos-color-foreground);
+  background-color: var(--pizzaos-color-background);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 5vw, 48px);
+  background: radial-gradient(ellipse at 50% 0%, var(--pizzaos-color-surface-muted), transparent 70%);
+}
+main {
+  width: min(100%, 36rem);
+  overflow: hidden;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-card);
+  background: var(--pizzaos-color-background-accent);
+  box-shadow: var(--pizzaos-elevation-card);
+}
+header {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 88px;
+  padding: 20px clamp(20px, 6vw, 40px);
+  background: var(--pizzaos-brand-navy);
+}
+header::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 35%;
+  content: "";
+  background: var(--pizzaos-brand-pattern) right center / 210px repeat;
+  mask-image: linear-gradient(to right, transparent, black);
+  opacity: .14;
+}
+header img { display: block; width: min(9rem, 100%); height: auto; }
+.content { padding: clamp(20px, 6vw, 40px); }
+h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4.5vw, 2rem);
+  font-weight: var(--pizzaos-font-weight-heading);
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+p {
+  max-width: 42ch;
+  margin: 14px 0 0;
+  color: var(--pizzaos-color-foreground-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--pizzaos-color-border);
+}
+button {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-background-accent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: var(--pizzaos-color-background); }
+button[value="allow"] {
+  border-color: transparent;
+  background: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
+}
+button[value="allow"]:hover { background: var(--pizzaos-color-primary-hover); }
+button:focus-visible { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
+@media (max-width: 24rem) {
+  form { grid-template-columns: 1fr; }
+}
+`;
+
+const styleHash = createHash("sha256").update(css).digest("base64");
+export const oauthPageContentSources = `style-src 'sha256-${styleHash}'; img-src data:; font-src 'self'`;
+
+function renderPage(title: string, content: string): string {
+  return `<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <link rel="icon" href="${BRAND_ASSETS.icon}">
+  <style>${css}</style>
+</head>
+<body>
+  <main aria-labelledby="page-title">
+    <header><img src="${BRAND_ASSETS.logo}" alt="PizzaOS"></header>
+    <div class="content">
+      <h1 id="page-title">${title}</h1>
+      ${content}
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
+export type OAuthClientName = "Codex" | "ChatGPT";
+
+export function renderOAuthConsentPage(clientName: OAuthClientName): string {
+  return renderPage(`Collega ${clientName} a PizzaOS`, `
+    <p>Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.</p>
+    <form method="post">
+      <button type="submit" name="decision" value="allow">Consenti</button>
+      <button type="submit" name="decision" value="deny">Annulla</button>
+    </form>`);
+}
+
+export function renderOAuthErrorPage(reason: "invalid" | "expired"): string {
+  const message = reason === "expired" ? "La richiesta di collegamento è scaduta." : "Richiesta di collegamento non valida o scaduta.";
+  return renderPage(message, "");
+}

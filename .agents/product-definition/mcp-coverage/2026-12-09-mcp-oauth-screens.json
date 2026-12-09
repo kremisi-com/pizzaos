@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Schermate OAuth del collegamento MCP",
+      "reason": "Il consenso e gli errori si leggono nel browser durante il collegamento. I tool MCP mantengono il contratto esistente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "19d89b83018973ae96a7452a27d8a0f5cab6336b4393aea1952af53070b78625"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "6efd994e0f7cecc8d98defc60afdc8085453151ec8936a1fa5cb5c49adf45065"
+        }
+      ]
+    }
+  ]
+}
