@@ -1,6 +1,6 @@
 ---
 name: pizzaos-import-pizzeria
-description: Importa menu e promozioni tramite il server MCP PizzaOS, uniforma le immagini con AI e pubblica il sito cliente quando richiesto. Per una sede pilota destinata alle prove della pizzeria, completa il collaudo degli ordini in sandbox.
+description: Importa menu, logo della sede e promozioni tramite il server MCP PizzaOS, uniforma le foto con AI e pubblica il sito cliente quando richiesto. Per una sede pilota destinata alle prove della pizzeria, completa il collaudo degli ordini in sandbox.
 ---
 
 # Importare una pizzeria in PizzaOS
@@ -12,6 +12,13 @@ Usa il server MCP PizzaOS per l'importazione, la generazione delle immagini, le 
 1. Chiama `capabilities` e `store_search`. Dopo aver identificato la sede, ripeti `capabilities` con `storeId` e rileggi `store_read`. Verifica ambiente test, sede esatta, ordini disattivati e capacità del percorso richiesto. Se manca un tool, l'autorizzazione o l'accesso, indica il passaggio bloccato e conserva gli ID ottenuti. Per collegare il server usa la [procedura MCP del pilota](../../../services/checkout-api/mcp-pilot.md).
 2. Come prima configurazione analizza i colori visibili della fonte e imposta la palette. Usa `store_create` con la palette quando serve una sede nuova, oppure `store_profile_save` con la revisione corrente per una sede esistente. Rileggi i colori prima di preparare il menu perché il generatore usa la palette della sede. Per l'indirizzo usa `store_address_search` e salva la conferma della sola corrispondenza verificata. Distingui il contatto pubblico dall'accesso Admin. Chiama `store_operator_grant` soltanto dopo richiesta esplicita con email e sede.
 3. Trascrivi identità, orari documentati, categorie e ordine, nomi, ricette dichiarate, prezzi, dimensioni, impasti e supplementi. Mantieni i nomi visibili della fonte. Chiedi ad Andrea solo i nomi o i valori obbligatori che restano da scegliere. Dosi e scorte ignote restano non tracciate. Gli allergeni non dichiarati restano da verificare. Da un'altra sede PizzaOS acquisisci i contenuti tramite letture MCP autorizzate e ricrea riferimenti a media e Magazzino nella destinazione. Escludi dati operativi e accessi.
+
+## Logo della sede
+
+- Per ogni menu che Andrea invia, cerca il logo originale tra gli allegati e nelle fonti fornite. Se manca o se ci sono più versioni senza una scelta chiara, chiedi ad Andrea il file da usare e prosegui con le parti dell'importazione già verificabili. Mantieni il nome nel marchio, i colori e le proporzioni dell'originale. Usa il logo della pizzeria senza rigenerarlo con AI.
+- Prepara il logo tenendo conto della cornice cliente **184:63**. Rimuovi i margini superflui e, se serve, aggiungi spazio attorno al marchio per lasciarlo interamente visibile anche dove la cornice usa il ritaglio `cover`. Mantieni la trasparenza dell'originale quando presente e controlla che il marchio sia leggibile nelle anteprime mobile e desktop disponibili via MCP. [Flusso del logo](../../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
+- Esegui caricamento, attivazione e rilettura tramite MCP PizzaOS. Dopo aver identificato la sede con `store_search`, controlla i tool e lo schema disponibili e rileggi il profilo con `store_read`. Usa il caricamento previsto per il logo della sede e attiva il file con la revisione corrente del profilo. Rileggi `logoImageId` e gli eventuali valori di presentazione dopo il salvataggio e prima di ritentare in caso di esito incerto. Se il riferimento è cambiato nel frattempo, verifica con Andrea quale versione mantenere. Per correggere solo il logo di una sede già importata, applica questa procedura alla sede esistente.
+- Se MCP espone soltanto `image_upload` per le foto del menu e `store_profile_save` senza `logoImageId`, segnala che l'attivazione del logo è bloccata. Esegui le operazioni sulla sede esclusivamente tramite MCP. In consegna indica se il logo è attivo, quali anteprime hai verificato e quali controlli restano aperti. `storefront_verify` da solo non attesta la resa visiva del logo.
 
 ## Menu e immagini dei prodotti
 
