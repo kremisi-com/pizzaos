@@ -75,11 +75,11 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
   });
   app.get<{ Params: { id: string; imageId: string } }>(`${images}/:imageId`, async (request, reply) => {
     const { id, imageId } = request.params;
-    const access = await menu().imageAccess(await authenticate(request), id, imageId);
+    await menu().imageAccess(await authenticate(request), id, imageId);
     const photo = await menuImages?.get(id, imageId);
     if (!photo) throw new OrderingError("not_found", "Foto non trovata.");
     return reply.type(photo.type).header("x-content-type-options", "nosniff")
-      .header("cache-control", access === "published" ? "public, max-age=300" : "no-store").send(photo.bytes);
+      .header("cache-control", "no-store").send(photo.bytes);
   });
   app.get(preferences, async (request, reply) => {
     reply.header("cache-control", "no-store");

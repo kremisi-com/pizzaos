@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { meterAiRequest } from "../ai-usage";
 import sharp from "sharp";
 import type { PoolClient } from "pg";
 import type { IndividualActor, MenuImageGeneration, StartMenuImageGeneration } from "@pizzaos/domain";
@@ -142,7 +143,9 @@ export function createImageGenerationService(options: ImageGenerationOptions): I
         await options.authorize(claim.actor, claim.store_id);
         const source = claim.source_image_id ? await options.images.get(claim.store_id, claim.source_image_id) : undefined;
         if (claim.source_image_id && !source) throw new ImageGenerationProviderError("La foto di riferimento non è più disponibile.");
-        let image = await options.provider.generate({ prompt: claim.prompt, ...(source ? { source } : {}) });
+        const meter = meterAiRequest(options.pool, { id, storeId: claim.store_id, provider: "openai",
+          action: claim.draft_id.startsWith("offer:") ? "promotion_image" : "menu_image" }, now);
+        let image = await options.provider.generate({ prompt: claim.prompt, ...(source ? { source } : {}), meter });
         if (!await validMenuImage(image)) throw new ImageGenerationProviderError("Il risultato della generazione non è un’immagine valida.", true);
         if (image.type !== "image/webp") {
           image = { type: "image/webp", bytes: await sharp(image.bytes).rotate().webp({ quality: 85 }).toBuffer() };

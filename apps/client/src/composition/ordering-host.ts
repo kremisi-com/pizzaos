@@ -4,7 +4,7 @@ import type { IndividualStore } from "@pizzaos/domain";
 
 interface ResolvedOrderingSite extends Pick<IndividualStore, "headerImageId" | "logoImageId" | "logoBackgroundColor" | "logoCrop" | "clientPalette"> { storeId: string; name: string }
 
-type OrderingSiteStatus = "ready" | "unassigned" | "unavailable";
+type OrderingSiteStatus = "ready" | "hidden" | "unassigned" | "unavailable";
 interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteStatus }
 
 export async function isStorefrontHost(authority: string | null): Promise<boolean> {
@@ -33,7 +33,7 @@ export async function resolveClientHost(authority: string | null, fallbackOrigin
   }
 }
 
-export async function checkOrderingSite(origin: string): Promise<"ready" | "unassigned" | "unavailable"> {
+export async function checkOrderingSite(origin: string): Promise<OrderingSiteStatus> {
   return (await readOrderingSite(origin)).status;
 }
 
@@ -52,7 +52,8 @@ const readOrderingSite = cache(async (origin: string): Promise<{ status: Orderin
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return { status: response.status === 404 ? "unassigned" : "unavailable" };
-    const site = await response.json() as ResolvedOrderingSite;
+    const site = await response.json() as ResolvedOrderingSite & { hidden?: boolean };
+    if (site.hidden === true) return { status: "hidden" };
     if (typeof site.storeId !== "string" || typeof site.name !== "string") return { status: "unavailable" };
     return { status: "ready", site };
   } catch {

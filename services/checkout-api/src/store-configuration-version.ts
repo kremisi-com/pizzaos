@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { IndividualStore } from "@pizzaos/domain";
+import type { OrderingState } from "./ordering-contract";
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -11,9 +11,10 @@ function canonical(value: unknown): unknown {
 }
 
 /** A configuration version survives JSONB key normalization and service restarts. */
-export function storeConfigurationVersion(store: IndividualStore): string {
+export function storeConfigurationVersion(store: OrderingState["stores"][string]): string {
   const configuration = { ...store };
   delete configuration.configurationRevision;
   delete configuration.protectedOrderDates;
+  delete configuration.siteVisibility;
   return createHash("sha256").update(JSON.stringify(canonical(configuration))).digest("hex");
 }

@@ -12,4 +12,6 @@ L’acquisizione del worker ritira atomicamente anche una richiesta rimasta in c
 
 I DTO escludono prompt, attore, credenziali e byte. Il workflow registra soltanto l’identificativo opaco; il risultato WebP viene validato e limitato a 2 MiB. Il salvataggio dei media e quello dello stato sono separati: una perdita di processo può lasciare un media non applicato, ma non autorizza un nuovo invio al provider.
 
+Il registro del consumo AI riceve l’identificativo della generazione, sede, azione e modello prima dell’invio. I contatori OpenAI validi vengono registrati prima di decodificare la foto. Una risposta persa può lasciare una misurazione sconosciuta. La migrazione installa il registro e la data di attivazione, conservata alle applicazioni successive.
+
 Verifiche locali: contratto PostgreSQL in `generation.contract.test.ts`, TypeScript e lint del servizio. Le verifiche locali non costituiscono evidenza di generazione o deploy online.

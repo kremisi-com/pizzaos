@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { IndividualActor, MenuImageGeneration, StartMenuImageGeneration } from "@pizzaos/domain";
 import type { MenuImage, MenuImages } from "../menu-images";
+import type { AiUsageMeter } from "../ai-usage";
 
 export interface ImageGenerationContext {
   title: string; description: string; ingredients: string[]; details: string[];
@@ -8,7 +9,7 @@ export interface ImageGenerationContext {
 }
 export interface ImageGenerationProvider {
   readonly available?: boolean;
-  generate(input: { prompt: string; source?: MenuImage }): Promise<MenuImage>;
+  generate(input: { prompt: string; source?: MenuImage; meter?: AiUsageMeter }): Promise<MenuImage>;
 }
 export interface ImageGenerationOptions {
   pool: Pool;

@@ -10,6 +10,7 @@ import { createOperationalEmailServices, registerOperationalEmailRoutes } from "
 import { createOperationalWorkers } from "../../services/checkout-api/src/reconciliation-worker";
 import { createDemoAccess } from "../../services/checkout-api/src/demo-access";
 import type { OrderingPayments, OrderingRepository, OrderingState, ProviderPayment } from "../../services/checkout-api/src/ordering-contract";
+import { OrderingError } from "../../services/checkout-api/src/ordering-error";
 import { createGroupOrderingService } from "../../services/checkout-api/src/group/group-service";
 import { registerGroupOrderingRoutes } from "../../services/checkout-api/src/group/group-http";
 import { createFixtureRealtime } from "./neon-realtime";
@@ -188,6 +189,20 @@ app.get<{ Params: { id: string } }>("/v1/pilot/restaurant-onboarding/stores/:id"
   if (!session.superadmin && !session.storeIds.includes(request.params.id)) return reply.code(403).send({ code: "forbidden" });
   return legacyRestaurant(await service.catalog(request.params.id, actor), session.superadmin);
 });
+if (orderingDomain) app.patch<{ Params: { id: string }; Body: { expectedRevision: string; hidden: boolean } }>(
+  "/v1/pilot/restaurant-onboarding/stores/:id/site-visibility", async (request, reply) => {
+    const actor = await authenticate(request);
+    if (!actor || !(await service.session(actor)).superadmin) return reply.code(403).send({ code: "forbidden" });
+    const { expectedRevision, hidden } = request.body;
+    return repository.transact(value => {
+      const current = value.stores[request.params.id];
+      if (!current) throw new OrderingError("not_found", "Sede non trovata.");
+      if ((current.siteVisibility?.revision ?? "0") !== expectedRevision) throw new OrderingError("revision_conflict", "La visibilità è cambiata.");
+      const visibility = { hidden, revision: randomUUID() };
+      current.siteVisibility = visibility;
+      return visibility;
+    });
+  });
 app.post("/_test/reset-menu-state", async (request, reply) => {
   if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ reset: false });
   await repository.transact(value => {

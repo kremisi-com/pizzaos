@@ -1,10 +1,10 @@
 "use client";
 
 import type { GroupOrderingApi, IndividualApi, IndividualOrder } from "@pizzaos/domain";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@pizzaos/ui";
 import { OperationalOrdersScreen } from "../features/orders";
-import { beginOrderModification } from "../features/individual-ordering";
+import { beginOrderModification, IndividualStripeFields, type ConfirmIndividualPayment } from "../features/individual-ordering";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createCustomerDeliveryTrackingApi, createIndividualApi } from "./api/individual-api";
@@ -38,12 +38,55 @@ function CustomerOrderAdditions({ api, groups, order }: { api: IndividualApi; gr
   return <div>{error && <p role="alert">{error}</p>}<Button variant="secondary" disabled={busy} onClick={() => void start()}>{pending ? "Recupera pagamento aggiunta" : "Aggiungi prodotti"}</Button></div>;
 }
 
-export function CustomerOrdersShell() {
+function ExistingOrderPayment({ api, order, onChanged }: { api: IndividualApi; order: IndividualOrder; onChanged: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const confirming = useRef(false);
+  const confirm = useRef<ConfirmIndividualPayment | null>(null);
+  const onReady = useCallback((callback: ConfirmIndividualPayment | null) => {
+    confirm.current = callback;
+    setReady(Boolean(callback));
+  }, []);
+
+  async function complete() {
+    if (confirming.current || !confirm.current) return;
+    confirming.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const current = await api.reconcile(order.id);
+      if (current.clientSecret && confirm.current) {
+        await confirm.current(current.clientSecret, current.stripeAccount);
+        await api.reconcile(order.id);
+      }
+      await onChanged();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Non è stato possibile verificare il pagamento.");
+      await onChanged();
+    } finally {
+      confirming.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <Button variant="secondary" type="button" onClick={() => setOpen(true)}>Completa pagamento esistente</Button>;
+  return <div>
+    <IndividualStripeFields stripeAccount={order.stripeAccount} onReady={onReady} />
+    {error && <p role="alert">{error}</p>}
+    <Button type="button" disabled={busy || !ready} onClick={() => void complete()}>Riprendi pagamento esistente</Button>
+  </div>;
+}
+
+export function CustomerOrdersShell({ followOnly = false }: { followOnly?: boolean }) {
   const api = useMemo(() => createIndividualApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const trackingApi = useMemo(() => createCustomerDeliveryTrackingApi(), []);
   const groups = useMemo(() => createGroupOrderingApi(), []);
   const updates = useCustomerOrderUpdates();
-  return <OperationalOrdersScreen api={api} pushApi={pushApi} trackingApi={trackingApi} {...updates} onReorder={order => reorderCustomerOrder(api, localStorage, order, groups)}
-    renderAdditions={order => <CustomerOrderAdditions api={api} groups={groups} order={order} />} />;
+  return <OperationalOrdersScreen api={api} pushApi={followOnly ? undefined : pushApi} trackingApi={trackingApi} {...updates}
+    onReorder={followOnly ? undefined : order => reorderCustomerOrder(api, localStorage, order, groups)}
+    renderPaymentRecovery={followOnly ? (order, onChanged) => <ExistingOrderPayment api={api} order={order} onChanged={onChanged} /> : undefined}
+    renderAdditions={followOnly ? undefined : order => <CustomerOrderAdditions api={api} groups={groups} order={order} />} />;
 }

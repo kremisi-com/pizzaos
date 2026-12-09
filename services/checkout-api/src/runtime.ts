@@ -54,6 +54,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       return event;
     };
     const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: mcpOrigin ? MCP_PUBLIC_ROUTES : undefined,
+      customerOrigin: config.orderingAuthOrigin,
       customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,

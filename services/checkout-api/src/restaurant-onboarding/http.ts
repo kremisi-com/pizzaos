@@ -3,7 +3,8 @@ import type {
   IndividualActor, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
   RestaurantBillingProfile, RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup,
   RestaurantCardSetupConfirmation, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice,
-  RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview
+  PlatformAiUsage, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView,
+  RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
 } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 
@@ -13,6 +14,8 @@ export interface RestaurantOnboardingPort {
   checkout(actor: IndividualActor): Promise<{ url: string }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
+  aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
+  siteVisibility(actor: IndividualActor, storeId: string, input: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   store(actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview>;
   connect(actor: IndividualActor, storeId: string, mode: "new" | "existing"): Promise<{ url: string }>;
   billingProfile(actor: IndividualActor, storeId: string): Promise<RestaurantBillingProfile>;
@@ -151,6 +154,13 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       async request => onboarding.existingGrowCheckout(await actor(request), request.params.id));
     routes.get<{ Querystring: { from?: string; to?: string } }>("/platform", { schema: { querystring: strict({ from: textField(10), to: textField(10) }) } },
       async request => onboarding.platform(await actor(request), request.query));
+    routes.get("/platform/ai-usage", async request => onboarding.aiUsage(await actor(request)));
+    routes.patch<{ Params: { id: string } }>("/stores/:id/site-visibility", async request => {
+      const current = await actor(request);
+      const { expectedRevision, hidden } = fields(request.body, ["expectedRevision", "hidden"]);
+      if (typeof hidden !== "boolean") invalid();
+      return onboarding.siteVisibility(current, identifier(request.params.id), { expectedRevision: identifier(expectedRevision), hidden });
+    });
     routes.get<{ Params: { id: string } }>("/stores/:id", async request => onboarding.store(await actor(request), request.params.id));
     routes.post<{ Params: { id: string }; Body: { mode: "new" | "existing" } }>("/stores/:id/connect",
       { schema: body({ mode: { type: "string", enum: ["new", "existing"] } }), preValidation: exactBody(["mode"]) },

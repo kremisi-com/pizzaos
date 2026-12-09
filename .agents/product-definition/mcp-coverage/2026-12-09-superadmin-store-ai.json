@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Oscuramento del sito della sede",
+      "reason": "Azione del superadmin dalla console Pizzerie, con conferma e verifica dello stato revisionato.",
+      "tools": [],
+      "coverage": "panel",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "0b55fa519a8374b797b424eb43e71cf729787830ef82795a60bbb50dc2199b0f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "2a827cbfb8d488ec2034713bd3c8f240e115c8883a7f74d6a4df6a6ba0cac93d"
+        },
+        {
+          "path": "apps/client/app/layout.tsx",
+          "digest": "731651d521ffab9efe1648109117ea07c9b6dcab0e85a1eed8234aaf5a9c64fb"
+        },
+        {
+          "path": "apps/client/app/ordina/checkout/page.tsx",
+          "digest": "ef87c38f6c49c2e350d8a997a33a992461d3368f68360a2892a1719fa15761cf"
+        },
+        {
+          "path": "apps/client/app/ordina/ordini/page.tsx",
+          "digest": "b5b14d8ca94e1960ab825328bd5fc0cc98ec432d77ba7dc087dd8cf6dc7acba5"
+        },
+        {
+          "path": "apps/client/src/composition/customer-orders-shell.tsx",
+          "digest": "7b96b5ca504098f3399c87afc34ec29b90904938352483dc11d5baa02959320a"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-host.ts",
+          "digest": "d910f9334cf7743e0faebcfaef43558ca06c60be3c279daac3de493bf29f7b14"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "36b9625d4ff7e69bc9cf4b0020150e8ca86e59c9042c58a010527797529cb416"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "ec7401d64470a8e25e5d8c3045e86ca2f0cb1f8a409499017e0bc61b9d4f80bd"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "473613c233f6ca80f609039343729c3bd2dc521424f8d9e20311764bfe5a31f2"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "a0affc3c8f97c19ac4d8806427b893b68efeeaf87c2bbe17b0e5b9bd32046d1c"
+        },
+        {
+          "path": "services/checkout-api/src/menu-http.ts",
+          "digest": "f5ff5f77496f7d89593e9d03a8e437935c1e30129f48c6be22f167ec90b25742"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "1ae9ac31a6c72e69c2560d1c9830e054b9452a2a67fbf3a25c963fa4241832ae"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-scope.ts",
+          "digest": "bd3fee5aad3a8cd8e2a12215d8d34d5ecf933fd5a8597c8200bf983c8bcc7bd3"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "ef50c52c13128670218a0343e06c61bf0ab537b86fa36c2cc86784b6492272f2"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "3bc9b0a2440b457856fe95ec2861af759a8b26a3be16cb49c2b916c8866be59f"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "c9d21d7b08a62eec9666795860e4a44de6da258305c726a58d3e435851d6e8fb"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/http.ts",
+          "digest": "ddb2f0ba6e15bc830ac78fda752ca893e7838b60814a917cf50d1971939fbaa1"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/projection.ts",
+          "digest": "f691b3ee8b4be3c92153056ace7fd67e9d20373a703ffa750e3a6863ad110d06"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "4be5d8363a92fe51da3c2079b8c629177a582ceccd3f6556f5b8c28170d74640"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "c69843575d209a1c7185d62a48ce0be4a983fbb7475d3b9ec42c21e0eacd3131"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "e4b971a291e9d2d7c16977af964c4da971921890ea8aa4020387e14f97aab435"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "e0974f2a5016fc511c5653b4f80da99036b1bda33c2ee1e639f81991a53127c4"
+        },
+        {
+          "path": "services/checkout-api/src/store-configuration-version.ts",
+          "digest": "dc8e91edb1bf8f0316bf34bdb0a179c08c04c897bbce4411ab45cabac878ce5a"
+        },
+        {
+          "path": "services/checkout-api/src/store-header.ts",
+          "digest": "60219b9491aa8437af894ca22ef7371d1af0e566fa2b1d14d333e038bd737177"
+        },
+        {
+          "path": "services/checkout-api/src/store-logo.ts",
+          "digest": "2aa9c709a56bf831a255338d68306feb25b484f8707a494256469da5902faada"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/http.ts",
+          "digest": "40066e7dfe99951293687fcbeb45d538e9c2f137ae5cac7037780ede99665c35"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "8b82839586aff0a017d90dd17d1b05172726f6dfa5233624e5482b7aa168a6cd"
+        }
+      ]
+    },
+    {
+      "feature": "Consumo AI della piattaforma",
+      "reason": "Riepilogo riservato della Dashboard PizzaOS e collegamento al portale OpenAI.",
+      "tools": [],
+      "coverage": "panel",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "0b55fa519a8374b797b424eb43e71cf729787830ef82795a60bbb50dc2199b0f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "2a827cbfb8d488ec2034713bd3c8f240e115c8883a7f74d6a4df6a6ba0cac93d"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "ec7401d64470a8e25e5d8c3045e86ca2f0cb1f8a409499017e0bc61b9d4f80bd"
+        },
+        {
+          "path": "services/checkout-api/src/ai-usage.ts",
+          "digest": "ea7810dfa3fdafa973168839658cb55f4277fb28e82b2c7ddbbd1154a2cfe4ed"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "e307f318aa50f35fcd79040a3ad8d1857c45c3015af0a17066168ad260bd6e1d"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "a4210ae42b6621570fac6a76f75086efdf29c4441fe92cb509c75a2d478f70b0"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation/contract.ts",
+          "digest": "a9f674a608ddf1ff9fc08267dbeeb25fc2670cf42331d9d5bfb765fb0c379b34"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation/index.ts",
+          "digest": "6cc3d6039efa31e526303a327c4bc5c75ab0c3ec45f1833829d6a82f696fcadf"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation/provider.ts",
+          "digest": "070dec4bef3149bb41066f85ddaea34498e12b90b463d93cae77b46d33e45413"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation/schema.ts",
+          "digest": "7aea902f44550d9d1bfc9d1293aba002f2e677231fd42cae2883b9204ff7de07"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "4be5d8363a92fe51da3c2079b8c629177a582ceccd3f6556f5b8c28170d74640"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "c69843575d209a1c7185d62a48ce0be4a983fbb7475d3b9ec42c21e0eacd3131"
+        }
+      ]
+    }
+  ]
+}

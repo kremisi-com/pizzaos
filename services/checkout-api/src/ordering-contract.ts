@@ -18,7 +18,7 @@ export interface OrderingState {
   providerCancellationConfirmations?: Record<string, true>;
   orderPush?: import("./order-push/contract").OrderPushState;
   groupPaymentNotifications?: GroupPaymentNotification[];
-  stores: Record<string, IndividualStore>;
+  stores: Record<string, IndividualStore & { siteVisibility?: import("@pizzaos/domain").RestaurantSiteVisibility }>;
   memberships: { storeId: string; email: string }[];
   orders: Record<string, IndividualOrder>;
   idempotency: Record<string, { hash: string; orderId: string }>;

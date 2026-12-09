@@ -336,6 +336,42 @@ test("the super admin navigates the console, keeps a filtered selection and read
   await expect(detailTitle).toBeVisible();
 });
 
+test("il superadmin legge il consumo AI e riconcilia l’oscuramento se perde la risposta", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  let visibility = { hidden: false, revision: "0" };
+  await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
+  await context.route(new RegExp(`${onboardingApi}/platform(?:\\?.*)?$`), route => route.fulfill({
+    json: { restaurants: [{ ...restaurant, siteVisibility: visibility }], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }
+  }));
+  await context.route(`${admin}${onboardingApi}/platform/ai-usage`, route => route.fulfill({
+    json: { month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 10, outputTokens: 20, totalTokens: 30, unmeasuredRequests: 1 }
+  }));
+  await context.route(`${admin}${onboardingApi}/stores/${restaurant.storeId}/site-visibility`, async route => {
+    expect(route.request().method()).toBe("PATCH");
+    const change = route.request().postDataJSON() as { expectedRevision: string; hidden: boolean };
+    expect(change.expectedRevision).toBe(visibility.revision);
+    visibility = { hidden: change.hidden, revision: change.hidden ? "1" : "2" };
+    if (change.hidden) {
+      await route.abort("connectionreset");
+    } else {
+      await route.fulfill({ json: visibility });
+    }
+  });
+
+  await page.goto(`${admin}/piattaforma`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Consumo AI" })).toBeVisible();
+  await expect(page.getByText("30", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Apri fatturazione OpenAI" })).toHaveAttribute("href", "https://platform.openai.com/account/billing");
+  await page.getByRole("link", { name: restaurant.name, exact: true }).click();
+  await page.getByRole("button", { name: "Oscura sito", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: restaurant.name }).getByText("Sito oscurato")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entra nella pizzeria" })).toBeVisible();
+  await page.getByRole("button", { name: "Riattiva sito", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Oscura sito", exact: true })).toBeVisible();
+  expect(visibility).toEqual({ hidden: false, revision: "2" });
+});
+
 test("all console routes require an administrative superadmin session on the admin host", async ({ context, page }) => {
   test.setTimeout(120_000);
   const pages = ["/piattaforma", "/piattaforma/pizzerie", "/piattaforma/canoni"];

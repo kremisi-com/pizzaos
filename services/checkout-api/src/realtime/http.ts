@@ -57,7 +57,7 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
         if (!own) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       }
       if (kind === "public-store") {
-        const found = await readOrdering(options.repository, state => Object.hasOwn(state.stores, id),
+        const found = await readOrdering(options.repository, state => Object.hasOwn(state.stores, id) && !state.stores[id].siteVisibility?.hidden,
           { kind: "store", operation: "catalog", storeId: id });
         if (!found) throw new OrderingError("not_found", "Sede non disponibile.");
       } else if (kind === "customer" && id === (actor?.id ?? guestId)) {

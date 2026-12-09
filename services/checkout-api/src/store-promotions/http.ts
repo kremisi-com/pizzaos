@@ -45,9 +45,9 @@ export function registerStorePromotionRoutes(app: FastifyInstance, options: { of
       return { imageId: await options.images.save(request.params.id, { type, bytes: request.body }) };
     });
     routes.get<{ Params: { id: string; imageId: string } }>("/v1/pilot/stores/:id/offer-images/:imageId", async (request, reply) => {
-      const access = await options.offers.imageAccess(await options.authenticate(request), request.params.id, request.params.imageId);
+      await options.offers.imageAccess(await options.authenticate(request), request.params.id, request.params.imageId);
       const image = await options.images?.get(request.params.id, request.params.imageId); if (!image) throw new OrderingError("not_found", "Immagine non trovata.");
-      return reply.type(image.type).header("x-content-type-options", "nosniff").header("cache-control", access === "published" ? "public, max-age=300" : "no-store").send(image.bytes);
+      return reply.type(image.type).header("x-content-type-options", "nosniff").header("cache-control", "no-store").send(image.bytes);
     });
     if (options.generation) {
       const generation = options.generation; const path = "/v1/pilot/stores/:id/offer-image-generation";

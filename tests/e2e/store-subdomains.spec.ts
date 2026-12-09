@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import type { GroupOrderingApi } from "@pizzaos/domain";
+import type { GroupOrderingApi, IndividualCheckoutResult, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 
 const client = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3901";
 const admin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3902";
 const assigned = "https://lapizzaspeciale.pizzaos.app";
 const unassigned = "https://sede-non-configurata.pizzaos.app";
 const legacy = "https://bella-napoli.pizzaos.app";
+const service = process.env.PIZZAOS_E2E_SERVICE_URL ?? "http://127.0.0.1:3904";
 
 test.beforeEach(async ({ context }) => {
   // The browser uses the actual public URL shape. Route the fixture hosts only
@@ -100,4 +101,62 @@ test("Bella Napoli conserva il pilota fino all’assegnazione e poi apre solo la
   await expect(page.getByRole("button", { name: "Aggiungi Marinara", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toHaveCount(0);
   await expect(selector).toHaveCount(0);
+});
+
+test("l’oscuramento chiude il menu e conserva lo storico privato sullo stesso sottodominio", async ({ context, page, request }) => {
+  test.setTimeout(240_000);
+  await context.route(url => /(^|\.)(googletagmanager|google-analytics|clarity)\.com$/.test(url.hostname), route => route.abort());
+  const headers = { origin: assigned, "x-pizzaos-origin": assigned,
+    "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", cookie: "pizzaos-e2e-actor=alice" };
+  const adminHeaders = { ...headers, origin: admin, "x-pizzaos-origin": admin, cookie: "pizzaos-e2e-actor=superadmin" };
+  let revision = "0";
+  const changeVisibility = async (hidden: boolean) => {
+    const response = await request.patch(`${service}/v1/pilot/restaurant-onboarding/stores/roma/site-visibility`, {
+      headers: adminHeaders, data: { expectedRevision: revision, hidden }
+    });
+    expect(response.ok()).toBe(true);
+    revision = (await response.json() as { revision: string }).revision;
+  };
+  const profile = await request.get(`${service}/v1/pilot/stores/roma`, { headers: adminHeaders });
+  expect(profile.ok()).toBe(true);
+  const current = await profile.json() as IndividualStore;
+  if (!current.orderingSubdomain) {
+    const saved = await request.put(`${service}/v1/pilot/stores/roma`, {
+      headers: adminHeaders, data: { ...current, orderingSubdomain: "lapizzaspeciale" }
+    });
+    expect(saved.ok()).toBe(true);
+  }
+  const catalog = await request.get(`${service}/v1/pilot/stores/roma`, { headers });
+  expect(catalog.ok()).toBe(true);
+  const store = await catalog.json() as IndividualStore;
+  const cart = { storeId: store.id, mode: "pickup", slotId: store.slots[0]?.id, notes: "",
+    lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
+  const quote = await request.post(`${service}/v1/pilot/quote`, { headers, data: { cart } });
+  expect(quote.ok()).toBe(true);
+  const checkout = await request.post(`${service}/v1/pilot/checkouts`, { headers, data: {
+    cart, fingerprint: (await quote.json() as IndividualQuote).fingerprint, phone: "+393331234567",
+    method: "cash", idempotencyKey: "hidden-site-existing-order"
+  } });
+  expect(checkout.ok()).toBe(true);
+  const { order } = await checkout.json() as IndividualCheckoutResult;
+  const setCustomer = (value: string) => context.addCookies([
+    { name: "pizzaos-e2e-actor", value, url: assigned, httpOnly: true, secure: true }
+  ]);
+  await setCustomer("alice");
+  await changeVisibility(true);
+  try {
+    await page.goto(`${assigned}/ordina`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Sito ordini temporaneamente non disponibile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Il menu" })).toHaveCount(0);
+    await page.goto(`${assigned}/ordina/ordini`, { waitUntil: "domcontentloaded" });
+    const privateOrder = page.getByRole("article", { name: `Ordine ${order.id}`, exact: true });
+    await expect(privateOrder).toBeVisible({ timeout: 60_000 });
+    await setCustomer("bob");
+    const history = page.waitForResponse(response => response.url() === `${assigned}/api/pilot/v1/pilot/orders`);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    expect(await (await history).json()).toEqual([]);
+    await expect(privateOrder).toHaveCount(0);
+  } finally {
+    await changeVisibility(false);
+  }
 });

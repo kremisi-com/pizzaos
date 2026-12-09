@@ -39,10 +39,10 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
 
 export function requireRestaurantOrderAccess(state: OrderingState, storeId: string, method?: "card" | "cash"): string | undefined {
   const access = state.__context?.restaurantAccess?.[storeId];
-  if (!access) return undefined;
-  if (!access.open) {
+  if (state.stores[storeId]?.siteVisibility?.hidden || access?.open === false) {
     throw new OrderingError("ordering_suspended", "La sede non accetta nuovi ordini in questo momento.");
   }
+  if (!access) return undefined;
   if (method === "card") {
     if (!access.card || !access.stripeAccount) {
       throw new OrderingError("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");

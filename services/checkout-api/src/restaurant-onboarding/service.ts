@@ -7,6 +7,8 @@ import {
 } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
+import { readOrdering } from "../ordering-read";
+import { readPlatformAiUsage } from "../ai-usage";
 import { createRestaurantBilling, growPlan } from "./billing";
 import { createRestaurantBillingProfile } from "./billing-profile";
 import { billingStatus } from "./billing-state";
@@ -19,6 +21,7 @@ import { createRestaurantSelfServicePayments } from "./self-service-payments";
 
 const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
 const iso = (value: Date | null | undefined) => value?.toISOString() ?? null;
+const initialVisibility = { hidden: false, revision: "0" };
 
 function registrationView(row?: RegistrationRow): RestaurantRegistrationView {
   return {
@@ -132,9 +135,11 @@ export function createRestaurantOnboarding(options: {
       superadmin(actor);
       const now = new Date();
       const { from, to } = rangeOf(range, now);
-      const [registrations, stores, documents] = await Promise.all([
+      const [registrations, stores, documents, visibility] = await Promise.all([
         pool.query<RegistrationRow>("SELECT * FROM pizzaos_restaurant_onboarding ORDER BY created_at DESC"),
-        ordering.stores(actor), listInvoices(pool)
+        ordering.stores(actor), listInvoices(pool),
+        readOrdering(repository, state => new Map(Object.values(state.stores).map(store => [store.id, store.siteVisibility ?? initialVisibility])),
+          { kind: "identity", operation: "session", actorId: actor.id, superadmin: true })
       ]);
       const invoices = new Map<string, RestaurantInvoice[]>();
       let collectedCents = 0;
@@ -155,9 +160,29 @@ export function createRestaurantOnboarding(options: {
       });
       for (const store of storeById.values()) restaurants.push(overview(undefined, store, true, [], now, true));
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
+      for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
           && row.period_ends_at > now && row.period_ends_at <= renewThrough && billingStatus(billingState(row), now) === "active").length };
+    },
+    async siteVisibility(actor, storeId, input) {
+      superadmin(actor);
+      return repository.transact(state => {
+        const store = Object.hasOwn(state.stores, storeId) ? state.stores[storeId] : undefined;
+        if (!store) throw new OrderingError("not_found", "Sede non trovata.");
+        const current = store.siteVisibility ?? initialVisibility;
+        if (input.expectedRevision !== current.revision) {
+          throw new OrderingError("revision_conflict", "La visibilità del sito è cambiata. Verifica lo stato e riprova.");
+        }
+        if (input.hidden === current.hidden) return current;
+        const next = { hidden: input.hidden, revision: randomUUID() };
+        store.siteVisibility = next;
+        return next;
+      }, { kind: "store", operation: "site-visibility", storeId, actorId: actor.id });
+    },
+    aiUsage(actor) {
+      superadmin(actor);
+      return readPlatformAiUsage(pool, new Date());
     },
     store: storeView,
     connect: connect.connect,

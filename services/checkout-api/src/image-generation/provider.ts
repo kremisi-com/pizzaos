@@ -1,6 +1,17 @@
 import sharp from "sharp";
 import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImage } from "../menu-images";
 import type { ImageGenerationProvider } from "./contract";
+import type { AiTokenUsage } from "../ai-usage";
+
+function readUsage(response: object): AiTokenUsage | undefined {
+  if (!("usage" in response) || !response.usage || typeof response.usage !== "object") return;
+  const usage = response.usage as Record<string, unknown>;
+  const { input_tokens: input, output_tokens: output, total_tokens: total } = usage;
+  if (typeof input === "number" && typeof output === "number" && typeof total === "number"
+    && [input, output, total].every(value => Number.isSafeInteger(value) && value >= 0) && total === input + output) {
+    return { input, output, total };
+  }
+}
 
 /** Messages are deliberately safe for operators; provider bodies and credentials never escape. */
 export class ImageGenerationProviderError extends Error {
@@ -10,7 +21,7 @@ export class ImageGenerationProviderError extends Error {
 export function createOpenAIImageProvider(apiKey: string | undefined, transport: typeof fetch = fetch): ImageGenerationProvider & { available: boolean } {
   return {
     available: Boolean(apiKey?.trim()),
-    async generate({ prompt, source }): Promise<MenuImage> {
+    async generate({ prompt, source, meter }): Promise<MenuImage> {
       if (!apiKey?.trim()) throw new ImageGenerationProviderError("Generazione immagini non configurata. Contatta l’amministratore.");
       const settings = { model: "gpt-image-2.6-flare", quality: "low", size: "1024x1024", n: 1, output_format: "webp" };
       let body: string | FormData;
@@ -27,6 +38,7 @@ export function createOpenAIImageProvider(apiKey: string | undefined, transport:
         body = JSON.stringify({ ...settings, prompt });
       }
       let response: Response;
+      await meter?.beforeSend(settings.model);
       try {
         response = await transport(`https://api.openai.com/v1/images/${source ? "edits" : "generations"}`, {
           method: "POST", headers, body, signal: AbortSignal.timeout(180_000), redirect: "error"
@@ -55,6 +67,10 @@ export function createOpenAIImageProvider(apiKey: string | undefined, transport:
           chunks.push(next.value);
         }
         const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (value && typeof value === "object") {
+          const usage = readUsage(value);
+          if (usage) await meter?.received(usage);
+        }
         if (!value || typeof value !== "object" || !("data" in value) || !Array.isArray(value.data)) throw new Error("Invalid image response");
         const first: unknown = value.data[0];
         if (!first || typeof first !== "object" || !("b64_json" in first) || typeof first.b64_json !== "string"

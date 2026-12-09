@@ -14,6 +14,7 @@ export interface OrderingSites {
 export interface OrderingSite {
   storeId: string;
   name: string;
+  hidden?: boolean;
   headerImageId?: string | null;
   logoImageId?: string | null;
   logoBackgroundColor?: string | null;
@@ -36,6 +37,7 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
   return readOrdering(sites.repository, state => {
     const store = Object.values(state.stores).find(candidate => candidate.orderingSubdomain === subdomain && state.__context?.restaurantAccess?.[candidate.id]?.published !== false);
     return store ? { storeId: store.id, name: store.name,
+      ...(store.siteVisibility?.hidden ? { hidden: true } : {}),
       ...(store.headerImageId !== undefined ? { headerImageId: store.headerImageId } : {}),
       ...(store.logoImageId !== undefined ? { logoImageId: store.logoImageId } : {}),
       ...(store.clientPalette !== undefined ? { clientPalette: store.clientPalette } : {}),
@@ -65,6 +67,13 @@ const groupRoutes = new Set([
   `POST ${pilot}/groups/:id/remove-participant`, `POST ${pilot}/groups/:id/close`,
   `POST ${pilot}/groups/:id/quote`, `POST ${pilot}/groups/:id/checkout`, `POST ${pilot}/groups/:id/recover`
 ]);
+const hiddenSiteRoutes = new Set([
+  `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/orders`,
+  `GET ${pilot}/orders/:id/tracking`, `POST ${pilot}/orders/:id/reconcile`,
+  `POST ${pilot}/orders/:id/actions`, `PATCH ${pilot}/orders/:id/notes`, `POST ${pilot}/realtime/subscriptions`,
+  `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`,
+  `POST ${pilot}/groups/:id/payments/:paymentId/reconcile`, `POST ${pilot}/groups/:id/recover`
+]);
 
 export async function authorizeOrderingSiteRoute(
   request: FastifyRequest, site: OrderingSite, sites: OrderingSites, customerId: () => Promise<string | undefined>
@@ -72,6 +81,7 @@ export async function authorizeOrderingSiteRoute(
   const route = `${request.method} ${request.routeOptions.url}`;
   const unavailable = () => new OrderingError("not_found", "Percorso non disponibile per questa sede.");
   if (request.routeOptions.url === "/api/pilot/auth/*") return;
+  if (site.hidden && !hiddenSiteRoutes.has(route)) throw unavailable();
   if (route === `GET ${pilot}/push` || route === `POST ${pilot}/push/subscriptions` || route === `POST ${pilot}/push/unsubscribe`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
     if (value?.storeId !== site.storeId) throw unavailable();

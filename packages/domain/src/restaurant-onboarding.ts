@@ -99,6 +99,17 @@ export type RestaurantPublication =
   | { status: "pilot" | "published" | "ready"; blockers: [] }
   | { status: "blocked"; blockers: RestaurantPublicationBlocker[] };
 
+export interface RestaurantSiteVisibility { hidden: boolean; revision: string }
+export interface RestaurantSiteVisibilityChange { hidden: boolean; expectedRevision: string }
+export interface PlatformAiUsage {
+  month: string;
+  trackingSince: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  unmeasuredRequests: number;
+}
+
 export interface RestaurantStoreOverview {
   storeId: string | null;
   registrationId: string | null;
@@ -114,6 +125,7 @@ export interface RestaurantStoreOverview {
   canPublish: boolean;
   /** Requisiti di pubblicazione condivisi soltanto con il superadmin. */
   publication?: RestaurantPublication;
+  siteVisibility?: RestaurantSiteVisibility;
   canManage: boolean;
   canManageBilling?: boolean;
   canStartExistingGrowCheckout?: boolean;

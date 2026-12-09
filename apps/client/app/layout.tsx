@@ -29,12 +29,14 @@ interface RootLayoutProps
 export default async function RootLayout(props: RootLayoutProps): Promise<ReactElement>
 {
   const surface = "client";
-  const host = await resolveClientHost((await headers()).get("host"));
+  const requestHeaders = await headers();
+  const host = await resolveClientHost(requestHeaders.get("host"));
   const site = host?.storefront ? host.site ?? await checkOrderingSite(host.origin)
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
   const demo = site === "ready" && !host?.storefront && await getExperienceMode((await cookies()).toString()) === "demo";
 
   const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin) : undefined;
+  const privateOrderPage = site === "hidden" && requestHeaders.get("x-pizzaos-private-order-page") === "1";
 
   return (
     <html lang="it">
@@ -52,7 +54,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>
           <div data-client-route style={{ display: "contents" }}>
-          {site === "ready" ? (demo ? <ClientApiProvider>{props.children}</ClientApiProvider> : props.children) :
+          {site === "ready" || privateOrderPage ? (demo ? <ClientApiProvider>{props.children}</ClientApiProvider> : props.children) :
             <section style={{ maxWidth: "36rem", margin: "4rem auto", padding: "0 1.5rem" }}>
               <h1>{site === "unassigned" ? "Sito ordini non configurato" : "Sito ordini temporaneamente non disponibile"}</h1>
               <p>{site === "unassigned" ? "Verifica l’indirizzo con il ristorante." : "Riprova tra qualche minuto."}</p>

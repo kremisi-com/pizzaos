@@ -23,6 +23,18 @@ Gli incassi sommano i pagamenti fattura confermati nel periodo selezionato, nel 
 
 Il super admin può disdire a fine periodo o ripristinare il rinnovo prima della scadenza. Se Stripe ha già cambiato lo stato, la dashboard mostra lo stato riconciliato e richiede una nuova azione. Quando il super admin entra nella sede, la fascia con il nome della pizzeria rimane visibile e offre il ritorno alla piattaforma. I collaboratori conservano l'accesso operativo sulle sedi assegnate. Fatture e azioni finanziarie sono riservate ai ruoli previsti dal contratto.
 
+## Oscuramento del sito di una sede
+
+In **Pizzerie**, il superadmin apre una sede già creata e conferma **Oscura sito**. L’elenco mostra **Sito oscurato**. Il menu, le promozioni e le immagini pubbliche diventano indisponibili e il servizio rifiuta nuovi ordini e pagamenti. Gli operatori possono continuare a lavorare dalla sede. I clienti autorizzati possono accedere allo storico, seguire gli ordini e completare i pagamenti già impegnati.
+
+**Riattiva sito** ripristina le regole ordinarie di pubblicazione e ordinazione della sede. Il servizio mantiene l’indirizzo pubblico e i dati e confronta la revisione dell’oscuramento nella stessa transazione che aggiorna la sede. Dopo un conflitto o una risposta persa, il pannello rilegge lo stato prima di consentire un altro comando.
+
+## Consumo AI della piattaforma
+
+**Dashboard PizzaOS → Consumo AI** mostra i token rilevati in ingresso, in uscita e in totale per il mese corrente in Europe/Rome. Indica l’inizio della rilevazione e quante richieste inviate nel mese sono prive di conteggio. Le generazioni per catalogo e promozioni contribuiscono allo stesso riepilogo. La funzione è di monitoraggio. **Apri fatturazione OpenAI** apre il saldo prepagato nel portale del provider.
+
+I [contratti locali](../../../services/checkout-api/src/superadmin-store-ai.contract.test.ts) verificano permessi, revisione, accesso agli ordini e conteggio con risposte simulate. Il [flusso browser](../../../tests/e2e/operational-domains.spec.ts) verifica i comandi e il riquadro nel pannello. Il collaudo nel pilota richiede il rilascio coordinato e una generazione reale.
+
 ## Associazione di una sede già pubblicata nel pilota
 
 Per una sede pilota già pubblicata l'operazione amministrativa può preparare Grow sull'ID esistente, con un account titolare già verificato e abilitato sulla sede. Il titolare usa il Checkout sandbox del flusso di registrazione e collega Stripe per gli ordini dalla schermata Integrazioni. Il sito continua a usare le regole del pilota mentre manca uno dei due passaggi. Quando il servizio ha confermato il primo pagamento, il canone attivo e l'abilitazione del conto Connect, Billing o Connect attivano le regole Grow nella propria transazione. Gli ordini successivi seguono le regole del canone. Identità, sottodominio, menu, permessi e storico appartengono alla sede originaria.

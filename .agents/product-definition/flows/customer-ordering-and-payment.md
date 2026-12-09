@@ -1,5 +1,7 @@
 # Ordinazione cliente e pagamento
 
+Quando il superadmin [oscura il sito](restaurant-onboarding.md#oscuramento-del-sito-di-una-sede), il cliente può seguire gli ordini già ricevuti e recuperare i relativi pagamenti attraverso **Ordini**. Il servizio rifiuta nuovi ordini e nuovi impegni economici.
+
 La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata senza header/contenuto o messaggi visibili, firma e navbar nel viewport. I marker restano continui fra shell e catalogo; con dati validi i refresh non aggiungono una pizza o il normale messaggio connecting. Errori e retry restano visibili. [Regole e verifica dell’incremento](../../design/2026-12-05-unified-loading/design.md).
 
 ## Continuità dei caricamenti operativi

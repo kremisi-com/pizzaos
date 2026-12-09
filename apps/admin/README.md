@@ -50,6 +50,8 @@ La sidebar della console super admin collega Dashboard (`/piattaforma`), Pizzeri
 
 La pagina Canoni mostra le fatture di tutte le pizzerie per data di emissione. Gli incassi seguono la data di pagamento. Il dettaglio della singola sede conserva lo storico. Le tre pagine si verificano nell'harness locale di `playwright.operational-domains.config.ts`.
 
+Dal dettaglio di una sede già creata il superadmin può oscurare e riattivare il sito. La Dashboard mostra il consumo AI rilevato nel mese corrente e collega la fatturazione OpenAI. [Flussi della console](../../.agents/product-definition/flows/restaurant-onboarding.md#oscuramento-del-sito-di-una-sede).
+
 ## Shared Dependencies
 
 - `@pizzaos/brand`

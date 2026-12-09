@@ -13,13 +13,13 @@ export function registerStoreHeaderRoutes(app: FastifyInstance, options: {
 }) {
   const { service, authenticate, menuImages } = options;
   const path = "/v1/pilot/stores/:id/header-images";
-  async function operator(request: FastifyRequest, storeId: string) {
+  async function operator(actor: IndividualActor | null, storeId: string) {
     if (!service.menu) throw new OrderingError("service_unavailable", "Caricamento immagine header non disponibile.");
-    await service.menu.imageAccess(await authenticate(request), storeId);
+    await service.menu.imageAccess(actor, storeId);
   }
   app.post<{ Params: { id: string }; Body: Buffer }>(path, { bodyLimit: STORE_LOGO_MAX_BYTES }, async request => {
     const { id } = request.params;
-    await operator(request, id);
+    await operator(await authenticate(request), id);
     if (!menuImages) throw new OrderingError("service_unavailable", "Caricamento immagine header non disponibile.");
     if (!Buffer.isBuffer(request.body)) throw new OrderingError("invalid_input", "Immagine header non valida.");
     const image = await optimizeStoreHeader({ type: request.headers["content-type"]?.split(";", 1)[0]?.trim() ?? "", bytes: request.body });
@@ -28,11 +28,11 @@ export function registerStoreHeaderRoutes(app: FastifyInstance, options: {
   });
   app.get<{ Params: { id: string; imageId: string } }>(`${path}/:imageId`, async (request, reply) => {
     const { id, imageId } = request.params;
-    const active = (await service.catalog(id, null)).headerImageId === imageId;
-    if (!active) await operator(request, id);
+    const actor = await authenticate(request);
+    if ((await service.catalog(id, actor)).headerImageId !== imageId) await operator(actor, id);
     const image = await menuImages?.get(id, imageId);
     if (!image) throw new OrderingError("not_found", "Immagine header non trovata.");
     return reply.type(image.type).header("x-content-type-options", "nosniff")
-      .header("cache-control", active ? "public, max-age=300" : "no-store").send(image.bytes);
+      .header("cache-control", "no-store").send(image.bytes);
   });
 }

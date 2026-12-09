@@ -1,8 +1,8 @@
 import type {
   RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
   RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
-  RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
-  RestaurantRegistrationView, RestaurantStoreOverview
+  PlatformAiUsage, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
+  RestaurantRegistrationView, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
 } from "@pizzaos/domain";
 
 const basePath = "/api/pilot/v1/pilot/restaurant-onboarding";
@@ -41,6 +41,9 @@ function invoicePath(storeId: string, invoiceId: string) {
 }
 
 export const restaurantOnboardingApi = {
+  aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
+  siteVisibility: (storeId: string, input: RestaurantSiteVisibilityChange) =>
+    request<RestaurantSiteVisibility>(`${storePath(storeId)}/site-visibility`, "PATCH", input),
   registration: (signal?: AbortSignal) => request<RestaurantRegistrationView>("/registration", "GET", undefined, signal),
   register: (input: RestaurantRegistrationInput) => request<RestaurantRegistrationView>("/registration", "PUT", input),
   checkout: () => request<{ url: string }>("/registration/checkout", "POST", {}),

@@ -87,7 +87,7 @@ function email(value: unknown): string {
 }
 function hash(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 function copy<T>(value: T): T { return structuredClone(value); }
-function getStore(state: OrderingState, id: string): IndividualStore {
+function getStore(state: OrderingState, id: string): OrderingState["stores"][string] {
   text(id);
   const store = Object.hasOwn(state.stores, id) ? state.stores[id] : undefined;
   if (!store) fail("not_found", "Sede non trovata.");
@@ -869,20 +869,22 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
     }
   }
-  function visibleStore(state: State, store: IndividualStore, actor?: IndividualActor | null): IndividualStore {
+  function visibleStore(state: State, store: OrderingState["stores"][string], actor?: IndividualActor | null): IndividualStore {
     const instant = now().getTime();
     ensureCalendar(state, store, instant);
     const operatorView = member(state, actor, store.id);
+    const { siteVisibility, ...visible } = copy(store);
     if (operatorView) {
-      const operatorStore = { ...copy(store), openingHours: store.orderSchedule?.days.map(day => ({
+      const operatorStore = { ...visible, openingHours: store.orderSchedule?.days.map(day => ({
         weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
       })), configurationRevision: storeConfigurationVersion(store) };
       return store.orderSchedule ? {
         ...operatorStore, slots: remainingSlots(state, store, instant), protectedOrderDates: protectedOrderDates(state, store, instant)
       } : operatorStore;
     }
+    if (siteVisibility?.hidden) fail("not_found", "Sede non disponibile.");
     const reserved = ingredientsReserved(state, store.id);
-    const publicStore = copy(store);
+    const publicStore = visible;
     const restaurantAccess = state.__context?.restaurantAccess?.[store.id];
     if (restaurantAccess) {
       if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");
@@ -1318,7 +1320,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           prepareSandwichMenu(draft, next.ingredients, invalid);
         }
         if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
-        const saved = copy(next);
+        const saved: OrderingState["stores"][string] = copy(next);
+        delete saved.siteVisibility;
+        if (existing?.siteVisibility) saved.siteVisibility = existing.siteVisibility;
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
         delete saved.protectedOrderDates;
         delete saved.configurationRevision;
@@ -1568,7 +1572,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const store = getStore(state, storeId);
           if (imageId !== undefined) {
             identifier(imageId);
-            if (store.products.some(product => product.imageId === imageId)) return "published";
+            if (!store.siteVisibility?.hidden && store.products.some(product => product.imageId === imageId)) return "published";
             if (!member(state, actor, storeId)) fail("not_found", "Foto non trovata.");
           } else operator(state, actor, storeId);
           return "private";
@@ -1596,7 +1600,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         : state.memberships.filter(item => item.email.toLowerCase() === actor.email.trim().toLowerCase()).map(item => item.storeId) }), { kind: "identity", operation: "session", actorId: actor.id, actorEmail: actor.email, superadmin: isSuper(actor) });
     },
     async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores)
-      .filter(store => state.__context?.restaurantAccess?.[store.id]?.published !== false || member(state, actor, store.id))
+      .filter(store => (!store.siteVisibility?.hidden && state.__context?.restaurantAccess?.[store.id]?.published !== false) || member(state, actor, store.id))
       .map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
     async quote(cart, actor) { const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals }); },

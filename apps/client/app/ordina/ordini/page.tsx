@@ -1,5 +1,8 @@
 import { CustomerOrdersShell } from "@/composition/customer-orders-shell";
+import { checkOrderingSite, resolveClientHost } from "@/composition/ordering-host";
+import { headers } from "next/headers";
 
-export default function CustomerOrdersPage() {
-  return <CustomerOrdersShell />;
+export default async function CustomerOrdersPage() {
+  const host = await resolveClientHost((await headers()).get("host"));
+  return <CustomerOrdersShell followOnly={host?.storefront && (host.site ?? await checkOrderingSite(host.origin)) === "hidden"} />;
 }

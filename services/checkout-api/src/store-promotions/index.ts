@@ -44,7 +44,15 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
   function find(state: OfferOrderingState, storeId: string, promotionId: string) { id(promotionId); const item = offerCollection(state, storeId).items.find(item => item.id === promotionId); if (!item) throw new OrderingError("not_found", "Promozione non trovata."); return item; }
   function mutable(state: OfferOrderingState, storeId: string) { return (state.storeOffers ??= {})[storeId] ??= offerCollection(state, storeId); }
   function requireRevision(item: StorePromotion, input: { revision: number }) { shape(input, ["revision"]); revision(input.revision); if (item.revision !== input.revision) throw new OrderingError("revision_conflict", "La promozione è cambiata. Conserva le modifiche e rileggi i dati."); }
-  function getPublic(state: OfferOrderingState, storeId: string, promotionId: string) { const item = find(state, storeId, promotionId); if (!activeOffer(item, now())) throw new OrderingError("not_found", "Promozione non disponibile."); return publicOffer(item); }
+  function publicStore(state: OfferOrderingState, storeId: string) {
+    if (store(state, storeId).siteVisibility?.hidden) throw new OrderingError("not_found", "Sede non disponibile.");
+  }
+  function getPublic(state: OfferOrderingState, storeId: string, promotionId: string) {
+    publicStore(state, storeId);
+    const item = find(state, storeId, promotionId);
+    if (!activeOffer(item, now())) throw new OrderingError("not_found", "Promozione non disponibile.");
+    return publicOffer(item);
+  }
   function contextIn(state: OfferOrderingState, storeId: string, promotion: PublicStorePromotion, snapshots?: OfferActivationRecord["products"]): StorePromotionContext {
     const source = store(state, storeId); const current = inventoryExtraProducts(source);
     const target = promotion.productId;
@@ -113,7 +121,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     }, select(storeId, "write", actor)),
     list: (storeId: string) => readOrdering(repository, (state: OfferOrderingState) => { store(state, storeId); const data = offerCollection(state, storeId); return [...data.items].sort((a, b) => data.homeOrder.indexOf(a.id) - data.homeOrder.indexOf(b.id)).filter(item => activeOffer(item, now())).map(publicOffer); }, select(storeId, "read")),
     schedule: (storeId: string) => readOrdering(repository, (state: OfferOrderingState) => {
-      store(state, storeId); const data = offerCollection(state, storeId); const at = now();
+      publicStore(state, storeId); const data = offerCollection(state, storeId); const at = now();
       const sorted = [...data.items].sort((a, b) => data.homeOrder.indexOf(a.id) - data.homeOrder.indexOf(b.id));
       const instants = sorted.filter(item => item.published && !item.suspended).flatMap(item => [item.published!.startsAt, item.published!.endsAt])
         .filter((value): value is string => value !== null && Date.parse(value) > at.getTime()).sort((a, b) => Date.parse(a) - Date.parse(b));
@@ -121,6 +129,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     }, select(storeId, "read")),
     context: (storeId: string, promotionId: string) => readOrdering(repository, (state: OfferOrderingState) => contextIn(state, storeId, getPublic(state, storeId, promotionId)), select(storeId, "read")),
     activationContext: (access: GroupAccess, storeId: string, activationId: string) => readOrdering(repository, (state: OfferOrderingState) => {
+      publicStore(state, storeId);
       const grant = state.offerActivations?.[activationId];
       const groups = (state as OfferOrderingState & { groups?: Record<string, { storeId: string; participants: { host: boolean; actorId?: string; capabilityHash?: string }[] }> }).groups;
       const principals = offerPrincipals(access); const group = grant?.groupId ? groups?.[grant.groupId] : undefined;
@@ -134,6 +143,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       const activationId = offerHash([principals[0], storeId, input.requestId]);
       const candidates = principals.map(principal => offerHash([principal, storeId, input.requestId]));
       return repository.transact((state: OfferOrderingState) => {
+        publicStore(state, storeId);
         const grants = state.offerActivations ??= {}; const fingerprint = offerHash([promotionId, input]); const previous = candidates.map(id => grants[id]).find(grant => grant && grant.principals.some(principal => principals.includes(principal)));
         if (previous) { if (previous.fingerprint !== fingerprint) throw new OrderingError("idempotency_conflict", "La richiesta è già associata a un’altra scelta."); return { id: previous.id, promotion: structuredClone(previous.promotion), line: structuredClone(previous.line) }; }
         const promotion = getPublic(state, storeId, promotionId); const source = store(state, storeId);
@@ -162,7 +172,8 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       }, { ...select(storeId, "activate", access.actor, activationId, input.groupId), offerActivationIds: candidates });
     },
     imageAccess: (actor: IndividualActor | null, storeId: string, imageId?: string) => readOrdering(repository, (state: OfferOrderingState) => {
-      if (imageId && offerCollection(state, storeId).items.some(item => activeOffer(item, now()) && item.published?.imageId === imageId)) return "published" as const;
+      if (imageId && !store(state, storeId).siteVisibility?.hidden
+        && offerCollection(state, storeId).items.some(item => activeOffer(item, now()) && item.published?.imageId === imageId)) return "published" as const;
       authorize(state, actor, storeId); return "private" as const;
     }, select(storeId, "read", actor)),
     generationContext: (actor: IndividualActor | null, storeId: string, promotionId: string, productId: string) => readOrdering(repository, (state: OfferOrderingState) => {

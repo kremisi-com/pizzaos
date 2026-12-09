@@ -32,6 +32,7 @@ export interface OrderingHttpOptions {
   connectWebhook?: (body: Buffer, signature: string) => Promise<void>;
   diagnostics?: Diagnostics;
   orderingSites?: OrderingSites;
+  customerOrigin?: string;
   deliveryAddressAutocomplete?: DeliveryAddressAutocomplete;
   deliveryAddressLocation?: DeliveryAddressLocation;
   beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
@@ -187,6 +188,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.get("/v1/pilot/ordering-site", async request => {
     const site = requestSites.get(request);
     if (!site) throw new OrderingError("not_found", "Il sito ordini di questa sede non è configurato.");
+    if (site.hidden) return { hidden: true };
     return site;
   });
   app.get("/v1/pilot/session", async request => {
@@ -195,10 +197,11 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   app.get("/v1/pilot/stores", async request => {
     const site = requestSites.get(request);
-    return site ? [await service.catalog(site.storeId)] : service.stores(await authenticate(request));
+    const publicOrigin = options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin;
+    return site ? [await service.catalog(site.storeId)] : service.stores(publicOrigin ? null : await authenticate(request));
   });
   app.get<{ Params: { id: string } }>("/v1/pilot/stores/:id", async request => service.catalog(request.params.id,
-    requestSites.has(request) ? null : await authenticate(request)));
+    requestSites.has(request) || (options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin) ? null : await authenticate(request)));
   app.post<{ Params: { id: string }; Body: { query?: unknown } | null }>(deliveryAddressSearch, { bodyLimit: 4096 }, async request => {
     const body = request.body;
     const query = typeof body?.query === "string" && Object.keys(body).length === 1 ? body.query.trim() : "";

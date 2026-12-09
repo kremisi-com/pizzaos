@@ -22,7 +22,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
   const operations: Record<string, readonly string[]> = {
     "store-offers": ["read", "write", "activate"],
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
-    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite"],
+    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite", "site-visibility"],
     pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
     group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],

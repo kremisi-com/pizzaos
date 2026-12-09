@@ -77,6 +77,15 @@ async function setup() {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
     }),
+    aiUsage: vi.fn(async (actor: IndividualActor) => {
+      requireActor(actor, root);
+      return { month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0 };
+    }),
+    siteVisibility: vi.fn(async (actor: IndividualActor, storeId: string, input: { expectedRevision: string; hidden: boolean }) => {
+      requireActor(actor, root);
+      requireStore(storeId);
+      return { revision: "1", hidden: input.hidden };
+    }),
     store: vi.fn(async (actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview> => {
       requireStore(storeId);
       if (actor.id === operator.id) return { ...overview, email: null, canManage: false, canManageBilling: false, canPublish: false, invoices: [] };

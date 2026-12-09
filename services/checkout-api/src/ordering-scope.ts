@@ -27,9 +27,9 @@ export function selectionAt(selection: OrderingSelection, now: () => Date): Orde
   return Number.isFinite(instant.getTime()) ? { ...selection, at: instant.toISOString() } : selection;
 }
 /** Planning version excludes live stock: unrelated inventory changes must not invalidate it. */
-export function orderingCommercialRevision(store: IndividualStore): string {
-  const { ingredients, configurationRevision: _revision, ...commercial } = store;
-  void _revision;
+export function orderingCommercialRevision(store: IndividualStore & { siteVisibility?: unknown }): string {
+  const { ingredients, configurationRevision: _revision, siteVisibility: _visibility, ...commercial } = store;
+  void _revision; void _visibility;
   const metadata = ingredients.map(({ stock: _stock, ...ingredient }) => { void _stock; return ingredient; });
   return createHash("sha256").update(JSON.stringify({ ...commercial, ingredients: metadata })).digest("hex");
 }

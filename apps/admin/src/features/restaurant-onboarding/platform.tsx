@@ -1,7 +1,7 @@
 "use client";
 
 import { BRAND_ASSETS } from "@pizzaos/brand";
-import type { RestaurantPlatformOverview, RestaurantStoreOverview } from "@pizzaos/domain";
+import type { PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
 import { BrandLogo, Button } from "@pizzaos/ui";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -12,6 +12,8 @@ import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions {
+  aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
+  siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
   renewal(storeId: string, expected: boolean, enabled: boolean): Promise<RestaurantStoreOverview>;
   publish(storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
@@ -58,17 +60,21 @@ const publicationLabels = {
 
 type Change =
   | { kind: "renewal"; expected: boolean; enabled: boolean }
+  | ({ kind: "site" } & RestaurantSiteVisibilityChange)
   | { kind: "publish"; subdomain: string };
 
 type Feedback = { message: string; error: boolean };
-type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean };
+type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean; confirmedRevision?: string };
 
 function matchesChange(row: RestaurantStoreOverview | undefined, change: Change) {
+  if (change.kind === "site") return row?.siteVisibility?.hidden === change.hidden
+    && row.siteVisibility.revision !== change.expectedRevision;
   return change.kind === "publish" ? Boolean(row?.publishedAt && row.subdomain === change.subdomain)
     : row?.renews === change.enabled;
 }
 
 function successMessage(change: Change) {
+  if (change.kind === "site") return change.hidden ? "Sito oscurato." : "Sito riattivato.";
   return change.kind === "publish" ? "Pizzeria pubblicata."
     : change.enabled ? "Rinnovo automatico riattivato." : "Disdetta programmata a fine periodo.";
 }
@@ -104,7 +110,8 @@ function usePlatformState(api: PlatformActions) {
       const check = pendingCheck.current;
       if (check) {
         const updated = result.restaurants.find(row => rowKey(row) === check.key);
-        const confirmed = check.canConfirm && matchesChange(updated, check.change);
+        const confirmed = check.canConfirm && matchesChange(updated, check.change)
+          && (!check.confirmedRevision || updated?.siteVisibility?.revision === check.confirmedRevision);
         const message = confirmed ? successMessage(check.change) : check.message;
         setFeedback(previous => ({ ...previous, [check.key]: { message, error: !confirmed } }));
         pendingCheck.current = null;
@@ -135,10 +142,12 @@ function usePlatformState(api: PlatformActions) {
     setBusy(true);
     setFeedback(previous => ({ ...previous, [key]: { message: "", error: false } }));
     try {
-      await (change.kind === "publish" ? api.publish(storeId, change.subdomain)
+      const saved = await (change.kind === "publish" ? api.publish(storeId, change.subdomain)
+        : change.kind === "site" ? api.siteVisibility(storeId, { hidden: change.hidden, expectedRevision: change.expectedRevision })
         : api.renewal(storeId, change.expected, change.enabled));
       if (alive.current) {
-        pendingCheck.current = { key, change, message: "Modifica non confermata. Verifica lo stato e riprova.", canConfirm: true };
+        pendingCheck.current = { key, change, message: "Modifica non confermata. Verifica lo stato e riprova.", canConfirm: true,
+          confirmedRevision: saved && "revision" in saved ? saved.revision : undefined };
       }
     } catch (failure) {
       if (alive.current) {
@@ -176,7 +185,7 @@ function usePlatformState(api: PlatformActions) {
     }
   }
 
-  return { view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
+  return { api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
@@ -227,6 +236,40 @@ function Metrics({ view, dashboard }: { view: RestaurantPlatformOverview; dashbo
   </dl>;
 }
 
+const count = new Intl.NumberFormat("it-IT");
+const usageMonth = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
+
+function AiUsageCard() {
+  const { api, version } = usePlatform();
+  const [usage, setUsage] = useState<PlatformAiUsage>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
+    void api.aiUsage(controller.signal).then(result => {
+      if (!controller.signal.aborted) setUsage(result);
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(errorMessage(failure));
+    });
+    return () => controller.abort();
+  }, [api, version]);
+  return <section className={consoleStyles.card} aria-labelledby="platform-ai-title">
+    <div className={consoleStyles.toolbar}>
+      <h2 id="platform-ai-title">Consumo AI</h2>
+      <a className={styles.textButton} href="https://platform.openai.com/account/billing" target="_blank" rel="noreferrer">Apri fatturazione OpenAI</a>
+    </div>
+    {error ? <p className={styles.error} role="alert">{error}</p> : usage ? <>
+      <p>{usageMonth.format(new Date(`${usage.month}-01T00:00:00Z`))} · Rilevazione dal {invoiceDate.format(new Date(usage.trackingSince))}</p>
+      <dl className={consoleStyles.metrics}>
+        <div><dt>Token rilevati</dt><dd>{count.format(usage.totalTokens)}</dd></div>
+        <div><dt>Token in ingresso</dt><dd>{count.format(usage.inputTokens)}</dd></div>
+        <div><dt>Token in uscita</dt><dd>{count.format(usage.outputTokens)}</dd></div>
+      </dl>
+      <p>Richieste senza conteggio disponibile: {count.format(usage.unmeasuredRequests)}</p>
+    </> : <p role="status">Caricamento consumo AI…</p>}
+  </section>;
+}
+
 function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[]; selected?: string }) {
   if (!rows.length) return <p>Nessuna pizzeria trovata.</p>;
   return <div className={styles.tableWrap}><table className={`${styles.table} ${consoleStyles.table}`}>
@@ -239,6 +282,7 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
           <Link id={`platform-restaurant-${rowKey(row)}`} className={styles.textButton} href={restaurantHref(row)}
             aria-current={current ? "true" : undefined}>{row.name}</Link>
           {row.email && <small>{row.email}</small>}
+          {row.siteVisibility?.hidden && <small>Sito oscurato</small>}
         </th>
         <td><span className={stage === stages[3] ? consoleStyles.published : undefined}>{stage}</span></td>
         <td>{row.billingStatus ? billingLabels[row.billingStatus] : "—"}</td>
@@ -254,6 +298,7 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
+  const [siteConfirmation, setSiteConfirmation] = useState<string | null>(null);
   const key = rowKey(detail);
   const subdomain = drafts[key] ?? detail.subdomain ?? "";
   const result = feedback[key];
@@ -284,6 +329,23 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
       {detail.publication.blockers.map(blocker => <li key={blocker}>{publicationLabels[blocker]}</li>)}
     </ul>}
     {result?.message && <p className={result.error ? styles.error : undefined} role={result.error ? "alert" : "status"}>{result.message}</p>}
+    {detail.siteVisibility && (siteConfirmation === null
+      ? <Button type="button" variant="secondary" disabled={disabled} onClick={() => {
+        const visibility = detail.siteVisibility;
+        if (!visibility) return;
+        if (visibility.hidden) void mutate(detail, { kind: "site", hidden: false, expectedRevision: visibility.revision });
+        else setSiteConfirmation(visibility.revision);
+      }}>{detail.siteVisibility.hidden ? "Riattiva sito" : "Oscura sito"}</Button>
+      : <div className={styles.confirmation}>
+        <p>{detail.siteVisibility.revision === siteConfirmation
+          ? "Oscurare il sito di questa sede? I clienti possono seguire gli ordini già avviati."
+          : "La visibilità del sito è cambiata. Verifica lo stato prima di confermare."}</p>
+        <Button type="button" disabled={disabled || detail.siteVisibility.revision !== siteConfirmation} onClick={() => {
+          void mutate(detail, { kind: "site", hidden: true, expectedRevision: siteConfirmation });
+          setSiteConfirmation(null);
+        }}>Conferma</Button>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => setSiteConfirmation(null)}>Annulla</Button>
+      </div>)}
     {detail.canStartExistingGrowCheckout && <Button type="button" disabled={disabled}
       onClick={() => void startGrowCheckout(detail, () => displayed.current)}>Vai al pagamento</Button>}
     {detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
@@ -428,6 +490,7 @@ export function RestaurantPlatformScreen({ section, selected = "" }: { section: 
         </div>
         {view && !readError && <Metrics view={view} dashboard={section === "dashboard"} />}
       </section>}
+      {section === "dashboard" && <AiUsageCard />}
       {view && !readError && section === "dashboard" && <section className={consoleStyles.card}>
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />

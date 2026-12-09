@@ -21,8 +21,9 @@ export interface OperationalOrdersScreenProps {
   trackingRefreshVersion?: number;
   refreshVersion?: number;
   connection?: string;
-  onReorder: (order: IndividualOrder) => Promise<void>;
+  onReorder?: (order: IndividualOrder) => Promise<void>;
   renderAdditions?: (order: IndividualOrder, onChanged: () => Promise<void>) => ReactNode;
+  renderPaymentRecovery?: (order: IndividualOrder, onChanged: () => Promise<void>) => ReactNode;
 }
 
 const statusLabels: Record<IndividualOrder["status"], string> = {
@@ -58,7 +59,7 @@ function orderDate(order: IndividualOrder) {
   return `${day} - ${time}`;
 }
 
-export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions, renderPaymentRecovery }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [stores, setStores] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone" | "latitude" | "longitude">[]>([]);
@@ -162,7 +163,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
     } finally { commandInFlight.current = false; if (mounted.current) setBusy(false); }
   }
   async function repeat(order: IndividualOrder) {
-    if (commandInFlight.current || orders.some(unresolved)) return;
+    if (!onReorder || commandInFlight.current || orders.some(unresolved)) return;
     commandInFlight.current = true; setBusy(true); setError(""); setReordered(false);
     try { await onReorder(order); if (mounted.current) setReordered(true); }
     catch (failure) { if (mounted.current) { if (accessError(failure)) expireSession(); setError(errorMessage(failure)); } }
@@ -174,6 +175,8 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
     const additions = (["awaiting_acceptance", "awaiting_customer"].includes(order.status)
       || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)))
       ? renderAdditions?.(order, readOrders) : null;
+    const needsCard = (order.status === "pending_payment" && order.payment === "requires_action")
+      || order.additions?.some(item => !item.applied && item.payment === "requires_action");
     return <div className={styles.details}>
       <p>Codice Ordine:<br />{order.id}</p>
       <p>{paymentLabels[order.payment]}</p>
@@ -214,8 +217,9 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
       <div className={styles.actions}>
         {order.status === "pending_payment" && order.payment !== "failed" && <>
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => api.reconcile(order.id))}>Verifica pagamento</Button>
-          {order.payment === "requires_action" && <a href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a>}
+          {order.payment === "requires_action" && !renderPaymentRecovery && <a href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a>}
         </>}
+        {needsCard && renderPaymentRecovery?.(order, readOrders)}
         {["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <Button variant="secondary" disabled={busy}
           style={{ width: "100%", borderColor: "var(--pizzaos-color-critical)" }}
           onClick={() => void run(() => api.action(order.id, { action: "cancel" }))}>Annulla ordine</Button>}
@@ -234,7 +238,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
     <header className={poc.header}><div className={poc.headerTopRow}>
       <a href="/ordina" className={poc.backLink}>← Home</a>
       {session?.actor && <span className={poc.orderCount}>{orders.length} {orders.length === 1 ? "ordine" : "ordini"}</span>}
-    </div><h1 id="customer-orders-title" className={poc.title}>Ordini passati</h1><p className={poc.subtitle}>Riordina in un tap o rivedi i dettagli del tuo storico.</p>
+    </div><h1 id="customer-orders-title" className={poc.title}>Ordini passati</h1>{onReorder && <p className={poc.subtitle}>Riordina in un tap o rivedi i dettagli del tuo storico.</p>}
     </header>
 
     {error && <div className={styles.error} role="alert"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void load()}>Riprova</Button></div>}
@@ -287,7 +291,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, trackingRef
                 <Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge>
               </div></div>
               <details open={selectedId === order.id || undefined}><summary>Vedi dettagli</summary>{details(order)}</details>
-              <button type="button" className={styles.reorderButton} disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</button>
+              {onReorder && <button type="button" className={styles.reorderButton} disabled={busy || orders.some(unresolved)} onClick={() => void repeat(order)}>Riordina</button>}
             </article>
           </li>)}</ul>
         </section>
