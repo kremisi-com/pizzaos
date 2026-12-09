@@ -7,6 +7,7 @@ import type { GroupAccess } from "../group/group-service";
 import { OrderingError, publicProduct, validateIndividualLines } from "../ordering-service";
 import { inventoryExtraProducts } from "../inventory-extras";
 import { readOrdering } from "../ordering-read";
+import { mcpStoreWrite } from "../mcp/write-context";
 import { orderingCommercialRevision, scopedAvailability, selectionAt } from "../ordering-scope";
 import { activeOffer, offerCollection, offerHash, offerPrincipals, publicOffer, validateOfferLines, type OfferOrderingState, type OfferActivationRecord } from "./state";
 
@@ -66,6 +67,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     adminList: (actor: IndividualActor | null, storeId: string) => readOrdering(repository, state => { authorize(state, actor, storeId); return collection(state, storeId); }, select(storeId, "read", actor)),
     create: (actor: IndividualActor | null, storeId: string, input: { requestId: string; duplicateId?: string }) => repository.transact((state: OfferOrderingState) => {
       authorize(state, actor, storeId); shape(input, ["requestId"], ["duplicateId"]); id(input.requestId); if (input.duplicateId !== undefined) id(input.duplicateId);
+      mcpStoreWrite(store(state, storeId), storeId, actor?.id);
       const data = mutable(state, storeId); const key = offerHash([actor!.id, input.requestId]); const fingerprint = offerHash(input);
       const receipt = data.requests[key]; if (receipt) { if (receipt.fingerprint !== fingerprint) throw new OrderingError("idempotency_conflict", "Richiesta già usata."); return structuredClone(find(state, storeId, receipt.id)); }
       const draft: StorePromotionContent = input.duplicateId ? structuredClone(find(state, storeId, input.duplicateId).draft) : { title: "", caption: "", description: "", productId: "", imageId: null, imagePosition: { x: 0.5, y: 0.5 }, offer: { kind: "price", value: 0 }, startsAt: null, endsAt: null, inHome: false };
@@ -77,6 +79,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       if (input.changes.imageId) await checkImage(actor, storeId, input.changes.imageId.value);
       return repository.transact((state: OfferOrderingState) => {
         authorize(state, actor, storeId); const item = find(state, storeId, promotionId); const next = structuredClone(item.draft);
+        mcpStoreWrite(store(state, storeId), storeId, actor?.id);
         for (const field of fields) {
           const change = input.changes[field]; if (!change) continue; shape(change, ["expected", "value"]);
           if (!isDeepStrictEqual(item.draft[field], change.expected)) {
@@ -93,6 +96,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       await checkImage(actor, storeId, image);
       return repository.transact((state: OfferOrderingState) => {
         authorize(state, actor, storeId); const item = find(state, storeId, promotionId); requireRevision(item, input); validateStorePromotionContent(item.draft, true);
+        mcpStoreWrite(store(state, storeId), storeId, actor?.id);
         const product = inventoryExtraProducts(store(state, storeId)).find(product => product.id === item.draft.productId);
         if (!product?.available) invalid("Seleziona un prodotto disponibile nel menu pubblicato.");
         item.published = structuredClone(item.draft); item.suspended = false; item.revision++; return structuredClone(item);

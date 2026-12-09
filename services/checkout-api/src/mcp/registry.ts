@@ -1,0 +1,101 @@
+export const MCP_SERVER_NAME = "pizzaos";
+export const MCP_VERSION = "1.0.0";
+
+type Dependency = "images" | "generation" | "offers" | "orderingDomain";
+type Scope = "account" | "store";
+type Permission = "operator" | "superadmin";
+type Tool = {
+  description: string;
+  scope: Scope;
+  permission: Permission;
+  mutates: boolean;
+  dependsOn?: Dependency;
+  contract: string;
+  flow: string;
+  tests: readonly string[];
+};
+
+const domain = "packages/domain/src";
+const checkout = "services/checkout-api/src";
+const access = "identity-and-access";
+const configuration = "store-configuration";
+const catalog = "menu-ordering";
+const marketing = "promotions-and-loyalty";
+
+const individual = (method: string) => `${domain}/individual-ordering.ts#IndividualApi.${method}`;
+const menu = (method: string) => `${domain}/individual-ordering.ts#MenuAdminApi.${method}`;
+const generation = (method: string) => `${domain}/menu-image-generation.ts#MenuImageGenerationApi.${method}`;
+const promotion = (method: string) => `${domain}/store-promotions.ts#StorePromotionsAdminApi.${method}`;
+
+function tool(
+  description: string,
+  scope: Scope,
+  permission: Permission,
+  mutates: boolean,
+  contract: string,
+  flow: string,
+  tests: readonly string[],
+  dependsOn?: Dependency,
+): Tool {
+  return { description, scope, permission, mutates, contract, flow, tests, ...(dependsOn ? { dependsOn } : {}) };
+}
+
+export const MCP_TOOLS = {
+  capabilities: tool("Mostra versione, capacità autorizzate e operazioni disponibili nel pannello.", "account", "operator", false,
+    individual("session"), access, ["auth-runtime.test.ts"]),
+  store_search: tool("Cerca una sede autorizzata per nome, ID o sottodominio.", "account", "operator", false,
+    individual("stores"), configuration, ["store-subdomains.test.ts"]),
+  store_read: tool("Legge il profilo e la revisione di una sede autorizzata.", "store", "operator", false,
+    individual("catalog"), configuration, ["store-configuration-concurrency.test.ts"]),
+  store_address_search: tool("Cerca corrispondenze per un indirizzo e restituisce le conferme selezionabili.", "store", "operator", false,
+    `${domain}/individual-ordering.ts#StoreAddressApi.searchStoreAddresses`, configuration, ["store-address-http.test.ts"]),
+  store_create: tool("Crea una sede di test con palette della fonte e ordini disattivati.", "account", "superadmin", true,
+    individual("saveStore"), configuration, ["store-address-http.test.ts", "store-subdomains.test.ts"]),
+  store_profile_save: tool("Salva il profilo revisionato, l’indirizzo confermato, i contatti pubblici e il sottodominio consentito.", "store", "operator", true,
+    `${domain}/inventory.ts#StoreProfileApi.saveProfile`, configuration, ["store-configuration-concurrency.test.ts", "store-subdomains.test.ts"]),
+  store_operator_grant: tool("Assegna l’accesso operatore all’email indicata dopo richiesta esplicita.", "store", "superadmin", true,
+    individual("invite"), access, ["auth-runtime.test.ts"]),
+  menu_read: tool("Legge menu pubblicato, bozze e revisione della sede.", "store", "operator", false,
+    menu("workspace"), catalog, ["menu-publication-preview.contract.test.ts"]),
+  menu_import_preview: tool("Valida l’importazione e restituisce l’anteprima revisionata.", "store", "operator", false,
+    menu("saveDraft"), catalog, ["menu-import.acceptance.test.ts"]),
+  menu_import_apply: tool("Applica una sola volta l’importazione confermata di Magazzino e bozza.", "store", "operator", true,
+    menu("saveDraft"), catalog, ["menu-import.acceptance.test.ts"]),
+  menu_import_status: tool("Legge la ricevuta dell’importazione dopo un esito incerto.", "store", "operator", false,
+    menu("workspace"), catalog, ["menu-import.acceptance.test.ts"]),
+  image_upload: tool("Carica un originale autorizzato nel deposito media della sede.", "store", "operator", true,
+    menu("uploadImage"), catalog, ["image-generation/generation.contract.test.ts"], "images"),
+  image_read: tool("Apre un’anteprima media della sede per la verifica visiva.", "store", "operator", false,
+    `${checkout}/menu-http.ts`, catalog, ["image-generation/generation.contract.test.ts"], "images"),
+  image_generation_start: tool("Avvia una richiesta persistente di generazione per un prodotto della bozza.", "store", "operator", true,
+    generation("start"), catalog, ["image-generation/generation.contract.test.ts"], "generation"),
+  image_generation_read: tool("Recupera lo stato e l’eventuale risultato della richiesta di generazione.", "store", "operator", false,
+    generation("get"), catalog, ["image-generation/generation.contract.test.ts"], "generation"),
+  image_generation_latest: tool("Recupera l’ultima richiesta di generazione per un prodotto della bozza.", "store", "operator", false,
+    generation("latest"), catalog, ["image-generation/generation.contract.test.ts"], "generation"),
+  menu_photo_apply: tool("Associa una foto verificata al prodotto nella bozza revisionata.", "store", "operator", true,
+    menu("saveDraft"), catalog, ["image-generation/generation.contract.test.ts"], "images"),
+  promotion_list: tool("Rilegge bozze, pubblicazioni e revisioni delle promozioni della sede.", "store", "operator", false,
+    promotion("list"), marketing, ["store-promotions.contract.test.ts"], "offers"),
+  promotion_create: tool("Crea la bozza di una promozione con una chiave stabile.", "store", "operator", true,
+    promotion("create"), marketing, ["store-promotions.contract.test.ts"], "offers"),
+  promotion_save: tool("Salva i campi della promozione, il prodotto collegato e la visibilità in home.", "store", "operator", true,
+    promotion("save"), marketing, ["store-promotions.contract.test.ts"], "offers"),
+  promotion_publish: tool("Pubblica una promozione revisionata dopo conferma esplicita.", "store", "operator", true,
+    promotion("publish"), marketing, ["store-promotions.contract.test.ts"], "offers"),
+  menu_publication_preview: tool("Verifica l’impatto della pubblicazione su catalogo e promozioni.", "store", "operator", false,
+    menu("previewPublication"), catalog, ["menu-publication-preview.contract.test.ts"]),
+  menu_publish: tool("Pubblica la bozza revisionata dopo conferma esplicita.", "store", "operator", true,
+    menu("publish"), catalog, ["menu-publication-preview.contract.test.ts"]),
+  storefront_verify: tool("Verifica il link anonimo, il menu, i banner attesi e gli ordini disattivati.", "store", "operator", false,
+    `${domain}/ordering-site.ts#orderingSubdomainForHost`, configuration, ["store-subdomains.test.ts"], "orderingDomain"),
+} satisfies Record<string, Tool>;
+
+export type McpToolName = keyof typeof MCP_TOOLS;
+export const MCP_TOOL_NAMES = Object.keys(MCP_TOOLS) as McpToolName[];
+
+export const MCP_PANEL_CAPABILITIES = [
+  "Apertura degli ordini e amministrazione operativa",
+  "Gestione di ordini, clienti e consegne",
+  "Abbonamenti, pagamenti, coupon, campagne e statistiche",
+] as const;

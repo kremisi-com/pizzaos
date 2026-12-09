@@ -57,11 +57,16 @@ const ports = {
       "--build-env", `PIZZAOS_EXPECTED_DATABASE_NAME=${process.env.PIZZAOS_EXPECTED_DATABASE_NAME ?? ""}`,
       "--build-env", `PIZZAOS_EXPECTED_ENVIRONMENT=${process.env.PIZZAOS_EXPECTED_ENVIRONMENT ?? ""}`
     ] : [];
+    const runtimeEnvironment = project.name === "pizzaos-api" && process.env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" ? [
+      "--env", "PIZZAOS_MCP_ENABLED=true",
+      "--env", "PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app",
+      "--env", "PIZZAOS_RELEASE_SHA=" + sha
+    ] : [];
     // Secret variables are intentionally non-exportable. Build remotely with
     // Vercel's real runtime credentials; the API build verifies its own schema.
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id,
       "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
-      "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment], project);
+      "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");
     return inspect(new URL(url).hostname);

@@ -4,6 +4,8 @@ Fonte D11/D64-D67, dopo il gruppo verificato. Il ristoratore configura programma
 
 ## Promozioni attivabili della sede
 
+Il [flusso demo via MCP](mcp-commercial-demo.md) prepara il banner su una sede test con ordini sospesi e lo pubblica, su richiesta, dopo il menu che contiene il prodotto collegato.
+
 Scelte approvate da Andrea il 4 dicembre 2026: prodotto singolo oppure Menu/Box collegato al catalogo pubblicato, anche in categorie nascoste. Le promozioni non sono coupon automatici né regole che cercano combinazioni nel carrello. Il servizio possiede contenuto pubblicato, condizioni, attivazioni, permessi e calcolo; gli editor restano nell'admin e i configuratori nel client.
 
 L'operatore crea, duplica, modifica, pubblica, sospende e ordina le promozioni da Marketing. Titolo, didascalia integrale, descrizione, immagine/punto focale, prodotto, formula, validità e home appartengono alla bozza autosalvata. Pubblicare è esplicito: modificare la bozza non cambia la versione cliente. Campi omessi si conservano, null cancella i valori nullable; aggiornamenti indipendenti si preservano e conflitti sullo stesso campo conservano la bozza. Pubblicazione usa la revisione salvata; risposte incerte si riconciliano prima di ripetere senza cambiare precondizioni.

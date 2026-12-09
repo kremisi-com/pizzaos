@@ -1,0 +1,164 @@
+// @vitest-environment node
+import { createHash, randomUUID } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createOrderingAuth } from "./auth-runtime";
+import { databaseSchemaSql } from "./database-schema/schema";
+import { buildOrderingApp } from "./http-app";
+import type { OrderingService } from "./ordering-contract";
+import { createMcpIdentity } from "./mcp/oauth";
+
+const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL;
+if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test") {
+  throw new Error("OAuth tests require the dedicated pizzaos_individual_test database.");
+}
+
+const issuer = "https://admin.pizzaos.app";
+const resource = "https://api.pizzaos.app/mcp";
+const redirectUri = "http://127.0.0.1:49342/callback";
+const verifier = "pizzaos-test-mcp-pkce-code-verifier-64a8a-84961a997";
+const authSecret = "pizzaos-mcp-test-auth-secret-32-characters";
+const proxySecret = "pizzaos-mcp-test-proxy-secret-32-characters";
+const cookieName = "__Secure-authjs.session-token";
+const challenge = createHash("sha256").update(verifier).digest("base64url");
+const clientId = "pizzaos-codex";
+const baseAuthorize = {
+  client_id: clientId, response_type: "code", redirect_uri: redirectUri, resource,
+  code_challenge: challenge, code_challenge_method: "S256", scope: "pizzaos:mcp", state: "required-test-state"
+};
+
+describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () => {
+  const schema = `mcp_oauth_${randomUUID().replaceAll("-", "")}`;
+  let admin: Pool;
+  let pool: Pool;
+  let app: FastifyInstance;
+  let address: string;
+  let verify: ReturnType<typeof createMcpIdentity>["verify"];
+  let actorId: string;
+  let operator = true;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: databaseUrl });
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
+    await pool.query(await databaseSchemaSql());
+    const account = await pool.query<{ id: number }>("INSERT INTO users(name,email) VALUES('Operatore','mcp-test@example.test') RETURNING id");
+    actorId = String(account.rows[0].id);
+    const auth = createOrderingAuth({
+      pool, secret: authSecret, proxySecret, origins: [issuer], emailFrom: "fixture@example.test",
+      googleClientId: "test-google-id", googleClientSecret: "test-google-secret", smtpUrl: "smtp://127.0.0.1:0"
+    });
+    const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
+    const service: OrderingService = {
+      session: async actor => ({ actor, superadmin: false, storeIds: operator ? ["roma"] : [] }),
+      stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, additionQuote: unexpected,
+      additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
+      searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
+    };
+    const authorization = createMcpIdentity({ pool, auth, adminOrigin: issuer, resource, authSecret, service });
+    verify = authorization.verify;
+    app = buildOrderingApp({ service, ...auth });
+    authorization.register(app);
+    address = await app.listen({ host: "127.0.0.1", port: 0 });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+    await admin?.query(`DROP SCHEMA "${schema}" CASCADE`);
+    await admin?.end();
+  });
+
+  async function seedSession() {
+    const token = randomUUID();
+    await pool.query('INSERT INTO sessions ("userId","sessionToken",expires) VALUES($1,$2,now()+interval \'1 hour\')', [actorId, token]);
+    return token;
+  }
+
+  function browser(token?: string) {
+    const cookies = new Map(token ? [[cookieName, token]] : []);
+    return async (url: string, init?: RequestInit): Promise<Response> => {
+      const target = new URL(url, issuer);
+      expect(target.origin).toBe(issuer);
+      const headers = new Headers(init?.headers);
+      headers.set("x-pizzaos-origin", issuer);
+      headers.set("x-pizzaos-proxy-secret", proxySecret);
+      if (cookies.size) headers.set("cookie", [...cookies].map(([key, value]) => `${key}=${value}`).join("; "));
+      const response = await fetch(`${address}${target.pathname}${target.search}`, { ...init, headers, redirect: "manual" });
+      for (const header of response.headers.getSetCookie()) {
+        const match = /^([^=]+)=([^;]*)/.exec(header);
+        if (!match) continue;
+        if (match[2]) cookies.set(match[1], match[2]);
+        else cookies.delete(match[1]);
+      }
+      return response;
+    };
+  }
+
+  function dest(response: Response) {
+    const location = response.headers.get("location");
+    expect(location, `HTTP ${response.status} privo di redirect`).toBeTruthy();
+    return location ?? "";
+  }
+
+  async function authorize(login: ReturnType<typeof browser>) {
+    const start = await login(`/oauth/mcp/authorize?${new URLSearchParams(baseAuthorize)}`);
+    if (start.status >= 400) throw new Error(await start.text());
+    const authenticate = await login(dest(start));
+    const resume = await login(dest(authenticate));
+    return dest(resume);
+  }
+
+  it("annuncia l'issuer e protegge le rotte interne dal chiamante diretto", async () => {
+    const discovery = await browser()("/.well-known/oauth-authorization-server");
+    expect(await discovery.json()).toMatchObject({
+      issuer, token_endpoint: `${issuer}/oauth/mcp/token`, code_challenge_methods_supported: ["S256"],
+      scopes_supported: ["pizzaos:mcp"], authorization_response_iss_parameter_supported: true
+    });
+    expect((await fetch(`${address}/.well-known/oauth-authorization-server`)).status).toBe(403);
+    const anonymous = browser();
+    const start = await anonymous(`/oauth/mcp/authorize?${new URLSearchParams(baseAuthorize)}`);
+    const interaction = await anonymous(dest(start));
+    expect(dest(interaction)).toMatch(/^\/accesso\?mcp=/);
+  });
+
+  it("nega il consenso cross-origin e riusa l'identità autorevole fino a revoca o logout", async () => {
+    const sessionToken = await seedSession();
+    const login = browser(sessionToken);
+    const consent = await authorize(login);
+    const preview = await login(consent);
+    expect(await preview.text()).toContain("Collega Codex a PizzaOS");
+    expect(preview.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect((await login(consent, { method: "POST", headers: { origin: "https://example.test" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);
+    const accepted = await login(consent, { method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" }) });
+    const callback = new URL(dest(await login(dest(accepted))));
+    expect(callback.origin + callback.pathname).toBe(redirectUri);
+    expect(callback.searchParams.get("iss")).toBe(issuer);
+    expect(callback.searchParams.get("state")).toBe(baseAuthorize.state);
+    const code = callback.searchParams.get("code") ?? "";
+    expect(code).not.toBe("");
+
+    const codex = browser();
+    function exchange(values: Record<string, string>) {
+      return codex("/oauth/mcp/token", { method: "POST", body: new URLSearchParams({ client_id: clientId, resource, ...values }) });
+    }
+    const grant = { grant_type: "authorization_code", redirect_uri: redirectUri, code };
+    const badVerifier = await exchange({ ...grant, code_verifier: verifier.replace("pizzaos", "wrong-v") });
+    expect(badVerifier.status).toBe(400);
+    const tokens = await exchange({ ...grant, code_verifier: verifier }).then(response => response.json());
+    expect(tokens).toMatchObject({ token_type: "Bearer", scope: "pizzaos:mcp", access_token: expect.any(String), refresh_token: expect.any(String) });
+    expect(await verify(tokens.access_token)).toEqual({ id: actorId, email: "mcp-test@example.test", name: "Operatore" });
+    const stored = await pool.query<{ id: string; document: unknown }>("SELECT id,document FROM pizzaos_mcp_oauth_records WHERE kind='AccessToken'");
+    expect(JSON.stringify(stored.rows)).not.toContain(tokens.access_token);
+    operator = false;
+    expect(await verify(tokens.access_token)).toBeNull();
+    operator = true;
+    const refreshed = await exchange({ grant_type: "refresh_token", refresh_token: tokens.refresh_token }).then(response => response.json());
+    expect(refreshed).toMatchObject({ access_token: expect.any(String), refresh_token: expect.any(String) });
+    expect(await verify(refreshed.access_token)).toMatchObject({ id: actorId });
+    await pool.query('DELETE FROM sessions WHERE "sessionToken"=$1', [sessionToken]);
+    expect(await verify(refreshed.access_token)).toBeNull();
+    expect((await exchange({ grant_type: "refresh_token", refresh_token: refreshed.refresh_token })).status).toBe(400);
+  });
+});

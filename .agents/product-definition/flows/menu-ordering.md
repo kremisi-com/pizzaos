@@ -1,5 +1,7 @@
 # Menu, composizione e preferenze alimentari
 
+Il [flusso demo via MCP](mcp-commercial-demo.md) importa una bozza revisionata e le nuove voci di Magazzino in un’unica transazione, con anteprima e ricevuta recuperabile. Foto e pubblicazione seguono i flussi di verifica esistenti.
+
 L'anteprima dell'impatto di pubblicazione simula gli extra correnti anche quando la firma della bozza è precedente, senza scritture. Permessi, revisione e validità del catalogo restano verificati. L'operatore vede le differenze nel confronto esistente; Annulla non salva, mentre la conferma riallinea esplicitamente la bozza prima della pubblicazione. La pubblicazione diretta su firma superata resta rifiutata. Correzione separata approvata da Andrea il 5 dicembre 2026; [contratti e verifiche](../../design/2026-12-05-menu-publication-preview/design.md).
 
 Le [promozioni attivabili](promotions-and-loyalty.md#promozioni-attivabili-della-sede) riusano il configuratore di prodotto/Menu/Box e possono collegare prodotti in categorie nascoste. Il contesto promozionale permette soltanto l'acquisto autorizzato dall'attivazione; il menu ordinario e il riordino non ottengono un'eccezione generale alla visibilità. La pubblicazione menu riepiloga e sospende atomicamente le offerte invalidate, preservando i termini delle attivazioni confermate.

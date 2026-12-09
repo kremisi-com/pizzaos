@@ -23,6 +23,8 @@ import { registerCustomerMembershipRoutes, reconcileCustomerMembershipWebhook } 
 import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
+import { createMcpIdentity } from "./mcp/oauth";
+import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -32,6 +34,12 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerRuntimeJobExecutor(context);
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
     const { adminOrigin, stripeConfiguration } = restaurantStripeConfiguration(env, config);
+    const mcpEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true";
+    const mcpOrigin = mcpEnabled ? new URL(env.PIZZAOS_MCP_ORIGIN ?? "") : undefined;
+    if (mcpOrigin && (mcpOrigin.protocol !== "https:" || mcpOrigin.href !== mcpOrigin.origin + "/"
+      || !config.orderingDomain || !adminOrigin || !config.origins.includes(adminOrigin))) {
+      throw new Error("Configurazione del server MCP PizzaOS non valida.");
+    }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
     const onboarding = createRestaurantOnboarding({ pool, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails });
@@ -45,7 +53,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
       return event;
     };
-    const app = buildOrderingApp({ service, ...auth, customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+    const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: mcpOrigin ? MCP_PUBLIC_ROUTES : undefined,
+      customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
@@ -64,6 +73,17 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         await handleStripeEvent(event);
       } : undefined
     });
+    if (mcpOrigin && adminOrigin) {
+      const resource = mcpOrigin.origin + "/mcp";
+      const identity = createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret: config.authSecret });
+      identity.register(app);
+      registerPizzaOsMcp(app, {
+        resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
+        generationEnabled: Boolean(env.OPENAI_API_KEY?.trim()), offers: operational.offers, orderingDomain: config.orderingDomain,
+        addressSearchEnabled: Boolean(config.geoapifyApiKey),
+        buildRevision: env.PIZZAOS_RELEASE_SHA ?? env.VERCEL_GIT_COMMIT_SHA
+      });
+    }
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
     registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });

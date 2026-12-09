@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Collegamento OAuth del pilota",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities"
+      ],
+      "reason": "L’accesso MCP riusa l’account Admin con consenso dedicato e permessi correnti.",
+      "changes": [
+        {
+          "path": "apps/admin/app/.well-known/oauth-authorization-server/route.ts",
+          "digest": "5b3acd6fe7e85bad8b7d3809c37ba47db5d60a5f362d1201d3525f0bd3eea97a"
+        },
+        {
+          "path": "apps/admin/app/accesso/page.tsx",
+          "digest": "ff0da974c69a28a9766bbc2a4cdab6a0b765b7438d2a7ce1d321a3777e763d75"
+        },
+        {
+          "path": "apps/admin/app/oauth/mcp/[...path]/route.ts",
+          "digest": "037f0095936b681bc6dcf97ecda14f0a936c61fa462a6fccb5891cf521bde25e"
+        },
+        {
+          "path": "apps/admin/src/composition/mcp-oauth-proxy.ts",
+          "digest": "1cf257cee8f0d41c788cae8733b3518e1b913b59a6e5fc5d88af963694ac7c6a"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "c29ef668140ab4cbc2709ab5cf6a15e26a17f2e875bf8329af8e865bfacc0798"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "ab77bafbe87a5f8d746c9f8ae11b25dcf52ded8aabd581c1ba6d1a03ce86db83"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/schema.ts",
+          "digest": "bad77620cbb9ec87af514648b5ca57cbd44644d32af28e8b5edc7c1f06e1cbf3"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "a6300b552149a00b1605baea21d4271afa9d382928020d47959ac739e3e59d5a"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-adapter.ts",
+          "digest": "bb8642edb391642892ad7452d1eb9ea30116b488c501a69c02e395e495917ea1"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-schema.ts",
+          "digest": "98ccf453429c06d24475889d8f783879ae9659ceb6071fc540fb116fed9fc692"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "c0de0b664f577c611d8d0a8f294ca03094c9558356d1167800a18ed294795d8e"
+        }
+      ]
+    },
+    {
+      "feature": "Trasporto e inventario delle capacità MCP",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities"
+      ],
+      "reason": "Codex legge versione e permessi dal server distribuito.",
+      "changes": [
+        {
+          "path": "services/checkout-api/package.json",
+          "digest": "1e15b97d4537fd1527d1b17727a8b19cc30a9f7abc59645d2aba2d53d996bff4"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "fdfcaa43b08a483af5a7ba32a4b3d7d4f314fbc10415f394576d64f28bab98c1"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "22498608f56fe35d893ab96970c1c053f5528220dca2541662ea14594ebb9c25"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "c7c5ff301c367c1e70a161b93a161afa5193ce35a0bac45d5b0799399054e013"
+        }
+      ]
+    },
+    {
+      "feature": "Preparazione e verifica della demo commerciale",
+      "coverage": "exposed",
+      "tools": [
+        "store_search",
+        "store_read",
+        "store_address_search",
+        "store_create",
+        "store_profile_save",
+        "store_operator_grant",
+        "menu_read",
+        "menu_import_preview",
+        "menu_import_apply",
+        "menu_import_status",
+        "image_upload",
+        "image_read",
+        "image_generation_start",
+        "image_generation_read",
+        "image_generation_latest",
+        "menu_photo_apply",
+        "promotion_list",
+        "promotion_create",
+        "promotion_save",
+        "promotion_publish",
+        "menu_publication_preview",
+        "menu_publish",
+        "storefront_verify"
+      ],
+      "reason": "Il flusso di prova riusa i servizi di sede, catalogo, media e promozioni con ordini disattivati.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "caccbc39fbacd587e7430d0c597e146aada4a62747488f4808e46a29b1bc7121"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "8d023ea72bccd96a8d624528002234f580588f0dc8b5916c41053c94b8f12b3c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/demo-contract.ts",
+          "digest": "111cef29f3d14cf1d450114c272d9b17b83504ff2b24387235bac71d43803247"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "6f261e912454889340da67a329cf64524b38d532d5c0e8f0cd9300fe1a241559"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/write-context.ts",
+          "digest": "079595db1de41aed1a1fa99827223ff98de364c5e907d03893bcfc67da22d8cc"
+        },
+        {
+          "path": "services/checkout-api/src/menu-images.ts",
+          "digest": "a321251a6d856d4e06e3b4f13bf27a84d090442cf460af3ae0b2a82dcbb53181"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "3ebcf6a47de822792a518872dd64ff1d0e79a553a84bb509e3df0b1c267e5412"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "41b1d46619e29818959c0369c5546bd1032d46e92a8527037804130bc35adaa7"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "981d8c56d2e9df32bca267c3a75c8a4fc00bad363b2220be173525903d58b115"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
+          "digest": "0824b14aea29d4a65ff06cd7ea804a7338d879cc9036342863af40f52c5bddc0"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "50d5c39c707e9303b8c643d0a8502758a3b46cb0982e0ced2455844d7facfe69"
+        }
+      ]
+    }
+  ]
+}

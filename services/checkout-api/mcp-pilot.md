@@ -1,0 +1,26 @@
+# MCP PizzaOS per il pilota test
+
+## Collega Codex
+
+```powershell
+codex mcp add pizzaos --url https://api.pizzaos.app/mcp --oauth-client-id pizzaos-codex
+codex mcp list
+```
+
+Il collegamento si apre nell’Admin PizzaOS. Accedi con il tuo account operatore e conferma l’accesso. Il client pubblico preregistrato usa il callback loopback locale scelto da Codex e PKCE. L’account resta soggetto ai permessi e alle assegnazioni del pannello. Dopo il collegamento, chiedi a Codex di invocare `capabilities`. La risposta identifica la versione del protocollo applicativo, le capacità attive e le operazioni disponibili nel pannello. Per un problema di accesso, controlla prima che il tuo account possa aprire la sede in Admin, poi ripeti `codex mcp login pizzaos`.
+
+## Abilitazione e rilascio
+
+Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.
+
+Applicare la [procedura di rilascio coordinato](pilot-operations.md#rilascio-coordinato-con-github-actions) con migrazione e verifica del database effettivo. Il progetto Vercel servito dagli alias operativi usa l’ambiente PizzaOS `test`. L’abilitazione del MCP è limitata a quel valore. Per disabilitarlo impostare `PIZZAOS_MCP_ENABLED=false` nel comando di staging dell’API e ripetere il rilascio coordinato.
+
+## Collaudo della versione pubblicata
+
+1. Collegarsi a Codex come superadmin. Annotare la versione restituita da `capabilities` e la SHA del rilascio. Cercare prima l’identificativo della sede di collaudo con `store_search`. Usare i contenuti fittizi già presenti nelle fixture PizzaOS e l’identificativo tecnico dedicato. Confermare l’indirizzo tramite i risultati della ricerca. Verificare che la palette sia impostata e gli ordini disattivati.
+2. Ottenere l’anteprima del menu da una fonte fixture con ingredienti, formati o impasti e supplementi. Conservare request ID e impronta. Eseguire il commit con un client MCP, far perdere la risposta al client dopo che il servizio ha completato la scrittura, riconnettersi e leggere la ricevuta con `menu_import_status`. Verificare un solo menu e una sola voce per ciascun ID.
+3. Rileggere la bozza. Caricare un originale fixture autorizzato e far generare un’immagine per un prodotto senza foto. Verificare il risultato e applicare entrambe le immagini. Il resto del menu usa gli originali fixture disponibili oppure la stessa procedura per i prodotti senza foto. Ripetere la lettura dopo una riconnessione per verificare la persistenza dello stato.
+4. Collegarsi con un normale operatore assegnato alla sede e invocare `store_operator_grant`. Attendersi il rifiuto per permessi, senza una nuova assegnazione. Conservare il codice dell’errore e il relativo ID di correlazione quando presente.
+5. Pubblicare menu e promozioni fixture su richiesta. Chiamare `storefront_verify` e aprire il link in un browser senza sessione a dimensioni desktop e mobile. Verificare sede, menu, immagini, banner e ordini sospesi. Annotare la data, la versione, gli ID delle operazioni e il link. Registrare separatamente il risultato del client locale e l’esito online nel [registro deploy](online-deployment.md).
+
+Comandi di verifica locale nel [registro di copertura](../../.agents/product-definition/mcp-coverage/README.md).

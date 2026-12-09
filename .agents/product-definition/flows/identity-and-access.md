@@ -24,6 +24,8 @@ Nella home operativa il cliente autenticato apre `/ordina/profilo` dall’icona 
 
 ## Alternative ed errori
 
+Nel pilota test, superadmin e operatori già abilitati collegano Codex con il proprio account e il consenso su Admin. I tool applicano i ruoli e le assegnazioni correnti. La concessione dell’accesso resta un’azione esplicita del superadmin separata dal contatto pubblico. [Demo commerciale via MCP](mcp-commercial-demo.md)
+
 Nel profilo autenticato il cliente legge e modifica il telefono usato per i prossimi ordini: caricamento, salvataggio riuscito ed errore recuperabile sono espliciti. Il servizio salva esclusivamente sul proprio account; dati aggiuntivi o identità nel payload sono rifiutati. Le preferenze alimentari e il logout restano disponibili. Il profilo ospita anche i [dettagli fedeltà della sede](promotions-and-loyalty.md); sul pilota multisede il cliente può scegliere la sede. Dal checkout il collegamento mantiene quella corrente. Questo incremento copre contatto e wallet, senza estendere il perimetro aperto dei consensi D16/D31.
 
 - Sessione assente: richiesta di accesso / HTTP 401; ruolo o sede non autorizzati: 403 (o 404 per risorse di una sede estranea sul sito ordini). La disattivazione del rider revoca letture e azioni.

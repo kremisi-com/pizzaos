@@ -58,6 +58,8 @@ function observeProviderCancellation(state: OrderingState, payment: ProviderPaym
 }
 
 import { OrderingError } from "./ordering-error";
+import { mcpFingerprint, mcpPreviewSignature, mcpStoreWrite } from "./mcp/write-context";
+import type { MenuImportInput } from "./mcp/demo-contract";
 export { OrderingError } from "./ordering-error";
 import { requireRestaurantOrderAccess } from "./restaurant-order-access";
 
@@ -373,6 +375,41 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   function operator(state: State, actor: IndividualActor | null, storeId: string) {
     authenticated(actor); getStore(state, storeId);
     if (!member(state, actor, storeId)) fail("forbidden", "Non hai accesso a questa sede.");
+  }
+  function prepareDraft(store: IndividualStore, current: MenuWorkspace, input: MenuDraft) {
+    validateDraftHeader(input, invalid);
+    if (input.id === current.published.id) invalid("Duplica il menu pubblicato per modificarlo.");
+    validateImmutableProductTypes(input, current, invalid);
+    let draft = preparePizzaMenu(input, new Set(store.ingredients.map(item => item.id)), invalid, false, store.ingredients);
+    draft = prepareSandwichMenu(draft, store.ingredients, invalid);
+    validateStoreConfiguration({ ...store, products: draft.products }, true);
+    draft = normalizeProductTypes(draft, store.ingredients);
+    validateStoreConfiguration({ ...store, products: draft.products }, true);
+    validateMenuDraft(draft, store, invalid);
+    return draft;
+  }
+  function planDemoMenu(state: State, input: MenuImportInput) {
+    const store = getStore(state, input.storeId);
+    const current = workspace(state, store);
+    menuRevision(current, input.revision);
+    if (input.configurationRevision !== storeConfigurationVersion(store)) {
+      fail("revision_conflict", "Magazzino o profilo cambiati. Riapri l’anteprima del menu.");
+    }
+    if (current.drafts.some(item => item.id === input.draft.id) || current.drafts.length >= 20) {
+      fail("revision_conflict", "La bozza esiste già o è stato raggiunto il limite di bozze.");
+    }
+    const ids = new Set(store.ingredients.map(item => item.id));
+    for (const ingredient of input.ingredients) {
+      if (ids.has(ingredient.id)) fail("revision_conflict", "Un ingrediente esiste già. Riusa il suo ID dalla sede.");
+      ids.add(ingredient.id);
+    }
+    const next = { ...store, ingredients: [...store.ingredients, ...input.ingredients] };
+    const draft = prepareDraft(next, current, input.draft);
+    return { next, current, draft };
+  }
+  function demoSelection(actor: IndividualActor, storeId: string, operation: "workspace" | "save-draft", requestId?: string): OrderingSelection {
+    return { kind: "store", operation, storeId, actorId: actor.id, actorEmail: actor.email,
+      ...(requestId ? { requests: [{ collection: "demoMenuReceipts", key: mcpFingerprint([actor.id, storeId, requestId]) }] } : {}) };
   }
   function viewer(state: State, actor: IndividualActor | null, order: IndividualOrder) {
     const user = authenticated(actor);
@@ -1166,6 +1203,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (!existing && !isSuper(user)) fail("forbidden", "Solo il superadmin può creare una sede.");
         if (existing) operator(state, user, input.id);
+        mcpStoreWrite(existing, input.id, user.id);
         if (Array.isArray(input.products) && input.products.some(product => record(product) && Object.hasOwn(product, "standaloneAvailable"))) {
           invalid("La disponibilità di acquisto singolo è calcolata dalle categorie del menu.");
         }
@@ -1392,6 +1430,49 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }, { kind: "store", operation: "ingredient-remove", storeId, ingredientId, actorId: actor?.id, actorEmail: actor?.email });
       }
     },
+    demo: {
+      preview(actor, input) {
+        return read(state => {
+          operator(state, actor, input.storeId);
+          if (getStore(state, input.storeId).acceptingOrders) fail("forbidden", "Disattiva gli ordini prima di importare il menu.");
+          const { draft } = planDemoMenu(state, input);
+          return { fingerprint: mcpPreviewSignature(actor.id, mcpFingerprint(input), options.demoImportSecret), draft: copy(draft), ingredients: copy(input.ingredients) };
+        }, demoSelection(actor, input.storeId, "workspace"));
+      },
+      apply(actor, input, fingerprint) {
+        return transact(state => {
+          operator(state, actor, input.storeId);
+          if (getStore(state, input.storeId).acceptingOrders) fail("forbidden", "Disattiva gli ordini prima di importare il menu.");
+          const hash = mcpFingerprint(input);
+          const key = mcpFingerprint([actor.id, input.storeId, input.requestId]);
+          const previous = state.demoMenuReceipts?.[key];
+          if (previous && previous.fingerprint !== hash) fail("idempotency_conflict", "Questa chiave identifica un altro import.");
+          if (previous) return copy(previous.receipt);
+          if (mcpPreviewSignature(actor.id, hash, options.demoImportSecret) !== fingerprint) {
+            fail("revision_conflict", "I dati non corrispondono all’anteprima dell’import.");
+          }
+          const { next, current, draft } = planDemoMenu(state, input);
+          state.stores[input.storeId] = next;
+          saveMenuWorkspace(state, input.storeId, current, [...current.drafts, copy(draft)]);
+          const receipt = { draftId: draft.id, revision: workspace(state, next).revision, configurationRevision: storeConfigurationVersion(next) };
+          (state.demoMenuReceipts ??= {})[key] = { storeId: input.storeId, fingerprint: hash, receipt };
+          return copy(receipt);
+        }, demoSelection(actor, input.storeId, "save-draft", input.requestId));
+      },
+      status(actor, storeId, requestId) {
+        return read(state => {
+          operator(state, actor, storeId);
+          return copy(state.demoMenuReceipts?.[mcpFingerprint([actor.id, storeId, requestId])]?.receipt ?? null);
+        }, demoSelection(actor, storeId, "workspace", requestId));
+      },
+      withStore(actor, storeId, action) {
+        return transact(state => {
+          operator(state, actor, storeId);
+          mcpStoreWrite(getStore(state, storeId), storeId, actor.id);
+          return action();
+        }, { kind: "store", operation: "access", storeId, actorId: actor.id, actorEmail: actor.email });
+      }
+    },
     group: groupCapability,
     menu: {
       updatePublishedSuggestions(actor, storeId, mutation) {
@@ -1417,17 +1498,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return transact(state => {
           operator(state, actor, storeId);
           const store = getStore(state, storeId);
+          mcpStoreWrite(store, storeId, actor?.id);
           const current = workspace(state, store);
           menuRevision(current, revision);
-          validateDraftHeader(draft, invalid);
-          if (draft.id === current.published.id) invalid("Duplica il menu pubblicato per modificarlo.");
-          validateImmutableProductTypes(draft, current, invalid);
-          draft = preparePizzaMenu(draft, new Set(store.ingredients.map(item => item.id)), invalid, false, store.ingredients);
-          draft = prepareSandwichMenu(draft, store.ingredients, invalid);
-          validateStoreConfiguration({ ...store, products: draft.products }, true);
-          draft = normalizeProductTypes(draft, store.ingredients);
-          validateStoreConfiguration({ ...store, products: draft.products }, true);
-          validateMenuDraft(draft, store, invalid);
+          draft = prepareDraft(store, current, draft);
           const previous = current.drafts.findIndex(item => item.id === draft.id);
           if (previous < 0 && current.drafts.length >= 20) invalid("Hai raggiunto il numero massimo di bozze.");
           const drafts = previous < 0 ? [...current.drafts, copy(draft)] : current.drafts.map(item => item.id === draft.id ? copy(draft) : item);
@@ -1463,6 +1537,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           operator(state, actor, storeId);
           identifier(draftId);
           const store = getStore(state, storeId);
+          mcpStoreWrite(store, storeId, actor?.id);
           const current = workspace(state, store);
           menuRevision(current, revision);
           let draft = current.drafts.find(item => item.id === draftId);
@@ -1656,7 +1731,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const user = authenticated(actor); const normalized = email(invitedEmail);
       if (!isSuper(user)) fail("forbidden", "Solo il superadmin può invitare operatori.");
       await transact(state => {
-        getStore(state, storeId);
+        mcpStoreWrite(getStore(state, storeId), storeId, user.id);
         if (!state.memberships.some(item => item.storeId === storeId && item.email === normalized)) state.memberships.push({ storeId, email: normalized });
       }, { kind: "store", operation: "invite", storeId, actorId: user.id, actorEmail: user.email });
     },

@@ -14,6 +14,8 @@ Controllare health e letture via proxy, 403 senza credenziale, cookie/ruoli per 
 
 ## Rilascio coordinato con GitHub Actions
 
+Il rilascio comprende il gate sulle decisioni di copertura MCP. Per l’attivazione dell’endpoint e il collaudo con un client autenticato usare la [procedura MCP del pilota](mcp-pilot.md).
+
 Il workflow `.github/workflows/pilot-release.yml` risponde a push su `main` e avvio manuale soltanto su `main`. Il rilascio procede automaticamente attraverso `verify → migrate → release`, senza approvazione manuale nell'environment GitHub Production: un fallimento delle verifiche o della migrazione impedisce i job successivi. I rilasci sono serializzati senza cancellare quello in corso. I quattro manifest Vercel disabilitano i deploy Git automatici: il push non può pubblicare un frontend aggirando la migrazione.
 
 1. Verifica locale in CI con Node24, PostgreSQL18 isolato, lint/tipi/test/build del servizio, contratto schema, confini architetturali e test del coordinamento.

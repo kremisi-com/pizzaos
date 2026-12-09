@@ -39,6 +39,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const operational = createOperationalEmailServices({ repository, payments: createStripeOrderingPayments(stripe, reporting),
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
+      demoImportSecret: config.authSecret,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
     const menu = service.menu;

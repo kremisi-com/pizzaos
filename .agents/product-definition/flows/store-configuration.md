@@ -19,6 +19,8 @@ Owner: checkout-api per dati, autorizzazioni e transazioni; admin per Profilo/Ma
 
 ## Percorso e responsabilità
 
+Nel [flusso demo via MCP](mcp-commercial-demo.md), la creazione imposta subito palette e ordini disattivati. Tutte le scritture successive verificano che la sede del pilota test abbia ancora gli ordini disattivati.
+
 ### Logo della sede
 
 In **Profilo → Identità e contatti**, prima degli altri campi, **Logo** permette anteprima, **Carica logo**, **Sostituisci logo** e **Rimuovi logo** per una sede già creata. Operatori della sede e superadmin possono modificarlo. La creazione sede resta invariata: il logo si aggiunge dal Profilo dopo la creazione.

@@ -1,0 +1,3 @@
+- [x] **identity**: OAuth con identità operatore e trasporto MCP nel pilota.
+- [x] **commercial-demo**: Sede, importazione atomica, media, promozioni e verifica anonima.
+- [x] **release-contract**: Registro, gate CI, client di prova e skill Codex.

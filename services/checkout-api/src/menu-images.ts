@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import sharp from "sharp";
 
@@ -8,6 +8,7 @@ export interface MenuImage {
 }
 export interface MenuImages {
   save(storeId: string, media: MenuImage): Promise<string>;
+  saveOriginal?(storeId: string, media: MenuImage): Promise<string>;
   get(storeId: string, imageId: string): Promise<MenuImage | null>;
   owns?(storeId: string, imageId: string): Promise<boolean>;
 }
@@ -30,6 +31,11 @@ export function createPostgresMenuImages(pool: Pool): MenuImages {
     async save(storeId, { type, bytes }) {
       const id = randomUUID();
       await pool.query("INSERT INTO ordering_menu_images (store_id, id, type, bytes) VALUES ($1, $2, $3, $4)", [storeId, id, type, bytes]);
+      return id;
+    },
+    async saveOriginal(storeId, { type, bytes }) {
+      const id = createHash("sha256").update(type).update(bytes).digest("hex");
+      await pool.query("INSERT INTO ordering_menu_images (store_id, id, type, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (store_id,id) DO NOTHING", [storeId, id, type, bytes]);
       return id;
     },
     async get(storeId, id) {

@@ -25,6 +25,7 @@ export interface OrderingHttpOptions {
   service: OrderingService;
   authenticate: (request: FastifyRequest) => Promise<IndividualActor | null>;
   authorizeProxy?: (request: FastifyRequest) => boolean;
+  mcpPublicRoutes?: ReadonlySet<string>;
   authHandler?: (request: FastifyRequest) => Promise<Response>;
   isDemoRequest?: (request: FastifyRequest) => boolean;
   webhook?: (body: Buffer, signature: string) => Promise<void>;
@@ -154,7 +155,8 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       ...(availability ? { availability } : {}) });
   });
   app.addHook("onRequest", async (request, reply) => {
-    if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health"].includes(request.routeOptions.url ?? "")) return;
+    const route = request.routeOptions.url ?? "";
+    if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
     }

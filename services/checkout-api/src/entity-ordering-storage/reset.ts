@@ -27,6 +27,7 @@ const tables = [
   "ordering_entity_records", "ordering_entity_resources", "ordering_entity_slot_occupations", "ordering_entity_slot_totals",
   "ordering_entity_stock_reservations", "ordering_entity_stock_totals", "ordering_entity_subscription_index", "ordering_entity_wallet_totals",
   "ordering_entity_write_receipts", "ordering_menu_images", "ordering_storage_control", "payment_attempts",
+  "pizzaos_mcp_oauth_records",
   ...billingTables,
   "realtime_entity_grant_sources", "realtime_entity_state", "realtime_entity_values", "realtime_grants", "realtime_revisions",
   "runtime_job_dispatches", "runtime_jobs", "runtime_stripe_events", "sessions", "users", "verification_token",
@@ -129,7 +130,8 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       if (options.expectedFingerprint !== fingerprint) fail("reset_preview_changed");
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
       for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "payment_attempts", "checkout_idempotency", "checkout_orders",
-        "customer_ordering_contacts", "delivery_tracking", "sessions", "verification_token", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
+        "customer_ordering_contacts", "delivery_tracking", "sessions", "verification_token", "pizzaos_mcp_oauth_records",
+        "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
       }
       await connection.query("DELETE FROM realtime_revisions WHERE topic='delivery-tracking'");

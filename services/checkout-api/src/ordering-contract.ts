@@ -5,6 +5,7 @@ import type { Diagnostics } from "./diagnostics";
 import type { MenuImages } from "./menu-images";
 import type { JobOutcome } from "./jobs/contract";
 import type { OrderingContext, OrderingSelection } from "./ordering-selection";
+import type { MenuImportInput, MenuImportPreview, MenuImportReceipt } from "./mcp/demo-contract";
 export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from "./ordering-selection";
 
 /** Frozen legacy evidence retained for the entity-storage migration; no runtime producer. */
@@ -25,6 +26,7 @@ export interface OrderingState {
   events: LegacyOrderingEvent[];
   cursor: number;
   menuDrafts?: Record<string, { revision: number; drafts: MenuDraft[] }>;
+  demoMenuReceipts?: Record<string, { storeId: string; fingerprint: string; receipt: MenuImportReceipt }>;
   foodPreferences?: Record<string, FoodPreferences>;
   groupReservations?: Record<string, { storeId: string; recipe: Record<string, number> }>;
   protectedOrderCalendars?: Record<string, Record<string, IndividualSlot[]>>;
@@ -79,6 +81,12 @@ export interface GroupOrderingCapability {
   attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
 }
 export interface OrderingService {
+  demo?: {
+    preview(actor: IndividualActor, input: MenuImportInput): Promise<MenuImportPreview>;
+    apply(actor: IndividualActor, input: MenuImportInput, fingerprint: string): Promise<MenuImportReceipt>;
+    status(actor: IndividualActor, storeId: string, requestId: string): Promise<MenuImportReceipt | null>;
+    withStore<T>(actor: IndividualActor, storeId: string, action: () => Promise<T>): Promise<T>;
+  };
   inventory?: {
     save(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").InventoryMutation): Promise<IndividualStore>;
   };
@@ -116,6 +124,7 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  demoImportSecret?: string;
   storeImages?: MenuImages;
   diagnostics?: Diagnostics;
   repository: OrderingRepository;

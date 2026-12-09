@@ -24,6 +24,8 @@ La pianificazione POC, la ricerca iniziale, la sequenza completata e il piano di
 
 ## Gate delle decisioni
 
+Per una funzionalità nuova o modificata, registrare la decisione sulla [copertura MCP](mcp-coverage/README.md) per i sorgenti interessati. I gate delle pull request e del rilascio verificano le decisioni della candidata.
+
 Prima di un'attività, caricare l'indice e solo la specifica del flusso interessato. Verificare in `decisions.md` le decisioni indispensabili: se una è aperta, rinviata o da validare, fermare la parte dipendente e chiedere quella scelta; segnalare ID e alternative. Non bloccare parti indipendenti e non ripetere domande già risolte. Il registro centrale va aggiornato ogni volta che l'utente conferma o cambia una scelta.
 
 ## Fonti e responsabilità

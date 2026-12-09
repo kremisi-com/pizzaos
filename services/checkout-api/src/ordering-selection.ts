@@ -2,7 +2,7 @@ import type { IndividualCart } from "@pizzaos/domain";
 
 /** Server-only selection of entities; absence never means "load the whole system". */
 export interface OrderingRequestSelection {
-  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests";
+  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests" | "demoMenuReceipts";
   key: string;
 }
 export interface OrderingCreatedEntity {

@@ -87,6 +87,15 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const sessions = await options.pool.query<{ sessionToken: string }>('SELECT "sessionToken" FROM sessions WHERE "userId"=$1 AND expires > now()', [customerId]);
       return sessions.rows.some(row => createHash("sha256").update(row.sessionToken).digest("hex") === id);
     },
+    async resolveActiveSession(id: string, actorId: string): Promise<IndividualActor | null> {
+      if (!/^[a-f0-9]{64}$/.test(id) || !/^\d+$/.test(actorId)) return null;
+      const { rows: [match] } = await options.pool.query<{ email: string; name: string | null }>(
+        `SELECT u.email,u.name FROM sessions s JOIN users u ON u.id=s."userId"
+          WHERE u.id=$1 AND s.expires>now() AND encode(sha256(convert_to(s."sessionToken",'UTF8')),'hex')=$2`,
+        [actorId, id]);
+      if (!match?.email || match.email.toLowerCase() === DEMO_EMAIL) return null;
+      return { id: actorId, email: match.email.toLowerCase(), name: match.name?.trim() || match.email.split("@")[0] };
+    },
     isDemoRequest(request: FastifyRequest) {
       const origin = originOf(request);
       return !tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin);

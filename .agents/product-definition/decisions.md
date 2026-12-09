@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Server MCP PizzaOS per le demo commerciali — 9 dicembre 2026
+
+Andrea approva il collegamento per gli operatori già abilitati al pannello, inclusi i superadmin. Le scritture MCP sono ammesse su qualunque sede autorizzata del pilota test con ordini disattivati. Per la prova pubblica si usa una nuova sede con dati fittizi già presenti nelle fixture PizzaOS e ordini sospesi. [Flusso](flows/mcp-commercial-demo.md) · [Progettazione](../design/2026-12-09-pizzaos-mcp/design.md)
+
 ## Caricamenti di pagina unificati — 5 dicembre 2026
 
 Andrea approva le sei anteprime: pizza centrale come unico contenuto durante l’attesa, senza header, hero o testi visibili di caricamento; navbar e firma Powered by PizzaOS interamente visibili. Su pagina utilizzabile nessuna pizza o normale messaggio di connessione sovrapposto. Approva la continuità fra fasi iniziali sequenziali e richiede implementazione, verifica e deploy standard. Le operazioni economiche e gli errori effettivi mantengono le proprie regole. [Flusso](flows/poc-and-interface.md#caricamenti-del-client), [SDD](../design/2026-12-05-unified-loading/design.md).

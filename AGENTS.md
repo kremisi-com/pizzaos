@@ -97,6 +97,8 @@ Admin forms should reuse the public app-local autosave lifecycle when applicable
 
 For changes to user or operational behavior, follow the [documentation maintenance workflow](.agents/product-definition/README.md#manutenzione-nella-stessa-modifica). Update the owning flow and its edge cases with the implementation and relevant tests; update the flow inventory or roadmap only when coverage, status, or remaining gaps change. Keep approved behavior, implementation, local verification, and online evidence distinct. Dated SDD reviews remain evidence for their recorded version, not current product indexes.
 
+For every added or changed product capability, record the [MCP coverage decision](.agents/product-definition/mcp-coverage/README.md) for the affected implementation. Keep the tool registry, public contract and MCP tests aligned when exposure changes.
+
 ## Definition of done
 
 A change is complete when:
