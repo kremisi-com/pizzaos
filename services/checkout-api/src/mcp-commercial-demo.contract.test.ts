@@ -441,6 +441,39 @@ describe("contratto commerciale PizzaOS tramite client MCP", () => {
     expect((await f.service.menu.workspace(operator, f.storeA.id)).drafts).toEqual([]);
   });
 
+  it("salva e rilegge una modifica del menu attivo tramite MCP con ordini aperti", async () => {
+    const { repositories: [repository] } = await postgresRepositories();
+    const f = await setup(repository);
+    const client = await f.connect();
+    const imported = success(await call(client, "menu_import_apply", await preview(client, f.input)));
+    const storeId = f.storeA.id;
+    success(await call(client, "menu_publish", { storeId, revision: imported.revision, draftId: draft.id, confirm: true }));
+    const savedStore = await f.service.catalog(storeId, root);
+    await f.service.saveStore(root, { ...savedStore, acceptingOrders: true });
+
+    const capabilities = success(await call(client, "capabilities", { storeId }));
+    expect(capabilities.tools).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "menu_update_published", available: true }),
+      expect.objectContaining({ name: "menu_publish", available: false }),
+    ]));
+    const workspace = await f.service.menu.workspace(operator, storeId);
+    const current = workspace.published.products.find(product => product.id === "margherita");
+    if (!current) throw new Error("Prodotto assente nella fixture");
+    const input = {
+      storeId, menuId: workspace.published.id, changes: [
+        { path: ["products", "margherita", "priceCents"], expected: current.priceCents, value: 1000 },
+        { path: ["products", "margherita", "description"], expected: current.description, value: "Pomodoro e mozzarella" },
+      ]
+    };
+    const patched = success(await call(client, "menu_update_published", input));
+    expect(patched).toMatchObject({ published: { id: workspace.published.id }, drafts: workspace.drafts });
+    expect(success(await call(client, "menu_read", { storeId }))).toEqual(patched);
+    expect((await f.service.catalog(storeId)).products).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "margherita", priceCents: 1000, description: "Pomodoro e mozzarella" })
+    ]));
+    error(await call(client, "menu_update_published", input), "revision_conflict");
+  }, 30_000);
+
   it("richiede conferma per menu e banner e verifica il link attraverso letture anonime", async () => {
     const f = await setup();
     const client = await f.connect();

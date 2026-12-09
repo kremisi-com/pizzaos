@@ -13,6 +13,7 @@ const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "curren
 
 interface GroupCheckoutProps {
   contextReady?: boolean;
+  pricesBlocked?: boolean;
   group: GroupSnapshot;
   store: IndividualStore | null;
   session: IndividualSession | null;
@@ -47,7 +48,7 @@ interface GroupCheckoutProps {
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
 export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
   phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
-  onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true }: GroupCheckoutProps) {
+  onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true, pricesBlocked = false }: GroupCheckoutProps) {
   const id = useId();
   const hasLines = group.participants.some(person => person.lines.length > 0);
   const frozen = busy || pending || !contextReady;
@@ -56,7 +57,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   const cardUnavailable = store?.acceptingCards === false && !pending && !busy;
   const estimatedRemaining = estimate === null ? null : Math.max(0, estimate - prepaidCents);
   const timingIncomplete = fulfillment.slotId === "" || fulfillment.flexibleSlotId === "";
-  const verifyBlocked = frozen || !hasLines || !store?.acceptingOrders || timingIncomplete ||
+  const verifyBlocked = frozen || pricesBlocked || !hasLines || !store?.acceptingOrders || timingIncomplete ||
     (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address));
   // Retain only card fields already required by the verified amount, including while the quote is hidden for 3DS.
   const needsCard = remaining !== null && remaining >= 50;
@@ -73,6 +74,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
+  else if (pricesBlocked) reason = "Verifica i prezzi del carrello condiviso prima di confermare.";
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";

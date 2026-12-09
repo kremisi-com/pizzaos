@@ -1,10 +1,26 @@
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine } from "@pizzaos/domain";
 import { acknowledgeIndividualDraft, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
+import { cartLineUnitPrice } from "../features/cart";
+
+interface TransferPrice {
+  lineIndex: number;
+  name: string;
+  before: number | null;
+  after: number | null;
+}
+
+interface TransferReview {
+  cart: IndividualCart;
+  groupId: string;
+  revision?: string;
+  prices: TransferPrice[];
+}
 
 interface PendingTransfer {
   kind: "create" | "join" | "transfer";
   idempotencyKey: string; storeId: string; cart: IndividualCart | null; lines: IndividualLine[];
   groupId?: string; revision?: number;
+  priceRevision?: string; expectedPrices?: (number | null)[];
 }
 const inFlight = new Map<string, Promise<GroupSnapshot>>();
 const memoryTransfers = new Map<string, PendingTransfer>();
@@ -25,7 +41,7 @@ export function rememberActiveGroup(storeId: string, groupId: string | null): vo
   } catch { /* The service remains authoritative. */ }
 }
 export class SharedCartTransferConfirmation extends Error {
-  constructor(public readonly group: GroupSnapshot) { super("Conferma il trasferimento delle tue scelte nel gruppo."); }
+  constructor(public readonly group: GroupSnapshot, public readonly review?: TransferReview) { super("Conferma il trasferimento delle tue scelte nel gruppo."); }
 }
 export class SharedCartConflict extends Error {
   constructor(public readonly group: GroupSnapshot) { super("Lascia il gruppo corrente prima di entrare in un altro gruppo."); }
@@ -53,7 +69,11 @@ function pendingTransfer(scope: string): PendingTransfer | null {
     const transfer: PendingTransfer = {
       kind, idempotencyKey: raw.idempotencyKey, storeId: raw.storeId, cart, lines: lineCart?.lines ?? [],
       ...("groupId" in raw && typeof raw.groupId === "string" ? { groupId: raw.groupId } : kind === "join" ? { groupId: scope } : {}),
-      ...("revision" in raw && typeof raw.revision === "number" ? { revision: raw.revision } : {})
+      ...("revision" in raw && typeof raw.revision === "number" ? { revision: raw.revision } : {}),
+      ...("priceRevision" in raw && typeof raw.priceRevision === "string" ? { priceRevision: raw.priceRevision } : {}),
+      ...("expectedPrices" in raw && Array.isArray(raw.expectedPrices) && raw.expectedPrices.every((value: unknown) =>
+        value === null || typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+        ? { expectedPrices: raw.expectedPrices as (number | null)[] } : {})
     };
     if (kind === "transfer" && (!transfer.groupId || transfer.revision === undefined)) return null;
     memoryTransfers.set(scope, transfer);
@@ -97,26 +117,32 @@ function retireTransfer(scope: string, transfer: PendingTransfer): void {
 }
 function isDefinitiveFailure(failure: unknown): boolean {
   if (!failure || typeof failure !== "object" || !("code" in failure)) return false;
-  return ["revision_conflict", "checkout_pending", "invalid_transition", "forbidden", "group_conflict", "invalid_input", "group_closed", "not_found", "product_unavailable", "customization_changed", "inventory_changed", "idempotency_conflict", "rate_limited"].includes(String(failure.code));
+  return ["revision_conflict", "price_changed", "checkout_pending", "invalid_transition", "forbidden", "group_conflict", "invalid_input", "group_closed", "not_found", "product_unavailable", "customization_changed", "inventory_changed", "idempotency_conflict", "rate_limited"].includes(String(failure.code));
 }
 type ReplayApi = Pick<GroupOrderingApi, "transfer"> & Partial<Pick<GroupOrderingApi, "create" | "read" | "join">>;
 async function replayTransfer(api: ReplayApi, pending: { scope: string; transfer: PendingTransfer }, inviteToken?: string): Promise<GroupSnapshot> {
   const { scope, transfer } = pending;
+  const priceToken = transfer.cart?.priceToken;
+  const priceConfirmation = {
+    ...(transfer.priceRevision ? { priceRevision: transfer.priceRevision } : {}),
+    ...(transfer.expectedPrices ? { expectedPrices: transfer.expectedPrices } : {})
+  };
   try {
     let group: GroupSnapshot;
     if (transfer.kind === "create") {
       if (!api.create) throw new Error("Riapri il gruppo per recuperare il trasferimento originale.");
       const cart = transfer.cart;
       group = await api.create({ storeId: transfer.storeId, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey,
+        ...(priceToken ? { priceToken } : {}),
         ...(cart ? { fulfillment: { mode: cart.mode, slotId: cart.slotId, ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}), notes: cart.notes, ...(cart.address ? { address: cart.address } : {}), ...(cart.benefits ? { benefits: cart.benefits } : {}) } } : {}) });
     } else if (transfer.kind === "transfer" && transfer.groupId && transfer.revision !== undefined) {
-      group = await api.transfer(transfer.groupId, { revision: transfer.revision, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey });
+      group = await api.transfer(transfer.groupId, { revision: transfer.revision, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey, ...priceConfirmation });
     } else if (transfer.groupId) {
       if (!api.read || !api.join) throw new Error("Riapri il link invito per recuperare il trasferimento originale.");
       const current = await api.read(transfer.groupId, inviteToken);
       const token = inviteToken ?? current.inviteToken;
       if (!token) throw new Error("Riapri il link invito originale per recuperare il trasferimento delle tue scelte.");
-      group = await api.join(transfer.groupId, { inviteToken: token, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey });
+      group = await api.join(transfer.groupId, { inviteToken: token, lines: transfer.lines, idempotencyKey: transfer.idempotencyKey, ...priceConfirmation });
     } else throw new Error("Riapri il link originale per recuperare il trasferimento.");
     if (transfer.cart) {
       try { acknowledgeIndividualDraft(localStorage, transfer.cart); } catch { /* Never clear a different composition. */ }
@@ -163,11 +189,38 @@ export function resetIndividualCart(storeId: string): void {
 }
 
 /** Reading an invitation is non-mutating until a populated source cart is explicitly confirmed. */
-export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualApi, groupId?: string, inviteToken?: string, confirmedTransfer = false): Promise<GroupSnapshot> {
+export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualApi, groupId?: string, inviteToken?: string, confirmedTransfer: boolean | SharedCartTransferConfirmation = false): Promise<GroupSnapshot> {
   if (readOrderModification(localStorage)) return Promise.reject(new Error("Annulla la modifica ordine prima di aprire il gruppo."));
   const scope = groupId ?? "create";
   const pending = inFlight.get(scope);
   if (pending) return pending;
+  async function transferPrices(group: GroupSnapshot, source: IndividualCart) {
+    if (!individualApi.cartPrices) {
+      if (!confirmedTransfer) throw new SharedCartTransferConfirmation(group);
+      return {};
+    }
+    const [live, held] = await Promise.all([
+      individualApi.catalog(group.storeId),
+      source.priceToken && individualApi.cartPrices(group.storeId, { token: source.priceToken, action: "read", lines: source.lines })
+    ]);
+    const target = group.prices?.catalog ?? live;
+    const review: TransferReview = {
+      cart: source, groupId: group.id, revision: group.prices?.revision,
+      prices: source.lines.map((line, lineIndex) => {
+        const change = held && held.changes.find(item => item.lineIndex === lineIndex);
+        const heldAmount = held && held.lineAmounts?.find(item => item.lineIndex === lineIndex);
+        return {
+          lineIndex, name: live.products.find(item => item.id === line.productId)?.name
+            ?? (change ? change.name : undefined) ?? "Prodotto non più nel menu",
+          before: change ? change.previousUnitCents : heldAmount ? heldAmount.unitCents : cartLineUnitPrice(line, held && held.catalog ? held.catalog : live),
+          after: cartLineUnitPrice(line, target)
+        };
+      })
+    };
+    const accepted = confirmedTransfer instanceof SharedCartTransferConfirmation ? confirmedTransfer.review : undefined;
+    if (!accepted || JSON.stringify(accepted) !== JSON.stringify(review)) throw new SharedCartTransferConfirmation(group, review);
+    return { priceRevision: review.revision, expectedPrices: review.prices.map(price => price.after) };
+  }
   const work = (async () => {
     const stores = await individualApi.stores();
     const draft = readSharedCartDraft();
@@ -184,12 +237,12 @@ export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualA
       const current = targetContext.groups.find(item => item.id === targetContext.activeId);
       if (current && current.id !== group.id && group.role === "visitor" && !["submitted", "cancelled"].includes(group.status)) throw new SharedCartConflict(current);
       const source = draft?.storeId === group.storeId ? draft : null;
-      if (source?.lines.length && !confirmedTransfer && !["submitted", "cancelled"].includes(group.status)) throw new SharedCartTransferConfirmation(group);
+      const prices = source?.lines.length && !["submitted", "cancelled"].includes(group.status) ? await transferPrices(group, source) : {};
       if (group.role !== "visitor" && source?.lines.length && !["submitted", "cancelled"].includes(group.status)) {
-        return replayTransfer(api, beginTransfer(scope, { kind: "transfer", storeId: group.storeId, cart: source, lines: source.lines, groupId: group.id, revision: group.revision }));
+        return replayTransfer(api, beginTransfer(scope, { kind: "transfer", storeId: group.storeId, cart: source, lines: source.lines, groupId: group.id, revision: group.revision, ...prices }));
       }
       if (inviteToken && group.role === "visitor" && group.status === "open") {
-        return replayTransfer(api, beginTransfer(scope, { kind: "join", storeId: group.storeId, cart: source, lines: source?.lines ?? [], groupId: group.id }), inviteToken);
+        return replayTransfer(api, beginTransfer(scope, { kind: "join", storeId: group.storeId, cart: source, lines: source?.lines ?? [], groupId: group.id, ...prices }), inviteToken);
       }
       if (group.role !== "visitor" && !["submitted", "cancelled"].includes(group.status)) rememberActiveGroup(group.storeId, group.id);
       rememberSharedCartStore(group.storeId); return group;
@@ -197,8 +250,8 @@ export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualA
     const active = context.groups.find(group => group.id === context.activeId && !["submitted", "cancelled"].includes(group.status));
     if (active) {
       if (draft?.storeId === active.storeId && draft.lines.length) {
-        if (!confirmedTransfer) throw new SharedCartTransferConfirmation(active);
-        return replayTransfer(api, beginTransfer(scope, { kind: "transfer", storeId: active.storeId, cart: draft, lines: draft.lines, groupId: active.id, revision: active.revision }));
+        const prices = await transferPrices(active, draft);
+        return replayTransfer(api, beginTransfer(scope, { kind: "transfer", storeId: active.storeId, cart: draft, lines: draft.lines, groupId: active.id, revision: active.revision, ...prices }));
       }
       rememberSharedCartStore(active.storeId); rememberActiveGroup(active.storeId, active.id); return active;
     }

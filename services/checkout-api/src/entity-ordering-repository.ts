@@ -11,6 +11,7 @@ import { readCanonicalMaintenanceState } from "./entity-ordering-storage/mainten
 import { refreshOrderingQueueContext } from "./entity-ordering-storage/queue-state";
 import { timedOrderingSql } from "./entity-ordering-storage/sql";
 import { cloneOrderingValue } from "./entity-ordering-storage/diagnostics";
+import { PRICE_HISTORY_MS } from "./cart-prices";
 export { entityOrderingSchemaSql } from "./entity-ordering-storage/schema";
 export { configureOrderingApplicationRole } from "./entity-ordering-storage/permissions";
 export { convertOrderingStorage, activateOrderingEntityStorage } from "./entity-ordering-storage/conversion";
@@ -59,7 +60,7 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
       if (write && selection.plan && !recoversOrderingRequest(materialized)) {
         const storeId = "storeId" in selection && selection.storeId ? selection.storeId : Object.keys(materialized.state.stores)[0];
         const store = materialized.state.stores[storeId];
-        if (!store || orderingCommercialRevision(store) !== selection.plan.configurationRevision) throw Object.assign(new Error("Il catalogo è cambiato: verifica nuovamente il carrello."), { code: "price_changed", statusCode: 409 });
+        if (!store || orderingCommercialRevision(store, selection.plan.priceProtected) !== selection.plan.configurationRevision) throw Object.assign(new Error("Il catalogo è cambiato: verifica nuovamente il carrello."), { code: "price_changed", statusCode: 409 });
       }
       const before = write ? cloneOrderingValue({ ...materialized.state }, hooks) : materialized.state;
       await hooks.enrichContext?.(connection, materialized.state, materialized.context, write);
@@ -75,6 +76,15 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
         Object.defineProperty(after, "__context", { value: afterContext, enumerable: false });
         const committed = { ...materialized, state: after, context: afterContext };
         const plan = await applyOrderingWrite(sql, committed, before, after, resources, hooks);
+        if (selection.kind === "pricing" && selection.operation === "cart-prices" && plan.changes.some(change => change.after?.ref.namespace === "ordering-cartPriceWindows")) {
+          const cutoff = (selection.at ? Date.parse(selection.at) : Date.now()) - PRICE_HISTORY_MS;
+          await sql.query(`WITH expired AS (
+            SELECT id FROM ordering_entity_records
+            WHERE namespace='ordering-cartPriceWindows' AND store_id=$1 AND (document->'value'->>'expiresAt')::bigint < $2
+            ORDER BY id LIMIT 16 FOR UPDATE SKIP LOCKED
+          )
+          DELETE FROM ordering_entity_records WHERE namespace='ordering-cartPriceWindows' AND id IN (SELECT id FROM expired)`, [selection.storeId, cutoff]);
+        }
         if (plan.changes.length) await refreshOrderingQueueContext(sql, after, afterContext, hooks);
         phase("entityWritesAndProjections");
         if (plan.changes.length && hooks.beforeCommit) await hooks.beforeCommit(connection, { before, after, now: selection.at ? new Date(selection.at) : new Date() });

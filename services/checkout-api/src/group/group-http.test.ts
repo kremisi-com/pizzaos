@@ -19,6 +19,7 @@ function setup() {
   const groups: GroupOrderingService = {
     create: vi.fn(async () => ({ ...snapshot, role: "host" as const, inviteToken: "invitation-secret" })),
     read: vi.fn(async () => snapshot),
+    prices: vi.fn(async () => snapshot),
     join: vi.fn(async () => snapshot),
     transfer: vi.fn(async () => snapshot),
     context: vi.fn(async () => ({ activeId: snapshot.id, groups: [snapshot] })),

@@ -19,6 +19,9 @@ import { createCustomerProfileService, createMemoryCustomerProfiles, registerCus
 import { createCustomerEngagementService, createMemoryEngagementRepository, createCustomerCouponGateway, registerCustomerEngagementRoutes, type CustomerDirectory } from "../../services/checkout-api/src/customer-engagement";
 import { createCustomerMembershipService, registerCustomerMembershipRoutes, type MembershipProviderState } from "../../services/checkout-api/src/customer-memberships";
 
+let clockOffsetMs = 0;
+const fixtureNow = () => new Date(Date.now() + clockOffsetMs);
+
 const store: IndividualStore = {
   id: "roma", name: "Roma", latitude: 41.9, longitude: 12.5, acceptingOrders: true,
   contactEmail: "ristorante@example.test", contactPhone: "+390612345678",
@@ -66,7 +69,7 @@ const storeImages = {
   async get(storeId: string, imageId: string) { return media.get(`${storeId}/${imageId}`) ?? null; }
 };
 const operational = createOperationalEmailServices({
-  storeImages,
+  storeImages, now: fixtureNow,
   repository, superadminEmails: ["superadmin@example.test"], activateOrderCalendar: process.env.PIZZAOS_E2E_ORDER_CALENDAR === "1", storeGeocoding: {
   signingSecret: "browser-test-only-store-address-signing-secret",
   async search(query) {
@@ -83,7 +86,7 @@ const operational = createOperationalEmailServices({
   } }
 }, payments });
 const { service } = operational;
-const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments: groupPayments });
+const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments: groupPayments, now: fixtureNow });
 const actors: Record<string, IndividualActor> = {
   alice: { id: "alice", name: "Alice", email: "alice@example.test" },
   bob: { id: "bob", name: "Bob", email: "bob@example.test" },
@@ -205,12 +208,20 @@ if (orderingDomain) app.patch<{ Params: { id: string }; Body: { expectedRevision
   });
 app.post("/_test/reset-menu-state", async (request, reply) => {
   if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ reset: false });
+  clockOffsetMs = 0;
   await repository.transact(value => {
     for (const key of Reflect.ownKeys(value)) Reflect.deleteProperty(value, key);
     Object.assign(value, structuredClone(initialState));
   });
   intents.clear(); media.clear(); emailFailures.clear(); customerPhones.clear();
   return { reset: true };
+});
+app.post<{ Body: { milliseconds?: number } }>("/_test/advance-clock", async (request, reply) => {
+  if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ advanced: false });
+  const milliseconds = request.body?.milliseconds;
+  if (typeof milliseconds !== "number" || !Number.isSafeInteger(milliseconds) || milliseconds <= 0) return reply.code(400).send({ advanced: false });
+  clockOffsetMs += milliseconds;
+  return { now: fixtureNow().toISOString() };
 });
 if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request, reply) => {
   const email = new URLSearchParams(request.body).get("email") ?? "";

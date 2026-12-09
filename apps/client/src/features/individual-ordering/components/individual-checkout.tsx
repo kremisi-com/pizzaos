@@ -1,8 +1,8 @@
 "use client";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
-import type { IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
-import { useEffect, useId, useRef } from "react";
+import type { CartPriceView, IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { IndividualCheckoutAttempt } from "../checkout-attempt";
 import { PromotionSelectionPanel } from "../../promotions";
@@ -49,14 +49,20 @@ interface IndividualCheckoutProps {
   onPromotionTermsChange: () => void;
   readyForSubmission?: boolean;
   contextReady?: boolean;
+  pricing?: ReactNode;
+  pricesBlocked?: boolean;
+  lineAmounts?: CartPriceView["lineAmounts"];
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
 export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
-  onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange, readyForSubmission = true, contextReady = true }: IndividualCheckoutProps) {
+  onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange, readyForSubmission = true, contextReady = true,
+  pricing, pricesBlocked = false, lineAmounts }: IndividualCheckoutProps) {
   const id = useId();
-  const amounts = cart.lines.map(line => {
+  const amounts = cart.lines.map((line, index) => {
+    const confirmed = lineAmounts?.find(item => item.lineIndex === index);
+    if (confirmed) return confirmed.unitCents === null ? null : confirmed.unitCents * line.quantity;
     const product = store?.products.find(item => item.id === line.productId);
     if (!product) return null;
     const composition = isCatalogBundle(product)
@@ -75,7 +81,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
-  const verifyBlocked = busy || !contextReady || !readyForSubmission || !hasLines || !store?.acceptingOrders || unresolved || !!attempt || timingIncomplete ||
+  const verifyBlocked = busy || !contextReady || !readyForSubmission || pricesBlocked || !hasLines || !store?.acceptingOrders || unresolved || !!attempt || timingIncomplete ||
     (cart.mode === "delivery" && !hasDeliveryPoint(cart.address));
   const hasCardKey = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 
@@ -91,6 +97,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
+  else if (pricesBlocked) reason = "Verifica i prezzi del carrello prima di confermare.";
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
@@ -106,6 +113,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
+    {!recovering && pricing}
 
     {availability && !recovering && <section className={`${styles.section} ${styles.availability}`} role="alert" aria-label="Prodotti da correggere">
       <h2>Prodotti da correggere</h2>

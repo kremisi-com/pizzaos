@@ -73,7 +73,13 @@ export function StorePromotionsShell({ promotionId }: { promotionId?: string }) 
         const draft = readIndividualDraft(localStorage);
         if (draft && draft.storeId !== store.id && draft.lines.length) throw new Error("Hai prodotti di un’altra sede nel carrello. Gestiscili prima di aggiungere la promozione.");
         const cart = draft?.storeId === store.id ? draft : { storeId: store.id, lines: [], mode: "pickup" as const, slotId: null, notes: "" };
-        writeIndividualDraft(localStorage, { ...cart, lines: appendMenuLine(cart.lines, activation.line) });
+        const lines = appendMenuLine(cart.lines, activation.line);
+        const token = individual.cartPrices && !cart.lines.length ? crypto.randomUUID() : cart.priceToken;
+        writeIndividualDraft(localStorage, { ...cart, lines, priceToken: token });
+        if (token && !cart.lines.length && individual.cartPrices) {
+          // The activation and choices are already saved. Reopening the cart can retry the price read.
+          await individual.cartPrices(store.id, { token, action: "start", lines }).catch(() => undefined);
+        }
       }
     } finally { adding.current = false; }
   }

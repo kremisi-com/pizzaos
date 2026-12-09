@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Contratto del menu pubblicato e confine di ordinazione",
+      "reason": "Dot e Admin possono modificare atomicamente il menu attivo tramite lo stesso contratto con controllo dei permessi e dei campi coinvolti.",
+      "coverage": "exposed",
+      "tools": [
+        "menu_update_published"
+      ],
+      "changes": [
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "11eaf8042e58dbd1c94c5ec10b0b36c610ce149a693750bdc1e40afd6c27e61c"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "b89f517ae755f60beaf0f00bb6d2d43581478048ab08aaad30c1ae51d22d0de5"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "8de37faff47bc01c36e0d23c19f57ef255d966aad8e258f997229336a717eb6a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "05c3ed84c0190e0e5d684f5f5b310e4578f02f267926616716e8ab7f3bb5260a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "2b86e3342b88e99a14fe5ac80c2cb0356504b21c20d7c5132a1eb951b7af8b7c"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "67929bc13cf9fc1e43e466c8241c4f08055dab87a295236d52fd117091cbc4d4"
+        }
+      ]
+    },
+    {
+      "feature": "Garanzia prezzi del carrello individuale e condiviso",
+      "reason": "La garanzia usa il contesto cliente, il carrello e le revisioni dei pagamenti. Il percorso operativo è nel Client.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/composition/api/group-ordering-api.ts",
+          "digest": "51e2406dacf7a0ac5e8c4f936db7f58fc6f09a36cbf45740ac9ba6a2bdf86761"
+        },
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "bf83ca945083e13c0fe40d31682d744a7810f7d02e320520ec72b6c1d5e2b26c"
+        },
+        {
+          "path": "apps/client/src/composition/group-ordering-shell.tsx",
+          "digest": "092be8a117e7f3ae0f5873c59561183f1caf0d8a488813078360feb028b91eb8"
+        },
+        {
+          "path": "apps/client/src/composition/individual-ordering-shell.tsx",
+          "digest": "908d21bd0a78b30d572f6082e9780515055fae17c3b0b71946659d3f70ae7137"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-data/resources.ts",
+          "digest": "1f42d61696a79487f163639576160bcecd1c3bdd655d1fe908c9fb94f40fce31"
+        },
+        {
+          "path": "apps/client/src/composition/reorder-customer-order.ts",
+          "digest": "29cbe38daa62333f141d3a07e978357b638cdfc6adaf0d236e027c14d95d7431"
+        },
+        {
+          "path": "apps/client/src/composition/shared-cart-bootstrap.ts",
+          "digest": "81c2b6438d790db344ad27fbca4c14f2554ca8716cf83b8af79be47b30eb9920"
+        },
+        {
+          "path": "apps/client/src/composition/store-promotions-shell.tsx",
+          "digest": "4c375d24ef40860e29e012bb222ef727656b4e988b4f39345011a5c8ac3b54f7"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.module.css",
+          "digest": "ad8bc6ab676c7ab311485d9921eb109a6b538bbc9c6e6022de96b3d52e241644"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.tsx",
+          "digest": "487b7cc2bbb1325162f1dd65cefa0bfc717a638a45e2f1158326744e99293b12"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/individual-cart.tsx",
+          "digest": "48ae3f68f2c7d9c22a0f429aa8e6deec7fad732eacc1c0c06ab59b9f2a502971"
+        },
+        {
+          "path": "apps/client/src/features/cart/index.ts",
+          "digest": "2d52d60a3afda14465192b162f461b529d35bc3ddc891c21039cc9a597c00f0c"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "cb2f7450c9853eba90262e9448baaf33a2f7fd853d023b2e123e5111ef676152"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "931dff76e6574be9076475b3cdad760588e277db90a6f1823426b4eff70a69b7"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "0da215eb0a99e9b03a9054b36116228ddc2c15485f419d70e3ae1584efb6941f"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "78c20c7fdc6544d644bc976ede769f81075936a9647927586d8dad02215db708"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/draft.ts",
+          "digest": "944eecd7c88718d19739462ba98f62c071ea2632bcb59a2ae195b93c7831064a"
+        },
+        {
+          "path": "packages/domain/src/group-ordering.ts",
+          "digest": "553238887180f9c9f8a7d889681dffa7042657010fb74068f8bb567dc2913589"
+        },
+        {
+          "path": "services/checkout-api/src/cart-prices.ts",
+          "digest": "862006e832648088e1376c9c58a4af769d13e5a8624026abdfd10da45ea83ad8"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "33439ec9f62209575b863cc04dbff35af29db096dc823f9277aff7020b0f45d8"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-http.ts",
+          "digest": "ac8a23565c2f1fcdabc6d771f4b793c17fcb9ec28d3f2fba187bba5bddcb18af"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "38e7e9b6f1e0b55b934a0cce244fed9dbc0cf5006350ea21afb9402e4cd4aa28"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "6dcc938bd9c5ed892794d7280a230ea2b7ee79ac901b72b08d91eeea57845ce1"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-scope.ts",
+          "digest": "32cce766aefb77ee4a9b6bfa7ec0f0ac6e111bde972db24e8486ea6f9d7fdce6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "f4cdb83b0caee53492734cb4725cfab3d24dcee3aa91f130e74dee2860ce9206"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
+          "digest": "06a018175730f9271d6bfee5b3ecc022659fb6ebf201db4890f62377aaaba3b4"
+        }
+      ]
+    }
+  ]
+}

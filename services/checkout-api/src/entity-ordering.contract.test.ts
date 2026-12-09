@@ -143,6 +143,24 @@ afterAll(async () => {
 }, 10000);
 
 describe('writer commerciale canonico per entità', () => {
+  it('conserva il listino del carrello tra pool e concede una sola proroga', async () => {
+    const source = store();
+    source.menu = { id: 'published', name: 'Menu', sections: [{ id: 'products', name: 'Prodotti', productIds: source.products.map(product => product.id) }] };
+    const { a, b } = await setup([source]);
+    const token = randomUUID();
+    const rows = [line()];
+    const started = await a.service.cartPrices!('A', { token, action: 'start', lines: rows, expectedUnitCents: 1000 });
+    await b.service.menu!.updatePublished!(operator, 'A', {
+      menuId: source.menu.id, changes: [{ path: ['products', 'product-1', 'priceCents'], expected: 1000, value: 1200 }]
+    });
+    expect(await b.service.quote({ ...cart(), priceToken: token })).toMatchObject({ subtotalCents: 1000 });
+    expect(await a.service.quote(cart())).toMatchObject({ subtotalCents: 1200 });
+    const extend = { token, action: 'extend' as const, lines: rows, revision: started.revision };
+    const attempts = await Promise.allSettled([a.service.cartPrices!('A', extend), b.service.cartPrices!('A', extend)]);
+    expect(attempts.map(attempt => attempt.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const extended = await b.service.cartPrices!('A', { token, action: 'read', lines: rows });
+    expect(extended).toMatchObject({ expiresAt: '2026-12-02T10:20:00.000Z', canExtend: false });
+  });
   it.each(['meal', 'box', 'box-included', 'box-repeat'])('salva e recupera un checkout misto carta con composizione %s', async mode => {
     const configuration = store();
     const pizza = configuration.products[0]!;

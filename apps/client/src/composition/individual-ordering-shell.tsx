@@ -13,7 +13,8 @@ import type { GroupContext, GroupSnapshot, IndividualCart, UpdateScope } from "@
 import groupStyles from "../features/group-order/components/persistent-group-screen.module.css";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
 import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
-import { readSharedCartDraft, readSharedCartStoreId, rememberSharedCartStore, rememberActiveGroup, resetIndividualCart, openSharedCart } from "./shared-cart-bootstrap";
+import { readSharedCartDraft, readSharedCartStoreId, rememberSharedCartStore, rememberActiveGroup, resetIndividualCart, openSharedCart, SharedCartTransferConfirmation } from "./shared-cart-bootstrap";
+import { TransferPriceChanges } from "../features/cart";
 import { OrderModificationScreen, readOrderModification, type OrderModificationDraft } from "../features/individual-ordering";
 
 /** Use only complete, currently valid snapshots; preserve the existing selection rules. */
@@ -53,6 +54,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const [contextPending, setContextPending] = useState(false);
   const [cartGeneration, setCartGeneration] = useState(bootstrap?.cartGeneration ?? "");
   const [transferBusy, setTransferBusy] = useState(false);
+  const [transferReview, setTransferReview] = useState<SharedCartTransferConfirmation | null>(null);
   const [transferError, setTransferError] = useState("");
   const [contextVersion, setContextVersion] = useState(0);
   const [hash, setHash] = useState("");
@@ -165,16 +167,23 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     onExit={orderId => { window.location.assign(orderId ? `/ordina/ordini#ordine-${encodeURIComponent(orderId)}` : "/ordina/carrello"); }} /></>;
   if (sharedContext.conflicts?.length) return <main className={groupStyles.page}><h1>Hai già un gruppo</h1><p>Lascia o annulla uno dei gruppi prima di continuare. Le partecipazioni non verranno unite automaticamente.</p>{[...(activeGroup ? [activeGroup] : []), ...sharedContext.conflicts].map(group => <p key={group.id}><a href={`/ordina/gruppo/${encodeURIComponent(group.id)}`}>Gruppo {group.name}</a></p>)}</main>;
   const retainedDraft = readSharedCartDraft();
+  const pendingReview = transferReview?.group.id === activeGroup?.id ? transferReview : null;
   if (activeGroup && retainedDraft?.storeId === activeGroup.storeId && retainedDraft.lines.length && !history) return <main className={groupStyles.page}>
     <span className={groupStyles.eyebrow}>Gruppo</span><h1>{activeGroup.name}</h1>
     <p>Hai delle scelte salvate su questo dispositivo. Puoi aggiungerle al tuo contributo nel gruppo corrente, conservando quantità, personalizzazioni e note.</p>
     {transferError && <p role="alert">{transferError}</p>}
     {contextFeedback}
-    <button type="button" disabled={transferBusy || !contextReady} onClick={() => {
+    {pendingReview?.review && <TransferPriceChanges prices={pendingReview.review.prices} />}
+    <button type="button" disabled={transferBusy || !contextReady || pendingReview?.review?.prices.some(price => price.after === null)} onClick={() => {
       if (transferBusy || !contextReady) return;
       setTransferBusy(true); setTransferError("");
-      void openSharedCart(groupsApi, api, activeGroup.id, undefined, true).then(() => requestContext(true)).catch(failure => setTransferError(failure instanceof Error ? failure.message : "Non è stato possibile trasferire le scelte.")).finally(() => setTransferBusy(false));
-    }}>Aggiungi le mie scelte al gruppo</button>
+      void openSharedCart(groupsApi, api, activeGroup.id, undefined, pendingReview ?? !api.cartPrices)
+        .then(() => { setTransferReview(null); requestContext(true); })
+        .catch(failure => {
+          if (failure instanceof SharedCartTransferConfirmation) setTransferReview(failure);
+          else setTransferError(failure instanceof Error ? failure.message : "Non è stato possibile trasferire le scelte.");
+        }).finally(() => setTransferBusy(false));
+    }}>{api.cartPrices && !pendingReview ? "Verifica le scelte da trasferire" : "Aggiungi le mie scelte al gruppo"}</button>
     <p>Le scelte restano salvate finché non confermi il trasferimento o lasci il gruppo.</p>
     <a href={`/ordina/gruppo/${encodeURIComponent(activeGroup.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>
   </main>;

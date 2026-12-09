@@ -22,10 +22,10 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
   const operations: Record<string, readonly string[]> = {
     "store-offers": ["read", "write", "activate"],
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
-    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite", "site-visibility"],
-    pricing: ["quote", "preflight"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
+    store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite", "site-visibility"],
+    pricing: ["quote", "preflight", "cart-prices"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
-    group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile"],
+    group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile", "prices"],
     groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet", "completions", "automatic-coupon"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
     push: ["configuration", "subscribe", "unsubscribe", "deactivate-session", "claim", "finalize"],
     delivery: ["session", "deliveries", "riders", "invite", "activate", "assignments", "dispatch-options", "assign", "failure"], analytics: ["report"], provider: ["lookup"],
@@ -62,7 +62,7 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
     add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon", "automatic-coupon"].includes(selection.operation) ? "exclusive" : "shared");
     if (selection.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId) add({ namespace: "ordering-customer-completion", id: compositeId(storeId, selection.customerId) });
-    if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "update-suggestions", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
+    if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
     if (maintenanceEdit) add(mapRef("menuDrafts", storeId));
     for (const principal of ["checkout", "group", "group-context"].includes(selection.kind) ? [...new Set([...(selection.principals ?? []), ...(selection.actorId ? [`actor:${selection.actorId}`] : [])])] : []) {
       add({ namespace: "ordering-cart-context", id: compositeId(principal, storeId) });

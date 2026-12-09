@@ -8,16 +8,18 @@ import styles from "../features/catalog/components/operational-catalog.module.cs
 
 afterEach(cleanup);
 
-function setup(initialProduct?: { menuId: string; productId: string; published?: boolean }) {
+function setup(initialProduct?: { menuId: string; productId: string; published?: boolean }, live = false) {
   const draft: MenuDraft = { id: "draft", name: "Bozza", sections: [{ id: "section", name: "Piatti", productIds: ["product"] }],
     products: [{ id: "product", name: "Bibita", description: "", priceCents: 300, available: true, allergens: [], ingredients: {}, options: [] }] };
   const workspace: MenuWorkspace = { revision: 1, published: { ...draft, id: "published", name: "Pubblicato" }, drafts: [draft] };
   const saveDraft = vi.fn<MenuAdminApi["saveDraft"]>().mockImplementation(async (_store, revision, next) => ({ ...workspace, revision: revision + 1, drafts: [next] }));
+  const updatePublished = vi.fn<NonNullable<MenuAdminApi["updatePublished"]>>();
   const api: MenuAdminApi = { workspace: vi.fn().mockResolvedValue(workspace), saveDraft,
-    publish: vi.fn().mockResolvedValue(workspace), removeDraft: vi.fn().mockResolvedValue(workspace), uploadImage: vi.fn() };
+    publish: vi.fn().mockResolvedValue(workspace), removeDraft: vi.fn().mockResolvedValue(workspace), uploadImage: vi.fn(),
+    ...(live ? { updatePublished } : {}) };
   const showToast = vi.fn();
   render(<AdminToastContext.Provider value={{ showToast }}><OperationalCatalog api={api} storeId="store" ingredients={[]} onPublished={vi.fn()} initialProduct={initialProduct} /></AdminToastContext.Provider>);
-  return { api, saveDraft, workspace, showToast };
+  return { api, saveDraft, updatePublished, workspace, showToast };
 }
 
 async function openDraft() {
@@ -38,6 +40,25 @@ describe("salvataggio automatico menu", () => {
     expect(screen.getByRole("combobox", { name: "Menu da modificare" })).toHaveValue("");
     expect(screen.queryByLabelText("Nome prodotto 1")).not.toBeInTheDocument();
     expect(saveDraft).not.toHaveBeenCalled();
+  });
+  it("apre il prodotto pubblicato in modifica e salva sullo stesso menu senza ripubblicare", async () => {
+    const { api, saveDraft, updatePublished, workspace } = setup(undefined, true);
+    const published = workspace.published!;
+    updatePublished.mockResolvedValue({
+      ...workspace, revision: 2, published: { ...published, products: [{ ...published.products[0], name: "Aranciata" }] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Torna alla modifica" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica Bibita" }));
+    const name = await screen.findByLabelText("Nome prodotto 1");
+    fireEvent.change(name, { target: { value: "Aranciata" } });
+    expect(updatePublished).not.toHaveBeenCalled();
+    fireEvent.blur(name);
+    await waitFor(() => expect(updatePublished).toHaveBeenCalledWith("store", {
+      menuId: "published",
+      changes: [{ path: ["products", "product", "name"], expected: "Bibita", value: "Aranciata" }],
+    }));
+    expect(saveDraft).not.toHaveBeenCalled();
+    expect(api.publish).not.toHaveBeenCalled();
   });
   it.each(["Invio", "uscita dal campo"])("salva il nome della sezione con %s e conferma solo dopo la risposta", async completion => {
     const { saveDraft, workspace, showToast } = setup();

@@ -13,6 +13,7 @@ import type { GroupSnapshot, UpdateScope } from "@pizzaos/domain";
 import { openSharedCart, resetIndividualCart, SharedCartConflict, SharedCartTransferConfirmation } from "./shared-cart-bootstrap";
 import styles from "../features/group-order/components/persistent-group-screen.module.css";
 import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
+import { TransferPriceChanges } from "../features/cart";
 
 export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; storefront?: boolean }) {
   const data = useOrderingData();
@@ -28,9 +29,9 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
   const storePromotionsApi = useMemo(() => createStorePromotionsApi(), []);
   const [invitation, setInvitation] = useState<{ token?: string; group: GroupSnapshot } | null>(null);
-  const [confirmation, setConfirmation] = useState<GroupSnapshot | null>(null);
+  const [confirmation, setConfirmation] = useState<SharedCartTransferConfirmation | null>(null);
   const [conflict, setConflict] = useState<GroupSnapshot | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmed, setConfirmed] = useState<SharedCartTransferConfirmation | false>(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
       window.history.replaceState(null, "", `/ordina/gruppo/${encodeURIComponent(group.id)}${management ? "?gestione=1" : ""}`);
     }).catch(failure => {
       if (!active) return;
-      if (failure instanceof SharedCartTransferConfirmation) setConfirmation(failure.group);
+      if (failure instanceof SharedCartTransferConfirmation) setConfirmation(failure);
       else if (failure instanceof SharedCartConflict) setConflict(failure.group);
       else setError(failure instanceof Error ? failure.message : "Non è stato possibile aprire il gruppo.");
     }).finally(() => { if (active) setBusy(false); });
@@ -80,11 +81,12 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     <a href="/ordina">Torna al menu</a>
   </main>;
   if (confirmation) return <main className={styles.page}>
-    <span className={styles.eyebrow}>Gruppo</span><h1>{confirmation.name}</h1>
+    <span className={styles.eyebrow}>Gruppo</span><h1>{confirmation.group.name}</h1>
     <p>Le tue scelte verranno aggiunte al gruppo. Quantità, personalizzazioni e note saranno conservate.</p>
-    <button type="button" disabled={busy} onClick={() => setConfirmed(true)}>Entra nel gruppo</button>
+    {confirmation.review && <TransferPriceChanges prices={confirmation.review.prices} />}
+    <button type="button" disabled={busy || confirmation.review?.prices.some(price => price.after === null)} onClick={() => setConfirmed(confirmation)}>Entra nel gruppo</button>
     <a className={styles.backLink} href="/ordina">Resta nel carrello</a>
-    {confirmation.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
+    {confirmation.group.role !== "visitor" && <a className={styles.backLink} href={`/ordina/gruppo/${encodeURIComponent(confirmation.group.id)}?gestione=1`}>Gestisci il gruppo senza trasferire</a>}
   </main>;
   if (!invitation || invitationEpoch !== epoch) return <PizzaLoading label="Caricamento del gruppo…" />;
   return <PersistentGroupScreen key={data.getSessionEpoch()} initialCatalog={data.peekCatalog(invitation.group.storeId)} initialSession={data.peekSession()} api={api} individualApi={individualApi} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={invitation.group.id} initialGroup={invitation.group} inviteToken={invitation.token}

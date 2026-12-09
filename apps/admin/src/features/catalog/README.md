@@ -1,5 +1,7 @@
 # Gestione catalogo
 
+Sul menu pubblicato, **Torna alla modifica** apre lo stesso editor delle bozze con salvataggio diretto. `PublishedMenuEditor` usa il controller di autosalvataggio comune e le precondizioni per campo di `MenuAdminApi.updatePublished`. L'editor conserva la bozza locale in caso di conflitti, promozioni incompatibili o risposta incerta. [Flusso proprietario](../../../../../.agents/product-definition/flows/menu-ordering.md#modifiche-del-menu-pubblicato)
+
 L’entry pubblico esporta anche `MenuImageGenerator`, riusato dall’editor promozioni con `imagePath` per le immagini del relativo servizio. Richiesta, recupero, anteprima e applicazione esplicita mantengono lo stesso lifecycle delle foto menu; il percorso predefinito delle foto prodotto resta invariato.
 
 Quando l’adapter espone `previewPublication`, la conferma del menu mostra le promozioni che il servizio sospenderà perché i loro prodotti non saranno più validi. Il token del controllo viene conservato e ricontrollato dopo l’eventuale salvataggio degli extra; un impatto cambiato richiede chiusura e nuova conferma. La pubblicazione applica la sospensione nella transazione del servizio, senza annullare i termini delle attivazioni già confermate.
@@ -81,7 +83,7 @@ Nell’intestazione la bozza salvata usa un cloud con spunta arancione primary; 
 
 I campi di testo e numerici aggiornano la bozza locale durante la digitazione e si salvano tramite `MenuAdminApi` quando perdono il focus; aggiunte, rimozioni e selezioni si salvano subito; non ci sono pulsanti Salva bozza, Salva prodotto, Salva pizza o salvataggi separati per configurazioni e combinazioni. I campi restano editabili durante la richiesta: le modifiche successive vengono salvate in sequenza con la revisione aggiornata. Lo stato distingue modifiche locali, salvataggio in corso e completato; il toast «Bozza salvata.» compare soltanto dopo la risposta positiva; pubblicazione ed eliminazione della bozza attendono tutti i salvataggi.
 
-In caso di errore le modifiche restano locali, il messaggio è visibile e **Riprova salvataggio** ritenta. Correggere un campo e uscirne avvia un nuovo tentativo; una revisione superata richiede di ricaricare, scartando esplicitamente le modifiche locali. Il menu cliente cambia solo con **Pubblica menu**. Verifica locale: `src/test/menu-autosave.test.tsx` (modifica prodotto, richieste sequenziali, campi editabili ed errore con retry).
+In caso di errore le modifiche restano locali, il messaggio è visibile e **Riprova salvataggio** ritenta. Correggere un campo e uscirne avvia un nuovo tentativo; una revisione superata richiede di ricaricare, scartando esplicitamente le modifiche locali. Le modifiche di una bozza diventano visibili al cliente con **Pubblica menu**. Verifica locale: `src/test/menu-autosave.test.tsx` (modifica prodotto, richieste sequenziali, campi editabili ed errore con retry).
 
 **Impasto consigliato** nella scheda pizza e nelle combinazioni custom sceglie un impasto del menu oppure Nessuno. È un suggerimento senza preselezione per il cliente, pubblicato con la bozza. **Avvertenze del menu** è nascosto: i dati salvati sono conservati. Verifica: `src/test/pizza-catalog-editor.test.tsx`.
 

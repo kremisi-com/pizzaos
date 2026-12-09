@@ -286,3 +286,11 @@ Approvato da Andrea il 2 dicembre 2026 sulla base dei mockup; nessuna aggiunta d
 Dopo submission autorevole, il cliente può attivare gli aggiornamenti push dal banner con Ok/Non ora. Pagamenti pending e tentativi incerti completano prima il flusso esistente. Le regole di consenso, destinatari, logout, iOS e gestione errori sono nella [fonte F15](order-push.md). La verifica locale non attesta la disponibilità delle push sul deploy.
 
 Durante la conferma carta individuale, inclusi primo invio e recupero dello stesso pagamento, una lettura remota processing/requires_action non sostituisce i campi sicuri compilati mentre Stripe/3DS li sta ancora usando. L'operazione conserva un solo ordine/tentativo e continua a ricevere lo stato canonico; dopo la conferma torna a presentare il relativo esito o recupero. Nessun dato carta o clientSecret nello storage. [Contratto indipendente](../../../apps/client/src/test/individual-payment-live-update.contract.test.tsx).
+
+## Garanzia sui prezzi del carrello
+
+Il primo articolo apre 15 minuti di garanzia per prezzi dei prodotti e supplementi. Il cliente può prorogarla una volta di 5 minuti prima della scadenza. Menu, schede, carrello e preventivo usano il listino della garanzia. Un prezzo già cambiato tra la visualizzazione del primo articolo e il suo inserimento richiede di verificare l'importo prima di attivare il timer.
+
+Sul medesimo browser il draft recupera la garanzia con il tempo residuo. Alla scadenza conserva quantità, note e scelte, mostra il prezzo precedente e il nuovo prezzo delle righe variate e offre conferma o svuotamento. La conferma apre 15 minuti ai prezzi correnti. Un vecchio draft senza garanzia viene ripristinato con richiesta di verifica. Una composizione modificata durante la garanzia richiede di rivedere la singola riga al prezzo corrente, lasciando protette le altre. Per una scelta non più ordinabile, correggere o rimuovere la riga prima di confermare.
+
+La garanzia riguarda il listino. Scorte, fasce, consegna e benefici si verificano alle condizioni correnti. Un tentativo di pagamento già registrato usa l'importo originale anche se la garanzia scade durante l'autenticazione o il recupero. [Contratti e casi limite](../../design/2026-12-09-live-menu-prices/cart-prices/REQUIREMENTS.md).

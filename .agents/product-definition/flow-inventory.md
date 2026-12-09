@@ -8,6 +8,8 @@ F04–F06 comprendono preparazione abituale/deroghe ingrediente e [suggerimenti 
 
 F04 comprende anche la [generazione delle foto del catalogo](flows/menu-ordering.md#generazione-delle-foto-del-catalogo), da dati salvati o riferimento fotografico, con palette della sede e applicazione esplicita alla bozza. [Evidenze e limiti dell'incremento](../design/2026-12-04-menu-image-generation/REVIEW.md).
 
+F04–F05 e F17 comprendono le [modifiche al menu attivo](flows/menu-ordering.md#modifiche-del-menu-pubblicato) e la garanzia sui prezzi per [carrelli individuali](flows/customer-ordering-and-payment.md#garanzia-sui-prezzi-del-carrello) e [gruppi](flows/group-ordering.md#garanzia-condivisa-sui-prezzi). [Verifiche locali](../design/2026-12-09-live-menu-prices/REVIEW.md).
+
 - **Pilota**: il flusso ha un'implementazione persistente nel perimetro indicato; non implica copertura completa del prodotto commerciale o verifica online di tutti gli scenari.
 - **Parziale**: esiste una capacità persistente, ma una parte del flusso resta demo, non specificata o da verificare.
 - **Demo / da definire**: le schermate o i contratti del POC non attestano una capacità operativa completa.

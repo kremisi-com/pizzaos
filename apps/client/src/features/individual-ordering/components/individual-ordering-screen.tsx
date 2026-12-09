@@ -4,7 +4,7 @@ import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { formatOrderWindow, productType } from "@pizzaos/domain";
-import type { CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
+import type { CartPriceView, CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
@@ -17,7 +17,7 @@ import { DeliveryAddressField, hasDeliveryPoint } from "./delivery-address-field
 import { PromotionSelectionPanel, PromotionSummary } from "../../promotions";
 import { appendMenuLine, lineIssue, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { OrderTimeline } from "../../orders/components/operational-order-timeline";
-import { IndividualCartScreen } from "../../cart";
+import { CartPrices, cartLineUnitPrice, IndividualCartScreen, useCartPriceExpiry } from "../../cart";
 import { OrderPushPrompt } from "../../order-push";
 import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./individual-ordering.module.css";
@@ -81,9 +81,18 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   contextReadyRef.current = contextReady;
   const [session, setSession] = useState<IndividualSession | null>(initialData?.session ?? null);
   const [stores, setStores] = useState<IndividualStore[]>(initialData?.stores ?? []);
-  const [store, setStore] = useState<IndividualStore | null>(initialData?.store ?? null);
-  useStoreClientTheme(store);
+  const [liveStore, setStore] = useState<IndividualStore | null>(initialData?.store ?? null);
   const [cart, setCart] = useState<IndividualCart>(initialData?.cart ?? EMPTY_CART);
+  const [priceResult, setPriceResult] = useState<{ token: string; lines: IndividualLine[]; value: CartPriceView } | null>(null);
+  const priceView = priceResult?.token === cart.priceToken && priceResult?.lines === cart.lines ? priceResult.value : null;
+  const store = priceView?.catalog ?? (cart.priceToken && priceResult?.token === cart.priceToken ? priceResult.value.catalog : undefined) ?? liveStore;
+  useStoreClientTheme(store);
+  const [priceBusy, setPriceBusy] = useState(false);
+  const [priceReadFailed, setPriceReadFailed] = useState(false);
+  const [priceVersion, setPriceVersion] = useState(0);
+  const requestPricingRefresh = useCallback(() => setPriceVersion(version => version + 1), []);
+  const priceExpired = useCartPriceExpiry(priceView?.expiresAt, requestPricingRefresh);
+  const pricesBlocked = Boolean(api.cartPrices && cart.lines.length && (!priceView || priceBusy || priceReadFailed || priceExpired || priceView.reviewRequired));
   useEffect(() => { if (cart.storeId) onStoreChanged?.(cart.storeId); }, [cart.storeId, onStoreChanged]);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -131,6 +140,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const confirmationRef = useRef<HTMLElement>(null);
   const attemptRef = useRef<IndividualCheckoutAttempt | null>(attempt);
   const cartRef = useRef<IndividualCart>(initialData?.cart ?? EMPTY_CART);
+  const priceCommand = useRef(false);
+  const priceRequest = useRef(0);
   const draftLoaded = useRef(false);
   const storeRef = useRef<IndividualStore | null>(initialData?.store ?? null);
   const cartGeneration = useRef<string | null>(initialData ? readGeneration(initialData.cart.storeId) : null);
@@ -143,7 +154,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const ordersRequest = useRef(0);
   const screenMounted = useRef(true);
   const retireScreen = useCallback(() => {
-    screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++;
+    screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++; priceRequest.current++;
   }, []);
   useEffect(() => {
     screenMounted.current = true;
@@ -248,6 +259,39 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }, [reloadOrders, refreshVersion, session?.actor]);
 
   useEffect(() => {
+    if (!api.cartPrices || !loaded || !cart.lines.length) return;
+    const refresh = () => { if (!document.hidden) requestPricingRefresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [api.cartPrices, cart.lines.length, loaded, requestPricingRefresh]);
+
+  useEffect(() => {
+    if (!api.cartPrices || !loaded || !contextReady || !cart.storeId || !cart.lines.length || priceCommand.current) return;
+    if (!cart.priceToken) {
+      const current = cartRef.current;
+      if (cart.storeId !== current.storeId || cart.lines !== current.lines || current.priceToken) return;
+      const restored = { ...current, priceToken: crypto.randomUUID() };
+      try { writeIndividualDraft(localStorage, restored); } catch (failure) { if (failure instanceof CartContextChangedError) return; }
+      cartRef.current = restored;
+      setCart(restored);
+      return;
+    }
+    const readPrices = api.cartPrices;
+    const token = cart.priceToken;
+    const request = ++priceRequest.current;
+    let active = true;
+    const timer = setTimeout(() => {
+      void readPrices(cart.storeId, { token, action: "read", lines: cart.lines }).then(value => {
+        if (!active || request !== priceRequest.current) return;
+        setPriceReadFailed(false);
+        setPriceResult({ token, lines: cart.lines, value });
+      }).catch(() => { if (active && request === priceRequest.current) setPriceReadFailed(true); });
+    }, 140);
+    return () => { active = false; clearTimeout(timer); };
+  }, [api.cartPrices, cart.storeId, cart.priceToken, cart.lines, contextReady, loaded, priceVersion, refreshVersion, catalogReload]);
+
+  useEffect(() => {
     if (view !== "checkout") return;
     const target = window.location.hash;
     const order = orders.find(item => `#ordine-${encodeURIComponent(item.id)}` === target);
@@ -273,6 +317,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     // A local input already delivered before the context became pending must not be lost.
     // Generation/group/transition checks still apply; economic actions require a ready context.
     if (next.storeId === cartRef.current.storeId && !currentCart(true)) return;
+    if (!next.lines.length && next.priceToken) next = { ...next, priceToken: undefined };
     let storageUnavailable = false;
     try { writeIndividualDraft(localStorage, next); }
     catch (failure) {
@@ -290,7 +335,44 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   function add(line: IndividualLine) {
     const current = cartRef.current;
-    changeCart({ ...current, lines: appendMenuLine(current.lines, line) });
+    const next = { ...current, lines: appendMenuLine(current.lines, line) };
+    if (!api.cartPrices || current.lines.length) { changeCart(next); return; }
+    if (priceCommand.current || !currentCart()) return;
+    const expectedUnitCents = cartLineUnitPrice(line, store);
+    const initial = { ...next, priceToken: crypto.randomUUID() };
+    changeCart(initial);
+    if (cartRef.current === initial) void changePrices("start", undefined, expectedUnitCents ?? undefined);
+  }
+
+  async function changePrices(action: "start" | "extend" | "renew" | "review", lineIndex?: number, expectedUnitCents?: number) {
+    const current = cartRef.current;
+    const token = current.priceToken;
+    if (!api.cartPrices || !token || !currentCart() || priceCommand.current) return;
+    priceCommand.current = true;
+    const request = ++priceRequest.current;
+    setPriceBusy(true);
+    setPriceReadFailed(false);
+    try {
+      const value = await api.cartPrices(current.storeId, { action, token, lines: current.lines,
+        ...(action !== "start" && priceView ? { revision: priceView.revision } : {}),
+        ...(lineIndex !== undefined ? { lineIndex } : {}),
+        ...(expectedUnitCents !== undefined ? { expectedUnitCents } : {}) });
+      if (request !== priceRequest.current || cartRef.current.priceToken !== token || cartRef.current.lines !== current.lines) return;
+      setPriceResult({ token, lines: current.lines, value });
+      quoteRequest.current++;
+      setQuote(null);
+    } catch (failure) {
+      if (request === priceRequest.current) {
+        setError(errorText(failure));
+        requestPricingRefresh();
+      }
+    } finally {
+      priceCommand.current = false;
+      if (screenMounted.current) {
+        setPriceBusy(false);
+        if (cartRef.current.lines !== current.lines) requestPricingRefresh();
+      }
+    }
   }
 
   function replaceLine(index: number, line: IndividualLine) {
@@ -299,7 +381,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
 
   async function verifyQuote(candidate = cartRef.current) {
-    if (!currentCart() || candidate !== cartRef.current) return;
+    if (!currentCart() || candidate !== cartRef.current || pricesBlocked) return;
     setCouponError(""); clearAvailability();
     setBusy(true); setVerifying(true); setError(""); setOutsideDeliveryArea(false); setQuote(null);
     const request = ++quoteRequest.current;
@@ -317,7 +399,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     finally { setBusy(false); setVerifying(false); }
   }
   useEffect(() => {
-    if (sending.current || !contextReady || !ordersReady || view !== "checkout" || !session?.actor || !loaded || !store?.acceptingOrders || !cart.lines.length || attemptRef.current ||
+    if (sending.current || !contextReady || pricesBlocked || !ordersReady || view !== "checkout" || !session?.actor || !loaded || !store?.acceptingOrders || !cart.lines.length || attemptRef.current ||
       orders.some(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)) ||
       cart.slotId === "" || cart.flexibleSlotId === "" || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))) return;
     const request = ++quoteRequest.current;
@@ -338,7 +420,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       }).finally(() => { if (active) setVerifying(false); });
     }, 250);
     return () => { active = false; clearTimeout(timer); setVerifying(false); };
-  }, [api, view, contextReady, ordersReady, session?.actor, loaded, store, cart, orders, quoteRetry, refreshVersion, clearAvailability, reportAvailability]);
+  }, [api, view, contextReady, pricesBlocked, priceView?.revision, ordersReady, session?.actor, loaded, store, cart, orders, quoteRetry, refreshVersion, clearAvailability, reportAvailability]);
 
   function rememberAttempt(next: IndividualCheckoutAttempt) {
     if (!screenMounted.current) return;
@@ -363,7 +445,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     } else if (order.payment === "failed") forgetAttempt();
   }
   async function sendOrder() {
-    if (!currentCart() || !ordersReadyRef.current || sending.current) return;
+    if (!currentCart() || !ordersReadyRef.current || sending.current || pricesBlocked
+      || (priceView?.expiresAt && Date.parse(priceView.expiresAt) <= Date.now())) return;
     if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
     if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
     if (view !== "checkout") {
@@ -476,7 +559,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   function repeat(order: IndividualOrder) {
     setConfirmation(null);
-    changeCart({ ...order.cart, slotId: null, flexibleSlotId: undefined, benefits: undefined, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)).map(line => {
+    changeCart({ ...order.cart, priceToken: undefined, slotId: null, flexibleSlotId: undefined, benefits: undefined, lines: order.cart.lines.filter(line => !order.unavailableProductIds.includes(line.productId)).map(line => {
       const repeated = { ...line }; delete repeated.promotionActivationId; return repeated;
     }) });
     setNotice("Carrello ricreato senza i prodotti segnalati indisponibili. Puoi modificarlo e verificare un nuovo totale.");
@@ -486,6 +569,14 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const unresolved = orders.some(order => (order.status === "pending_payment" && (order.payment === "requires_action" || order.payment === "processing")) || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const pendingOrder = orders.find(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)
     && (!attempt || attempt.orderId === order.id));
+  const pricePanel = api.cartPrices && cart.lines.length > 0 && (priceView || priceReadFailed) && <CartPrices
+    prices={priceReadFailed ? null : priceView} expired={priceExpired}
+    busy={priceBusy || busy || !contextReady || Boolean(attempt)}
+    onExtend={() => void changePrices("extend")} onRenew={() => void changePrices("renew")}
+    onReview={change => { if (change.lineIndex !== undefined) void changePrices("review", change.lineIndex); }}
+    onClear={view === "cart" ? undefined : () => changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined })}
+    onRetry={priceReadFailed ? requestPricingRefresh : undefined}
+    reviewLink={view === "checkout" || view === "menu" ? "/ordina/carrello" : undefined} />;
 
   if (confirmation && view !== "all") {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
@@ -496,6 +587,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
 
   if (!error && (!loaded || stores.length > 0 && (!store || store.id !== cart.storeId))) {
     return <PizzaLoading label="Caricamento del menu…" />;
+  }
+  if (api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
+    && !priceReadFailed && !attempt && !pendingOrder && !error) {
+    return <PizzaLoading label="Verifica dei prezzi del carrello…" />;
   }
 
   return <>
@@ -520,8 +615,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     {loaded && !error && stores.length === 0 && <section className={styles.card}><h2>Menu non ancora disponibile</h2><p>Non ci sono sedi disponibili per ordinare.</p><button type="button" onClick={() => void load()}>Riprova</button></section>}
     {stores.length > 0 && <>
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
-      {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion} />}
-      {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={quote} readyForSubmission={ordersReady} contextReady={contextReady}
+      {(view === "all" || view === "menu") && pricePanel}
+      {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || priceBusy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion}
+        pricing={pricePanel} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
+      {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
+        pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}
         phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
@@ -531,7 +629,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}
       {view !== "cart" && view !== "checkout" && <fieldset className={`${styles.layout} ${view !== "all" ? styles.singleColumn : ""}`} disabled={busy} aria-label="Composizione dell'ordine">{(view === "all" || view === "menu") && <section id="il-menu" tabIndex={-1}><h2>Il menu</h2>{store && !store.acceptingOrders && <p className={styles.error}>Gli ordini sono temporaneamente sospesi.</p>}
-        {store && <OperationalMenu key={store.id} store={store} preferences={preferences} disabled={busy || !contextReady} onAdd={add} />}
+        {store && <OperationalMenu key={store.id} store={store} preferences={preferences} disabled={busy || priceBusy || !contextReady} onAdd={add} />}
       </section>}{view !== "menu" && <div className={styles.orderPanel}>
       {view === "all" && <section className={styles.card} id="il-tuo-ordine" aria-labelledby="cart-title" tabIndex={-1}>
         <div className={styles.headingRow}><h2 id="cart-title">Il tuo ordine</h2>{cartCount > 0 && <span className={styles.cartCount}>{cartCount}</span>}</div>
@@ -564,8 +662,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           onFocus={() => setCatalogReload(current => current + 1)} />
         <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => changeCart({ ...cart, notes: event.target.value })} /></label>
         {promotionsApi && session?.actor && <PromotionSelectionPanel api={promotionsApi} storeId={cart.storeId} selection={cart.benefits} disabled={busy || unresolved || !!attempt} refreshVersion={refreshVersion + benefitsRefresh} onChange={benefits => changeCart({ ...cart, benefits })} onTermsChange={invalidatePromotionQuote} />}
-        <button type="button" disabled={busy || !cart.lines.length || !store?.acceptingOrders || unresolved || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))} onClick={() => void verifyQuote()}>Verifica disponibilità e totale</button>
-        {quote && <div className={styles.summary}><h3>Riepilogo da confermare</h3>{quote.lines.map((line, index) => <div className={styles.quoteLine} key={`${line.productId}-${index}`}>
+        <button type="button" disabled={busy || pricesBlocked || !cart.lines.length || !store?.acceptingOrders || unresolved || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))} onClick={() => void verifyQuote()}>Verifica disponibilità e totale</button>
+        {quote && !pricesBlocked && <div className={styles.summary}><h3>Riepilogo da confermare</h3>{quote.lines.map((line, index) => <div className={styles.quoteLine} key={`${line.productId}-${index}`}>
           <span>{line.quantity} × {line.name}
             <MealCompositionDetails composition={line.composition} compactBox={store?.products.some(product => product.id === line.productId && productType(product) === "box")} />
             {Boolean(line.composition?.choices.length) && <small>{line.composition?.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</small>}
@@ -578,7 +676,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card" disabled={store?.acceptingCards === false}>Carta</option></select></label>
           {method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false && !resumeOrderId ? <p>La carta è temporaneamente indisponibile. Puoi pagare in contanti.</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
         {unresolved && <p className={styles.notice}>Hai un pagamento da verificare. Recuperalo nei tuoi ordini prima di inviarne un altro.</p>}

@@ -6,6 +6,7 @@ export * from "./ingredient-removal";
 export * from "./inventory";
 export * from "./ingredient-preparation";
 export * from "./published-product-suggestions";
+export * from "./published-menu";
 export * from "./ordering-site";
 export * from "./store-logo";
 export * from "./order-window-label";

@@ -15,6 +15,8 @@ Su ChatGPT web, apri **Plugin → + → Aggiungi server MCP personalizzato** e u
 
 Controlla `capabilities` in ChatGPT, poi chiedi a Dot di usare il plugin PizzaOS sulla sede demo specificata. Leggi il menu con `menu_read`, salva la modifica richiesta con l’anteprima e l’applicazione dell’importazione, quindi rileggi la bozza. Usa `menu_publication_preview` per mostrare l’impatto e chiedi conferma all’operatore. Ferma il collaudo a quella richiesta e verifica che la revisione pubblicata sia ancora quella iniziale. La conferma è parte del flusso di Dot e delle impostazioni del plugin. PizzaOS verifica le revisioni e il parametro di conferma della chiamata di pubblicazione.
 
+Per aggiornare un menu attivo, Dot può usare `menu_update_published` anche con ordini aperti. Dot legge il menu tramite `menu_read` prima di inviare ID e modifiche attese. Ad esempio il percorso `["pizzaCatalog", "tastes", "margherita", "priceCents"]` modifica il prezzo del gusto tramite la sua sorgente. Per un prodotto ordinario il percorso è `["products", "<id>", "priceCents"]`. Gli importi sono in centesimi. Rileggere il menu dopo il salvataggio e prima di ritentare se la risposta va persa.
+
 ## Abilitazione e rilascio
 
 Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.

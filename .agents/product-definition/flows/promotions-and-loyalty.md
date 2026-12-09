@@ -20,7 +20,9 @@ Prezzo totale promozionale, percentuale o fisso si applicano al prezzo base, esc
 
 Le categorie nascoste restano tali: solo il contesto autorizzato di una promozione permette di configurare/acquistare il prodotto collegato. Prima della pubblicazione menu si riepilogano le offerte invalidate; la conferma pubblica il menu e le sospende atomicamente. Le attivazioni esistenti non vengono cancellate.
 
-Prima dell'aggiunta, le revisioni attese del pubblicato e delle condizioni commerciali del catalogo impediscono che un cambiamento durante la configurazione venga accettato silenziosamente. La bozza non pubblicata non modifica la revisione pubblica. Il recupero di un'attivazione già confermata avviene invece prima di controllare validità e revisioni correnti, conservando i termini originali anche dopo login dell'ospite.
+Prima dell'aggiunta, le revisioni attese del pubblicato e delle condizioni commerciali del catalogo impediscono che un cambiamento durante la configurazione venga accettato silenziosamente. La bozza non pubblicata non modifica la revisione pubblica. Il recupero di un'attivazione già confermata avviene prima di controllare validità e revisioni correnti, conservando i termini originali anche dopo login dell'ospite.
+
+Se una modifica diretta al menu attivo rimuove o disattiva il prodotto di una promozione pubblicata, il salvataggio del menu indica quale promozione occorre correggere o sospendere prima di riprovare. [Modifiche del menu pubblicato](menu-ordering.md#modifiche-del-menu-pubblicato)
 
 Riordinare un ordine storico conserva la composizione ma azzera riferimenti promozionali e benefici precedenti: una vecchia attivazione non viene riutilizzata. I prezzi correnti sono rivalidati dal normale checkout; per una nuova offerta occorre attivarla esplicitamente. I prodotti nascosti continuano a richiedere il percorso promozionale autorizzato.
 

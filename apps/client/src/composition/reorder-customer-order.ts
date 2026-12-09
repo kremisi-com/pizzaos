@@ -38,5 +38,5 @@ export async function reorderCustomerOrder(api: Pick<IndividualApi, "orders"> & 
       return;
     }
   }
-  writeIndividualDraft(storage, { ...order.cart, slotId: null, flexibleSlotId: undefined, notes: order.notes, benefits: undefined, lines });
+  writeIndividualDraft(storage, { ...order.cart, priceToken: undefined, slotId: null, flexibleSlotId: undefined, notes: order.notes, benefits: undefined, lines });
 }

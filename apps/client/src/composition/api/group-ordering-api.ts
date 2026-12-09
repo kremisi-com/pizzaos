@@ -29,6 +29,7 @@ export function createGroupOrderingApi(): GroupOrderingApi {
     join: (groupId, input) => request(`/${id(groupId)}/join`, "POST", input),
     rename: (groupId, input) => request(`/${id(groupId)}/name`, "POST", input),
     replaceLines: (groupId, input) => request(`/${id(groupId)}/lines`, "PUT", input),
+    prices: (groupId, input) => request(`/${id(groupId)}/prices`, "POST", input),
     removeParticipant: (groupId, input) => request(`/${id(groupId)}/remove-participant`, "POST", input),
     close: (groupId, input) => request(`/${id(groupId)}/close`, "POST", input),
     quote: (groupId, input) => request(`/${id(groupId)}/quote`, "POST", input),

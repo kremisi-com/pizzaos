@@ -20,6 +20,33 @@ function ports() {
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("trasferimento del carrello condiviso", () => {
+  it("richiede di confermare i prezzi del gruppo e scarta una conferma superata", async () => {
+    const { api, individualApi } = ports();
+    const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";
+    const draft: IndividualCart = { ...cart, priceToken: token, lines: [{ productId: "pizza", optionIds: [], quantity: 2, notes: "Ben cotta" }] };
+    const priced = (priceCents: number): IndividualStore => ({ ...store, products: [{ id: "pizza", name: "Margherita", description: "",
+      priceCents, available: true, allergens: [], ingredients: {}, options: [] }] });
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    individualApi.catalog = vi.fn(async () => priced(1000));
+    individualApi.cartPrices = vi.fn(async () => ({ catalog: priced(800), revision: "source", expiresAt, canExtend: true, reviewRequired: false, changes: [] }));
+    writeIndividualDraft(localStorage, draft);
+    const invited = (amount: number): GroupSnapshot => ({ ...group, role: "visitor", participantId: null,
+      prices: { catalog: priced(amount), revision: String(amount), expiresAt, canExtend: true, reviewRequired: false, changes: [] } });
+    vi.mocked(api.read).mockResolvedValue(invited(1000));
+    const first = await openSharedCart(api, individualApi, group.id, "invitation").catch((failure: unknown) => failure);
+    expect(first).toBeInstanceOf(SharedCartTransferConfirmation);
+    if (!(first instanceof SharedCartTransferConfirmation)) return;
+    expect(first.review?.prices).toEqual([{ lineIndex: 0, name: "Margherita", before: 800, after: 1000 }]);
+    expect(api.join).not.toHaveBeenCalled();
+    vi.mocked(api.read).mockResolvedValue(invited(1100));
+    const second = await openSharedCart(api, individualApi, group.id, "invitation", first).catch((failure: unknown) => failure);
+    expect(second).toBeInstanceOf(SharedCartTransferConfirmation);
+    if (!(second instanceof SharedCartTransferConfirmation)) return;
+    await openSharedCart(api, individualApi, group.id, "invitation", second);
+    expect(api.join).toHaveBeenCalledWith(group.id, expect.objectContaining({ priceRevision: "1100", expectedPrices: [1100], lines: draft.lines }));
+    expect(vi.mocked(api.join).mock.calls[0]?.[1]).not.toHaveProperty("priceToken");
+  });
+
   it("prepara prima la sessione privata e trasferisce tutte le scelte senza nome o scadenza", async () => {
     const { api, individualApi } = ports();
     writeIndividualDraft(localStorage, cart);

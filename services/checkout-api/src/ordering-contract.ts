@@ -6,12 +6,15 @@ import type { MenuImages } from "./menu-images";
 import type { JobOutcome } from "./jobs/contract";
 import type { OrderingContext, OrderingSelection } from "./ordering-selection";
 import type { MenuImportInput, MenuImportPreview, MenuImportReceipt } from "./mcp/demo-contract";
+import type { CartPriceRequest, CartPriceView } from "@pizzaos/domain";
+import type { PriceCatalog, PriceWindow } from "./cart-prices";
 export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from "./ordering-selection";
 
 /** Frozen legacy evidence retained for the entity-storage migration; no runtime producer. */
 export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
 export interface OrderingState {
+  cartPriceWindows?: Record<string, PriceWindow>;
   /** Local transaction metadata, non-enumerable and never part of durable state or DTOs. */
   readonly __context?: OrderingContext;
   /** Private durable evidence from an authoritative provider cancellation, keyed by intent ID. */
@@ -59,6 +62,7 @@ export interface OrderingPayments {
 }
 export interface MenuOperations {
   updatePublishedSuggestions(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
+  updatePublished?(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").PublishedMenuMutation): Promise<MenuWorkspace>;
   workspace(actor: IndividualActor | null, storeId: string): Promise<MenuWorkspace>;
   saveDraft(actor: IndividualActor | null, storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
   removeDraft(actor: IndividualActor | null, storeId: string, revision: number, draftId: string): Promise<MenuWorkspace>;
@@ -70,10 +74,16 @@ export interface MenuOperations {
 }
 /** Server-only trusted snapshots; never accepted from browser input. */
 export interface GroupLockedLine { index: number; line: IndividualQuote["lines"][number]; recipe: Record<string, number>; }
-export interface GroupCanonicalContext { groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number; }
+export interface GroupCanonicalContext {
+  groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number;
+  priceWindow?: PriceWindow;
+  priceParticipants?: string[];
+}
 export interface GroupLinePrice { lines: IndividualQuote["lines"]; subtotalCents: number; recipe: Record<string, number>; }
 export interface GroupOrderingCapability {
-  price(state: OrderingState, storeId: string, lines: IndividualLine[], reservationIds?: string[]): GroupLinePrice;
+  price(state: OrderingState, storeId: string, lines: IndividualLine[], reservationIds?: string[], priceWindow?: PriceWindow, participantId?: string): GroupLinePrice;
+  priceCatalog(state: OrderingState, storeId: string): PriceCatalog;
+  priceDisplay(state: OrderingState, storeId: string, window?: PriceWindow): IndividualStore;
   quote(state: OrderingState, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor): { quote: IndividualQuote; recipe: Record<string, number> };
   checkout(actor: IndividualActor, input: IndividualCheckout, context: GroupCanonicalContext): Promise<IndividualCheckoutResult>;
   authorizeOperator(state: OrderingState, actor: IndividualActor | null, storeId: string): void;
@@ -81,6 +91,7 @@ export interface GroupOrderingCapability {
   attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
 }
 export interface OrderingService {
+  cartPrices?(storeId: string, input: CartPriceRequest, actor?: IndividualActor | null): Promise<CartPriceView>;
   demo?: {
     preview(actor: IndividualActor, input: MenuImportInput): Promise<MenuImportPreview>;
     apply(actor: IndividualActor, input: MenuImportInput, fingerprint: string): Promise<MenuImportReceipt>;

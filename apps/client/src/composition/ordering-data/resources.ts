@@ -117,6 +117,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     stores: () => read(stores, ports.individual.stores),
     catalog: id => read(entry(catalogs, id), () => ports.individual.catalog(id)),
     orders: readThrough(ports.individual.orders), quote: readThrough(ports.individual.quote),
+    ...(ports.individual.cartPrices ? { cartPrices: readThrough(ports.individual.cartPrices) } : {}),
     ...(ports.individual.additionQuote ? { additionQuote: readThrough(ports.individual.additionQuote) } : {}),
     checkout: mutate(ports.individual.checkout), reconcile: mutate(ports.individual.reconcile),
     action: mutate(ports.individual.action), notes: mutate(ports.individual.notes),
@@ -134,6 +135,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
       }, () => { accessFailed = false; });
     },
     read: readThrough(ports.groups.read), quote: readThrough(ports.groups.quote),
+    ...(ports.groups.prices ? { prices: mutate(ports.groups.prices) } : {}),
     leave: mutate(ports.groups.leave), cancel: mutate(ports.groups.cancel), create: mutate(ports.groups.create),
     join: mutate(ports.groups.join), transfer: mutate(ports.groups.transfer), rename: mutate(ports.groups.rename),
     replaceLines: mutate(ports.groups.replaceLines), removeParticipant: mutate(ports.groups.removeParticipant), close: mutate(ports.groups.close),

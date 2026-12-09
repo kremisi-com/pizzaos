@@ -134,3 +134,9 @@ La prima riga della Dashboard operativa estende **Ordini Live**, **Richiede atte
 Copertura: `apps/admin/src/test/operational-dashboard.test.tsx`, suite shell admin e scenario browser `tests/e2e/group-orders-queue.spec.ts` (conteggio, assenza schede estese, altezze desktop, responsive mobile e accesso alla tabella). Nessuna nuova mutazione o variazione alle regole dei rimborsi.
 
 Verifica locale dell'allineamento Dashboard: lint, typecheck e build admin superati; 416 test admin superati, compresi i test del conteggio e della shell demo. Controllo architetturale superato. Lo scenario browser gruppo passa con verifica delle tre altezze uguali a 1580 px, assenza di schede estese, conteggio Gruppi aperti, pagina senza overflow a 390 px e navigazione alla coda con successiva conferma del gruppo. Screenshot desktop/mobile ispezionati; immagini e dati attesi prima della cattura finale. Nessuna evidenza online o pubblicazione attestata.
+
+## Garanzia condivisa sui prezzi
+
+Un gruppo nato da un carrello individuale con garanzia attiva eredita listino, tempo residuo ed eventuale proroga già usata. Un gruppo creato vuoto avvia il timer di 15 minuti quando riceve il primo articolo. Ogni partecipante può prorogarlo una sola volta per tutto il gruppo di 5 minuti prima della scadenza. Prima di trasferire un carrello al gruppo, le differenze degli articoli in ingresso sono rileggibili e richiedono conferma.
+
+Alla scadenza il gruppo resta aperto con le scelte salvate. Tutti vedono le variazioni per le righe non finanziate, ogni partecipante può confermare i prezzi aggiornati e ciascun pagante rivede il proprio importo prima di pagare. Il creatore verifica il saldo. L'autore della scelta e il creatore possono rivedere una composizione cambiata mentre le altre righe restano protette. Importi, composizione e riserve dei pagamenti incassati restano validi. Un tentativo già avviato si recupera con il proprio importo.

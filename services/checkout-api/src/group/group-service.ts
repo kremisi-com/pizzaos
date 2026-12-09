@@ -11,11 +11,15 @@ import type { OrderingReservationPlan, OrderingSelection, OrderingRequestSelecti
 import { readOrdering } from "../ordering-read";
 import { reconcileOfferUsage } from "../store-promotions/state";
 import { requireRestaurantOrderAccess } from "../restaurant-order-access";
+import { linePrices, lockedLinePrice, newPriceWindow, priceTokenValid, priceView, priceWindowKey, PRICE_EXTENSION_MS, reviewPriceLine, transferReviewedPrice } from "../cart-prices";
+import type { PriceLine, PriceWindow } from "../cart-prices";
+import type { CartPriceView, GroupPriceRequest, GroupPriceTransfer } from "@pizzaos/domain";
 export { GroupOrderingError } from "./group-validation";
 
 export interface GroupAccess { actor: IndividualActor | null; capability?: string; networkKey?: string; }
-type Input<K extends keyof GroupOrderingApi> = Parameters<GroupOrderingApi[K]>;
+type Input<K extends keyof GroupOrderingApi> = Parameters<NonNullable<GroupOrderingApi[K]>>;
 export interface GroupOrderingService {
+  prices(access: GroupAccess, id: string, input: GroupPriceRequest): Promise<GroupSnapshot>;
   context(access: GroupAccess, storeId: string): Promise<GroupContext>;
   assertIndividualCart(access: GroupAccess, storeId: string): Promise<void>;
   leave(access: GroupAccess, id: string, input: Input<"leave">[1]): Promise<GroupContext>;
@@ -55,6 +59,7 @@ interface Charge extends GroupSharePayment {
 }
 interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
 interface RecordGroup {
+  priceWindow?: PriceWindow;
   createdAt?: string;
   id: string; name?: string; storeId: string; hostId?: string; revision: number; status: GroupSnapshot["status"];
   inviteToken: string; inviteHash: string; participants: Member[]; payments?: Charge[];
@@ -85,7 +90,7 @@ function editable(group: RecordGroup) { if (group.frozen || group.status === "su
 function expected(group: RecordGroup, value: number) { if (group.revision !== value) fail("revision_conflict", 409, "Il gruppo è cambiato: aggiorna il riepilogo."); }
 function busyCharge(group: RecordGroup, participantId: string) { return group.participants.find(person => person.id === participantId)?.exitPaymentId || group.payments?.find(payment => payment.participantId === participantId && ["processing", "requires_action", "paid"].includes(payment.status)); }
 function publicPayment(payment: Charge, canRefund: boolean, own = false): GroupSharePayment { return { id: payment.id, participantId: payment.participantId, participantName: payment.participantName, amountCents: payment.amountCents, status: payment.status, method: payment.method ?? "card", canRefund, own }; }
-function snapshot(group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
+function publicSnapshot(group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
   const own = member(group, access);
   const historical = Boolean(access.actor && group.payments?.some(payment => payment.actor.id === access.actor!.id));
   if (!own && !historical && !matches(invitation, group.inviteHash)) fail("forbidden", 403, "Invito o accesso personale non valido.");
@@ -111,11 +116,30 @@ export function assertIndividualCartState(state: OrderingState, access: GroupAcc
   }
 }
 export function validateGroupInput(operation: keyof GroupOrderingApi | "refund", value: unknown): void {
-  if (operation === "create") { shape(value, ["storeId", "lines", "idempotencyKey"], ["fulfillment"]); identifier(value.storeId); lines(value.lines); text(value.idempotencyKey); if (value.fulfillment !== undefined) fulfillment(value.fulfillment); }
-  else if (operation === "join") { shape(value, ["inviteToken"], ["lines", "idempotencyKey"]); text(value.inviteToken, 500); if (value.lines !== undefined) lines(value.lines); if (value.idempotencyKey !== undefined) text(value.idempotencyKey); }
-  else if (operation === "transfer") { shape(value, ["revision", "lines", "idempotencyKey"]); revision(value.revision); lines(value.lines); text(value.idempotencyKey); }
+  if (operation === "create") { shape(value, ["storeId", "lines", "idempotencyKey"], ["fulfillment", "priceToken"]); identifier(value.storeId); lines(value.lines); text(value.idempotencyKey); if (value.fulfillment !== undefined) fulfillment(value.fulfillment); if (value.priceToken !== undefined && !priceTokenValid(value.priceToken)) invalid(); }
+  else if (operation === "join" || operation === "transfer") {
+    const priceFields = ["priceRevision", "expectedPrices"];
+    if (operation === "join") { shape(value, ["inviteToken"], ["lines", "idempotencyKey", ...priceFields]); text(value.inviteToken, 500); }
+    else { shape(value, ["revision", "lines", "idempotencyKey"], priceFields); revision(value.revision); }
+    if (value.lines !== undefined) lines(value.lines);
+    if (value.idempotencyKey !== undefined) text(value.idempotencyKey);
+    if (value.priceRevision !== undefined) text(value.priceRevision);
+    if (value.expectedPrices !== undefined && (!Array.isArray(value.expectedPrices) || !Array.isArray(value.lines) || value.lines.length !== value.expectedPrices.length
+      || value.expectedPrices.some(price => price !== null && (!Number.isSafeInteger(price) || price < 0)))) invalid();
+  }
+  else if (operation === "prices") {
+    shape(value, ["action", "revision"], ["participantId", "lineIndex"]);
+    if (value.action !== "extend" && value.action !== "renew" && value.action !== "review") invalid();
+    text(value.revision);
+    if (value.participantId !== undefined) identifier(value.participantId);
+    if (value.lineIndex !== undefined && (!Number.isSafeInteger(value.lineIndex) || Number(value.lineIndex) < 0)) invalid();
+  }
   else if (operation === "rename") { shape(value, ["name", "revision"]); text(value.name, 120); revision(value.revision); }
-  else if (operation === "replaceLines") { shape(value, ["participantId", "revision", "lines"]); identifier(value.participantId); revision(value.revision); lines(value.lines); }
+  else if (operation === "replaceLines") {
+    shape(value, ["participantId", "revision", "lines"], ["expectedPrices"]); identifier(value.participantId); revision(value.revision); lines(value.lines);
+    if (value.expectedPrices !== undefined && (!Array.isArray(value.expectedPrices) || (value.lines as unknown[]).length !== value.expectedPrices.length
+      || value.expectedPrices.some(price => price !== null && (!Number.isSafeInteger(price) || price < 0)))) invalid();
+  }
   else if (operation === "removeParticipant") { shape(value, ["participantId", "revision"]); identifier(value.participantId); revision(value.revision); }
   else if (operation === "close") { shape(value, ["revision"]); revision(value.revision); }
   else if (operation === "quote") { shape(value, ["revision", "fulfillment"]); revision(value.revision); fulfillment(value.fulfillment); }
@@ -134,6 +158,37 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   const provider = () => { if (!options.payments) fail("service_unavailable", 503, "Pagamento non disponibile."); return options.payments; };
   const inFlight = new Map<string, Promise<ProviderPayment | undefined>>();
   function touch(group: RecordGroup) { group.revision++; delete group.confirmed; }
+  const pricesChanged = () => fail("price_changed", 409, "I prezzi o le scelte sono cambiati. Ricontrolla il carrello prima di continuare.");
+  function unpaidLines(group: RecordGroup): PriceLine[] {
+    return group.participants.flatMap(person => busyCharge(group, person.id) ? [] :
+      person.lines.map((line, lineIndex) => ({ participantId: person.id, line, lineIndex })));
+  }
+  function pricesIn(state: GroupState, group: RecordGroup): CartPriceView {
+    return priceView(group.priceWindow, capability().priceCatalog(state, group.storeId), unpaidLines(group), now().getTime());
+  }
+  function snapshot(state: GroupState, group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
+    const result = publicSnapshot(group, access, invitation);
+    if (operational(group) && !group.frozen && options.ordering.group) {
+      result.prices = { ...pricesIn(state, group), catalog: capability().priceDisplay(state, group.storeId, group.priceWindow) };
+    }
+    return result;
+  }
+  function startWindow(state: GroupState, group: RecordGroup) {
+    if (!group.priceWindow && unpaidLines(group).length) group.priceWindow = newPriceWindow(group.storeId, capability().priceCatalog(state, group.storeId), now().getTime());
+  }
+  function validateTransferPrices(state: GroupState, group: RecordGroup, input: GroupPriceTransfer, rows: GroupCreate["lines"]) {
+    if (!rows.length) return;
+    if (input.priceRevision && pricesIn(state, group).revision !== input.priceRevision) pricesChanged();
+    if (!input.expectedPrices) return;
+    const catalog = capability().priceCatalog(state, group.storeId);
+    const window = group.priceWindow;
+    for (const [lineIndex, line] of rows.entries()) {
+      if (line.promotionActivationId) continue;
+      const current = window && window.expiresAt > now().getTime()
+        ? lockedLinePrice(window, catalog, { line, lineIndex }) : linePrices(catalog, line);
+      if (input.expectedPrices[lineIndex] !== (current?.unitCents ?? null)) pricesChanged();
+    }
+  }
   function limit(state: GroupState, key: string, maximum: number) {
     const limits = state.groupLimits ??= {};
     const instants = (limits[key] ?? []).filter(value => value > now().getTime() - 600000);
@@ -185,8 +240,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     if (!Object.hasOwn(contexts, key) && guestKey && Object.hasOwn(contexts, guestKey)) contexts[key] = contexts[guestKey];
     const active = groups.find(group => group.id === contexts[key]) ?? groups.find(group => access.actor && group.participants.some(person => person.actorId === access.actor!.id)) ?? groups[0];
     if (active && groups.length === 1) { bindIdentity(state, active, access); contexts[key] = active.id; }
-    return { activeId: active?.id ?? null, groups: active ? [snapshot(active, access)] : [],
-      ...(groups.length > 1 ? { conflicts: groups.filter(group => group.id !== active?.id).map(group => snapshot(group, access)) } : {}) };
+    return { activeId: active?.id ?? null, groups: active ? [snapshot(state, active, access)] : [],
+      ...(groups.length > 1 ? { conflicts: groups.filter(group => group.id !== active?.id).map(group => snapshot(state, group, access)) } : {}) };
   }
   function transitionRequest(state: GroupState, access: GroupAccess, groupId: string, operation: "leave" | "cancel", input: { revision: number; idempotencyKey: string }) {
     const requests = state.groupTransitions ??= {};
@@ -228,7 +283,8 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     return { storeId: group.storeId, ...structuredClone(details), lines: group.participants.flatMap(person => person.lines.map(line => ({ ...structuredClone(line), notes: `Per ${person.name}${line.notes ? ` · ${line.notes}` : ""}` }))) };
   }
   function pricing(group: RecordGroup): GroupCanonicalContext {
-    let index = 0; const context: GroupCanonicalContext = { groupId: group.id, reservationIds: [], lockedLines: [], prepaidCents: 0 };
+    let index = 0; const context: GroupCanonicalContext = { groupId: group.id, reservationIds: [], lockedLines: [], prepaidCents: 0,
+      ...(group.priceWindow ? { priceWindow: group.priceWindow, priceParticipants: group.participants.flatMap(person => person.lines.map(() => person.id)) } : {}) };
     for (const person of group.participants) {
       const paid = group.payments?.find(payment => payment.participantId === person.id && payment.kind === "share" && payment.status === "paid");
       if (paid) { context.prepaidCents += paid.amountCents; context.reservationIds.push(paid.id); for (let n = 0; n < person.lines.length; n++) context.lockedLines.push({ index: index + n, line: paid.quotedLines[n], recipe: n === 0 ? paid.recipe : {} }); }
@@ -438,18 +494,19 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const ids = cancelGroup(group, state); request.save(ids); return ids;
       }, groupSelection(access, groupId, "cancel", input.idempotencyKey));
       for (const paymentId of paymentIds) await settleRefund(groupId, paymentId);
-      return work(groupId, group => snapshot(group, access), groupSelection(access, groupId, "cancel", input.idempotencyKey));
+      return work(groupId, (group, state) => snapshot(state, group, access), groupSelection(access, groupId, "cancel", input.idempotencyKey));
     },
     create: async (access, input) => {
       validateGroupInput("create", input);
       const plannedGroupId = id(); const plannedParticipantId = id();
       const creationSelection: OrderingSelection = { kind: "group-context", operation: "create", storeId: input.storeId,
         actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access), creationKey: input.idempotencyKey,
+        requests: input.priceToken ? [{ collection: "cartPriceWindows", key: priceWindowKey(input.storeId, input.priceToken) }] : [],
         networkKey: access.networkKey, offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []), creates: [{ collection: "groups", id: plannedGroupId }, { collection: "participants", id: plannedParticipantId, ownerId: plannedGroupId }] };
       return repository.transact((state: GroupState) => {
         scope(access); if (!Object.hasOwn(state.stores, input.storeId)) fail("not_found", 404, "Sede non disponibile.");
         const previous = Object.values(records(state)).find(group => group.storeId === input.storeId && group.creationKey === input.idempotencyKey && member(group, access)?.host);
-        if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(previous, access); }
+        if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(state, previous, access); }
         requireRestaurantOrderAccess(state, input.storeId);
         ensureCurrent(state, access, input.storeId);
         limit(state, `create:${scope(access)}`, 5);
@@ -457,7 +514,20 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const groupId = plannedGroupId; const inviteToken = token();
         const group: RecordGroup = { id: groupId, createdAt: now().toISOString(), name: nickname(), storeId: input.storeId, hostId: access.actor?.id, revision: 1, status: "open", inviteToken, inviteHash: hash(inviteToken), canonicalKey: `group:${randomBytes(32).toString("base64url")}`, creationKey: input.idempotencyKey, creationHash: hash(input), ...(input.fulfillment ? { fulfillment: structuredClone(input.fulfillment) } : {}), participants: [{ id: plannedParticipantId, name: access.actor?.name ?? nickname(), host: true, lines: structuredClone(input.lines), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) }], payments: [] };
         identifier(group.id); if (Object.hasOwn(records(state), group.id)) fail("revision_conflict", 409, "Riprova la creazione.");
-        records(state)[group.id] = group; state.groupContexts ??= {}; state.groupContexts[pointer(access, input.storeId)] = group.id; return snapshot(group, access);
+        if (input.priceToken && input.lines.length) {
+          const window = state.cartPriceWindows?.[priceWindowKey(input.storeId, input.priceToken)];
+          if (!window || window.firstOffer || now().getTime() >= window.expiresAt) return pricesChanged();
+          group.priceWindow = structuredClone(window);
+          const catalog = capability().priceCatalog(state, input.storeId);
+          for (const [lineIndex, line] of input.lines.entries()) {
+            if (line.promotionActivationId) continue;
+            const reviewed = lockedLinePrice(window, catalog, { line, lineIndex });
+            if (!reviewed) return pricesChanged();
+            transferReviewedPrice(group.priceWindow, { line, lineIndex }, plannedParticipantId);
+          }
+          delete state.cartPriceWindows![priceWindowKey(input.storeId, input.priceToken)];
+        } else startWindow(state, group);
+        records(state)[group.id] = group; state.groupContexts ??= {}; state.groupContexts[pointer(access, input.storeId)] = group.id; return snapshot(state, group, access);
       }, selectionAt(creationSelection, now));
     },
     read: async (access, groupId, inviteToken) => {
@@ -472,13 +542,13 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           if (!Object.hasOwn(groups, groupId)) fail("not_found", 404, "Gruppo non disponibile.");
           const group = groups[groupId]; const own = member(group, access);
           if ((access.actor && own && !own.actorId) || group.orderId || group.frozen) return null;
-          return { value: snapshot(group, access, inviteToken) };
+          return { value: snapshot(state, group, access, inviteToken) };
         }, selectionAt(groupSelection(access, groupId, "read"), now));
         if (current) return current.value;
       }
-      const order = await work(groupId, (group, state) => { bindIdentity(state, group, access); snapshot(group, access, inviteToken); const orderId = group.orderId ?? (group.frozen && state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId); return orderId ? state.orders[orderId] : undefined; }, groupSelection(access, groupId, "read"));
+      const order = await work(groupId, (group, state) => { bindIdentity(state, group, access); snapshot(state, group, access, inviteToken); const orderId = group.orderId ?? (group.frozen && state.idempotency[JSON.stringify([group.frozen.actor.id, group.canonicalKey])]?.orderId); return orderId ? state.orders[orderId] : undefined; }, groupSelection(access, groupId, "read"));
       if (order) await synchronize(groupId, { order });
-      return work(groupId, group => snapshot(group, access, inviteToken), groupSelection(access, groupId, "read"));
+      return work(groupId, (group, state) => snapshot(state, group, access, inviteToken), groupSelection(access, groupId, "read"));
     },
     join: async (access, groupId, input) => {
       validateGroupInput("join", input);
@@ -493,23 +563,26 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           if (previousRequest.fingerprint !== fingerprint) fail("idempotency_conflict", 409, "Questa richiesta riguarda già un altro ingresso.");
           if (!group.participants.some(person => person.id === previousRequest.participantId)) fail("invalid_transition", 409, "Questa partecipazione è terminata. Riapri il link per entrare nuovamente.");
           bindIdentity(state, group, access);
-          return snapshot(group, access);
+          return snapshot(state, group, access);
         }
         const previous = member(group, access);
         if (previous) {
           if (input.lines?.length) fail("invalid_transition", 409, "Sei già nel gruppo: conferma il trasferimento delle nuove scelte nel carrello corrente.");
           for (const key of keys) requests[key] = { fingerprint, groupId, participantId: previous.id };
-          bindIdentity(state, group, access); return snapshot(group, access);
+          bindIdentity(state, group, access); return snapshot(state, group, access);
         }
         ensureCurrent(state, access, group.storeId, group.id);
         editable(group); if (group.status !== "open") fail("group_closed", 409, "Il carrello è chiuso alle nuove scelte.");
         limit(state, `join:${scope(access)}`, 100);
         if (access.networkKey) limit(state, `join-network:${access.networkKey}`, 500);
         if (group.participants.length >= 100 || group.participants.reduce((sum, person) => sum + person.lines.length, input.lines?.length ?? 0) > 100) invalid();
+        validateTransferPrices(state, group, input, input.lines ?? []);
+        const startsPricing = unpaidLines(group).length === 0;
         const participantId = id();
         group.participants.push({ id: participantId, name: access.actor?.name ?? nickname(group), host: false, lines: structuredClone(input.lines ?? []), ...(access.actor ? { actorId: access.actor.id } : {}), ...(access.capability ? { capabilityHash: hash(access.capability) } : {}) });
         for (const key of keys) requests[key] = { fingerprint, groupId, participantId };
-        touch(group); state.groupContexts ??= {}; state.groupContexts[pointer(access, group.storeId)] = group.id; return snapshot(group, access);
+        if (startsPricing) startWindow(state, group);
+        touch(group); state.groupContexts ??= {}; state.groupContexts[pointer(access, group.storeId)] = group.id; return snapshot(state, group, access);
       }, { ...groupSelection(access, groupId, "join", input.idempotencyKey), offerActivationIds: input.lines?.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     transfer: async (access, groupId, input) => {
@@ -521,24 +594,28 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (previous) {
           if (previous.fingerprint !== fingerprint) fail("idempotency_conflict", 409, "Questa richiesta trasferisce già altre scelte.");
           if (!group.participants.some(person => person.id === previous.participantId)) fail("invalid_transition", 409, "La partecipazione del trasferimento è terminata.");
-          bindIdentity(state, group, access); return snapshot(group, access);
+          bindIdentity(state, group, access); return snapshot(state, group, access);
         }
         const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel gruppo prima di trasferire le scelte.");
         ensureCurrent(state, access, group.storeId, group.id); editable(group); expected(group, input.revision);
         if (!own.host && group.status !== "open") fail("group_closed", 409, "Il carrello è chiuso alle nuove scelte.");
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (!input.lines.length || group.participants.reduce((count, person) => count + person.lines.length, input.lines.length) > 100) invalid();
+        validateTransferPrices(state, group, input, input.lines);
+        const startsPricing = unpaidLines(group).length === 0;
         bindIdentity(state, group, access);
-        own.lines.push(...structuredClone(input.lines)); touch(group);
+        own.lines.push(...structuredClone(input.lines));
+        if (startsPricing) startWindow(state, group);
+        touch(group);
         for (const key of keys) requests[key] = { fingerprint, participantId: own.id };
-        return snapshot(group, access);
+        return snapshot(state, group, access);
       }, { ...groupSelection(access, groupId, "transfer", input.idempotencyKey), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     rename: async (access, groupId, input) => {
-      validateGroupInput("rename", input); return work(groupId, group => {
+      validateGroupInput("rename", input); return work(groupId, (group, state) => {
         if (access.actor) fail("forbidden", 403, "Il nome dell’account si modifica dal profilo.");
         const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel carrello per cambiare nome.");
-        editable(group); expected(group, input.revision); own.name = input.name.trim(); touch(group); return snapshot(group, access);
+        editable(group); expected(group, input.revision); own.name = input.name.trim(); touch(group); return snapshot(state, group, access);
       }, groupSelection(access, groupId, "rename"));
     },
     replaceLines: async (access, groupId, input) => {
@@ -550,7 +627,11 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const target = group.participants.find(person => person.id === input.participantId); if (!target) fail("not_found", 404, "Partecipante non disponibile.");
         if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (group.participants.reduce((sum, person) => sum + (person === target ? input.lines.length : person.lines.length), 0) > 100) invalid();
-        target.lines = structuredClone(input.lines); touch(group); return snapshot(group, access);
+        const startsPricing = unpaidLines(group).length === 0;
+        if (startsPricing && !group.priceWindow) validateTransferPrices(state, group, input, input.lines);
+        target.lines = structuredClone(input.lines);
+        if (startsPricing) startWindow(state, group);
+        touch(group); return snapshot(state, group, access);
       }, { ...groupSelection(access, groupId, "edit"), offerActivationIds: input.lines.flatMap(line => line.promotionActivationId ? [line.promotionActivationId] : []) });
     },
     removeParticipant: async (access, groupId, input) => {
@@ -560,10 +641,36 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         bindIdentity(state, group, access);
         const target = group.participants.find(person => person.id === input.participantId); if (!target) fail("not_found", 404, "Partecipante non disponibile.");
         if (target.host) invalid(); if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Non puoi rimuovere una quota pagata o in verifica.");
-        group.participants = group.participants.filter(person => person.id !== target.id); touch(group); return snapshot(group, access);
+        group.participants = group.participants.filter(person => person.id !== target.id); touch(group); return snapshot(state, group, access);
       }, groupSelection(access, groupId, "edit"));
     },
-    close: async (access, groupId, input) => { validateGroupInput("close", input); return work(groupId, (group, state) => { requireHost(group, access); ensureCurrent(state, access, group.storeId, group.id); bindIdentity(state, group, access); editable(group); expected(group, input.revision); if (group.status === "open") { group.status = "closed"; touch(group); } return snapshot(group, access); }, groupSelection(access, groupId, "close")); },
+    close: async (access, groupId, input) => { validateGroupInput("close", input); return work(groupId, (group, state) => { requireHost(group, access); ensureCurrent(state, access, group.storeId, group.id); bindIdentity(state, group, access); editable(group); expected(group, input.revision); if (group.status === "open") { group.status = "closed"; touch(group); } return snapshot(state, group, access); }, groupSelection(access, groupId, "close")); },
+    prices: async (access, groupId, input) => {
+      validateGroupInput("prices", input);
+      return work(groupId, (group, state) => {
+        const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel carrello per verificare i prezzi.");
+        editable(group);
+        const before = pricesIn(state, group);
+        if (before.revision !== input.revision) pricesChanged();
+        const catalog = capability().priceCatalog(state, group.storeId);
+        const instant = now().getTime();
+        const current = group.priceWindow;
+        if (input.action === "extend" && current && before.canExtend) {
+          current.expiresAt += PRICE_EXTENSION_MS;
+          current.extended = true;
+        } else if (input.action === "renew" && unpaidLines(group).length && (!current || instant >= current.expiresAt)) {
+          if (before.changes.some(change => change.currentUnitCents === null)) pricesChanged();
+          group.priceWindow = newPriceWindow(group.storeId, catalog, instant);
+        } else if (input.action === "review" && current && instant < current.expiresAt) {
+          if (!own.host && input.participantId !== own.id) fail("forbidden", 403, "Puoi verificare solo le tue scelte.");
+          const entry = unpaidLines(group).find(line => line.participantId === input.participantId && line.lineIndex === input.lineIndex);
+          if (!entry || !before.changes.some(change => change.participantId === entry.participantId && change.lineIndex === entry.lineIndex && change.structural)
+            || !reviewPriceLine(current, catalog, entry)) pricesChanged();
+        } else pricesChanged();
+        touch(group);
+        return snapshot(state, group, access);
+      }, groupSelection(access, groupId, "prices"));
+    },
     quote: async (access, groupId, input) => {
       validateGroupInput("quote", input); return work(groupId, (group, state) => {
         requireHost(group, access); if (!access.actor) fail("unauthorized", 401, "Accedi per confermare l'ordine."); editable(group); expected(group, input.revision);
@@ -571,6 +678,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         bindIdentity(state, group, access);
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi o recupera i pagamenti in verifica.");
+        if (!group.priceWindow && unpaidLines(group).length) pricesChanged();
         const context = pricing(group); const result = capability().quote(state, cart(group, input.fulfillment), context, access.actor);
         group.fulfillment = structuredClone(input.fulfillment); group.confirmed = { revision: group.revision, fingerprint: result.quote.fingerprint, fulfillmentHash: hash(input.fulfillment) };
         return { revision: group.revision, quote: result.quote, prepaidCents: context.prepaidCents, remainingCents: result.quote.totalCents - context.prepaidCents };
@@ -586,6 +694,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");
         if (!group.confirmed || group.confirmed.revision !== group.revision || group.confirmed.fingerprint !== input.fingerprint || group.confirmed.fulfillmentHash !== hash(input.fulfillment)) fail("price_changed", 409, "Verifica nuovamente il totale.");
+        if (pricesIn(state, group).reviewRequired) pricesChanged();
         requireRestaurantOrderAccess(state, group.storeId);
         group.frozen = { input: structuredClone(input), cart: cart(group, input.fulfillment), actor: structuredClone(access.actor), pricing: pricing(group) };
       }, groupSelection(access, groupId, "checkout")); return submit(groupId);
@@ -601,8 +710,10 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (group.payments!.some(payment => payment.actor.id === access.actor!.id && payment.clientKey === input.idempotencyKey && payment.kind === "share")) return undefined;
         editable(group); if (group.status !== "open") fail("group_closed", 409, "Il creatore sta confermando il carrello."); expected(group, input.revision);
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Recupera il pagamento già in corso."); if (!own.lines.length) invalid();
-        const priced = capability().price(state, group.storeId, own.lines);
-        return { configurationRevision: orderingCommercialRevision(state.stores[group.storeId]), ingredientIds: Object.keys(priced.recipe), slotIds: [] };
+        if (pricesIn(state, group).reviewRequired) pricesChanged();
+        const priced = capability().price(state, group.storeId, own.lines, undefined, group.priceWindow, own.id);
+        const priceProtected = Boolean(group.priceWindow);
+        return { configurationRevision: orderingCommercialRevision(state.stores[group.storeId], priceProtected), priceProtected, ingredientIds: Object.keys(priced.recipe), slotIds: [] };
       }, selectionAt(groupSelection(access, groupId, "quote"), now));
       const shareSelection: OrderingSelection = { ...groupSelection(access, groupId, "pay-share"), plan,
         paymentRequestKey: input.idempotencyKey,
@@ -614,19 +725,20 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const previous = group.payments!.find(payment => payment.actor.id === access.actor!.id && payment.clientKey === input.idempotencyKey && payment.kind === "share"); if (previous) { if (previous.participantId !== own.id || (previous.compositionHash && previous.compositionHash !== hash(own.lines))) fail("idempotency_conflict", 409, "Questa richiesta riguarda già un altro pagamento."); return previous.id; }
         editable(group); if (group.status !== "open") fail("group_closed", 409, "Il creatore sta confermando il carrello."); expected(group, input.revision);
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Recupera il pagamento già in corso."); if (!own.lines.length) invalid();
-        const priced = capability().price(state, group.storeId, own.lines); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
+        if (pricesIn(state, group).reviewRequired) pricesChanged();
+        const priced = capability().price(state, group.storeId, own.lines, undefined, group.priceWindow, own.id); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
         const stripeAccount = requireRestaurantOrderAccess(state, group.storeId, "card");
         const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "pay-share"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "pay-share"));
     },
     reconcileShare: async (access, groupId, paymentId) => {
       await work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId); if (!payment || payment.actor.id !== access.actor?.id) fail("forbidden", 403, "Non puoi leggere il pagamento altrui."); }, groupSelection(access, groupId, "reconcile"));
       const remote = await settleCharge(groupId, paymentId); await settleRefund(groupId, paymentId);
-      return work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "reconcile"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "reconcile"));
     },
     refundShare: async (access, groupId, input) => {
       validateGroupInput("refundShare", input);
@@ -640,7 +752,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         requestRefund(group, state, payment, false, Boolean(own?.exitPaymentId)); request.save([payment.id]); return [payment.id];
       }, groupSelection(access, groupId, "refund", input.idempotencyKey));
       for (const paymentId of ids) await settleRefund(groupId, paymentId);
-      return work(groupId, group => snapshot(group, access), groupSelection(access, groupId, "refund", input.idempotencyKey));
+      return work(groupId, (group, state) => snapshot(state, group, access), groupSelection(access, groupId, "refund", input.idempotencyKey));
     },
     operations: async (actor, storeId) => {
       await repository.transact((state: GroupState) => capability().authorizeOperator(state, actor, storeId), selectionAt({ kind: "groups", operation: "operations", storeId, actorId: actor?.id, actorEmail: actor?.email }, now));

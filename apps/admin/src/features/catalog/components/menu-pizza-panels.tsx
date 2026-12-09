@@ -12,10 +12,11 @@ import { MenuProductPhoto, type MenuPhotoContent } from "./menu-product-photo";
 
 export const blankPizzaCatalog = (): PizzaCatalog => ({ inventoryMode: "dough-format", doughs: [], bases: [], formats: [], toppings: [], tastes: [], formulas: [] });
 
-export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions, imageGenerator }: {
+export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, onClose, onRemove, onUpload, headerActions, imageGenerator, published }: {
   storeId: string;
   headerActions?: ReactNode;
   imageGenerator?: (content: MenuPhotoContent) => ReactNode;
+  published?: boolean;
   draft: MenuDraft; taste: PizzaTaste; ingredients: readonly IndividualIngredient[];
   onChange: (draft: MenuDraft) => void; onClose: () => void; onRemove: () => void;
   onUpload: (file: File) => void;
@@ -118,7 +119,7 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
             ...(change.groups ?? taste.customizations?.groups ? { groups: change.groups ?? taste.customizations?.groups } : {})
           } })} />
       </details>}
-      <Button type="button" variant="ghost" onClick={onRemove}>Rimuovi gusto dalla bozza</Button>
+      <Button type="button" variant="ghost" onClick={onRemove}>{published ? "Elimina" : "Rimuovi gusto dalla bozza"}</Button>
     </details>
   </section>;
 }

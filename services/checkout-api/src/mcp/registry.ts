@@ -57,6 +57,8 @@ export const MCP_TOOLS = {
     individual("invite"), access, ["auth-runtime.test.ts"]),
   menu_read: tool("Legge menu pubblicato, bozze e revisione della sede.", "store", "operator", false,
     menu("workspace"), catalog, ["menu-publication-preview.contract.test.ts"]),
+  menu_update_published: tool("Salva subito le modifiche esplicitamente richieste sul menu attivo, anche ad ordini aperti. Leggi prima menu e valori attesi. Usa gli ID nei percorsi: prodotti comuni in products, pizze in pizzaCatalog.tastes o pizzaCatalog.formulas, supplementi al componente sorgente.", "store", "operator", true,
+    menu("updatePublished"), catalog, ["published-menu.contract.test.ts", "mcp-commercial-demo.contract.test.ts"]),
   menu_import_preview: tool("Valida l’importazione e restituisce l’anteprima revisionata.", "store", "operator", false,
     menu("saveDraft"), catalog, ["menu-import.acceptance.test.ts"]),
   menu_import_apply: tool("Applica una sola volta l’importazione confermata di Magazzino e bozza.", "store", "operator", true,

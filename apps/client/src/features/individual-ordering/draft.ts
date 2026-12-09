@@ -40,6 +40,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
   if (!value || typeof value !== "object") return false;
   const cart = value as Partial<IndividualCart>;
   return typeof cart.storeId === "string" && typeof cart.notes === "string"
+    && (cart.priceToken === undefined || typeof cart.priceToken === "string" && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(cart.priceToken))
     && (cart.mode === "pickup" || cart.mode === "delivery")
     && (cart.slotId === null || typeof cart.slotId === "string")
     && (cart.flexibleSlotId === undefined || typeof cart.flexibleSlotId === "string" && typeof cart.slotId === "string")
@@ -89,7 +90,7 @@ function normalizeImportedCartReferences(cart: IndividualCart): IndividualCart {
   })) };
 }
 
-/** Persist browser-owned composition only, never contact or payment credentials. */
+/** Persist browser-owned composition and the anonymous price capability. */
 export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>, cart: IndividualCart, now = new Date()): void {
   if (storage.getItem?.("pizzaos.order-modification.v1")) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
   if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
@@ -117,6 +118,7 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
         ...(quantity !== undefined ? { quantity } : {}) })) } : {})
     })),
     mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
+    ...(cart.priceToken !== undefined ? { priceToken: cart.priceToken } : {}),
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),
     ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})

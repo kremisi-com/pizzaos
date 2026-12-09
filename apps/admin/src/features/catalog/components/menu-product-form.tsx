@@ -100,7 +100,7 @@ export function MenuProductChoices({ product, ingredients, onChange }: {
   </>;
 }
 
-export function MenuProductForm({ storeId, product, index, ingredients, products, sections, sectionId, onChange, onMove, onRemove, onClose, onUpload, headerActions, imageGenerator }: {
+export function MenuProductForm({ storeId, product, index, ingredients, products, sections, sectionId, onChange, onMove, onRemove, onClose, onUpload, headerActions, imageGenerator, published }: {
   storeId: string;
   product: IndividualProduct;
   index: number;
@@ -110,6 +110,7 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
   sectionId?: string;
   headerActions?: ReactNode;
   imageGenerator?: (content: MenuPhotoContent) => ReactNode;
+  published?: boolean;
   onChange: (change: Partial<IndividualProduct>) => void;
   onMove: (sectionId: string) => void;
   onRemove: () => void;
@@ -189,6 +190,6 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       </select>
     </label>}
     {type !== "box" && secondaryContent}
-    <div><Button type="button" variant="ghost" onClick={onRemove}>Rimuovi prodotto dalla bozza</Button></div>
+    <div><Button type="button" variant="ghost" onClick={onRemove}>{published ? "Elimina" : "Rimuovi prodotto dalla bozza"}</Button></div>
   </section>;
 }

@@ -38,6 +38,35 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
+  it("ripristina il prezzo garantito e chiede conferma del prezzo corrente dopo la scadenza", async () => {
+    const { api, store } = fixture([{ ...pizza, priceCents: 1000 }]);
+    const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";
+    const lines = [{ productId: "pizza", quantity: 2, optionIds: [], notes: "Ben cotta" }];
+    seed(lines);
+    const raw = JSON.parse(window.localStorage.getItem(draftKey) ?? "{}") as { cart: IndividualCart };
+    window.localStorage.setItem(draftKey, JSON.stringify({ ...raw, cart: { ...raw.cart, priceToken: token } }));
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    const readPrices = vi.fn<NonNullable<IndividualApi["cartPrices"]>>()
+      .mockResolvedValueOnce({ revision: "reserved", expiresAt, canExtend: true, reviewRequired: false,
+        catalog: { ...store, products: [pizza] }, changes: [], lineAmounts: [{ lineIndex: 0, unitCents: 800 }] })
+      .mockResolvedValueOnce({ revision: "expired", expiresAt: new Date(Date.now() - 1000).toISOString(), canExtend: false, reviewRequired: true,
+        catalog: store, changes: [{ productId: "pizza", name: pizza.name, lineIndex: 0, previousUnitCents: 800, currentUnitCents: 1000 }] })
+      .mockResolvedValue({ revision: "fresh", expiresAt, canExtend: true, reviewRequired: false, catalog: store, changes: [] });
+    api.cartPrices = readPrices;
+    const rendered = renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByRole("timer");
+    expect(domScreen.getAllByText(/16,00\s*€/).length).toBeGreaterThan(0);
+    expect(readPrices).toHaveBeenCalledWith("roma", { token, action: "read", lines });
+    rendered.rerender(<IndividualOrderingScreen api={api} view="cart" refreshVersion={1} />);
+    await domScreen.findByText(/Prima 8,00\s*€ · Ora 10,00\s*€/);
+    expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma i prezzi aggiornati" }));
+    await domScreen.findByRole("link", { name: /Vai al checkout/ });
+    expect(readPrices).toHaveBeenCalledWith("roma", { token, action: "renew", revision: "expired", lines });
+    expect(domScreen.getAllByText(/20,00\s*€/).length).toBeGreaterThan(0);
+    expect(persistedCart()).toMatchObject({ priceToken: token, lines });
+  });
+
   it("mostra il carrello anche mentre lo storico autenticato resta in attesa", async () => {
     const { api } = fixture();
     api.session = async () => ({ actor: { id: "customer", name: "Cliente", email: "customer@example.test" }, superadmin: false, storeIds: [] });

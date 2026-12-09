@@ -336,14 +336,17 @@ describe("group canonical quote and durable checkout", () => {
     expect(Object.keys((await f.snapshot()).orders)).toHaveLength(0);
   });
 
-  it("invalidates quotes after price, revision or fulfillment changes before order creation", async () => {
+  it("requires a fresh quote after the guaranteed price expires and after revision or fulfillment changes", async () => {
     const f = fixture(); const { group, checkout } = await f.prepared();
     await f.repository.transact((state) => { state.stores.store.products[0].priceCents = 900; });
+    expect((await f.groups.quote(host, group.id, { revision: group.revision, fulfillment })).quote.totalCents).toBe(800);
+    f.setTime("2026-11-05T16:15:00.000Z");
     await expect(f.groups.checkout(host, group.id, checkout)).rejects.toMatchObject({ code: "price_changed" });
-    const current = await f.groups.read(host, group.id);
+    const expired = await f.groups.read(host, group.id);
+    const current = await f.groups.prices(host, group.id, { action: "renew", revision: expired.prices!.revision });
     const refreshed = await f.groups.quote(host, group.id, { revision: current.revision, fulfillment }); expect(refreshed.quote.totalCents).toBe(900);
     const changed = await f.groups.replaceLines(host, group.id, { participantId: current.participantId!, revision: current.revision, lines: [{ ...line, quantity: 2 }] });
-    await expect(f.groups.checkout(host, group.id, { ...checkout, fingerprint: refreshed.quote.fingerprint })).rejects.toMatchObject({ code: "revision_conflict" });
+    await expect(f.groups.checkout(host, group.id, { ...checkout, revision: current.revision, fingerprint: refreshed.quote.fingerprint })).rejects.toMatchObject({ code: "revision_conflict" });
     const q = await f.groups.quote(host, group.id, { revision: changed.revision, fulfillment });
     await expect(f.groups.checkout(host, group.id, { ...checkout, revision: changed.revision, fingerprint: q.quote.fingerprint, fulfillment: { ...fulfillment, notes: "Diverso" } })).rejects.toMatchObject({ code: "price_changed" });
     expect(Object.keys((await f.snapshot()).orders)).toHaveLength(0);

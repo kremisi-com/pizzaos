@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Modifiche immediate al menu pubblicato",
+      "reason": "Admin e Dot condividono la mutazione atomica del menu attivo con permessi di sede, precondizioni per campo e controllo delle promozioni.",
+      "coverage": "exposed",
+      "tools": [
+        "menu_update_published"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "0da42aaf73f8086243429cab4ff1d79cd09802999fcd8c277ad5126b48e1dc43"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-draft-editor.tsx",
+          "digest": "612ac5505ff747ba724d5569dea02fbe19e33f7d69daba9cb08621d9dcb42cdf"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-pizza-panels.tsx",
+          "digest": "92e4d6cf50a8f9a49bfebdafe4620ce72e21240a50ea7480f61139d91b5449e2"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-product-form.tsx",
+          "digest": "503b35ea9488741a5be088e381f6dfa8165ffbeceaa2bc8d1a16aafd800aff0c"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/operational-catalog.tsx",
+          "digest": "630d1cb8a16ed0b6f3534e913b885a6e3bf42a41d8c02491b1e980d1a6d810cd"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/published-menu-editor.tsx",
+          "digest": "0db246585329a8d38caad56254131bf0dcd75f805c4257edd1469815a7cb9831"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/published-menu.ts",
+          "digest": "c8c6a037e3f91ee74780dbd87d3323e37ec6e9de438253c60818232a6657431a"
+        },
+        {
+          "path": "packages/domain/src/published-menu.ts",
+          "digest": "6c40fbb79136fa39be4f2a1041a85b04ca02bb64dc48ae06fda878763010cc52"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "632b0cad527ce0454c7a6f2e2bf77c00bbf3e20418024ddb66a163daeed1d1f5"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "9f9be1f0cdc77965caa302ba106fb3604d6142803348032562d0ef9cb90639f1"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/write-context.ts",
+          "digest": "6c0a632f85420420d85e60836f6898ea81dc604b0bee5ff947c99e4d7aa73bb7"
+        },
+        {
+          "path": "services/checkout-api/src/menu-http.ts",
+          "digest": "8208d10bc1e29e5e2a533eac841bb8f75c0673b2ac4fcd29b294e3da3f73c3f4"
+        },
+        {
+          "path": "services/checkout-api/src/published-menu.ts",
+          "digest": "f3c5a479439718f9edf9b19a8f482115d936670a1405f2eb0b82096b218fad9b"
+        }
+      ]
+    }
+  ]
+}

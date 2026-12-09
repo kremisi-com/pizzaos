@@ -49,6 +49,45 @@ function ports(group: GroupSnapshot = initial) {
 }
 
 describe("carrello condiviso persistente", () => {
+  it("verifica il prezzo del primo prodotto anche se il gruppo vuoto espone già lo stato prezzi", async () => {
+    const empty: GroupSnapshot = { ...initial,
+      participants: initial.participants.map(person => ({ ...person, lines: [] })),
+      prices: { revision: "vuoto", expiresAt: null, canExtend: false, reviewRequired: false, changes: [], catalog: store } };
+    const { api, individualApi } = ports(empty);
+    api.prices = vi.fn(async () => empty);
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" />);
+    expect(screen.queryByRole("region", { name: "Garanzia prezzi" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi Pizza", exact: true }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aggiungi", exact: true }));
+    await waitFor(() => expect(api.replaceLines).toHaveBeenCalledWith("group", expect.objectContaining({ expectedPrices: [800] })));
+  });
+
+  it("propaga la proroga richiesta dall’invitato al timer del creatore", async () => {
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    const extendedAt = new Date(Date.parse(expiresAt) + 5 * 60_000).toISOString();
+    const host = { ...initial, prices: { revision: "listino-prima", expiresAt, canExtend: true, reviewRequired: false, changes: [], catalog: store } };
+    const guest: GroupSnapshot = { ...host, role: "participant", participantId: "marco" };
+    const hostPorts = ports(host);
+    const guestPorts = ports(guest);
+    guestPorts.api.prices = vi.fn(async () => ({
+      ...guest, revision: guest.revision + 1,
+      prices: { ...host.prices, revision: "listino-prorogato", expiresAt: extendedAt, canExtend: false }
+    }));
+    const creator = render(<PersistentGroupScreen {...hostPorts} groupId="group" view="cart" />);
+    const participant = render(<PersistentGroupScreen {...guestPorts} groupId="group" view="cart" />);
+    const hostView = within(creator.container);
+    const guestView = within(participant.container);
+    expect((await hostView.findByRole("timer")).getAttribute("datetime")).toBe(expiresAt);
+    expect((await guestView.findByRole("timer")).getAttribute("datetime")).toBe(expiresAt);
+    fireEvent.click(await guestView.findByRole("button", { name: "Proroga di 5 minuti" }));
+    await waitFor(() => expect(guestView.getByRole("timer").getAttribute("datetime")).toBe(extendedAt));
+    expect(guestPorts.api.prices).toHaveBeenCalledWith("group", { action: "extend", revision: "listino-prima" });
+    const updated = await vi.mocked(guestPorts.api.prices).mock.results[0].value;
+    vi.mocked(hostPorts.api.read).mockResolvedValue({ ...updated, role: "host", participantId: "alice" });
+    creator.rerender(<PersistentGroupScreen {...hostPorts} groupId="group" view="cart" refreshVersion={1} />);
+    await waitFor(() => expect(hostView.getByRole("timer").getAttribute("datetime")).toBe(extendedAt));
+    expect(guestView.queryByRole("button", { name: "Proroga di 5 minuti" })).toBeNull();
+  });
 
   it.each(["customization_changed", "product_unavailable", "inventory_changed"])("porta al carrello per %s senza ripetere una verifica identica", async code => {
     const { api, individualApi } = ports();
@@ -760,8 +799,13 @@ describe("carrello condiviso persistente", () => {
     expect(api.recover).not.toHaveBeenCalled();
   });
 
-  it("non chiama Stripe per un residuo zero e richiede una conferma autenticata", async () => {
-    const { api, individualApi } = ports({ ...initial, status: "closed" });
+  it("conferma un gruppo già pagato anche con garanzia scaduta e senza una nuova chiamata Stripe", async () => {
+    const paid: GroupSnapshot = { ...initial, status: "closed",
+      prices: { revision: "scaduto", expiresAt: new Date(Date.now() - 60_000).toISOString(), canExtend: false, reviewRequired: false, changes: [], catalog: store },
+      participants: initial.participants.map(person => ({ ...person,
+        payment: { id: `paid-${person.id}`, participantId: person.id, amountCents: 800, status: "paid" }
+      })) };
+    const { api, individualApi } = ports(paid);
     vi.mocked(api.quote).mockResolvedValue({ revision: 2, prepaidCents: 1600, remainingCents: 0,
       quote: { fingerprint: "all-paid", subtotalCents: 1600, deliveryCents: 0, totalCents: 1600, slotId: "slot", slotStartsAt: store.slots[0].startsAt, lines: [] } });
     let finish: (() => void) | undefined;
@@ -770,6 +814,7 @@ describe("carrello condiviso persistente", () => {
     }));
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     await screen.findByLabelText("Riepilogo da confermare");
+    expect(screen.queryByRole("region", { name: "Garanzia prezzi" })).toBeNull();
     await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
     const confirm = screen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });

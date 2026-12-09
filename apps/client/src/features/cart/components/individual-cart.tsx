@@ -4,7 +4,7 @@ import { PizzaLoading } from "@/features/loading";
 import Link from "next/link";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { ReactNode } from "react";
-import type { IndividualCart, IndividualStore, StorePromotionsClientApi } from "@pizzaos/domain";
+import type { CartPriceView, IndividualCart, IndividualStore, StorePromotionsClientApi } from "@pizzaos/domain";
 import { PromotionLineEditor, usePromotionLineContexts, promotionPreviewCatalog, promotionUnitPrice } from "../../store-promotions";
 import { MenuLineDetails, MenuLineEditor } from "../../menu";
 import { CartProductRow } from "./cart-product-row";
@@ -15,11 +15,13 @@ import liveStyles from "./operational-cart.module.css";
 
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 
-export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification, storePromotionsApi, refreshVersion = 0 }: {
+export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, modification, storePromotionsApi, refreshVersion = 0, pricing, checkoutBlocked = false, lineAmounts }: {
   cart: IndividualCart; store: IndividualStore | null; avoid: string[]; disabled: boolean;
   onChange: (cart: IndividualCart) => void;
   modification?: { header: ReactNode; purchased: ReactNode; purchasedCount: number };
   storePromotionsApi?: StorePromotionsClientApi; refreshVersion?: number;
+  pricing?: ReactNode; checkoutBlocked?: boolean;
+  lineAmounts?: CartPriceView["lineAmounts"];
 }) {
   const contexts = usePromotionLineContexts(storePromotionsApi, cart.storeId, cart.lines, refreshVersion);
   if (!store || store.id !== cart.storeId) return <PizzaLoading label="Caricamento del menu…" />;
@@ -31,7 +33,9 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
     const preview = product && (isCatalogBundle(product)
       ? resolveMealComposition(product, line.mealSelections ?? [], catalog?.products ?? [])
       : resolveMenuComposition(product, line.selections ?? line.optionIds.map(optionId => ({ optionId, quantity: 1 }))));
-    return { line, index, product, catalog, context, amount: line.promotionActivationId && !context ? null : preview
+    const confirmed = lineAmounts?.find(item => item.lineIndex === index);
+    return { line, index, product, catalog, context, amount: confirmed ? confirmed.unitCents === null ? null : confirmed.unitCents * line.quantity
+      : line.promotionActivationId && !context ? null : preview
       ? (context ? promotionUnitPrice(context.catalog, context.promotion, preview.unitCents) : preview.unitCents) * line.quantity : null };
   });
   const subtotal = rows.every(row => row.amount !== null) ? rows.reduce((sum, row) => sum + (row.amount ?? 0), 0) : null;
@@ -50,6 +54,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
       {modification ? modification.header : <p className={styles.heroCopy}>Rivedi prodotti, quantità e totale prima del checkout.</p>}
       {visibleCount > 0 && <div className={styles.itemCount}>{visibleCount} {visibleCount === 1 ? "prodotto" : "prodotti"}</div>}
     </header>
+    {pricing}
     {modification?.purchased}
     {!count ? <div className={styles.emptyState}>
       {!modification && <p className={styles.emptyLead}>Carrello vuoto</p>}<p className={styles.emptyCopy}>{modification ? "Puoi aggiungere prodotti prima dell'accettazione." : "Apri il menu e personalizza una pizza per iniziare il checkout."}</p>
@@ -80,7 +85,8 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
         </div>}
       </section>
       <OrderActionDock label={modification ? "Da aggiungere" : "Totale stimato"} amount={subtotal}>
-        <Link href="/ordina/checkout" data-testid="cart-checkout-link">Vai al checkout →</Link>
+        {checkoutBlocked ? <button type="button" disabled>Vai al checkout →</button>
+          : <Link href="/ordina/checkout" data-testid="cart-checkout-link">Vai al checkout →</Link>}
       </OrderActionDock>
     </>}
   </div>;

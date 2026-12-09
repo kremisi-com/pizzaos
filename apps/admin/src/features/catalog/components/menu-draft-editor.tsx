@@ -77,7 +77,7 @@ function AddProductSelect({ onAdd }: { onAdd: (type: ProductType) => void }) {
   </div>;
 }
 
-export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange: onDraftChange, onUpload, onInventory, initialProductId = "", imageGeneration, imageGenerationDisabled, uploadGenerationPhoto, palette }: {
+export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange: onDraftChange, onUpload, onInventory, initialProductId = "", imageGeneration, imageGenerationDisabled, uploadGenerationPhoto, palette, published = false }: {
   draft: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -89,8 +89,9 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   imageGenerationDisabled?: boolean;
   uploadGenerationPhoto?: (file: File) => Promise<{ id: string }>;
   palette?: StoreClientPalette | null;
+  published?: boolean;
 }) {
-  const draft = projectSandwichMenu(simplifyPizzaInventory(sourceDraft, ingredients), ingredients);
+  const draft = projectSandwichMenu(published ? sourceDraft : simplifyPizzaInventory(sourceDraft, ingredients), ingredients);
   function onChange(next: MenuDraft) { onDraftChange(projectSandwichMenu(next, ingredients)); }
   const imageEditor = useRef({ draft: sourceDraft, onChange: onDraftChange, storeId });
   imageEditor.current = { draft: sourceDraft, onChange: onDraftChange, storeId };
@@ -267,7 +268,8 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
             </div>
             {removingId === id && <fieldset className={styles.confirm}>
               <legend>Eliminare {product.name || "questo prodotto"} dal menu?</legend>
-              <p>Il prodotto e i suoi abbinamenti saranno rimossi dalla bozza. Pubblica il menu per aggiornare quello visibile ai clienti.</p>
+              <p>{published ? "Il prodotto e i suoi abbinamenti saranno rimossi dal menu."
+                : "Il prodotto e i suoi abbinamenti saranno rimossi dalla bozza. Pubblica il menu per aggiornare quello visibile ai clienti."}</p>
               {productReferenced(id) && <p role="alert">Rimuovi prima questo prodotto dai Menu e dalle Box che lo utilizzano.</p>}
               <div className={styles.actions}>
                 <Button type="button" variant="secondary" disabled={productReferenced(id)} onClick={() => confirmRemoveProduct(id)}>Conferma eliminazione prodotto</Button>
@@ -308,10 +310,10 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
     <aside ref={detail} tabIndex={initialProductId ? -1 : undefined} className={styles.menuDetail} aria-label="Scheda di modifica">
       {settings === "sandwich" ? <SandwichSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} />
       : settings === "pizza" ? <PizzaSettingsPanel draft={draft} ingredients={ingredients} onChange={onChange} onClose={() => setSettings(null)} /> : taste ? <PizzaTastePanel storeId={storeId} key={taste.id} draft={draft} taste={taste} ingredients={ingredients} onChange={onChange}
-        imageGenerator={content => imageGenerator(taste.id, taste.imageId, content)}
+        imageGenerator={content => imageGenerator(taste.id, taste.imageId, content)} published={published}
         headerActions={<span>Pizza</span>} onClose={() => setEditingId("")} onRemove={() => removeProduct(taste.id)} onUpload={file => onUpload(taste.id, file)} />
       : editing && !editing.pizza ? <MenuProductForm key={editing.id} storeId={storeId} product={editing} index={productIndex}
-        imageGenerator={content => imageGenerator(editing.id, editing.imageId, content)}
+        imageGenerator={content => imageGenerator(editing.id, editing.imageId, content)} published={published}
         ingredients={ingredients} products={draft.products} sections={draft.sections} sectionId={editingSection?.id}
         headerActions={<span>{({ pizza: "Pizza", sandwich: "Panino", product: "Prodotto", box: "Box", meal: "Menu" })[productType(editing)]}</span>}
         onChange={change => onChange({ ...draft, products: draft.products.map(product => product.id === editing.id ? { ...product, ...change } : product) })}

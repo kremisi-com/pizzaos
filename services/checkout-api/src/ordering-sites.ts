@@ -65,7 +65,8 @@ const groupRoutes = new Set([
   `POST ${pilot}/groups/:id/name`, `POST ${pilot}/groups/:id/pay-share`, `POST ${pilot}/groups/:id/payments/:paymentId/reconcile`, `POST ${pilot}/groups/:id/refund-share`,
   `GET ${pilot}/groups/:id`, `POST ${pilot}/groups/:id/join`, `PUT ${pilot}/groups/:id/lines`,
   `POST ${pilot}/groups/:id/remove-participant`, `POST ${pilot}/groups/:id/close`,
-  `POST ${pilot}/groups/:id/quote`, `POST ${pilot}/groups/:id/checkout`, `POST ${pilot}/groups/:id/recover`
+  `POST ${pilot}/groups/:id/quote`, `POST ${pilot}/groups/:id/checkout`, `POST ${pilot}/groups/:id/recover`,
+  `POST ${pilot}/groups/:id/prices`, `POST ${pilot}/groups/:id/transfer`
 ]);
 const hiddenSiteRoutes = new Set([
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/orders`,
@@ -112,6 +113,7 @@ export async function authorizeOrderingSiteRoute(
   ]);
   if (offerRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
+    || route === `POST ${pilot}/stores/:id/cart-prices`
     || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `POST ${pilot}/stores/:id/delivery-address-location`
     || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
     || route === `GET ${pilot}/stores/:id/logo-images/:imageId` || route === `GET ${pilot}/stores/:id/header-images/:imageId`) {

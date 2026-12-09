@@ -1,0 +1,3 @@
+# Requisiti
+
+Un operatore autorizzato può salvare sul menu attivo prezzo (8 € → 10 €), supplementi, prodotti, ricette, opzioni e categorie da Admin e Dot. Il menu conserva lo stesso ID. Ogni modifica valida diventa pubblica al salvataggio. Le bozze restano utilizzabili. Dot identifica univocamente sede e voci mediante lettura prima di scrivere. Gli operatori non possono modificare altre sedi. Una rimozione incompatibile con una promozione pubblicata restituisce l'elenco coinvolto senza salvare alcun campo. Scritture su campi indipendenti convivono; scritture concorrenti sullo stesso campo rifiutano quella obsoleta. L'editor conserva il draft e verifica l'esito incerto prima del retry.

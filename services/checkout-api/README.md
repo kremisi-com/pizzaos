@@ -329,3 +329,9 @@ La bozza menu salva `sandwichBreadCatalog` tramite le API menu esistenti: nessun
 ## Automazioni coupon e orari promozionali
 
 `customer-engagement` configura per sede recupero inattività, coupon abbinato alla recensione e orari per tipo. GET/PATCH `/v1/pilot/stores/:id/marketing-automations`, GET `/v1/pilot/stores/:id/marketing-automations/deliveries`; sessione operatore, precondizioni per campo e ruoli verificati nel commit. Scheduler e assegnazione idempotenti riusano le tabelle engagement e il repository canonico, senza nuove migrazioni. [Flusso proprietario](../../.agents/product-definition/flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine), [verifiche](../../.agents/design/2026-12-04-marketing-automations/REVIEW.md). L'inattività usa solo date effettive del journal completamenti; nessuna retrodatazione da createdAt. Nessuna attivazione o invio remoto implicito.
+
+## Garanzia prezzi
+
+Il servizio espone `POST /v1/pilot/stores/:id/cart-prices` e `POST /v1/pilot/groups/:id/prices`. La garanzia individuale vive nella persistenza canonica con identificatore derivato da sede e token privato del browser. Le finestre precedenti restano disponibili per confrontare i carrelli recuperati. Il writer rimuove a piccoli lotti lo storico scaduto da oltre sette giorni quando salva nuove condizioni della stessa sede. La garanzia condivisa è un dato del gruppo.
+
+Il preventivo e la riserva verificano le condizioni della garanzia insieme a disponibilità e benefici. L'identificatore del browser non entra nell'ordine. La ripresa di un tentativo già registrato usa l'idempotenza e il totale conservato. [Flusso cliente](../../.agents/product-definition/flows/customer-ordering-and-payment.md#garanzia-sui-prezzi-del-carrello) · [Gruppi](../../.agents/product-definition/flows/group-ordering.md#garanzia-condivisa-sui-prezzi).

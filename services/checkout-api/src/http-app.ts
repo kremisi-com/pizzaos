@@ -58,7 +58,7 @@ const line = { type: "object", additionalProperties: false, required: ["productI
       removedIngredientIds: { type: "array", maxItems: 100, uniqueItems: true, items: text }, notes: { type: "string", maxLength: 1000 } } } }
 } };
 const cart = { type: "object", additionalProperties: false, required: ["storeId", "lines", "mode", "slotId", "notes"], properties: {
-  storeId: text, lines: { type: "array", minItems: 1, maxItems: 100, items: line },
+  storeId: text, priceToken: { type: "string", minLength: 36, maxLength: 36 }, lines: { type: "array", minItems: 1, maxItems: 100, items: line },
   mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, flexibleSlotId: text, notes,
   benefits: { type: "object", additionalProperties: false, required: ["couponCodes", "redeemReward"], properties: { couponCodes: { type: "array", maxItems: 10, items: { type: "string" } }, redeemReward: { type: "boolean" } } },
   address: { type: "object", additionalProperties: false, required: ["text", "latitude", "longitude"], properties: {
@@ -247,7 +247,8 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const rawCart = input.cart;
     if (!rawCart || typeof rawCart !== "object" || Array.isArray(rawCart)) return invalid();
     const cartInput = rawCart as Record<string, unknown>;
-    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "flexibleSlotId", "notes", "address", "benefits"].includes(key))) return invalid();
+    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "flexibleSlotId", "notes", "address", "benefits", "priceToken"].includes(key))) return invalid();
+    if (cartInput.priceToken !== undefined && typeof cartInput.priceToken !== "string") return invalid();
     if (typeof cartInput.storeId !== "string" || typeof cartInput.notes !== "string" || typeof cartInput.mode !== "string" || (cartInput.slotId !== null && typeof cartInput.slotId !== "string")) return invalid();
     if (cartInput.flexibleSlotId !== undefined && (typeof cartInput.flexibleSlotId !== "string" || !cartInput.flexibleSlotId.trim() || cartInput.slotId === null)) return invalid();
     if (allowed.length > 1 && ["fingerprint", "phone", "method", "idempotencyKey"].some(key => typeof input[key] !== "string")) return invalid();
@@ -265,6 +266,13 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       if (Object.keys(address).some(key => !["text", "latitude", "longitude"].includes(key)) || typeof address.text !== "string" || typeof address.latitude !== "number" || typeof address.longitude !== "number") return invalid();
     }
   }
+  app.post<{ Params: { id: string }; Body: import("@pizzaos/domain").CartPriceRequest }>("/v1/pilot/stores/:id/cart-prices", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const origin = request.headers["x-pizzaos-origin"];
+    if (typeof origin === "string" && request.headers.origin !== origin) throw new OrderingError("forbidden", "Origine richiesta non consentita.");
+    if (!service.cartPrices) throw new OrderingError("service_unavailable", "Garanzia prezzi temporaneamente non disponibile.");
+    return service.cartPrices(request.params.id, request.body, await options.authenticate(request));
+  });
   app.post<{ Body: { cart: IndividualCart } }>("/v1/pilot/quote", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart"], additionalProperties: false, properties: { cart } } } }, async request => {
     const actor = await options.authenticate(request);
     attachOfferPrincipals(request.body.cart, offerPrincipals({ actor, capability: offerGuestCapability(request) }));

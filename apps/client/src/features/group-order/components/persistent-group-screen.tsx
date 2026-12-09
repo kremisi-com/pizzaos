@@ -6,14 +6,14 @@ import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type {
-  CustomerContactApi, FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
+  CartPriceView, CustomerContactApi, FoodPreferencesApi, GroupCheckout as GroupCheckoutInput, GroupFulfillment, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot,
   IndividualApi, IndividualCheckoutResult, IndividualLine, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi
 } from "@pizzaos/domain";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
-import { CartProductRow, cartPresentationStyles, OrderActionDock } from "../../cart";
+import { CartPrices, CartProductRow, cartLineUnitPrice, cartPresentationStyles, OrderActionDock, useCartPriceExpiry } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
 import { inspectGroupCart, type GroupCartIssue } from "../group-cart-readiness";
 import { OrderConfirmation } from "../../order-confirmation";
@@ -76,10 +76,16 @@ function errorText(value: unknown): string {
   return messages[code] ?? (value instanceof Error ? value.message : "Non è stato possibile completare l’operazione. Riprova.");
 }
 
-function estimate(lines: IndividualLine[], store: IndividualStore | null): number | null {
+function estimate(lines: IndividualLine[], store: IndividualStore | null, confirmed?: CartPriceView["lineAmounts"]): number | null {
   if (!store) return null;
   let total = 0;
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    const amount = confirmed?.find(item => item.lineIndex === index);
+    if (amount) {
+      if (amount.unitCents === null) return null;
+      total += amount.unitCents * line.quantity;
+      continue;
+    }
     const product = store.products.find(item => item.id === line.productId);
     if (!product) return null;
     const preview = isCatalogBundle(product)
@@ -105,10 +111,11 @@ function LineNote({ title, personName, value, disabled, onSave }: { title: strin
     onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></label>;
 }
 
-function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi, issues = [] }: {
+function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi, issues = [], lineAmounts }: {
   person: GroupParticipant; store: IndividualStore | null; editable: boolean; busy: boolean; avoid: string[]; issues?: GroupCartIssue[];
   onReplace: (lines: IndividualLine[]) => void; onRemove?: () => void;
   storePromotionsApi?: StorePromotionsClientApi;
+  lineAmounts?: CartPriceView["lineAmounts"];
 }) {
   const contexts = usePromotionLineContexts(storePromotionsApi, store?.id ?? "", person.lines);
   if (!store && person.lines.some((_, index) => !lockedPayment(person.payment) || !person.quotedLines?.[index]?.name)) {
@@ -123,7 +130,8 @@ function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, o
       const frozen = lockedPayment(person.payment) ? person.quotedLines?.[index] : undefined;
       const issue = issues.find(item => item.lineIndex === index);
       const title = frozen?.name ?? product?.name ?? "Prodotto non più nel menu";
-      const estimateCents = estimate([line], catalog);
+      const confirmed = lineAmounts?.find(item => item.lineIndex === index);
+      const estimateCents = confirmed ? confirmed.unitCents === null ? null : confirmed.unitCents * line.quantity : estimate([line], catalog);
       const price = frozen ? frozen.quantity * frozen.unitCents : lockedPayment(person.payment) || line.promotionActivationId && !context ? null
         : context && estimateCents !== null ? promotionUnitPrice(context.catalog, context.promotion, estimateCents) : estimateCents;
       return <CartProductRow key={line.promotionActivationId ?? `${line.productId}-${index}`} name={title} title={<>{line.quantity} × {title}</>} quantity={line.quantity} amount={price} disabled={busy} ariaSuffix={` di ${person.name}`}
@@ -173,7 +181,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [session, setSession] = useState<IndividualSession | null>(initialSession ?? null);
   const [sessionError, setSessionError] = useState("");
   const [sessionLoading, setSessionLoading] = useState(!initialSession);
-  const [store, setStore] = useState<IndividualStore | null>(initialCatalog?.id === initialGroup?.storeId ? initialCatalog ?? null : null);
+  const [liveStore, setStore] = useState<IndividualStore | null>(initialCatalog?.id === initialGroup?.storeId ? initialCatalog ?? null : null);
+  const store = group?.prices?.catalog ?? liveStore;
   useStoreClientTheme(store);
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [quote, setQuote] = useState<GroupQuote | null>(null);
@@ -222,7 +231,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [sharePaymentInFlight, setSharePaymentInFlight] = useState<"pay" | "changed" | "recover" | null>(null);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const groupRef = useRef<GroupSnapshot | null>(initialGroup ?? null);
-  const storeRef = useRef<IndividualStore | null>(store);
+  const storeRef = useRef<IndividualStore | null>(liveStore);
   const busyRef = useRef(false);
   const quoteRequest = useRef(0);
   const quoteQueued = useRef(false);
@@ -282,7 +291,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (previous?.role === "participant" && next.role === "visitor" && !next.participantId && next.status !== "submitted") {
       onGroupEnded?.(previous); setLeftGroup(true); return;
     }
-    if (!previous || previous.revision !== next.revision || previous.status !== next.status) invalidateQuote();
+    if (!previous || previous.revision !== next.revision || previous.status !== next.status
+      || previous.prices?.revision !== next.prices?.revision || previous.prices?.reviewRequired !== next.prices?.reviewRequired) invalidateQuote();
     groupRef.current = next; setGroup(next); setLocalPending(Boolean(next.checkoutPending)); onSnapshot?.(next);
     if (!initialDetails.current) {
       initialDetails.current = true;
@@ -312,6 +322,21 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (storeRef.current && terms(storeRef.current) !== terms(catalog)) invalidateQuote();
     storeRef.current = catalog; setStore(catalog);
   }, [activeId, api, individualApi, inviteToken, applyGroup, invalidateQuote, onGroupEnded]);
+  const refreshPrices = useCallback(() => {
+    if (busyRef.current) { refreshQueued.current = true; return; }
+    void refresh().catch(() => setConnection("Non è stato possibile aggiornare i prezzi del gruppo."));
+  }, [refresh]);
+  const hasUnpaidLines = Boolean(group?.participants.some(person => person.lines.length && !lockedPayment(person.payment)));
+  const hasPriceGuarantee = hasUnpaidLines && Boolean(group?.prices?.expiresAt || group?.prices?.reviewRequired);
+  const priceExpired = useCartPriceExpiry(hasPriceGuarantee ? group?.prices?.expiresAt : null, refreshPrices);
+  const pricesBlocked = hasUnpaidLines && Boolean(group?.prices?.reviewRequired || priceExpired);
+  useEffect(() => {
+    if (!hasPriceGuarantee) return;
+    const refreshVisible = () => { if (!document.hidden) refreshPrices(); };
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => { window.removeEventListener("focus", refreshVisible); document.removeEventListener("visibilitychange", refreshVisible); };
+  }, [hasPriceGuarantee, refreshPrices]);
 
   useEffect(() => {
     identityMounted.current = true;
@@ -361,7 +386,16 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   async function replace(participantId: string, lines: IndividualLine[]) {
     const current = groupRef.current;
     if (!current) return;
-    applyGroup(await api.replaceLines(current.id, { participantId, revision: current.revision, lines }));
+    const first = Boolean(api.prices && !current.prices?.expiresAt && !current.participants.some(person => person.lines.length));
+    applyGroup(await api.replaceLines(current.id, { participantId, revision: current.revision, lines,
+      ...(first ? { expectedPrices: lines.map(line => cartLineUnitPrice(line, store)) } : {}) }));
+  }
+  async function changePrices(action: "extend" | "renew" | "review", participantId?: string, lineIndex?: number) {
+    const current = groupRef.current;
+    if (!api.prices || !current?.prices) return;
+    cancelRefresh();
+    applyGroup(await api.prices(current.id, { action, revision: current.prices.revision,
+      ...(participantId !== undefined ? { participantId } : {}), ...(lineIndex !== undefined ? { lineIndex } : {}) }));
   }
   function changeFulfillment(next: GroupFulfillment) {
     if (outsideDeliveryArea) { setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false); }
@@ -379,7 +413,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   }
   async function submit() {
     const current = groupRef.current;
-    if (!current || !quote || !phone.trim() || contact.loading) return;
+    if (!current || !quote || !phone.trim() || contact.loading || pricesBlocked) return;
     const request = ++quoteRequest.current;
     const details = fulfillmentRef.current;
     let next: GroupQuote;
@@ -409,7 +443,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   }
   async function payShare() {
     const current = groupRef.current;
-    if (!current) return;
+    if (!current || pricesBlocked) return;
     shareAttempt.current ??= crypto.randomUUID();
     const next = await api.payShare(current.id, { revision: current.revision, idempotencyKey: shareAttempt.current });
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
@@ -460,7 +494,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const quoteAccountId = session?.actor?.id;
   const quoteStoreAcceptingOrders = store?.acceptingOrders;
   useEffect(() => {
-    if (busyRef.current || !contextReady || view !== "checkout" || cartReadiness.pending || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
+    if (busyRef.current || !contextReady || pricesBlocked || view !== "checkout" || cartReadiness.pending || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
       !quoteStoreAcceptingOrders || localPending ||
       fulfillment.slotId === "" || fulfillment.flexibleSlotId === "" ||
       (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
@@ -478,7 +512,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       });
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [api, view, contextReady, cartReadiness.pending, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
+  }, [api, view, contextReady, pricesBlocked, cartReadiness.pending, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
 
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);
@@ -493,12 +527,13 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const target = host && targetId ? group?.participants.find(person => person.id === targetId) ?? own : own;
   const invitationToken = group?.inviteToken ?? inviteToken;
   const invitation = group && invitationToken ? `${typeof window === "undefined" ? "" : window.location.origin}/ordina/gruppo/${encodeURIComponent(group.id)}#invito=${encodeURIComponent(invitationToken)}` : "";
-  const validQuote = quote && quote.revision === group?.revision && !pending;
+  const validQuote = quote && quote.revision === group?.revision && !pending && !pricesBlocked;
   const remaining = quote?.remainingCents ?? quote?.quote.totalCents ?? 0;
   const canConfirm = host && session?.actor && validQuote && phone.trim() && (method === "cash" || remaining === 0 || remaining >= 50 && cardReady);
-  const amount = ownPayment && ownLocked ? ownPayment.amountCents : estimate(own?.lines ?? [], store);
+  const amountsFor = (id: string) => group?.prices?.lineAmounts?.filter(item => item.participantId === id);
+  const amount = ownPayment && ownLocked ? ownPayment.amountCents : estimate(own?.lines ?? [], store, own && amountsFor(own.id));
   const displayedShareAmount = changedSharePayment?.payment.amountCents ?? amount;
-  const participantAmounts = group?.participants.map(person => person.payment && lockedPayment(person.payment) ? person.payment.amountCents : estimate(person.lines, store)) ?? [];
+  const participantAmounts = group?.participants.map(person => person.payment && lockedPayment(person.payment) ? person.payment.amountCents : estimate(person.lines, store, amountsFor(person.id))) ?? [];
   const groupEstimate = participantAmounts.every(value => value !== null) ? participantAmounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
   const prepaidCents = group?.participants.reduce((sum, person) => sum + (person.payment?.status === "paid" ? person.payment.amountCents : 0), 0) ?? 0;
   const ownCount = own?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
@@ -560,6 +595,13 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     {(connection || updatesConnection) && <div role="status" className={styles.small}>{connection || updatesConnection}{connection && (!group || !store) && <button type="button" disabled={busy} onClick={() => void run(async () => { await refresh(); setConnection(""); })}>Riprova</button>}</div>}
 
     {group && <>
+      {group.prices && hasPriceGuarantee && active && group.role !== "visitor" && !pending && <CartPrices prices={group.prices} expired={priceExpired}
+        busy={busy || !contextReady} onExtend={() => void run(() => changePrices("extend"))}
+        onRenew={() => void run(() => changePrices("renew"))}
+        onReview={change => void run(() => changePrices("review", change.participantId, change.lineIndex))}
+        canReview={change => change.lineIndex !== undefined && Boolean(host || change.participantId === group.participantId)}
+        participantName={id => group.participants.find(person => person.id === id)?.name}
+        reviewLink={view !== "cart" ? "/ordina/carrello" : undefined} />}
       {view === "share" && <>
         {invitation && <section className={styles.invitation} aria-label="Invita al gruppo">
           <div className={styles.qrFrame}><QRCodeSVG value={invitation} size={256} level="M" marginSize={4} fgColor="#0A384F" bgColor="#FFFFFF" role="img" aria-label="QR code per entrare nel gruppo" /></div>
@@ -571,7 +613,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </section>}
         {group.participants.length > 0 && <section className={styles.people} aria-label="Partecipanti">{group.participants.map(person => <details className={styles.person} key={person.id}>
           <summary><span className={styles.avatar} aria-hidden="true">{person.name.slice(0, 1).toLocaleUpperCase("it")}</span><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : person.lines.length ? productCount(person.lines) : "Sta scegliendo"}</small></span><span className={styles.chevron} aria-hidden="true">⌄</span></summary>
-          <ParticipantChoices person={person} store={store} editable={false} busy={busy} avoid={preferences.avoid} onReplace={() => {}} />
+          <ParticipantChoices person={person} store={store} editable={false} busy={busy} avoid={preferences.avoid} onReplace={() => {}} lineAmounts={amountsFor(person.id)} />
         </details>)}</section>}
       </>}
       {view === "menu" && <div className={styles.menuContext}>
@@ -620,14 +662,14 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         {own && <section className={styles.personal} aria-label="Le mie scelte"><div className={styles.sectionHeading}><h2>Le mie scelte</h2>{session && !session.actor && <button type="button" className={styles.textButton} disabled={busy} onClick={() => { setName(own.name); setEditingName(current => !current); }}>Modifica nome</button>}</div>
           <p className={styles.accountIdentity}>{session?.actor?.name ?? own.name}</p>
           {editingName && !session?.actor && <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void run(async () => { applyGroup(await api.rename(group.id, { name, revision: groupRef.current?.revision ?? group.revision })); setEditingName(false); }); }}><label>Nome<input maxLength={120} required value={name} onChange={event => setName(event.target.value)} /></label><button type="submit" disabled={busy || !name.trim()}>Salva nome</button></form>}
-          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === own.id) : []} onReplace={lines => void run(() => replace(own.id, lines))} />
+          <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === own.id) : []} onReplace={lines => void run(() => replace(own.id, lines))} lineAmounts={amountsFor(own.id)} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
           {ownPayment && <p role="status">{paymentLabels[ownPayment.status]}</p>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy || !contextReady} aria-haspopup="dialog" onClick={event => { refundTrigger.current = event.currentTarget; setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id }); }}>Rimborsa la mia quota</button>}
           {open && own.lines.length > 0 && !ownLocked && <>
             {shareCardUnavailable ? <p className={styles.small}>La carta è temporaneamente indisponibile. La quota resta nel residuo dell’organizzatore.</p>
               : amount !== null && amount < 50 ? <p className={styles.small}>La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €.</p>
-              : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy} onClick={beginSharePayment}>Paga la mia quota</button>}</>
+              : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy || pricesBlocked} onClick={beginSharePayment}>Paga la mia quota</button>}</>
                 : session && host ? <a href={signIn}>Accedi per pagare la tua quota</a> : null}
           </>}
           {showShareFields && <div ref={sharePaymentRef} tabIndex={-1} className={changedSharePayment ? styles.notice : styles.stripe}>
@@ -635,12 +677,12 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
             <IndividualStripeFields onReady={onCardReady} stripeAccount={changedSharePayment?.stripeAccount ?? store?.checkoutCard ?? undefined} />
             {host && (sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
               : sharePaymentAction === "recover" && ownPayment ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>Recupera pagamento quota</button>
-                : sharePaymentAction === "pay" && <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>)}
+                : sharePaymentAction === "pay" && <button type="button" disabled={busy || pricesBlocked || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>)}
           </div>}
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
           <summary><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : "Non pagato"}</small></span><span aria-hidden="true">⌄</span></summary>
-          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === person.id) : []} onReplace={lines => void run(() => replace(person.id, lines))}
+          <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === person.id) : []} onReplace={lines => void run(() => replace(person.id, lines))} lineAmounts={amountsFor(person.id)}
             onRemove={host && editable(person) ? () => void run(async () => applyGroup(await api.removeParticipant(group.id, { participantId: person.id, revision: groupRef.current?.revision ?? group.revision }))) : undefined} />
         </details>)}</section>
         {!host && <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>}
@@ -649,8 +691,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
             : cartReadiness.pending ? "" : "Consegna, disponibilità e totale saranno verificati al checkout."}
           breakdown={<><div><span>Totale stimato</span><strong>{groupEstimate === null ? "—" : money(groupEstimate)}</strong></div><div><span>Quote già pagate:</span><strong>{money(prepaidCents)}</strong></div></>}>
           {showCartIssues && cartReadiness.issues.length ? <button type="button" disabled={busy || pending} onClick={focusCartIssue}>Correggi il carrello</button>
-            : <Link href="/ordina/checkout" aria-disabled={!contextReady || cartReadiness.pending || busy || pending || undefined} onClick={event => {
-              if (!contextReady || cartReadiness.pending || busy || pending || cartReadiness.issues.length) {
+            : <Link href="/ordina/checkout" aria-disabled={!contextReady || cartReadiness.pending || busy || pending || pricesBlocked || undefined} onClick={event => {
+              if (!contextReady || cartReadiness.pending || busy || pending || pricesBlocked || cartReadiness.issues.length) {
                 event.preventDefault();
                 if (group && cartReadiness.issues.length) { setCartAttemptedFor(group.id); focusCartIssue(); }
               }
@@ -668,12 +710,12 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
             : ownLocked && !sharePaymentInFlight ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
               : shareCardUnavailable || !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
                 : !session.actor ? <a href={signIn}>Accedi per pagare la tua quota</a>
-                  : showSharePayment ? <button type="button" disabled={busy || pending || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>
-                  : <button type="button" disabled={busy || pending || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
+                  : showSharePayment ? <button type="button" disabled={busy || pending || pricesBlocked || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>
+                  : <button type="button" disabled={busy || pending || pricesBlocked || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
         </OrderActionDock>}
       </>}
       {view === "checkout" && host && cartReadiness.pending && checkoutAdmittedFor !== group.id && !pending && <PizzaLoading label="Caricamento del carrello…" />}
-      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout contextReady={contextReady}
+      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout contextReady={contextReady} pricesBlocked={pricesBlocked}
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
         phone={phone} method={method} busy={busy} pending={pending} error={errorRecovery === "cart" && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}: ${issue.reasons.join(". ")}`).join("; ") : error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}

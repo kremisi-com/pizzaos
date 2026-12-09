@@ -1,0 +1,2 @@
+- [x] **published-menu**: modifiche immediate da Admin e Dot, con controllo promozioni e concorrenza.
+- [x] **cart-prices**: listino temporaneo, recupero, gruppo e pagamento.

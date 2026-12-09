@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { GroupOrderingApi, IndividualActor } from "@pizzaos/domain";
+import type { GroupOrderingApi, GroupPriceRequest, IndividualActor } from "@pizzaos/domain";
 import { GroupOrderingError, validateGroupInput, type GroupAccess, type GroupOrderingService } from "./group-service";
 
 /** One private browser identity across memberships; never a token in JSON or localStorage. */
@@ -30,7 +30,7 @@ export function registerGroupOrderingRoutes(app: FastifyInstance, options: { gro
       const operations: Record<string, keyof GroupOrderingApi | "refund"> = {
         [base]: "create", [`${base}/:id/leave`]: "leave", [`${base}/:id/cancel`]: "cancel", [`${base}/:id/join`]: "join", [`${base}/:id/transfer`]: "transfer", [`${base}/:id/name`]: "rename",
         [`${base}/:id/lines`]: "replaceLines", [`${base}/:id/remove-participant`]: "removeParticipant", [`${base}/:id/close`]: "close",
-        [`${base}/:id/quote`]: "quote", [`${base}/:id/checkout`]: "checkout", [`${base}/:id/recover`]: "recover",
+        [`${base}/:id/quote`]: "quote", [`${base}/:id/prices`]: "prices", [`${base}/:id/checkout`]: "checkout", [`${base}/:id/recover`]: "recover",
         [`${base}/:id/pay-share`]: "payShare", [`${base}/:id/payments/:paymentId/reconcile`]: "reconcileShare",
         [`${base}/:id/refund-share`]: "refundShare", [`${base}/:id/refund`]: "refund"
       };
@@ -54,6 +54,7 @@ export function registerGroupOrderingRoutes(app: FastifyInstance, options: { gro
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["removeParticipant"]>[1] }>(`${base}/:id/remove-participant`, async (request, reply) => options.groups.removeParticipant(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["close"]>[1] }>(`${base}/:id/close`, async (request, reply) => options.groups.close(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["quote"]>[1] }>(`${base}/:id/quote`, async (request, reply) => options.groups.quote(await access(request, reply), request.params.id, request.body));
+    routes.post<{ Params: { id: string }; Body: GroupPriceRequest }>(`${base}/:id/prices`, async (request, reply) => options.groups.prices(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["checkout"]>[1] }>(`${base}/:id/checkout`, async (request, reply) => options.groups.checkout(await access(request, reply), request.params.id, request.body));
     routes.post<{ Params: { id: string } }>(`${base}/:id/recover`, async (request, reply) => options.groups.recover(await access(request, reply), request.params.id));
     routes.post<{ Params: { id: string }; Body: Parameters<GroupOrderingApi["payShare"]>[1] }>(`${base}/:id/pay-share`, async (request, reply) => options.groups.payShare(await access(request, reply), request.params.id, request.body));

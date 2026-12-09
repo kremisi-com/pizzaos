@@ -69,10 +69,27 @@ export interface MenuWorkspace {
   drafts: MenuDraft[];
 }
 
+export type MenuFieldValue = string | number | boolean | null | MenuFieldValue[] | { [key: string]: MenuFieldValue };
+
+/** Object keys and stable collection IDs form a path. Missing expected/value means absent/delete. */
+export interface PublishedMenuFieldChange {
+  path: string[];
+  expected?: MenuFieldValue;
+  value?: MenuFieldValue;
+  /** Reorder a collection by ID following any item additions and removals. */
+  order?: true;
+}
+
+export interface PublishedMenuMutation {
+  menuId: string;
+  changes: PublishedMenuFieldChange[];
+}
+
 export interface MenuAdminApi {
   /** Authoritative impact, checked again atomically when publishing. */
   previewPublication?(storeId: string, revision: number, draftId: string): Promise<{ promotions: { id: string; title: string }[]; promotionRevision: string }>;
   updatePublishedSuggestions?(storeId: string, mutation: import("./published-product-suggestions").PublishedProductSuggestionsMutation): Promise<MenuWorkspace>;
+  updatePublished?(storeId: string, mutation: PublishedMenuMutation): Promise<MenuWorkspace>;
   imageGeneration?: import("./menu-image-generation").MenuImageGenerationApi;
   workspace(storeId: string): Promise<MenuWorkspace>;
   saveDraft(storeId: string, revision: number, draft: MenuDraft): Promise<MenuWorkspace>;
@@ -160,7 +177,38 @@ export const DELIVERY_ADDRESS_QUERY_MAX_LENGTH = 200;
 export type DeliveryAddressSuggestion =
   | { kind: "street"; text: string }
   | ({ kind: "address" } & IndividualDeliveryAddress);
+export interface CartPriceChange {
+  productId: string;
+  name: string;
+  previousUnitCents: number | null;
+  currentUnitCents: number | null;
+  lineIndex: number;
+  participantId?: string;
+  structural?: boolean;
+}
+
+export interface CartPriceView {
+  revision: string;
+  expiresAt: string | null;
+  canExtend: boolean;
+  reviewRequired: boolean;
+  catalog?: IndividualStore;
+  changes: CartPriceChange[];
+  lineAmounts?: { lineIndex: number; participantId?: string; unitCents: number | null }[];
+}
+
+export interface CartPriceRequest {
+  token: string;
+  action: "read" | "start" | "extend" | "renew" | "review";
+  lines: IndividualLine[];
+  revision?: string;
+  expectedUnitCents?: number;
+  lineIndex?: number;
+}
+
 export interface IndividualCart {
+  /** Private capability for this browser's store-specific price guarantee. */
+  priceToken?: string;
   storeId: string; lines: IndividualLine[]; mode: "pickup" | "delivery"; slotId: string | null;
   /** Second window of a flexible pair; slotId identifies the first window. */
   flexibleSlotId?: string;
@@ -223,6 +271,7 @@ export interface StoreAddressApi {
 /** Public error payload, shared by HTTP and direct service callers. */
 export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
 export interface IndividualApi {
+  cartPrices?(storeId: string, request: CartPriceRequest): Promise<CartPriceView>;
   session(): Promise<IndividualSession>;
   stores(): Promise<IndividualStore[]>;
   catalog(storeId: string): Promise<IndividualStore>;

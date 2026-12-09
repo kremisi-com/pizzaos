@@ -10,6 +10,7 @@ import { projectSandwichMenu } from "../sandwich-menu";
 import { MenuDraftEditor } from "./menu-draft-editor";
 import { MenuPreview } from "./menu-preview";
 import { MenuExtraChanges } from "./menu-extra-changes";
+import { PublishedMenuEditor } from "./published-menu-editor";
 import styles from "./operational-catalog.module.css";
 
 function message(failure: unknown) {
@@ -38,6 +39,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const confirmNavigation = useConfirmNavigation();
   const suggestionEdits = useRef(new Set<string>());
   const [suggestionsDirty, setSuggestionsDirty] = useState(false);
+  const [publishedDirty, setPublishedDirty] = useState(false);
   const suggestionsChanged = useCallback((productId: string, dirty: boolean) => {
     if (dirty) suggestionEdits.current.add(productId); else suggestionEdits.current.delete(productId);
     setSuggestionsDirty(suggestionEdits.current.size > 0);
@@ -51,7 +53,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const [queued, setQueued] = useState<Record<string, MenuDraft>>({});
   const editingText = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(initialProduct?.published ? null : initialProduct?.menuId ?? null);
-  const [viewPreview, setViewPreview] = useState(false);
+  const [viewPreview, setViewPreview] = useState(() => Boolean(api.updatePublished) && (!initialProduct || initialProduct.published === true));
   const [confirmation, setConfirmation] = useState<"publish" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -60,7 +62,7 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
   const [failedDraft, setFailedDraft] = useState<MenuDraft | null>(null);
   const saveInFlight = useRef(false);
   const unsaved = useRef(false);
-  unsaved.current = suggestionsDirty || busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
+  unsaved.current = suggestionsDirty || publishedDirty || busy || saving || Object.keys(edits).length > 0 || failedDraft !== null;
   const publishDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const [publicationReview, setPublicationReview] = useState<{ draft: MenuDraft; ingredients: readonly IndividualIngredient[];
@@ -119,12 +121,12 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
       if (active) { setError(message(failure)); showToast(message(failure), "error"); }
     });
     return () => { active = false; };
-  }, [api, showToast, storeId, reload, refreshVersion]);
+  }, [api, showToast, storeId, reload, refreshVersion, publishedDirty]);
 
   function select(id: string | null) {
-    if (suggestionEdits.current.size && !confirmNavigation()) return false;
+    if ((suggestionEdits.current.size || publishedDirty) && !confirmNavigation()) return false;
     setSelectedId(id);
-    setViewPreview(false);
+    setViewPreview(id === null && Boolean(api.updatePublished));
     setConfirmation(null);
     return true;
   }
@@ -288,10 +290,10 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
         </div>
       </header>
       <div className={styles.menuTools}>
-        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty} onClick={() => newDraft()}>Nuovo menu</Button>
-        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty} onClick={() => newDraft(menu)}>Duplica menu</Button>
+        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty || publishedDirty} onClick={() => newDraft()}>Nuovo menu</Button>
+        <Button type="button" variant="ghost" disabled={busy || suggestionsDirty || publishedDirty} onClick={() => newDraft(menu)}>Duplica menu</Button>
         {selectedDraft && <Button type="button" variant="ghost" disabled={pending} aria-haspopup="dialog" onClick={() => { setError(""); setConfirmation("delete"); }}>Elimina bozza</Button>}
-        {!selectedDraft && <p className={styles.small}>Duplica il menu pubblicato per modificare ricette, prezzi e scelte.</p>}
+        {!selectedDraft && !api.updatePublished && <p className={styles.small}>Duplica il menu pubblicato per modificare ricette, prezzi e scelte.</p>}
       </div>
       <section>
         {selectedDraft ? <form className={styles.form} onSubmit={event => event.preventDefault()}
@@ -312,7 +314,12 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
                 onInventory();
               } : undefined} />
           </fieldset>}
-        </form> : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
+        </form> : api.updatePublished ? <PublishedMenuEditor key={`${storeId}:${workspace.published.id}`}
+          api={api} workspace={workspace} storeId={storeId} ingredients={ingredients} preview={viewPreview}
+          productId={initialProduct?.published ? initialProduct.productId : undefined} palette={palette}
+          outOfStockBehavior={outOfStockBehavior} onSaved={suggestionsSaved} onDirty={setPublishedDirty} onInventory={onInventory}
+          suggestions={api.updatePublishedSuggestions ? { onSaved: suggestionsSaved, onDirtyChange: suggestionsChanged } : undefined} />
+          : <MenuPreview menu={menu} storeId={storeId} ingredients={ingredients}
           published={api.updatePublishedSuggestions ? { api, workspace: workspace, onSaved: suggestionsSaved, onDirtyChange: suggestionsChanged } : undefined}
           outOfStockBehavior={outOfStockBehavior}
           focusedProductId={initialProduct?.published ? initialProduct.productId : undefined} />}

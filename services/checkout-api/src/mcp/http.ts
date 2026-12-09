@@ -8,6 +8,7 @@ import type { ImageGenerationService } from "../image-generation/contract";
 import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-images";
 import type { OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
+import { publishedMenuMutationSchema } from "../published-menu";
 import type { StorePromotionsService } from "../store-promotions";
 import type { MenuImportInput } from "./demo-contract";
 import { MCP_PANEL_CAPABILITIES, MCP_SERVER_NAME, MCP_TOOL_NAMES, MCP_TOOLS, MCP_VERSION, type McpToolName } from "./registry";
@@ -54,6 +55,7 @@ function assertRemote(value: boolean): asserts value {
 function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   const definition: { dependsOn?: "images" | "generation" | "offers" | "orderingDomain" } = MCP_TOOLS[name];
   if (name.startsWith("menu_import_") && !options.service.demo) return false;
+  if (name === "menu_update_published" && !options.service.menu?.updatePublished) return false;
   if (name === "image_upload" && !options.images?.saveOriginal) return false;
   if (name === "image_generation_start" && options.generationEnabled === false) return false;
   if (name === "store_address_search" && options.addressSearchEnabled === false) return false;
@@ -109,7 +111,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
           return { content, structuredContent };
         };
         return definition.mutates && storeId
-          ? await withMcpWrite({ actorId: actor.id, storeId, creating: name === "store_create" }, run)
+          ? await withMcpWrite({ actorId: actor.id, storeId, creating: name === "store_create", updatePublished: name === "menu_update_published" }, run)
           : await run();
       } catch (error) {
         const failure = error instanceof OrderingError ? { code: error.code, message: error.message }
@@ -130,7 +132,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
         tools: MCP_TOOL_NAMES.map(name => ({
           name, permission: MCP_TOOLS[name].permission,
           available: supported(options, name) && (current.superadmin || MCP_TOOLS[name].permission === "operator")
-            && !(store?.acceptingOrders && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
+            && !(store?.acceptingOrders && name !== "menu_update_published" && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
         })), panel: MCP_PANEL_CAPABILITIES };
     });
   register("store_search", z.strictObject({ query: z.string().max(200).default("") }), z.strictObject({ stores: z.array(outputs.store) }),
@@ -169,6 +171,8 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
   register("store_operator_grant", storeInput.extend({ email: z.email().max(254), confirm: confirmation }), outputs.status,
     async ({ storeId, email }) => { await service.invite(actor, storeId, email); return ok; });
   register("menu_read", storeInput, outputs.workspace, ({ storeId }) => menu().workspace(actor, storeId));
+  register("menu_update_published", publishedMenuMutationSchema.extend(storeInput.shape), outputs.workspace,
+    ({ storeId, ...mutation }) => defined(menu().updatePublished)(actor, storeId, mutation));
 
   async function checkDraftImages(storeId: string, value: MenuDraft) {
     const { pizzaCatalog } = value;
