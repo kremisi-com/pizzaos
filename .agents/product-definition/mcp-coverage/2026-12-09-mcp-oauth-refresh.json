@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Rinnovo OAuth dopo la scadenza della sessione di consenso",
+      "reason": "I client possono usare i tool dopo il rinnovo se la concessione e la sessione operatore Admin sono ancora valide. Il test di contratto scade insieme sessione temporanea e token di accesso, poi verifica il rinnovo e il logout.",
+      "coverage": "exposed",
+      "tools": ["capabilities"],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "809f75f4bc36f5ddcf3a4e231248e779ca98e537beff39790293fe0f74559bad"
+        }
+      ]
+    }
+  ]
+}

@@ -270,6 +270,11 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
         operator = true;
       }
 
+      // Riproduce il rinnovo dopo dieci minuti, con la sessione operatore ancora attiva.
+      await pool.query(`UPDATE pizzaos_mcp_oauth_records SET expires_at = now() - interval '1 second'
+        WHERE kind = 'Session' OR (kind = 'AccessToken' AND document->>'clientId' = $1)`, [chatGptClientId]);
+      expect(await verify(tokens.access_token)).toBeNull();
+
       const refreshed = await exchange({ grant_type: "refresh_token", refresh_token: tokens.refresh_token });
       expect(refreshed.status).toBe(200);
       const rotated = await refreshed.json();

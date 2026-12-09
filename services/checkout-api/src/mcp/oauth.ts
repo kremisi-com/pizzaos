@@ -87,6 +87,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       long: { signed: true, httpOnly: true, sameSite: "lax", secure: issuer.protocol === "https:" },
       short: { signed: true, httpOnly: true, sameSite: "lax", secure: issuer.protocol === "https:" }
     },
+    // La sessione OIDC serve al consenso. Emissione e uso dei token verificano la sessione operatore Admin.
+    expiresWithSession: () => false,
     issueRefreshToken: (_context, client, code) => client.grantTypeAllowed("refresh_token") && Boolean(code.grantId),
     features: {
       devInteractions: { enabled: false }, userinfo: { enabled: false }, rpInitiatedLogout: { enabled: false },
