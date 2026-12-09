@@ -135,6 +135,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const login = browser(sessionToken);
     const consent = await authorize(login);
     const preview = await login(consent);
+    expect(preview.headers.get("referrer-policy")).toBe("same-origin");
     const html = await preview.text();
     expect(html).toContain('<h1 id="page-title">Collega Codex a PizzaOS</h1>');
     expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
@@ -147,6 +148,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     expect(policy).toContain("default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     expect(policy).toContain(`style-src 'sha256-${styleHash}'; img-src data:; font-src 'self'`);
     expect((await login(consent, { method: "POST", headers: { origin: "https://example.test" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);
+    expect((await login(consent, { method: "POST", headers: { origin: "null" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);
     const accepted = await login(consent, { method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" }) });
     const callback = new URL(dest(await login(dest(accepted))));
     expect(callback.origin + callback.pathname).toBe(redirectUri);

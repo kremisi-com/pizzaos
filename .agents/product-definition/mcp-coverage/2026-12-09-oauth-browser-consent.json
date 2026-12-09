@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "tools": [
+        "capabilities"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "de0651aeddf54436aabfbeaa30a4c4e4958087270c90c58cace07125ab737c3b"
+        }
+      ],
+      "reason": "Il form di consenso conserva la provenienza da Admin richiesta dal proxy e dal servizio. Le richieste con origine opaca o estranea restano escluse.",
+      "feature": "Invio del consenso OAuth dal browser",
+      "coverage": "exposed"
+    }
+  ]
+}

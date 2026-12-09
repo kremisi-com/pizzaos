@@ -182,7 +182,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       return finish({ error: "access_denied" }, false);
     }
     if (request.method === "GET") {
-      return reply.header("content-security-policy", pagePolicy)
+      // Un form nativo con no-referrer invierebbe Origin: null.
+      return reply.header("content-security-policy", pagePolicy).header("referrer-policy", "same-origin")
         .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName));
     }
     if (typeof request.body !== "string" || new URLSearchParams(request.body).get("decision") !== "allow") {
