@@ -127,7 +127,7 @@
         },
         {
           "path": "services/checkout-api/src/group/group-service.ts",
-          "digest": "38e7e9b6f1e0b55b934a0cce244fed9dbc0cf5006350ea21afb9402e4cd4aa28"
+          "digest": "782f8e1e0dd2e3f2f77fd2d6701dc82d3e1664c4a94c54a8f50957ad8f8b0d2e"
         },
         {
           "path": "services/checkout-api/src/http-app.ts",

@@ -694,7 +694,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");
         if (!group.confirmed || group.confirmed.revision !== group.revision || group.confirmed.fingerprint !== input.fingerprint || group.confirmed.fulfillmentHash !== hash(input.fulfillment)) fail("price_changed", 409, "Verifica nuovamente il totale.");
-        if (pricesIn(state, group).reviewRequired) pricesChanged();
+        if (unpaidLines(group).length && (!group.priceWindow || now().getTime() >= group.priceWindow.expiresAt)) pricesChanged();
         requireRestaurantOrderAccess(state, group.storeId);
         group.frozen = { input: structuredClone(input), cart: cart(group, input.fulfillment), actor: structuredClone(access.actor), pricing: pricing(group) };
       }, groupSelection(access, groupId, "checkout")); return submit(groupId);
