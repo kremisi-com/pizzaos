@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Salvataggio di menu estesi in Admin",
+      "reason": "Il limite di 3 MiB riguarda la richiesta HTTP della bozza in Admin. L’importazione MCP usa già un limite di 3 MiB e conserva i propri contratti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/menu-http.ts",
+          "digest": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b"
+        }
+      ]
+    }
+  ]
+}

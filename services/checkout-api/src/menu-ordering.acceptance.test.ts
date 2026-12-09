@@ -245,6 +245,36 @@ function boxLine(productId: string, ...choices: [productId: string, quantity: nu
 }
 
 describe("menu publication and access", () => {
+
+  it("saves a large menu draft while the store keeps accepting orders", async () => {
+    const f = fixture();
+    const before = await f.workspace();
+    const products = Array.from({ length: 71 }, (_, index): IndividualProduct => ({
+      ...legacyProduct,
+      id: `prodotto-${index}`,
+      productType: "product",
+      options: Array.from({ length: 20 }, (_, optionIndex) => ({
+        ...legacyProduct.options[0],
+        id: `scelta-${optionIndex}`,
+        description: "Descrizione di una scelta del menu. ".repeat(20).trim(),
+      })),
+    }));
+    const draft: MenuDraft = {
+      id: "menu-esteso", name: "Menu esteso", products,
+      sections: [{ id: "proposte", name: "Proposte", productIds: products.map(product => product.id) }],
+    };
+    expect(Buffer.byteLength(JSON.stringify({ revision: before.revision, draft }))).toBeGreaterThan(1024 * 1024);
+    const saved = await f.save(before.revision, draft);
+    expect((await f.workspace()).drafts.find(item => item.id === draft.id)?.products).toEqual(products);
+    expect(saved.published).toEqual(before.published);
+    expect(json<IndividualStore>(await f.request("GET", catalog)).acceptingOrders).toBe(true);
+
+    const excessive = await f.request("PUT", `${menu}/drafts`, "operator", {
+      revision: saved.revision, draft: { ...draft, name: "x".repeat(3 * 1024 * 1024) },
+    });
+    expect(excessive.statusCode).toBe(413);
+    expect((await f.workspace()).revision).toBe(saved.revision);
+  });
   it("keeps concurrent drafts private, rejects stale mutations, and restores the previous menu as a draft", async () => {
     const f = fixture();
     const before = await f.workspace();

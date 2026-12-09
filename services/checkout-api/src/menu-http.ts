@@ -39,7 +39,7 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
     if (!input.success) throw invalid("Controlla le modifiche richieste al menu.");
     return operation(await authenticate(request), request.params.id, input.data);
   });
-  app.put<{ Params: { id: string }; Body: { revision: number; draft: MenuDraft } }>(`${menus}/drafts`, async request => {
+  app.put<{ Params: { id: string }; Body: { revision: number; draft: MenuDraft } }>(`${menus}/drafts`, { bodyLimit: 3 * 1024 * 1024 }, async request => {
     const { id } = request.params;
     const input = request.body;
     const actor = await authenticate(request);
