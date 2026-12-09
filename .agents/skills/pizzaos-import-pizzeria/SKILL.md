@@ -1,11 +1,11 @@
 ---
 name: pizzaos-import-pizzeria
-description: Prepara e verifica una demo di pizzeria esclusivamente tramite il server MCP PizzaOS. Importa il catalogo, uniforma con AI le immagini di prodotti e promozioni usando le foto esistenti come riferimento e pubblica il sito cliente quando richiesto.
+description: Importa menu e promozioni tramite il server MCP PizzaOS, uniforma le immagini con AI e pubblica il sito cliente quando richiesto. Per una sede pilota destinata alle prove della pizzeria, completa il collaudo degli ordini in sandbox.
 ---
 
 # Importare una pizzeria in PizzaOS
 
-Usa il server MCP PizzaOS per ogni lettura, scrittura, generazione, anteprima e collaudo di PizzaOS. Consulta file, foto, PDF o siti esterni soltanto per ricavare i dati della fonte. Per una richiesta di piano, trascrizione o aggiornamento della skill fermati al deliverable richiesto.
+Usa il server MCP PizzaOS per l'importazione, la generazione delle immagini, le anteprime, la pubblicazione e la verifica iniziale. Per una sede pilota da far provare alla pizzeria, prosegui poi dal pannello Admin e dal sito cliente come descritto nel collaudo sandbox. Consulta file, foto, PDF o siti esterni soltanto per ricavare i dati della fonte. Per una richiesta di piano, trascrizione o aggiornamento della skill fermati al deliverable richiesto.
 
 ## Sede e fonte
 
@@ -32,3 +32,11 @@ Usa il server MCP PizzaOS per ogni lettura, scrittura, generazione, anteprima e 
 
 - Rileggi `menu_read` e `promotion_list` per controllare conteggi, immagini salvate, prezzi, varianti e banner in home. Conserva gli ID confermati per riprendere da un risultato parziale.
 - Quando è richiesto un link condivisibile, assegna il sottodominio esplicitamente autorizzato con `store_profile_save` e `confirmSubdomain: true`, se manca. Esegui `storefront_verify` con l'ID del menu pubblicato e tutti gli ID dei banner attesi. Consegna il suo URL solo dopo che la verifica anonima ha confermato sede, menu, banner e ordini disattivati. Descrivi il controllo per ciò che attesta. Lo strumento non esegue un collaudo visivo a misure mobile e desktop.
+
+## Collaudo sandbox delle sedi pilota
+
+Per le sedi pilota create copiando un menu e destinate alle prove delle pizzerie, completa la verifica iniziale con ordini sospesi, poi abilita **Accetta nuovi ordini** nel Profilo della sede in Admin. Controlla dal sito cliente che i prodotti si aprano e verifica che ci siano fasce orarie prenotabili. Per una demo da mostrare, mantieni gli ordini sospesi.
+
+1. Inizia con un ordine cliente di prova per **ritiro in pizzeria** e pagamento in **contanti**. Verifica che compaia negli Ordini della sede in Admin e portalo fino al completamento. Controlla lo stato finale lato cliente.
+2. Prima di configurare la consegna chiedi ad Andrea raggio massimo, costo e minimo d'ordine. Se delega la scelta dei valori pilota, usa come punto di partenza 3 km, 2,50 € di consegna e 15 € di minimo sui prodotti e indica i valori applicati. Impostali in **Profilo → Zone di consegna**.
+3. Prova la consegna con carta Stripe in modalità test e un indirizzo nella zona configurata. Verifica la ricezione in Admin, l'assegnazione a un rider di prova e il completamento visibile al cliente. Usa account di prova e annota gli ID e l'esito degli ordini, le notifiche osservate e gli eventuali passaggi ancora da verificare prima di presentare la sede come pronta.
