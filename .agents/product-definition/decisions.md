@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Foto AI dal menu pubblicato — 9 dicembre 2026
+
+Andrea richiede **Genera con AI** anche nella scheda del prodotto pubblicato. L'anteprima resta privata. **Usa questa immagine** sostituisce la foto pubblica con un salvataggio esplicito, mantenendo gli ordini attivi. [Flusso](flows/menu-ordering.md#generazione-delle-foto-del-catalogo) · [Progettazione](../design/2026-12-09-foto-ai-menu-pubblicato/design.md)
+
 ## Server MCP PizzaOS per le demo commerciali — 9 dicembre 2026
 
 Andrea approva il collegamento per gli operatori già abilitati al pannello, inclusi i superadmin. Le scritture MCP sono ammesse su qualunque sede autorizzata del pilota test con ordini disattivati. Per la prova pubblica si usa una nuova sede con dati fittizi già presenti nelle fixture PizzaOS e ordini sospesi. [Flusso](flows/mcp-commercial-demo.md) · [Progettazione](../design/2026-12-09-pizzaos-mcp/design.md)

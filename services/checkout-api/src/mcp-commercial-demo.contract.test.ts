@@ -369,6 +369,17 @@ describe("contratto commerciale PizzaOS tramite client MCP", () => {
     expect((await canonical()).drafts[0]?.products).toMatchObject([
       { id: "margherita", imageId: uploaded.imageId }, { id: "rossa", imageId },
     ]);
+
+    success(await call(client, "menu_publish", { storeId, revision: (await canonical()).revision, draftId: draft.id, confirm: true }));
+    const publishedStart = { storeId, draftId: `published:${draft.id}`, productId: "rossa", requestId: randomUUID() };
+    expect(success(await call(client, "image_generation_start", publishedStart))).toMatchObject({
+      id: publishedStart.requestId, draftId: publishedStart.draftId, status: "queued"
+    });
+    await f.generation!.run(publishedStart.requestId);
+    expect(success(await call(client, "image_generation_latest", { storeId, draftId: publishedStart.draftId, productId: "rossa" }))).toMatchObject({
+      generation: { id: publishedStart.requestId, status: "succeeded", imageId: expect.any(String) }
+    });
+    expect((await canonical()).published.products.find(product => product.id === "rossa")?.imageId).toBe(imageId);
   }, 30_000);
 
   it("rifiuta un’anteprima superata da una modifica del pannello senza aggiungere prodotti o scorte", async () => {

@@ -17,6 +17,8 @@ Controlla `capabilities` in ChatGPT, poi chiedi a Dot di usare il plugin PizzaOS
 
 Per aggiornare un menu attivo, Dot può usare `menu_update_published` anche con ordini aperti. Dot legge il menu tramite `menu_read` prima di inviare ID e modifiche attese. Ad esempio il percorso `["pizzaCatalog", "tastes", "margherita", "priceCents"]` modifica il prezzo del gusto tramite la sua sorgente. Per un prodotto ordinario il percorso è `["products", "<id>", "priceCents"]`. Gli importi sono in centesimi. Rileggere il menu dopo il salvataggio e prima di ritentare se la risposta va persa.
 
+Gli strumenti `image_generation_start` e `image_generation_latest` accettano `draftId: "published:<menuId>"` per il menu attualmente pubblicato. L'avvio via MCP richiede una sede con ordini disattivati. In Admin l'operatore può generare e confermare la foto del menu pubblicato anche con gli ordini attivi.
+
 ## Abilitazione e rilascio
 
 Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.

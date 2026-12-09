@@ -15,6 +15,18 @@ import styles from "./operational-catalog.module.css";
 const isTextEdit = (event: SyntheticEvent) => event.target instanceof HTMLTextAreaElement
   || event.target instanceof HTMLInputElement && !["checkbox", "radio", "file", "button", "submit"].includes(event.target.type);
 
+function replaceProductImage(menu: MenuDraft, productId: string, imageId: string): MenuDraft {
+  const catalog = menu.pizzaCatalog;
+  return materializePizzaMenu({
+    ...menu,
+    products: menu.products.map(item => item.id === productId ? { ...item, imageId } : item),
+    ...(catalog ? { pizzaCatalog: { ...catalog,
+      tastes: catalog.tastes.map(item => item.id === productId ? { ...item, imageId } : item),
+      formulas: catalog.formulas.map(item => item.id === productId ? { ...item, imageId } : item)
+    } } : {})
+  });
+}
+
 export function PublishedMenuEditor({ api, workspace, storeId, ingredients, preview, productId, palette, outOfStockBehavior, onSaved, onDirty, onInventory, suggestions }: {
   api: MenuAdminApi;
   workspace: MenuWorkspace;
@@ -36,12 +48,13 @@ export function PublishedMenuEditor({ api, workspace, storeId, ingredients, prev
   const editingText = useRef(false);
   const lastReported = useRef(workspace.revision);
   const mounted = useRef(false);
+  const cancelPhotoConfirmation = useRef<(() => void) | null>(null);
   const dirty = snapshot.hasUnsavedChanges || uploading;
   const failed = ["conflict", "failed", "uncertain"].includes(snapshot.state);
   useUnsavedChanges(dirty);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; onDirty(false); };
+    return () => { mounted.current = false; cancelPhotoConfirmation.current?.(); onDirty(false); };
   }, [onDirty]);
   useEffect(() => { onDirty(dirty); }, [onDirty, dirty]);
   useEffect(() => {
@@ -74,18 +87,39 @@ export function PublishedMenuEditor({ api, workspace, storeId, ingredients, prev
       const latest = controller.getSnapshot().draft.menu;
       const product = latest.products.find(item => item.id === productId);
       if (!product || product.imageId !== before.imageId) throw new Error("La foto è cambiata. Riapri il prodotto prima di sostituirla.");
-      const catalog = latest.pizzaCatalog;
-      change(materializePizzaMenu({
-        ...latest,
-        products: latest.products.map(item => item.id === productId ? { ...item, imageId: image.id } : item),
-        ...(catalog ? { pizzaCatalog: { ...catalog,
-          tastes: catalog.tastes.map(item => item.id === productId ? { ...item, imageId: image.id } : item),
-          formulas: catalog.formulas.map(item => item.id === productId ? { ...item, imageId: image.id } : item)
-        } } : {})
-      }));
+      change(replaceProductImage(latest, productId, image.id));
     } catch (failure) {
       if (mounted.current) setUploadError(failure instanceof Error ? failure.message : "Caricamento foto non riuscito.");
     } finally { if (mounted.current) setUploading(false); }
+  }
+
+  async function applyGeneratedPhoto(productId: string, expectedImageId: string | undefined, imageId: string): Promise<boolean> {
+    const current = controller.getSnapshot();
+    if (!mounted.current || uploading || current.hasUnsavedChanges || cancelPhotoConfirmation.current) return false;
+    const product = current.draft.menu.products.find(item => item.id === productId);
+    if (!product || product.imageId !== expectedImageId) return false;
+    if (product.imageId === imageId) return true;
+    const next = { ...current.draft, menu: replaceProductImage(current.draft.menu, productId, imageId) };
+
+    return new Promise((resolve, reject) => {
+      function finish() {
+        unsubscribe();
+        cancelPhotoConfirmation.current = null;
+      }
+      const unsubscribe = controller.subscribe(() => {
+        const saved = controller.getSnapshot();
+        if (saved.state === "pending" || saved.state === "saving") return;
+        finish();
+        if (saved.error) {
+          reject(saved.error);
+          return;
+        }
+        resolve(saved.state === "idle" && !saved.hasUnsavedChanges &&
+          saved.baseline.menu.products.find(item => item.id === productId)?.imageId === imageId);
+      });
+      cancelPhotoConfirmation.current = () => { finish(); resolve(false); };
+      controller.enqueue(next);
+    });
   }
 
   async function reload() {
@@ -120,7 +154,12 @@ export function PublishedMenuEditor({ api, workspace, storeId, ingredients, prev
         }}>
         <MenuDraftEditor draft={current} storeId={storeId} ingredients={ingredients} initialProductId={productId}
           palette={palette} onChange={change} onUpload={(id, file) => void upload(id, file)} onInventory={dirty ? undefined : onInventory}
-          published />
+          imageGeneration={api.imageGeneration} imageGenerationDisabled={dirty}
+          uploadGenerationPhoto={file => api.uploadImage(storeId, file)}
+          publishedPhoto={{
+            imageId: id => snapshot.baseline.menu.products.find(item => item.id === id)?.imageId,
+            apply: applyGeneratedPhoto
+          }} published />
       </form>}
   </>;
 }

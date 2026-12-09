@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Anteprima e conferma della foto nel menu pubblicato",
+      "reason": "L’editor usa il salvataggio revisionato di Admin e conferma solo la foto. La sede resta ordinabile.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-draft-editor.tsx",
+          "digest": "ea876ffcbe8e7f219bdb685ee7b205ffad7d9dbd93e31028160beaca7a67e543"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-image-generator.tsx",
+          "digest": "9a14c671f56687071c81b7a2bf67dc6bd59622c7a0315f485cbae144824d7780"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/published-menu-editor.tsx",
+          "digest": "8c8f74dcd27a7334a11d79c651f062bcb60e0f517f121fe902f74e3e44cf4579"
+        }
+      ]
+    },
+    {
+      "feature": "Contesto di generazione della pubblicazione corrente",
+      "reason": "Il contesto è disponibile sui contratti di generazione esistenti. L’avvio via MCP conserva la protezione sulle sedi con ordini attivi.",
+      "coverage": "exposed",
+      "tools": [
+        "image_generation_start",
+        "image_generation_latest",
+        "image_generation_read",
+        "menu_update_published"
+      ],
+      "changes": [
+        {
+          "path": "packages/domain/src/menu-image-generation.ts",
+          "digest": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation-context.ts",
+          "digest": "028c18b9fe23e9dd2c8b984ef78a9a8282c16ce3d1a6a806afa6385def84515a"
+        },
+        {
+          "path": "services/checkout-api/src/image-generation/index.ts",
+          "digest": "7eeff70058e568f2f1d4fcd07c3f54c6f23c057c9e20de55d6edf88700c70e73"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "c8f8b5f81de20a68109c68d1a02dc918f12b8b70cdcbee3699625ff9a6cf3e9c"
+        }
+      ]
+    }
+  ]
+}

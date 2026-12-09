@@ -4,7 +4,10 @@ import type { MenuDraft, MenuImageGeneration, MenuWorkspace, StartMenuImageGener
 const origin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3732";
 const menuPath = "/api/pilot/v1/pilot/stores/roma/menu-admin";
 
-test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal desktop e mobile", async ({ page, context }, testInfo) => {
+for (const published of [false, true]) test(
+  published ? "mantiene gli ordini attivi e applica la foto al menu pubblicato solo alla conferma"
+    : "recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal desktop e mobile",
+  async ({ page, context }, testInfo) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: origin }]);
   const before = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
   const draft: MenuDraft = { id: "image-generation", name: "Menu immagini", sections: [{ id: "drinks", name: "Bibite", productIds: ["drink"] }],
@@ -12,6 +15,13 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
       available: true, ingredients: {}, allergens: [], options: [] }] };
   const saved = await context.request.put(`${origin}${menuPath}/drafts`, { headers: { origin }, data: { revision: before.revision, draft } });
   expect(saved.ok(), await saved.text()).toBe(true);
+  if (published) {
+    const { revision } = await saved.json() as MenuWorkspace;
+    const response = await context.request.post(`${origin}${menuPath}/publish`, { headers: { origin }, data: { revision, draftId: draft.id } });
+    expect(response.ok(), await response.text()).toBe(true);
+  }
+  const baseline = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
+  const contextId = published ? `published:${draft.id}` : draft.id;
   const uploaded = await context.request.post(`${origin}/api/pilot/v1/pilot/stores/roma/menu-images`, { headers: { origin, "content-type": "image/png" },
     data: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAn0lEQVRoge2SQQkAQRDDKqZSznPsrYh7hIFCBKSh4etpohuwAdUrsgv1LtEN2IDqFdmFepfoBmxA9YrsQr1LdAM2oHpFdqHeJboBG1C9IrtQ7xLdgA2oXpFdqHeJbsAGVK/ILtS7RDdgA6pXZBfqXaIbsAHVK7IL9S7RDdiA6hXZhXqX6AZsQPWK7EK9S3QDNqB6RXah3iW6ARtQveIfHr1g8QCf3jjdAAAAAElFTkSuQmCC", "base64") });
   expect(uploaded.ok(), await uploaded.text()).toBe(true);
@@ -22,15 +32,16 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
     if (route.request().method() === "POST") {
       starts++;
       const input = route.request().postDataJSON() as StartMenuImageGeneration;
-      expect(input).toMatchObject({ draftId: draft.id, productId: "drink" });
+      expect(input).toMatchObject({ draftId: contextId, productId: "drink" });
       expect(input.sourceImageId).toBeUndefined();
-      result = { id: input.requestId, draftId: draft.id, productId: "drink", status: "queued", createdAt: new Date().toISOString() };
+      result = { id: input.requestId, draftId: contextId, productId: "drink", status: "queued", createdAt: new Date().toISOString() };
       await route.fulfill({ status: 202, json: result });
     } else await route.fulfill({ json: result });
   });
   const openProduct = async (generate = false) => {
     await page.goto(`${origin}/operazioni/menu`);
-    await page.getByLabel("Menu da modificare").selectOption(draft.id);
+    if (published) await page.getByRole("button", { name: "Torna alla modifica", exact: true }).click();
+    else await page.getByLabel("Menu da modificare").selectOption(draft.id);
     await page.getByRole("button", { name: "Modifica Aranciata", exact: true }).click();
     if (generate) await page.getByRole("button", { name: "Genera con AI", exact: true }).click();
   };
@@ -70,11 +81,12 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
   await dialog.getByRole("button", { name: "Chiudi generazione immagine" }).click();
   await expect(photo.getByRole("button", { name: "Rigenera", exact: true })).toBeFocused();
   expect(starts).toBe(1);
+  expect(await (await context.request.get(`${origin}${menuPath}`)).json()).toEqual(baseline);
   await photo.getByRole("button", { name: "Usa questa immagine" }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => {
     const workspace = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
-    return workspace.drafts.find(item => item.id === draft.id)?.products[0].imageId;
+    return (published ? workspace.published : workspace.drafts.find(item => item.id === draft.id))?.products[0].imageId;
   }).toBe(imageId);
   const after = await (await context.request.get(`${origin}${menuPath}`)).json() as MenuWorkspace;
   await expect(photo.getByRole("button", { name: "Genera con AI", exact: true })).toBeVisible();
@@ -82,6 +94,15 @@ test("recupera l'anteprima dopo reload e applica soltanto alla bozza, con modal 
   await expect(photo.getByRole("button", { name: "Usa questa immagine" })).toHaveCount(0);
   await photo.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("photo-applied-mobile.png") });
-  expect(after.published).toEqual(before.published);
-  expect(after.drafts.find(item => item.id === draft.id)?.products[0]).toEqual({ ...draft.products[0], imageId });
+  if (published) {
+    expect(after.drafts).toEqual(baseline.drafts);
+    const publicResponse = await context.request.get(`${origin}/api/pilot/v1/pilot/stores/roma`);
+    expect(await publicResponse.json()).toMatchObject({
+      acceptingOrders: true, products: [expect.objectContaining({ id: "drink", imageId })]
+    });
+    expect(after.published.products[0]).toEqual({ ...draft.products[0], imageId });
+  } else {
+    expect(after.published).toEqual(before.published);
+    expect(after.drafts.find(item => item.id === draft.id)?.products[0]).toEqual({ ...draft.products[0], imageId });
+  }
 });

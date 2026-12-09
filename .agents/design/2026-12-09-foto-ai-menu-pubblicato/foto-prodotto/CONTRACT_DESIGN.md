@@ -1,0 +1,7 @@
+# Contratto pubblico
+
+`MenuImageGenerationApi.start(storeId, input)` e `latest(storeId, draftId, productId)` accettano `draftId: "published:<menuId>"` per il menu attualmente pubblicato della sede. Ad esempio `published:menu-42` e `pizza-7` identificano la foto di quel prodotto. Il DTO restituisce lo stesso identificativo e i normali stati della generazione. Avvio, recupero e anteprima sono riservati ad operatori autorizzati. Un nuovo avvio con pubblicazione non corrente o prodotto assente restituisce `not_found`. Recuperare una richiesta già accettata conserva il comportamento idempotente. Il campo storico `draftId` indica il contesto della generazione.
+
+La conferma usa `MenuAdminApi.updatePublished(storeId, { menuId, changes })` con un solo cambiamento `imageId` nella fonte canonica del prodotto. La precondizione `expected` è la foto vista alla conferma. L'omissione di `expected` rappresenta una foto assente. Gli altri campi sono omessi e conservati. L'azione richiede i permessi di modifica della sede e un media della stessa sede. Il servizio applica la sostituzione, la proiezione pubblica e la revisione del menu nella transazione esistente. `revision_conflict` lascia intatta la foto corrente. Lo spostamento del prodotto fra sezioni e modifiche a prodotti indipendenti non creano un conflitto della foto.
+
+L'attivazione ordini è indipendente dai due contratti. Gli strumenti MCP mantengono i permessi operativi già previsti con ordini attivi.

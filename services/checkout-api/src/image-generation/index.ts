@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { meterAiRequest } from "../ai-usage";
 import sharp from "sharp";
 import type { PoolClient } from "pg";
-import type { IndividualActor, MenuImageGeneration, StartMenuImageGeneration } from "@pizzaos/domain";
+import { PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX, type IndividualActor, type MenuImageGeneration, type StartMenuImageGeneration } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import { validMenuImage } from "../menu-images";
 import type { ImageGenerationOptions, ImageGenerationService } from "./contract";
@@ -23,11 +23,16 @@ function identifier(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200 && value.trim() === value
     && !["__proto__", "prototype", "constructor"].includes(value);
 }
+function generationContextId(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith(PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX)
+    ? identifier(value.slice(PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX.length))
+    : identifier(value);
+}
 function cleanInput(value: StartMenuImageGeneration): StartMenuImageGeneration {
   if (!value || typeof value !== "object" || Array.isArray(value)
     || Object.keys(value).some(key => !["requestId", "draftId", "productId", "sourceImageId", "instructions"].includes(key))
     || typeof value.requestId !== "string" || !uuid.test(value.requestId)
-    || !identifier(value.draftId) || !identifier(value.productId)
+    || !generationContextId(value.draftId) || !identifier(value.productId)
     || value.sourceImageId !== undefined && !identifier(value.sourceImageId)
     || value.instructions !== undefined && (typeof value.instructions !== "string" || value.instructions.length > 1000)) invalid();
   return { requestId: value.requestId.toLowerCase(), draftId: value.draftId, productId: value.productId,
@@ -123,7 +128,7 @@ export function createImageGenerationService(options: ImageGenerationOptions): I
     },
     async latest(actor, storeId, draftId, productId) {
       await requireActor(actor, storeId);
-      if (!identifier(draftId) || !identifier(productId)) invalid();
+      if (!generationContextId(draftId) || !identifier(productId)) invalid();
       const row = (await options.pool.query<Row>("SELECT * FROM ordering_menu_image_generations WHERE store_id=$1 AND draft_id=$2 AND product_id=$3 ORDER BY created_at DESC,id DESC LIMIT 1", [storeId, draftId, productId])).rows[0];
       return row ? dto(row) : null;
     },

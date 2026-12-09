@@ -7,16 +7,16 @@
   "publicContracts": {
     "packages/domain/src/individual-ordering.ts": "b89f517ae755f60beaf0f00bb6d2d43581478048ab08aaad30c1ae51d22d0de5",
     "packages/domain/src/inventory.ts": "472046d3b71598d151fbab07e6b9547d2ddc518c587f703832afadb74f47c1f1",
-    "packages/domain/src/menu-image-generation.ts": "2137001cf2835022d945487d9db3eedcbd8f6337dd6ea7b0087d6602e7e1d4f8",
+    "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
     "packages/domain/src/store-promotions.ts": "28fb855735847449f6b0226343b2eabce5ba78a096ed8340396e874cf4c4b27c",
     "services/checkout-api/src/menu-http.ts": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b"
   },
   "tools": {
     "capabilities": "b2c0e0b19e182c528b1e6d5e0a4d67f70f4e2920872890b82e7400ec54f7c963",
-    "image_generation_latest": "da9d03ba4aa23d5ab38fca5b99617fb698a38df97a54511f62e721c805278df3",
+    "image_generation_latest": "f2dc7be8bb94e3ca8fffc4116ca052485764e21589cc13951037c1aa5024090f",
     "image_generation_read": "ea2416e50d441d20a21b6fa22e2f47555a708a06d9ebac7ba3d1b6d88b9b214e",
-    "image_generation_start": "4919be21f3ba1b61ae7ece7f817249ed9d0eb00e6bba3caa503479ccbcf56677",
+    "image_generation_start": "3a242fa74e64e003522af9b6cbb43a233e1e5799469fc7890cf3ecb579939457",
     "image_read": "7221ec558ffa33d4bd5b1c7af28be4faeb7d6c791629b70f5a6b6c4f46fc0101",
     "image_upload": "9bc44cab9528054a1c2d265986216d42377c88481ff640ef650f2d6e935715e7",
     "menu_import_apply": "8a0705fb187b64635cd4c306101b4a219c5237b396fa924e5634413194ee6037",

@@ -1,8 +1,11 @@
+export const PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX = "published:";
+
 export type MenuImageGenerationStatus = "queued" | "running" | "succeeded" | "failed" | "uncertain";
 
 /** A stable request ID is reused after a lost response; a deliberate regeneration uses a new ID. */
 export interface StartMenuImageGeneration {
   requestId: string;
+  /** Saved draft ID or published:<menuId> for the current publication. */
   draftId: string;
   productId: string;
   sourceImageId?: string;

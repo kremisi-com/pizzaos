@@ -1,6 +1,6 @@
 # Generazione immagini del menu
 
-Il modulo possiede richieste, ammissione al worker, stato e integrazione OpenAI Images. Il contesto del prodotto e l’autorizzazione arrivano dai callback pubblici di `contract.ts`; le immagini restano nel deposito privato della sede. La generazione non modifica il prodotto: restituisce un’anteprima che l’admin applica attraverso il normale salvataggio della bozza.
+Il modulo possiede richieste, ammissione al worker, stato e integrazione OpenAI Images. Il contesto del prodotto e l’autorizzazione arrivano dai callback pubblici di `contract.ts`; le immagini restano nel deposito privato della sede. La generazione non modifica il prodotto: restituisce un’anteprima che l’admin applica con il salvataggio della bozza o con una modifica puntuale del menu pubblicato. Il valore `published:<menuId>` nel campo `draftId` indica la pubblicazione corrente e mantiene separato il recupero delle anteprime.
 
 `createImageGenerationService` espone avvio idempotente, recupero, ultima richiesta e worker. L’avvio serializza identificativo e prodotto con advisory lock PostgreSQL, ammette il workflow prima del commit e conserva uno snapshot del prompt. Un identificativo riutilizzato con input differenti fallisce; una richiesta attiva sullo stesso prodotto impedisce una seconda generazione. Il worker attende brevemente una riga non ancora visibile, poi acquisisce una sola volta lo stato `queued` tramite aggiornamento condizionale.
 

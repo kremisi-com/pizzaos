@@ -1,5 +1,5 @@
 import { getClientThemeStyleVariables } from "@pizzaos/brand";
-import { catalogStepRules, materializePizzaMenu, materializeSandwich, type IndividualActor } from "@pizzaos/domain";
+import { catalogStepRules, materializePizzaMenu, materializeSandwich, PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX, type IndividualActor } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import type { ImageGenerationContext } from "./image-generation/contract";
@@ -9,11 +9,18 @@ export async function loadMenuImageContext(service: Pick<OrderingService, "menu"
   storeId: string, draftId: string, productId: string): Promise<ImageGenerationContext> {
   if (!service.menu) throw new OrderingError("service_unavailable", "Gestione menu non disponibile.");
   const workspace = await service.menu.workspace(actor, storeId);
-  const saved = workspace.drafts.find(draft => draft.id === draftId);
-  if (!saved) throw new OrderingError("not_found", "Apri una bozza salvata per generare la foto.");
+  const published = draftId.startsWith(PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX);
+  const saved = published
+    ? (draftId === PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX + workspace.published.id ? workspace.published : undefined)
+    : workspace.drafts.find(draft => draft.id === draftId);
+  if (!saved) throw new OrderingError("not_found", published
+    ? "Il menu pubblicato è cambiato. Riapri il prodotto prima di generare la foto."
+    : "Apri una bozza salvata per generare la foto.");
   const draft = materializePizzaMenu(saved);
   const product = draft.products.find(item => item.id === productId);
-  if (!product) throw new OrderingError("not_found", "Prodotto non presente nella bozza salvata.");
+  if (!product) throw new OrderingError("not_found", published
+    ? "Prodotto non presente nel menu pubblicato."
+    : "Prodotto non presente nella bozza salvata.");
   if (!product.name.trim()) throw new OrderingError("invalid_input", "Inserisci e salva il nome del prodotto prima di generare la foto.");
   const store = await service.catalog(storeId, actor);
   const theme = getClientThemeStyleVariables(store.clientPalette);

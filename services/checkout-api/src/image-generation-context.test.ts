@@ -12,8 +12,10 @@ const store: IndividualStore = { id: "store", name: "Locale", latitude: 0, longi
   slots: [], deliveryBands: [], products: [], ingredients: [{ id: "orange", name: "Arancia", stock: 0 }],
   clientPalette: { primary: "#112233", secondary: "#445566" } };
 const actor = { id: "operator", name: "Operatore", email: "operator@example.test" };
-function fixture(value = draft, catalog = store) {
-  const menu: MenuOperations = { workspace: vi.fn(async () => ({ revision: 1, published: { ...draft, id: "published" }, drafts: [value] })),
+function fixture(value = draft, catalog = store, published: MenuDraft = {
+  ...draft, id: "published", products: [{ ...product, name: "Aranciata pubblicata", description: "Bottiglia 50 cl" }],
+}) {
+  const menu: MenuOperations = { workspace: vi.fn(async () => ({ revision: 1, published, drafts: [value] })),
     saveDraft: vi.fn(), removeDraft: vi.fn(), publish: vi.fn(), previewPublication: vi.fn(), updatePublishedSuggestions: vi.fn(), imageAccess: vi.fn(), preferences: vi.fn(), savePreferences: vi.fn() };
   return { menu, catalog: vi.fn(async () => catalog) };
 }
@@ -39,6 +41,25 @@ describe("saved image context", () => {
     const result = await loadMenuImageContext(fixture(value), actor, "store", "draft", "drink");
     expect(result.details).toEqual(["Pane o impasto incluso: Pane rustico. Crosta croccante"]);
   });
+  it("uses the current published product while orders are active without reading visual facts from a draft", async () => {
+    const service = fixture();
+    const published = await loadMenuImageContext(service, actor, "store", "published:published", "drink");
+    const privateDraft = await loadMenuImageContext(service, actor, "store", "draft", "drink");
+    expect(published).toMatchObject({ title: "Aranciata pubblicata", description: "Bottiglia 50 cl", ingredients: ["Arancia"] });
+    expect(privateDraft).toMatchObject({ title: "Aranciata", description: "Bottiglia 33 cl" });
+    expect(service.menu.saveDraft).not.toHaveBeenCalled();
+    expect(service.menu.publish).not.toHaveBeenCalled();
+  });
+
+  it("rejects a replaced publication even when its menu still exists as a draft, and rejects missing published products", async () => {
+    const service = fixture({ ...draft, id: "previous-publication" });
+    await expect(loadMenuImageContext(service, actor, "store", "published:previous-publication", "drink"))
+      .rejects.toMatchObject({ code: "not_found" });
+    await expect(loadMenuImageContext(service, actor, "store", "published:published", "removed"))
+      .rejects.toMatchObject({ code: "not_found" });
+    expect(service.catalog).not.toHaveBeenCalled();
+  });
+
   it("rejects published, removed and unnamed products instead of generating invented content", async () => {
     await expect(loadMenuImageContext(fixture(), actor, "store", "published", "drink")).rejects.toMatchObject({ code: "not_found" });
     await expect(loadMenuImageContext(fixture(), actor, "store", "draft", "removed")).rejects.toMatchObject({ code: "not_found" });

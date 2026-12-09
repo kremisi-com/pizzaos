@@ -110,7 +110,7 @@ function fixture() {
   const createApp = () => {
     const diagnostics = createDiagnostics({ level: "silent" });
     const service = createOrderingService({
-      repository, superadminEmails: [], now, id, diagnostics,
+      repository, superadminEmails: [], now, id, diagnostics, storeImages: menuImages,
       payments: {
         async create() { return card; },
         async read() { return card; },
@@ -128,7 +128,7 @@ function fixture() {
   let app = createApp();
 
   function request(
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     url: string,
     account?: TestAccount,
     payload?: Record<string, unknown> | Buffer,
@@ -374,6 +374,42 @@ describe("menu publication and access", () => {
     const publishError = await f.request("POST", `${menu}/publish`, "operator", { revision: saved.revision, draftId: empty.id });
     expect(publishError.statusCode).toBe(400);
     expect(publishError.json<{ message: string }>().message).toBe("Il gruppo «Impasto»: aggiungi almeno una scelta prima di pubblicare.");
+  });
+
+  it("keeps a candidate photo private until a revisioned patch applies it to the published product", async () => {
+    const f = fixture();
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOY5qYMAAJ1AQAHRHR7AAAAAElFTkSuQmCC", "base64");
+    const upload = () => f.request("POST", images, "operator", png, "image/png").then(json<{ id: string }>);
+    const initial = await upload();
+    const candidate = await upload();
+    const active = draft("menu-con-foto", product("focaccia", { imageId: initial.id }));
+    const published = await f.deploy(active);
+    const before = await f.save(published.revision, { ...active, id: "menu-bozza" });
+    const readCatalog = async () => json<IndividualStore>(await f.request("GET", catalog));
+    const candidatePath = `${images}/${encodeURIComponent(candidate.id)}`;
+
+    expect((await readCatalog()).products[0].imageId).toBe(initial.id);
+    expect((await f.request("GET", candidatePath, "operator")).statusCode).toBe(200);
+    expect((await f.request("GET", candidatePath, "alice")).statusCode).toBe(404);
+
+    const photoChange = { path: ["products", "focaccia", "imageId"], expected: initial.id, value: candidate.id };
+    const savePhoto = (change = photoChange, account: TestAccount = "operator") =>
+      f.request("PATCH", `${menu}/published`, account, { menuId: active.id, changes: [change] });
+    expect((await savePhoto(photoChange, "alice")).statusCode).toBe(403);
+    const foreign = json<{ id: string }>(await f.request("POST", `${stores}/torino/menu-images`, "outsider", png, "image/png"));
+    expect((await savePhoto({ ...photoChange, value: foreign.id })).statusCode).toBe(400);
+    expect(await f.workspace()).toEqual(before);
+
+    const updated = json<MenuWorkspace>(await savePhoto());
+    const publicStore = await readCatalog();
+    expect(publicStore.acceptingOrders).toBe(true);
+    expect(publicStore.products[0].imageId).toBe(candidate.id);
+    expect(updated.drafts).toEqual(before.drafts);
+    expect((await f.request("GET", candidatePath)).statusCode).toBe(200);
+
+    const stale = await savePhoto({ ...photoChange, value: initial.id });
+    expect(stale.statusCode).toBe(409);
+    expect((await readCatalog()).products[0].imageId).toBe(candidate.id);
   });
 
   it("serves draft photos only to the assigned operator until publication", async () => {

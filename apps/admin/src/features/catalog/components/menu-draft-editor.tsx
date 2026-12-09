@@ -1,4 +1,4 @@
-import { materializePizzaMenu, productType, PIZZA_EXTRA_OFFERS, simplifyPizzaInventory, syncPizzaInventory } from "@pizzaos/domain";
+import { materializePizzaMenu, productType, PIZZA_EXTRA_OFFERS, PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX, simplifyPizzaInventory, syncPizzaInventory } from "@pizzaos/domain";
 import type { IndividualIngredient, IndividualProduct, MenuDraft, OrderingMenuSection, PizzaEntry, ProductType, MenuImageGenerationApi, StoreClientPalette } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -77,7 +77,7 @@ function AddProductSelect({ onAdd }: { onAdd: (type: ProductType) => void }) {
   </div>;
 }
 
-export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange: onDraftChange, onUpload, onInventory, initialProductId = "", imageGeneration, imageGenerationDisabled, uploadGenerationPhoto, palette, published = false }: {
+export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onChange: onDraftChange, onUpload, onInventory, initialProductId = "", imageGeneration, imageGenerationDisabled, uploadGenerationPhoto, palette, published = false, publishedPhoto }: {
   draft: MenuDraft;
   storeId: string;
   ingredients: readonly IndividualIngredient[];
@@ -90,6 +90,10 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   uploadGenerationPhoto?: (file: File) => Promise<{ id: string }>;
   palette?: StoreClientPalette | null;
   published?: boolean;
+  publishedPhoto?: {
+    imageId(productId: string): string | undefined;
+    apply(productId: string, expectedImageId: string | undefined, imageId: string): Promise<boolean>;
+  };
 }) {
   const draft = projectSandwichMenu(published ? sourceDraft : simplifyPizzaInventory(sourceDraft, ingredients), ingredients);
   function onChange(next: MenuDraft) { onDraftChange(projectSandwichMenu(next, ingredients)); }
@@ -97,9 +101,13 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   imageEditor.current = { draft: sourceDraft, onChange: onDraftChange, storeId };
   function imageGenerator(productId: string, imageId?: string, photoContent?: MenuPhotoContent) {
     if (!imageGeneration || !uploadGenerationPhoto) return undefined;
-    return <MenuImageGenerator key={productId} api={imageGeneration} storeId={storeId} draftId={draft.id} productId={productId}
-      photoContent={photoContent} imageId={imageId} disabled={imageGenerationDisabled} palette={palette} uploadImage={uploadGenerationPhoto}
+    const generationImageId = publishedPhoto ? publishedPhoto.imageId(productId) : imageId;
+    const contextId = publishedPhoto ? PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX + draft.id : draft.id;
+    return <MenuImageGenerator key={productId} api={imageGeneration} storeId={storeId} draftId={contextId} productId={productId}
+      photoContent={photoContent} imageId={generationImageId} disabled={imageGenerationDisabled} palette={palette}
+      uploadImage={uploadGenerationPhoto} published={Boolean(publishedPhoto)}
       onUse={nextImageId => {
+        if (publishedPhoto) return publishedPhoto.apply(productId, generationImageId, nextImageId);
         const latest = imageEditor.current;
         if (latest.storeId !== storeId || latest.draft.id !== draft.id) return false;
         const product = latest.draft.products.find(item => item.id === productId);

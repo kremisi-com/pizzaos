@@ -17,6 +17,7 @@ export interface MenuImageGeneratorProps {
   productId: string;
   imageId?: string;
   disabled?: boolean;
+  published?: boolean;
   palette?: StoreClientPalette | null;
   uploadImage: (file: File) => Promise<{ id: string }>;
   onUse: (imageId: string) => boolean | Promise<boolean>;
@@ -33,7 +34,7 @@ function active(result: MenuImageGeneration | null): boolean {
 }
 
 /** Image generation never writes the menu. The owning editor applies the chosen image. */
-export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, api, storeId, draftId, productId, imageId, disabled = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
+export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, api, storeId, draftId, productId, imageId, disabled = false, published = false, palette, uploadImage, onUse }: MenuImageGeneratorProps) {
   const identity = JSON.stringify([storeId, draftId, productId]);
   const titleId = useId();
   const readVersion = useRef(0);
@@ -182,12 +183,15 @@ export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, ap
       const applied = await current.current.onUse(result.imageId);
       if (valid()) {
         if (applied) setOpen(false);
-        else setError("La bozza è cambiata. Verifica la foto corrente prima di applicare l’anteprima.");
+        else setError(published
+          ? "Il menu è cambiato. Verifica la foto corrente prima di applicare l’anteprima."
+          : "La bozza è cambiata. Verifica la foto corrente prima di applicare l’anteprima.");
       }
     } catch (failure) { if (valid()) setError(message(failure)); }
     finally { if (valid()) setApplying(false); }
   }
 
+  const saveHint = published ? "La foto viene pubblicata quando confermi." : "La modifica viene salvata nella bozza.";
   const pending = active(result);
   const lockedInput = sending || pending || uploading || reconcile || request.current !== null;
   const colors = getClientThemeStyleVariables(palette);
@@ -208,7 +212,7 @@ export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, ap
         {!open && error && <p role="alert" className={styles.error}>{error}</p>}
         <div className={styles.photoActions}>{useButton}
           <button ref={trigger} type="button" className={styles.secondary} disabled={applying} onClick={() => void show()}>Rigenera</button></div>
-        <p className={styles.saveHint}>La modifica viene salvata nella bozza.</p>
+        <p className={styles.saveHint}>{saveHint}</p>
       </> : <>{photoContent.photo}<div className={styles.photoActions}>{launch}{photoContent.uploadControl}</div>
         <p className={styles.saveHint}>JPEG, PNG o WebP · massimo 2 MB</p>{photoContent.removeControl}</>}
     </div> : launch}
@@ -232,7 +236,9 @@ export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, ap
         <div><strong>Colori del locale</strong><p>Usati automaticamente per sfondo e accenti.</p></div></div>
       <label className={styles.instructions}>Indicazioni aggiuntive (facoltative)<textarea value={instructions} maxLength={1000} rows={2}
         disabled={lockedInput} placeholder="Es. inquadratura dall’alto" onChange={event => { setInstructions(event.target.value); request.current = null; }} /></label>
-      {disabled && <p className={styles.hint}>Attendi il salvataggio della bozza prima di generare.</p>}
+      {disabled && <p className={styles.hint}>{published
+        ? "Attendi il salvataggio del menu prima di generare."
+        : "Attendi il salvataggio della bozza prima di generare."}</p>}
       {(pending || sending || uploading) && <p role="status">{uploading ? "Caricamento della foto…" : sending ? "Verifica della richiesta…" : "Generazione in corso. Puoi chiudere il pannello e continuare a lavorare."}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {result?.status === "failed" && <p role="alert" className={styles.error}>{result.message ?? "Generazione non riuscita. Puoi riprovare."}</p>}
@@ -243,7 +249,7 @@ export function MenuImageGenerator({ imagePath = menuImagePath, photoContent, ap
         {ready && useButton}
         {reconcile ? <Button type="button" disabled={sending} onClick={() => void reconcileRequest()}>Verifica esito</Button> : <Button type="button" variant={result?.status === "succeeded" ? "secondary" : "primary"}
           disabled={disabled || sending || uploading || pending || applying} onClick={() => void generate()}>{result ? "Rigenera" : "Genera immagine"}</Button>}
-        <p>La modifica viene salvata nella bozza.</p>
+        <p>{saveHint}</p>
       </footer>
     </dialog>}
   </>;
