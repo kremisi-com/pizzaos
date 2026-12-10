@@ -88,6 +88,11 @@ export function sanitizeDiagnostic(value: unknown): Record<string, unknown> {
   for (const key of ["operation", "code", "requestId", "orderId", "storeId", "additionId", "jobId", "emailId", "provider", "environment", "release"]) {
     if (source[key] !== undefined) result[key] = token(source[key]);
   }
+  if (source.operation === "inventory_set_stock") {
+    for (const key of ["actorId", "ingredientId"]) {
+      if (typeof source[key] === "string" && /^[a-zA-Z0-9_.-]{1,200}$/.test(source[key])) result[key] = source[key];
+    }
+  }
   if (result.requestId === undefined && source.reqId !== undefined) result.requestId = token(source.reqId);
   if (categories.has(source.category)) result.category = source.category;
   if (typeof source.route === "string" && /^\/[a-zA-Z0-9_/:.*-]*$/.test(source.route) && source.route.length <= 250) result.route = source.route;

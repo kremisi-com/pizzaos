@@ -96,6 +96,12 @@ Il Profilo usa un contratto dedicato che esclude ingredienti, prodotti e menu; i
 
 Test: `apps/admin/src/test/store-configuration-concurrency.test.tsx`, `apps/admin/src/test/inventory-profile-api.test.ts`, `services/checkout-api/src/inventory-writes.contract.test.ts` e `tests/menu-ordering/inventory-extras.spec.ts`. Il riesame della fase distingue test locali e presenza online.
 
+### Impostare una scorta via MCP
+
+L'operatore della sede può usare `inventory_set_stock` anche con ordini aperti. Prima legge `store_read` per ricavare ID e scorta registrata. Invia la quantità attesa e il nuovo valore intero da 0 a 100000000. La quantità attesa può essere null quando la scorta non era tracciata. Il nuovo valore è numerico. La scrittura usa la stessa transazione del pannello e conserva le modifiche a campi e ingredienti indipendenti. Uno scarto dalla quantità attesa produce `revision_conflict`. Una quantità inferiore alle riserve individuali o di gruppo produce `inventory_changed`. Zero segue la policy di esaurimento della sede.
+
+La risposta riporta sede, ingrediente, scorta risultante e ID di correlazione HTTP. Il servizio registra l'esito applicativo con gli identificativi operativi. Dopo una risposta persa, una nuova `store_read` verifica il valore osservabile. Se diverge dal valore richiesto occorre risolvere la discordanza con l'operatore, conservando la precondizione originale. [Prova MCP](../../../services/checkout-api/src/mcp-commercial-demo.contract.test.ts) · [Scrittura del Magazzino](../../../services/checkout-api/src/inventory-writes.contract.test.ts).
+
 ## Risultato e verifiche
 
 Solo una risposta riuscita aggiorna la conferma di salvataggio. Il database resta autorevole anche quando un pannello aperto conserva una bozza precedente. Il token non richiede migrazione dei dati esistenti; servizio e admin vanno rilasciati insieme per rendere utilizzabile il nuovo contratto.

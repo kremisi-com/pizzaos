@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult, ImageContent } from "@modelcontextprotocol/sdk/types.js";
 import { isOrderingSubdomain, type IndividualActor, type MenuDraft, type StoreProfileInput, type StorePromotionMutation } from "@pizzaos/domain";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ImageGenerationService } from "../image-generation/contract";
 import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-images";
@@ -39,6 +39,9 @@ const photo = storeInput.extend({ imageId: id });
 const promo = storeInput.extend({ promotionId: id });
 const receipt = outputs.importReceipt.nullable();
 const status = z.strictObject({ receipt });
+const stockQuantity = z.int().min(0).max(100_000_000);
+const stockInput = storeInput.extend({ ingredientId: id, expected: stockQuantity.nullable(), value: stockQuantity });
+const stockOutput = storeInput.extend({ ingredientId: id, stock: stockQuantity, requestId: z.string().optional() });
 const generationStatus = z.strictObject({ generation: outputs.generation.nullable() });
 const preview = z.strictObject({ fingerprint, ingredients: menuImport.shape.ingredients, draft });
 
@@ -56,6 +59,7 @@ function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   const definition: { dependsOn?: "images" | "generation" | "offers" | "orderingDomain" } = MCP_TOOLS[name];
   if (name.startsWith("menu_import_") && !options.service.demo) return false;
   if (name === "menu_update_published" && !options.service.menu?.updatePublished) return false;
+  if (name === "inventory_set_stock" && !options.service.inventory) return false;
   if (name === "image_upload" && !options.images?.saveOriginal) return false;
   if (name === "image_generation_start" && options.generationEnabled === false) return false;
   if (name === "store_address_search" && options.addressSearchEnabled === false) return false;
@@ -84,7 +88,7 @@ async function verifyStorefront(options: PizzaOsMcpOptions, actor: IndividualAct
   return { url, storeId: input.storeId, menuId: input.menuId, promotionIds: input.promotionIds, acceptingOrders: false as const };
 }
 
-export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: IndividualActor) {
+export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: IndividualActor, request?: Pick<FastifyRequest, "id" | "log">) {
   const server = new McpServer({ name: MCP_SERVER_NAME, version: MCP_VERSION });
   const { service, images, generation, offers } = options;
   const menu = () => defined(service.menu);
@@ -97,8 +101,18 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
     server.registerTool(name, { description: definition.description, inputSchema: inputSchema as z.ZodObject, outputSchema: outputSchema as z.ZodObject,
       annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "storefront_verify" || name === "store_address_search" || name === "image_generation_start" } },
     async (raw: unknown): Promise<CallToolResult> => {
+      let stockTarget: { storeId: string; ingredientId: string } | undefined;
+      const traceStock = (code: string) => {
+        if (stockTarget && request) {
+          request.log.info({ operation: "inventory_set_stock", code, requestId: request.id, actorId: actor.id, ...stockTarget });
+        }
+      };
       try {
         const input = inputSchema.parse(raw);
+        if (name === "inventory_set_stock") {
+          const { storeId, ingredientId } = stockInput.parse(input);
+          stockTarget = { storeId, ingredientId };
+        }
         const permissions = await session();
         if (!permissions.superadmin && (!permissions.storeIds.length || definition.permission === "superadmin")) forbidden();
         const storeId = "storeId" in input && typeof input.storeId === "string" ? input.storeId : undefined;
@@ -106,6 +120,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
         if (!supported(options, name)) unavailable();
         const run = async () => {
           const output = await handle(input);
+          traceStock("committed");
           const structuredContent = JSON.parse(JSON.stringify(output)) as Record<string, unknown>;
           const content = imageResult ? [await imageResult(input)] : [{ type: "text" as const, text: JSON.stringify(structuredContent) }];
           return { content, structuredContent };
@@ -117,7 +132,9 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
         const failure = error instanceof OrderingError ? { code: error.code, message: error.message }
           : error instanceof z.ZodError ? { code: "invalid_input", message: "Controlla i dati dello strumento." }
           : { code: "service_unavailable", message: "Esito non verificabile. Rileggi lo stato prima di riprovare." };
-        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(failure) }] };
+        traceStock(failure.code);
+        const details = name === "inventory_set_stock" && request ? { ...failure, requestId: request.id } : failure;
+        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(details) }] };
       }
     });
   }
@@ -132,7 +149,8 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
         tools: MCP_TOOL_NAMES.map(name => ({
           name, permission: MCP_TOOLS[name].permission,
           available: supported(options, name) && (current.superadmin || MCP_TOOLS[name].permission === "operator")
-            && !(store?.acceptingOrders && name !== "menu_update_published" && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
+            && !(store?.acceptingOrders && name !== "menu_update_published" && name !== "inventory_set_stock"
+              && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
         })), panel: MCP_PANEL_CAPABILITIES };
     });
   register("store_search", z.strictObject({ query: z.string().max(200).default("") }), z.strictObject({ stores: z.array(outputs.store) }),
@@ -170,6 +188,15 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
   });
   register("store_operator_grant", storeInput.extend({ email: z.email().max(254), confirm: confirmation }), outputs.status,
     async ({ storeId, email }) => { await service.invite(actor, storeId, email); return ok; });
+  register("inventory_set_stock", stockInput, stockOutput, async ({ storeId, ingredientId, expected, value }) => {
+    const saved = await defined(service.inventory).save(actor, storeId, {
+      updates: [{ ingredientId, changes: { stock: { expected, value } } }],
+      creations: [],
+    });
+    const stock = saved.ingredients.find(ingredient => ingredient.id === ingredientId)?.stock;
+    if (typeof stock !== "number") unavailable();
+    return { storeId, ingredientId, stock, ...(request ? { requestId: request.id } : {}) };
+  });
   register("menu_read", storeInput, outputs.workspace, ({ storeId }) => menu().workspace(actor, storeId));
   register("menu_update_published", publishedMenuMutationSchema.extend(storeInput.shape), outputs.workspace,
     ({ storeId, ...mutation }) => defined(menu().updatePublished)(actor, storeId, mutation));
@@ -281,7 +308,7 @@ export function registerPizzaOsMcp(app: FastifyInstance, options: PizzaOsMcpOpti
         if (typeof value === "string") headers.set(key, value);
       }
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-      const server = makePizzaOsMcpServer(options, actor);
+      const server = makePizzaOsMcpServer(options, actor, request);
       try {
         await server.connect(transport);
         const input = new Request(resource, { method: request.method, headers });

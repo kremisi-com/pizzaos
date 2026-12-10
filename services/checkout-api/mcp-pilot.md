@@ -19,6 +19,8 @@ Per aggiornare un menu attivo, Dot può usare `menu_update_published` anche con 
 
 Gli strumenti `image_generation_start` e `image_generation_latest` accettano `draftId: "published:<menuId>"` per il menu attualmente pubblicato. L'avvio via MCP richiede una sede con ordini disattivati. In Admin l'operatore può generare e confermare la foto del menu pubblicato anche con gli ordini attivi.
 
+Per impostare una scorta numerica usa `inventory_set_stock`. Rileggi `store_read` prima e dopo, identificando sede e ingrediente per ID. Il tool è disponibile anche con gli ordini aperti, per le sedi autorizzate all'operatore. `expected` e `value` sono quantità assolute. Il primo può essere null per una scorta non tracciata. Se la risposta va persa, rileggi prima di decidere come procedere. [Contratto operativo delle scorte](../../.agents/product-definition/flows/store-configuration.md#impostare-una-scorta-via-mcp).
+
 ## Abilitazione e rilascio
 
 Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.

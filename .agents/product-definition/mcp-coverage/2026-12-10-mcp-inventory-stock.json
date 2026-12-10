@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Impostazione di una scorta del Magazzino",
+      "reason": "Espone solo l'aggiornamento numerico condizionale e usa il servizio del pannello per autorizzazione, transazione e riserve. Traccia l'esito applicativo del comando.",
+      "coverage": "exposed",
+      "tools": [
+        "inventory_set_stock"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/diagnostics.ts",
+          "digest": "30988b3d216641937a1dd9e55b0c88bda1403504dde7cb5a5d6d6d3fe927cc92"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "76aa1673ee4cbc289e2606b54190d3320f5ed2b406e51d5eb82c1afd191d37b1"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "56112cce624c50e6962fa39b400cc5c98d74252ada692fd2ffc602bc3405fd7e"
+        }
+      ]
+    }
+  ]
+}

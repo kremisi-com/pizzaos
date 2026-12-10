@@ -1,0 +1,1 @@
+- [x] **stock**: Esporre e collaudare un aggiornamento numerico della scorta tramite il servizio Magazzino.
