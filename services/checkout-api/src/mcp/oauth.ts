@@ -6,10 +6,10 @@ import type { Pool } from "pg";
 import type { createOrderingAuth } from "../auth-runtime";
 import type { OrderingService } from "../ordering-contract";
 import { collectExpiredOAuthRecords, createOAuthAdapter } from "./oauth-adapter";
-import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
+import { createDotConnections, dotAbsoluteSeconds, dotIdleSeconds, dotClientId as chatGptClientId } from "./dot-connections";
+import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthConnectionsPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
 
 const codexClientId = "pizzaos-codex";
-const chatGptClientId = "https://chatgpt.com/oauth/client.json";
 const chatGptRedirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
 const codexLoopbackCallback = /^http:\/\/127\.0\.0\.1(?::\d{1,5})?\/callback$/;
 const clientNames: ReadonlyMap<unknown, OAuthClientName> = new Map([
@@ -31,8 +31,8 @@ const pagePolicy = `${safeHeaders["content-security-policy"]}; ${oauthPageConten
 
 interface McpIdentityOptions {
   pool: Pool;
-  auth: Pick<ReturnType<typeof createOrderingAuth>, "authenticate" | "sessionId" | "resolveActiveSession" | "authorizeProxy">;
-  service: Pick<OrderingService, "session">;
+  auth: Pick<ReturnType<typeof createOrderingAuth>, "authenticate" | "sessionId" | "resolveActiveSession" | "resolveAccount" | "authorizeProxy">;
+  service: Pick<OrderingService, "session" | "stores">;
   adminOrigin: string;
   resource: string;
   authSecret: string;
@@ -43,7 +43,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
   const authorizationEndpoint = `${path}/authorize`;
   const tokenEndpoint = `${path}/token`;
   const revocationEndpoint = `${path}/revoke`;
-  const bindingAdapter = createOAuthAdapter(pool, "McpAuthBinding");
+  const dot = createDotConnections(pool);
+  const bindingAdapter = createOAuthAdapter(dot.database, "McpAuthBinding");
   const deriveKey = (label: string) => createHmac("sha256", authSecret).update(`pizzaos-mcp:${label}`).digest();
   const signingKey = createPrivateKey({ format: "der", type: "pkcs8", key: Buffer.concat([
     Buffer.from("302e020100300506032b657004220420", "hex"), deriveKey("oauth-signing")
@@ -61,8 +62,20 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     return actor && await allowed(actor) ? actor : null;
   }
 
+  async function dotActor(grantId: string, accountId: string) {
+    const connection = await dot.find(grantId);
+    if (!connection || connection.revoked || connection.accountId !== accountId || connection.clientId !== chatGptClientId) return null;
+    const actor = await auth.resolveAccount(accountId);
+    if (!actor || !(await service.session(actor)).storeIds.includes(connection.storeId)) {
+      await dot.revoke(grantId, "permission_lost");
+      return null;
+    }
+    const current = await dot.find(grantId);
+    return current && !current.revoked ? { ...actor, mcpStoreId: connection.storeId } : null;
+  }
+
   const provider = new Provider(issuer.origin, {
-    adapter: kind => createOAuthAdapter(pool, kind),
+    adapter: kind => createOAuthAdapter(dot.database, kind, dot.lockTokenGrant),
     jwks: { keys: [{ ...signingKey.export({ format: "jwk" }), kid: "pizzaos-mcp" }] },
     clientDefaults: { id_token_signed_response_alg: "EdDSA" },
     clients: [{
@@ -77,8 +90,10 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     pkce: { required: () => true },
     interactions: { url: (_context, interaction) => `${path}/interaction/${interaction.uid}` },
     ttl: {
-      AccessToken: ttl.access, AuthorizationCode: 60, Interaction: ttl.interaction, RefreshToken: ttl.refresh,
-      Session: ttl.interaction, Grant: ttl.refresh + ttl.access
+      AccessToken: ttl.access, AuthorizationCode: 60, Interaction: ttl.interaction,
+      RefreshToken: (_ctx, token) => token.clientId === chatGptClientId ? dotIdleSeconds : ttl.refresh,
+      Session: ttl.interaction,
+      Grant: (_ctx, grant) => grant.clientId === chatGptClientId ? dotAbsoluteSeconds : ttl.refresh + ttl.access
     },
     cookies: {
       keys: [deriveKey("oauth-cookies").toString("base64url")],
@@ -86,12 +101,35 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       long: { signed: true, httpOnly: true, sameSite: "lax", secure: issuer.protocol === "https:" },
       short: { signed: true, httpOnly: true, sameSite: "lax", secure: issuer.protocol === "https:" }
     },
-    // La sessione OIDC serve al consenso. Emissione e uso dei token verificano la sessione operatore Admin.
+    // La sessione OIDC serve solo al consenso. Codex conserva il vincolo alla sessione Auth.js.
     expiresWithSession: () => false,
+    rotateRefreshToken(ctx) {
+      const { RefreshToken: token, Client: client } = ctx.oidc.entities;
+      if (client?.clientId === chatGptClientId) return true;
+      if (!client || !token) return false;
+      // Preserve the oidc-provider policy for Codex, including sender-constrained tokens.
+      if (client.clientAuthMethod === "none" && !token.isSenderConstrained()) return true;
+      return token.totalLifetime() < 365.25 * 24 * 60 * 60 && token.ttlPercentagePassed() >= 70;
+    },
+    loadExistingGrant(ctx) {
+      // ChatGPT must select and consent to a seat on every new authorization.
+      const clientId = ctx.oidc.client?.clientId;
+      const id = ctx.oidc.result?.consent?.grantId
+        || (clientId && clientId !== chatGptClientId ? ctx.oidc.session?.grantIdFor(clientId) : undefined);
+      return id ? ctx.oidc.provider.Grant.find(id) : undefined;
+    },
+    async revokeGrantPolicy(ctx) {
+      const token = ctx.oidc.entities.AccessToken ?? ctx.oidc.entities.RefreshToken;
+      if (token?.clientId === chatGptClientId && token.grantId) {
+        await dot.revoke(token.grantId, ctx.oidc.route === "revocation" ? "oauth_revocation" : "refresh_reuse");
+        return true;
+      }
+      return ctx.oidc.route !== "revocation" || !ctx.oidc.entities.AccessToken;
+    },
     issueRefreshToken: (_context, client, code) => client.grantTypeAllowed("refresh_token") && Boolean(code.grantId),
     features: {
       devInteractions: { enabled: false }, userinfo: { enabled: false }, rpInitiatedLogout: { enabled: false },
-      revocation: { enabled: true },
+      revocation: { enabled: true, allowedPolicy: (_ctx, client, token) => client.clientId === token.clientId },
       clientIdMetadataDocument: {
         enabled: true,
         ack: "draft-03",
@@ -107,12 +145,21 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
         }
       }
     },
-    findAccount: (_context, accountId) => ({ accountId, claims: () => ({ sub: accountId }) }),
-    async extraTokenClaims(_context, token) {
-      if (token.kind !== "AccessToken" || token.aud !== resource || !await liveActor(token.grantId, token.accountId)) {
-        throw new errors.InvalidGrant("Accesso PizzaOS scaduto o revocato.");
+    async findAccount(_context, accountId, source) {
+      if (source && "grantId" in source && source.clientId === chatGptClientId
+        && (!source.grantId || !await dotActor(source.grantId, accountId))) {
+        return undefined;
       }
-      return {};
+      return { accountId, claims: () => ({ sub: accountId }) };
+    },
+    async extraTokenClaims(context, token) {
+      if (token.kind === "AccessToken" && token.aud === resource) {
+        const valid = token.clientId === chatGptClientId
+          ? Boolean(token.grantId && token.scope === scope && await dot.extend(token.grantId, context.oidc.params?.grant_type === "refresh_token"))
+          : await liveActor(token.grantId, token.accountId);
+        if (valid) return {};
+      }
+      throw new errors.InvalidGrant("Accesso PizzaOS scaduto o revocato.");
     },
     renderError(ctx) {
       ctx.set(safeHeaders);
@@ -127,6 +174,18 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     }
   });
   provider.proxy = true;
+  provider.use(async (ctx, next) => {
+    if (ctx.method === "POST" && (ctx.path === tokenEndpoint || ctx.path === revocationEndpoint)) {
+      await dot.atomic(async () => {
+        await next();
+        if (ctx.status === 200 && ctx.oidc?.entities.AccessToken?.clientId === chatGptClientId && ctx.path === tokenEndpoint) {
+          await collectExpiredOAuthRecords(dot.database());
+        }
+      }, () => ctx.status < 400);
+    } else {
+      await next();
+    }
+  });
   const providerHandler = provider.callback();
 
   const allowAdmin = (request: FastifyRequest) =>
@@ -193,19 +252,60 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
         : typeof redirectUri === "string" && codexLoopbackCallback.test(redirectUri) ? redirectUri : undefined;
       const consentPolicy = callback ? pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${callback}`) : pagePolicy;
       return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")
-        .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName));
+        .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName, clientId === chatGptClientId ? await consentStores(actor) : undefined));
     }
-    if (typeof request.body !== "string" || new URLSearchParams(request.body).get("decision") !== "allow") {
+    const body = typeof request.body === "string" ? new URLSearchParams(request.body) : new URLSearchParams();
+    if (body.getAll("decision").length !== 1 || body.get("decision") !== "allow") {
       return finish({ error: "access_denied" }, false);
     }
     const sessionId = auth.sessionId(request);
     if (!sessionId) return finish({ error: "access_denied" }, false);
+    await collectExpiredOAuthRecords(pool);
     const grant = new provider.Grant({ accountId: actor.id, clientId });
     grant.addResourceScope(resource, scope);
+    if (clientId === chatGptClientId) {
+      const [storeId, ...duplicates] = body.getAll("storeId");
+      if (!storeId || duplicates.length || !(await service.session(actor)).storeIds.includes(storeId)) {
+        return finish({ error: "access_denied" }, false);
+      }
+      const returnTo = await dot.atomic(async () => {
+        if (!await dot.claimConsent(uid)) return undefined;
+        const grantId = await grant.save();
+        await dot.create(grantId, actor.id, storeId);
+        return provider.interactionResult(request.raw, reply.raw, { consent: { grantId } }, { mergeWithLastSubmission: true });
+      });
+      return returnTo ? reply.code(303).redirect(returnTo) : reply.code(409).send();
+    }
     const grantId = await grant.save();
     await bindingAdapter.upsert(grantId, { accountId: actor.id, sid: sessionId, grantId }, ttl.refresh + ttl.access);
-    await collectExpiredOAuthRecords(pool);
     return finish({ consent: { grantId } }, true);
+  }
+
+  async function consentStores(actor: IndividualActor) {
+    const { storeIds } = await service.session(actor);
+    const stores = await service.stores(actor);
+    return stores.filter(store => storeIds.includes(store.id));
+  }
+
+  async function connections(request: FastifyRequest, reply: FastifyReply) {
+    reply.headers(safeHeaders);
+    if (!allowAdmin(request)) return reply.code(404).send();
+    if (request.method === "POST" && request.headers.origin !== issuer.origin) return reply.code(403).send();
+    const actor = await auth.authenticate(request);
+    if (!actor) return request.method === "GET" ? reply.redirect("/accesso") : reply.code(401).send();
+    const url = `${path}/connections`;
+    if (request.method === "POST") {
+      const body = typeof request.body === "string" ? new URLSearchParams(request.body) : new URLSearchParams();
+      const [grantId, ...duplicates] = body.getAll("grantId");
+      if (!grantId || duplicates.length || !flowId.test(grantId)) return reply.code(400).send();
+      await dot.revoke(grantId, "disconnect", actor.id);
+      return reply.code(303).redirect(url);
+    }
+    const active = await dot.list(actor.id);
+    const stores = active.length ? await consentStores(actor) : [];
+    const items = active.map(({ id, storeId }) => ({ id, name: stores.find(store => store.id === storeId)?.name ?? storeId }));
+    return reply.header("content-security-policy", pagePolicy).header("referrer-policy", "same-origin")
+      .type("text/html; charset=utf-8").send(renderOAuthConnectionsPage(items));
   }
 
   function register(app: FastifyInstance): void {
@@ -225,6 +325,8 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     // The provider validates form bodies and takes control before Fastify parses them.
     app.post(tokenEndpoint, { onRequest: runProvider }, async () => {});
     app.post(revocationEndpoint, { onRequest: runProvider }, async () => {});
+    app.get(`${path}/connections`, connections);
+    app.post(`${path}/connections`, { bodyLimit: 1024 }, connections);
     app.get(`${path}/interaction/:uid`, interaction);
     app.post(`${path}/interaction/:uid`, { bodyLimit: 1024 }, interaction);
   }
@@ -233,7 +335,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
     const access = await provider.AccessToken.find(token);
     if (!access || !access.isValid || !clientNames.has(access.clientId) || access.aud !== resource || !access.scope?.split(" ").includes(scope)) return null;
-    return liveActor(access.grantId, access.accountId);
+    return access.clientId === chatGptClientId ? dotActor(access.grantId, access.accountId) : liveActor(access.grantId, access.accountId);
   }
   return { issuer: issuer.origin, verify, register };
 }

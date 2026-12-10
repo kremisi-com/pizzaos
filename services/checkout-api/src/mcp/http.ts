@@ -22,7 +22,7 @@ export interface PizzaOsMcpOptions {
   resource: string;
   issuer: string;
   buildRevision?: string;
-  verify(token: string): Promise<IndividualActor | null>;
+  verify(token: string): Promise<McpActor | null>;
   service: OrderingService;
   images?: MenuImages;
   generation?: ImageGenerationService;
@@ -111,13 +111,20 @@ async function verifyStorefront(options: PizzaOsMcpOptions, state: Awaited<Retur
   return { url, ...input, slots, acceptingCards: menu.data.acceptingCards ?? null };
 }
 
-export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: IndividualActor, request?: Pick<FastifyRequest, "id" | "log">) {
+type McpActor = IndividualActor & { mcpStoreId?: string };
+
+export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor, request?: Pick<FastifyRequest, "id" | "log">) {
   const server = new McpServer({ name: MCP_SERVER_NAME, version: MCP_VERSION });
   const { service, images, generation, offers } = options;
   const menu = () => defined(service.menu);
   const demo = () => defined(service.demo);
   const media = () => defined(images);
-  const session = () => service.session(actor);
+  const session = async () => {
+    const current = await service.session(actor);
+    const storeId = actor.mcpStoreId;
+    if (!storeId) return current;
+    return { ...current, superadmin: false, storeIds: current.storeIds.includes(storeId) ? [storeId] : [] };
+  };
   function register<S extends z.ZodObject, O extends z.ZodObject>(name: McpToolName, inputSchema: S, outputSchema: O,
     handle: (args: z.output<S>) => Promise<object>, imageResult?: (args: z.output<S>) => Promise<ImageContent>) {
     const definition = MCP_TOOLS[name];
@@ -198,7 +205,10 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
     configurationRevision: fingerprint, changes: profileChanges, addressConfirmation: z.string().min(1).max(4044).optional(),
     confirmSubdomain: confirmation.optional()
   }), outputs.store, async ({ storeId, changes, configurationRevision, addressConfirmation, confirmSubdomain }) => {
-    if (changes.orderingSubdomain !== undefined && !confirmSubdomain) invalid("Conferma esplicitamente il sottodominio.");
+    if (changes.orderingSubdomain !== undefined) {
+      if (actor.mcpStoreId) forbidden();
+      if (!confirmSubdomain) invalid("Conferma esplicitamente il sottodominio.");
+    }
     const current = await service.catalog(storeId, actor);
     const { id, name, latitude, longitude, acceptingOrders, deliveryBands, timeZone, contactPhone, contactEmail } = current;
     const slots = current.orderSchedule ? [] : current.slots.map(({ id, startsAt, capacity }) => ({ id, startsAt, capacity }));

@@ -9,9 +9,10 @@ import { createCustomerEngagementAdmission } from "./customer-engagement/admissi
 import { revokeDeliveryTracking } from "./delivery/tracking-repository";
 import { synchronizeRestaurantStore } from "./restaurant-onboarding/ordering";
 import { loadRestaurantOrderAccess } from "./restaurant-order-access";
+import { revokeDotConnectionsForRemovedAccess } from "./mcp/dot-connections";
 
 /** Common authoritative composition for HTTP, durable steps, and explicit maintenance writers. */
-export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission) {
+export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = []) {
   const jobs = createRuntimeJobHooks({ admission });
   const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
   return withOrderPush(createEntityOrderingRepository(pool, { enrichContext: loadRestaurantOrderAccess, async beforeCommit(connection, context) {
@@ -20,6 +21,7 @@ export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAd
     await jobs.beforeCommit(connection, context);
     await reviewRequests(connection, context);
     await revokeDeliveryTracking(connection, context);
+    await revokeDotConnectionsForRemovedAccess(connection, context, superadminEmails);
     await projectRealtimeChanges(connection, context);
   } }));
 }

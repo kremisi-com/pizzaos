@@ -2,6 +2,16 @@
 
 Runbook aggiornato per l'incremento Realtime del 30 novembre 2026. [Runtime e comandi](README.md), [ultimo stato registrato e cronologia](online-deployment.md), [lavoro residuo](../../.agents/product-definition/roadmap.md). Non sostituisce una procedura di produzione né attesta nuovi controlli cloud.
 
+## Rilascio del collegamento Dot
+
+L'API e il proxy Admin devono essere rilasciati insieme con il workflow pilota coordinato. Questo incremento usa la tabella OAuth già installata e non richiede nuove credenziali o DDL. Il workflow esegue la sua verifica dello schema ordinaria. Il push sul branch di lavoro non avvia il rilascio di `main`.
+
+1. Eseguire i test di `src/mcp` e `src/mcp-oauth.contract.test.ts` con `PIZZAOS_TEST_DATABASE_URL` sul database PostgreSQL dedicato `pizzaos_individual_test`. Verificare anche la decisione di copertura MCP contro la base del branch.
+2. Quando è autorizzato il collaudo online, usare una sede e un account di test con ChatGPT. I vecchi collegamenti ChatGPT richiedono un nuovo consenso per selezionare la sede. Collegare la sede e provare `capabilities` prima e oltre i dieci minuti, anche dopo il logout Admin. Verificare il rifiuto di una sede diversa e il distacco in Admin su `/oauth/mcp/connections`. Un eventuale distacco inviato da ChatGPT può essere confermato osservando l'evento `oauth_revocation` e il rifiuto dei token. La documentazione della [piattaforma ChatGPT](https://developers.openai.com/plugins/build/auth#testing-and-rollout) descrive rotazione e riconnessione, senza impegnarsi a inviare il callback al distacco.
+3. Per recuperare da un rinnovo committato con risposta incerta, rileggere i collegamenti su Admin. Un riuso revoca la famiglia e richiede un nuovo consenso. In rollback, scollegare prima le famiglie Dot nuove da Admin o con la revoca OAuth. La versione precedente non applica la nuova durata e le nuove concessioni non hanno il binding Auth.js richiesto da quella versione.
+
+Il registro conserva per 30 giorni dal singolo evento gli identificatori di famiglia, account, sede e client, l'evento e l'orario. Gli eventi sono consenso, rinnovo, distacco, revoca OAuth, riuso e perdita di permesso. Le scadenze sono applicate in lettura; la pulizia opportunistica elimina a lotti i record scaduti. Non copiare token, codici, cookie o payload della richiesta nei log. Le prove locali non attestano un nuovo rilascio o la ricezione del distacco da ChatGPT.
+
 ## Prima di un rilascio
 
 Il branch autorizzato è `main`. Il progetto Vercel esistente deve essere collegato a `kremisi-com/pizzaos`, con root `services/checkout-api` e accesso ai file esterni; il manifest del servizio definisce installazione, controlli e handler Nitro/Workflow. Il push avvia il workflow coordinato descritto sotto; i deploy Git diretti sono disabilitati. Verificare esito del workflow, SHA dei quattro deployment e alias effettivi. Una build fallita conserva il precedente alias: il push riuscito da solo non prova un rilascio. Non riavviare il vecchio Daemon: l'esecuzione automatica della candidata usa job durevoli.

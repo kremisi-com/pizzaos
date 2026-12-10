@@ -1,0 +1,7 @@
+# Requisiti osservabili
+
+- Il consenso esplicito di ChatGPT propone le sedi autorizzate all'account autenticato. Per Roma e Milano la scelta Roma concede solo Roma. Una scelta mancante, duplicata o estranea non rilascia un codice. Al POST si verificano nuovamente account e permesso. PKCE S256, callback, client, risorsa e scope sono quelli già registrati.
+- Un access token vive 600 secondi al massimo. Dot può rinnovare fino a 7 giorni dall'ultimo scambio riuscito e comunque prima dei 30 giorni dal consenso. Letture e rinnovi falliti non prorogano la finestra. Dopo il logout Admin, Dot continua a funzionare. Codex segue la sessione Admin come prima.
+- Il rinnovo restituisce un token diverso. Due richieste con lo stesso refresh non possono emettere due successori. La ripresentazione di un token consumato revoca la famiglia. Se la risposta è persa dopo il commit è necessario un nuovo consenso dopo l'errore di riutilizzo.
+- Il distacco da Admin e la revoca OAuth invalidano immediatamente access e refresh della famiglia. Perdita dell'account o del permesso sulla sede rifiutano anche un access token in corso e revocano permanentemente il collegamento al riscontro. Il ripristino del permesso dopo il riscontro richiede nuovo consenso.
+- Una famiglia per Roma non legge Milano e non acquisisce operazioni globali. Due famiglie distinte, anche dello stesso account, si rinnovano e si revocano indipendentemente. Nessun segreto, email, codice o valore di token finisce nell'audit.

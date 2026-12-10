@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Gestione del collegamento ChatGPT in Admin",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il distacco richiede la sessione web del proprietario. La gestione dei collegamenti vive in Admin.",
+      "changes": [
+        {
+          "path": "apps/admin/app/oauth/mcp/[...path]/route.ts",
+          "digest": "d8b7614e45a195b5a53f7b3114fc1c8b6daa0ebfa52dd5705054113d1e069d03"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "18375c84c5cf4b94d0fe1a104ec175f75a990b7262d7950ee7e6ac44fc2d2ac6"
+        }
+      ]
+    },
+    {
+      "feature": "Collegamento OAuth Dot per sede",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities",
+        "store_search",
+        "store_read"
+      ],
+      "reason": "Il registro MCP applica il perimetro di sede del consenso. Rinnovo e revoca usano gli ingressi OAuth.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "3c03195c6debf915183cf6f98f21769524b7a6e45419d352e7bdb4ac91504d5b"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "6f5871ef745daa595b415bbf84669bd8a9b2d498ae8364c01c0e2a39b6895fc3"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/dot-connections.ts",
+          "digest": "c82877934b73bd1fd6733392d7a28a58832adef612aaaf709e4ccacf1180a76f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "c97d469152097654fc07273c14aad3ff3ce774fceae16f007a262f0f9c11d248"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-adapter.ts",
+          "digest": "35fb559dc6ca7334e48a68d7d134a5908ffa95d681f264065b5d91e07a70718d"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "d06189a8dce37f3116b0e5af8db744e84d795021578fec86109861efae7368e2"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-runtime-repository.ts",
+          "digest": "43a26f4d111736b17b4065b0cdb018c07cde2c418a059d52fb8dc755ef56ec86"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "a2e9e31d616857a9c359137dbca119da6bbcf1a079619cd3bd3dec75b8db5929"
+        }
+      ]
+    }
+  ]
+}

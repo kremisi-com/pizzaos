@@ -35,6 +35,11 @@ function sessionDigest(cookie: string, secure: boolean): string {
     .sort(([left], [right]) => Number(left.slice(name.length + 1)) - Number(right.slice(name.length + 1))).map(([, value]) => value).join("");
   return token ? createHash("sha256").update(token).digest("hex") : "";
 }
+function authenticatedActor(id: string, user?: { email: string; name: string | null }): IndividualActor | null {
+  if (!user?.email || user.email.toLowerCase() === DEMO_EMAIL) return null;
+  return { id, email: user.email.toLowerCase(), name: user.name?.trim() || user.email.split("@")[0] };
+}
+
 /** Auth.js owns identity in this service, independently of the application UIs. */
 export function createOrderingAuth(options: OrderingAuthOptions) {
   const adapter = PostgresAdapter(options.pool);
@@ -87,14 +92,20 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const sessions = await options.pool.query<{ sessionToken: string }>('SELECT "sessionToken" FROM sessions WHERE "userId"=$1 AND expires > now()', [customerId]);
       return sessions.rows.some(row => createHash("sha256").update(row.sessionToken).digest("hex") === id);
     },
+    async resolveAccount(actorId: string): Promise<IndividualActor | null> {
+      if (!/^\d+$/.test(actorId)) return null;
+      const { rows: [user] } = await options.pool.query<{ email: string; name: string | null }>(
+        "SELECT email,name FROM users WHERE id=$1", [actorId]
+      );
+      return authenticatedActor(actorId, user);
+    },
     async resolveActiveSession(id: string, actorId: string): Promise<IndividualActor | null> {
       if (!/^[a-f0-9]{64}$/.test(id) || !/^\d+$/.test(actorId)) return null;
       const { rows: [match] } = await options.pool.query<{ email: string; name: string | null }>(
         `SELECT u.email,u.name FROM sessions s JOIN users u ON u.id=s."userId"
           WHERE u.id=$1 AND s.expires>now() AND encode(sha256(convert_to(s."sessionToken",'UTF8')),'hex')=$2`,
         [actorId, id]);
-      if (!match?.email || match.email.toLowerCase() === DEMO_EMAIL) return null;
-      return { id: actorId, email: match.email.toLowerCase(), name: match.name?.trim() || match.email.split("@")[0] };
+      return authenticatedActor(actorId, match);
     },
     isDemoRequest(request: FastifyRequest) {
       const origin = originOf(request);

@@ -12,6 +12,9 @@ async function proxy(request: Request, { params }: Context) {
   if (path.length === 1 && (path[0] === "token" || path[0] === "revoke") && request.method === "POST") {
     return forwardMcpOAuth(request, `/oauth/mcp/${path[0]}`, false);
   }
+  if (path.length === 1 && path[0] === "connections") {
+    return forwardMcpOAuth(request, "/oauth/mcp/connections", true);
+  }
   if (path.length === 2 && mcpInteractionId.test(path[1]) &&
       (path[0] === "interaction" || (path[0] === "authorize" && request.method === "GET"))) {
     return forwardMcpOAuth(request, `/oauth/mcp/${path.join("/")}`, true);
