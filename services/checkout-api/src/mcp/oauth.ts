@@ -11,6 +11,7 @@ import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthErrorPage, 
 const codexClientId = "pizzaos-codex";
 const chatGptClientId = "https://chatgpt.com/oauth/client.json";
 const chatGptRedirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
+const codexLoopbackCallback = /^http:\/\/127\.0\.0\.1(?::\d{1,5})?\/callback$/;
 const clientNames: ReadonlyMap<unknown, OAuthClientName> = new Map([
   [codexClientId, "Codex"],
   [chatGptClientId, "ChatGPT"]
@@ -27,8 +28,6 @@ const safeHeaders = {
   "content-security-policy": `default-src 'none'; frame-ancestors 'none'; ${sameOriginForm}; base-uri 'none'`
 };
 const pagePolicy = `${safeHeaders["content-security-policy"]}; ${oauthPageContentSources}`;
-// Chrome applica form-action anche ai redirect dopo il POST del consenso.
-const chatGptConsentPolicy = pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${chatGptRedirectUri}`);
 
 interface McpIdentityOptions {
   pool: Pool;
@@ -188,7 +187,11 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     }
     if (request.method === "GET") {
       // Un form nativo con no-referrer invierebbe Origin: null.
-      const consentPolicy = clientId === chatGptClientId ? chatGptConsentPolicy : pagePolicy;
+      // Chrome applica form-action anche al redirect del POST. Il provider ha già validato il callback.
+      const redirectUri = details.params.redirect_uri;
+      const callback = clientId === chatGptClientId ? chatGptRedirectUri
+        : typeof redirectUri === "string" && codexLoopbackCallback.test(redirectUri) ? redirectUri : undefined;
+      const consentPolicy = callback ? pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${callback}`) : pagePolicy;
       return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")
         .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName));
     }

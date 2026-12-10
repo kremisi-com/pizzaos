@@ -24,6 +24,20 @@
           "digest": "c49347b2911e6e887679ba3c82e0feb70b9411ce4c549a451c3afb53826c863a"
         }
       ]
+    },
+    {
+      "feature": "Ritorno OAuth di Codex dopo il consenso",
+      "reason": "La pagina di consenso ammette nella direttiva form-action solo il callback loopback validato per la singola richiesta, così Chrome può restituire a Codex l’autorizzazione.",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "b3d8eedf4b5a1dfa877e0a19dbd4394beda715361d716f46304b8f99741fc889"
+        }
+      ]
     }
   ]
 }
