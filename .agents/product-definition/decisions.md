@@ -631,3 +631,7 @@ Andrea approva modifiche immediate a tutto il menu pubblicato da Admin e Dot. Se
 ## Zoom del logo sotto il cover
 
 Andrea approva il piano con zoom minimo al 25% del cover. Nell'editor le diagonali grigie indicano lo spazio attorno all'immagine, che nel logo applicato mostra il colore scelto nel Profilo. [Flusso](flows/store-configuration.md#logo-della-sede).
+
+## Mance dopo la consegna
+
+Andrea approva l'incasso da parte di ciascun locale tramite Stripe Connect, con attivazione da parte del team PizzaOS e commissioni Stripe a carico del locale. La mancia operativa è successiva alla consegna, senza scadenza e inclusiva dello storico. L'intestatario sceglie 1 €, 2 €, 5 € o un importo da 1 € a 20 €. Il destinatario può essere rider, locale o entrambi, con il centesimo dispari al rider. Per un ordine di gruppo agisce l'organizzatore. Il gestore registra la liquidazione da **Consegne → Mance**. Il rinvio di D79 è superato per questo flusso operativo. [Specifiche](flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna) · [SDD](../design/2026-12-07-delivery-tips/design.md).

@@ -22,6 +22,10 @@ import { createCustomerMembershipService, createStripeMembershipProvider } from 
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "./customer-profile";
 import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
 import { OrderingError } from "./ordering-service";
+import { createDeliveryTipService } from "./delivery-tips/service";
+import { createStripeTipProvider } from "./delivery-tips/stripe";
+import { createRestaurantTipAccountResolver } from "./delivery-tips/restaurant-account";
+import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
 export async function createExecutionRuntime(env: Record<string,string | undefined> = process.env, diagnostics?: Diagnostics) {
@@ -30,16 +34,21 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
-    const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission(), config.superadminEmails);
+    const admission = createWorkflowAdmission();
+    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails);
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
       && await isOrderingTestDatabase(pool);
     const stripe = new Stripe(config.stripeSecretKey);
+    const payments = createStripeOrderingPayments(stripe, reporting);
+    const { stripeConfiguration } = restaurantStripeConfiguration(env, config);
+    const tips = createDeliveryTipService({ pool, provider: createStripeTipProvider(stripe),
+      accounts: createRestaurantTipAccountResolver(pool, Boolean(stripeConfiguration)), admission, superadminEmails: config.superadminEmails });
     const email = readOperationalEmailConfiguration(env);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
-    const operational = createOperationalEmailServices({ repository, payments: createStripeOrderingPayments(stripe, reporting),
+    const operational = createOperationalEmailServices({ repository, payments,
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
@@ -53,7 +62,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
         ? operational.offers.generationContext(actor, storeId, draftId.slice(6), productId)
         : loadMenuImageContext(service, actor, storeId, draftId, productId),
       provider: createOpenAIImageProvider(env.OPENAI_API_KEY ?? ""), admit: createImageGenerationAdmission() });
-    const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments: createStripeOrderingPayments(stripe, reporting), diagnostics: reporting });
+    const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments, diagnostics: reporting });
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,
       orderingDomain: config.orderingDomain, orderingAuthOrigin: config.orderingAuthOrigin,
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
@@ -73,7 +82,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: config.superadminEmails }),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,emails:operational.emails,
+    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,emails:operational.emails,
       async close() { try { marketingSender.close(); await email.sender?.close?.(); } finally { await pool.end(); } } };
   } catch(error) { await pool.end(); throw error; }
 }

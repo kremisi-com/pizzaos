@@ -18,6 +18,7 @@ export interface GroupSharePayment {
   id: string; participantId: string; amountCents: number;
   status: "processing" | "requires_action" | "failed" | "paid" | "refund_pending" | "refunded" | "refund_failed";
   canRefund?: boolean; own?: boolean; participantName?: string; method?: "card" | "cash";
+  stripeAccount?: string;
 }
 export interface GroupParticipant {
   id: string; name: string; host: boolean; lines: IndividualLine[];
@@ -35,7 +36,13 @@ export interface GroupSnapshot {
   exitStatus?: "refund_pending" | "refund_failed";
 }
 export interface GroupContext { activeId: string | null; groups: GroupSnapshot[]; conflicts?: GroupSnapshot[]; }
-export interface GroupPaymentResult { group: GroupSnapshot; payment: GroupSharePayment; clientSecret?: string; stripeAccount?: string; }
+export interface GroupPaymentResult {
+  group: GroupSnapshot;
+  payment: GroupSharePayment;
+  clientSecret?: string;
+  stripeAccount?: string;
+  authenticationRequired?: boolean;
+}
 export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
 export interface GroupCheckout {

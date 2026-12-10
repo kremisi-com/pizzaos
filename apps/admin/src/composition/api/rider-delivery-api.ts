@@ -1,4 +1,4 @@
-import type { DeliveryAdminApi, DeliveryDispatchOptionsApi, RiderDeliveryApi, RiderTrackingApi } from "@pizzaos/domain";
+import type { DeliveryAdminApi, DeliveryDispatchOptionsApi, RiderDeliveryApi, RiderTrackingApi, TipLedgerApi } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 const base = "/api/pilot/v1/pilot";
@@ -44,6 +44,21 @@ export function createRiderTrackingApi(): RiderTrackingApi {
     current: () => request("/rider/tracking"),
     select: input => request("/rider/tracking", "PUT", input),
     publish: sample => request("/rider/tracking/position", "POST", sample),
+  };
+}
+
+export function createTipLedgerApi(): TipLedgerApi {
+  return {
+    list: (storeId, filters) => {
+      const query = new URLSearchParams();
+      if (filters?.riderId) query.set("riderId", filters.riderId);
+      if (filters?.status) query.set("status", filters.status);
+      if (filters?.cursor) query.set("cursor", filters.cursor);
+      const suffix = query.toString();
+      return request(`/stores/${id(storeId)}/tips${suffix ? `?${suffix}` : ""}`);
+    },
+    read: (storeId, tipId) => request(`/stores/${id(storeId)}/tips/${id(tipId)}`),
+    settle: (storeId, tipId, expectedRevision) => request(`/stores/${id(storeId)}/tips/${id(tipId)}/settle`, "POST", { expectedRevision })
   };
 }
 

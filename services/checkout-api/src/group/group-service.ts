@@ -54,7 +54,7 @@ interface Member extends GroupParticipant { actorId?: string; capabilityHash?: s
 interface Charge extends GroupSharePayment {
   actor: IndividualActor; compositionHash?: string; key: string; clientKey: string; kind: "share" | "balance";
   recipe: Record<string, number>; quotedLines: NonNullable<GroupParticipant["quotedLines"]>;
-  orderId?: string; productCents?: number; providerId?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
+  orderId?: string; productCents?: number; providerId?: string; reservedAt?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
   stripeAccount?: string;
 }
 interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
@@ -318,7 +318,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       if (!charge || !["processing", "requires_action"].includes(charge.status) || charge.method === "cash") return;
       let remote: ProviderPayment;
       try {
-        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key, ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount } : {}) });
+        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key, reservedAt: charge.reservedAt, ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount } : {}) });
         if (charge.expiresAt && Date.parse(charge.expiresAt) <= now().getTime() && ["processing", "requires_action"].includes(remote.status)) remote = await provider().cancel(remote.id);
       } catch (failure) {
         options.diagnostics?.report(failure, { operation: "group_payment", code: "payment_uncertain", provider: "stripe", category: "dependency", orderId: groupId });
@@ -729,16 +729,16 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const priced = capability().price(state, group.storeId, own.lines, undefined, group.priceWindow, own.id); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
         const stripeAccount = requireRestaurantOrderAccess(state, group.storeId, "card");
-        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
+        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), reservedAt: now().toISOString(), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);
-      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "pay-share"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}), ...(remote.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) }; }, groupSelection(access, groupId, "pay-share"));
     },
     reconcileShare: async (access, groupId, paymentId) => {
       await work(groupId, group => { const payment = group.payments!.find(payment => payment.id === paymentId); if (!payment || payment.actor.id !== access.actor?.id) fail("forbidden", 403, "Non puoi leggere il pagamento altrui."); }, groupSelection(access, groupId, "reconcile"));
       const remote = await settleCharge(groupId, paymentId); await settleRefund(groupId, paymentId);
-      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) }; }, groupSelection(access, groupId, "reconcile"));
+      return work(groupId, (group, state) => { const payment = group.payments!.find(payment => payment.id === paymentId)!; return { group: snapshot(state, group, access), payment: publicPayment(payment, payment.status === "paid", true), ...(remote?.clientSecret && payment.status === "requires_action" ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}), ...(remote.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) }; }, groupSelection(access, groupId, "reconcile"));
     },
     refundShare: async (access, groupId, input) => {
       validateGroupInput("refundShare", input);

@@ -736,7 +736,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       let remote: ProviderPayment;
       try {
         remote = addition.providerIntentId ? await options.payments.read(addition.providerIntentId)
-          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}`, ...(addition.stripeAccount ? { stripeAccount: addition.stripeAccount } : {}) });
+          : await options.payments.create({ orderId: original.order.id, totalCents: addition.deltaCents, key: `addition:${addition.id}`, reservedAt: addition.createdAt, ...(addition.stripeAccount ? { stripeAccount: addition.stripeAccount } : {}) });
       } catch (error) { return handleProviderFailure(error); }
       if ((original.order.status === "cancelled" || (addition.reservationExpiresAt && Date.parse(addition.reservationExpiresAt) <= now().getTime())) && ["processing", "requires_action"].includes(remote.status)) {
         if (forceRead && original.cancellationConfirmed) {
@@ -769,7 +769,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           } else current.payment = remote.status;
         }
         if (JSON.stringify(order) !== before) changed(order);
-        return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}) } : {}) };
+        return { order: copy(order), ...(current.payment === "requires_action" && order.status !== "cancelled" && remote.clientSecret ? { clientSecret: remote.clientSecret, ...(remote.stripeAccount ? { stripeAccount: remote.stripeAccount } : {}), ...(remote.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) };
       }, { kind: "order", operation: "reconcile", orderId, additionId });
       if (result.order.payment === "refund_pending") await refundOrder(orderId);
       await refundAddition(orderId, additionId);
@@ -784,10 +784,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return (order.additions ?? []).filter(addition => unresolvedAddition(addition) || addition.payment === "refund_pending"
         || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition, forceRead))).map(addition => addition.id);
     }, { kind: "order", operation: "reconcile", orderId });
-    let pendingPayment: Pick<IndividualCheckoutResult, "clientSecret" | "stripeAccount"> | undefined;
+    let pendingPayment: Pick<IndividualCheckoutResult, "clientSecret" | "stripeAccount" | "authenticationRequired"> | undefined;
     for (const additionId of additionIds) {
-      const { clientSecret, stripeAccount } = await additionPayment(orderId, additionId, forceRead);
-      if (clientSecret && !pendingPayment) pendingPayment = { clientSecret, ...(stripeAccount ? { stripeAccount } : {}) };
+      const { clientSecret, stripeAccount, authenticationRequired } = await additionPayment(orderId, additionId, forceRead);
+      if (clientSecret && !pendingPayment) pendingPayment = { clientSecret, ...(stripeAccount ? { stripeAccount } : {}), ...(authenticationRequired ? { authenticationRequired: true } : {}) };
     }
     const settled = await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId });
     if (settled.settlement && settled.status === "cancelled") await groupCallbacks.refundOrder?.(orderId);
@@ -811,7 +811,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         } else { order.payment = payment.status; }
       }
       if (JSON.stringify(order) !== before) changed(order);
-      return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret, ...(payment.stripeAccount ? { stripeAccount: payment.stripeAccount } : {}) } : {}) };
+      return { order: copy(order), ...(order.status === "pending_payment" && order.payment === "requires_action" && payment.clientSecret ? { clientSecret: payment.clientSecret, ...(payment.stripeAccount ? { stripeAccount: payment.stripeAccount } : {}), ...(payment.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) };
     }, { kind: "order", operation: "reconcile", orderId, providerIds: [payment.id] });
   }
   async function refundOrder(orderId: string): Promise<void> {
@@ -863,7 +863,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       let remote: ProviderPayment;
       try {
         remote = original.providerIntentId ? await options.payments.read(original.providerIntentId)
-          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}`, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
+          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}`, reservedAt: original.createdAt, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
       } catch (error) {
         options.diagnostics?.report(error, { operation: "payment", orderId, storeId: original.storeId, provider: "stripe", code: record(error) && error.definitive === true ? "payment_declined" : "payment_uncertain", category: record(error) && error.definitive === true ? "expected" : "dependency" });
         if (!original.providerIntentId && record(error) && error.definitive === true) {
@@ -1808,7 +1808,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const original = await paymentOrder(orderId, true);
       const additions = await settleAdditions(orderId, true);
       const pending = original.clientSecret ? original : additions;
-      return { order: additions.order, ...(pending.clientSecret ? { clientSecret: pending.clientSecret, ...(pending.stripeAccount ? { stripeAccount: pending.stripeAccount } : {}) } : {}) };
+      return { order: additions.order, ...(pending.clientSecret ? { clientSecret: pending.clientSecret, ...(pending.stripeAccount ? { stripeAccount: pending.stripeAccount } : {}), ...(pending.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) };
     },
     action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined); },
     riderProgress(actor, orderId, action) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete" }, "rider"); },

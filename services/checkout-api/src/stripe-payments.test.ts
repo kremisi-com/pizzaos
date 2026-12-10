@@ -16,6 +16,7 @@ function fixture() {
       create: vi.fn(async () => intent()),
       retrieve: vi.fn(async () => intent()),
       cancel: vi.fn(async () => intent("canceled")),
+      search: vi.fn(async () => ({ data: [] as (ReturnType<typeof intent> & { amount: number; currency: string; metadata: { individualOrderId: string } })[], has_more: false })),
     },
     refunds: {
       list: vi.fn(async () => ({ data: [] as ReturnType<typeof refund>[], has_more: false })),
@@ -60,6 +61,32 @@ describe("Stripe ordering payment adapter", () => {
       expect(result.clientSecret).toBe(expected === "requires_action" ? "secret_only_for_browser_action" : undefined);
     }
     expect(sdk.paymentIntents.retrieve).toHaveBeenCalledWith("pi_test");
+  });
+
+  it("distinguishes existing authentication from a card form that still needs a payment method", async () => {
+    const { sdk, payments } = fixture();
+    sdk.paymentIntents.retrieve.mockResolvedValueOnce(intent("requires_action"));
+    expect(await payments.read("pi_test")).toMatchObject({ authenticationRequired: true });
+    sdk.paymentIntents.retrieve.mockResolvedValueOnce(intent("requires_payment_method"));
+    expect(await payments.read("pi_test")).not.toHaveProperty("authenticationRequired");
+  });
+
+  it("recovers a late connected create on its original account without creating a second charge", async () => {
+    const { sdk, payments } = fixture();
+    sdk.paymentIntents.search.mockResolvedValueOnce({ data: [{ ...intent("succeeded"), amount: 1800, currency: "eur", metadata: { individualOrderId: "order-1" } }], has_more: false });
+    const reservedAt = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    expect(await payments.create({ ...checkout, stripeAccount: "acct_original", reservedAt })).toEqual({ id: "acct_original:pi_test", status: "paid" });
+    expect(sdk.paymentIntents.search).toHaveBeenCalledWith(expect.objectContaining({ query: expect.stringContaining("pizzaosChargeKey"), limit: 2 }), { stripeAccount: "acct_original" });
+    expect(sdk.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps a late create uncertain when no unique matching order intent can be recovered", async () => {
+    const { sdk, payments } = fixture();
+    const reservedAt = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    await expect(payments.create({ ...checkout, stripeAccount: "acct_original", reservedAt })).rejects.toThrow();
+    sdk.paymentIntents.search.mockResolvedValueOnce({ data: [{ ...intent("succeeded"), amount: 1800, currency: "eur", metadata: { individualOrderId: "other-order" } }], has_more: false });
+    await expect(payments.create({ ...checkout, stripeAccount: "acct_original", reservedAt })).rejects.toThrow();
+    expect(sdk.paymentIntents.create).not.toHaveBeenCalled();
   });
 
   it("cancels with a stable operation key and maps the final status", async () => {

@@ -5,6 +5,8 @@ import { Pool } from "pg";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
+import { registerDeliveryTipRoutes } from "./delivery-tips/http";
+import { createConnectTipWebhook } from "./delivery-tips/stripe";
 import { registerGroupOrderingRoutes } from "./group/group-http";
 import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
@@ -74,6 +76,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         if (!event.account) throw new OrderingError("invalid_input", "Evento senza conto Stripe Connect.");
         await onboarding.connectWebhook(event);
         await reconcileCustomerMembershipWebhook(context.memberships, event);
+        await createConnectTipWebhook(stripe, stripeConfiguration.connectWebhookSecret, config.environment === "production", context.tips)(body, signature);
         await handleStripeEvent(event);
       } : undefined
     });
@@ -101,6 +104,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
     registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
+    registerDeliveryTipRoutes(app, { tips: context.tips, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });

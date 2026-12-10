@@ -1,0 +1,13 @@
+.panel { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; background: var(--pizzaos-color-background-accent); overflow-wrap: anywhere; }
+.header, .filters, .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.header { justify-content: space-between; }
+.header h2 { margin: 0; }
+.filters { margin: 1rem 0; }
+.filters label { display: grid; gap: .35rem; }
+.panel select, .panel button { border: 1px solid var(--pizzaos-color-border); border-radius: .5rem; padding: .6rem .8rem; color: inherit; background: inherit; font: inherit; }
+.panel button { font-weight: 700; cursor: pointer; }
+.panel button:disabled { opacity: .5; cursor: default; }
+.list { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.entry { border: 1px solid var(--pizzaos-color-border); border-radius: .75rem; padding: .85rem; }
+.entry p { margin: .35rem 0; }
+.confirm p { width: 100%; }

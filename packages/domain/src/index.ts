@@ -39,3 +39,4 @@ export * from "./customer-memberships";
 export * from "./sandwich-types";
 export * from "./store-promotions";
 export * from "./restaurant-onboarding";
+export * from "./delivery-tips";

@@ -405,7 +405,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || expectedGroupId !== activeIdRef.current) return;
     setResult(next);
     if (next.clientSecret && confirmPayment.current) {
-      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
+      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [{ stripeAccount: next.stripeAccount }] as const : []));
       if (!identityMounted.current || expectedGroupId !== activeIdRef.current) return;
       setResult(await individualApi.reconcile(next.order.id));
     }
@@ -449,7 +449,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
     // Keep the current Elements mounted until its confirmation, including 3DS, completes.
     if (next.payment.amountCents !== amount) { applyGroup(next.group); setChangedSharePayment(next); return; }
-    if (next.clientSecret && confirmPayment.current) await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
+    if (next.clientSecret && confirmPayment.current) await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [{ stripeAccount: next.stripeAccount }] as const : []));
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
     const reconciled = await api.reconcileShare(current.id, next.payment.id);
     applyGroup(reconciled.group);
@@ -458,7 +458,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   async function confirmChangedShare() {
     if (!changedSharePayment || !groupRef.current) return;
     const currentId = groupRef.current.id;
-    if (changedSharePayment.clientSecret && confirmPayment.current) await confirmPayment.current(changedSharePayment.clientSecret, ...(changedSharePayment.stripeAccount ? [changedSharePayment.stripeAccount] as const : []));
+    if (changedSharePayment.clientSecret && confirmPayment.current) await confirmPayment.current(changedSharePayment.clientSecret, ...(changedSharePayment.stripeAccount ? [{ stripeAccount: changedSharePayment.stripeAccount }] as const : []));
     if (!identityMounted.current || currentId !== activeIdRef.current) return;
     const next = await api.reconcileShare(currentId, changedSharePayment.payment.id);
     applyGroup(next.group); setChangedSharePayment(null);
@@ -471,7 +471,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || currentId !== activeIdRef.current) return;
     applyGroup(next.group);
     if (next.clientSecret && confirmPayment.current) {
-      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [next.stripeAccount] as const : []));
+      await confirmPayment.current(next.clientSecret, ...(next.stripeAccount ? [{ stripeAccount: next.stripeAccount }] as const : []));
       if (!identityMounted.current || currentId !== activeIdRef.current) return;
       applyGroup((await api.reconcileShare(currentId, payment.id)).group);
     }

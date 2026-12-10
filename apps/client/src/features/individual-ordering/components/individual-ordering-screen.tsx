@@ -515,7 +515,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (completePayment && result.clientSecret && submitted.input.method === "card") {
         try {
           if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-          await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
+          await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
         }
         catch (failure) { setError(errorText(failure)); }
       }
@@ -551,7 +551,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!screenMounted.current) return;
       if (completePayment && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-        await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
+        await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
         if (!screenMounted.current) return;
         result = await api.reconcile(order.id);
       }

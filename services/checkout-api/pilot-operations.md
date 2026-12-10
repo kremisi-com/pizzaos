@@ -78,3 +78,17 @@ Backup con ripristino provato, retention, alert recapitati, supporto e D16/D31 r
 ## Writer per entità
 
 Per conversione, pausa, recupero dei Workflow e riapertura usare il [runbook del cambio writer](entity-storage-cutover.md). È una migrazione di struttura nello stesso PostgreSQL18 test; non ripetere il precedente trasferimento tra progetti. Il gate della candidata e il verbale online restano obbligatori.
+
+## Attivazione delle mance Stripe Connect
+
+Il collegamento si gestisce da **Integrazioni → Stripe**. Lo stesso conto dell’esercente riceve gli addebiti diretti di ordini individuali, aggiunte, quote e saldi dei gruppi e mance. Il locale usa il proprio Stripe Dashboard, sostiene le commissioni Stripe e gestisce gli accrediti. PizzaOS applica zero commissioni sui pagamenti. La configurazione è per ambiente.
+
+1. Applicare schema e verifica del database con il [rilascio coordinato](#rilascio-coordinato-con-github-actions).
+2. Usare chiave Stripe server e chiave pubblicabile client della stessa piattaforma e modalità. Le mance riusano il collegamento canonico dell’onboarding ristoranti; il gestore completa il collegamento Stripe in Integrazioni. Non esiste una seconda mappa di conti per le mance. La carta richiede un conto pronto, abilitato agli incassi e agli accrediti, con commissioni e Dashboard dell’esercente.
+3. Configurare una destinazione per gli eventi dei conti connessi all'URL del servizio `/v1/stripe/connect-webhook` e salvare `PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET`. Includere `account.updated`, `payment_intent.succeeded`, `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, gli eventi di rimborso e gli eventi di apertura, aggiornamento e chiusura delle contestazioni. Il webhook della piattaforma continua a gestire gli eventi di sua competenza, inclusi gli ordini storici incassati prima di Connect.
+4. Prima di abilitare una sede, risolvere eventuali tentativi e quote aperte del flusso precedente. Un pagamento storico con intento già registrato usa il proprio conto per il recupero e il rimborso. Se manca un riferimento e il tentativo potrebbe essere arrivato al provider, verificare l’esito sul vecchio conto prima di chiudere il caso.
+5. Collaudare in sandbox con due sedi e due conti. Nel verbale includere pagamenti individuali con 3DS, quote e saldi di gruppo, aggiunte, mance, rimborsi e verifica del saldo piattaforma. Registrare ambiente, versione e prove prima di abilitare l’incasso commerciale.
+
+Per sospendere nuovi tentativi disattivare la sede da **Integrazioni → Stripe**. I tentativi esistenti conservano il conto registrato e rimangono riconciliabili. Filtrare e verificare i movimenti da **Consegne → Mance** e usare il Dashboard del conto connesso per rimborsi e contestazioni.
+
+[Addebiti diretti](https://docs.stripe.com/connect/direct-charges?platform=web&ui=elements) · [Webhook Connect](https://docs.stripe.com/connect/webhooks).

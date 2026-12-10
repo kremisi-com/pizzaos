@@ -142,7 +142,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       let result = original.membershipId ? await api.reconcile(storeId, original.membershipId) : await api.purchase(storeId, planId, original.requestId);
       if (!live.current) return;
       remember({ ...original, membershipId: result.membership.id }); setMembership(result.membership);
-      if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : [])); result = await api.reconcile(storeId, result.membership.id); }
+      if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : [])); result = await api.reconcile(storeId, result.membership.id); }
       if (!live.current) return;
       setMembership(result.membership); onMembership(result.membership);
       if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); }

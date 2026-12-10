@@ -1,6 +1,7 @@
 import { savedCustomerContact } from "./fixtures/saved-customer-contact";
 import { act, type ReactNode } from "react";
 import type { CardElementProps } from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndividualApi, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor } from "@pizzaos/testing";
@@ -164,6 +165,46 @@ afterEach(() => {
 });
 
 describe("conferma carta individuale con rilettura concorrente", () => {
+  it("riprende sul conto del tentativo senza confermare con i campi del conto del preventivo", async () => {
+    const { api, state } = fixture();
+    const accountFromQuote = "acct_Preventivo";
+    const accountFromAttempt = "acct_Tentativo";
+    const key = "pk_test_attempt_scope";
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", key);
+    vi.mocked(api.catalog).mockResolvedValue({ ...store, acceptingCards: true, checkoutCard: accountFromQuote });
+    vi.mocked(api.stores).mockResolvedValue([{ ...store, acceptingCards: true, checkoutCard: accountFromQuote }]);
+    const pending: IndividualCheckoutResult = {
+      order: { ...order(), stripeAccount: accountFromAttempt }, stripeAccount: accountFromAttempt, clientSecret: secret,
+    };
+    vi.mocked(api.checkout).mockImplementation(async () => {
+      state.orders = [pending.order];
+      return pending;
+    });
+    vi.mocked(api.reconcile).mockImplementation(async () => {
+      if (stripe.confirm.mock.calls.length === 0) return pending;
+      const paid = { ...order("paid", 5), stripeAccount: accountFromAttempt };
+      state.orders = [paid];
+      return { order: paid };
+    });
+
+    const { fields } = await prepareFirstCheckout(api);
+    expect(loadStripe).toHaveBeenCalledWith(key, { locale: "it", stripeAccount: accountFromQuote });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga/ })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
+    await waitFor(() => expect(loadStripe).toHaveBeenCalledWith(key, { locale: "it", stripeAccount: accountFromAttempt }));
+    await waitFor(() => expect(screen.getByLabelText("Carta compilata di prova")).not.toBe(fields));
+    expect(stripe.confirm).not.toHaveBeenCalled();
+    expect(instance(fields).active).toBe(false);
+
+    const resumedFields = await fillCard();
+    fireEvent.click(await screen.findByRole("button", { name: /Riprendi pagamento esistente|Completa pagamento esistente|Recupera pagamento/i }));
+    await screen.findByRole("link", { name: "Segui l'ordine" });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(stripe.confirm).toHaveBeenCalledOnce();
+    expect(stripe.confirm).toHaveBeenCalledWith(instance(resumedFields).id, secret, cardValue);
+    expectNoCardStorage();
+  });
+
   it.each(["processing", "requires_action"] as const)("conferma una sola volta i campi compilati se orders espone %s prima della risposta checkout", async payment => {
     const { api } = fixture();
     const creating = deferred<IndividualCheckoutResult>();

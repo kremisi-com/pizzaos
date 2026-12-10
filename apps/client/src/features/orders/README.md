@@ -25,3 +25,5 @@ La composizione può fornire `OrderPushApi` per riprendere l’attivazione delle
 Nello storico operativo lo stato compare nella colonna destra sotto il totale. «Riordina» è un pulsante solo testo, senza bordo e in colore secondary della sede, allineato a destra sulla stessa riga di «Vedi dettagli». Aprire i dettagli non sposta il riordino sotto il contenuto; focus da tastiera e blocchi durante comandi o pagamenti irrisolti restano disponibili.
 
 Nel dettaglio operativo, «Aggiorna note» e «Aggiungi prodotti» condividono una riga a larghezza piena; la singola azione disponibile si estende sulla riga. «Annulla ordine» occupa la riga successiva con il bordo rosso semantico, indipendente dalla palette della sede.
+
+Il dettaglio operativo di una consegna completata monta la mancia all'apertura e usa `CustomerTipApi`. La selezione e Stripe Elements appartengono alla mancia. Reload e riconciliazione usano il tentativo dell'ordine. [Flusso cliente](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna).

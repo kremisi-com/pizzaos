@@ -54,7 +54,7 @@ Il menu operativo apre il carrello dedicato `/ordina/carrello`; «Vai al checkou
 
 Questa feature possiede presentazione e interazioni del primo flusso individuale cliente. Riceve il port pubblico `IndividualApi` dalla composizione dell'app; non dipende da repository locali, codice di altre app o implementazione del servizio. Gli ordini, i totali, le riserve e i pagamenti sono autorevoli nel servizio checkout.
 
-L'entry pubblico `index.ts` esporta `IndividualStripeFields` e `ConfirmIndividualPayment`: il flusso gruppo riusa questa capability Stripe Elements senza accedere ai componenti privati della feature o introdurre un secondo provider di pagamento.
+L'entry pubblico `index.ts` esporta `IndividualStripeFields`, `confirmScopedCardPayment` e `ConfirmIndividualPayment`: la conferma verifica il conto del tentativo e supporta la ripresa dell’autenticazione Stripe senza raccogliere una nuova carta; il cambio di conto invalida i callback precedenti. Il flusso gruppo riusa questa capability Stripe Elements senza accedere ai componenti privati della feature o introdurre un secondo provider di pagamento.
 
 Per una sede connessa, il catalogo espone disponibilità della carta e riferimento al conto Stripe. Gli Elements usano il conto confermato dal servizio per il tentativo originale, anche nel recupero. Il servizio applica le restrizioni del conto e del canone prima di ammettere nuovi impegni. [Regole di attivazione](../../../../../.agents/product-definition/flows/restaurant-onboarding.md)
 

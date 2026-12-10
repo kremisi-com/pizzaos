@@ -94,7 +94,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
       let result = original ? await api.additions(order.id, original.input) : await api.reconcile(order.id);
       if (result.clientSecret && order.method === "card") {
         if (!confirm.current) throw new Error("Completa il caricamento del pagamento sicuro prima di continuare.");
-        await confirm.current(result.clientSecret, ...(result.stripeAccount ? [result.stripeAccount] as const : []));
+        await confirm.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
         result = await api.reconcile(order.id);
       }
       if (result.order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment))) {

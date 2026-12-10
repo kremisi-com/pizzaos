@@ -216,6 +216,7 @@ export interface IndividualCart {
   benefits?: PromotionSelection;
 }
 export interface IndividualDraft { version: 1; updatedAt: string; cart: IndividualCart; }
+/** Card availability and connected account for the authoritative store. */
 export interface IndividualQuote {
   fingerprint: string; subtotalCents: number; deliveryCents: number; totalCents: number;
   /** Server-calculated 3% benefit on unpaid products after coupons and rewards. */
@@ -233,8 +234,9 @@ export interface IndividualAddition {
   id: string; lines: IndividualLine[]; quote: IndividualQuote; deltaCents: number;
   method: "card" | "cash"; payment: IndividualPaymentStatus; applied: boolean;
   providerIntentId: string | null; refundId: string | null; refundAttempt: number;
-  reservationExpiresAt: string | null; reservationReleased: boolean; createdAt: string;
+  /** Stripe account of the original attempt. Omitted for historical platform payments. */
   stripeAccount?: string;
+  reservationExpiresAt: string | null; reservationReleased: boolean; createdAt: string;
 }
 export interface IndividualOrder {
   settlement?: import("./order-settlement").OrderSettlementSummary;
@@ -244,16 +246,23 @@ export interface IndividualOrder {
   createdAt: string; submittedAt: string | null; acceptanceDeadline: string | null;
   reservationExpiresAt: string | null; reservationReleased: boolean;
   unavailableProductIds: string[]; providerIntentId: string | null; refundId: string | null;
+  /** Stripe account of the original attempt. Omitted for historical platform payments. */
+  stripeAccount?: string;
   refundAttempt: number; revision: number;
   additions?: IndividualAddition[];
-  stripeAccount?: string;
 }
 export interface IndividualCheckout {
   cart: IndividualCart; fingerprint: string; phone: string; method: "card" | "cash";
   /** Reused for retries of identical input; never replaced after an uncertain result. */
   idempotencyKey: string;
 }
-export interface IndividualCheckoutResult { order: IndividualOrder; clientSecret?: string; stripeAccount?: string; }
+export interface IndividualCheckoutResult {
+  order: IndividualOrder;
+  clientSecret?: string;
+  /** Scope of the pending confirmation, including when it belongs to an addition. */
+  stripeAccount?: string;
+  authenticationRequired?: boolean;
+}
 export type IndividualOrderAction = "accept" | "wait_for_customer" | "cancel" | "prepare" | "ready" | "dispatch" | "complete" | "retry_refund";
 export interface DispatchAssignment { riderId: string; assignedAt: string; }
 export interface DeliveryDispatchAction {

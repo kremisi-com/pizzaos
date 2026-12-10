@@ -68,3 +68,13 @@ Si invia al massimo un punto ogni 5 secondi, dalla pagina visibile e online. Una
 ## Rider di prova tramite MCP
 
 Nel collaudo sandbox, un operatore della sede indica esplicitamente email e nome del rider di prova già configurato nel runtime. Il servizio abilita il rider per la sede in modo ripetibile, senza concedere un accesso operatore. Il comando di partenza controlla revisione, assegnazione attesa e rider attivo della sede, poi assegna e avanza nello stesso commit. Il completamento della consegna usa l’identità rider di prova e ricontrolla dentro la transazione l’assegnazione attuale e l’abilitazione. Dopo un conflitto o una risposta persa, la lettura restituisce stato, revisione e assegnazione osservata. [Test indipendenti](../../../services/checkout-api/src/mcp-sandbox-orders.contract.test.ts).
+
+## Mance e liquidazioni
+
+In **Integrazioni → Stripe**, il team PizzaOS autorizza il collegamento per sede. Il gestore completa l’onboarding ospitato da Stripe. Dallo stesso collegamento dipendono carta al checkout e mance dopo consegna. Quando il conto è sospeso, nuovi addebiti sono indisponibili e i rimborsi dei movimenti esistenti usano il conto originario.
+
+In **Consegne → Mance**, un gestore della sede consulta gli incassi e filtra per rider e stato. La quota rider è calcolata sul lordo. Il locale sostiene le commissioni Stripe, riceve il pagamento sul proprio conto e paga il rider esternamente. Il gestore può registrare il pagamento già eseguito. Il servizio verifica revisione, autorizzazione e importo liquidabile nella stessa transazione e conserva data e operatore. Una risposta persa si risolve rileggendo la voce esatta, anche se il filtro corrente la esclude. Un rider disattivato resta associato ai movimenti precedenti.
+
+Una mancia rimborsata integralmente esce dal dovuto. Rimborso parziale e contestazione sospendono la liquidazione. Se il locale ha già registrato il pagamento al rider, lo storico conserva quel movimento e mostra lo stato della rettifica.
+
+Il team PizzaOS abilita l'incasso per sede con la configurazione riservata al servizio. [Attivazione e verifica Connect](../../../services/checkout-api/pilot-operations.md#attivazione-delle-mance-stripe-connect) · [Test PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Recupero nel pannello](../../../apps/admin/src/test/delivery-tip-ledger.test.tsx).

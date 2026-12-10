@@ -7,7 +7,7 @@ import { OperationalOrdersScreen } from "../features/orders";
 import { beginOrderModification, IndividualStripeFields, type ConfirmIndividualPayment } from "../features/individual-ordering";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createOrderPushApi } from "./api/order-push-api";
-import { createCustomerDeliveryTrackingApi, createIndividualApi } from "./api/individual-api";
+import { createCustomerDeliveryTrackingApi, createCustomerTipApi, createIndividualApi } from "./api/individual-api";
 import { useCustomerOrderUpdates } from "./use-customer-order-updates";
 import { reorderCustomerOrder } from "./reorder-customer-order";
 
@@ -58,7 +58,7 @@ function ExistingOrderPayment({ api, order, onChanged }: { api: IndividualApi; o
     try {
       const current = await api.reconcile(order.id);
       if (current.clientSecret && confirm.current) {
-        await confirm.current(current.clientSecret, current.stripeAccount);
+        await confirm.current(current.clientSecret, ...(current.stripeAccount ? [{ stripeAccount: current.stripeAccount }] as const : []));
         await api.reconcile(order.id);
       }
       await onChanged();
@@ -83,9 +83,10 @@ export function CustomerOrdersShell({ followOnly = false }: { followOnly?: boole
   const api = useMemo(() => createIndividualApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const trackingApi = useMemo(() => createCustomerDeliveryTrackingApi(), []);
+  const tipApi = useMemo(() => createCustomerTipApi(), []);
   const groups = useMemo(() => createGroupOrderingApi(), []);
   const updates = useCustomerOrderUpdates();
-  return <OperationalOrdersScreen api={api} pushApi={followOnly ? undefined : pushApi} trackingApi={trackingApi} {...updates}
+  return <OperationalOrdersScreen api={api} pushApi={followOnly ? undefined : pushApi} trackingApi={trackingApi} tipApi={tipApi} {...updates}
     onReorder={followOnly ? undefined : order => reorderCustomerOrder(api, localStorage, order, groups)}
     renderPaymentRecovery={followOnly ? (order, onChanged) => <ExistingOrderPayment api={api} order={order} onChanged={onChanged} /> : undefined}
     renderAdditions={followOnly ? undefined : order => <CustomerOrderAdditions api={api} groups={groups} order={order} />} />;

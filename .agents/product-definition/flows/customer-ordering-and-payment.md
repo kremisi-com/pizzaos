@@ -302,3 +302,17 @@ La garanzia riguarda il listino. Scorte, fasce, consegna e benefici si verifican
 L’operatore autorizzato della sede test può provare ritiro in contanti, ritiro carta e consegna carta con un cliente dedicato configurato nel server. Preventivo e checkout applicano disponibilità, riserve, fasce, costo e minimo di consegna canonici. La prova usa un UUID persistente e circoscritto alla sede e all’operatore. Dopo un esito incerto si rilegge la prova con lo stesso UUID. L’eventuale retry del checkout conserva impronta e input. Il collaudo crea ordini di test nello storico canonico e applica le normali transizioni su riserve e scorte.
 
 Per la carta, la conferma verifica il PaymentIntent nel sandbox prima di chiamare Stripe con una chiave idempotente legata all’intento. Il servizio riconcilia l’ordine tramite il percorso ordinario. La prova riporta soltanto esiti e identificativi operativi e distingue la conferma provider dall’esito letto dalla prospettiva del cliente di prova. Browser, autenticazione interattiva, 3D Secure e notifiche hanno prove dedicate. [Contratto e recupero](../../design/2026-12-10-mcp-pilot-sandbox/orders/CONTRACT_DESIGN.md) · [Test MCP](../../../services/checkout-api/src/mcp-sandbox-orders.contract.test.ts).
+
+## Incasso Stripe della sede
+
+Con carta, ordine individuale, aggiunte, quote e saldo di gruppo sono addebitati direttamente sul conto Stripe Connect della sede. La carta è disponibile quando il collegamento autorizzato è attivo e il conto è idoneo. In caso di conto indisponibile, il cliente può usare i contanti dove la sede li prevede. Un totale a zero non richiede un addebito. A ogni tentativo è associato il conto originario per recuperi, annullamenti e rimborsi, anche dopo una sospensione. [Piano e contratti](../../design/2026-12-08-stripe-connect-per-sede/design.md)
+
+## Mancia dopo la consegna
+
+Nello storico operativo, l'intestatario di una consegna completata può aprire **Lascia una mancia** dal dettaglio. Negli ordini di gruppo la scelta spetta all'organizzatore. Vale anche per gli ordini pagati in contanti e per le consegne anteriori all'attivazione, senza scadenza. La sede deve avere l’incasso abilitato sullo stesso conto Stripe Connect degli ordini. Una consegna senza rider registrato consente la quota al locale.
+
+Gli importi rapidi sono 1 €, 2 € e 5 €. L'importo personalizzato va da 1 € a 20 € al centesimo. Le quote sono mostrate prima dell'addebito. Dividendo 3,01 € fra entrambi, 1,51 € spettano al rider e 1,50 € al locale. Il pagamento usa carta, sul conto Stripe Connect della sede, in una transazione distinta dall'ordine e dai punti fedeltà.
+
+Il cliente può recuperare lo stesso pagamento dopo ricarica, autenticazione 3DS, risposta persa o apertura in un'altra scheda. Un tentativo in verifica viene riletto e una scelta diversa richiede prima che l'annullamento del tentativo precedente sia confermato. Dopo l'incasso confermato, lo storico presenta l'importo e le quote. Il registro conserva l'unico incasso riuscito anche in caso di rimborso.
+
+[Contratto HTTP e scenari PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Percorso browser con API di pagamento simulata](../../../tests/e2e/customer-orders.spec.ts) · [Liquidazione](operations-and-delivery.md#mance-e-liquidazioni).

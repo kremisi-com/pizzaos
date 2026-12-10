@@ -2,6 +2,8 @@
 // Independent HTTP acceptance tests: public factory/options and wire contract only.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import Stripe from "stripe";
+import { createConnectTipWebhook } from "./delivery-tips/stripe";
 import type { IndividualActor } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
 import { buildOrderingApp } from "./http-app";
@@ -33,6 +35,26 @@ const openApps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(openApps.splice(0).map((app) => app.close())); });
 
 describe("individual ordering HTTP boundary", () => {
+  it("verifies the raw Connect delivery tip webhook without accepting the ordering signing secret", async () => {
+    const stripe = new Stripe("sk_test_fixture");
+    const providerEvent = vi.fn(async () => {});
+    const connectWebhook = createConnectTipWebhook(stripe, "whsec_connect_fixture", false, { providerEvent });
+    const webhook = vi.fn(async () => {});
+    const app = buildOrderingApp({ service: fakeService(), authenticate: async () => null, authorizeProxy: () => false,
+      webhook, connectWebhook });
+    openApps.push(app);
+    const event = { type: "payment_intent.succeeded", account: "acct_roma", livemode: false,
+      data: { object: { object: "payment_intent", id: "pi_tip", metadata: { pizzaosDeliveryTipId: "tip" } } } };
+    const payload = JSON.stringify(event, null, 2);
+    const send = (secret: string) => app.inject({ method: "POST", url: "/v1/stripe/connect-webhook", payload, headers: {
+      "content-type": "application/json", "stripe-signature": stripe.webhooks.generateTestHeaderString({ payload, secret })
+    } });
+    expect((await send("whsec_connect_fixture")).statusCode).toBe(200);
+    expect((await send("whsec_order_fixture")).statusCode).toBe(400);
+    expect(providerEvent).toHaveBeenCalledWith("acct_roma", "pi_tip", "tip");
+    expect(providerEvent).toHaveBeenCalledTimes(1);
+    expect(webhook).not.toHaveBeenCalled();
+  });
   it("allows anonymous session and catalog discovery, denies anonymous order reads", async () => {
     const service = fakeService();
     const app = buildOrderingApp({ service, authenticate: async () => null }); openApps.push(app);

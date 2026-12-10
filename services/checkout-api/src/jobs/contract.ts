@@ -1,5 +1,5 @@
 /** Server-owned work descriptions. Payloads contain opaque resource IDs only. */
-export type RuntimeJobKind = "order" | "group-payment" | "group-checkout" | "group-settlement" | "email" | "push" | "customer-membership";
+export type RuntimeJobKind = "order" | "group-payment" | "group-checkout" | "group-settlement" | "email" | "push" | "customer-membership" | "delivery-tip";
 
 export interface RuntimeJobSpec {
   key: string;

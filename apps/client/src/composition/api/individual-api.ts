@@ -1,4 +1,4 @@
-import type { CustomerDeliveryTrackingApi, IndividualApi, IndividualAvailability } from "@pizzaos/domain";
+import type { CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualAvailability } from "@pizzaos/domain";
 
 function availabilityPayload(value: unknown): IndividualAvailability | undefined {
   if (!value || typeof value !== "object" || !("storeId" in value) || typeof value.storeId !== "string"
@@ -49,6 +49,16 @@ async function request<T>(path: string, method = "GET", body?: unknown, signal?:
 
 export function createCustomerDeliveryTrackingApi(): CustomerDeliveryTrackingApi {
   return { read: (orderId, signal) => request(`/orders/${encodeURIComponent(orderId)}/tracking`, "GET", undefined, signal) };
+}
+
+export function createCustomerTipApi(): CustomerTipApi {
+  const path = (orderId: string) => `/orders/${encodeURIComponent(orderId)}/tip`;
+  return {
+    read: orderId => request(path(orderId)),
+    start: (orderId, input) => request(path(orderId), "POST", input),
+    reconcile: orderId => request(`${path(orderId)}/reconcile`, "POST", {}),
+    cancel: (orderId, tipId) => request(`${path(orderId)}/cancel`, "POST", { tipId })
+  };
 }
 
 export function createIndividualApi(): IndividualApi {
