@@ -53,6 +53,16 @@ Il superadmin assegna una sola etichetta pubblica univoca e immutabile per sede;
 
 Nel calendario, selettore del giorno da copiare e pulsante sono allineati alla base e separati dalla griglia; se lo spazio non basta, il pulsante va a capo. La cella «Ora» occupa la prima colonna dell’intestazione; orario e capacità sono disposti su due righe nella fascia per contenere i controlli nella colonna. Verifica locale del CSS in browser con struttura rappresentativa del form a 1536, 1238 e 390 px; nessuna nuova verifica online.
 
+
+### Logo della sede tramite MCP
+
+Nell’ambiente test, l’operatore assegnato alla sede o il superadmin può preparare il logo con ordini disattivati. `store_logo_upload` accetta PNG, JPEG o WebP statico in base64 fino a 2 MiB e richiede `authorized: true`. Il servizio valida il file, lo ottimizza preservando le proporzioni e lo salva come media privato della sede. Ripetendo il caricamento dello stesso file si ottiene lo stesso ID.
+
+`store_profile_save` attiva `changes.logoImageId` con la revisione corrente e i controlli del Profilo. L’omissione preserva il logo, null lo rimuove. La sostituzione azzera il ritaglio e conserva il colore. Un ID inesistente o di un’altra sede viene rifiutato. `store_read` espone riferimento, colore, ritaglio e revisione. Dopo un esito incerto, l’operatore rilegge la stessa sede prima di riprovare. Un logo cambiato nel frattempo richiede una scelta esplicita. Una risposta riferita alla sede precedente o a una lettura iniziata prima della scrittura non conferma l’attivazione.
+
+Verifiche di contratto in `services/checkout-api/src/mcp-store-logo.contract.test.ts`. Dopo l’attivazione, la resa su mobile e desktop si verifica sul sito cliente.
+
+
 ## Salvataggi concorrenti
 
 Gli aggiornamenti remoti riallineano Profilo e Magazzino quando il form è pulito. Con modifiche locali, richieste pendenti o errori, il form conserva la bozza e la sua versione di confronto: un altro operatore che cambia lo stesso campo produce il normale conflitto, senza sovrascrivere la bozza o il salvataggio remoto. Uscire con modifiche non salvate richiede conferma per cambio tab/sede, collegamenti e Indietro; chiusura e ricaricamento usano il controllo nativo del browser. La conferma annullata conserva la coda, quella accettata consente l'uscita senza creare una bozza persistente. Copertura locale: `apps/admin/src/test/unsaved-navigation.test.tsx`; browser a due operatori: `tests/menu-ordering/autosave-navigation.spec.ts`.

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Caricamento e attivazione del logo della sede tramite MCP",
+      "reason": "Il pilota test riusa la validazione dei loghi, il deposito privato della sede e il salvataggio revisionato del Profilo.",
+      "coverage": "exposed",
+      "tools": [
+        "store_logo_upload",
+        "store_profile_save",
+        "store_read"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "60444a407118e7577ad4372e452bc417bcdbe614f90a9f00d980ca7cdcde387d"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "da2f90638da4d32ef202e43474628750545e5a7c25f0bf13f93fd8a82f1915ed"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "c49347b2911e6e887679ba3c82e0feb70b9411ce4c549a451c3afb53826c863a"
+        }
+      ]
+    }
+  ]
+}

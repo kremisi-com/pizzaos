@@ -9,6 +9,7 @@
     "packages/domain/src/inventory.ts": "472046d3b71598d151fbab07e6b9547d2ddc518c587f703832afadb74f47c1f1",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
+    "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",
     "packages/domain/src/store-promotions.ts": "28fb855735847449f6b0226343b2eabce5ba78a096ed8340396e874cf4c4b27c",
     "services/checkout-api/src/menu-http.ts": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b"
   },
@@ -33,11 +34,12 @@
     "promotion_publish": "eae3af725488251ab1121f33e52a34abc6a4f766538bc8aaf6af330d607f1b56",
     "promotion_save": "8873ea4322cee78257ed9f494622a790bb3b79b15cc327517df64f1d3f1e39f6",
     "store_address_search": "b2d7e3047a5dd94c05bf063bdac3d3d6a4680e157a160d0e856c1dfe69de6bd7",
-    "store_create": "064a34a80ef67b8c7247e8326194394b73b2d4483c3bfe1d193b375befda64b2",
+    "store_create": "a3247736944fd06ff8538d2e3ea7d59b0eeabac44b84b997782a9de8a669652a",
+    "store_logo_upload": "8c760428d3b045f64c31560038a5ce73af0b128e4d0413c749de88455150ec8a",
     "store_operator_grant": "5a29b613cc3c0c52f2f6b1c1b1f52f9c59586e2daaad01a421e10c1e0b38bc98",
-    "store_profile_save": "fd2e900d194082b939d81acf2f93bf918cc51aeab0b5a7fde3418b612a6d9100",
-    "store_read": "cc96ef34a4a8d7b00218cc27bca58a84e838b031cbed21f2d99ff7fbe7585727",
-    "store_search": "139795768b1b222082d97f093f479c5dc9699c34a76ffbfab90cb1434220228b",
+    "store_profile_save": "5a1db8e25df4bd9a47928d767037237e71c046bf7e26e8e2ba10af3a18783d7b",
+    "store_read": "b7ebad4335b322a10debec0ca2d043bd7f6c39240a703c54811ba644defaf74b",
+    "store_search": "d7512a5b3a9c309825486930d0b5c8a45f79663e40ed78e94c69f2868c2b035b",
     "storefront_verify": "2d630a8ec4b1e68b89e93a7848e5c28d3d8bdf527ddf9ddbd24848d52ba767ce"
   },
   "version": "1.0.0"

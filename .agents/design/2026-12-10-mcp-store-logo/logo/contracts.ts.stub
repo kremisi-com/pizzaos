@@ -1,0 +1,21 @@
+export interface StoreLogoUploadInput {
+  storeId: string;
+  mimeType: "image/png" | "image/jpeg" | "image/webp";
+  base64: string;
+  authorized: true;
+}
+
+/** Saves private optimized media and returns the same ID when the same file is retried in the same store. */
+export declare function storeLogoUpload(input: StoreLogoUploadInput): Promise<{ imageId: string }>;
+
+/** Activates or removes the logo in a revision-checked profile write. Omission preserves it. */
+export interface StoreProfileLogoChanges {
+  logoImageId?: string | null;
+}
+
+/** Projects the active reference and presentation from a confirmed read or write. */
+export interface StoreLogoProfile extends StoreProfileLogoChanges {
+  configurationRevision?: string;
+  logoBackgroundColor?: string | null;
+  logoCrop?: { x: number; y: number; zoom: number } | null;
+}

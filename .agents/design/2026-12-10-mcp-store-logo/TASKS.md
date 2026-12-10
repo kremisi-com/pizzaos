@@ -1,0 +1,1 @@
+- [x] **logo**: Caricamento privato e ripetibile, associazione revisionata e rilettura MCP.
