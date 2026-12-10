@@ -55,6 +55,8 @@ export const MCP_TOOLS = {
     `${domain}/inventory.ts#StoreProfileApi.saveProfile`, configuration, ["store-configuration-concurrency.test.ts", "store-subdomains.test.ts"]),
   store_operator_grant: tool("Assegna l’accesso operatore all’email indicata dopo richiesta esplicita.", "store", "superadmin", true,
     individual("invite"), access, ["auth-runtime.test.ts"]),
+  inventory_set_stock: tool("Imposta la scorta assoluta di un ingrediente, anche ad ordini aperti. Rileggi prima store_read e usa la scorta attesa, anche se null. Rileggi dopo il salvataggio o se la risposta va persa.", "store", "operator", true,
+    `${domain}/inventory.ts#InventoryApi.saveInventory`, configuration, ["inventory-writes.contract.test.ts", "mcp-commercial-demo.contract.test.ts"]),
   menu_read: tool("Legge menu pubblicato, bozze e revisione della sede.", "store", "operator", false,
     menu("workspace"), catalog, ["menu-publication-preview.contract.test.ts"]),
   menu_update_published: tool("Salva subito le modifiche esplicitamente richieste sul menu attivo, anche ad ordini aperti. Leggi prima menu e valori attesi. Usa gli ID nei percorsi: prodotti comuni in products, pizze in pizzaCatalog.tastes o pizzaCatalog.formulas, supplementi al componente sorgente.", "store", "operator", true,

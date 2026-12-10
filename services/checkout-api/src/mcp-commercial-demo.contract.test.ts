@@ -78,6 +78,8 @@ async function setup(repository: OrderingRepository = memoryRepository(), seed =
     storeGeocoding: { signingSecret: "mcp-fixture-signing-secret", search: async () => [location] },
   };
   const service = createOrderingService(options);
+  const inventory = service.inventory;
+  if (!inventory) throw new Error("Magazzino di prova non disponibile.");
   const offers = createStorePromotionsService(options);
   const admissions: string[] = [];
   const generation = media && images ? createImageGenerationService({
@@ -95,7 +97,11 @@ async function setup(repository: OrderingRepository = memoryRepository(), seed =
     await service.invite(root, "store-b", outsider.email);
   }
   const storeA = await service.catalog("store-a", root);
-  const app = buildOrderingApp({ service, authenticate: async () => null, diagnostics: createDiagnostics({ level: "silent" }) });
+  const logs: string[] = [];
+  const app = buildOrderingApp({
+    service, authenticate: async () => null,
+    diagnostics: createDiagnostics({ stream: { write: line => logs.push(line) } }),
+  });
   const resource = "http://127.0.0.1/mcp";
   const actors = new Map([["operator-token", operator], ["outsider-token", outsider], ["root-token", root], ["customer-token", customer]]);
   const publicReads: string[] = [];
@@ -162,7 +168,7 @@ async function setup(repository: OrderingRepository = memoryRepository(), seed =
     ingredients,
     draft,
   };
-  return { app, connect, service, repository, storeA, input, actors, publicReads, generation, admissions };
+  return { app, connect, service, inventory, repository, storeA, input, actors, publicReads, generation, admissions, logs };
 }
 
 const call = (client: Client, name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
@@ -181,6 +187,91 @@ async function preview(client: Client, input: Awaited<ReturnType<typeof setup>>[
   });
   return { ...input, fingerprint: result.fingerprint };
 }
+
+describe("MCP Magazzino", () => {
+  const updateStock = {
+    storeId: "store-a", ingredientId: "dough", expected: 1000, value: 100,
+  };
+
+  it("espone e salva una scorta numerica con ordini aperti, per la sola sede autorizzata", async () => {
+    const f = await setup();
+    await f.service.saveStore(root, { ...f.storeA, acceptingOrders: true });
+    const client = await f.connect();
+    expect((await client.listTools()).tools).toContainEqual(expect.objectContaining({
+      name: "inventory_set_stock", annotations: expect.objectContaining({ readOnlyHint: false }),
+    }));
+    expect(success(await call(client, "capabilities", { storeId: "store-a" })).tools).toContainEqual({
+      name: "inventory_set_stock", permission: "operator", available: true,
+    });
+    error(await call(client, "inventory_set_stock", { ...updateStock, storeId: "store-b" }), "forbidden");
+    const result = await call(client, "inventory_set_stock", updateStock);
+    const saved = success(result);
+    expect(saved).toEqual({ storeId: "store-a", ingredientId: "dough", stock: 100, requestId: expect.any(String) });
+    expect(f.logs.map(line => JSON.parse(line) as unknown)).toContainEqual(expect.objectContaining({
+      operation: "inventory_set_stock", code: "committed", requestId: saved.requestId,
+      actorId: operator.id, storeId: "store-a", ingredientId: "dough",
+    }));
+    expect(success(await call(client, "store_read", { storeId: "store-a" })).ingredients)
+      .toContainEqual(expect.objectContaining({ id: "dough", stock: 100 }));
+    expect((await f.service.catalog("store-b", root)).ingredients[0].stock).toBe(1000);
+  });
+
+  it("conserva campi indipendenti e segnala conflitti senza rebase silenzioso", async () => {
+    const f = await setup();
+    const client = await f.connect();
+    await f.inventory.save(operator, "store-a", {
+      updates: [{ ingredientId: "dough", changes: { name: { expected: "Impasto", value: "Impasto speciale" } } }],
+      creations: [],
+    });
+    const results = await Promise.all([
+      call(client, "inventory_set_stock", updateStock),
+      call(client, "inventory_set_stock", { ...updateStock, value: 200 }),
+    ]);
+    const applied = results.find(item => !item.isError);
+    const rejected = results.find(item => item.isError);
+    expect(applied).toBeDefined();
+    expect(rejected).toBeDefined();
+    error(rejected!, "revision_conflict");
+    const inventory = (await f.service.catalog("store-a", root)).ingredients;
+    expect(inventory[0]).toMatchObject({ name: "Impasto speciale", stock: success(applied!).stock });
+  });
+
+  it("rispetta riserve di gruppo e rifiuta input estranei alla scorta", async () => {
+    const f = await setup();
+    const client = await f.connect();
+    await f.repository.transact(state => {
+      state.groupReservations = { group: { storeId: "store-a", recipe: { dough: 1 } } };
+    });
+    const blocked = await call(client, "inventory_set_stock", { ...updateStock, value: 0 });
+    error(blocked, "inventory_changed");
+    expect(data(blocked)).toMatchObject({ requestId: expect.any(String) });
+    expect(f.logs.map(line => JSON.parse(line) as unknown)).toContainEqual(expect.objectContaining({
+      operation: "inventory_set_stock", code: "inventory_changed", actorId: operator.id,
+    }));
+    error(await call(client, "inventory_set_stock", { ...updateStock, ingredientId: "assente" }), "not_found");
+    for (const invalid of [{ value: -1 }, { value: 1.5 }, { value: "100" }, { value: null }, { value: 100000001 }, { name: "Altro" }]) {
+      const rejected = await call(client, "inventory_set_stock", { ...updateStock, ...invalid });
+      expect(rejected.isError).toBe(true);
+      expect(data(rejected)).toMatch(/-32602: Input validation error/);
+    }
+    expect((await f.service.catalog("store-a", operator)).ingredients[0].stock).toBe(1000);
+  });
+
+  it("rilegge dopo risposta persa e distingue zero da null", async () => {
+    const f = await setup();
+    await f.inventory.save(operator, "store-a", {
+      updates: [{ ingredientId: "dough", changes: { stock: { expected: 1000, value: null } } }],
+      creations: [],
+    });
+    const interrupted = await f.connect("operator-token", "inventory_set_stock");
+    const input = { ...updateStock, expected: null, value: 0 };
+    await expect(call(interrupted, "inventory_set_stock", input)).rejects.toThrow();
+    const client = await f.connect();
+    expect(success(await call(client, "store_read", { storeId: "store-a" })).ingredients)
+      .toContainEqual(expect.objectContaining({ id: "dough", stock: 0 }));
+    error(await call(client, "inventory_set_stock", input), "revision_conflict");
+  });
+});
 
 async function postgresRepositories() {
   const database = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
