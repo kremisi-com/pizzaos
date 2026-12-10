@@ -2,7 +2,7 @@
 
 ## Integrazione dei branch — 10 dicembre 2026
 
-La candidata integra mance e liquidazioni sul conto Stripe canonico dell’onboarding, OAuth duraturo Dot, apertura e collaudo sandbox MCP, stime degli import e istruzioni per ricette/allergeni. Conserva garanzia prezzi, assegnazione esplicita rider e disponibilità della carta di main. Include anche la correzione dei lock onboarding e la simulazione delle build frontend evitabili. [Perimetro, verifiche e stato del rilascio](../design/2026-12-10-integrazione-pilota/REVIEW.md). Le prove online dei singoli provider rimangono attribuite alle versioni registrate nel registro del servizio.
+Il rilascio integra mance e liquidazioni sul conto Stripe canonico dell’onboarding, OAuth duraturo Dot, apertura e collaudo sandbox MCP, stime degli import e istruzioni per ricette/allergeni. Conserva garanzia prezzi, assegnazione esplicita rider e disponibilità della carta di main. Include anche la correzione dei lock onboarding e la simulazione delle build frontend evitabili. Test locali e rilascio coordinato riusciti; i collegamenti ChatGPT precedenti richiedono un nuovo consenso con scelta della sede. [Perimetro, verifiche e stato del rilascio](../design/2026-12-10-integrazione-pilota/REVIEW.md). Le prove online dei singoli provider rimangono attribuite alle versioni registrate nel registro del servizio.
 
 
 ## Profilo cliente, campagne e piani — incremento locale del 4 dicembre 2026

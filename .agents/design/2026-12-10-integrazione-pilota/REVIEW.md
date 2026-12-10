@@ -26,4 +26,12 @@ Per `group-ordering` il rapporto iniziale contiene 16 casi passati e un errore d
 
 Completate **30 configurazioni browser, 178 scenari distinti**, zero errori irrisolti, skip o flaky: le 28 configurazioni operative, il PoC e la prova aggiuntiva `client-loading` su build dedicata di produzione. La preparazione iniziale di quest'ultima era priva della build richiesta; compilata la directory dedicata, passati tutti i cinque casi. Il test sottodomini chiude il proprio gruppo dalla UI prima della prova indipendente dello storico: in precedenza lasciava attiva la membership dello stesso cliente. I rapporti corretti restano distinti dai tentativi iniziali.
 
-[Riepilogo locale e impronte dei rapporti](acceptance/local-verification.json). Il confronto finale `git cherry` non trova commit non equivalenti rimasti sui branch locali/remoti. Il rilascio coordinato su `main` e la verifica degli alias sono il passo successivo. Nessun rilascio online attestato dalle prove locali.
+[Riepilogo locale e impronte dei rapporti](acceptance/local-verification.json). Il confronto finale `git cherry` non trova commit non equivalenti rimasti sui branch locali/remoti.
+
+## Rilascio online
+
+Il [run 48608107870](https://github.com/kremisi-com/pizzaos/actions/runs/48608107870) conclude con successo verify, migrate e release del commit `8d5ab105e9c1b630dba340bfa3e8c2d6342f0925`. La pipeline verifica i quattro progetti e la stessa SHA prima e dopo la promozione. Migrazione e verifica riguardano il solo database test. Le letture Vercel per hostname confermano admin, client e landing READY sulla stessa SHA; per l'API la prova di associazione è quella del workflow, perché il connettore Vercel non consente l'accesso a quel progetto. Health API e ingressi admin, rider, client e www rispondono 200; rider senza sessione rientra nell'accesso admin. [Evidenza e limiti](acceptance/pilot-release.json).
+
+La chiamata `capabilities` del collegamento MCP Primary precedente restituisce un errore interno del connettore. La lettura aggregata nel database trova solo i vecchi binding e nessun `McpDotConnection`: il nuovo contratto richiede di ricollegare ChatGPT e selezionare la sede. Nessun token letto, nessuna identità o connessione modificata. I log Vercel non sono accessibili al connettore e il fallback CLI non accede al team; non si attribuisce quindi all'API un HTTP500 né si attesta una chiamata MCP autenticata riuscita dopo il rilascio. Il nuovo consenso e il collaudo provider rimangono distinti dalle prove locali e dal deploy.
+
+La chiusura documentale successiva mantiene identici i sorgenti di runtime ed è inviata attraverso il normale workflow, senza escludere controlli o promozioni.

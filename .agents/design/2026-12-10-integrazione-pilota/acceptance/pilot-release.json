@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-10",
+  "environment": "test",
+  "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
+  "workflow": {
+    "url": "https://github.com/kremisi-com/pizzaos/actions/runs/48608107870",
+    "verify": "success",
+    "migrate": "success",
+    "release": "success"
+  },
+  "database": {
+    "project": "calm-glitter-31577798",
+    "branch": "br-rough-butterfly-bgla1pdz",
+    "name": "pizzaos_test",
+    "verification": "CI migration and runtime-role schema verification succeeded before staging and promotion"
+  },
+  "api": {
+    "host": "api.pizzaos.app",
+    "verification": "Coordinated workflow inspected candidate SHA/team/project, promoted it and confirmed the production target. Health returned 200. Independent API deployment metadata/logs were unavailable to the connected Vercel account."
+  },
+  "frontends": [
+    {
+      "host": "admin.pizzaos.app",
+      "id": "dpl_55KDZ2i81RkjEmbUFkhvJcpfYP3r",
+      "state": "READY",
+      "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
+      "verification": "Vercel lookup by public hostname after promotion"
+    },
+    {
+      "host": "client.pizzaos.app",
+      "id": "dpl_BiK7Ly2yxa7Saetuqch89Q5pTq1L",
+      "state": "READY",
+      "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
+      "verification": "Vercel lookup by public hostname after promotion"
+    },
+    {
+      "host": "www.pizzaos.app",
+      "id": "dpl_DJUeEvU15cj7qwRCLUiGMXQ4BNbt",
+      "state": "READY",
+      "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
+      "verification": "Vercel lookup by public hostname after promotion"
+    }
+  ],
+  "http": [
+    {
+      "url": "https://api.pizzaos.app/health",
+      "status": 200
+    },
+    {
+      "url": "https://admin.pizzaos.app",
+      "status": 200
+    },
+    {
+      "url": "https://admin.pizzaos.app/rider",
+      "status": 200,
+      "redirect": "https://admin.pizzaos.app/"
+    },
+    {
+      "url": "https://client.pizzaos.app",
+      "status": 200
+    },
+    {
+      "url": "https://www.pizzaos.app",
+      "status": 200
+    }
+  ],
+  "mcp": {
+    "status": "new consent required for existing ChatGPT connections",
+    "observed": "Primary capabilities returned connector -32603; no authenticated tool success claimed.",
+    "databaseRead": "Only legacy McpAuthBinding records; no McpDotConnection records. No tokens or user identifiers read or changed.",
+    "contract": "New ChatGPT verification requires McpDotConnection from a consent with a selected store. Existing connections require reconnection.",
+    "diagnosticLimit": "Vercel runtime logs connector returned403; scoped CLI fallback failed scope lookup. No HTTP500 or provider failure inferred from connector error."
+  },
+  "limitations": [
+    "No new live order, payment, email or physical push-delivery validation.",
+    "HTTP200 and deployment readiness do not attest full authenticated product flows."
+  ]
+}
