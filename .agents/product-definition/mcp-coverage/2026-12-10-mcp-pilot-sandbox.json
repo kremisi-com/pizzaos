@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Configurazione, apertura e collaudo ordini del pilota sandbox",
+      "reason": "I tool riusano il profilo revisionato, la verifica anonima del sito, il checkout canonico, Stripe test e i ruoli di sede. Login interattivo, resa visiva e notifiche conservano verifiche indipendenti.",
+      "coverage": "exposed",
+      "tools": [
+        "store_profile_save",
+        "storefront_verify",
+        "store_sandbox_activate",
+        "storefront_sandbox_verify",
+        "sandbox_order_quote",
+        "sandbox_order_checkout",
+        "sandbox_order_read",
+        "sandbox_order_pay",
+        "sandbox_rider_enable",
+        "sandbox_order_advance"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "36b529c0b0db22462b51a41d2528a992aee5efd22275ddffa759f2eaf2cc3271"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "ab1dc48e8bcfa7e31aac88b85f52feeb2d128a1f3dcd8ed0533ec11890fca509"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/conversion.ts",
+          "digest": "382508645c579d11cd2ba8d50bb83cc57400e093d316c6df35742868a52f34e5"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "13ead4b0fe78d3f5e1ab992a7fb90a2df9172375a094cd60691aacadbbbca602"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "07f7f9ccb447de9f9ec410c376cb5ca9d5a249fa3bff6c4551604c7364d1fe7b"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "d1eee61b3fa04655282a5bad957c94a3aa631ba8b46684c1fb6beb99f08a3622"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/sandbox-orders.ts",
+          "digest": "c4a160209032eac37ec53d1845287343827df87cf230c2fb80e599e75ad9f31c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/sandbox-runtime.ts",
+          "digest": "09b71ababf7e16d3e572780ad70bc3d5c135dcc7ad6416c66ed58b3a562df768"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "d08e335c645916b58256e891eb76947b01b0dbfd07809c51413434a631267bf6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "6eecbb38426947ccf42bb81fc56cd6c8b580c3c3a7502c766080e2f96adc8059"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "e894e67a55b8e312118a798db3ca19582d3a5c8a5dfa09537efd7a48408061ed"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "ba4505297caa5d888c6a489e9eb9558630c00aea4247ff62477a4c1ef68dd3c2"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "86f9910c59d5488eb07835afde62db756236a6fe657c5dcdba6e6ce897e57101"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "d73072f43e3198edf5f3a001a0fba2f8af0f3eafd42329d81e3fedeb056277af"
+        }
+      ]
+    }
+  ]
+}

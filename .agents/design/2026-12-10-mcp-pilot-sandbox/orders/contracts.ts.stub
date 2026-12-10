@@ -1,0 +1,25 @@
+import type { DispatchAssignment, IndividualCart, IndividualOrder, IndividualQuote } from "@pizzaos/domain";
+
+type Cart = Pick<IndividualCart, "mode" | "slotId" | "notes" | "address" | "lines">;
+interface StoreTarget { storeId: string; }
+interface Trial extends StoreTarget { requestId: string; }
+interface Result {
+  order: Pick<IndividualOrder, "id" | "storeId" | "revision" | "status" | "method" | "payment"> & {
+    mode: IndividualCart["mode"]; totalCents: number; customerEvidence: "canonical_test_identity";
+    stripeEvidence: "not_applicable" | "pending" | "test_payment_reconciled";
+    customerStatus?: IndividualOrder["status"]; assignment?: DispatchAssignment | null;
+  };
+}
+
+declare function sandbox_order_quote(input: StoreTarget & { cart: Cart }): Promise<
+  Pick<IndividualQuote, "fingerprint" | "totalCents" | "subtotalCents" | "deliveryCents" | "slotId" | "slotStartsAt">
+>;
+/** Ripete la richiesta originale senza creare un secondo ordine. */
+declare function sandbox_order_checkout(input: Trial & { cart: Cart; fingerprint: string; method: "card" | "cash"; confirm: true }): Promise<Result>;
+declare function sandbox_order_read(input: Trial): Promise<Result | { order: null }>;
+declare function sandbox_order_pay(input: Trial & { confirm: true }): Promise<Result>;
+declare function sandbox_rider_enable(input: StoreTarget & { email: string; name: string; confirm: true }): Promise<{ riderId: string; active: true }>;
+declare function sandbox_order_advance(input: Trial & { revision: number } & (
+  { action: "accept" | "prepare" | "ready" | "complete" }
+  | { action: "dispatch"; riderId: string; expectedAssignment: DispatchAssignment | null }
+)): Promise<Result>;

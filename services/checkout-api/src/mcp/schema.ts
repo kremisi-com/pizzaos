@@ -10,7 +10,24 @@ export const entryInput = z.strictObject({ storeId: id, draftId: id, productId: 
 export const generationInput = entryInput.extend({ requestId: z.uuid(), sourceImageId: id.optional(), instructions: z.string().max(1000).optional() });
 export const palette = z.strictObject({ primary: z.string().regex(/^#[0-9A-Fa-f]{6}$/), secondary: z.string().regex(/^#[0-9A-Fa-f]{6}$/) });
 export const publicEmail = z.union([z.email().max(254), z.literal("")]);
+export const deliveryBands = z.array(z.strictObject({
+  upToKm: z.number().nonnegative().max(1000), feeCents: z.int().nonnegative().max(100_000_000),
+  minimumCents: z.int().nonnegative().max(100_000_000)
+})).max(100);
+export const orderSchedule = z.strictObject({
+  revision,
+  days: z.array(z.strictObject({
+    weekday: z.int().min(1).max(7),
+    windows: z.array(z.strictObject({
+      startMinute: z.int().min(0).max(1439),
+      endMinute: z.int().min(1).max(1440),
+      capacity: z.int().min(0).max(10000)
+    })).max(1440)
+  })).length(7)
+});
 export const profileChanges = z.strictObject({
+  deliveryBands: deliveryBands.optional(),
+  orderSchedule: orderSchedule.optional(),
   name: z.string().min(1).max(200).optional(),
   clientPalette: palette.nullable().optional(),
   contactEmail: publicEmail.optional(),
@@ -65,6 +82,7 @@ export const outputs = {
   status: z.strictObject({ ok: z.literal(true) }),
   store: z.looseObject({
     id, name: z.string(), acceptingOrders: z.boolean(), configurationRevision: fingerprint.optional(),
+    deliveryBands: deliveryBands.optional(), orderSchedule: orderSchedule.optional(),
     logoImageId: id.nullable().optional(),
     logoBackgroundColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
     logoCrop: z.strictObject({

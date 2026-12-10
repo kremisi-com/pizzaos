@@ -90,7 +90,25 @@ export interface GroupOrderingCapability {
   refundAdditions(actor: IndividualActor, orderId: string, cashReturned: boolean, idempotencyKey: string): Promise<void>;
   attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
 }
+export interface SandboxActivation {
+  storeId: string;
+  menuId: string;
+  promotionIds: readonly string[];
+  configurationRevision: string;
+}
+
+export interface SandboxOrderKey {
+  storeId: string;
+  requestId: string;
+}
+
 export interface OrderingService {
+  sandbox?: {
+    activate(actor: IndividualActor, input: SandboxActivation): Promise<IndividualStore>;
+    checkout(operator: IndividualActor, customer: IndividualActor, key: SandboxOrderKey, input: Omit<IndividualCheckout, "idempotencyKey">): Promise<IndividualOrder>;
+    order(operator: IndividualActor, customer: IndividualActor, key: SandboxOrderKey): Promise<IndividualOrder | null>;
+    advance(operator: IndividualActor, customer: IndividualActor, key: SandboxOrderKey, revision: number, input: IndividualAction, rider?: IndividualActor): Promise<IndividualOrder>;
+  };
   cartPrices?(storeId: string, input: CartPriceRequest, actor?: IndividualActor | null): Promise<CartPriceView>;
   demo?: {
     preview(actor: IndividualActor, input: MenuImportInput): Promise<MenuImportPreview>;
@@ -135,6 +153,7 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  environment?: "test" | "production";
   demoImportSecret?: string;
   storeImages?: MenuImages;
   diagnostics?: Diagnostics;

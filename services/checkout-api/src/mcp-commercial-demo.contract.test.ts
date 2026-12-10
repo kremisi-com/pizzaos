@@ -8,6 +8,8 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
+import { createDeliveryService, isRiderProgressAllowed } from "./delivery/delivery-service";
+import { loadRestaurantOrderAccess } from "./restaurant-order-access";
 import { createDiagnostics } from "./diagnostics";
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { buildOrderingApp } from "./http-app";
@@ -71,10 +73,13 @@ afterEach(async () => {
   for (const close of dispose.splice(0).reverse()) await close();
 });
 
-async function setup(repository: OrderingRepository = memoryRepository(), seed = true, media?: { pool: Pool; provider: ImageGenerationProvider }) {
+async function setup(repository: OrderingRepository = memoryRepository(), seed = true,
+  media?: { pool: Pool; provider: ImageGenerationProvider }, sandbox = false) {
   const images = media ? createPostgresMenuImages(media.pool) : undefined;
+  const payments = new TestPayments();
   const options = {
-    repository, payments: new TestPayments(), superadminEmails: [root.email], storeImages: images,
+    repository, payments, superadminEmails: [root.email], storeImages: images,
+    ...(sandbox ? { environment: "test" as const, now: () => new Date("2030-01-01T10:00:00.000Z"), authorizeRiderProgress: isRiderProgressAllowed } : {}),
     storeGeocoding: { signingSecret: "mcp-fixture-signing-secret", search: async () => [location] },
   };
   const service = createOrderingService(options);
@@ -121,7 +126,17 @@ async function setup(repository: OrderingRepository = memoryRepository(), seed =
     if (url.pathname === `/api/pilot/v1/pilot/stores/${storeA.id}/offers`) return Response.json(await offers.list(storeA.id));
     return new Response(null, { status: 404 });
   };
-  registerPizzaOsMcp(app, { resource, issuer, verify: async token => actors.get(token) ?? null, service, offers, images, generation, orderingDomain, fetch: storefrontFetch });
+  const rider = { id: "sandbox-rider", email: "rider@example.test", name: "Rider di prova" };
+  const sandboxOrders = sandbox ? {
+    customer: async () => customer, rider: async () => rider, phone: "+393331234567",
+    delivery: createDeliveryService({ ...options, progress: service.riderProgress }),
+    async confirmPayment(order: import("@pizzaos/domain").IndividualOrder) {
+      if (!order.providerIntentId) throw new Error("Intento Stripe assente nella fixture.");
+      payments.settle(order.providerIntentId, "paid");
+    }
+  } : undefined;
+  registerPizzaOsMcp(app, { resource, issuer, verify: async token => actors.get(token) ?? null,
+    service, offers, images, generation, orderingDomain, fetch: storefrontFetch, sandboxOrders });
   await app.ready();
   dispose.push(() => app.close());
 
@@ -168,7 +183,7 @@ async function setup(repository: OrderingRepository = memoryRepository(), seed =
     ingredients,
     draft,
   };
-  return { app, connect, service, inventory, repository, storeA, input, actors, publicReads, generation, admissions, logs };
+  return { app, connect, service, inventory, repository, storeA, input, actors, publicReads, generation, admissions, logs, rider };
 }
 
 const call = (client: Client, name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
@@ -303,6 +318,45 @@ async function postgresRepositories() {
 }
 
 describe("contratto commerciale PizzaOS tramite client MCP", () => {
+  it("apre il pilota e completa una consegna di test con lo storage PostgreSQL", async () => {
+    const { pool } = await postgresRepositories();
+    const repository = createEntityOrderingRepository(pool, { enrichContext: loadRestaurantOrderAccess });
+    const f = await setup(repository, true, undefined, true);
+    const client = await f.connect();
+    const imported = success(await call(client, "menu_import_apply", await preview(client, f.input)));
+    const storeId = f.storeA.id;
+    success(await call(client, "menu_publish", { storeId, revision: imported.revision, draftId: draft.id, confirm: true }));
+    const saved = await f.service.catalog(storeId, root);
+    const target = { storeId, menuId: draft.id, promotionIds: [] };
+    success(await call(client, "storefront_verify", target));
+    success(await call(client, "store_sandbox_activate", { ...target, configurationRevision: saved.configurationRevision, confirm: true }));
+    expect(success(await call(client, "storefront_sandbox_verify", target))).toMatchObject({
+      acceptingOrders: true, slots: [expect.objectContaining({ id: "slot" })]
+    });
+    const { riderId } = success(await call(client, "sandbox_rider_enable", {
+      storeId, email: f.rider.email, name: f.rider.name, confirm: true
+    }));
+    const cart = { mode: "delivery", slotId: "slot", notes: "", address: { text: "Indirizzo di prova", latitude: 45, longitude: 9 },
+      lines: [{ productId: "margherita", quantity: 1, notes: "", optionIds: [] }] };
+    const quote = success(await call(client, "sandbox_order_quote", { storeId, cart }));
+    const key = { storeId, requestId: randomUUID() };
+    success(await call(client, "sandbox_order_checkout", { ...key, cart, fingerprint: quote.fingerprint, method: "card", confirm: true }));
+    expect(success(await call(client, "sandbox_order_pay", { ...key, confirm: true }))).toMatchObject({
+      order: { payment: "paid", stripeEvidence: "test_payment_reconciled" }
+    });
+    for (const action of ["accept", "prepare", "ready", "dispatch", "complete"]) {
+      const current = success(await call(client, "sandbox_order_read", key)).order;
+      expect(current).toMatchObject({ revision: expect.any(Number) });
+      const { revision } = current as { revision: number };
+      success(await call(client, "sandbox_order_advance", {
+        ...key, action, revision, ...(action === "dispatch" ? { riderId, expectedAssignment: null } : {})
+      }));
+    }
+    expect(success(await call(client, "sandbox_order_read", key))).toMatchObject({
+      order: { status: "completed", customerStatus: "completed", payment: "paid", assignment: { riderId } }
+    });
+  }, 20_000);
+
   it("conferma l’indirizzo e configura la palette prima del catalogo, separando email pubblica e accesso", async () => {
     const f = await setup();
     const client = await f.connect("root-token");

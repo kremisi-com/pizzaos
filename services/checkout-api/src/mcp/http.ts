@@ -15,6 +15,8 @@ import type { MenuImportInput } from "./demo-contract";
 import { MCP_PANEL_CAPABILITIES, MCP_SERVER_NAME, MCP_TOOL_NAMES, MCP_TOOLS, MCP_VERSION, type McpToolName } from "./registry";
 import { draft, entryInput, generationInput, id, menuImport, outputs, palette, profileChanges, publication, revision, fingerprint, storeInput } from "./schema";
 import { withMcpWrite } from "./write-context";
+import { sandboxOrderSummary, sandboxQuote, sandboxSchema, type SandboxOrderOptions } from "./sandbox-orders";
+import { DeliveryError } from "../delivery/delivery-service";
 
 export interface PizzaOsMcpOptions {
   resource: string;
@@ -28,6 +30,7 @@ export interface PizzaOsMcpOptions {
   addressSearchEnabled?: boolean;
   offers?: StorePromotionsService;
   orderingDomain?: string;
+  sandboxOrders?: SandboxOrderOptions;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -54,12 +57,17 @@ function unavailable(): never {
 function invalid(message: string): never { throw new OrderingError("invalid_input", message); }
 function forbidden(): never { throw new OrderingError("forbidden", "Non hai i permessi per questa operazione sulla sede."); }
 function defined<T>(value: T | undefined): T { return value ?? unavailable(); }
-function assertRemote(value: boolean): asserts value {
-  if (!value) throw new OrderingError("service_unavailable", "La pagina cliente non mostra ancora la sede, il menu o i banner richiesti con ordini disattivati.");
+function assertRemote(value: boolean, acceptingOrders: boolean): asserts value {
+  if (!value) throw new OrderingError("service_unavailable", acceptingOrders
+    ? "Il sito cliente non mostra ancora gli ordini attivi con fasce prenotabili per il menu richiesto."
+    : "La pagina cliente non mostra ancora la sede, il menu o i banner richiesti con ordini disattivati.");
 }
 
 function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   const definition: { dependsOn?: "images" | "generation" | "offers" | "orderingDomain" } = MCP_TOOLS[name];
+  if ((name === "store_sandbox_activate" || name === "storefront_sandbox_verify") && !options.service.sandbox) return false;
+  if (name.startsWith("sandbox_") && (!options.service.sandbox || !options.sandboxOrders)) return false;
+  if (name === "sandbox_rider_enable" && !options.sandboxOrders?.rider) return false;
   if (name.startsWith("menu_import_") && !options.service.demo) return false;
   if (name === "menu_update_published" && !options.service.menu?.updatePublished) return false;
   if (name === "inventory_set_stock" && !options.service.inventory) return false;
@@ -70,8 +78,12 @@ function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   return !definition.dependsOn || Boolean(options[definition.dependsOn]);
 }
 
-async function verifyStorefront(options: PizzaOsMcpOptions, actor: IndividualActor, input: { storeId: string; menuId: string; promotionIds: string[] }) {
-  const state = await options.service.catalog(input.storeId, actor);
+const storefrontInput = storeInput.extend({ menuId: id, promotionIds: z.array(id).max(100) });
+const storefrontOutput = storefrontInput.extend({ url: z.url() });
+const storefrontSlot = z.object({ id, startsAt: z.iso.datetime({ offset: true }), capacity: z.int().positive() });
+
+async function verifyStorefront(options: PizzaOsMcpOptions, state: Awaited<ReturnType<OrderingService["catalog"]>>,
+  input: z.output<typeof storefrontInput>, acceptingOrders: boolean) {
   const domain = defined(options.orderingDomain);
   const host = state.orderingSubdomain;
   if (!isOrderingSubdomain(host)) invalid("Assegna il sottodominio della sede prima di verificare il sito.");
@@ -82,14 +94,21 @@ async function verifyStorefront(options: PizzaOsMcpOptions, actor: IndividualAct
   const get = (path: string) => fetcher(url + path, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000) });
   const [page, site, catalog, offers] = await Promise.all([get("/"), get(base + "/ordering-site"), get(catalogPath), get(catalogPath + "/offers")]);
   await page.body?.cancel();
-  assertRemote(page.ok && (page.headers.get("content-type") ?? "").includes("text/html") && site.ok && catalog.ok && offers.ok);
+  assertRemote(page.ok && (page.headers.get("content-type") ?? "").includes("text/html") && site.ok && catalog.ok && offers.ok, acceptingOrders);
   const resolved = z.object({ storeId: id }).safeParse(await site.json());
-  const menu = z.object({ id, acceptingOrders: z.literal(false), menu: z.object({ id }) }).safeParse(await catalog.json());
+  const menu = z.object({ id, acceptingOrders: z.literal(acceptingOrders), menu: z.object({ id }),
+    slots: z.array(z.object({ ...storefrontSlot.shape, capacity: z.int().nonnegative() })).optional(),
+    acceptingCards: z.boolean().optional(),
+    products: z.array(z.object({ available: z.boolean(), standaloneAvailable: z.boolean().optional(), soldOut: z.boolean().optional() })).optional()
+  }).safeParse(await catalog.json());
   const banners = z.array(z.object({ id, inHome: z.boolean() })).safeParse(await offers.json());
   assertRemote(resolved.success && resolved.data.storeId === input.storeId && menu.success
     && menu.data.id === input.storeId && menu.data.menu.id === input.menuId && banners.success
-    && input.promotionIds.every(item => banners.data.some(banner => banner.id === item && banner.inHome)));
-  return { url, storeId: input.storeId, menuId: input.menuId, promotionIds: input.promotionIds, acceptingOrders: false as const };
+    && input.promotionIds.every(item => banners.data.some(banner => banner.id === item && banner.inHome)), acceptingOrders);
+  const slots = (menu.data.slots ?? []).filter(slot => slot.capacity > 0);
+  assertRemote(!acceptingOrders || slots.length > 0 && Boolean(menu.data.products?.some(product =>
+    product.available && product.standaloneAvailable !== false && !product.soldOut)), acceptingOrders);
+  return { url, ...input, slots, acceptingCards: menu.data.acceptingCards ?? null };
 }
 
 export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: IndividualActor, request?: Pick<FastifyRequest, "id" | "log">) {
@@ -103,7 +122,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
     handle: (args: z.output<S>) => Promise<object>, imageResult?: (args: z.output<S>) => Promise<ImageContent>) {
     const definition = MCP_TOOLS[name];
     server.registerTool(name, { description: definition.description, inputSchema: inputSchema as z.ZodObject, outputSchema: outputSchema as z.ZodObject,
-      annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "storefront_verify" || name === "store_address_search" || name === "image_generation_start" } },
+      annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "storefront_verify" || name === "storefront_sandbox_verify" || name === "store_sandbox_activate" || name === "sandbox_order_pay" || name === "store_address_search" || name === "image_generation_start" } },
     async (raw: unknown): Promise<CallToolResult> => {
       let stockTarget: { storeId: string; ingredientId: string } | undefined;
       const traceStock = (code: string) => {
@@ -133,7 +152,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
           ? await withMcpWrite({ actorId: actor.id, storeId, creating: name === "store_create", updatePublished: name === "menu_update_published" }, run)
           : await run();
       } catch (error) {
-        const failure = error instanceof OrderingError ? { code: error.code, message: error.message }
+        const failure = error instanceof OrderingError || error instanceof DeliveryError ? { code: error.code, message: error.message }
           : error instanceof z.ZodError ? { code: "invalid_input", message: "Controlla i dati dello strumento." }
           : { code: "service_unavailable", message: "Esito non verificabile. Rileggi lo stato prima di riprovare." };
         traceStock(failure.code);
@@ -153,7 +172,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
         tools: MCP_TOOL_NAMES.map(name => ({
           name, permission: MCP_TOOLS[name].permission,
           available: supported(options, name) && (current.superadmin || MCP_TOOLS[name].permission === "operator")
-            && !(store?.acceptingOrders && name !== "menu_update_published" && name !== "inventory_set_stock"
+            && !(store?.acceptingOrders && !name.startsWith("sandbox_") && name !== "menu_update_published" && name !== "inventory_set_stock"
               && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
         })), panel: MCP_PANEL_CAPABILITIES };
     });
@@ -296,9 +315,106 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
     ({ storeId, revision, draftId }) => menu().previewPublication(actor, storeId, revision, draftId));
   register("menu_publish", publication.extend({ promotionRevision: z.string().optional(), confirm: confirmation }), outputs.workspace,
     ({ storeId, revision, draftId, promotionRevision }) => menu().publish(actor, storeId, revision, draftId, promotionRevision));
-  register("storefront_verify", storeInput.extend({ menuId: id, promotionIds: z.array(id).max(100) }), z.strictObject({
-    url: z.url(), storeId: id, menuId: id, promotionIds: z.array(id), acceptingOrders: z.literal(false)
-  }), input => verifyStorefront(options, actor, input));
+  register("storefront_verify", storefrontInput, storefrontOutput.extend({ acceptingOrders: z.literal(false) }), async input => {
+    const { url } = await verifyStorefront(options, await service.catalog(input.storeId, actor), input, false);
+    return { ...input, url, acceptingOrders: false };
+  });
+  register("store_sandbox_activate", storefrontInput.extend({ configurationRevision: fingerprint, confirm: confirmation }), outputs.store,
+    async ({ configurationRevision, storeId, menuId, promotionIds }) => {
+      const input = { storeId, menuId, promotionIds };
+      const current = await service.catalog(storeId, actor);
+      if (current.configurationRevision !== configurationRevision || current.menu?.id !== input.menuId) {
+        throw new OrderingError("revision_conflict", "La configurazione o il menu pubblicato è cambiato. Rileggi la sede.");
+      }
+      if (current.acceptingOrders) forbidden();
+      await verifyStorefront(options, current, input, false);
+      return defined(service.sandbox).activate(actor, {
+        ...input, configurationRevision
+      });
+    });
+  register("storefront_sandbox_verify", storefrontInput, storefrontOutput.extend({
+    acceptingOrders: z.literal(true), slots: z.array(storefrontSlot).min(1), acceptingCards: z.boolean().nullable()
+  }), async input => ({
+    ...await verifyStorefront(options, await service.catalog(input.storeId, actor), input, true), acceptingOrders: true
+  }));
+
+  const sandbox = () => defined(service.sandbox);
+  const sandboxOptions = () => defined(options.sandboxOrders);
+  async function testIdentity(role: "customer" | "rider") {
+    const identity = await sandboxOptions()[role]?.();
+    if (!identity) throw new OrderingError("service_unavailable", "Configura l’account di prova dedicato per il ruolo richiesto.");
+    const permissions = await service.session(identity);
+    if (actor.id === identity.id || permissions.superadmin || permissions.storeIds.length) forbidden();
+    return identity;
+  }
+  async function trialOrder(storeId: string, requestId: string) {
+    const customer = await testIdentity("customer");
+    const order = await sandbox().order(actor, customer, { storeId, requestId });
+    if (!order) throw new OrderingError("not_found", "Prova ordine non trovata.");
+    return { customer, order };
+  }
+  const { quote, checkout, read, pay, advance, rider } = sandboxSchema;
+  register("sandbox_order_quote", quote.input, quote.output, async ({ storeId, cart }) =>
+    sandboxQuote(await service.quote({ ...cart, storeId }, await testIdentity("customer"))));
+  register("sandbox_order_checkout", checkout.input, checkout.output, async ({ storeId, requestId, cart, method, fingerprint }) => {
+    if (method === "cash" && cart.mode === "delivery") invalid("La prova di consegna richiede il pagamento con carta.");
+    const customer = await testIdentity("customer");
+    const order = await sandbox().checkout(actor, customer, { storeId, requestId }, {
+      cart: { ...cart, storeId }, fingerprint, method, phone: sandboxOptions().phone
+    });
+    return { order: sandboxOrderSummary(order) };
+  });
+  register("sandbox_order_read", read.input, read.output, async key => {
+    const customer = await testIdentity("customer");
+    const order = await sandbox().order(actor, customer, key);
+    if (!order) return { order: null };
+    const seenByCustomer = (await service.orders(customer, undefined, key.storeId)).find(item => item.id === order.id);
+    const observed = seenByCustomer && seenByCustomer.revision >= order.revision ? seenByCustomer : undefined;
+    const summary = sandboxOrderSummary(observed ?? order, observed?.status);
+    if (order.cart.mode === "delivery") {
+      const current = await sandboxOptions().delivery.dispatchOptions(actor, order.id);
+      summary.assignment = current.assignment;
+    }
+    return { order: summary };
+  });
+  register("sandbox_order_pay", pay.input, pay.output, async ({ storeId, requestId }) => {
+    const { customer, order } = await trialOrder(storeId, requestId);
+    if (order.method !== "card" || order.quote.totalCents === 0) invalid("La prova non ha un pagamento Stripe da confermare.");
+    if (order.payment === "paid" && order.providerIntentId) return { order: sandboxOrderSummary(order) };
+    const current = (await service.reconcile(customer, order.id)).order;
+    if (current.payment === "paid" && current.providerIntentId) return { order: sandboxOrderSummary(current) };
+    if (current.status !== "pending_payment" || !current.providerIntentId) {
+      throw new OrderingError("payment_unresolved", "Il tentativo Stripe della prova non è disponibile. Rileggi prima di riprovare.");
+    }
+    await sandboxOptions().confirmPayment(current);
+    const reconciled = (await service.reconcile(customer, order.id)).order;
+    if (reconciled.payment !== "paid") throw new OrderingError("payment_unresolved", "La conferma Stripe è in verifica. Rileggi la prova.");
+    return { order: sandboxOrderSummary(reconciled) };
+  });
+  register("sandbox_rider_enable", rider.input, rider.output, async ({ storeId, email, name }) => {
+    const identity = await testIdentity("rider");
+    if (email.toLowerCase() !== identity.email.toLowerCase()) forbidden();
+    const enabled = await sandboxOptions().delivery.inviteRider(actor, storeId, identity.email, name, true);
+    return { riderId: enabled.id, active: enabled.active };
+  });
+  register("sandbox_order_advance", advance.input, advance.output, async ({ storeId, requestId, revision, action, riderId, expectedAssignment }) => {
+    const { customer, order } = await trialOrder(storeId, requestId);
+    let transition: import("@pizzaos/domain").IndividualAction;
+    let assignedIdentity: IndividualActor | undefined;
+    if (action === "dispatch") {
+      if (!riderId || expectedAssignment === undefined) invalid("Indica il rider di prova e l’assegnazione attesa.");
+      const identity = await testIdentity("rider");
+      const riders = await sandboxOptions().delivery.riders(actor, storeId);
+      if (!riders.some(item => item.id === riderId && item.active && item.email.toLowerCase() === identity.email.toLowerCase())) forbidden();
+      transition = { action, riderId, expectedAssignment };
+    } else {
+      if (riderId !== undefined || expectedAssignment !== undefined) invalid("Indica il rider soltanto per la partenza.");
+      if (action === "complete" && order.cart.mode === "delivery") assignedIdentity = await testIdentity("rider");
+      transition = { action };
+    }
+    const updated = await sandbox().advance(actor, customer, { storeId, requestId }, revision, transition, assignedIdentity);
+    return { order: sandboxOrderSummary(updated) };
+  });
   return server;
 }
 

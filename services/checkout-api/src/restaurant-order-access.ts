@@ -7,6 +7,7 @@ import { OrderingError } from "./ordering-error";
 export async function loadRestaurantOrderAccess(connection: PoolClient, state: OrderingState, context: OrderingContext, write: boolean) {
   const { selection } = context;
   const economic = selection.kind === "checkout" && selection.operation === "reserve"
+    || selection.kind === "store" && selection.sandboxActivation === true
     || selection.kind === "group-context" && selection.operation === "create"
     || selection.kind === "group" && ["pay-share", "checkout"].includes(selection.operation)
     || selection.kind === "order" && selection.operation === "addition"

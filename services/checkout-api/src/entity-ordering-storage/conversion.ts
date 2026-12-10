@@ -16,10 +16,13 @@ export function canonicalRow(row: CanonicalRow): SnapshotEntity & { version: num
   return { ref: { namespace: row.namespace, id: row.id }, version: Number(row.version), document: row.document,
     dimensions: { ...(row.store_id === null ? {} : { storeId: row.store_id }), ...(row.customer_id === null ? {} : { customerId: row.customer_id }), ...(row.order_id === null ? {} : { orderId: row.order_id }), ...(row.group_id === null ? {} : { groupId: row.group_id }) } };
 }
+export async function isOrderingTestDatabase(connection: Pick<PoolClient, "query">): Promise<boolean> {
+  const name = (await connection.query<{ name: string }>("SELECT current_database() AS name")).rows[0]?.name;
+  return name === "pizzaos_individual_test" || name === "pizzaos_test";
+}
 export async function guardOrderingDatabase(connection: PoolClient, environment: unknown) {
   if (environment !== "test") throw storageError("invalid_storage_environment", "La conversione richiede l'ambiente test.");
-  const name = (await connection.query<{ name: string }>("SELECT current_database() AS name")).rows[0]?.name;
-  if (name !== "pizzaos_individual_test" && name !== "pizzaos_test") throw storageError("invalid_storage_environment", "Database di test esplicito obbligatorio.");
+  if (!await isOrderingTestDatabase(connection)) throw storageError("invalid_storage_environment", "Database di test esplicito obbligatorio.");
 }
 export async function insertCanonicalRecords(connection: PoolClient, records: readonly SnapshotEntity[]) {
   if (!records.length) return;

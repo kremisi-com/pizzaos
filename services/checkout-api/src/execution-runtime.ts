@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import Stripe from "stripe";
 import { createOrderingAuth } from "./auth-runtime";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { isOrderingTestDatabase } from "./entity-ordering-repository";
 import { createStripeOrderingPayments } from "./stripe-payments";
 import { createGroupOrderingService } from "./group/group-service";
 import { createOperationalEmailServices, readOperationalEmailConfiguration } from "./operational-emails";
@@ -32,6 +33,8 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission());
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
+    const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
+      && await isOrderingTestDatabase(pool);
     const stripe = new Stripe(config.stripeSecretKey);
     const email = readOperationalEmailConfiguration(env);
     const pushConfiguration = readOrderPushConfiguration(env);
@@ -39,7 +42,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const operational = createOperationalEmailServices({ repository, payments: createStripeOrderingPayments(stripe, reporting),
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
-      demoImportSecret: config.authSecret,
+      demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
     const menu = service.menu;
