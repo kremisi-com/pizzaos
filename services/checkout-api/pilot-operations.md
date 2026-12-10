@@ -91,6 +91,6 @@ Il collegamento si gestisce da **Integrazioni → Stripe**. Lo stesso conto dell
 4. Prima di abilitare una sede, risolvere eventuali tentativi e quote aperte del flusso precedente. Un pagamento storico con intento già registrato usa il proprio conto per il recupero e il rimborso. Se manca un riferimento e il tentativo potrebbe essere arrivato al provider, verificare l’esito sul vecchio conto prima di chiudere il caso.
 5. Collaudare in sandbox con due sedi e due conti. Nel verbale includere pagamenti individuali con 3DS, quote e saldi di gruppo, aggiunte, mance, rimborsi e verifica del saldo piattaforma. Registrare ambiente, versione e prove prima di abilitare l’incasso commerciale.
 
-Per sospendere nuovi tentativi disattivare la sede da **Integrazioni → Stripe**. I tentativi esistenti conservano il conto registrato e rimangono riconciliabili. Filtrare e verificare i movimenti da **Consegne → Mance** e usare il Dashboard del conto connesso per rimborsi e contestazioni.
+La restrizione o revoca del conto, riletta dal collegamento canonico in **Integrazioni → Stripe**, impedisce nuove mance. I tentativi esistenti conservano il conto registrato e rimangono riconciliabili. Filtrare e verificare i movimenti da **Consegne → Mance** e usare il Dashboard del conto connesso per rimborsi e contestazioni.
 
 [Addebiti diretti](https://docs.stripe.com/connect/direct-charges?platform=web&ui=elements) · [Webhook Connect](https://docs.stripe.com/connect/webhooks).

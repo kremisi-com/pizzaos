@@ -37,7 +37,7 @@ test("il superadmin pubblica Roma e il link apre menu e gruppo della stessa sede
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
   await page.goto(`${admin}/operazioni/profilo?sede=roma`);
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("lapizzaspeciale");
-  await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
+  await page.getByRole("button", { name: "Salva e conferma", exact: true }).click();
 
   const link = page.getByRole("link", { name: "lapizzaspeciale.pizzaos.app" });
   await expect(link).toHaveAttribute("href", assigned);
@@ -67,6 +67,10 @@ test("il superadmin pubblica Roma e il link apre menu e gruppo della stessa sede
   const submitted: Parameters<GroupOrderingApi["create"]>[0] = created.request().postDataJSON();
   expect(submitted.storeId).toBe("roma");
   await expect(page.getByRole("textbox", { name: "Link invito" })).toHaveValue(new RegExp(`^${assigned}/ordina/gruppo/`));
+  // Release this customer's active group before the independent history scenario.
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Annulla il gruppo", exact: true }).click();
+  await expect(page.getByText("Gruppo annullato. I rimborsi restano consultabili in questa pagina.", { exact: true })).toBeVisible();
 });
 
 test("il dominio non associato mostra il messaggio e il pilota conserva la selezione sede", async ({ page }) => {
@@ -91,7 +95,7 @@ test("Bella Napoli conserva il pilota fino all’assegnazione e poi apre solo la
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: admin, httpOnly: true }]);
   await page.goto(`${admin}/operazioni/profilo?sede=napoli`);
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("bella-napoli");
-  await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
+  await page.getByRole("button", { name: "Salva e conferma", exact: true }).click();
   const link = page.getByRole("link", { name: "bella-napoli.pizzaos.app" });
   await expect(link).toHaveAttribute("href", legacy);
   await link.click();

@@ -287,7 +287,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       ...(group.priceWindow ? { priceWindow: group.priceWindow, priceParticipants: group.participants.flatMap(person => person.lines.map(() => person.id)) } : {}) };
     for (const person of group.participants) {
       const paid = group.payments?.find(payment => payment.participantId === person.id && payment.kind === "share" && payment.status === "paid");
-      if (paid) { context.prepaidCents += paid.amountCents; context.reservationIds.push(paid.id); for (let n = 0; n < person.lines.length; n++) context.lockedLines.push({ index: index + n, line: paid.quotedLines[n], recipe: n === 0 ? paid.recipe : {} }); }
+      if (paid) { (context.prepaidStripeAccounts ??= []).push(paid.stripeAccount ?? null); context.prepaidCents += paid.amountCents; context.reservationIds.push(paid.id); for (let n = 0; n < person.lines.length; n++) context.lockedLines.push({ index: index + n, line: paid.quotedLines[n], recipe: n === 0 ? paid.recipe : {} }); }
       index += person.lines.length;
     }
     return context;
@@ -408,7 +408,15 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     }, { kind: "group", operation: "settlement", groupId, orderId: result.order.id });
   }
   async function submit(groupId: string) {
-    const frozen = await work(groupId, group => structuredClone(group.frozen)); if (!frozen) fail("not_found", 404, "Nessun checkout da recuperare.");
+    const frozen = await work(groupId, group => {
+      if (!group.frozen) return undefined;
+      const frozen = structuredClone(group.frozen);
+      // Older pending checkouts recover the original paid shares, never the current merchant account.
+      const prepaidStripeAccounts = frozen.pricing.prepaidStripeAccounts ?? pricing(group).prepaidStripeAccounts;
+      if (prepaidStripeAccounts) frozen.pricing.prepaidStripeAccounts = structuredClone(prepaidStripeAccounts);
+      return frozen;
+    });
+    if (!frozen) fail("not_found", 404, "Nessun checkout da recuperare.");
     const canonicalKey = await work(groupId, group => group.canonicalKey);
     try {
       const result = await capability().checkout(frozen.actor, { cart: frozen.cart, fingerprint: frozen.input.fingerprint, phone: frozen.input.phone, method: frozen.input.method, idempotencyKey: canonicalKey }, frozen.pricing);

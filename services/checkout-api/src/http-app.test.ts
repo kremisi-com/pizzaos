@@ -49,7 +49,7 @@ describe("individual ordering HTTP boundary", () => {
     const send = (secret: string) => app.inject({ method: "POST", url: "/v1/stripe/connect-webhook", payload, headers: {
       "content-type": "application/json", "stripe-signature": stripe.webhooks.generateTestHeaderString({ payload, secret })
     } });
-    expect((await send("whsec_connect_fixture")).statusCode).toBe(200);
+    expect((await send("whsec_connect_fixture")).statusCode).toBe(204);
     expect((await send("whsec_order_fixture")).statusCode).toBe(400);
     expect(providerEvent).toHaveBeenCalledWith("acct_roma", "pi_tip", "tip");
     expect(providerEvent).toHaveBeenCalledTimes(1);

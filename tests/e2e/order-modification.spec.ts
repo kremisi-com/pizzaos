@@ -20,9 +20,16 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   const { order } = await sent.json() as IndividualCheckoutResult;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/ordina/ordini#ordine-${order.id}`);
-  const standard = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, slotId: null,
+  const legacyStandard = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, slotId: null,
     notes: "Carrello da conservare", lines: [{ productId: "pizza", quantity: 3, optionIds: [], notes: "Nota carrello standard" }] } });
-  await page.evaluate(raw => localStorage.setItem("pizzaos.individual-cart.v1", raw), standard);
+  await page.evaluate(raw => localStorage.setItem("pizzaos.individual-cart.v1", raw), legacyStandard);
+  await page.goto(`${origin}/ordina/carrello`);
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Vai al checkout/ })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null")?.cart.priceToken)).toEqual(expect.any(String));
+  const standard = await page.evaluate(() => localStorage.getItem("pizzaos.individual-cart.v1"));
+  expect(standard).not.toBeNull();
+  await page.goto(`${origin}/ordina/ordini#ordine-${order.id}`);
   await page.getByRole("button", { name: "Aggiungi prodotti", exact: true }).click();
   await expect(page).toHaveURL(`${origin}/ordina/carrello`);
   await expect(page.getByRole("heading", { name: "Modifica ordine", exact: true })).toBeVisible();

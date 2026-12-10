@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Mance e pagamenti integrati nel pilota",
+      "reason": "Mance e liquidazioni richiedono le interfacce cliente e gestore con pagamento Stripe; il conto è quello canonico dell’onboarding. Nessuna nuova azione MCP di mancia o liquidazione in questo incremento.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/rider-delivery-api.ts",
+          "digest": "f52cd3d1c300e8f4fd8d841fbc955bad28a64d31cacf974478c2fd0ae2bc6754"
+        },
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "72add7aad31243e29fe02344b8d925312c7837e9459def9e168e27ec54e4a69e"
+        },
+        {
+          "path": "apps/admin/src/features/delivery/components/tip-ledger.module.css",
+          "digest": "e784410a759988b36dad7789fc7b40e1fd2740e9978ae8c48d274ef2c9a31446"
+        },
+        {
+          "path": "apps/admin/src/features/delivery/components/tip-ledger.tsx",
+          "digest": "c8fbe4c06239cf23f9041e19bb6c38549741666f6b7b436294f6cdbbd02a17f3"
+        },
+        {
+          "path": "apps/admin/src/features/delivery/index.ts",
+          "digest": "e0e55af78001bc2393d877a3bb76e2530e1c984444849b2dea29cb9ac98626c7"
+        },
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "229b387f839a781430d4d001cd8f6b2162092cbe19a92c8691f93995c01e083b"
+        },
+        {
+          "path": "apps/client/src/composition/customer-orders-shell.tsx",
+          "digest": "9983711e41b26f0461b02cd3519d8f0e9cb5853c119266b623ca75ad103ca4c3"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
+          "digest": "90bb5d42ef41abbdf8830f031095931b846e78227c0f314d9633e6f61c4ea691"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "d523a8acd0147da525646e415d1df0acce3b9a0b8a754fe0b0cd0c5c225ab5ab"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-stripe-fields.tsx",
+          "digest": "0141d7c8919250e190fe12c0b9b49cd97ede60d9c2c9b3ebef672db7723ac241"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-addition-payment.tsx",
+          "digest": "2bd22ff6bd45f473020f52eced2df5f244866c906584a7139251ceaf9e48adf9"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/index.ts",
+          "digest": "90944e3010c977a74963bbff080d7b9dce8d0ac99ad1c3a44b2ba4316e2746f2"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/delivery-tip.module.css",
+          "digest": "d77c3766ed8ecf25b6491d6e7b079b06fc998053cb4a7f11374e8f39bd7c8ac5"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/delivery-tip.tsx",
+          "digest": "8b6b020e7f47d396fc7835b8fa8af973f47d97a333399ae8194732bf9a08bc84"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "523cc2c7b27ef6e8741ee8a1f6b3540a1e801211802a03897dbb590671d07337"
+        },
+        {
+          "path": "packages/domain/src/delivery-tips.ts",
+          "digest": "ba528abea01ff552cb2be5fd20413ba7bc6ce9e838abfa899c05a3948f19a4c9"
+        },
+        {
+          "path": "packages/domain/src/group-ordering.ts",
+          "digest": "4d392b71fe1d7cbc14edb4eed5e55a2c9b492fe133eccde23547f65b390ab88b"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "3bfa87119366e6a47429933a4731e58031d7669013d9a2a822898b37be1b4a4d"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "61db647179a098de59408ef1177c21a98d925cb57910453491d7d15277f56547"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "981f99e2de46dd0871d1bffb3ffad65cc0424edceb73919a3abab63e68ba14aa"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-tips/http.ts",
+          "digest": "23f49f9bff94914ad233a7aa33ad50601681a3eff09024caad2eacff8d75a2f9"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-tips/repository.ts",
+          "digest": "446252a57bf1fb8867f5f1b8b7c6ffd24c7aa03ef289431af6a83c6667c414d4"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-tips/restaurant-account.ts",
+          "digest": "27e685b00822e7803c2d694e9528829029aa25c5c01191fd17c50fa7f8f65f5f"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-tips/service.ts",
+          "digest": "2eec97c28a30887047b45617326780f59e0e6a658c1a6579417f9990901b66a0"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-tips/stripe.ts",
+          "digest": "6f7f1ef8602096d8459c03dc676ba7fd875a67575100a6c465f7cddbe0cf4dc6"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "4ec026f91f3f5a34e0c9f6f961c00f4a75e450944f60884d837b288d069e7001"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "6bd53fb28ae4cc4150ddaed54fb2ea6f73bc68c253bf3a204008eb9b2ed49e64"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/contract.ts",
+          "digest": "00cf7d3c2db7ad4f1b4fea5c456cb9ab9570d1a9a244d52d1cad2f549ba4d31e"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/runtime.ts",
+          "digest": "b32bcb93050e129de104a8c00c5641cc6210095189efe41f3d30ad2879fe1e0b"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "8d3e863cfc9d2430686d6caa594cb0e99a3af1bcfbc63c8445097a62345acc24"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "c2b18fcdd37b0aac7ff064e6ef9581ad1bb8809288ec46bd03837969635cd11b"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "fb5c5db3e07574ec3853689f97f76e753915b23f77d15e991f185090e84b049e"
+        },
+        {
+          "path": "services/checkout-api/src/stripe-payments.ts",
+          "digest": "8b9e0b28dfffaeafadb66cfb1c7f2ec604e34a004ea38b713d429106f213eef3"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "a68e76ab0c9aed272c2dd818ab435c1e347525175e5574503ca28108fd9c36c4"
+        }
+      ]
+    },
+    {
+      "feature": "Collaudo sandbox MCP e configurazione del pilota",
+      "reason": "Conservati i tool revisionati del ramo sandbox e il tracciamento scorte, integrati con lo scope di sede OAuth e con i pagamenti canonici.",
+      "coverage": "exposed",
+      "tools": [
+        "store_profile_save",
+        "store_sandbox_activate",
+        "storefront_sandbox_verify",
+        "sandbox_order_quote",
+        "sandbox_order_checkout",
+        "sandbox_order_pay",
+        "sandbox_order_read",
+        "sandbox_rider_enable",
+        "sandbox_order_advance"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "b70f5d29b63a3fc20ffa93b9c598a8ba3f5668a4d78140356ae78a7455f92d9a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "5dfcec4b946038fc76c9aac427a3537f1ef8fcccb94985168eec7837a43de887"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "f35a9a779befc050baf8e89c7ff3ddf56e5647124ab04f41c13d38f9182970fd"
+        }
+      ]
+    },
+    {
+      "feature": "Consenso e rinnovo OAuth Dot integrati",
+      "reason": "Il consenso e la revoca sono gestiti dal pannello e dal protocollo OAuth; non richiedono nuovi tool di prodotto.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "45539814b81ee24b0a6982cf27384f057987cbf89a254c879fd8032b9485ebd8"
+        }
+      ]
+    },
+    {
+      "feature": "Abbinamenti e garanzia prezzi nel client",
+      "reason": "Il configuratore cliente conserva dialogo e bozza durante l’avvio della garanzia, con controlli bloccati. Il bootstrap recuperato continua ad attendere il listino protetto. L’interazione e la bozza appartengono al client; prezzi e checkout riusano le API canoniche senza nuovi tool MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "ceb2031a1a3d05184299744b142ae5cfd92fe66bbd06f729f8c0b813ea51e726"
+        }
+      ]
+    }
+  ]
+}

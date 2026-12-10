@@ -272,7 +272,7 @@ test("la mancia compare dopo la consegna e recupera lo stesso tentativo nello st
   for (const action of ["accept", "prepare", "ready", "dispatch", "complete"]) {
     const response = await context.request.post(`${serviceOrigin}/v1/pilot/orders/${order.id}/actions`, {
       headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": clientOrigin, origin: clientOrigin, cookie: "pizzaos-e2e-actor=operator" },
-      data: { action }
+      data: action === "dispatch" ? { action, riderId: null, expectedAssignment: null } : { action }
     });
     expect(response.ok(), await response.text()).toBe(true);
   }

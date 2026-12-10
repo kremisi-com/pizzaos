@@ -66,7 +66,7 @@ test("caricamento ottimizzato, identità del locale e footer su mobile e desktop
   await page.screenshot({ path: ".codex/evidence/store-logo/admin.png", fullPage: true });
 
   await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).fill("roma-logo");
-  await page.getByRole("textbox", { name: /^Sottodominio ordini/ }).blur();
+  await page.getByRole("button", { name: "Salva e conferma", exact: true }).click();
   await expect(page.getByRole("link", { name: "roma-logo.pizzaos.app" })).toBeVisible();
   await page.goto(`${assigned}/ordina`, { waitUntil: "domcontentloaded" });
   await page.setViewportSize({ width: 390, height: 844 });

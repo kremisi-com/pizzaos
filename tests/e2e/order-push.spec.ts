@@ -48,6 +48,7 @@ async function openCheckout(page: Page) {
   await page.goto(`${origin}/ordina`);
   await page.evaluate(cart => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart })), draft);
   await page.goto(`${origin}/ordina/checkout`);
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
 }
 
 async function sendIndividual(page: Page) {

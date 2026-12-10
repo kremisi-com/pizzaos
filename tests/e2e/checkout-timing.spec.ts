@@ -41,6 +41,7 @@ test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobil
   await page.goto(`${origin}/ordina`);
   await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), cart);
   await page.goto(`${origin}/ordina/checkout`);
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
   const timing = page.getByRole("combobox", { name: "Quando?", exact: true });
   await expect(page.getByText(/Prima fascia disponibile:/)).toBeVisible();
   await expect(timing.getByRole("option")).toHaveCount(3);

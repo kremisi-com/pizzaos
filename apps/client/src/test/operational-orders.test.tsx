@@ -1,4 +1,4 @@
-import type { IndividualApi, IndividualOrder, IndividualSession } from "@pizzaos/domain";
+import type { CustomerTipApi, IndividualApi, IndividualOrder, IndividualSession, TipPayment, TipView } from "@pizzaos/domain";
 import {
   cleanupDom as cleanup, domFireEvent as fireEvent, domScreen as screen,
   domWaitFor as waitFor, renderDom as render
@@ -373,4 +373,66 @@ describe("pagina ordini operativa: contratto pubblico", () => {
     expect(onReorder).not.toHaveBeenCalled();
     expect(api.checkout).not.toHaveBeenCalled();
   });
+});
+
+
+function deliveryOrder(id: string) {
+  const order = orderFixture({ id });
+  return { ...order, cart: { ...order.cart, mode: "delivery" as const } };
+}
+
+async function openTip(id: string) {
+  const article = await screen.findByRole("article", { name: `Ordine ${id}` });
+  const details = article.querySelector("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+}
+
+function tipPorts(read: CustomerTipApi["read"]): CustomerTipApi {
+  const unexpected = async (): Promise<never> => { throw new Error("Scrittura mancia non prevista"); };
+  return { read: vi.fn(read), start: vi.fn(unexpected), reconcile: vi.fn(unexpected), cancel: vi.fn(unexpected) };
+}
+const paidTip: TipView = { recipients: ["store"], tip: {
+  id: "mancia-vecchia", recipient: "store", amountCents: 500, riderCents: 0, storeCents: 500,
+  status: "paid", adjustment: null, paidAt: "2026-12-10T12:00:00Z",
+} };
+
+it("lo storico scarta la lettura tardiva della mancia di un ordine rimosso", async () => {
+  const original = deferred<TipView>();
+  const { api } = ports([deliveryOrder("prima")]);
+  const tipApi = tipPorts(async id => id === "prima" ? original.promise : { recipients: ["store"], tip: null });
+  const view = render(<OperationalOrdersScreen api={api} tipApi={tipApi} />);
+  await openTip("prima");
+  await waitFor(() => expect(tipApi.read).toHaveBeenCalledWith("prima"));
+  vi.mocked(api.orders).mockResolvedValue([deliveryOrder("seconda")]);
+  view.rerender(<OperationalOrdersScreen api={api} tipApi={tipApi} refreshVersion={1} />);
+  await openTip("seconda");
+  await screen.findByRole("button", { name: "Lascia una mancia" });
+  await act(async () => original.resolve(paidTip));
+  expect(screen.queryByText(/Mancia inviata/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Lascia una mancia" })).toBeTruthy();
+  expect(tipApi.start).not.toHaveBeenCalled();
+});
+
+it("una risposta persa dopo uscita dall'ordine non recupera il tentativo nel nuovo dettaglio", async () => {
+  const original = deferred<TipPayment>();
+  const { api } = ports([deliveryOrder("prima")]);
+  const tipApi = tipPorts(async () => ({ recipients: ["store"], tip: null }));
+  vi.mocked(tipApi.start).mockReturnValue(original.promise);
+  const view = render(<OperationalOrdersScreen api={api} tipApi={tipApi} />);
+  await openTip("prima");
+  fireEvent.click(await screen.findByRole("button", { name: "Lascia una mancia" }));
+  fireEvent.click(screen.getByRole("button", { name: /1,00/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Continua al pagamento" }));
+  vi.mocked(api.orders).mockResolvedValue([deliveryOrder("seconda")]);
+  view.rerender(<OperationalOrdersScreen api={api} tipApi={tipApi} refreshVersion={1} />);
+  await openTip("seconda");
+  await screen.findByRole("button", { name: "Lascia una mancia" });
+  await act(async () => original.reject(new Error("Risposta persa dopo il commit")));
+  expect(tipApi.start).toHaveBeenCalledTimes(1);
+  expect(tipApi.start).toHaveBeenCalledWith("prima", { amountCents: 100, recipient: "store" });
+  expect(tipApi.read).toHaveBeenCalledTimes(2);
+  expect(tipApi.reconcile).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: "Lascia una mancia" })).toBeTruthy();
 });

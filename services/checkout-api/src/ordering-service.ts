@@ -1182,6 +1182,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         verifyReservationPlan(state, recipe, quote.slotId);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
         const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, remainingCents > 0 ? input.method : undefined);
+        if (input.method === "card" && remainingCents > 0 && context?.prepaidStripeAccounts?.some(account => account !== (stripeAccount ?? null))) {
+          fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
+        }
         if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid("Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
         if (pending) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
@@ -1873,6 +1876,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const stripeAccount = requireRestaurantOrderAccess(state, order.storeId, order.method);
         verifyReservationPlan(state, recipe);
         if (input.fingerprint !== result.fingerprint) fail("price_changed", "Il prezzo dell'aggiunta è cambiato: riconferma il riepilogo.");
+        if (order.method === "card" && result.deltaCents > 0 && order.providerIntentId && order.stripeAccount !== stripeAccount) {
+          fail("invalid_transition", "Il conto Stripe di questo ordine è cambiato. Contatta la sede per l’aggiunta.");
+        }
         const addition: IndividualAddition = {
           id: plannedAdditionId, lines, quote: result.quote, deltaCents: result.deltaCents, method: order.method,
           payment: order.method === "cash" ? "cash_due" : "processing", applied: false,

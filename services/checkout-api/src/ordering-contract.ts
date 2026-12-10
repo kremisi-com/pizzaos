@@ -79,6 +79,8 @@ export interface GroupCanonicalContext {
   groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number;
   priceWindow?: PriceWindow;
   priceParticipants?: string[];
+  /** Original merchant accounts of paid shares; null identifies historical platform charges. */
+  prepaidStripeAccounts?: (string | null)[];
 }
 export interface GroupLinePrice { lines: IndividualQuote["lines"]; subtotalCents: number; recipe: Record<string, number>; }
 export interface GroupOrderingCapability {

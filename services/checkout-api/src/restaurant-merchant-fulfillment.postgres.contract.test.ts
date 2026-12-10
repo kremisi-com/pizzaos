@@ -10,7 +10,7 @@ import { entityRealtimeSchemaSql } from "./realtime/repository";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { createOperationalEmailServices } from "./operational-emails";
 import { createStripeOrderingPayments } from "./stripe-payments";
-import type { OrderingState } from "./ordering-contract";
+import type { GroupCanonicalContext, OrderingState } from "./ordering-contract";
 import { createGroupOrderingService } from "./group/group-service";
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { findOrderingSite } from "./ordering-sites";
@@ -358,4 +358,157 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       expect(fixture.stripe.paymentIntents.retrieve.mock.calls).toContainEqual(["pi_OriginalMerchant", expect.objectContaining({ stripeAccount: merchant })]);
     } finally { await fixture.close(); }
   });
+  it.each(["managed", "legacy"])("rifiuta un’aggiunta carta della sede %s su un nuovo conto dopo il preventivo senza riservarla o addebitarla", async storeId => {
+    const fixture = await setup();
+    try {
+      const service = fixture.runtime(fixture.writer);
+      const buyer = customer("addition-buyer");
+      const value = cart(storeId);
+      const initial = await service.checkout(buyer, { cart: value, method: "card", fingerprint: (await service.quote(value, buyer)).fingerprint,
+        phone: "+390000000000", idempotencyKey: "initial" });
+      fixture.settle();
+      const paid = await service.reconcile(buyer, initial.order.id);
+      expect(paid.order.payment).toBe("paid");
+      expect(paid.order.stripeAccount).toBe(storeId === "managed" ? merchant : undefined);
+      const quote = await service.additionQuote(buyer, paid.order.id, value.lines);
+      if (storeId === "managed") await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_MerchantB' WHERE store_id='managed'");
+      else await fixture.other.query(`INSERT INTO pizzaos_restaurant_onboarding
+        (id,owner_id,owner_email,details,store_id,provisioned,paid_initial,billing_allowed_until,connect_account_id,connect_ready,published_at)
+        SELECT 'legacy-reg','legacy-owner','legacy@example.test',details,'legacy',true,true,billing_allowed_until,'acct_MerchantB',true,published_at
+        FROM pizzaos_restaurant_onboarding WHERE store_id='managed'`);
+      await expect(fixture.runtime(fixture.other).additions(buyer, paid.order.id,
+        { lines: value.lines, fingerprint: quote.fingerprint, idempotencyKey: "addition" })).rejects.toMatchObject({ code: "invalid_transition" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+      expect((await service.orders(buyer))[0].additions ?? []).toEqual([]);
+    } finally { await fixture.close(); }
+  });
+
+  it("rifiuta un saldo carta sul nuovo conto quando una quota è già pagata e conserva il saldo contanti", async () => {
+    const fixture = await setup();
+    try {
+      const groups = fixture.groups(fixture.writer);
+      const host = { actor: customer("balance-host") };
+      const guest = { actor: customer("balance-guest") };
+      const lines = cart("managed").lines;
+      const created = await groups.create(host, { storeId: "managed", lines, idempotencyKey: "create" });
+      await groups.join(guest, created.id, { inviteToken: created.inviteToken!, lines, idempotencyKey: "join" });
+      const current = await groups.read(host, created.id);
+      const pending = await groups.payShare(host, created.id, { revision: current.revision, idempotencyKey: "share" });
+      fixture.settle();
+      const paid = await groups.reconcileShare(host, created.id, pending.payment.id);
+      expect(paid.payment.status).toBe("paid");
+      const fulfillment = { mode: "pickup" as const, slotId: "slot", notes: "" };
+      const quote = await groups.quote(host, created.id, { revision: paid.group.revision, fulfillment });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_MerchantB' WHERE store_id='managed'");
+      const restarted = fixture.groups(fixture.other);
+      await expect(restarted.checkout(host, created.id, { revision: quote.revision, fingerprint: quote.quote.fingerprint,
+        fulfillment, phone: "+390000000000", method: "card", idempotencyKey: "balance" })).rejects.toMatchObject({ code: "invalid_transition" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+      const retained = await restarted.read(host, created.id);
+      expect(retained.payments).toContainEqual(expect.objectContaining({ id: pending.payment.id, status: "paid" }));
+      const cashQuote = await restarted.quote(host, created.id, { revision: retained.revision, fulfillment });
+      const result = await restarted.checkout(host, created.id, { revision: cashQuote.revision, fingerprint: cashQuote.quote.fingerprint,
+        fulfillment, phone: "+390000000000", method: "cash", idempotencyKey: "cash-balance" });
+      expect(result.order).toMatchObject({ payment: "cash_due", settlement: { prepaidCents: 1600, remainingCents: 1600 } });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+    } finally { await fixture.close(); }
+  });
+
+  it.each([false, true])("recupera un checkout congelato senza sostituire il conto delle quote precedenti (formato precedente: %s)", async previousFormat => {
+    const fixture = await setup();
+    try {
+      const ordering = fixture.runtime(fixture.writer);
+      if (!ordering.group) throw new Error("Contratto gruppo mancante.");
+      const groups = createGroupOrderingService({ repository: fixture.repository(fixture.writer), ordering,
+        payments: createStripeOrderingPayments(fixture.stripe as unknown as Stripe), now: () => now });
+      const host = { actor: customer("frozen-host") };
+      const guest = { actor: customer("frozen-guest") };
+      const lines = cart("managed").lines;
+      const created = await groups.create(host, { storeId: "managed", lines, idempotencyKey: "create" });
+      await groups.join(guest, created.id, { inviteToken: created.inviteToken!, lines, idempotencyKey: "join" });
+      const current = await groups.read(host, created.id);
+      const pending = await groups.payShare(host, created.id, { revision: current.revision, idempotencyKey: "share" });
+      fixture.settle();
+      const paid = await groups.reconcileShare(host, created.id, pending.payment.id);
+      const fulfillment = { mode: "pickup" as const, slotId: "slot", notes: "" };
+      const quote = await groups.quote(host, created.id, { revision: paid.group.revision, fulfillment });
+      vi.spyOn(ordering.group, "checkout").mockRejectedValueOnce(new Error("Risposta incerta prima della riserva"));
+      await expect(groups.checkout(host, created.id, { revision: quote.revision, fingerprint: quote.quote.fingerprint,
+        fulfillment, phone: "+390000000000", method: "card", idempotencyKey: "balance" })).rejects.toThrow("Risposta incerta");
+      expect((await groups.read(host, created.id)).checkoutPending).toBe(true);
+      if (previousFormat) await fixture.repository(fixture.writer).transact(state => {
+        const record = (state as OrderingState & { groups: Record<string, { frozen?: { pricing: GroupCanonicalContext } }> }).groups[created.id];
+        if (!record.frozen) throw new Error("Checkout congelato mancante.");
+        delete record.frozen.pricing.prepaidStripeAccounts;
+      }, { kind: "group", operation: "checkout", groupId: created.id });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_MerchantB' WHERE store_id='managed'");
+      await expect(fixture.groups(fixture.other).recover(host, created.id)).rejects.toMatchObject({ code: "invalid_transition" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+    } finally { await fixture.close(); }
+  });
+
+  it("recupera l’aggiunta già ammessa sul conto originale dopo il cambio del conto canonico", async () => {
+    const fixture = await setup();
+    try {
+      const service = fixture.runtime(fixture.writer);
+      const buyer = customer("addition-retry");
+      const value = cart("managed");
+      const initial = await service.checkout(buyer, { cart: value, method: "card", fingerprint: (await service.quote(value, buyer)).fingerprint,
+        phone: "+390000000000", idempotencyKey: "initial" });
+      fixture.settle();
+      await service.reconcile(buyer, initial.order.id);
+      const quote = await service.additionQuote(buyer, initial.order.id, value.lines);
+      const input = { lines: value.lines, fingerprint: quote.fingerprint, idempotencyKey: "addition" };
+      const pendingIntent = { id: "pi_Addition", status: "requires_action", client_secret: "addition-secret" };
+      fixture.stripe.paymentIntents.create.mockResolvedValueOnce(pendingIntent);
+      const pending = await service.additions(buyer, initial.order.id, input);
+      expect(pending).toMatchObject({ stripeAccount: merchant, clientSecret: "addition-secret" });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_MerchantB' WHERE store_id='managed'");
+      fixture.stripe.paymentIntents.retrieve.mockResolvedValueOnce(pendingIntent);
+      const recovered = await fixture.runtime(fixture.other).additions(buyer, initial.order.id, input);
+      expect(recovered).toMatchObject({ stripeAccount: merchant, clientSecret: "addition-secret" });
+      expect(recovered.order.additions).toEqual(pending.order.additions);
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(2);
+      expect(fixture.stripe.paymentIntents.retrieve.mock.lastCall).toEqual(["pi_Addition", expect.objectContaining({ stripeAccount: merchant })]);
+    } finally { await fixture.close(); }
+  });
+
+  it("recupera il saldo già committato prima della risposta persa sul conto originario", async () => {
+    const fixture = await setup();
+    try {
+      const ordering = fixture.runtime(fixture.writer);
+      if (!ordering.group) throw new Error("Contratto gruppo mancante.");
+      const groups = createGroupOrderingService({ repository: fixture.repository(fixture.writer), ordering,
+        payments: createStripeOrderingPayments(fixture.stripe as unknown as Stripe), now: () => now });
+      const host = { actor: customer("committed-host") };
+      const guest = { actor: customer("committed-guest") };
+      const lines = cart("managed").lines;
+      const created = await groups.create(host, { storeId: "managed", lines, idempotencyKey: "create" });
+      await groups.join(guest, created.id, { inviteToken: created.inviteToken!, lines, idempotencyKey: "join" });
+      const current = await groups.read(host, created.id);
+      const pending = await groups.payShare(host, created.id, { revision: current.revision, idempotencyKey: "share" });
+      fixture.settle();
+      const paid = await groups.reconcileShare(host, created.id, pending.payment.id);
+      const fulfillment = { mode: "pickup" as const, slotId: "slot", notes: "" };
+      const quote = await groups.quote(host, created.id, { revision: paid.group.revision, fulfillment });
+      const checkout = ordering.group.checkout.bind(ordering.group);
+      let committedOrderId: string | undefined;
+      vi.spyOn(ordering.group, "checkout").mockImplementationOnce(async (...args) => {
+        const committed = await checkout(...args);
+        committedOrderId = committed.order.id;
+        throw new Error("Risposta persa dopo il commit");
+      });
+      fixture.stripe.paymentIntents.create.mockResolvedValueOnce({ id: "pi_GroupBalance", status: "succeeded", client_secret: "unused" });
+      await expect(groups.checkout(host, created.id, { revision: quote.revision, fingerprint: quote.quote.fingerprint,
+        fulfillment, phone: "+390000000000", method: "card", idempotencyKey: "balance" })).rejects.toThrow("Risposta persa");
+      expect(committedOrderId).toBeDefined();
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_MerchantB' WHERE store_id='managed'");
+      const recovered = await fixture.groups(fixture.other).recover(host, created.id);
+      expect(recovered.order).toMatchObject({ id: committedOrderId, stripeAccount: merchant, providerIntentId: `${merchant}:pi_GroupBalance`,
+        payment: "paid", settlement: { prepaidCents: 1600, remainingCents: 1600 } });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(2);
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ stripeAccount: merchant }));
+    } finally { await fixture.close(); }
+  });
+
 });

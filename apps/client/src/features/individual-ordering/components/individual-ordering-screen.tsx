@@ -613,7 +613,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   if (!error && (!loaded || stores.length > 0 && (!store || store.id !== cart.storeId))) {
     return <PizzaLoading label="Caricamento del menu…" />;
   }
-  if (api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
+  if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
     && !priceReadFailed && !attempt && !pendingOrder && !error) {
     return <PizzaLoading label="Verifica dei prezzi del carrello…" />;
   }

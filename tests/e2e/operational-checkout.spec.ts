@@ -11,6 +11,7 @@ async function openCheckout(page: Page, draft = cart) {
   await page.goto(`${origin}/ordina`);
   await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), draft);
   await page.goto(`${origin}/ordina/checkout`);
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
   await expect(page.getByRole("radio", { name: draft.mode === "pickup" ? "Ritiro in pizzeria" : "Consegna a domicilio" })).toBeChecked();
 }
 
@@ -48,7 +49,7 @@ test("corregge la quantità dal conflitto reale e verifica prima della conferma"
     await expect(remove).toHaveCount(0);
     expect(submissions).toBe(0);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart);
-    expect(saved).toEqual({ ...excess, lines: [{ ...excess.lines[0]!, quantity: 1 }] });
+    expect(saved).toEqual({ ...excess, priceToken: expect.any(String), lines: [{ ...excess.lines[0]!, quantity: 1 }] });
     await confirm.click();
     await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true, level: 1 })).toBeVisible();
     expect(submissions).toBe(1);

@@ -59,7 +59,7 @@ test("due operatori ricevono il Profilo pulito ma una modifica locale conserva i
   const originalName = await name.inputValue();
   try {
     const remote = await other.newPage();
-    await remote.goto(`${admin}/operazioni/profilo`);
+    await remote.goto(`${admin}/operazioni/profilo?sede=roma`);
     await remote.getByLabel("Nome sede", { exact: true }).fill(`${originalName} remota`);
     await remote.getByLabel("Nome sede", { exact: true }).press("Tab");
     await expect(remote.getByText("Configurazione salvata.", { exact: true })).toBeVisible();

@@ -145,6 +145,7 @@ test("i link menu, carrello e checkout conservano documento e draft", async ({ p
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole("link", { name: "Carrello · 2 articoli", exact: true }).click();
   await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Ben cotta");
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.getByTestId("cart-checkout-link").click();
   await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toBeVisible();

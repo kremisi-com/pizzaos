@@ -2,6 +2,8 @@
 
 Le API rispondono con cache disabilitata. Errori operativi standard PizzaOS. Importi interi in centesimi. L'identità proviene dalla sessione.
 
+L'abilitazione all'incasso deriva dal collegamento Connect canonico dell'onboarding, senza una seconda associazione per le mance. All'avvio, il collegamento operativo e il conto vengono verificati nella stessa transazione della riserva; la restrizione del collegamento e la riserva serializzano. Un esito incerto continua a recuperare il tentativo e il suo conto originale. La disponibilità delle mance storiche non dipende dal canone corrente della pizzeria.
+
 - GET /v1/pilot/orders/:id/tip restituisce TipView col campo recipients e tip nullo o presente. Solo intestatario. Ineligibilità: recipients vuoto. Un tentativo annullato non è il tentativo corrente.
 - POST /v1/pilot/orders/:id/tip con { amountCents, recipient } avvia esplicitamente, oppure recupera, il tentativo già riservato. Risposta TipPayment con view e, quando confermabile, payment con clientSecret e stripeAccount; authenticationRequired quando Stripe deve riprendere la stessa autenticazione. L'operazione esistente restituisce la sua scelta canonica, anche se la seconda scheda aveva scelto un importo diverso.
 - POST /v1/pilot/orders/:id/tip/reconcile con {} recupera lo stato dello stesso tentativo, compresa l'eventuale possibilità di completare l'autenticazione.

@@ -192,7 +192,7 @@ test("due sessioni conservano campi indipendenti dello stesso ingrediente e rifi
     const renamed = `${originalName} 00`;
     const remote = await other.newPage();
     await page.goto(`${adminOrigin}/operazioni/magazzino`);
-    await remote.goto(`${adminOrigin}/operazioni/magazzino`);
+    await remote.goto(`${adminOrigin}/operazioni/magazzino?sede=roma`);
     const localName = page.getByLabel(`Nome ingrediente ${index + 1}`, { exact: true });
     // Keep a local edit open while the other session saves another field of the same ingredient.
     await localName.fill(renamed);

@@ -203,7 +203,21 @@ test("la home del gruppo recupera una richiesta interrotta senza lasciare avvisi
 
 test("il carrello gruppo blocca una scelta obsoleta prima del checkout e indica la riga", async ({ browser }, testInfo) => {
   const { context, page } = await account(browser, "alice");
+  const operator = await account(browser, "operator");
+  const endpoint = `${clientOrigin}/api/pilot/v1/pilot/stores/roma`;
+  const catalogRead = await operator.page.request.get(endpoint);
+  expect(catalogRead.ok()).toBe(true);
+  const originalCatalog = await catalogRead.json() as IndividualStore;
   try {
+    const configured = await operator.page.request.put(endpoint, { headers: { origin: clientOrigin }, data: {
+      ...originalCatalog,
+      ingredients: [...originalCatalog.ingredients, { id: "old-tomato", name: "Datterini gialli", stock: 0,
+        extra: { enabled: false, priceCents: 300, dose: 1 } }],
+      products: originalCatalog.products.map(product => product.id === "pizza" ? { ...product, options: [...product.options, {
+        id: "old-tomato", name: "Extra Datterini gialli", priceCents: 300, ingredients: { "old-tomato": 1 },
+      }] } : product),
+    } });
+    expect(configured.ok()).toBe(true);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`${clientOrigin}/ordina`);
@@ -213,19 +227,22 @@ test("il carrello gruppo blocca una scelta obsoleta prima del checkout e indica 
     const { id } = await invitation(page);
     const original = await snapshot(page, id);
     const host = original.participants.find(person => person.host)!;
-    const invalid = { ...host.lines[0], selections: [{ optionId: "extra:inventory:old-tomato", quantity: 1 }] };
+    const invalid = { ...host.lines[0], selections: [{ optionId: "old-tomato", quantity: 1 }] };
     const response = await page.request.put(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/lines`, {
       headers: { origin: clientOrigin }, data: { participantId: host.id, revision: original.revision, lines: [invalid] }
     });
     expect(response.ok(), await response.text()).toBe(true);
-    await page.route("**/api/pilot/v1/pilot/stores/roma", async route => {
-      const response = await route.fetch();
-      const catalog = await response.json() as IndividualStore;
-      catalog.ingredients.push({ id: "old-tomato", name: "Datterini gialli", stock: null, extra: { enabled: false, priceCents: 300, dose: 1 } });
-      await route.fulfill({ response, json: catalog });
+    let quotes = 0;
+    let submissions = 0;
+    page.on("request", request => {
+      if (request.method() !== "POST") return;
+      if (request.url().endsWith(`/groups/${id}/quote`)) quotes++;
+      if (request.url().endsWith(`/groups/${id}/checkout`)) submissions++;
     });
     await page.goto(`${clientOrigin}/ordina/carrello`);
-    await page.getByRole("link", { name: "Vai al checkout →", exact: true }).click();
+    const checkoutLink = page.getByRole("link", { name: "Vai al checkout →", exact: true });
+    await expect(checkoutLink).toBeEnabled();
+    await checkoutLink.click();
     await expect(page).toHaveURL(/\/ordina\/carrello$/);
     const issue = page.getByRole("alert").filter({ hasText: "Extra Datterini gialli non più disponibile" });
     await expect(issue).toBeVisible();
@@ -239,7 +256,19 @@ test("il carrello gruppo blocca una scelta obsoleta prima del checkout e indica 
     await expect(page.getByRole("heading", { name: "Carrello condiviso", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
     await expect(issue).toBeVisible();
-  } finally { await context.close(); }
+    expect(quotes).toBe(0);
+    expect(submissions).toBe(0);
+  } finally {
+    try {
+      const currentRead = await operator.page.request.get(endpoint);
+      expect(currentRead.ok()).toBe(true);
+      const current = await currentRead.json() as IndividualStore;
+      const restored = await operator.page.request.put(endpoint, { headers: { origin: clientOrigin }, data: {
+        ...current, ingredients: originalCatalog.ingredients, products: originalCatalog.products,
+      } });
+      expect(restored.ok()).toBe(true);
+    } finally { await Promise.all([context.close(), operator.context.close()]); }
+  }
 });
 
 test("il checkout gruppo distingue conflitti da correggere e retry tecnici", async ({ browser }, testInfo) => {
@@ -516,6 +545,8 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
       Array.from({ length: 8 }, (_, index) => ({ productId: "pizza", quantity: 1, optionIds: [], notes: `Ben cotta ${index + 1}` }))
     };
     await page.evaluate(draft => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft })), cart);
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
     await page.goto(`${clientOrigin}/ordina/gruppo`);
     await invitation(page);
     await page.goto(`${clientOrigin}/ordina#il-menu`);
@@ -573,6 +604,8 @@ test("il carrello breve non duplica lo spazio sotto le scelte e il footer resta 
       { productId: "pizza", quantity: 1, optionIds: [], notes: "" }
     ] };
     await page.evaluate(draft => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft })), cart);
+    await page.goto(`${clientOrigin}/ordina/carrello`);
+    await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
     await page.goto(`${clientOrigin}/ordina/gruppo`);
     await invitation(page);
     await page.goto(`${clientOrigin}/ordina/carrello`);

@@ -179,6 +179,8 @@ test("delivery reuses an older cart and recovers the original checkout request",
 
   await page.goto(`${clientOrigin}/ordina`);
   await page.goto(`${clientOrigin}/ordina/checkout`);
+  await expect(page.getByRole("region", { name: "Garanzia prezzi", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
   const address = page.getByLabel("Indirizzo completo", { exact: true });
   await expect(address).toHaveValue(savedAddress.text);
   await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();
@@ -248,7 +250,7 @@ test("the live admin sidebar switches tools and restricts store management to su
     const management = await superadmin.newPage();
     await management.goto(`${adminOrigin}/operazioni`);
     await expect(management.getByRole("link", { name: "Nuova sede", exact: true })).toBeVisible();
-    await management.getByRole("button", { name: "Roma", exact: true }).click();
+    await management.getByRole("link", { name: "Roma", exact: true }).click();
     await management.getByRole("link", { name: "Entra nella pizzeria", exact: true }).click();
     await expect(management.getByLabel("Contesto super admin")).toContainText("Pizzeria: Roma");
     await management.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true }).click();

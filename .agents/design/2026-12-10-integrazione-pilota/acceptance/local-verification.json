@@ -1,0 +1,467 @@
+{
+  "environment": "Node24, PostgreSQL18 locale, pizzaos_individual_test",
+  "base": "56cddd51f996ca722539f548039a5cd53eacb20c",
+  "unit": {
+    "passed": 3889,
+    "total": 3889,
+    "files": 366,
+    "failed": 0,
+    "skipped": 0,
+    "report": "web-unit-final.json",
+    "sha256": "07797dc77c79571ba15a91e789d6f9e4fca2fd4e240a0108e7db0ce75eed257c"
+  },
+  "browser": {
+    "configurations": 30,
+    "passed": 178,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "suites": [
+      {
+        "configuration": "poc",
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-poc-1796919676338.json",
+            "sha256": "33d6d7cfac550ec62482818ca934e85eb77f9f8134b1cc3f78d07f8c0e1c9719"
+          }
+        ]
+      },
+      {
+        "configuration": "realtime",
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-realtime-1796919797187.json",
+            "sha256": "ba95dea01001fdd9b9165fe8e9f77b198de737a6a039f6b226cd3783077f62e9"
+          }
+        ]
+      },
+      {
+        "configuration": "individual",
+        "passed": 7,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-individual-1796920049041.json",
+            "sha256": "596864319f40addcf6fd5847b00ba3b0e82c88afb23412fdc313f7b3a9b85c45"
+          }
+        ]
+      },
+      {
+        "configuration": "checkout-alignment",
+        "passed": 18,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-checkout-alignment-1796920810447.json",
+            "sha256": "d4d0476966bd59fc067c3925f2178589867cb460301ffa999224842c2adab897"
+          }
+        ]
+      },
+      {
+        "configuration": "checkout-profile",
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-checkout-profile-1796920920444.json",
+            "sha256": "752ca2fa9ea50186e67607385c2d18366a4f526d785be84e5399f72b2457c111"
+          }
+        ]
+      },
+      {
+        "configuration": "checkout-timing",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-checkout-timing-1796920975594.json",
+            "sha256": "8b274e88d641105f94d55eebd0ccf7425fbfbf1219d3d76087e6228d479922c8"
+          }
+        ]
+      },
+      {
+        "configuration": "customer-orders",
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-customer-orders-1796921007658.json",
+            "sha256": "1620cf7706838237ce9c13c95681fe96c78a656fce0bf69c6d0b0c7a7a23ca93"
+          }
+        ]
+      },
+      {
+        "configuration": "order-modification",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-order-modification-1796921213434.json",
+            "sha256": "43c48c6a89c5bd0efe40e93032ff71a5c75d5979d54231aa0d3e6a2c1fb57fcb"
+          }
+        ]
+      },
+      {
+        "configuration": "group-ordering",
+        "passed": 17,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "initial run plus explicit corrected-case checks",
+        "evidence": [
+          {
+            "file": "browser-group-ordering-1796921254169.json",
+            "sha256": "22d735cfc9bb027e83b75a02a2c53eb803fa8ddb1726ecad2566814f7bb8f6ce"
+          },
+          {
+            "file": "group-stale-choice-recheck.json",
+            "sha256": "d5f84972a8c315743e56a1f2895442d80ca3ac2c33a801788220858f5fbdff08"
+          }
+        ]
+      },
+      {
+        "configuration": "order-calendar",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-order-calendar-1796921925014.json",
+            "sha256": "d44de8abe124a2697a5681c0d8c0e1d1462b06ebb165b1ff11d92b7c129a52f1"
+          }
+        ]
+      },
+      {
+        "configuration": "menu-ordering",
+        "passed": 45,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "initial run plus explicit corrected-case checks",
+        "evidence": [
+          {
+            "file": "browser-menu-ordering-1796921979253.json",
+            "sha256": "6d3040673a9e5feece2282bf9b31ffb799c693dca6d4b08605e45f830cdba987"
+          },
+          {
+            "file": "menu-three-targets-recheck.json",
+            "sha256": "f2ed639b128cad8ebc1a6a366a3f335ea390ab8efe60392702b500981dfa7936"
+          },
+          {
+            "file": "menu-pairing-final.json",
+            "sha256": "30244d04939483ea294812a1dcc3db1e8f88e4a3ddc1cecd3eedd440447461c6"
+          }
+        ]
+      },
+      {
+        "configuration": "inventory-extras",
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-inventory-extras-1796923465182.json",
+            "sha256": "50141ce659c2f2828d9c0267032497c3e6580b5c1ed9d15d0e75d7374a512677"
+          }
+        ]
+      },
+      {
+        "configuration": "menu-publication",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-menu-publication-1796923512451.json",
+            "sha256": "ab522ec80ae0b6bd7a8e7586fe4927ed32d1e67e557d8f016a21ff074213f0a0"
+          }
+        ]
+      },
+      {
+        "configuration": "stock-policy",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-stock-policy-1796923530227.json",
+            "sha256": "e0bd86b250992e14c690d79c3fb9dc8c56d68ed3ba9f5521c1df42b0070a4880"
+          }
+        ]
+      },
+      {
+        "configuration": "promotions-loyalty",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-promotions-loyalty-1796923575610.json",
+            "sha256": "0ca5f92bd7efc72d54afcbe392a93b0fb5d647469e897a3443844916c2593560"
+          }
+        ]
+      },
+      {
+        "configuration": "customer-marketing",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-customer-marketing-1796923653481.json",
+            "sha256": "3b93dc955d1c3d40d4127485f2423e41093a21874beec76bf129f156d3a5d0d3"
+          }
+        ]
+      },
+      {
+        "configuration": "operational-emails",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-operational-emails-1796923678635.json",
+            "sha256": "d1d06a5de83750127448825730db8b94c5bde6376c0f1d22a10fd54d1f027cba"
+          }
+        ]
+      },
+      {
+        "configuration": "pilot-extensions",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-pilot-extensions-1796923718878.json",
+            "sha256": "378eebc919ee0f402dc9890051996efac0b4f13f87740f2a31ef9eacc9511399"
+          }
+        ]
+      },
+      {
+        "configuration": "operational-domains",
+        "passed": 17,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-operational-domains-1796923746087.json",
+            "sha256": "a99acbe3488cc16513d9f334dae911097484d5b3ab11121bc3cb1f9157bf7c5b"
+          }
+        ]
+      },
+      {
+        "configuration": "store-subdomains",
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-subdomains-1796923939443.json",
+            "sha256": "0792f2d7d7bcfc6fe6d9f4bff7adf12c83656b4e3cc12abff540a3e5b5bc4f3f"
+          }
+        ]
+      },
+      {
+        "configuration": "session-demo",
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-session-demo-1796923987526.json",
+            "sha256": "660dcd9f8c5f6f95a0fd7389a79628832b63e17e022578d40a1b25cfdb50de92"
+          }
+        ]
+      },
+      {
+        "configuration": "brand-alignment",
+        "passed": 9,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-brand-alignment-1796924066177.json",
+            "sha256": "676d5c5343ece78f598329e1db22e937abb7616af2698b72ed3e749263dd7e7a"
+          }
+        ]
+      },
+      {
+        "configuration": "store-logo",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-logo-presentation-1796924284736.json",
+            "sha256": "f92fd145811168acb57e91660f60928e2bce63ae5d908b8d16037a8e9ad9cbeb"
+          }
+        ]
+      },
+      {
+        "configuration": "store-logo-presentation",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-logo-presentation-1796924284736.json",
+            "sha256": "f92fd145811168acb57e91660f60928e2bce63ae5d908b8d16037a8e9ad9cbeb"
+          }
+        ]
+      },
+      {
+        "configuration": "store-header",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-header-1796924320574.json",
+            "sha256": "e95668d06440d86224177df9765b5cdbf08224a0aa445027e2ba5d849abf554d"
+          }
+        ]
+      },
+      {
+        "configuration": "store-information",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-information-1796924361068.json",
+            "sha256": "b2c35fb1a8a9c579814e44ffee65e8a853badb9e6f8524124d034d50a23b6167"
+          }
+        ]
+      },
+      {
+        "configuration": "store-client-palette",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-store-client-palette-1796924407531.json",
+            "sha256": "d2e7fde3dd78353079fab21d9dae444ce4777cff048a3d03ee8864c18bb93bc0"
+          }
+        ]
+      },
+      {
+        "configuration": "order-push",
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-order-push-1796924462117.json",
+            "sha256": "e7aa40e33e51ca2accb8aeba4fac8a53c71cd46b2cf41a14f06223ddd17a0567"
+          }
+        ]
+      },
+      {
+        "configuration": "landing-poc",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-landing-poc-1796924511947.json",
+            "sha256": "926e9da3061d1b059e883bbd2c56cc0c3eb9db03791211d2a52f72acb450dbd1"
+          }
+        ]
+      },
+      {
+        "configuration": "client-loading",
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "mode": "complete run",
+        "evidence": [
+          {
+            "file": "browser-client-loading-1796924663975.json",
+            "sha256": "6ce060afde32b132cdc75750656b4ae308169d7cb6e204cb6abf8acbc05e57ad"
+          }
+        ]
+      }
+    ]
+  },
+  "otherChecks": [
+    "workspace lint/typecheck/build",
+    "fixture typecheck",
+    "architecture",
+    "schema contract",
+    "MCP coverage against base",
+    "94 release/coverage/dry-run script tests"
+  ],
+  "limitations": [
+    "Initial failing reports are retained locally and explained in REVIEW.md.",
+    "No online payment, email or physical push-delivery validation is implied.",
+    "Raw local reports are in .codex/evidence; checksums identify the reports used."
+  ]
+}

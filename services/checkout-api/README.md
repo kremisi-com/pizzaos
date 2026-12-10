@@ -98,7 +98,7 @@ Firma webhook Stripe non valida dà 400; guasto successivo dà 500/503. I retry 
 
 ## Order and payment behavior
 
-The store Stripe connection also serves post-delivery tips. The [Stripe Connect module](src/store-stripe/README.md) owns onboarding and availability. Refunds, cancellations and recovery use the account recorded with each attempt. Historical platform payments retain their original scope.
+The store Stripe connection also serves post-delivery tips. The [restaurant onboarding module](src/restaurant-onboarding/README.md) owns onboarding and availability. Refunds, cancellations and recovery use the account recorded with each attempt. Historical platform payments retain their original scope. New card additions and group balances cannot move an existing collection to a different merchant account. Committed retries retain the original scope; pending group recovery retains the original paid-share accounts.
 
 `customer-contact.ts` possiede il contatto cliente account tramite `GET/PUT /v1/pilot/customer-contact`, disponibile anche sui domini sede. La tabella dedicata `customer_ordering_contacts` è installata da `pnpm migrate` prima del rilascio del nuovo client. Il dato è isolato per identità verificata e non cambia i contatti storici degli ordini. Se manca un numero salvato, GET propone quello dell'ordine più recente con telefono; senza storico restituisce stringa vuota. PUT richiede il solo campo `phone`, ripulito e non vuoto, massimo 100 caratteri. Il client raccoglie il contatto mancante dopo accesso e permette la modifica dal profilo; il checkout legge il numero salvato senza riscriverlo a ogni ordine. Test HTTP e PostgreSQL `src/customer-contact*.test.ts`.
 

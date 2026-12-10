@@ -307,6 +307,8 @@ Per la carta, la conferma verifica il PaymentIntent nel sandbox prima di chiamar
 
 Con carta, ordine individuale, aggiunte, quote e saldo di gruppo sono addebitati direttamente sul conto Stripe Connect della sede. La carta è disponibile quando il collegamento autorizzato è attivo e il conto è idoneo. In caso di conto indisponibile, il cliente può usare i contanti dove la sede li prevede. Un totale a zero non richiede un addebito. A ogni tentativo è associato il conto originario per recuperi, annullamenti e rimborsi, anche dopo una sospensione. [Piano e contratti](../../design/2026-12-08-stripe-connect-per-sede/design.md)
 
+Un cambio del conto della sede non sposta un pagamento già avviato. Una nuova aggiunta con carta su un ordine incassato e un saldo con carta di un gruppo con quote già pagate vengono rifiutati se il conto corrente è diverso da quello originario. Il recupero di una richiesta già ammessa conserva il conto registrato, anche dopo una risposta persa. Nei checkout di gruppo congelati, le precondizioni derivano dalle quote originarie e non dal nuovo conto della sede. Il saldo in contanti conserva le proprie regole. [Regressioni PostgreSQL](../../../services/checkout-api/src/restaurant-merchant-fulfillment.postgres.contract.test.ts).
+
 ## Mancia dopo la consegna
 
 Nello storico operativo, l'intestatario di una consegna completata può aprire **Lascia una mancia** dal dettaglio. Negli ordini di gruppo la scelta spetta all'organizzatore. Vale anche per gli ordini pagati in contanti e per le consegne anteriori all'attivazione, senza scadenza. La sede deve avere l’incasso abilitato sullo stesso conto Stripe Connect degli ordini. Una consegna senza rider registrato consente la quota al locale.
