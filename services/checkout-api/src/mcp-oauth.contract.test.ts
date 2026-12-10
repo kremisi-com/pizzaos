@@ -145,7 +145,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     expect(style).not.toBe("");
     const styleHash = createHash("sha256").update(style).digest("base64");
     const policy = preview.headers.get("content-security-policy");
-    expect(policy).toContain("default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    expect(policy).toContain(`default-src 'none'; frame-ancestors 'none'; form-action 'self' ${redirectUri}; base-uri 'none'`);
     expect(policy).toContain(`style-src 'sha256-${styleHash}'; img-src data:; font-src 'self'`);
     expect((await login(consent, { method: "POST", headers: { origin: "https://example.test" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);
     expect((await login(consent, { method: "POST", headers: { origin: "null" }, body: new URLSearchParams({ decision: "allow" }) })).status).toBe(403);

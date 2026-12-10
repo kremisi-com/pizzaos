@@ -7,7 +7,7 @@ codex mcp add pizzaos --url https://api.pizzaos.app/mcp --oauth-client-id pizzao
 codex mcp list
 ```
 
-Il collegamento si apre nell’Admin PizzaOS. Accedi con il tuo account operatore e conferma l’accesso. Il client pubblico preregistrato usa il callback loopback locale scelto da Codex e PKCE. L’account resta soggetto ai permessi e alle assegnazioni del pannello. Dopo il collegamento, chiedi a Codex di invocare `capabilities`. La risposta identifica la versione del protocollo applicativo, le capacità attive e le operazioni disponibili nel pannello. Per un problema di accesso, controlla prima che il tuo account possa aprire la sede in Admin, poi ripeti `codex mcp login pizzaos`.
+Il collegamento si apre nell’Admin PizzaOS. Accedi con il tuo account operatore e conferma l’accesso. Il client pubblico preregistrato usa il callback loopback locale scelto da Codex e PKCE. La pagina del consenso autorizza il ritorno allo specifico callback validato per la richiesta corrente. L’account resta soggetto ai permessi e alle assegnazioni del pannello. Dopo il collegamento, chiedi a Codex di invocare `capabilities`. La risposta identifica la versione del protocollo applicativo, le capacità attive e le operazioni disponibili nel pannello. Per un problema di accesso, controlla prima che il tuo account possa aprire la sede in Admin, poi ripeti `codex mcp login pizzaos`.
 
 ## Collega ChatGPT e prova Dot
 
