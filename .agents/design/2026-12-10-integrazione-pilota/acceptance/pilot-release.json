@@ -39,6 +39,13 @@
       "state": "READY",
       "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
       "verification": "Vercel lookup by public hostname after promotion"
+    },
+    {
+      "host": "rider.pizzaos.app",
+      "id": "dpl_55KDZ2i81RkjEmbUFkhvJcpfYP3r",
+      "state": "READY",
+      "sha": "8d5ab105e9c1b630dba340bfa3e8c2d6342f0925",
+      "verification": "Vercel lookup by dedicated rider hostname after promotion; same deployment as admin"
     }
   ],
   "http": [
@@ -51,9 +58,8 @@
       "status": 200
     },
     {
-      "url": "https://admin.pizzaos.app/rider",
-      "status": 200,
-      "redirect": "https://admin.pizzaos.app/"
+      "url": "https://rider.pizzaos.app",
+      "status": 200
     },
     {
       "url": "https://client.pizzaos.app",
