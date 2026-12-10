@@ -82,6 +82,8 @@ Errors: `{code,message,requestId}`, with 400 invalid input, 401 login required, 
 
 La configurazione include `logoBackgroundColor` (#RRGGBB/null) e `logoCrop` ({x,y,zoom}/null), proiettati anche al catalogo pubblico e all'identità del dominio. Prima della coercizione HTTP il servizio valida la forma esatta e i numeri finiti, con x/y tra 0 e 1 e zoom tra 0,25 e 5. Omissione conserva, null ripristina. Un nuovo logo senza crop esplicito azzera il crop e conserva il colore. La presentazione usa la revisione e la transazione delle altre impostazioni. Test in `src/store-logo-presentation.test.ts`.
 
+Nel pilota test, `store_logo_upload` accetta fino a 2 MiB via MCP con ordini disattivati e salva il logo ottimizzato per contenuto nella sede. L'operatore attiva il riferimento con `store_profile_save` e lo conferma con `store_read`. [Procedura MCP](mcp-pilot.md) e test `src/mcp-store-logo.contract.test.ts`.
+
 ## Errori e osservabilità
 
 I conflitti `inventory_changed`/`product_unavailable` del pricing canonico possono includere `availability: IndividualAvailability`: tutti i prodotti da correggere, indici sulle righe esatte della richiesta e limiti condizionati al mantenimento degli altri prodotti. Le ricette risolte comprendono personalizzazioni e Box/Menu; riserve, scorte non tracciate e regole zero restano autorevoli. Il payload non include dosi o giacenze degli ingredienti. Quote e invio riusano lo stesso calcolo; l'invio valida ancora nella transazione prima degli effetti economici. Nessuna migrazione o nuova scrittura server. Contratti: `src/checkout-availability.contract.test.ts`; trasporto completo e correzione individuale: `playwright.checkout-alignment.config.ts`.

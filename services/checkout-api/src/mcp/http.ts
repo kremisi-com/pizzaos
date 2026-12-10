@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult, ImageContent } from "@modelcontextprotocol/sdk/types.js";
-import { isOrderingSubdomain, type IndividualActor, type MenuDraft, type StoreProfileInput, type StorePromotionMutation } from "@pizzaos/domain";
+import { isOrderingSubdomain, STORE_LOGO_IMAGE_TYPES, type IndividualActor, type MenuDraft, type StoreProfileInput, type StorePromotionMutation } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ImageGenerationService } from "../image-generation/contract";
@@ -9,6 +9,7 @@ import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-
 import type { OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
 import { publishedMenuMutationSchema } from "../published-menu";
+import { optimizeStoreLogo } from "../store-logo-image";
 import type { StorePromotionsService } from "../store-promotions";
 import type { MenuImportInput } from "./demo-contract";
 import { MCP_PANEL_CAPABILITIES, MCP_SERVER_NAME, MCP_TOOL_NAMES, MCP_TOOLS, MCP_VERSION, type McpToolName } from "./registry";
@@ -34,6 +35,8 @@ const metadataPath = "/.well-known/oauth-protected-resource/mcp";
 export const MCP_PUBLIC_ROUTES: ReadonlySet<string> = new Set(["/mcp", metadataPath]);
 const scope = "pizzaos:mcp";
 const confirmation = z.literal(true);
+// Keep the base64 request below the shared MCP transport limit.
+const LOGO_UPLOAD_LIMIT = 2 * 1024 * 1024;
 const ok = { ok: true as const };
 const photo = storeInput.extend({ imageId: id });
 const promo = storeInput.extend({ promotionId: id });
@@ -60,6 +63,7 @@ function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   if (name.startsWith("menu_import_") && !options.service.demo) return false;
   if (name === "menu_update_published" && !options.service.menu?.updatePublished) return false;
   if (name === "inventory_set_stock" && !options.service.inventory) return false;
+  if (name === "store_logo_upload" && (!options.service.demo || !options.images?.saveOriginal)) return false;
   if (name === "image_upload" && !options.images?.saveOriginal) return false;
   if (name === "image_generation_start" && options.generationEnabled === false) return false;
   if (name === "store_address_search" && options.addressSearchEnabled === false) return false;
@@ -185,6 +189,22 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: Individu
       ...(contactEmail !== undefined ? { contactEmail } : {}),
       ...changes };
     return defined(service.profile).save(actor, input, addressConfirmation);
+  });
+  register("store_logo_upload", storeInput.extend({
+    mimeType: z.enum(STORE_LOGO_IMAGE_TYPES),
+    base64: z.base64().max(Math.ceil(LOGO_UPLOAD_LIMIT / 3) * 4),
+    authorized: confirmation
+  }), outputs.image, async ({ storeId, mimeType, base64 }) => {
+    const bytes = Buffer.from(base64, "base64");
+    if (bytes.length > LOGO_UPLOAD_LIMIT) invalid("Scegli un logo PNG, JPEG o WebP valido, fino a 2 MiB.");
+    const optimized = await optimizeStoreLogo({ type: mimeType, bytes });
+    if (!optimized) invalid("Scegli un logo PNG, JPEG o WebP valido, fino a 2 MiB.");
+    const bucket = media();
+    if (!bucket.saveOriginal) unavailable();
+    // Release the store transaction before writing private media through the shared pool.
+    await demo().withStore(actor, storeId, async () => undefined);
+    const imageId = await bucket.saveOriginal(storeId, optimized);
+    return { imageId };
   });
   register("store_operator_grant", storeInput.extend({ email: z.email().max(254), confirm: confirmation }), outputs.status,
     async ({ storeId, email }) => { await service.invite(actor, storeId, email); return ok; });

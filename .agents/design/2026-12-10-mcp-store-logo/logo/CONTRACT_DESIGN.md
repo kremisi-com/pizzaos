@@ -1,0 +1,5 @@
+# Contratto MCP
+
+- `store_logo_upload({storeId, mimeType, base64, authorized: true})` restituisce `{imageId}` per PNG, JPEG o WebP statico in base64 standard, fino a 2 MiB decodificati. Il logo ottimizzato rimane privato e il caricamento è ripetibile per contenuto nella stessa sede. Errori: forbidden per operatore fuori sede o ordini aperti, invalid_input per file non valido, service_unavailable se manca lo storage.
+- `store_profile_save({storeId, configurationRevision, changes: {logoImageId: imageId}})` attiva il riferimento. Il campo è facoltativo e nullable. Mantiene il contratto di permessi e revisione del Profilo. Un ID non valido per la sede è rifiutato, una revisione obsoleta restituisce revision_conflict. La mutazione del profilo è una singola scrittura autorevole. Le proprietà di presentazione sono di sola lettura tramite MCP.
+- `store_read({storeId})` e la risposta di salvataggio espongono `logoImageId`, `logoCrop`, `logoBackgroundColor` opzionali e nullable quando presenti, insieme alla revisione corrente. L'assenza del logo e null equivalgono a nessun logo attivo. Dopo un esito incerto leggere il profilo prima di tentare un'altra attivazione.

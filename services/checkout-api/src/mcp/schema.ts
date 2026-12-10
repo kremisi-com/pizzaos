@@ -1,3 +1,4 @@
+import { STORE_LOGO_MAX_ZOOM, STORE_LOGO_MIN_ZOOM } from "@pizzaos/domain";
 import { z } from "zod";
 
 export const id = z.string().min(1).max(200).refine(value =>
@@ -14,6 +15,7 @@ export const profileChanges = z.strictObject({
   clientPalette: palette.nullable().optional(),
   contactEmail: publicEmail.optional(),
   contactPhone: z.string().max(100).optional(),
+  logoImageId: id.nullable().optional(),
   publicInformation: z.record(z.string(), z.string()).optional(),
   orderingSubdomain: z.string().max(63).optional()
 });
@@ -61,7 +63,16 @@ export const publication = z.strictObject({ storeId: id, revision, draftId: id }
 
 export const outputs = {
   status: z.strictObject({ ok: z.literal(true) }),
-  store: z.looseObject({ id, name: z.string(), acceptingOrders: z.boolean(), configurationRevision: fingerprint.optional() }),
+  store: z.looseObject({
+    id, name: z.string(), acceptingOrders: z.boolean(), configurationRevision: fingerprint.optional(),
+    logoImageId: id.nullable().optional(),
+    logoBackgroundColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
+    logoCrop: z.strictObject({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      zoom: z.number().min(STORE_LOGO_MIN_ZOOM).max(STORE_LOGO_MAX_ZOOM)
+    }).nullable().optional()
+  }),
   workspace: z.strictObject({ revision, published: draft, drafts: z.array(draft) }),
   importReceipt: z.strictObject({ draftId: id, revision, configurationRevision: fingerprint }),
   promotion: z.looseObject({ id, storeId: id, revision }),
