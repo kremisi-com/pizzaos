@@ -88,6 +88,16 @@ form {
   padding-top: 24px;
   border-top: 1px solid var(--pizzaos-color-border);
 }
+.store { grid-column: 1 / -1; display: grid; gap: 8px; }
+select {
+  min-height: 48px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--pizzaos-color-background-accent);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+}
 button {
   min-height: 48px;
   padding: 10px 16px;
@@ -139,13 +149,36 @@ function renderPage(title: string, content: string): string {
 
 export type OAuthClientName = "Codex" | "ChatGPT";
 
-export function renderOAuthConsentPage(clientName: OAuthClientName): string {
+const htmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEntities[character]);
+
+export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[]): string {
+  const selector = stores ? `<label class="store" for="storeId">Sede
+    <select id="storeId" name="storeId" required>
+      <option value=""></option>
+      ${stores.map(store => `<option value="${escapeHtml(store.id)}">${escapeHtml(store.name)}</option>`).join("")}
+    </select>
+  </label>` : "";
+  const policy = stores ? `<p>ChatGPT potrà usare PizzaOS per la sede scelta anche dopo l’uscita da Admin.
+    Il collegamento scade dopo 7 giorni senza rinnovi e al massimo dopo 30 giorni.
+    Puoi revocarlo da <a href="/oauth/mcp/connections" target="_blank" rel="noopener">Collegamenti ChatGPT</a>.</p>` : "";
   return renderPage(`Collega ${clientName} a PizzaOS`, `
     <p>Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.</p>
+    ${policy}
     <form method="post">
+      ${selector}
       <button type="submit" name="decision" value="allow">Consenti</button>
-      <button type="submit" name="decision" value="deny">Annulla</button>
+      <button type="submit" name="decision" value="deny"${stores ? " formnovalidate" : ""}>Annulla</button>
     </form>`);
+}
+
+export function renderOAuthConnectionsPage(connections: { id: string; name: string }[]): string {
+  return renderPage("Collegamenti ChatGPT", connections.length
+    ? connections.map(connection => `<form method="post">
+        <p>${escapeHtml(connection.name)}</p>
+        <button type="submit" name="grantId" value="${escapeHtml(connection.id)}">Scollega</button>
+      </form>`).join("")
+    : "<p>Nessun collegamento attivo.</p>");
 }
 
 export function renderOAuthErrorPage(reason: "invalid" | "expired"): string {

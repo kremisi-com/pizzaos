@@ -54,7 +54,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
     const service: OrderingService = {
       session: async actor => ({ actor, superadmin: false, storeIds: operator ? ["roma"] : [] }),
-      stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, additionQuote: unexpected,
+      stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, additionQuote: unexpected,
       additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
       searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
     };
@@ -198,7 +198,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     }
   });
 
-  it("collega il client pubblico ChatGPT con un consenso separato e revoca i token al logout", async () => {
+  it("collega il client pubblico ChatGPT con un consenso per sede distinto da Codex", async () => {
     const fetchRequest = globalThis.fetch;
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -238,7 +238,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(await preview.text()).toContain("Collega ChatGPT a PizzaOS");
       expect(preview.headers.get("content-security-policy")).toContain(`form-action 'self' ${chatGptRedirectUri};`);
       const approved = await login(consent, {
-        method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" })
+        method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow", storeId: "roma" })
       });
       const callback = new URL(dest(await login(dest(approved))));
       expect(callback.origin + callback.pathname).toBe(chatGptRedirectUri);
@@ -263,13 +263,6 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       const tokens = await exchanged.json();
       expect(tokens).toMatchObject({ token_type: "Bearer", scope: "pizzaos:mcp", access_token: expect.any(String), refresh_token: expect.any(String) });
       expect(await verify(tokens.access_token)).toMatchObject({ id: actorId });
-      operator = false;
-      try {
-        expect(await verify(tokens.access_token)).toBeNull();
-      } finally {
-        operator = true;
-      }
-
       // Riproduce il rinnovo dopo dieci minuti, con la sessione operatore ancora attiva.
       await pool.query(`UPDATE pizzaos_mcp_oauth_records SET expires_at = now() - interval '1 second'
         WHERE kind = 'Session' OR (kind = 'AccessToken' AND document->>'clientId' = $1)`, [chatGptClientId]);
@@ -281,8 +274,8 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(rotated).toMatchObject({ access_token: expect.any(String), refresh_token: expect.any(String) });
       expect(await verify(rotated.access_token)).toMatchObject({ id: actorId });
       await pool.query('DELETE FROM sessions WHERE "sessionToken"=$1', [sessionToken]);
-      expect(await verify(rotated.access_token)).toBeNull();
-      expect((await exchange({ grant_type: "refresh_token", refresh_token: rotated.refresh_token })).status).toBe(400);
+      expect(await verify(rotated.access_token)).toMatchObject({ id: actorId, mcpStoreId: "roma" });
+      expect((await exchange({ grant_type: "refresh_token", refresh_token: rotated.refresh_token })).status).toBe(200);
     } finally {
       fetchSpy.mockRestore();
     }

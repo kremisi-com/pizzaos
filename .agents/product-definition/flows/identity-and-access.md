@@ -36,6 +36,16 @@ Nel profilo autenticato il cliente legge e modifica il telefono usato per i pros
 - Il rider non riceve API di configurazione, analytics o dati Stripe. Il suo proxy ammette solo accessi e API rider; demo non disponibile sul suo host.
 - L'ingresso demo sostituisce la sessione operativa sullo stesso host. Demo e dati locali non autorizzano chiamate alle API operative, né pagamenti Stripe.
 
+## Collegamento Dot via ChatGPT
+
+Nel pilota, un operatore apre il collegamento da ChatGPT, accede ad Admin e concede esplicitamente le funzioni MCP per una sola sede. Il consenso propone le sedi correntemente autorizzate e verifica di nuovo l'accesso al momento della conferma. Una nuova autorizzazione ChatGPT richiede una nuova scelta. Anche un superadmin usa Dot soltanto per la sede indicata e con i tool operatore.
+
+Il bearer dura fino a 10 minuti. Ogni rinnovo riuscito ruota il refresh token e riapre la finestra di 7 giorni. Il collegamento scade comunque 30 giorni dopo il consenso. Letture e rinnovi falliti non riaprono la finestra. Per il recupero da un riuso o da una risposta persa dopo il rinnovo occorre un nuovo consenso.
+
+Il logout Admin chiude la sessione web e lascia Dot collegato. Da `/oauth/mcp/connections`, «Collegamenti ChatGPT» permette di usare «Scollega» sulla singola concessione. Anche la revoca OAuth del client ritira la famiglia. Il writer canonico revoca i collegamenti interessati quando rimuove un permesso operatore o una sede. La verifica di ogni bearer e rinnovo rilegge account, stato della famiglia e permessi correnti. Una perdita rilevata in questa lettura è definitiva anche dopo il ripristino del permesso. Codex segue il proprio consenso e la sessione Admin.
+
+[Prove di contratto PostgreSQL](../../../services/checkout-api/src/mcp/dot-oauth.contract.test.ts) · [Procedura di rilascio](../../../services/checkout-api/pilot-operations.md#rilascio-del-collegamento-dot).
+
 ## Verifiche e limiti
 
 Accesso al profilo dalla home: [suite ordine individuale](../../../apps/client/src/test/individual-recovery.test.tsx). Logout nel profilo, ospite ed errore recuperabile: [suite profilo](../../../apps/client/src/test/profile-logout.test.tsx). Queste verifiche sono locali e non attestano un rilascio online.

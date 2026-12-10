@@ -29,7 +29,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
-    const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission());
+    const repository = createOrderingRuntimeRepository(pool, createWorkflowAdmission(), config.superadminEmails);
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const stripe = new Stripe(config.stripeSecretKey);

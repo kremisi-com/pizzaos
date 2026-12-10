@@ -1,6 +1,7 @@
 import { registerOrderPushRoutes } from "./order-push/http";
 import { registerStorePromotionRoutes } from "./store-promotions/http";
 import Stripe from "stripe";
+import { Pool } from "pg";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
@@ -30,6 +31,7 @@ import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
   const context=await createExecutionRuntime(env,diagnostics);
   const {pool,config,reporting,stripe,storeImages,operational,service,groups,auth}=context;
+  let oauthPool: Pool | undefined;
   try {
     registerRuntimeJobExecutor(context);
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
@@ -76,7 +78,11 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     });
     if (mcpOrigin && adminOrigin) {
       const resource = mcpOrigin.origin + "/mcp";
-      const identity = createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret: config.authSecret });
+      // Token transactions hold a connection during permission reads on the operational pool.
+      oauthPool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 4_000 });
+      oauthPool.on("error", error => reporting.report(error, { operation: "mcp_oauth_database", provider: "postgresql", category: "dependency" }));
+      const identity = createMcpIdentity({ pool: oauthPool, auth, service, adminOrigin, resource, authSecret: config.authSecret });
+      app.addHook("onClose", async () => { await oauthPool?.end(); });
       identity.register(app);
       registerPizzaOsMcp(app, {
         resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
@@ -102,5 +108,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     await app.ready();
     return { app, diagnostics: reporting,
       async close() { try { await app.close(); } finally { await reporting.flush(); } } };
-  } catch (error) { await context.close(); throw error; }
+  } catch (error) {
+    try { await oauthPool?.end(); } finally { await context.close(); }
+    throw error;
+  }
 }
