@@ -51,8 +51,8 @@ export const MCP_TOOLS = {
     `${domain}/individual-ordering.ts#StoreAddressApi.searchStoreAddresses`, configuration, ["store-address-http.test.ts"]),
   store_create: tool("Crea una sede di test con palette della fonte e ordini disattivati.", "account", "superadmin", true,
     individual("saveStore"), configuration, ["store-address-http.test.ts", "store-subdomains.test.ts"]),
-  store_profile_save: tool("Salva il profilo revisionato, incluso il logo attivo. Per attivare un logo usa l’ID del caricamento dedicato e la revisione corrente del profilo.", "store", "operator", true,
-    `${domain}/inventory.ts#StoreProfileApi.saveProfile`, configuration, ["store-configuration-concurrency.test.ts", "store-subdomains.test.ts", "mcp-store-logo.contract.test.ts"]),
+  store_profile_save: tool("Salva il profilo revisionato, incluse zone di consegna, capacità settimanale e logo attivo. Per attivare un logo usa l’ID del caricamento dedicato e la revisione corrente del profilo.", "store", "operator", true,
+    `${domain}/inventory.ts#StoreProfileApi.saveProfile`, configuration, ["store-configuration-concurrency.test.ts", "store-subdomains.test.ts", "mcp-store-logo.contract.test.ts", "mcp-sandbox-configuration.contract.test.ts"]),
   store_logo_upload: tool("Carica un logo autorizzato nel deposito privato della sede, in PNG, JPEG o WebP statico fino a 2 MiB. Ripetere lo stesso file restituisce lo stesso ID.", "store", "operator", true,
     `${domain}/store-logo.ts#StoreLogoApi.uploadLogo`, configuration, ["mcp-store-logo.contract.test.ts", "store-logo.acceptance.test.ts"], "images"),
   store_operator_grant: tool("Assegna l’accesso operatore all’email indicata dopo richiesta esplicita.", "store", "superadmin", true,
@@ -93,6 +93,22 @@ export const MCP_TOOLS = {
     menu("previewPublication"), catalog, ["menu-publication-preview.contract.test.ts"]),
   menu_publish: tool("Pubblica la bozza revisionata dopo conferma esplicita.", "store", "operator", true,
     menu("publish"), catalog, ["menu-publication-preview.contract.test.ts"]),
+  store_sandbox_activate: tool("Apre gli ordini di test su un menu verificato anonimamente mentre gli ordini sono sospesi. Usa la revisione corrente e conferma esplicitamente.", "store", "operator", true,
+    `${checkout}/ordering-contract.ts#SandboxActivation`, configuration, ["mcp-sandbox-configuration.contract.test.ts"], "orderingDomain"),
+  storefront_sandbox_verify: tool("Verifica anonimamente menu, banner, ordini di test attivi e fasce con capacità.", "store", "operator", false,
+    `${domain}/ordering-site.ts#orderingSubdomainForHost`, configuration, ["mcp-sandbox-configuration.contract.test.ts"], "orderingDomain"),
+  sandbox_order_quote: tool("Calcola il preventivo canonico per la prova sandbox con un cliente dedicato.", "store", "operator", false,
+    individual("quote"), "customer-ordering-and-payment", ["mcp-sandbox-orders.contract.test.ts"]),
+  sandbox_order_checkout: tool("Conferma il preventivo sandbox e crea o recupera il tentativo tramite UUID stabile. Supporta ritiro in contanti, ritiro carta e consegna carta.", "store", "operator", true,
+    `${checkout}/ordering-contract.ts#SandboxOrderKey`, "customer-ordering-and-payment", ["mcp-sandbox-orders.contract.test.ts"]),
+  sandbox_order_read: tool("Rilegge la prova, il pagamento riconciliato e lo stato visibile all’identità cliente di test.", "store", "operator", false,
+    individual("orders"), "customer-ordering-and-payment", ["mcp-sandbox-orders.contract.test.ts"]),
+  sandbox_order_pay: tool("Conferma e riconcilia il pagamento con carta sandbox del tentativo indicato, tramite il metodo Stripe di test.", "store", "operator", true,
+    individual("reconcile"), "customer-ordering-and-payment", ["mcp-sandbox-orders.contract.test.ts", "mcp/sandbox-runtime.contract.test.ts"]),
+  sandbox_rider_enable: tool("Abilita nella sede il rider di prova configurato nel server, dopo conferma esplicita di email e nome.", "store", "operator", true,
+    `${checkout}/delivery/delivery-service.ts#DeliveryService.inviteRider`, "operations-and-delivery", ["mcp-sandbox-orders.contract.test.ts"]),
+  sandbox_order_advance: tool("Avanza un ordine della prova con la revisione osservata. La partenza richiede il rider di prova e l’assegnazione attesa.", "store", "operator", true,
+    individual("action"), "operations-and-delivery", ["mcp-sandbox-orders.contract.test.ts"]),
   storefront_verify: tool("Verifica il link anonimo, il menu, i banner attesi e gli ordini disattivati.", "store", "operator", false,
     `${domain}/ordering-site.ts#orderingSubdomainForHost`, configuration, ["store-subdomains.test.ts"], "orderingDomain"),
 } satisfies Record<string, Tool>;
@@ -101,7 +117,7 @@ export type McpToolName = keyof typeof MCP_TOOLS;
 export const MCP_TOOL_NAMES = Object.keys(MCP_TOOLS) as McpToolName[];
 
 export const MCP_PANEL_CAPABILITIES = [
-  "Apertura degli ordini e amministrazione operativa",
+  "Amministrazione operativa fuori dal collaudo sandbox",
   "Gestione di ordini, clienti e consegne",
   "Abbonamenti, pagamenti, coupon, campagne e statistiche",
 ] as const;

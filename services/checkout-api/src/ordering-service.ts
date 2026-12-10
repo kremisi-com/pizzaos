@@ -1,5 +1,5 @@
 import { isStoreClientPalette } from "./store-client-palette";
-import { activationIn, activatedProducts, cartOfferPrincipals, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
+import { activationIn, activatedProducts, activeOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
 import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
 import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
 import { applyPublishedSuggestions, validatePublishedSuggestions } from "./published-product-suggestions";
@@ -18,13 +18,13 @@ import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
 import { bypassStock, hasZeroStock, trackedRecipe } from "./stock-availability";
 import { cartAvailabilityIssues, type PricedAvailabilityLine } from "./cart-availability";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createDefaultWeeklyOrderSchedule, isCatalogBundle, isIngredientPreparation, isOrderingSubdomain, isStoreLogoCrop, mealIncludedDoughOptionId, productType, resolveMealComposition, resolveMenuComposition, syncPizzaInventory } from "@pizzaos/domain";
 import type {
   IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualErrorCode,
   IndividualOrder, IndividualProduct, IndividualQuote, IndividualSlot, IndividualStore, MenuDraft, MenuWorkspace, IndividualAction, IndividualAddition, IndividualAdditionQuote, IndividualLine
 } from "@pizzaos/domain";
-import type { RiderOrderingService, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund, GroupCanonicalContext, GroupOrderingCapability } from "./ordering-contract";
+import type { SandboxOrderKey, RiderOrderingService, OrderingServiceOptions, OrderingState, ProviderPayment, ProviderRefund, GroupCanonicalContext, GroupOrderingCapability } from "./ordering-contract";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { flexiblePricing } from "./flexible-pricing";
 import { addressConfirmation, readAddressConfirmation, storeAddressLimit, storeLocationKey } from "./store-address";
@@ -970,7 +970,30 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     publicStore.slots = remainingSlots(state, store, instant);
     return publicStore;
   }
-  async function performAction(actor: IndividualActor | null, orderId: string, input: IndividualAction | { action: "dispatch" }, surface?: "rider" | "customer"): Promise<IndividualOrder> {
+  const sandboxOrderSecret = options.demoImportSecret ?? randomBytes(32);
+  function sandboxOrderRequest(caller: IndividualActor, key: SandboxOrderKey) {
+    return createHmac("sha256", sandboxOrderSecret).update(JSON.stringify(["sandbox-order", caller.id, key.storeId, key.requestId])).digest("hex");
+  }
+  function authorizeSandboxCustomer(state: State, caller: IndividualActor, customer: IndividualActor, storeId: string) {
+    if (options.environment !== "test") fail("forbidden", "Il collaudo ordini richiede l’ambiente test.");
+    operator(state, caller, storeId);
+    if (caller.id === customer.id || member(state, customer, storeId)) fail("forbidden", "Serve un cliente di prova distinto dagli operatori della sede.");
+  }
+  function sandboxOrder(caller: IndividualActor, customer: IndividualActor, key: SandboxOrderKey) {
+    const request = JSON.stringify([customer.id, sandboxOrderRequest(caller, key)]);
+    return read(state => {
+      authorizeSandboxCustomer(state, caller, customer, key.storeId);
+      const receipt = state.idempotency[request];
+      if (!receipt) return null;
+      const order = getOrder(state, receipt.orderId);
+      if (order.storeId !== key.storeId || order.customerId !== customer.id) fail("not_found", "Prova ordine non trovata.");
+      return copy(order);
+    }, { kind: "checkout", operation: "lookup", storeId: key.storeId, actorId: customer.id, actorEmail: customer.email,
+      requests: [{ collection: "idempotency", key: request }] });
+  }
+
+  async function performAction(actor: IndividualActor | null, orderId: string, input: IndividualAction | { action: "dispatch" }, surface?: "rider" | "customer",
+    sandbox?: { caller: IndividualActor; customer: IndividualActor; storeId: string; revision: number }): Promise<IndividualOrder> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Azione non valida.");
       const permittedActions = ["accept", "wait_for_customer", "cancel", "prepare", "ready", "dispatch", "complete", "retry_refund"];
@@ -983,6 +1006,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         : undefined;
       const result = await transact(state => {
         const order = getOrder(state, orderId);
+      if (sandbox) {
+        authorizeSandboxCustomer(state, sandbox.caller, sandbox.customer, sandbox.storeId);
+        if (order.storeId !== sandbox.storeId || order.customerId !== sandbox.customer.id) fail("not_found", "Prova ordine non trovata.");
+        if (order.revision !== sandbox.revision) fail("revision_conflict", "Lo stato dell’ordine è cambiato. Rileggi la prova.");
+        if (surface === "rider" && (user.id === sandbox.customer.id || member(state, user, order.storeId))) fail("forbidden", "Serve un rider di prova distinto.");
+      }
       const isOperator = surface !== "customer" && member(state, user, order.storeId);
       if (surface === "rider") {
           if ((input.action !== "dispatch" && input.action !== "complete") || !options.authorizeRiderProgress?.(state, user, order, input.action)) {
@@ -1102,7 +1131,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         walletCustomerId: quote.promotions?.redeemedPoints ? user.id : undefined };
     }, { kind: "pricing", operation: "preflight", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals: [`actor:${user.id}`, ...cartOfferPrincipals(cart)], groupId: context?.groupId, requests: priceRequests(cart.storeId, cart.priceToken) });
   }
-  async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext): Promise<IndividualCheckoutResult> {
+  async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext, sandboxCaller?: IndividualActor): Promise<IndividualCheckoutResult> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Checkout non valido.");
       validCart(input.cart); text(input.phone, 100); text(input.fingerprint, 200); text(input.idempotencyKey, 200);
@@ -1113,6 +1142,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const lookupSelection: OrderingSelection = { kind: "checkout", operation: "lookup", storeId: input.cart.storeId,
         actorId: user.id, actorEmail: user.email, requests: [{ collection: "idempotency", key }] };
       const original = () => read(state => {
+        if (sandboxCaller) authorizeSandboxCustomer(state, sandboxCaller, user, input.cart.storeId);
         const previous = state.idempotency[key];
         if (!previous) return undefined;
         if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
@@ -1132,6 +1162,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         requests: [...lookupSelection.requests ?? [], ...priceRequests(input.cart.storeId, input.cart.priceToken)],
         groupId: context?.groupId, principals: [`actor:${user.id}`, ...cartOfferPrincipals(input.cart)], plan, creates: [{ collection: "orders", id: createdOrderId }] };
       const order = await transact(state => {
+        if (sandboxCaller) authorizeSandboxCustomer(state, sandboxCaller, user, input.cart.storeId);
         const previous = state.idempotency[key];
         if (previous) {
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
@@ -1407,6 +1438,51 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }, { kind: "store", operation: "save", storeId, actorId: user.id, actorEmail: user.email });
       }
     },
+    ...(options.environment === "test" ? {
+      sandbox: {
+        order: sandboxOrder,
+        async checkout(caller: IndividualActor, customer: IndividualActor, key: SandboxOrderKey,
+          input: Omit<import("@pizzaos/domain").IndividualCheckout, "idempotencyKey">) {
+          if (input.cart.storeId !== key.storeId) invalid("Il carrello deve appartenere alla sede della prova.");
+          const { order } = await checkoutCanonical(customer, { ...input, idempotencyKey: sandboxOrderRequest(caller, key) }, undefined, caller);
+          return order;
+        },
+        async advance(caller: IndividualActor, customer: IndividualActor, key: SandboxOrderKey, revision: number,
+          input: IndividualAction, rider?: IndividualActor) {
+          const order = await sandboxOrder(caller, customer, key);
+          if (!order) fail("not_found", "Prova ordine non trovata.");
+          const scope = { caller, customer, storeId: key.storeId, revision };
+          if (order.cart.mode === "delivery" && input.action === "complete") {
+            if (!rider) fail("forbidden", "Serve il rider assegnato alla prova.");
+            return performAction(rider, order.id, input, "rider", scope);
+          }
+          return performAction(caller, order.id, input, undefined, scope);
+        },
+        activate(actor: IndividualActor, input: import("./ordering-contract").SandboxActivation) {
+          const user = authenticated(actor);
+          return transact(state => {
+            const store = getStore(state, input.storeId);
+            operator(state, user, store.id);
+            if (store.acceptingOrders || storeConfigurationVersion(store) !== input.configurationRevision || store.menu?.id !== input.menuId) {
+              fail("revision_conflict", "La configurazione o il menu pubblicato è cambiato. Ripeti la verifica anonima.");
+            }
+            const promotions = offerCollection(state, store.id).items;
+            const at = now();
+            if (!input.promotionIds.every(id => promotions.some(item => item.id === id && item.published?.inHome && activeOffer(item, at)))) {
+              fail("revision_conflict", "I banner pubblicati sono cambiati. Ripeti la verifica anonima.");
+            }
+            requireRestaurantOrderAccess(state, store.id);
+            const publicStore = visibleStore(state, store);
+            if (!publicStore.slots.some(slot => slot.capacity > 0)) fail("slot_unavailable", "Configura almeno una fascia prenotabile.");
+            if (!publicStore.products.some(product => product.available && product.standaloneAvailable !== false && !product.soldOut)) {
+              fail("product_unavailable", "Rendi disponibile almeno un prodotto del menu pubblicato.");
+            }
+            store.acceptingOrders = true;
+            return visibleStore(state, store, user);
+          }, { kind: "store", operation: "save", sandboxActivation: true, storeId: input.storeId, actorId: user.id, actorEmail: user.email });
+        }
+      }
+    } : {}),
     profile: {
       async save(actor, input, confirmation) {
         authenticated(actor);

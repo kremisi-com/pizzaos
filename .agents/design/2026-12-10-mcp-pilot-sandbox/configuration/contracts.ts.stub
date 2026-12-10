@@ -1,0 +1,18 @@
+import type { IndividualStore, WeeklyOrderSchedule } from "@pizzaos/domain";
+
+interface StorefrontTarget { storeId: string; menuId: string; promotionIds: string[]; }
+interface OrderConfigurationChanges {
+  orderSchedule?: WeeklyOrderSchedule;
+  deliveryBands?: IndividualStore["deliveryBands"];
+}
+
+/** Conferma l’apertura solo con fase anonima sospesa e revisione corrente. */
+declare function store_sandbox_activate(input: StorefrontTarget & {
+  configurationRevision: string; confirm: true;
+}): Promise<IndividualStore & { acceptingOrders: true }>;
+
+/** Conferma la fase pubblica attiva e proietta le fasce prenotabili. */
+declare function storefront_sandbox_verify(input: StorefrontTarget): Promise<StorefrontTarget & {
+  url: string; acceptingOrders: true; acceptingCards: boolean | null;
+  slots: { id: string; startsAt: string; capacity: number }[];
+}>;

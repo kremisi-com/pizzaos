@@ -14,7 +14,7 @@ import { cloneOrderingValue } from "./entity-ordering-storage/diagnostics";
 import { PRICE_HISTORY_MS } from "./cart-prices";
 export { entityOrderingSchemaSql } from "./entity-ordering-storage/schema";
 export { configureOrderingApplicationRole } from "./entity-ordering-storage/permissions";
-export { convertOrderingStorage, activateOrderingEntityStorage } from "./entity-ordering-storage/conversion";
+export { convertOrderingStorage, activateOrderingEntityStorage, isOrderingTestDatabase } from "./entity-ordering-storage/conversion";
 export type { OrderingStorageConversionOptions, OrderingStorageConversionReport } from "./entity-ordering-storage/conversion";
 export { pauseOrderingStorageWrites, resumeOrderingStorageWrites, rollbackOrderingEntityActivation } from "./entity-ordering-storage/control";
 

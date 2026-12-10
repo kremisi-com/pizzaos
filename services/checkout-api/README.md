@@ -337,3 +337,7 @@ La bozza menu salva `sandwichBreadCatalog` tramite le API menu esistenti: nessun
 Il servizio espone `POST /v1/pilot/stores/:id/cart-prices` e `POST /v1/pilot/groups/:id/prices`. La garanzia individuale vive nella persistenza canonica con identificatore derivato da sede e token privato del browser. Le finestre precedenti restano disponibili per confrontare i carrelli recuperati. Il writer rimuove a piccoli lotti lo storico scaduto da oltre sette giorni quando salva nuove condizioni della stessa sede. La garanzia condivisa è un dato del gruppo.
 
 Il preventivo e la riserva verificano le condizioni della garanzia insieme a disponibilità e benefici. L'identificatore del browser non entra nell'ordine. La ripresa di un tentativo già registrato usa l'idempotenza e il totale conservato. [Flusso cliente](../../.agents/product-definition/flows/customer-ordering-and-payment.md#garanzia-sui-prezzi-del-carrello) · [Gruppi](../../.agents/product-definition/flows/group-ordering.md#garanzia-condivisa-sui-prezzi).
+
+## Apertura e collaudo sandbox tramite MCP
+
+Il server MCP test verifica il database effettivo prima di abilitare l’apertura e il collaudo. L’apertura revisionata usa il writer della sede e la verifica anonima del catalogo. Il collaudo riusa checkout, riconciliazione Stripe, transizioni di ordine e autorizzazione rider. Le prove SDK usano identità e provider isolati. [Configurazione e prove](mcp-pilot.md#configurazione-del-collaudo-ordini).

@@ -1,6 +1,6 @@
 {
   "panel": [
-    "Apertura degli ordini e amministrazione operativa",
+    "Amministrazione operativa fuori dal collaudo sandbox",
     "Gestione di ordini, clienti e consegne",
     "Abbonamenti, pagamenti, coupon, campagne e statistiche"
   ],
@@ -11,7 +11,9 @@
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
     "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",
     "packages/domain/src/store-promotions.ts": "28fb855735847449f6b0226343b2eabce5ba78a096ed8340396e874cf4c4b27c",
-    "services/checkout-api/src/menu-http.ts": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b"
+    "services/checkout-api/src/delivery/delivery-service.ts": "36b529c0b0db22462b51a41d2528a992aee5efd22275ddffa759f2eaf2cc3271",
+    "services/checkout-api/src/menu-http.ts": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b",
+    "services/checkout-api/src/ordering-contract.ts": "6eecbb38426947ccf42bb81fc56cd6c8b580c3c3a7502c766080e2f96adc8059"
   },
   "tools": {
     "capabilities": "b2c0e0b19e182c528b1e6d5e0a4d67f70f4e2920872890b82e7400ec54f7c963",
@@ -33,14 +35,22 @@
     "promotion_list": "f166b6c54c4bc2a7ef7e76e7bdbae60121cb0c0d0233ed2efdfa636ce30cb2c1",
     "promotion_publish": "eae3af725488251ab1121f33e52a34abc6a4f766538bc8aaf6af330d607f1b56",
     "promotion_save": "8873ea4322cee78257ed9f494622a790bb3b79b15cc327517df64f1d3f1e39f6",
+    "sandbox_order_advance": "4e8aed9f4851edd32e298dca1753dec9d06141eeab0d9e7a2a29be5549957d57",
+    "sandbox_order_checkout": "a3cc1393605180f3b8874360be1f30a8b0f635c6e735e72e8da25c409be4be0b",
+    "sandbox_order_pay": "106a7aa66392119372cd6ffc0426074cf2dd36a4fdcd6f26f965afdc54bce558",
+    "sandbox_order_quote": "b594a1381e603e770e990534ba2bf115357b5f638f80fffc2f4324209bf323e3",
+    "sandbox_order_read": "bf45955acc64d2e439a13cb3cbfa19bc04bccbf4e33fca8f27f9ca0506df90a6",
+    "sandbox_rider_enable": "663ff62ce9bf98013f7762251c4d0cd16c28f77639eef6f1e4906cf21986f490",
     "store_address_search": "b2d7e3047a5dd94c05bf063bdac3d3d6a4680e157a160d0e856c1dfe69de6bd7",
-    "store_create": "a3247736944fd06ff8538d2e3ea7d59b0eeabac44b84b997782a9de8a669652a",
+    "store_create": "364644c570bcec0051eaffcda523ebe56c7775b40247f1031137f9fff0b6e5a5",
     "store_logo_upload": "8c760428d3b045f64c31560038a5ce73af0b128e4d0413c749de88455150ec8a",
     "store_operator_grant": "5a29b613cc3c0c52f2f6b1c1b1f52f9c59586e2daaad01a421e10c1e0b38bc98",
-    "store_profile_save": "5a1db8e25df4bd9a47928d767037237e71c046bf7e26e8e2ba10af3a18783d7b",
-    "store_read": "b7ebad4335b322a10debec0ca2d043bd7f6c39240a703c54811ba644defaf74b",
-    "store_search": "d7512a5b3a9c309825486930d0b5c8a45f79663e40ed78e94c69f2868c2b035b",
-    "storefront_verify": "2d630a8ec4b1e68b89e93a7848e5c28d3d8bdf527ddf9ddbd24848d52ba767ce"
+    "store_profile_save": "c0759ce67602695c1bc1f20e77a99a8e8ec1bec07096e6cb0b31548514fc1059",
+    "store_read": "a161bb619be9fce23ae4703b963f6250b361f4d9cfaaf606cd1841c78a0ccfaf",
+    "store_sandbox_activate": "c34019f82eb306a003a7fe64836357a52cf926648587b9143c5775950a91f12b",
+    "store_search": "82b64a0387676ff289919a82a2bbc05ca588e097bb9d6006360903f9e949a9a3",
+    "storefront_sandbox_verify": "edd4a214058b6621d7edd9492c3e3b00a092a86b236086863db4e71b7979b9fd",
+    "storefront_verify": "c6c897620bd6778b373e421ea2386a905cb4c9ac7e5c5f5205dc4b7bf69fd9e8"
   },
   "version": "1.0.0"
 }

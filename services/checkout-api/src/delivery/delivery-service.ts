@@ -38,7 +38,7 @@ export interface DeliveryService {
   session(actor: IndividualActor | null): Promise<RiderSession>;
   deliveries(actor: IndividualActor | null): Promise<RiderDelivery[]>;
   riders(actor: IndividualActor | null, storeId: string): Promise<DeliveryRider[]>;
-  inviteRider(actor: IndividualActor | null, storeId: string, email: string, name: string): Promise<DeliveryRider>;
+  inviteRider(actor: IndividualActor | null, storeId: string, email: string, name: string, activateExisting?: boolean): Promise<DeliveryRider>;
   setRiderActive(actor: IndividualActor | null, storeId: string, riderId: string, active: boolean): Promise<DeliveryRider>;
   assignments(actor: IndividualActor | null, storeId: string): Promise<AdminDeliveryItem[]>;
   dispatchOptions(actor: IndividualActor | null, orderId: string): Promise<DeliveryDispatchOptions>;
@@ -277,7 +277,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
       }, { kind: "delivery", operation: "riders", actorId: user.id, actorEmail: user.email, storeId });
     },
 
-    async inviteRider(actor, storeId, inputEmail, inputName) {
+    async inviteRider(actor, storeId, inputEmail, inputName, activateExisting) {
       const user = authenticated(actor);
       const email = normalizedEmail(text(inputEmail, 254));
       const name = text(inputName, 120);
@@ -286,7 +286,14 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         operator(state, user, storeId);
         const data = ensureData(state);
         const existing = Object.values(data.riders).find(rider => rider.storeId === storeId && normalizedEmail(rider.email) === email);
-        if (existing) return structuredClone(existing);
+        if (activateExisting && (superadminEmails.has(email) || state.memberships.some(membership =>
+          membership.storeId === storeId && normalizedEmail(membership.email) === email))) {
+          fail("forbidden", "Il rider di prova deve essere distinto dagli operatori della sede.");
+        }
+        if (existing) {
+          if (activateExisting) existing.active = true;
+          return structuredClone(existing);
+        }
         const riderId = identifier(id());
         if (lookup(data.riders, riderId)) fail("service_unavailable", "Identificatore rider già esistente.");
         const rider: DeliveryRider = { id: riderId, storeId, email, name, active: true };

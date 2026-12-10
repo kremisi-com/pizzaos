@@ -25,6 +25,7 @@ import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createMcpIdentity } from "./mcp/oauth";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
+import { configureSandboxOrders } from "./mcp/sandbox-runtime";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -82,6 +83,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
         generationEnabled: Boolean(env.OPENAI_API_KEY?.trim()), offers: operational.offers, orderingDomain: config.orderingDomain,
         addressSearchEnabled: Boolean(config.geoapifyApiKey),
+        sandboxOrders: configureSandboxOrders(config, env, pool, stripe, operational.delivery),
         buildRevision: env.PIZZAOS_RELEASE_SHA ?? env.VERCEL_GIT_COMMIT_SHA
       });
     }

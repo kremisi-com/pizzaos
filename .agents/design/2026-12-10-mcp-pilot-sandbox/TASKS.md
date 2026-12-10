@@ -1,0 +1,2 @@
+- [x] **configuration**: Configurare il servizio e verificare anonimamente la disponibilità.
+- [x] **orders**: Collaudare i tre percorsi con ruoli separati.

@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 import { makePizzaOsMcpServer, type PizzaOsMcpOptions } from "./http";
 import { MCP_PANEL_CAPABILITIES, MCP_SERVER_NAME, MCP_TOOLS, MCP_TOOL_NAMES, MCP_VERSION } from "./registry";
 import { memoryRepository, operator, root, TestPayments } from "../promotions/promotions.test-fixture";
+import { createDeliveryService } from "../delivery/delivery-service";
 import { createOrderingService } from "../ordering-service";
 import { createStorePromotionsService } from "../store-promotions";
 
@@ -17,7 +18,7 @@ const fixture = new URL("./registry.test.contract.json", import.meta.url);
 const options = () => {
   const repository = memoryRepository();
   const superadminEmails = [root.email];
-  const orderingOptions = { repository, payments: new TestPayments(), superadminEmails };
+  const orderingOptions = { repository, environment: "test" as const, payments: new TestPayments(), superadminEmails };
   return {
     service: createOrderingService(orderingOptions),
     offers: createStorePromotionsService(orderingOptions),
@@ -32,6 +33,11 @@ const options = () => {
       run: async () => undefined,
     },
     orderingDomain: "pizzaos.example.test",
+    sandboxOrders: {
+      customer: async () => null, rider: async () => null, phone: "",
+      delivery: createDeliveryService({ repository, superadminEmails, progress() { throw new Error("Operazione fuori dal test di registro."); } }),
+      confirmPayment: async () => undefined,
+    },
   } satisfies PizzaOsMcpOptions;
 };
 
