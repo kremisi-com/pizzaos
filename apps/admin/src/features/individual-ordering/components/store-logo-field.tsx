@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { DEFAULT_STORE_LOGO_CROP, storeLogoImagePath, type StoreLogoApi, type StoreLogoCrop } from "@pizzaos/domain";
 import { BRAND_PALETTE } from "@pizzaos/brand";
+import { useImageCrop } from "@pizzaos/ui";
 import { StoreLogoCropEditor } from "./store-logo-crop-editor";
 import styles from "./individual-operations.module.css";
 
@@ -39,14 +40,13 @@ export function StoreLogoField({ storeId, name, imageId, crop, backgroundColor, 
   }
 
   const color = backgroundColor && /^#[a-f\d]{6}$/i.test(backgroundColor) ? backgroundColor : BRAND_PALETTE.navy;
-  const framing = crop ?? DEFAULT_STORE_LOGO_CROP;
-  const position = `${framing.x * 100}% ${framing.y * 100}%`;
+  const src = imageId ? storeLogoImagePath(storeId, imageId) : undefined;
+  const { readImageSize, imageStyle, frameStyle } = useImageCrop(src, crop ?? DEFAULT_STORE_LOGO_CROP);
   return <div className={styles.logoField}>
     <label htmlFor="store-logo-file">Logo</label>
-    {imageId && <div className={styles.logoPreview}><div className={styles.logoBadge} style={{ backgroundColor: color }}>
-      <Image src={storeLogoImagePath(storeId, imageId)} alt={name} width={184} height={63} unoptimized
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: position,
-          transform: `scale(${framing.zoom})`, transformOrigin: position }} />
+    {src && <div className={styles.logoPreview}><div className={styles.logoBadge} style={{ ...frameStyle, backgroundColor: color }}>
+      <Image key={src} ref={readImageSize} src={src} alt={name} width={184} height={63} unoptimized
+        style={imageStyle} onLoad={event => readImageSize(event.currentTarget)} />
     </div></div>}
     <input ref={input} id="store-logo-file" type="file" accept="image/png,image/jpeg,image/webp" className={styles.logoInput} disabled={busy}
       onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void upload(file); }} />
@@ -65,7 +65,7 @@ export function StoreLogoField({ storeId, name, imageId, crop, backgroundColor, 
     <p>PNG, JPEG o WebP fino a 5 MB. Il logo viene ottimizzato mantenendo proporzioni e trasparenza.</p>
     {busy && <p role="status">Caricamento logo…</p>}
     {error && <p role="alert">{error}</p>}
-    {editing && imageId && <StoreLogoCropEditor src={storeLogoImagePath(storeId, imageId)} name={name} crop={crop} backgroundColor={color}
+    {editing && src && <StoreLogoCropEditor src={src} name={name} crop={crop} backgroundColor={color}
       onApply={next => { setEditing(false); onCropChange(next); }} onClose={() => setEditing(false)} />}
   </div>;
 }

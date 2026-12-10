@@ -42,3 +42,5 @@ Current exports from `src/index.tsx`:
 ## Logo accessibile
 
 `BrandLogo({ src, decorative?, className?, width?, height? })` rende un asset fornito dal chiamante con nome accessibile `PizzaOS`; `decorative: true` produce alt vuoto. Mantiene proporzioni e dimensione massima del contenitore, senza dipendere da Next.js o da un'app. Gli asset ufficiali sono esposti da `@pizzaos/brand`. Badge e indicatori consumano i token semantici del tema invece di palette locali.
+
+`useImageCrop(src, { x, y, zoom })` offre gli stili per allineare e ridimensionare un'immagine rispetto al cover. Applicare `frameStyle` a un riquadro dimensionato e con overflow nascosto, e `imageStyle` all'immagine. Passare l'immagine a `readImageSize` dal ref e al caricamento. Il chiamante resta proprietario di sfondo, interazioni e persistenza.

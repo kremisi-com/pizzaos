@@ -1,0 +1,12 @@
+/** Position on each axis in [0, 1], with 0.5 centered. Zoom is relative to cover. */
+export interface StoreLogoCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export declare const STORE_LOGO_MIN_ZOOM: 0.25;
+export declare const STORE_LOGO_MAX_ZOOM: 5;
+
+/** Accept exactly x, y and zoom as finite numbers within their inclusive limits. */
+export declare function isStoreLogoCrop(value: unknown): value is StoreLogoCrop;

@@ -7,6 +7,8 @@ import type {
   TableHTMLAttributes
 } from "react";
 
+export { useImageCrop } from "./use-image-crop";
+
 export interface BrandLogoProps {
   readonly src: string;
   readonly decorative?: boolean;

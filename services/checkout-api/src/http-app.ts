@@ -4,7 +4,7 @@ import { offerGuestCapability } from "./store-promotions/http";
 import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } from "fastify";
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
-import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, isIngredientPreparation, isStoreLogoCrop } from "@pizzaos/domain";
+import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, STORE_LOGO_MAX_ZOOM, STORE_LOGO_MIN_ZOOM, isIngredientPreparation, isStoreLogoCrop } from "@pizzaos/domain";
 import type { IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { DeliveryAddressAutocomplete, DeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
@@ -74,7 +74,8 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   clientPalette: { anyOf: [{ type: "object", additionalProperties: false, required: ["primary", "secondary"], properties: { primary: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, secondary: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" } } }, { type: "null" }] },
   logoBackgroundColor: { anyOf: [{ type: "string", pattern: "^#[a-fA-F0-9]{6}$" }, { type: "null" }] },
   logoCrop: { anyOf: [{ type: "object", additionalProperties: false, required: ["x", "y", "zoom"], properties: {
-    x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 }, zoom: { type: "number", minimum: 1, maximum: 5 }
+    x: { type: "number", minimum: 0, maximum: 1 }, y: { type: "number", minimum: 0, maximum: 1 },
+    zoom: { type: "number", minimum: STORE_LOGO_MIN_ZOOM, maximum: STORE_LOGO_MAX_ZOOM }
   } }, { type: "null" }] },
   outOfStockBehavior: { enum: ["allow", "disable", "hide"] },
   orderingSubdomain: { type: "string", minLength: 1, maxLength: 63 },

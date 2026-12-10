@@ -80,6 +80,12 @@ describe("presentazione pubblica del logo", () => {
     expect(domScreen.getByRole("heading", { name: "Accedi e continua" })).toBeTruthy();
   });
 
+  it("riempie lo spazio libero con il blu predefinito se il colore è assente", async () => {
+    renderDom(<StoreLogo store={{ ...identity, logoBackgroundColor: null, logoCrop: { x: .5, y: .5, zoom: .25 } }} width={184} height={63} />);
+    const image = await decodedLogo();
+    expect(getComputedStyle(image.parentElement!).backgroundColor).toBe("rgb(10, 56, 79)");
+  });
+
   it("usa la presentazione completa di PizzaOS quando il logo manca o fallisce anche con fit cover", async () => {
     const view = renderDom(<StoreLogo width={184} height={63} fit="cover" />);
     const fallback = domScreen.getByRole<HTMLImageElement>("img", { name: "PizzaOS" });

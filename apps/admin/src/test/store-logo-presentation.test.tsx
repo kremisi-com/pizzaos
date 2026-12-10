@@ -83,7 +83,7 @@ describe("presentazione del logo nel Profilo", () => {
     const dialog = await f.openCrop();
     const zoom = within(dialog).getByRole("slider", { name: "Zoom" });
     expect(zoom).toHaveValue("2");
-    expect(zoom).toHaveAttribute("min", "1");
+    expect(zoom).toHaveAttribute("min", "0.25");
     expect(zoom).toHaveAttribute("max", "5");
     fireEvent.change(zoom, { target: { value: "3" } });
     expect(f.onSave).not.toHaveBeenCalled();
@@ -92,6 +92,21 @@ describe("presentazione del logo nel Profilo", () => {
     expect(f.onSave.mock.calls[0][0]).toMatchObject({ logoCrop: { ...savedCrop, zoom: 3 }, logoBackgroundColor: "#112233", logoImageId: "logo-roma" });
     expect(f.onUploadLogo).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("salva il minimo del 25% e sposta il logo verso destra nello spazio libero", async () => {
+    const f = setup({ logoCrop: { x: .5, y: .5, zoom: 1 } });
+    const dialog = await f.openCrop();
+    const zoom = within(dialog).getByRole("slider", { name: "Zoom" });
+    const frame = within(dialog).getByRole("group", { name: "Anteprima ritaglio logo" });
+    vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 184, 63));
+    fireEvent.change(zoom, { target: { value: ".25" } });
+    fireEvent.keyDown(frame, { key: "ArrowRight" });
+    expect(zoom).toHaveAttribute("aria-valuetext", "25%");
+    expect(within(dialog).getByText("25%")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Applica ritaglio" }));
+    await waitFor(() => expect(f.onSave).toHaveBeenCalledTimes(1));
+    expect(f.onSave.mock.calls[0][0].logoCrop).toEqual({ x: .52, y: .5, zoom: .25 });
   });
 
   it("abilita e applica il crop di un'immagine già in cache senza un nuovo evento load", async () => {
@@ -235,13 +250,13 @@ describe("presentazione del logo nel Profilo", () => {
     const f = setup();
     f.onSave.mockResolvedValueOnce(false);
     const dialog = await f.openCrop();
-    fireEvent.change(within(dialog).getByRole("slider", { name: "Zoom" }), { target: { value: "4" } });
+    fireEvent.change(within(dialog).getByRole("slider", { name: "Zoom" }), { target: { value: ".25" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Applica ritaglio" }));
     const retry = await screen.findByRole("button", { name: "Riprova salvataggio" });
     expect(f.onSave).toHaveBeenCalledTimes(1);
     fireEvent.click(retry);
     await waitFor(() => expect(f.onSave).toHaveBeenCalledTimes(2));
-    expect(f.onSave.mock.calls[1][0]).toMatchObject({ logoCrop: { ...savedCrop, zoom: 4 }, logoBackgroundColor: "#112233" });
+    expect(f.onSave.mock.calls[1][0]).toMatchObject({ logoCrop: { ...savedCrop, zoom: .25 }, logoBackgroundColor: "#112233" });
     expect(f.onUploadLogo).not.toHaveBeenCalled();
   });
 });
