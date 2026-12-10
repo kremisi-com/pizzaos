@@ -45,6 +45,7 @@
 .removalTarget p { overflow-wrap: anywhere; }
 .logoCropFrame { position: relative; width: 100%; overflow: hidden; border-radius: 16px; touch-action: none; cursor: grab; user-select: none; }
 .logoCropFrame:active { cursor: grabbing; }
+.logoCropMargins { background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgb(225 225 225 / .42) 7px 8px, rgb(40 40 40 / .30) 8px 9px); }
 .page .logoZoom { padding: 0; border: 0; }
 .page .logoInput { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .repeatRow { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--pizzaos-color-border); margin-bottom: 14px; }

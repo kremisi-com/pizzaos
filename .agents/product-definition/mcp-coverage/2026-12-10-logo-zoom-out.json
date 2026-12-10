@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "zoom del logo sotto il cover",
+      "reason": "Il ritaglio è una scelta visiva dell'operatore nel Profilo della sede. La configurazione revisionata accetta il nuovo intervallo e il sito cliente mostra la resa del ritaglio. Gli strumenti MCP esistenti gestiscono il riferimento al file.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/individual-operations.module.css",
+          "digest": "cab0abe8a8ee2ea39e9a8298d38de68584ac74b14edea52f35cc0958e3c6d54d"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-logo-crop-editor.tsx",
+          "digest": "a5e1f44105bac511b401402f8634e30d836cb6c83b2606aa0171d965cf174dcc"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-logo-field.tsx",
+          "digest": "f19b68cdecf183ddce4af2ea7e2e66fbd26a6508ff91453804eb1f9ca0562ffa"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/store-logo.tsx",
+          "digest": "a864fede987963bc74d74af82c67fb1c01808a0bff6a999b869db4d156c4dc77"
+        },
+        {
+          "path": "packages/domain/src/store-logo.ts",
+          "digest": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443"
+        },
+        {
+          "path": "packages/ui/src/index.tsx",
+          "digest": "c7c1e83a77f8fa4dde3c4cce8b9a659e31abf7b934f10fe1c2db46b481949cdb"
+        },
+        {
+          "path": "packages/ui/src/use-image-crop.ts",
+          "digest": "04dff17e5ad987b625a60200f24336c58307033ea5ea667574dfbff8df0d4f54"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "4e0491997c9b4f0f96715ddf91e6be73013ee268428ad05779ded36a4a7a7386"
+        }
+      ]
+    }
+  ]
+}

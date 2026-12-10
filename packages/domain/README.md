@@ -36,7 +36,7 @@ This package does not own app-specific rendering concerns.
 
 `IndividualStore.logoImageId` identifica il logo della sede: campo omesso nell'aggiornamento conserva il riferimento, `null` lo rimuove. `StoreLogoApi.uploadLogo` carica un'immagine privata senza attivarla; l'attivazione passa da `saveStore` e dalla sua revisione. `storeLogoImagePath` costruisce il percorso proxy same-origin delle immagini logo; limiti e formati pubblici sono esportati da `store-logo.ts`. [Comportamento](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede).
 
-`logoBackgroundColor?: string | null` e `logoCrop?: StoreLogoCrop | null` configurano il riquadro senza modificare il file. Colore #RRGGBB; crop normalizzato x/y in [0,1], zoom in [1,5], con centro/zoom1 predefiniti. `isStoreLogoCrop` verifica forma esatta e numeri finiti, prima della coercizione HTTP. Omissione conserva e null ripristina; nuovo imageId senza crop esplicito azzera il crop. `STORE_LOGO_FRAME_RATIO` descrive la preview condivisa 184:63.
+`logoBackgroundColor?: string | null` e `logoCrop?: StoreLogoCrop | null` configurano il riquadro senza modificare il file. Colore #RRGGBB, allineamento x/y da 0 a 1 e zoom da 0,25 a 5 rispetto al cover, con centro e zoom 1 predefiniti. `isStoreLogoCrop` verifica forma esatta e numeri finiti prima della coercizione HTTP. Omissione conserva e null ripristina. Un nuovo imageId senza crop esplicito azzera il crop. `STORE_LOGO_FRAME_RATIO` descrive la preview condivisa 184:63.
 
 Entry point: `@pizzaos/domain`
 

@@ -111,7 +111,7 @@ describe("presentazione del logo: contratto HTTP", () => {
   });
 
   it.each([
-    { x: 0, y: 0, zoom: 1 }, { x: 1, y: 1, zoom: 5 }, { x: .2, y: .75, zoom: 2.5 },
+    { x: .5, y: .5, zoom: .25 }, { x: 0, y: 0, zoom: 1 }, { x: 1, y: 1, zoom: 5 }, { x: .2, y: .75, zoom: 2.5 },
   ])("accetta crop nei limiti inclusivi (%j)", async logoCrop => {
     const f = fixture();
     const response = await f.save({ logoCrop });
@@ -123,7 +123,7 @@ describe("presentazione del logo: contratto HTTP", () => {
     {}, { x: .5, y: .5 }, { x: .5, zoom: 1 }, { y: .5, zoom: 1 },
     { x: -.01, y: .5, zoom: 1 }, { x: 1.01, y: .5, zoom: 1 },
     { x: .5, y: -.01, zoom: 1 }, { x: .5, y: 1.01, zoom: 1 },
-    { x: .5, y: .5, zoom: .99 }, { x: .5, y: .5, zoom: 5.01 },
+    { x: .5, y: .5, zoom: .24 }, { x: .5, y: .5, zoom: 5.01 },
     { x: ".5", y: .5, zoom: 1 }, { x: .5, y: null, zoom: 1 },
     { x: .5, y: .5, zoom: 1, extra: true }, [], "center", 1,
   ])("rifiuta atomicamente un crop non esatto o fuori limiti (%j)", async logoCrop => {

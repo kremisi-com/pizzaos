@@ -627,3 +627,7 @@ Andrea approva l'ingresso da link condivisibile e la registrazione con nome e co
 ## Menu pubblicato e garanzia dei prezzi
 
 Andrea approva modifiche immediate a tutto il menu pubblicato da Admin e Dot. Se una modifica invalida una promozione pubblicata, il gestore deve correggere o sospendere la promozione prima di riprovare. Nei carrelli individuali e condivisi il primo articolo avvia una garanzia di 15 minuti, prorogabile una volta di 5 minuti prima della scadenza. Riaprendo si ritrova il tempo residuo. Alla scadenza il cliente conserva le scelte e verifica il nuovo listino o svuota il carrello. Una variazione di composizione richiede di verificare la riga coinvolta. Il gruppo eredita l'eventuale garanzia individuale e qualsiasi partecipante può prorogarla o rinnovarla per tutti. Le quote incassate e i pagamenti già avviati mantengono gli importi. [Flussi e specifiche](../design/2026-12-09-live-menu-prices/design.md).
+
+## Zoom del logo sotto il cover
+
+Andrea approva il piano con zoom minimo al 25% del cover. Nell'editor le diagonali grigie indicano lo spazio attorno all'immagine, che nel logo applicato mostra il colore scelto nel Profilo. [Flusso](flows/store-configuration.md#logo-della-sede).

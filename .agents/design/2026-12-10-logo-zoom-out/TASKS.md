@@ -1,0 +1,1 @@
+- [x] **crop**: implementare e verificare zoom, margine e resa del ritaglio salvato.
