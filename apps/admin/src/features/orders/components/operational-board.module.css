@@ -1,0 +1,357 @@
+.toolbar,
+.filters,
+.cardHeading,
+.workHeading,
+.cardStatus,
+.run,
+.rulesHeading,
+.dialogHeader,
+.save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--pizzaos-color-border);
+  background: var(--pizzaos-color-background);
+}
+
+.filters {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filters button,
+.filters a,
+.button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-background-accent);
+  color: var(--pizzaos-color-foreground);
+  font-size: .84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed="true"] {
+  border-color: var(--pizzaos-color-primary);
+  background: var(--pizzaos-color-primary-soft);
+  color: var(--pizzaos-color-primary);
+}
+
+.filters button > span {
+  min-width: 1.25em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.primary {
+  border-color: var(--pizzaos-color-primary);
+  background: var(--pizzaos-color-primary);
+  color: var(--pizzaos-color-primary-foreground);
+}
+
+.button:disabled,
+.primary:disabled {
+  opacity: .58;
+  cursor: default;
+}
+
+.clock {
+  margin-inline-start: 5px;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 9px;
+  padding: 10px 14px 18px;
+}
+
+.card,
+.panel,
+.run {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 9px;
+  background: var(--pizzaos-color-background-accent);
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.card[data-urgent] {
+  border-inline-start: 3px solid var(--pizzaos-color-primary);
+  padding-inline-start: 8px;
+}
+
+.cardHeading,
+.dialogHeader,
+.run,
+.rulesHeading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.cardHeading h2,
+.dialogHeader h2,
+.rulesHeading h2,
+.panel h3 {
+  margin: 0;
+}
+
+.cardHeading h2 {
+  font-size: .94rem;
+}
+
+.cardHeading > span {
+  font-variant-numeric: tabular-nums;
+}
+
+.orderLink,
+.actionLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.orderLink strong,
+.actionLink {
+  color: var(--pizzaos-color-primary);
+  text-decoration: underline;
+}
+
+.cardStatus {
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: .78rem;
+}
+
+.badge,
+.warning {
+  display: inline-block;
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--pizzaos-color-secondary-soft, #e8f0f3);
+  color: var(--pizzaos-color-foreground);
+  font-size: .76rem;
+}
+
+.warning,
+.badge[data-due] {
+  background: #faedce;
+  color: #85411c;
+}
+
+.badge[data-state="ready"] {
+  background: #e8f4eb;
+  color: #17613c;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--pizzaos-color-border);
+}
+
+.workHeading {
+  width: 100%;
+  justify-content: space-between;
+  font-size: .78rem;
+}
+
+.items {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.3;
+}
+
+.note {
+  display: block;
+  margin-inline-start: .9rem;
+  color: var(--pizzaos-color-foreground-muted);
+  font-size: .8rem;
+}
+
+.otherWork,
+.run p {
+  margin: 4px 0 0;
+  font-size: .8rem;
+}
+
+.empty {
+  margin: 4px 0;
+  grid-column: 1 / -1;
+}
+
+.runs {
+  display: grid;
+  gap: 6px;
+  padding: 8px 14px 0;
+}
+
+.dialog {
+  width: min(94vw, 680px);
+  max-height: 88vh;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 12px;
+  background: var(--pizzaos-color-background-accent);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(10 56 79 / .38);
+}
+
+.dialogHeader {
+  margin-bottom: 9px;
+}
+
+.dialogHeader h2 {
+  font-size: 1.15rem;
+}
+
+.rules {
+  width: min(100% - 28px, 1180px);
+  margin: 0 auto;
+  padding: 14px 0 22px;
+}
+
+.rulesFields {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 6px;
+  color: var(--pizzaos-color-foreground);
+  font-size: .82rem;
+  font-weight: 500;
+}
+
+.field input,
+.field select {
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 7px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 6px;
+  background: var(--pizzaos-color-background-accent);
+  color: inherit;
+}
+
+.departmentRows {
+  display: grid;
+  gap: 8px;
+}
+
+.departmentRow {
+  display: grid;
+  grid-template-columns: minmax(95px, 1.2fr) minmax(115px, 1.2fr) minmax(65px, 1fr) minmax(65px, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.departmentRow button {
+  margin-bottom: 6px;
+}
+
+.mappingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 6px 12px;
+}
+
+.save {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1020px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rulesFields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .grid,
+  .departmentRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.googleMaps {
+  display: inline-block;
+  margin-inline-start: 8px;
+  color: #5e5e5e;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.completed {
+  margin: 0 14px 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 9px;
+  background: var(--pizzaos-color-background-accent);
+  font-size: .86rem;
+}
+
+.completed ul {
+  margin-bottom: 0;
+}

@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Visualizzazione Operativa degli ordini",
+      "reason": "Il pannello operatore possiede regole, preparazione per reparto, giri e riprogrammazione. Il cliente riceve la fascia confermata dal contratto ordini esistente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/operazioni/[section]/visualizzazione-operativa/page.tsx",
+          "digest": "c6d8aba98deed5c6cb42d28fb415c0d27a785570a8135c89952c4b4f8fd2bb83"
+        },
+        {
+          "path": "apps/admin/app/operazioni/[section]/visualizzazione-operativa/regole/page.tsx",
+          "digest": "d2cc2347af3ec103057a42cabe393f920724a322ddbd33d3593fb3729319cbbb"
+        },
+        {
+          "path": "apps/admin/package.json",
+          "digest": "f47a356f2229b5b16ad95d7511c4c9f012011dd330cb73f15775d1e166dc3fd0"
+        },
+        {
+          "path": "apps/admin/src/composition/admin-navigation.ts",
+          "digest": "66e8f5fb32812808510292fb58bd58d1148b1d3f2596384ad599ba33c1225e6b"
+        },
+        {
+          "path": "apps/admin/src/composition/admin-shell.module.css",
+          "digest": "d59a040f51d28ab9a61354cc825a2e447f063397883426e0963e2e32bb2dd062"
+        },
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "c217262710f9ba3bcd4381364734ca2833bc44aa1664a6f1b9fa9839668dd24e"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "c4b141c85c0e4ec99567b78872a76738988b7621850cea4a597808c7f2505bad"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-page.tsx",
+          "digest": "f9d82f21879b905249dc093f7b787488de95dea78a12d0f21d1155f8eebfc18c"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.module.css",
+          "digest": "4249b2e13b93fc639522e1398f071191923ca3defb8929372c72ee0eab6163ea"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "595630011aed1ff1cc6316c94f07ce1cbe3004b34cdee298f125a62ac773d5a8"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-page.tsx",
+          "digest": "42765fb65d8fdbb4b961245099886f652ccf108ac804ece03c502ad21b499d9c"
+        },
+        {
+          "path": "apps/admin/src/features/operational-emails/index.tsx",
+          "digest": "985bd3079f10977814944173098934068610beba9c4a3cac4c47972ae814f3d0"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.module.css",
+          "digest": "c1da0fc102090fed593e1da8795004df87636adb12a5eb2925a0b1f3ad2147e3"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.tsx",
+          "digest": "cdf3d26095b4c86853e22a64da1771e5d981721f053f9556d6f3d4f9d82a8a68"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-order-details.module.css",
+          "digest": "777b5cc0f0295a3e129de78911a5da2d129ecc29385f49299883c0a088e36aa4"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-order-details.tsx",
+          "digest": "c88d5ebe3924dbed0e10c29017ca7f41d4e7954be2fb7093bb8c9f72f0102a6f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-orders.tsx",
+          "digest": "fa9d4df22ea756ad802c5a67a4a53ec2b6404118e9e7ca50359f88d180c5a139"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
+          "digest": "ed1786434507baa152055c4da613a613c7d3ccc7395fbc7756bf2dd0def1d1c7"
+        },
+        {
+          "path": "apps/admin/src/features/orders/index.ts",
+          "digest": "23c2f8219fd969b99c8e0efd3386e62e21fa64c058dc1d43d1f6582b7696ac2c"
+        },
+        {
+          "path": "apps/admin/src/features/rider-path/index.ts",
+          "digest": "0f32e6cf1b46645da7cfdc489895a635bb19d840059fb98c63eec5823502dbc0"
+        },
+        {
+          "path": "apps/admin/src/features/rider-path/operational-route.ts",
+          "digest": "77d5e06dfb2771a50a1e1062cea36989f11a94d215857c6b316ef60eb39ca61c"
+        },
+        {
+          "path": "apps/admin/src/features/rider-path/route.ts",
+          "digest": "deleted"
+        },
+        {
+          "path": "apps/admin/src/features/rider-path/timed-route.ts",
+          "digest": "deleted"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "231a7753ff21891f83960d30cf097a1fdf2c206527a970d50c4617ca8abf07bd"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "0cc74ad386e602458c5d58645769c0e39cd49dcde2bc4f490326ad4571ae5939"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "5f52b0d4df6ead27b38bd04a3e81c1a23f3d17a4c5aa71772d4bc107eee8db09"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "5ce9204695d58449b80d04b95ba766604accafbc42684e54c8ab3bbb01909b15"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "74d712796ad921c1166f87f698923158b551ddb34e54e50bcbd6b415829c6496"
+        },
+        {
+          "path": "packages/domain/src/operational-emails.ts",
+          "digest": "a3ce2e91f80856f08484e374d2e0ae9fabfc8a839fa5538fe1f88f893e469a5a"
+        },
+        {
+          "path": "packages/routing/package.json",
+          "digest": "ce7a9ce2f6e2c111bf8e804dfb3d4388fe199300bd2a45b98cea303f535cfe55"
+        },
+        {
+          "path": "packages/routing/src/index.ts",
+          "digest": "51564a1b1835d07c0b18714eef324acd48eb8a0df1a087e6c412ccfaae3787f9"
+        },
+        {
+          "path": "packages/routing/src/route.ts",
+          "digest": "45969788597282d5909e4ba39d775d51ebe3c85d891e748f06baf709964176bd"
+        },
+        {
+          "path": "packages/routing/src/timed-route.ts",
+          "digest": "a58dcaf229204a581f012ff624df77f0273dfa555639726b596b448d404a0e4f"
+        },
+        {
+          "path": "services/checkout-api/package.json",
+          "digest": "157196aa00902d0c6196aa8ff52b0b5d9a100d0437f84a2cd220333828902e11"
+        },
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "02c9fc5c8de63d33e7bb8a931841afd838e69b1b4459003a29bf6bcb53c92265"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/import-projections.ts",
+          "digest": "6e51544707178a4eb232b29f894e26049140fc3c086a6ab0a5be17a561efd6d2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "5c9d5f645ad9786c14cc8c3c1dc56a7d92b3f872ddc568d03717827e2a86aff8"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/projections.ts",
+          "digest": "656514a42f9188be8e6ddf6e942ab4939cae00de04eac84d1f21f5a2e175c41c"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "811b0d503e28dd8b930a7a4abc4decfef341f4bef058f804aeb7861c7372cd94"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/write-plan.ts",
+          "digest": "eec157dd5f79a4682271cedf944f03abd9e0c9fb6cb0e1ec321151af672bc467"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "fe19f9e8bbda332f5ace54d82dcbd3c06e065e560ae31c60a986169126259f03"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "0abfe8784a4782b75ed51e957c9d3cceafb4ae4e5650942c0815fe16a590e73f"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board-http.ts",
+          "digest": "bf73af328aaa1c48d6e42537123797aabec2c234f6efd88a15b9495e4845121a"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "ca173448485e4b0fe70fd249c893609385700001bf1aeb11d0ffdc9496605895"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "6c59e9d3b8f0f190b6eb6440332dbe627d064da4c42ef84614350bfa4bc844eb"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/snapshot.ts",
+          "digest": "1f6d2e21105f9bd8bf967818466438369f4122e845a367cc96023484bd66589b"
+        },
+        {
+          "path": "services/checkout-api/src/operational-planning.ts",
+          "digest": "c85a000a6ecf52e3225c37768d3a2be64af9be3412efef511d889c76e95356d3"
+        },
+        {
+          "path": "services/checkout-api/src/operational-road-times.ts",
+          "digest": "4241dc7d973b1740a3ed28398e058b07e39c28f726a2f53ff496867d4cb31078"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "3359b263220b3052fce605f69c503a9155483c9efcbd3015df23f81eb947091c"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-scope.ts",
+          "digest": "37b4ec7b3b4b61fa086d864ec546dcbbe0cf0f710482d99c05521a5fa657690e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "907ba98886f25ef1f22b27d4b78317e0230d218a86ae999328dfe73681d604b8"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "eb88302c445072e2d91dd42e2492384892dc5046cf9eec5d6a1f382b5d5edc98"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/entity-projection.ts",
+          "digest": "af2b4ff04f742c5bd7ffb8334c7c132840c4ee04437c10c87441292e5b27a4c5"
+        },
+        {
+          "path": "services/checkout-api/src/store-configuration-version.ts",
+          "digest": "2b2f93d2d32e76336b47fec7c5749970c877f7a9dbdb498c4dce4f9ec8d6538c"
+        }
+      ]
+    }
+  ]
+}

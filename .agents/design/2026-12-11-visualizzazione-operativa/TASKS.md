@@ -1,0 +1,3 @@
+- [x] **board**: Collegamento Ordini, vista operativa, editor Regole e azioni.
+- [x] **preparation**: Configurazione e lavorazioni atomiche nel servizio canonico.
+- [x] **planning**: Calcolo condiviso percorsi e preparazione, partenze e riprogrammazione.

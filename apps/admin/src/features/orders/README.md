@@ -17,3 +17,11 @@ Copertura della tabella unificata: `src/test/operational-orders-queue.test.tsx`,
 I dettagli di Box/Menu leggono prodotti e quantità dallo snapshot della composizione; prodotti diversi dello stesso gruppo restano righe distinte e le variazioni si moltiplicano per le unità scelte. Gli aggiornamenti del catalogo non riscrivono la comanda.
 
 Il rimborso della singola quota richiede conferma in un modal con importo; Annulla ed Escape non avviano operazioni. Una revisione cambiata invalida il modal. Regole ed evidenze nel [flusso gruppo](../../../../../.agents/product-definition/flows/group-ordering.md).
+
+**Visualizzazione Operativa** usa le comande confermate, i filtri di reparto e gli orari del piano autorevole. Regole, conferme di reparto, partenze e cambi orario passano dal contratto pubblico del servizio attraverso la composizione. La tabella Ordini resta l'accesso amministrativo allo storico e al dettaglio. [Flusso e casi limite](../../../../../.agents/product-definition/flows/operations-and-delivery.md#visualizzazione-operativa). Verifica browser isolata dalla radice con `pnpm exec playwright test --config playwright.operational-board.config.ts`.
+
+## Visualizzazione Operativa
+
+Da **Ordini** si apre la vista della sede, con la fascia di ritorno e i filtri di reparto. La composizione legge il piano canonico, riceve invalidazioni Neon e riconcilia gli esiti incerti prima di altre azioni. La vista conferma avanzamento, partenze e cambi di fascia tramite `OperationalBoardApi`. Regole usa un salvataggio esplicito, con valori attesi per campo e protezione della bozza su uscita.
+
+Comandi e dati autorevoli appartengono al servizio. Il dettaglio Ordini indirizza alla vista le lavorazioni gestite per reparto. [Flusso operativo](../../../../../.agents/product-definition/flows/operations-and-delivery.md) · [Contratto](../../../../../.agents/design/2026-12-11-visualizzazione-operativa/board/CONTRACT_DESIGN.md).

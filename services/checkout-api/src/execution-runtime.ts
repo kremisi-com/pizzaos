@@ -1,3 +1,4 @@
+import { createOperationalRoadTimes } from "./operational-road-times";
 import { createOrderPushService } from "./order-push";
 import { createWebPushSender, readOrderPushConfiguration } from "./order-push/sender";
 import { Pool } from "pg";
@@ -65,10 +66,12 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     email.allowRecipient = recipient => integrations.allowed("operational_email", recipient);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
+    const routesApiKey = env.GOOGLE_ROUTES_API_KEY?.trim();
     const operational = createOperationalEmailServices({ repository, payments,
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
+      operationalRoadTimes: routesApiKey ? createOperationalRoadTimes(routesApiKey) : undefined,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
     const menu = service.menu;

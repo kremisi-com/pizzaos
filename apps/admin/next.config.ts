@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@pizzaos/brand",
     "@pizzaos/domain",
+    "@pizzaos/routing",
     "@pizzaos/mock-data",
     "@pizzaos/testing",
     "@pizzaos/ui"

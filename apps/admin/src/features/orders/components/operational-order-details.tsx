@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderWindow } from "@pizzaos/domain";
+import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualOrderAction } from "@pizzaos/domain";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./operational-order-details.module.css";
@@ -16,18 +16,18 @@ export const paymentLabels: Record<IndividualOrder["payment"], string> = {
   requires_action: "Autenticazione carta da completare", processing: "Pagamento in verifica", failed: "Pagamento fallito", paid: "Carta pagata", cash_due: "Contanti da incassare", cash_paid: "Contanti incassati", refund_pending: "Rimborso in attesa", refunded: "Rimborsato", refund_failed: "Rimborso fallito: intervento necessario"
 };
 const actionLabels: Record<IndividualOrderAction, string> = { accept: "Accetta ordine", wait_for_customer: "Attendi risposta cliente", cancel: "Annulla ordine", prepare: "Inizia preparazione", ready: "Segna pronto", dispatch: "Avvia consegna", complete: "Completa ordine", retry_refund: "Riprova rimborso" };
-function availableActions(order: IndividualOrder): IndividualOrderAction[] {
+function availableActions(order: IndividualOrder, workManaged: boolean): IndividualOrderAction[] {
   const actions: IndividualOrderAction[] = [];
   if (order.status === "awaiting_acceptance" || order.status === "awaiting_customer") actions.push("accept", "cancel");
-  if (order.status === "accepted") actions.push("prepare", "cancel");
-  if (order.status === "preparing") actions.push("ready", "cancel");
+  if (order.status === "accepted") actions.push(...(workManaged ? [] : ["prepare"] as const), "cancel");
+  if (order.status === "preparing") actions.push(...(workManaged ? [] : ["ready"] as const), "cancel");
   if (order.status === "ready") actions.push(order.cart.mode === "delivery" ? "dispatch" : "complete", "cancel");
   if (order.status === "out_for_delivery") actions.push("complete", "cancel");
   if (order.status === "cancelled" && (order.payment === "refund_failed" || order.additions?.some(item => item.payment === "refund_failed"))) actions.push("retry_refund");
   return actions;
 }
 
-export function OperationalOrderDetails({ order, group, timeZone, busy, action, onRefund, dispatchApi, dispatchVersion = 0 }: {
+export function OperationalOrderDetails({ order, group, timeZone, busy, action, onRefund, dispatchApi, dispatchVersion = 0, workManaged = false, boardHref }: {
   order: IndividualOrder;
   group?: GroupOperationalOrder;
   timeZone?: string;
@@ -36,6 +36,8 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
   onRefund?: RefundGroup;
   dispatchApi?: DeliveryDispatchOptionsApi;
   dispatchVersion?: number;
+  workManaged?: boolean;
+  boardHref?: string;
 }) {
   const [missing, setMissing] = useState<string[]>([]);
   const [clock, setClock] = useState(Date.now);
@@ -52,13 +54,14 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
   const isWaiting = order.status === "awaiting_customer";
   const orderClass = isWaiting ? styles.waiting : isNew ? styles.newOrder : "";
   const products = new Map(order.quote.lines.map(line => [line.productId, line.name]));
+  const window = fulfillmentWindow(order);
   const canAccept = seconds !== 0 && !order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment));
   return <article aria-label="Dettaglio ordine" className={`${styles.order} ${orderClass}`}>
     <div className={styles.headingRow}>
       <div><p className={styles.small}>Ordine {order.id}</p><h3>{statusLabels[order.status]}</h3></div>
       <strong>{money(order.quote.totalCents)}</strong>
     </div>
-    <p><strong>{order.contact.name}</strong> · {order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone ?? timeZone)}</p>
+    <p><strong>{order.contact.name}</strong> · {order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(window.slotStartsAt, window.slotEndsAt, window.slotTimeZone ?? timeZone)}</p>
     {order.cart.address && <p>{order.cart.address.text}</p>}<p className={order.payment === "refund_failed" ? styles.refundError : styles.small}>{paymentLabels[order.payment]}</p>
     {order.settlement && <div className={styles.notice} aria-label="Riepilogo pagamenti del gruppo">
       <p>Già pagato: {money(order.settlement.paidCents)} · Contanti da incassare: {money(order.settlement.cashDueCents)}</p>
@@ -109,7 +112,9 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
       <button className={styles.secondary} type="button" disabled={busy || missing.length === 0}
         onClick={() => void action(order.id, { action: "wait_for_customer", unavailableProductIds: missing })}>Attendi risposta cliente</button>
     </details>}
-    <div className={styles.actions}>{availableActions(order).map(kind => kind === "dispatch"
+    <div className={styles.actions}>
+      {workManaged && boardHref && ["accepted", "preparing"].includes(order.status) && <a className={styles.boardLink} href={boardHref} aria-label="Apri la Visualizzazione Operativa per questo ordine">Visualizzazione Operativa</a>}
+      {availableActions(order, workManaged).map(kind => kind === "dispatch"
       ? <button key={kind} type="button" aria-haspopup="dialog" disabled={busy || !dispatchApi}
         onClick={() => setSelectingRider(true)}>{actionLabels[kind]}</button>
       : <button key={kind} type="button" className={kind === "cancel" ? styles.danger : kind === "retry_refund" ? styles.secondary : undefined}

@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { getOperationalAccess, getOperationalIdentity } from "./operational-access";
+import { getOperationalAccess, getOperationalIdentity, type OperationalIdentity } from "./operational-access";
 import { resolveOperationalHost, type OperationalSurface } from "./operational-host";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import styles from "./pilot-extensions.module.css";
@@ -15,12 +15,13 @@ export async function getRequestOperationalHost() {
 }
 
 /** Page access is checked independently of middleware; APIs enforce their own permissions. */
-export async function OperationalPage({ surface, children, storeId, section, createStore = false }: {
+export async function OperationalPage({ surface, children, storeId, section, createStore = false, requireStoreAccess = false }: {
   surface: OperationalSurface;
-  children: ReactNode;
+  children: ReactNode | ((identity: Extract<OperationalIdentity, { storeIds: string[] }>) => ReactNode);
   storeId?: string;
   section?: "operations" | "platform";
   createStore?: boolean;
+  requireStoreAccess?: boolean;
 }) {
   const host = await getRequestOperationalHost();
   if (!host) return <main className={styles.panels}><h1>Servizio non disponibile</h1><p>Questo indirizzo non è configurato.</p></main>;
@@ -31,7 +32,8 @@ export async function OperationalPage({ surface, children, storeId, section, cre
   if (access === "allowed" && "superadmin" in identity) {
     if (section === "platform" && !identity.superadmin) redirect("/operazioni");
     if (section === "operations" && identity.superadmin && !storeId && !createStore) redirect("/piattaforma");
-    return children;
+    if (requireStoreAccess && (!storeId || !identity.superadmin && !identity.storeIds.includes(storeId))) redirect("/operazioni/ordini");
+    return typeof children === "function" ? children(identity) : children;
   }
   // Keep the original single-host local/preview entry useful for rider-only accounts.
   if (access === "denied" && surface === "admin" && !host.separateHosts

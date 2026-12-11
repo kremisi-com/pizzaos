@@ -649,3 +649,7 @@ Andrea approva il piano con zoom minimo al 25% del cover. Nell'editor le diagona
 ## Mance dopo la consegna
 
 Andrea approva l'incasso da parte di ciascun locale tramite Stripe Connect, con attivazione da parte del team PizzaOS e commissioni Stripe a carico del locale. La mancia operativa è successiva alla consegna, senza scadenza e inclusiva dello storico. L'intestatario sceglie 1 €, 2 €, 5 € o un importo da 1 € a 20 €. Il destinatario può essere rider, locale o entrambi, con il centesimo dispari al rider. Per un ordine di gruppo agisce l'organizzatore. Il gestore registra la liquidazione da **Consegne → Mance**. Il rinvio di D79 è superato per questo flusso operativo. [Specifiche](flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna) · [SDD](../design/2026-12-07-delivery-tips/design.md).
+
+## Visualizzazione Operativa e pianificazione
+
+Andrea approva l'accesso da **Ordini**, la rimozione della navigazione laterale dalla vista operativa e il ritorno alla stessa coda dalla fascia blu. Il superadmin mantiene separato il ritorno alla console. Approva l'ora limite di avvio come criterio primario e la precedenza Ritiro/Consegna solo a parità di orario. La configurazione copre reparti e capacità condivise, rider in servizio e tempi su strada con ripiego stimato. Per il ritiro il riferimento è l'inizio della fascia. L'operatore conferma partenza e nuovo orario del cliente. [Flusso](flows/operations-and-delivery.md#visualizzazione-operativa) · [Disegno](../design/2026-12-11-visualizzazione-operativa/design.md)

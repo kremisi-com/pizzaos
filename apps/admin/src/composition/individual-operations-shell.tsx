@@ -22,7 +22,7 @@ import { UnsavedChangesProvider, useConfirmNavigation } from "../features/unsave
 import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
 import { restaurantOnboardingApi } from "./api/restaurant-onboarding-api";
 import { useRestaurantStore } from "./use-restaurant-store";
-import { adminHref } from "./admin-navigation";
+import { adminHref, operationalBoardHref } from "./admin-navigation";
 import styles from "./admin-shell.module.css";
 
 const titles: Record<AdminTab, string> = {
@@ -408,8 +408,13 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     {session?.actor && !session.superadmin && <StoreBillingNotice overview={restaurantState.overview}
       subscriptionHref={tab === "subscription" ? undefined : adminHref("subscription", false, storeId)} />}
     {tab !== "catalog" && <header className={styles.operationalHeading}>
-      <h1>{titles[tab]}</h1>
-      {tab === "orders" && <p>Gestione ordini · {connection}</p>}
+      <div>
+        <h1>{titles[tab]}</h1>
+        {tab === "orders" && <p>Gestione ordini · {connection}</p>}
+      </div>
+      {tab === "orders" && storeId && <a className={styles.operationalBoardLink} href={operationalBoardHref(storeId)}>
+        Visualizzazione Operativa
+      </a>}
     </header>}
     {loadError && <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={loading}>Riprova caricamento</Button>}
     {loading && <p role="status">Caricamento dell’area operativa…</p>}
@@ -423,6 +428,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     {storeId && tab === "orders" && (orders
       ? <><p role={groupError ? "alert" : undefined}>{groupError}</p><OperationalOrders key={storeId} orders={orders} groups={groups} products={store?.products ?? []}
           timeZone={timeZone} busy={busy} onRefresh={refresh} onAction={action} onRefund={refundGroup} dispatchApi={dispatchApi}
+          operationalBoard={{ href: operationalBoardHref(storeId), configured: store?.operationalBoardConfigured }}
           dispatchVersion={orderUpdates + (topicVersions.deliveries ?? 0) + (topicVersions.access ?? 0)} /></>
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}
     {isSettings(tab) && session?.actor && <div className={styles.operationalSettings}>

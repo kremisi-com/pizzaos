@@ -16,5 +16,7 @@ export function storeConfigurationVersion(store: OrderingState["stores"][string]
   delete configuration.configurationRevision;
   delete configuration.protectedOrderDates;
   delete configuration.siteVisibility;
+  delete configuration.operationalSettings;
+  delete configuration.operationalBoardConfigured;
   return createHash("sha256").update(JSON.stringify(canonical(configuration))).digest("hex");
 }

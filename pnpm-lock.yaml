@@ -71,6 +71,9 @@ importers:
       '@pizzaos/realtime':
         specifier: workspace:*
         version: link:../../packages/realtime
+      '@pizzaos/routing':
+        specifier: workspace:*
+        version: link:../../packages/routing
       '@pizzaos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -257,6 +260,15 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
 
+  packages/routing:
+    devDependencies:
+      '@pizzaos/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@pizzaos/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+
   packages/testing:
     dependencies:
       react:
@@ -326,6 +338,9 @@ importers:
       '@pizzaos/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pizzaos/routing':
+        specifier: workspace:*
+        version: link:../../packages/routing
       '@sentry/node':
         specifier: ^11.15.0
         version: 11.15.0(rollup@4.69.1)

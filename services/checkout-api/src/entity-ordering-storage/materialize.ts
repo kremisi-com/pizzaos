@@ -162,6 +162,13 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   else if (selection.kind === "stores") {
     if (selection.storeIds) for (const id of selection.storeIds) storeIds.add(id);
     else { for (const record of await loadRows("ordering-stores")) storeIds.add(sourcePath(record)[1]); }
+  } else if (selection.kind === "operational-board") {
+    await loadRows("ordering-delivery-riders", "store_id=$2", [selection.storeId]);
+    if (["read", "work", "depart"].includes(selection.operation)) {
+      for (const id of await ids(`SELECT id FROM ordering_entity_order_index WHERE store_id=$1
+        AND status IN ('awaiting_acceptance','awaiting_customer','accepted','preparing','ready','out_for_delivery')
+        AND (NOT is_group OR submitted_at IS NOT NULL) ORDER BY created_at,id`, [selection.storeId], "operational-orders")) orderIds.add(id);
+    }
   } else if (selection.kind === "orders") {
     const clauses = selection.storeId ? ["store_id=$1", [selection.storeId]] as const
       : selection.customerStoreId ? ["customer_id=$1 AND store_id=$2", [selection.actorId ?? "", selection.customerStoreId]] as const
@@ -254,6 +261,12 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   for (const orderId of orderIds) {
     loadedOrderIds.add(orderId); await loadMap("orders", orderId);
     const order = object(object(state.orders)[orderId]); if (typeof order.storeId === "string") storeIds.add(order.storeId);
+    for (const field of ["assignments", "issues"]) {
+      const record = await get({ namespace: `ordering-delivery-${field}`, id: orderId }); if (record) await inject(record);
+    }
+    const projectionOnly = selection.kind === "operational-board"
+      && (selection.operation === "read" || (selection.operation === "work" && selection.orderId !== orderId));
+    if (projectionOnly) continue;
     await loadMap("reservations", orderId); await loadMap("groupCheckouts", orderId);
     for (const addition of Array.isArray(order.additions) ? order.additions : []) {
       const additionId = string(object(addition).id); if (additionId) await loadMap("reservations", additionId);
@@ -266,9 +279,6 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     await loadRows("ordering-operationalEmails-messages", "order_id=$2", [orderId]);
     await loadRows("ordering-orderPush-messages", "order_id=$2", [orderId]);
     if (typeof order.customerId === "string" && typeof order.storeId === "string") await loadRows("ordering-orderPush-subscriptions", "customer_id=$2 AND store_id=$3", [order.customerId, order.storeId]);
-    for (const field of ["assignments", "issues"]) {
-      const record = await get({ namespace: `ordering-delivery-${field}`, id: orderId }); if (record) await inject(record);
-    }
   }
   for (const providerId of "providerIds" in selection ? selection.providerIds ?? [] : []) await loadMap("providerCancellationConfirmations", providerId);
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
@@ -318,8 +328,12 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const currentStore = store as unknown as IndividualStore;
     const calendarSlots = Object.hasOwn(store, "id") ? upcomingOrderSlots(state as unknown as OrderingState, currentStore, at).map(slot => slot.id) : [];
     if (!currentStore.orderSchedule && Object.hasOwn(store, "id")) calendarSlots.push(...upcomingOrderSlots(state as unknown as OrderingState, { ...currentStore, orderSchedule: createDefaultWeeklyOrderSchedule() }, at).map(slot => slot.id));
-    const ownSlots = [...orderIds].flatMap(id => { const slot = string(object(object(object(state.orders)[id]).quote).slotId); return slot ? [slot] : []; });
-    const requestedSlots = [...new Set([...legacySlots, ...calendarSlots, ...ownSlots, ...(selection.plan?.slotIds ?? [])])];
+    const ownSlots = [...orderIds].flatMap(id => {
+      const order = object(object(state.orders)[id]);
+      const slot = string(object(order.fulfillmentWindow).slotId) ?? string(object(order.quote).slotId);
+      return slot ? [slot] : [];
+    });
+    const requestedSlots = [...new Set([...legacySlots, ...calendarSlots, ...ownSlots, ...(selection.kind === "operational-board" && selection.slotId ? [selection.slotId] : []), ...(selection.plan?.slotIds ?? [])])];
     const slots = (await connection.query<{ slot_id: string; starts_at: string | null; occupied: number; active: number }>("SELECT slot_id,starts_at,occupied,active FROM ordering_entity_slot_totals WHERE store_id=$1 AND (slot_id=ANY($2::text[]) OR (starts_at >= $3 AND starts_at <= $4))", [storeId, requestedSlots, from, `${through}T23:59:59.999Z`])).rows;
     observeBatch(hooks, "read", "slot-totals", slots.length);
     const ownReservations: Record<string, Record<string, number>> = {};

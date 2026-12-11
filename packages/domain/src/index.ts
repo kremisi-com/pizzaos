@@ -1,6 +1,7 @@
 export * from "./model";
 export * from "./client-api-contracts";
 export * from "./individual-ordering";
+export * from "./operational-board";
 export * from "./assisted-cart";
 export { compareInventoryExtras } from "./inventory-extra-order";
 export * from "./ingredient-removal";
