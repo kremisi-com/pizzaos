@@ -54,7 +54,7 @@ export function createCustomerCampaignSender(options: {
       };
       const transport = nodemailer.createTransport(configuration);
       const deadline = setTimeout(cancel, 30000); active.add(cancel);
-      void transport.sendMail({ from, to: input.customer.email, subject: input.title, text: input.body, messageId: `<marketing-${createHash("sha256").update(input.key).digest("hex")}@pizzaos.app>` }).then(result => {
+      void transport.sendMail({ from, to: input.customer.email, subject: input.title, text: input.promotion ? `${input.body}\n\n${input.promotion.url}` : input.body, messageId: `<marketing-${createHash("sha256").update(input.key).digest("hex")}@pizzaos.app>` }).then(result => {
         finish(result.accepted.some((recipient: string | { address: string }) => (typeof recipient === "string" ? recipient : recipient.address).toLowerCase() === input.customer.email.toLowerCase()) ? "sent" : "rejected");
       }).catch((error: unknown) => { finish(error && typeof error === "object" && "responseCode" in error && typeof error.responseCode === "number" && error.responseCode >= 400 && error.responseCode < 600 ? "rejected" : "uncertain"); });
     });
@@ -66,7 +66,7 @@ export function createCustomerCampaignSender(options: {
     for (const { value } of result.rows) if (value.active && await options.isSessionActive(value.sessionId, customerId)) active.push(value);
     return active;
   }
-  async function sendPush(subscription: OrderPushSubscription, payload: { title: string; body: string; kind: "marketing"; storeId: string; tag: string }): Promise<Outcome> {
+  async function sendPush(subscription: OrderPushSubscription, payload: { title: string; body: string; kind: "marketing"; storeId: string; tag: string; promotionId?: string }): Promise<Outcome> {
     if (!pushConfiguration) return "rejected";
     validatePushSubscription(subscription.subscription);
     const details = webPush.generateRequestDetails(subscription.subscription, JSON.stringify(payload), { vapidDetails: { subject: pushConfiguration.subject, publicKey: pushConfiguration.publicKey, privateKey: pushConfiguration.privateKey }, TTL: 3600, urgency: "normal" });
@@ -100,7 +100,7 @@ export function createCustomerCampaignSender(options: {
         if (!active.length || !pushConfiguration) outcome = "rejected";
         else {
           const results: Outcome[] = [];
-          for (const subscription of active) results.push(await sendPush(subscription, { title: input.title, body: input.body, kind: "marketing", storeId: input.storeId, tag: input.key }));
+          for (const subscription of active) results.push(await sendPush(subscription, { title: input.title, body: input.body, kind: "marketing", storeId: input.storeId, tag: input.key, ...(input.promotion ? { promotionId: input.promotion.id } : {}) }));
           outcome = results.includes("sent") ? "sent" : results.includes("uncertain") ? "uncertain" : "rejected";
         }
       }

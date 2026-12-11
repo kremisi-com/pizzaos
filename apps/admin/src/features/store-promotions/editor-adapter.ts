@@ -1,7 +1,7 @@
 import type { StorePromotion, StorePromotionChanges, StorePromotionContent, StorePromotionMutation, StorePromotionsAdminApi } from "@pizzaos/domain";
 import type { SaveAdapter } from "../autosave";
 
-const keys = ["title", "caption", "description", "productId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome", "audience"] as const;
+const keys = ["title", "caption", "description", "productId", "categoryId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome", "audience"] as const;
 /** Object key order has no domain meaning; arrays retain their order. */
 export function samePromotionValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
@@ -20,7 +20,7 @@ function assignChange<K extends keyof StorePromotionContent>(changes: StorePromo
 function rebaseField<K extends keyof StorePromotionContent>(merged: StorePromotionContent, local: StorePromotionContent, submitted: StorePromotionContent, confirmed: StorePromotionContent, key: K) {
   if (!samePromotionValue(field(local, key), field(submitted, key))) {
     if (!samePromotionValue(field(confirmed, key), field(submitted, key))) throw conflict();
-    merged[key] = local[key];
+    Object.assign(merged, { [key]: local[key] });
   }
 }
 export function promotionEditorAdapter(api: StorePromotionsAdminApi, storeId: string, promotionId: string,

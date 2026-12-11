@@ -1,6 +1,12 @@
 import type { Pool } from "pg";
+import { orderingSubdomainForHost, storePromotionLinkPath } from "@pizzaos/domain";
 import type { IndividualActor } from "@pizzaos/domain";
+import type { OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
+import { acquireOrderingResources } from "../entity-ordering-storage/resources";
+import { mapRef } from "../entity-ordering-storage/records";
+import { activePublicOffer, offerHash, promotionTargetsMenu, type OfferCollection } from "../store-promotions/state";
+export interface CampaignPromotionTarget { destinationKey: string; url: string; }
 
 export const engagementSchemaSql = `
 CREATE TABLE IF NOT EXISTS customer_engagement_documents(kind text NOT NULL,id text NOT NULL,document jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(kind,id));
@@ -10,6 +16,7 @@ CREATE INDEX IF NOT EXISTS customer_engagement_document_lookup ON customer_engag
 /** Each document is one preference, campaign, annual benefit or birthday configuration. */
 export interface EngagementWriteGuard {
   storeId: string; operator?: IndividualActor; customerId?: string; channel?: "email" | "push" | "any";
+  promotion?: { id: string; at(): Date };
   configurations?: { kind: string; value: object; initial?: object }[];
 }
 export class EngagementConsentChangedError extends OrderingError {
@@ -17,7 +24,8 @@ export class EngagementConsentChangedError extends OrderingError {
 }
 export interface EngagementRepository {
   read<T extends object>(kind: string, id: string, initial: T): Promise<T>;
-  transact<T extends object, R>(kind: string, id: string, initial: T, work: (document: T) => R | Promise<R>, guard?: EngagementWriteGuard): Promise<R>;
+  campaignPromotion?(storeId: string, promotionId: string, at: Date): Promise<CampaignPromotionTarget | null>;
+  transact<T extends object, R>(kind: string, id: string, initial: T, work: (document: T, promotion?: CampaignPromotionTarget | null) => R | Promise<R>, guard?: EngagementWriteGuard): Promise<R>;
   list<T extends object>(kind: string): Promise<T[]>;
   find<T extends object>(kind: string, filter: Record<string, string>): Promise<T[]>;
 }
@@ -58,8 +66,29 @@ export function createMemoryEngagementRepository(): EngagementRepository {
     }
   };
 }
-export function createPostgresEngagementRepository(pool: Pool, options: { superadminEmails?: string[] } = {}): EngagementRepository {
+export function createPostgresEngagementRepository(pool: Pool, options: { superadminEmails?: string[]; orderingDomain?: string } = {}): EngagementRepository {
+  async function campaignPromotion(connection: Pick<Pool, "query">, storeId: string, promotionId: string, at: Date, lock = false): Promise<CampaignPromotionTarget | null> {
+    if (!options.orderingDomain) return null;
+    const result = await connection.query<{ store: OrderingState["stores"][string]; offers: OfferCollection | null }>(`
+      SELECT s.document->'value' AS store, p.document->'value' AS offers
+      FROM ordering_entity_records s
+      LEFT JOIN ordering_entity_records p ON p.namespace='ordering-storeOffers' AND p.id=s.id
+      WHERE s.namespace='ordering-stores' AND s.id=$1`, [storeId]);
+    const entry = result.rows[0];
+    const item = entry?.offers?.items.find(candidate => candidate.id === promotionId);
+    const promotion = item?.published;
+    if (!entry || !item || !promotion || entry.store.siteVisibility?.hidden || !activePublicOffer(item, at) || !promotionTargetsMenu(promotion, entry.store)) return null;
+    const subdomain = entry.store.orderingSubdomain;
+    const host = `${subdomain}.${options.orderingDomain}`;
+    if (!subdomain || orderingSubdomainForHost(host, options.orderingDomain) !== subdomain) return null;
+    const onboarding = await connection.query<{ published: boolean; adopting_existing_store: boolean }>(
+      `SELECT published_at IS NOT NULL AS published, adopting_existing_store FROM pizzaos_restaurant_onboarding WHERE store_id=$1${lock ? " FOR SHARE" : ""}`, [storeId]);
+    if (onboarding.rows.some(row => !row.adopting_existing_store && !row.published)) return null;
+    const destinationKey = offerHash(promotion.kind === "category" ? ["category", promotion.categoryId] : ["offer", promotion.productId, promotion.offer]);
+    return { destinationKey, url: `https://${host}${storePromotionLinkPath(storeId, promotionId)}` };
+  }
   return {
+    ...(options.orderingDomain ? { campaignPromotion: (storeId: string, promotionId: string, at: Date) => campaignPromotion(pool, storeId, promotionId, at) } : {}),
     async read<T extends object>(kind: string, id: string, initial: T) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2", [kind, id]); return result.rows[0]?.document ?? structuredClone(initial); },
     async list<T extends object>(kind: string) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 ORDER BY id", [kind]); return result.rows.map(row => row.document); },
     async find<T extends object>(kind: string, filter: Record<string, string>) { const result = await pool.query<{ document: T }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND document @> $2::jsonb ORDER BY id", [kind, JSON.stringify(filter)]); return result.rows.map(row => row.document); },
@@ -67,9 +96,12 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
       const connection = await pool.connect();
       try {
         await connection.query("BEGIN");
+        const refs = guard ? [
+          ...(guard.operator ? [{ namespace: "ordering-access", id: guard.storeId }] : []),
+          ...(guard.promotion ? [mapRef("storeOffers", guard.storeId), mapRef("stores", guard.storeId)] : [])
+        ] : [];
+        await acquireOrderingResources(connection, refs.map(ref => ({ ref, mode: "shared" })));
         if (guard?.operator) {
-          await connection.query("INSERT INTO ordering_entity_resources(namespace,id) VALUES('ordering-access',$1) ON CONFLICT DO NOTHING", [guard.storeId]);
-          await connection.query("SELECT id FROM ordering_entity_resources WHERE namespace='ordering-access' AND id=$1 FOR SHARE", [guard.storeId]);
           const email = guard.operator.email.trim().toLowerCase();
           const privileged = options.superadminEmails?.some(candidate => candidate.trim().toLowerCase() === email);
           const member = (await connection.query("SELECT 1 FROM ordering_entity_records WHERE namespace='ordering-memberships' AND store_id=$1 AND lower(document->'value'->>'email')=$2 LIMIT 1", [guard.storeId, email])).rowCount;
@@ -88,7 +120,12 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
         }
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-engagement:${kind}:${id}`]);
         const result = await connection.query<{ document: typeof initial }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2 FOR UPDATE", [kind, id]);
-        const document = result.rows[0]?.document ?? structuredClone(initial); const before = canonical(document); const output = await work(document);
+        const document = result.rows[0]?.document ?? structuredClone(initial);
+        const before = canonical(document);
+        const promotion = guard?.promotion && options.orderingDomain
+          ? await campaignPromotion(connection, guard.storeId, guard.promotion.id, guard.promotion.at(), true)
+          : undefined;
+        const output = await work(document, promotion);
         await connection.query("INSERT INTO customer_engagement_documents(kind,id,document) VALUES($1,$2,$3::jsonb) ON CONFLICT(kind,id) DO UPDATE SET document=EXCLUDED.document,updated_at=now()", [kind, id, JSON.stringify(document)]);
         if (!result.rows.length || canonical(document) !== before) {
           if ("storeId" in document && typeof document.storeId === "string") await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('store',$1,'promotions','customer-marketing') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-marketing'", [document.storeId]);

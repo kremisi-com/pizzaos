@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { storePromotionImagePath, type IndividualProduct, type StoreClientPalette, type StorePromotion, type StorePromotionContent, type StorePromotionsAdminApi } from "@pizzaos/domain";
+import { storePromotionImagePath, type IndividualProduct, type IndividualStore, type StoreClientPalette, type StorePromotion, type StorePromotionContent, type StorePromotionsAdminApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { useAutosaveController } from "../autosave";
 import { useConfirmNavigation, useUnsavedChanges } from "../unsaved-changes";
@@ -12,6 +12,7 @@ import styles from "./store-promotions.module.css";
 
 export interface StorePromotionEditorProps {
   api: StorePromotionsAdminApi; storeId: string; initial: StorePromotion; products: IndividualProduct[];
+  categories?: NonNullable<IndividualStore["menu"]>["sections"];
   storeName?: string; palette?: StoreClientPalette | null; onSaved(value: StorePromotion): void; onClose(): void;
 }
 function message(error: unknown) { return error instanceof Error ? error.message : "Operazione non riuscita. La bozza è conservata."; }
@@ -19,7 +20,7 @@ function datetime(value: string | null) { if (!value) return ""; const date = ne
 function iso(value: string) { return value ? new Date(value).toISOString() : null; }
 
 /** A resource-keyed editor; expected/value writes run through the app-local autosave lifecycle. */
-export function StorePromotionEditor({ api, storeId, initial, products, storeName = "", palette, onSaved, onClose }: StorePromotionEditorProps) {
+export function StorePromotionEditor({ api, storeId, initial, products, categories = [], storeName = "", palette, onSaved, onClose }: StorePromotionEditorProps) {
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const { controller, snapshot } = useAutosaveController(initial, promotionEditorAdapter(api, storeId, initial.id, () => active.current, onSaved));
@@ -34,6 +35,7 @@ export function StorePromotionEditor({ api, storeId, initial, products, storeNam
   useEffect(() => { controller.receiveRemote(initial); }, [controller, initial]);
   const value = snapshot.draft.draft;
   const reserved = value.audience === "monthly-award";
+  const offer = value.offer;
   const saved = !snapshot.hasUnsavedChanges && snapshot.state === "idle";
   const locked = busy || publicationPending !== null;
   function change<K extends keyof StorePromotionContent>(key: K, next: StorePromotionContent[K], immediate = false) {
@@ -96,7 +98,7 @@ export function StorePromotionEditor({ api, storeId, initial, products, storeNam
         }).catch(failure => { if (active.current) setError(message(failure)); }).finally(() => { if (active.current) setBusy(false); });
       }}>Ricarica e scarta la bozza locale</button>}
       {publicationPending && <button type="button" disabled={busy} onClick={() => { setBusy(true); void reconcilePublication(publicationPending).catch(failure => { if (active.current) setError(message(failure)); }).finally(() => { if (active.current) setBusy(false); }); }}>Verifica pubblicazione</button>}</div>}
-    <div className={styles.editorGrid}><div className={styles.card}><div className={styles.tabs} role="group" aria-label="Sezioni della promozione">{(["Contenuto", "Offerta", "Visibilità"] as const).map(item => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}</div>
+    <div className={styles.editorGrid}><div className={styles.card}><div className={styles.tabs} role="group" aria-label="Sezioni della promozione">{(["Contenuto", "Offerta", "Visibilità"] as const).map(item => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{item === "Offerta" && value.kind === "category" ? "Categoria" : item}</button>)}</div>
       <fieldset disabled={locked} className={styles.fields}>{tab === "Contenuto" && <>
         <label>Titolo<input value={value.title} maxLength={100} onChange={event => change("title", event.target.value)} onBlur={flush} /></label>
         <label>Didascalia breve<input value={value.caption} maxLength={500} onChange={event => change("caption", event.target.value)} onBlur={flush} /></label><p className={styles.hint}>Nel banner: massimo due righe, poi …</p>
@@ -104,22 +106,26 @@ export function StorePromotionEditor({ api, storeId, initial, products, storeNam
         <h3>Immagine</h3>{api.imageGeneration && value.productId ? <MenuImageGenerator api={api.imageGeneration} imagePath={storePromotionImagePath} palette={palette} storeId={storeId} draftId={initial.id} productId={value.productId} imageId={value.imageId ?? undefined} disabled={!saved || locked}
           uploadImage={async file => ({ id: (await api.uploadImage(storeId, file)).imageId })}
           onUse={imageId => { if (!active.current || !saved || locked || controller.getSnapshot().draft.draft.imageId !== value.imageId) return false; change("imageId", imageId, true); return true; }}
-          photoContent={{ photo, uploadControl, removeControl: value.imageId ? <button className={styles.secondary} type="button" onClick={() => change("imageId", null, true)}>Rimuovi immagine</button> : null }} /> : <>{photo}{uploadControl}<p className={styles.hint}>Seleziona e salva il prodotto nella scheda Offerta per generare l’immagine con AI.</p></>}
+          photoContent={{ photo, uploadControl, removeControl: value.imageId ? <button className={styles.secondary} type="button" onClick={() => change("imageId", null, true)}>Rimuovi immagine</button> : null }} /> : <>{photo}{uploadControl}{value.imageId && <button type="button" className={styles.secondary} onClick={() => change("imageId", null, true)}>Rimuovi immagine</button>}{value.kind !== "category" && <p className={styles.hint}>Seleziona e salva il prodotto nella scheda Offerta per generare l’immagine con AI.</p>}</>}
         {value.imageId && <><button type="button" className={styles.secondary} onClick={() => setCrop(open => !open)}>Regola ritaglio</button>{crop && <div className={styles.twoColumns}><label>Posizione orizzontale<input type="range" min={0} max={1} step={0.01} value={value.imagePosition.x} onChange={event => change("imagePosition", { ...value.imagePosition, x: Number(event.target.value) })} onPointerUp={flush} onKeyUp={flush} /></label><label>Posizione verticale<input type="range" min={0} max={1} step={0.01} value={value.imagePosition.y} onChange={event => change("imagePosition", { ...value.imagePosition, y: Number(event.target.value) })} onPointerUp={flush} onKeyUp={flush} /></label></div>}</>}
-      </>}{tab === "Offerta" && <>
+      </>}{tab === "Offerta" && value.kind === "category" && <label>Categoria del menu<select value={value.categoryId ?? ""} onChange={event => change("categoryId", event.target.value || null, true)}>
+        <option value="">Seleziona dal menu pubblicato</option>
+        {value.categoryId && !categories.some(category => category.id === value.categoryId) && <option value={value.categoryId}>Categoria non disponibile</option>}
+        {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+      </select></label>}{tab === "Offerta" && offer && <>
         <label>Prodotto o Menu/Box<select aria-label="Prodotto o Menu/Box" value={value.productId} onChange={event => change("productId", event.target.value, true)}><option value="">Seleziona dal menu pubblicato</option>{!products.some(product => product.id === value.productId) && value.productId && <option value={value.productId}>Prodotto non più presente</option>}{products.map(product => <option key={product.id} value={product.id}>{product.name}{product.standaloneAvailable === false ? " · Categoria nascosta" : ""}</option>)}</select></label>
         <p className={styles.hint}>Prodotti e combinazioni si configurano nel Menu. Puoi collegare anche prodotti di categorie nascoste.</p>
-        <label>Formula<select aria-label="Formula" value={value.offer.kind} onChange={event => { const kind = event.target.value; if (kind === "price" || kind === "percent" || kind === "fixed") change("offer", { kind, value: value.offer.value }, true); }}><option value="price">Prezzo promozionale</option><option value="percent">Sconto percentuale</option><option value="fixed">Sconto fisso</option></select></label>
-        <label>{value.offer.kind === "percent" ? "Sconto (%)" : value.offer.kind === "price" ? "Prezzo promozionale (€)" : "Sconto (€)"}<input type="number" min={0} max={value.offer.kind === "percent" ? 100 : 1000000} step="0.01" value={value.offer.value / 100} onChange={event => change("offer", { ...value.offer, value: Math.round(Number(event.target.value) * 100) })} onBlur={flush} /></label>
+        <label>Formula<select aria-label="Formula" value={offer.kind} onChange={event => { const kind = event.target.value; if (kind === "price" || kind === "percent" || kind === "fixed") change("offer", { kind, value: offer.value }, true); }}><option value="price">Prezzo promozionale</option><option value="percent">Sconto percentuale</option><option value="fixed">Sconto fisso</option></select></label>
+        <label>{offer.kind === "percent" ? "Sconto (%)" : offer.kind === "price" ? "Prezzo promozionale (€)" : "Sconto (€)"}<input type="number" min={0} max={offer.kind === "percent" ? 100 : 1000000} step="0.01" value={offer.value / 100} onChange={event => change("offer", { ...offer, value: Math.round(Number(event.target.value) * 100) })} onBlur={flush} /></label>
         <p className={styles.hint}>L’offerta riguarda il prezzo base. Extra e supplementi si aggiungono a parte. {reserved ? "Il premio consente al vincitore di acquistare una sola unità." : "Ogni attivazione aggiunge una configurazione; puoi ripeterla senza limiti."}</p>
       </>}{tab === "Visibilità" && <>
-        <label>Destinazione<select aria-label="Destinazione" value={value.audience ?? "public"} onChange={event => changeAudience(event.target.value === "monthly-award" ? "monthly-award" : "public")}>
+        {offer && <label>Destinazione<select aria-label="Destinazione" value={value.audience ?? "public"} onChange={event => changeAudience(event.target.value === "monthly-award" ? "monthly-award" : "public")}>
           <option value="public">Promozione pubblica</option><option value="monthly-award">Riservata al cliente del mese</option>
-        </select></label>
-        {!reserved && <label className={styles.check}><input type="checkbox" checked={value.inHome} onChange={event => change("inHome", event.target.checked, true)} />Mostra nella home</label>}
+        </select></label>}
+        {!reserved && <label className={styles.check}><input type="checkbox" checked={value.inHome} onChange={event => change("inHome", event.target.checked, true)} />{value.kind === "category" ? "Mostra il banner nel menu" : "Mostra nella home"}</label>}
         <div className={styles.twoColumns}><label>Inizio<input type="datetime-local" value={datetime(value.startsAt)} onChange={event => change("startsAt", iso(event.target.value), true)} /></label><label>Fine<input type="datetime-local" value={datetime(value.endsAt)} onChange={event => change("endsAt", iso(event.target.value), true)} /></label></div>
         <p className={styles.hint}>Date e orari nel fuso del dispositivo. Lascia vuoti per non impostare limiti. {reserved ? "Pubblica il modello per selezionarlo tra i premi del cliente del mese." : "La pubblicazione rende visibile la promozione nel periodo indicato."}</p>
-        <p className={styles.hint}>Le attivazioni già confermate conservano le proprie condizioni fino all’invio dell’ordine, anche dopo scadenza o sospensione.</p>
+        {offer && <p className={styles.hint}>Le attivazioni già confermate conservano le proprie condizioni fino all’invio dell’ordine, anche dopo scadenza o sospensione.</p>}
       </>}</fieldset></div>
       <PromotionPreview storeId={storeId} storeName={storeName} palette={palette} value={value} detail={detail} setDetail={setDetail} /></div>
   </section>;

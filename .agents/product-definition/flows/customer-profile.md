@@ -66,6 +66,14 @@ Ruolo operatore e preferenza del canale sono ricontrollati sotto lock nella stes
 
 Compleanno configurabile per sede: coupon, titolo/testo e giorni prima/dopo. Richiede nascita e almeno un canale attivo, massimo un beneficio cliente/sede/anno. Il 29 febbraio diventa 28 febbraio negli anni non bisestili. Iscrizione o nascita aggiunta dentro la finestra assegna subito senza proroga. Correzioni/retry non duplicano beneficio o invio. Scansione Workflow alla mezzanotte locale della sede, rispettando DST, e recupero dopo attivazione/nascita. Il messaggio compleanno segue l'orario configurato, al prossimo istante utile dentro la finestra; il beneficio resta assegnato subito. Segmentazione avanzata esclusa; recupero inattività nel relativo incremento sotto.
 
+### Campagne collegate alle promozioni
+
+Da una promozione pubblicata in **Marketing → Promozioni**, il gestore apre l’editor Campagne con titolo e testo modificabili e il collegamento generato da PizzaOS. Può selezionare email, push o entrambe e riusare l’anteprima, la conferma e la programmazione esistenti. Quando entrambi i canali sono ammessi, email precede push. Il consenso è verificato per sede e canale al claim. Una risposta certa di rifiuto permette il tentativo sull’altro canale selezionato. Un invio incerto resta da riconciliare con la stessa chiave.
+
+Alla conferma il servizio registra la destinazione pubblicata per l’orario di invio. Prima di ogni nuovo claim ricontrolla ruolo, consenso e destinazione sotto lock; la sola modifica alla visibilità nel menu lascia valida la campagna. Una promozione scaduta, sospesa o con destinazione cambiata comporta lo scarto dei nuovi invii. Gli invii già ammessi mantengono il proprio esito e il relativo percorso di riconciliazione. Email contiene l’URL della sede e la push apre il collegamento locale alla promozione. Se la promozione diventa indisponibile dopo il recapito, il link apre il menu generale della stessa sede.
+
+WhatsApp segue in un incremento successivo. [Requisiti e contratti](../../design/2026-12-11-promotion-campaigns/design.md).
+
 ### Richiesta recensione Google dopo ordine
 
 In Marketing l'operatore configura «Richiesta recensione Google»: interruttore inizialmente disattivato e link HTTPS senza credenziali, obbligatorio per attivare. Oggetto e testo sono fissi, approvati nella decisione del 4 dicembre 2026; il contenuto chiede com'è stata l'esperienza e invita a lasciare una recensione, senza filtri sul giudizio. L'eventuale coupon personale è un beneficio separato, già disponibile indipendentemente dal rilascio della recensione, come descritto sotto.

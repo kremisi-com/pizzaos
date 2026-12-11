@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { IndividualActor, IndividualLine, StorePromotionMutation } from "@pizzaos/domain";
+import type { IndividualActor, IndividualLine, StorePromotionCreation, StorePromotionMutation } from "@pizzaos/domain";
 import type { StorePromotionsService } from "./index";
 import type { ImageGenerationService } from "../image-generation/contract";
 import type { GroupAccess } from "../group/group-service";
@@ -31,11 +31,12 @@ export function registerStorePromotionRoutes(app: FastifyInstance, options: { of
     routes.get<{ Params: { id: string } }>(`${base}/schedule`, request => options.offers.schedule(request.params.id));
     routes.get<{ Params: { id: string } }>(`${base}/awards`, async request => options.offers.awards(await options.authenticate(request), request.params.id));
     routes.get<{ Params: { id: string } }>(`${base}/admin`, async request => options.offers.adminList(await options.authenticate(request), request.params.id));
-    routes.post<{ Params: { id: string }; Body: { requestId: string; duplicateId?: string } }>(`${base}/admin`, async request => options.offers.create(await options.authenticate(request), request.params.id, request.body));
+    routes.post<{ Params: { id: string }; Body: StorePromotionCreation }>(`${base}/admin`, async request => options.offers.create(await options.authenticate(request), request.params.id, request.body));
     routes.patch<{ Params: { id: string; promotionId: string }; Body: StorePromotionMutation }>(`${base}/:promotionId/admin`, async request => options.offers.save(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.post<{ Params: { id: string; promotionId: string }; Body: { revision: number } }>(`${base}/:promotionId/publish`, async request => options.offers.publish(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.post<{ Params: { id: string; promotionId: string }; Body: { revision: number } }>(`${base}/:promotionId/suspend`, async request => options.offers.suspend(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.put<{ Params: { id: string }; Body: { expected: string[]; value: string[] } }>(`${base}/order`, async request => options.offers.reorder(await options.authenticate(request), request.params.id, request.body));
+    routes.get<{ Params: { id: string; promotionId: string } }>(`${base}/:promotionId/destination`, request => options.offers.destination(request.params.id, request.params.promotionId));
     routes.get<{ Params: { id: string; promotionId: string } }>(`${base}/:promotionId/context`, async request => {
       const { id, promotionId } = request.params;
       return options.offers.context(id, promotionId, isMonthlyOfferId(promotionId) ? await options.authenticate(request) : null);

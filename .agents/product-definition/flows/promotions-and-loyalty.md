@@ -2,6 +2,12 @@
 
 Fonte D11/D64-D67, dopo il gruppo verificato. Il ristoratore configura programma e coupon nell'admin reale. Default modificabili: 1 punto/euro netto prodotti, premio 100 punti=5 euro prodotti, nessuna scadenza. Il cliente usa codici coupon e al massimo un premio nel checkout individuale o come host del gruppo; gli invitati non ricevono saldo o benefici propri sull'ordine comune.
 
+## Banner di categoria
+
+In **Marketing → Promozioni**, il gestore crea un banner con titolo, didascalia, immagine facoltativa, categoria pubblica del menu e periodo di validità. Il banner indirizza alla categoria e gli acquisti seguono il menu ai prezzi di catalogo. Il gestore può mostrare il banner nel menu, inviarlo dai [canali delle campagne](customer-profile.md#campagne-collegate-alle-promozioni) o usare entrambe le possibilità. La pubblicazione è esplicita e riusa l’autosalvataggio con precondizioni per campo.
+
+Conta l’ID della categoria pubblicata. Un nome modificato appare al prossimo accesso. La pubblicazione del menu segnala e sospende atomicamente i banner che perdono la categoria o i relativi prodotti pubblici. Una modifica diretta al menu attivo che invaliderebbe il banner viene rifiutata. Un link già inviato apre il menu generale della stessa sede dopo scadenza, sospensione o perdita della categoria pubblica. Il catalogo applica le proprie regole di visibilità a ogni accesso. [Requisiti e contratti](../../design/2026-12-11-promotion-campaigns/design.md).
+
 ## Promozioni attivabili della sede
 
 Il [flusso demo via MCP](mcp-commercial-demo.md) prepara il banner su una sede test con ordini sospesi e lo pubblica, su richiesta, dopo il menu che contiene il prodotto collegato.

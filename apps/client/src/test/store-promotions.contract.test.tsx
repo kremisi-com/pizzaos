@@ -1,10 +1,10 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IndividualLine, IndividualStore, PublicStorePromotion, StorePromotionActivation, StorePromotionsClientApi } from "@pizzaos/domain";
+import type { IndividualLine, IndividualStore, PublicStorePromotion, PurchasableStorePromotion, StorePromotionActivation, StorePromotionsClientApi } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { StorePromotionsCarousel, StorePromotionsScreen } from "../features/store-promotions";
 
-const promotion = (id: string, title: string): PublicStorePromotion => ({
+const promotion = (id: string, title: string): PurchasableStorePromotion => ({
   id, storeId: "store-a", revision: 1, title, caption: "Una descrizione integrale che supera lo spazio disponibile nel banner e deve restare conservata",
   description: "Descrizione completa", productId: "pizza", imageId: null, imagePosition: { x: .5, y: .5 },
   offer: { kind: "price", value: 800 }, startsAt: null, endsAt: null, inHome: true,

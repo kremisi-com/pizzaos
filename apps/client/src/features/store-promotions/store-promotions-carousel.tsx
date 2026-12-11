@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { storePromotionImagePath, type PublicStorePromotion, type StorePromotionsClientApi } from "@pizzaos/domain";
+import { storePromotionImagePath, storePromotionLinkPath, type PublicStorePromotion, type StorePromotionsClientApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import styles from "./store-promotions.module.css";
 import { promotionBoundaryDelay } from "./promotion-model";
@@ -42,7 +42,7 @@ export function StorePromotionsCarousel({ api, storeId, refreshVersion = 0 }: {
         setActive(Math.min(items.length - 1, Math.max(0, Math.round(element.scrollLeft / (step + 12)))));
       }}>
       {items.map((promotion, index) => <a className={styles.banner} key={promotion.id}
-        href={`/ordina/promozioni/${encodeURIComponent(promotion.id)}?sede=${encodeURIComponent(storeId)}`}
+        href={promotion.kind === "category" ? storePromotionLinkPath(storeId, promotion.id) : `/ordina/promozioni/${encodeURIComponent(promotion.id)}?sede=${encodeURIComponent(storeId)}`}
         aria-label={`${promotion.title}, promozione ${index + 1} di ${items.length}`}>
         {promotion.imageId && <Image unoptimized fill className={styles.bannerImage} src={storePromotionImagePath(storeId, promotion.imageId)} alt=""
           style={{ objectPosition: `${promotion.imagePosition.x * 100}% ${promotion.imagePosition.y * 100}%` }} />}

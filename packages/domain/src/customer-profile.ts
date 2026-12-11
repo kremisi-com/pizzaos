@@ -34,14 +34,19 @@ export interface CustomerDirectoryEntry {
   id: string; name: string; email: string; phone: string; birthDate: string | null;
   communications: CustomerCommunicationPreferences;
 }
-export interface CustomerCampaign {
+export type CustomerCampaignChannel = "email" | "push";
+interface CampaignPromotionFields {
+  promotionId?: string | null;
+  channels?: CustomerCampaignChannel[];
+}
+export interface CustomerCampaign extends CampaignPromotionFields {
   id: string; revision: number; title: string; body: string; customerIds: string[] | null;
   couponId: string | null; scheduledAt: string | null; status: "draft" | "scheduled" | "sending" | "completed" | "cancelled";
 }
-export interface CustomerCampaignInput {
+export interface CustomerCampaignInput extends CampaignPromotionFields {
   id?: string; revision?: number; requestId?: string; title: string; body: string; customerIds: string[] | null; couponId: string | null; scheduledAt: string | null;
 }
-export interface CustomerCampaignDelivery { customerId: string; channel: "email" | "push" | null; status: "eligible" | "skipped" | "pending" | "sent" | "failed" | "uncertain"; }
+export interface CustomerCampaignDelivery { customerId: string; channel: CustomerCampaignChannel | null; reason?: "promotion_unavailable"; status: "eligible" | "skipped" | "pending" | "sent" | "failed" | "uncertain"; }
 export interface CustomerBirthdayCampaign {
   revision: number; enabled: boolean; title: string; body: string; couponId: string | null; daysBefore: number; daysAfter: number;
 }

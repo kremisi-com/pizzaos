@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { containsGoldenProduct, referencesGoldenProduct } from "../customer-classification";
 import { isDeepStrictEqual } from "node:util";
-import type { IndividualActor, IndividualLine, IndividualStore, PublicStorePromotion, StorePromotion, StorePromotionContent, StorePromotionMutation, StorePromotionContext, StorePromotionActivation } from "@pizzaos/domain";
+import type { IndividualActor, IndividualLine, IndividualStore, PurchasableStorePromotion, StorePromotion, StorePromotionCreation, StorePromotionDestination, StorePromotionContent, StorePromotionMutation, StorePromotionContext, StorePromotionActivation } from "@pizzaos/domain";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { OrderingServiceOptions, OrderingState } from "../ordering-contract";
 import type { GroupAccess } from "../group/group-service";
@@ -11,8 +11,8 @@ import { readOrdering } from "../ordering-read";
 import { mcpStoreWrite } from "../mcp/write-context";
 import { orderingCommercialRevision, scopedAvailability, selectionAt } from "../ordering-scope";
 import {
-  activePublicOffer, isMonthlyOfferId, monthlyOfferActivationId, monthlyStoreOfferView,
-  offerCollection, offerHash, offerPrincipals, publicOffer, validateOfferLines,
+  isMonthlyOfferId, monthlyOfferActivationId, monthlyStoreOfferView,
+  offerCollection, offerHash, offerPrincipals, promotionTargetsMenu, publicOffer, validateOfferLines, visiblePromotion,
   type OfferOrderingState, type OfferActivationRecord
 } from "./state";
 export { grantMonthlyStoreOffer } from "./state";
@@ -25,17 +25,24 @@ function shape(value: unknown, required: string[], optional: string[] = []): ass
 function id(value: unknown): asserts value is string { if (typeof value !== "string" || !value || value.length > 200 || ["__proto__", "constructor", "prototype"].includes(value) || value.includes("\0")) invalid(); }
 function revision(value: unknown): asserts value is number { if (!Number.isSafeInteger(value) || Number(value) < 0) invalid(); }
 const requiredFields = ["title", "caption", "description", "productId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome"] as const;
-const fields = [...requiredFields, "audience"] as const;
+const fields = [...requiredFields, "categoryId", "audience"] as const;
 export function validateStorePromotionContent(value: unknown, complete = false): asserts value is StorePromotionContent {
-  shape(value, [...requiredFields], ["audience"]);
+  shape(value, [...requiredFields], ["kind", "categoryId", "audience"]);
   if ("audience" in value && value.audience !== "public" && value.audience !== "monthly-award") invalid();
-  for (const [field, maximum] of [["title", 100], ["caption", 500], ["description", 10000], ["productId", 200]] as const) if (typeof value[field] !== "string" || value[field].length > maximum || complete && ["title", "productId"].includes(field) && !value[field].trim()) invalid();
+  const category = value.kind === "category";
+  if (category) {
+    if (value.audience === "monthly-award" || !Object.hasOwn(value, "categoryId") || value.productId !== "" || value.offer !== null) invalid();
+    if (value.categoryId !== null || complete) id(value.categoryId);
+  } else if (Object.hasOwn(value, "kind") || Object.hasOwn(value, "categoryId")) invalid();
+  for (const [field, maximum] of [["title", 100], ["caption", 500], ["description", 10000], ["productId", 200]] as const) if (typeof value[field] !== "string" || value[field].length > maximum || complete && (field === "title" || field === "productId" && !category) && !value[field].trim()) invalid();
   if (value.productId !== "") id(value.productId);
   if (value.imageId !== null) id(value.imageId);
   shape(value.imagePosition, ["x", "y"]); for (const coordinate of Object.values(value.imagePosition)) if (typeof coordinate !== "number" || !Number.isFinite(coordinate) || coordinate < 0 || coordinate > 1) invalid();
-  shape(value.offer, ["kind", "value"]);
-  if (!["price", "fixed", "percent"].includes(String(value.offer.kind)) || !Number.isSafeInteger(value.offer.value) || Number(value.offer.value) < 0 || Number(value.offer.value) > (value.offer.kind === "percent" ? 10000 : 100000000)) invalid();
-  if (complete && value.offer.kind !== "price" && value.offer.value === 0) invalid("Inserisci un beneficio promozionale.");
+  if (!category) {
+    shape(value.offer, ["kind", "value"]);
+    if (!["price", "fixed", "percent"].includes(String(value.offer.kind)) || !Number.isSafeInteger(value.offer.value) || Number(value.offer.value) < 0 || Number(value.offer.value) > (value.offer.kind === "percent" ? 10000 : 100000000)) invalid();
+    if (complete && value.offer.kind !== "price" && value.offer.value === 0) invalid("Inserisci un beneficio promozionale.");
+  }
   if (typeof value.inHome !== "boolean") invalid();
   for (const key of ["startsAt", "endsAt"] as const) if (value[key] !== null && (typeof value[key] !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(value[key]) || !Number.isFinite(Date.parse(value[key])))) invalid();
   if (typeof value.startsAt === "string" && typeof value.endsAt === "string" && Date.parse(value.startsAt) >= Date.parse(value.endsAt)) invalid("La fine deve essere successiva all’inizio.");
@@ -75,7 +82,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       return award.promotion;
     }
     const item = find(state, storeId, promotionId);
-    if (!activePublicOffer(item, now())) throw new OrderingError("not_found", "Promozione non disponibile.");
+    if (!visiblePromotion(item, store(state, storeId), now())) throw new OrderingError("not_found", "Promozione non disponibile.");
     return publicOffer(item);
   }
   function activationResult(record: OfferActivationRecord): StorePromotionActivation {
@@ -89,7 +96,12 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     if (content.audience === "monthly-award") data.homeOrder = data.homeOrder.filter(id => id !== item.id);
     else if (!data.homeOrder.includes(item.id)) data.homeOrder.push(item.id);
   }
-  function contextIn(state: OfferOrderingState, storeId: string, promotion: PublicStorePromotion, snapshots?: OfferActivationRecord["products"]): StorePromotionContext {
+  function getPurchasable(state: OfferOrderingState, storeId: string, promotionId: string, actor?: IndividualActor | null) {
+    const promotion = getOffer(state, storeId, promotionId, actor);
+    if (promotion.kind === "category") throw new OrderingError("not_found", "Offerta non disponibile.");
+    return promotion;
+  }
+  function contextIn(state: OfferOrderingState, storeId: string, promotion: PurchasableStorePromotion, snapshots?: OfferActivationRecord["products"]): StorePromotionContext {
     const source = store(state, storeId); const current = inventoryExtraProducts(source);
     const target = promotion.productId;
     if (containsGoldenProduct(current, [target, ...(snapshots ?? []).map(product => product.id)])) {
@@ -117,8 +129,9 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
   }
   return {
     adminList: (actor: IndividualActor | null, storeId: string, scope?: "public") => readOrdering(repository, state => { authorize(state, actor, storeId); return collection(state, storeId, scope); }, select(storeId, "read", actor)),
-    create: (actor: IndividualActor | null, storeId: string, input: { requestId: string; duplicateId?: string }, scope?: "public") => repository.transact((state: OfferOrderingState) => {
-      authorize(state, actor, storeId); shape(input, ["requestId"], ["duplicateId"]); id(input.requestId); if (input.duplicateId !== undefined) id(input.duplicateId);
+    create: (actor: IndividualActor | null, storeId: string, input: StorePromotionCreation, scope?: "public") => repository.transact((state: OfferOrderingState) => {
+      authorize(state, actor, storeId); shape(input, ["requestId"], ["duplicateId", "kind"]); id(input.requestId); if (input.duplicateId !== undefined) id(input.duplicateId);
+      if (Object.hasOwn(input, "kind") && (input.kind !== "category" || input.duplicateId)) invalid();
       mcpStoreWrite(store(state, storeId), storeId, actor?.id);
       const data = mutable(state, storeId); const key = offerHash([actor!.id, input.requestId]); const fingerprint = offerHash(input);
       const receipt = data.requests[key];
@@ -130,14 +143,18 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       }
       const source = input.duplicateId ? find(state, storeId, input.duplicateId) : null;
       if (source) requirePublicScope(source, scope);
-      const draft: StorePromotionContent = source ? structuredClone(source.draft) : { title: "", caption: "", description: "", productId: "", imageId: null, imagePosition: { x: 0.5, y: 0.5 }, offer: { kind: "price", value: 0 }, startsAt: null, endsAt: null, inHome: false };
+      const base = { title: "", caption: "", description: "", productId: "" as const, imageId: null,
+        imagePosition: { x: 0.5, y: 0.5 }, startsAt: null, endsAt: null, inHome: false };
+      const draft: StorePromotionContent = source ? structuredClone(source.draft)
+        : input.kind === "category" ? { ...base, kind: "category", categoryId: null, offer: null }
+        : { ...base, offer: { kind: "price", value: 0 } };
       const item: StorePromotion = { id: makeId(), storeId, revision: 0, draft, published: null, suspended: false, createdAt: now().toISOString() }; id(item.id);
       if (isMonthlyOfferId(item.id) || data.items.some(value => value.id === item.id)) invalid();
       data.items.push(item); updateHomeOrder(data, item); data.requests[key] = { fingerprint, id: item.id };
       return structuredClone(item);
     }, select(storeId, "write", actor)),
     save: async (actor: IndividualActor | null, storeId: string, promotionId: string, input: StorePromotionMutation, scope?: "public") => {
-      shape(input, ["changes"]); object(input.changes); if (Object.keys(input.changes).some(key => !fields.includes(key as keyof StorePromotionContent))) invalid();
+      shape(input, ["changes"]); object(input.changes); if (Object.keys(input.changes).some(key => !fields.some(field => field === key))) invalid();
       if (input.changes.imageId) await checkImage(actor, storeId, input.changes.imageId.value);
       return repository.transact((state: OfferOrderingState) => {
         authorize(state, actor, storeId); const item = find(state, storeId, promotionId); const next = structuredClone(item.draft);
@@ -167,9 +184,10 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
         authorize(state, actor, storeId); const item = find(state, storeId, promotionId); requirePublicScope(item, scope);
         requireRevision(item, input); validateStorePromotionContent(item.draft, true);
         mcpStoreWrite(store(state, storeId), storeId, actor?.id);
-        const products = inventoryExtraProducts(store(state, storeId));
-        const product = products.find(product => product.id === item.draft.productId);
-        if (!product?.available || referencesGoldenProduct(product, products)) invalid("Seleziona un prodotto disponibile nel menu pubblico.");
+        const catalog = store(state, storeId);
+        if (!promotionTargetsMenu(item.draft, { ...catalog, products: inventoryExtraProducts(catalog) })) {
+          invalid(item.draft.kind === "category" ? "Seleziona una categoria pubblica del menu." : "Seleziona un prodotto disponibile nel menu pubblico.");
+        }
         item.published = structuredClone(item.draft); item.suspended = false; item.revision++;
         updateHomeOrder(mutable(state, storeId), item); return structuredClone(item);
       }, select(storeId, "write", actor));
@@ -183,13 +201,17 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       if (input.value.length !== data.homeOrder.length || new Set(input.value).size !== input.value.length || input.value.some(value => !data.homeOrder.includes(value))) invalid();
       data.homeOrder = [...input.value]; return collection(state, storeId);
     }, select(storeId, "write", actor)),
-    list: (storeId: string) => readOrdering(repository, (state: OfferOrderingState) => { store(state, storeId); const data = offerCollection(state, storeId); return [...data.items].sort((a, b) => data.homeOrder.indexOf(a.id) - data.homeOrder.indexOf(b.id)).filter(item => activePublicOffer(item, now())).map(publicOffer); }, select(storeId, "read")),
+    list: (storeId: string) => readOrdering(repository, (state: OfferOrderingState) => { publicStore(state, storeId); const catalog = store(state, storeId); const data = offerCollection(state, storeId); return [...data.items].sort((a, b) => data.homeOrder.indexOf(a.id) - data.homeOrder.indexOf(b.id)).filter(item => visiblePromotion(item, catalog, now()) && (item.published?.kind !== "category" || item.published.inHome)).map(publicOffer); }, select(storeId, "read")),
     schedule: (storeId: string) => readOrdering(repository, (state: OfferOrderingState) => {
       publicStore(state, storeId); const data = offerCollection(state, storeId); const at = now();
       const sorted = [...data.items].sort((a, b) => data.homeOrder.indexOf(a.id) - data.homeOrder.indexOf(b.id));
       const instants = sorted.filter(item => item.published && item.published.audience !== "monthly-award" && !item.suspended).flatMap(item => [item.published!.startsAt, item.published!.endsAt])
         .filter((value): value is string => value !== null && Date.parse(value) > at.getTime()).sort((a, b) => Date.parse(a) - Date.parse(b));
-      return { items: sorted.filter(item => activePublicOffer(item, at)).map(publicOffer), nextChangeAt: instants[0] ?? null, serverNow: at.toISOString() };
+      return { items: sorted.filter(item => visiblePromotion(item, store(state, storeId), at) && (item.published?.kind !== "category" || item.published.inHome)).map(publicOffer), nextChangeAt: instants[0] ?? null, serverNow: at.toISOString() };
+    }, select(storeId, "read")),
+    destination: (storeId: string, promotionId: string) => readOrdering(repository, (state: OfferOrderingState): StorePromotionDestination => {
+      const promotion = getOffer(state, storeId, promotionId);
+      return promotion.kind === "category" ? { kind: "category", categoryId: promotion.categoryId } : { kind: "offer" };
     }, select(storeId, "read")),
     awards: (actor: IndividualActor | null, storeId: string) => readOrdering(repository, (state: OfferOrderingState) => {
       publicStore(state, storeId);
@@ -201,7 +223,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     context: (storeId: string, promotionId: string, actor?: IndividualActor | null) => {
       const activationId = isMonthlyOfferId(promotionId) ? monthlyOfferActivationId(storeId, promotionId) : undefined;
       return readOrdering(repository, (state: OfferOrderingState): StorePromotionContext => {
-        const promotion = getOffer(state, storeId, promotionId, actor);
+        const promotion = getPurchasable(state, storeId, promotionId, actor);
         const recovered = activationId ? state.offerActivations?.[activationId] : undefined;
         const context = contextIn(state, storeId, promotion, recovered?.products);
         if (!recovered) return context;
@@ -235,7 +257,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
           }
           return activationResult(previous);
         }
-        const promotion = getOffer(state, storeId, promotionId, access.actor); const source = store(state, storeId);
+        const promotion = getPurchasable(state, storeId, promotionId, access.actor); const source = store(state, storeId);
         if (promotion.revision !== input.expectedRevision) throw new OrderingError("revision_conflict", "La promozione è cambiata: controlla nuovamente le condizioni.");
         if (orderingCommercialRevision(source) !== input.expectedCatalogRevision) throw new OrderingError("revision_conflict", "Il menu è cambiato: controlla nuovamente le scelte e il prezzo.");
         if (!source.acceptingOrders) throw new OrderingError("slot_unavailable", "La sede non accetta ordini.");
@@ -264,7 +286,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
     imageAccess: (actor: IndividualActor | null, storeId: string, imageId?: string) => readOrdering(repository, (state: OfferOrderingState) => {
       if (imageId && !store(state, storeId).siteVisibility?.hidden) {
         const data = offerCollection(state, storeId);
-        if (data.items.some(item => activePublicOffer(item, now()) && item.published?.imageId === imageId)) return "published" as const;
+        if (data.items.some(item => visiblePromotion(item, store(state, storeId), now()) && item.published?.imageId === imageId)) return "published" as const;
         if (actor && Object.values(data.monthlyAwards ?? {}).some(award => award.customerId === actor.id && award.promotion.imageId === imageId)) return "private" as const;
       }
       authorize(state, actor, storeId); return "private" as const;

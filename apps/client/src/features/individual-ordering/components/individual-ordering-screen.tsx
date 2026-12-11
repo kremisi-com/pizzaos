@@ -655,7 +655,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}
       {view !== "cart" && view !== "checkout" && <fieldset className={`${styles.layout} ${view !== "all" ? styles.singleColumn : ""}`} disabled={busy} aria-label="Composizione dell'ordine">{(view === "all" || view === "menu") && <section id="il-menu" tabIndex={-1}><h2>Il menu</h2>{store && !store.acceptingOrders && <p className={styles.error}>Gli ordini sono temporaneamente sospesi.</p>}
-        {store && <OperationalMenu key={store.id} store={store} preferences={preferences} disabled={busy || priceBusy || !contextReady} onAdd={add} />}
+        {store && <OperationalMenu key={store.id} store={store} preferences={preferences} followCategoryLink={view === "menu" || view === "all"} disabled={busy || priceBusy || !contextReady} onAdd={add} />}
       </section>}{view !== "menu" && <div className={styles.orderPanel}>
       {view === "all" && <section className={styles.card} id="il-tuo-ordine" aria-labelledby="cart-title" tabIndex={-1}>
         <div className={styles.headingRow}><h2 id="cart-title">Il tuo ordine</h2>{cartCount > 0 && <span className={styles.cartCount}>{cartCount}</span>}</div>

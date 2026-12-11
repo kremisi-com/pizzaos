@@ -1,4 +1,4 @@
-import type { IndividualStore, PublicStorePromotion, StorePromotionOffer } from "@pizzaos/domain";
+import type { IndividualStore, PurchasableStorePromotion, StorePromotionOffer } from "@pizzaos/domain";
 
 const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 export const promotionMoney = (cents: number) => euro.format(cents / 100);
@@ -13,12 +13,12 @@ export function promotionOfferLabel(offer: StorePromotionOffer) {
 }
 
 /** Display-only preview using the server's frozen catalog. Checkout always revalidates the activation. */
-export function promotionPreviewCatalog(catalog: IndividualStore, promotion: PublicStorePromotion): IndividualStore {
+export function promotionPreviewCatalog(catalog: IndividualStore, promotion: PurchasableStorePromotion): IndividualStore {
   return { ...catalog, products: catalog.products.map(product => product.id === promotion.productId ? { ...product, standaloneAvailable: true } : product) };
 }
 
 /** Apply only after resolving the original composition: cheaper alternatives must remain valid. */
-export function promotionUnitPrice(catalog: IndividualStore, promotion: PublicStorePromotion, originalUnitCents: number): number {
+export function promotionUnitPrice(catalog: IndividualStore, promotion: PurchasableStorePromotion, originalUnitCents: number): number {
   const base = catalog.products.find(product => product.id === promotion.productId)?.priceCents ?? 0;
   const offer = promotion.offer;
   const discount = offer.kind === "price" ? Math.max(0, base - offer.value)

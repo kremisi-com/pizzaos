@@ -53,6 +53,8 @@ Le scelte approvate e le loro dipendenze sono nel [registro delle decisioni](dec
 
 | F28 | Mance dopo la consegna — implementazione operativa per sede | [Mancia nello storico](flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna), [liquidazioni](flows/operations-and-delivery.md#mance-e-liquidazioni); servizio, client e admin | [Contratti locali](../../services/checkout-api/src/delivery-tips.acceptance.test.ts) e [riesame dell’integrazione canonica](../design/2026-12-10-integrazione-pilota/REVIEW.md). Le [prove Connect del ramo precedente](../design/2026-12-08-stripe-connect-per-sede/REVIEW.md) restano attribuite alla versione registrata. |
 
+I [banner di categoria](flows/promotions-and-loyalty.md#banner-di-categoria) e le [campagne collegate](flows/customer-profile.md#campagne-collegate-alle-promozioni) estendono F10 e F18 con destinazione nel menu e recapito per email o push. [Disegno e verifiche](../design/2026-12-11-promotion-campaigns/design.md).
+
 Il [Cliente del mese](flows/promotions-and-loyalty.md#cliente-del-mese) integra F10 e F18. Usa il registro fedeltà per eleggere il vincitore e assegna un coupon personale oppure una promozione riservata. [Progettazione e verifiche](../design/2026-12-11-customer-of-month/design.md).
 
 ## Lacune documentali ancora aperte

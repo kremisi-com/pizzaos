@@ -12,6 +12,8 @@ Campagne manuali: bozza, anteprima, conferma immediata o programmata e destinata
 
 Compleanno: anno incluso, finestra configurabile e beneficio unico per cliente/sede/anno del compleanno. Per 29 febbraio si usa 28 febbraio negli anni non bisestili. Sono richiesti data e almeno un canale attivo. Iscrizione tardiva nella finestra conserva la scadenza originaria; le correzioni non sostituiscono il beneficio già registrato. Configurazione abilita un Workflow durevole per sede, con prossima esecuzione alla mezzanotte locale anche ai cambi d'ora. Attivazione canali, lettura coupon e `customerProfileChanged` recuperano subito gli aventi diritto. I job ammessi prima del commit gestiscono la visibilità tardiva senza dipendere dal browser.
 
+I documenti delle campagne collegate memorizzano promozione, canali selezionati e destinazione confermata. La conferma e il claim prendono in modalità condivisa i lock canonici della sede e delle promozioni, insieme alle precondizioni di ruolo e consenso. Il mittente usa l’URL HTTPS costruito dal dominio ordinazione e dal sottodominio della sede. La push propaga gli ID destinati al service worker. Invio e riconciliazione restano fuori dai lock. Il modello pubblicato può cambiare titolo o visibilità senza scartare gli invii confermati verso la stessa destinazione. [Flusso e casi limite](../../../../.agents/product-definition/flows/customer-profile.md#campagne-collegate-alle-promozioni).
+
 ## Configurazione server
 
 - `MARKETING_EMAIL_MODE`: `test` predefinito, `test_open` solo con `PIZZAOS_ENVIRONMENT=test`, `live` solo con ambiente production esplicito.

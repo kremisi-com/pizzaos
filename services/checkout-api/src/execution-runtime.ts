@@ -93,7 +93,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
         await directory.authorize(actor, storeId);
         if (!(await directory.customers(storeId)).some(customer => customer.id === customerId)) throw new OrderingError("forbidden", "Cliente non collegato alla sede.");
       } });
-    const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails });
+    const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails, orderingDomain: config.orderingDomain });
     const marketingSender = createCustomerCampaignSender({ pool, repository: engagementRepository, env, isSessionActive: auth.isSessionActive,
       allowEmailRecipient: recipient => integrations.allowed("marketing_email", recipient) });
     const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,

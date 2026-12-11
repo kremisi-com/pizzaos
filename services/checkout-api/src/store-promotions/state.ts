@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CustomerOfMonthOffer, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualLine, IndividualProduct, PublicStorePromotion, StorePromotion, StorePromotionContent } from "@pizzaos/domain";
+import type { CustomerOfMonthOffer, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualLine, IndividualProduct, IndividualStore, PublicStorePromotion, PurchasableStorePromotion, StorePromotion, StorePromotionContent } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
 import { canonicalEntityDocument } from "../persistence";
@@ -8,7 +8,7 @@ import { isMcpStoreWork } from "../mcp/write-context";
 
 export interface MonthlyStoreOffer {
   customerId: string;
-  promotion: PublicStorePromotion & { startsAt: string; endsAt: string };
+  promotion: PurchasableStorePromotion & { startsAt: string; endsAt: string };
 }
 export interface OfferCollection {
   storeId: string;
@@ -18,7 +18,7 @@ export interface OfferCollection {
   monthlyAwards?: Record<string, MonthlyStoreOffer>;
 }
 export interface OfferActivationRecord {
-  id: string; storeId: string; principals: string[]; promotion: PublicStorePromotion;
+  id: string; storeId: string; principals: string[]; promotion: PurchasableStorePromotion;
   products: IndividualProduct[]; fingerprint: string; line: IndividualLine;
   groupId?: string; participantId?: string; orderId?: string;
 }
@@ -48,7 +48,11 @@ export function offerCollection(state: OfferOrderingState, storeId: string): Off
 }
 export function publicOffer(item: StorePromotion): PublicStorePromotion {
   if (!item.published) throw new OrderingError("not_found", "Promozione non disponibile.");
-  return { ...structuredClone(item.published), id: item.id, storeId: item.storeId, revision: Number.parseInt(offerHash(item.published).slice(0, 13), 16) };
+  const content = structuredClone(item.published);
+  const identity = { id: item.id, storeId: item.storeId, revision: Number.parseInt(offerHash(content).slice(0, 13), 16) };
+  if (content.kind !== "category") return { ...content, ...identity };
+  if (!content.categoryId) throw new OrderingError("not_found", "Promozione non disponibile.");
+  return { ...content, ...identity, categoryId: content.categoryId };
 }
 export function activeOffer(item: StorePromotion, at: Date): boolean {
   const content = item.published;
@@ -88,11 +92,25 @@ export function grantMonthlyStoreOffer(state: OfferOrderingState, input: {
   if (!products?.some(product => product.id === template.published?.productId && product.available && !referencesGoldenProduct(product, products))) return null;
   const publication = { ...structuredClone(template.published), startsAt, endsAt, inHome: false };
   const promotion = publicOffer({ ...template, id: awardId, published: publication });
+  if (promotion.kind === "category") return null;
   const award: MonthlyStoreOffer = { customerId, promotion: { ...promotion, startsAt, endsAt } };
   (data.monthlyAwards ??= {})[awardId] = award;
   return monthlyStoreOfferView(state, award, instant);
 }
-export function promotionBasePrice(base: number, offer: StorePromotionContent["offer"]): number {
+export function promotionTargetsMenu(content: StorePromotionContent, catalog: Pick<IndividualStore, "menu" | "products">): boolean {
+  const { products, menu } = catalog;
+  if (content.kind !== "category") {
+    return products.some(product => product.id === content.productId && product.available && !referencesGoldenProduct(product, products));
+  }
+  const section = menu?.sections.find(candidate => candidate.id === content.categoryId && candidate.hidden !== true);
+  return Boolean(section && products.some(product => section.productIds.includes(product.id) && !referencesGoldenProduct(product, products)));
+}
+
+export function visiblePromotion(item: StorePromotion, catalog: IndividualStore, at: Date): boolean {
+  return activePublicOffer(item, at) && Boolean(item.published && (item.published.kind !== "category" || promotionTargetsMenu(item.published, catalog)));
+}
+
+export function promotionBasePrice(base: number, offer: PurchasableStorePromotion["offer"]): number {
   if (offer.kind === "price") return Math.min(base, offer.value);
   return Math.max(0, base - (offer.kind === "fixed" ? offer.value : Number(BigInt(base) * BigInt(offer.value) / 10000n)));
 }
@@ -126,13 +144,13 @@ export function validateOfferLines(state: OfferOrderingState, storeId: string, l
 /** Menu publication atomically suspends invalid references; existing activations remain durable. */
 export function suspendInvalidOffers(state: OfferOrderingState, storeId: string): void {
   const catalog = state.stores[storeId];
-  for (const item of state.storeOffers?.[storeId]?.items ?? []) if (item.published && !item.suspended && !catalog.products.some(product => product.id === item.published?.productId && product.available && !referencesGoldenProduct(product, catalog.products))) {
+  for (const item of state.storeOffers?.[storeId]?.items ?? []) if (item.published && !item.suspended && !promotionTargetsMenu(item.published, catalog)) {
     item.suspended = true; item.revision++;
   }
 }
 
-export function offerPublicationImpact(state: OfferOrderingState, storeId: string, draftId: string, products: IndividualProduct[]) {
-  const affected = (state.storeOffers?.[storeId]?.items ?? []).filter(item => item.published && !item.suspended && !products.some(product => product.id === item.published?.productId && product.available && !referencesGoldenProduct(product, products)));
+export function offerPublicationImpact(state: OfferOrderingState, storeId: string, draftId: string, catalog: Pick<IndividualStore, "menu" | "products">) {
+  const affected = (state.storeOffers?.[storeId]?.items ?? []).filter(item => item.published && !item.suspended && !promotionTargetsMenu(item.published, catalog));
   if (isMcpStoreWork(storeId) && affected.some(item => item.published?.audience === "monthly-award")) {
     throw new OrderingError("forbidden", "Completa la modifica del menu nel pannello.");
   }

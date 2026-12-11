@@ -122,6 +122,80 @@ test("l’operatore pubblica una promozione, il cliente la configura e conserva 
   }
 });
 
+test("il banner apre la categoria e resta raggiungibile da una campagna email quando è fuori dal menu", async ({ browser, request }) => {
+  const operator = await browser.newContext();
+  const customer = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
+    await customer.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
+    const consent = await customer.request.patch(`${clientOrigin}/api/pilot/v1/pilot/stores/roma/customer-communications`, {
+      headers: { origin: clientOrigin }, data: { email: { expected: false, value: true } }
+    });
+    expect(consent.ok(), await consent.text()).toBe(true);
+    const admin = await operator.newPage();
+    const client = await customer.newPage();
+    await admin.goto(`${adminOrigin}/operazioni`);
+    await admin.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Marketing", exact: true }).click();
+    await admin.getByRole("button", { name: "Nuovo banner" }).click();
+    await admin.getByLabel("Titolo", { exact: true }).fill("Scopri le pizze invernali");
+    await admin.getByLabel("Didascalia breve").fill("Apri la categoria del menu");
+    await admin.getByRole("button", { name: "Categoria", exact: true }).click();
+    await admin.getByLabel("Categoria del menu").selectOption("invernali");
+    await admin.getByRole("button", { name: "Visibilità", exact: true }).click();
+    const visibility = admin.getByLabel("Mostra il banner nel menu");
+    await visibility.check();
+    await admin.getByRole("button", { name: "Pubblica", exact: true }).click();
+    await expect.poll(async () => {
+      const result = await operator.request.get(`${adminOrigin}${offersPath}`);
+      return (await result.json() as PublicStorePromotion[]).some(item => item.kind === "category" && item.categoryId === "invernali");
+    }).toBe(true);
+
+    await client.goto(`${clientOrigin}/ordina`);
+    await client.getByRole("link", { name: /Scopri le pizze invernali/ }).click();
+    await expect(client).toHaveURL(/\/ordina\?categoria=invernali$/);
+    await expect(client.locator("#categoria-invernali")).toBeFocused();
+    await expect(client.locator("#categoria-invernali").getByText("Pizza invernale", { exact: true })).toBeVisible();
+
+    await visibility.uncheck();
+    await admin.getByRole("button", { name: "Pubblica", exact: true }).click();
+    await expect.poll(async () => {
+      const result = await operator.request.get(`${adminOrigin}${offersPath}/admin`);
+      return (await result.json() as StorePromotionCollection).items.find(item => item.draft.title === "Scopri le pizze invernali")?.published?.inHome;
+    }).toBe(false);
+    await admin.getByRole("button", { name: "Torna alle promozioni" }).click();
+    const row = admin.getByRole("row").filter({ hasText: "Scopri le pizze invernali" });
+    await row.getByRole("button", { name: "Prepara campagna" }).click();
+    const editor = admin.getByRole("region", { name: "Editor campagna" });
+    await expect(editor.getByLabel("Titolo campagna")).toHaveValue("Scopri le pizze invernali");
+    await expect(editor.getByLabel("Messaggio")).toHaveValue("Apri la categoria del menu");
+    await editor.getByLabel("Email", { exact: true }).check();
+    await expect(editor.getByLabel("Push", { exact: true })).not.toBeChecked();
+    await editor.getByRole("button", { name: "Anteprima destinatari" }).click();
+    await expect(editor.getByRole("cell", { name: "Email", exact: true })).toBeVisible();
+    admin.once("dialog", dialog => { void dialog.accept(); });
+    await editor.getByRole("button", { name: "Conferma invio", exact: true }).click();
+
+    async function receivedEmail() {
+      const result = await request.get(`${serviceOrigin}/_test/promotion-links`, { headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-fixture-reset": "menu-ordering-reset" } });
+      expect(result.ok(), await result.text()).toBe(true);
+      return (await result.json() as { channel: string; url: string }[]).find(item => item.channel === "email");
+    }
+    await expect.poll(async () => (await receivedEmail())?.url).toContain("campagna=1");
+    const email = await receivedEmail();
+    await client.goto(email!.url);
+    await expect(client).toHaveURL(/\/ordina\?categoria=invernali$/);
+    await expect(client.getByRole("link", { name: /Scopri le pizze invernali/ })).toHaveCount(0);
+
+    await row.getByRole("button", { name: /Sospendi/ }).click();
+    await expect(row.getByText("Sospesa", { exact: true })).toBeVisible();
+    await client.goto(email!.url);
+    await expect(client).toHaveURL(/\/ordina$/);
+    await expect(client.getByRole("heading", { name: "Il menu", exact: true })).toBeVisible();
+  } finally {
+    await Promise.all([operator.close(), customer.close()]);
+  }
+});
+
 test("Cliente del mese: il gestore configura il modello riservato e solo il vincitore può usare il premio", async ({ browser, request }) => {
   const operator = await browser.newContext();
   const winner = await browser.newContext({ viewport: { width: 390, height: 844 } });

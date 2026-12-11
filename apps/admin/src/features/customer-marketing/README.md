@@ -16,6 +16,10 @@ I piani configurano prezzo/durata, formula, sconto e prodotti ammessi, con limit
 
 Verifiche: `pnpm --filter @pizzaos/admin typecheck`, `lint`, `test`, `build`, più `pnpm architecture:check`. I test dei contratti di autosalvataggio sono distinti dai collaudi online con provider esterni.
 
+## Campagne collegate
+
+L’editor aperto da Promozioni precompila titolo e testo modificabili. La bozza salva l’ID promozione e i canali ammessi, che compaiono nell’anteprima e negli esiti. La conferma è esplicita e riusa la richiesta idempotente. Il servizio verifica la disponibilità alla data programmata e costruisce il link. [Flusso campagna](../../../../../.agents/product-definition/flows/customer-profile.md#campagne-collegate-alle-promozioni).
+
 ## Automazioni e orari
 
 `CustomerMarketingAutomationEditor` configura inattività e coupon dopo ordine, selezionando modelli anche nascosti ed escludendo coupon personali già assegnati. Orari distinti per inattività, recensione e compleanno nel fuso sede. Coupon dopo ordine solo insieme alla richiesta recensione idonea; anteprima beneficio separata, non subordinato alla recensione. Registro esiti autorizzato per sede. API `automation`, `saveAutomation`, `automationDeliveries`; lifecycle autosave expected/value e risorsa distinta per sede. Test `src/test/marketing-automations.contract.test.tsx`; percorso browser `tests/e2e/customer-marketing.spec.ts`. [Regole](../../../../../.agents/product-definition/flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine).

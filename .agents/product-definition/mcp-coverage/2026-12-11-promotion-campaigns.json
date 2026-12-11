@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Banner di categoria pubblicati",
+      "reason": "I tool operatore di gestione promozioni creano, salvano e pubblicano i banner di categoria. Il client apre la destinazione nel menu operativo.",
+      "coverage": "exposed",
+      "tools": [
+        "promotion_list",
+        "promotion_create",
+        "promotion_save",
+        "promotion_publish"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/store-promotions/editor-adapter.ts",
+          "digest": "f5531a624bb1f970edfe12d8ff03c12c7f7756bb25c2817f587cc81efdd2b478"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/promotion-editor.tsx",
+          "digest": "71d63bb36acd4801ffbec221c1c8a09503addea9311fb5092ae3148f9b4dcf44"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/promotion-panel.tsx",
+          "digest": "fc14764bf98c0e04c28e86ab818ab31d99eb741e04a58e51ae0eea29647ea980"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/promotion-preview.tsx",
+          "digest": "9255e5f8c981c9c63bd389c8a85e61edd6250d7eea622450762fcb97a05ab4cf"
+        },
+        {
+          "path": "apps/client/app/ordina/promozioni/[id]/page.tsx",
+          "digest": "14fc7e7c44ab6ec6e6beea3a4d4e2f6e14d31c73e8fe569bebd367d3b69a1548"
+        },
+        {
+          "path": "apps/client/src/composition/api/store-promotions-api.ts",
+          "digest": "674aa60b37c8192dc64a13a3be5d59ec87de76f4a39994e902b7b2d96bc6f616"
+        },
+        {
+          "path": "apps/client/src/composition/store-promotions-shell.tsx",
+          "digest": "3a421db71eba1c8a16f42386b87cdc4a8ff3c5d4159a029e8c4536c04e68430b"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "a0d34c517ace6d8004c780b6378d5b9582d89ac3445535c86e8748dafe1439c7"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "888983f0c6dd354de634037bc9adf16437ef1cff85776c71c72fbe14ad9f7ca8"
+        },
+        {
+          "path": "apps/client/src/features/menu/components/operational-menu.tsx",
+          "digest": "d608f6336e4dc9dc617332e3022af0816bb9532c7a7e0e4d35cdc86430244330"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/promotion-model.ts",
+          "digest": "4a810b380dc64270f668396870376ddbc7a625b13e44bbb6714db5e351ddb265"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-carousel.tsx",
+          "digest": "50b33eecb026a14c86c4a72aacf0914f3194025246c5eddde1cdb3733767a726"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-screen.tsx",
+          "digest": "d289b1d06726d4fb1dd7504e69743f95848de4ef993ba748a24b35635972e7bf"
+        },
+        {
+          "path": "packages/domain/src/store-promotions.ts",
+          "digest": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "53680b9dd8280d862bfe2a4f9ef163ae52ce2169953d3ae3ac2e52f1abcaf03b"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "d84e4c2f1e21fd89d685acb75370adb9b9eb4e248b01650fb059cdc7d761bf8a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "2036e04c6b8fc48b960cb08b396d660daf0544b27624f0a8d50e6a40e81559ea"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "ff35c5ca6f92b6f4e81b2c6ef48bdbc41d95365435528312dab2a12b723083d9"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/http.ts",
+          "digest": "3a58ae96fc0150f2a0300c49a188b615b2e4cfd5245b06a2c46612c8db0dc06f"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "b081b1beb803714c850bb011dd224c1aa943620f1a281d582ae06e2873ee398b"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/state.ts",
+          "digest": "c7c3997977fd14b998226fc82e5f4ceebbe14bac98aac7a0b1c155c9c3d4ac33"
+        }
+      ]
+    },
+    {
+      "feature": "Campagne promozionali via email e push",
+      "reason": "L’operatore gestisce i destinatari, l’anteprima, la conferma ed eventuali esiti incerti nel pannello Marketing.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "2d1d14acdc80fb8bff69b24186d04f93c5dbc641fa5412eafdb3a69841005ff9"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/campaign-editor.tsx",
+          "digest": "abb5c46af648e008da39c7057692e18a4d6f21ff63e84682f896268767766b39"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/index.tsx",
+          "digest": "58ebdf9894bf5ab7ea735f03838fbfc38274b4bed235609f1d65a58ef31a8ec5"
+        },
+        {
+          "path": "packages/domain/src/customer-profile.ts",
+          "digest": "2d0d80c281c9b0528d43dce3be60422f1e152e5e6a8aba14c071fbd2acac6f12"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/contract.ts",
+          "digest": "563196d3864d82566d34b7fb8d815e1a319d92078f32cc9a067a68285f418bdf"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/index.ts",
+          "digest": "b952dcc0d3c945ce4e7fdb30fbbfc46706a59699b84de2e002dc7ed1d2105ec6"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/repository.ts",
+          "digest": "1b9f5ef3c654a71e798f39f46a2cf4f9f23dbe3e1f2c37ed4daacad5d95a4cbb"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/sender.ts",
+          "digest": "d701819c454f103c1231c52dceb0f3249a11c0c8c133e3e8b146895f63654d23"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "21bd45612c8d0e1d426ad19358017e2499a826edc026536b183791a3b1570737"
+        }
+      ]
+    }
+  ]
+}
