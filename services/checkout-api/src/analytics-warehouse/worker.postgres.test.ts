@@ -150,8 +150,14 @@ describeDatabase("acquisizione e pubblicazione PostgreSQL del warehouse", () => 
     const exported = sale("a", 900);
     await source.query(`INSERT INTO ordering_entity_records VALUES('ordering-analytics-entries','a','sede-a',$1::jsonb)`,
       [JSON.stringify({ value: exported.value })]);
-    await emit(source, [exported]);
-    await syncAnalyticsWarehouse(source, warehouse);
+    const outside = { ...sale("b", 1500), storeId: "sede-b" };
+    await source.query("UPDATE warehouse_source_state SET store_ids=ARRAY['sede-a']");
+    await source.query(`INSERT INTO ordering_entity_records VALUES
+      ('ordering-stores','sede-b','sede-b','{"value":{"timeZone":"Europe/Rome"}}'),
+      ('ordering-analytics-entries','b','sede-b',$1::jsonb)`, [JSON.stringify({ value: outside.value })]);
+    await emit(source, [exported,outside]);
+    expect(await syncAnalyticsWarehouse(source, warehouse)).toMatchObject({ acknowledged: 1, pending: 0 });
+    expect((await warehouse.query("SELECT DISTINCT store_id FROM warehouse_current")).rows).toEqual([{ store_id: "sede-a" }]);
     expect(await reconcileAnalyticsSales(source, warehouse)).toMatchObject({
       comparable: true, matches: true, sales: { sourceRows: 1, mismatched: 0 }, products: { sourceRows: 1, mismatched: 0 }
     });

@@ -243,7 +243,8 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     expect(newState.epoch).not.toEqual(rows[0].epoch);
     expect(newState.bootstrapped_at).toBeNull();
     expect((await pool.query('SELECT brand_id FROM analytics_store_brands')).rows).toEqual([{ brand_id: 'marchio' }]);
-    expect(await bootstrapAnalyticsSource(pool)).toEqual({ stores: 1, orders: 0, terminalEntries: 0 });
+    await expect(bootstrapAnalyticsSource(pool, { storeIds: ['sede-assente'] })).rejects.toThrow('Perimetro analytics con sedi assenti.');
+    expect(await bootstrapAnalyticsSource(pool, { storeIds: ['A'] })).toEqual({ storeIds: ['A'], stores: 1, orders: 0, terminalEntries: 0 });
     const reseeded = (await pool.query('SELECT bootstrapped_at FROM warehouse_source_state')).rows[0];
     expect(reseeded.bootstrapped_at).toBeInstanceOf(Date);
     const kinds = (await pool.query<{kind: string}>("SELECT payload->>'kind' AS kind FROM warehouse_export_outbox"))

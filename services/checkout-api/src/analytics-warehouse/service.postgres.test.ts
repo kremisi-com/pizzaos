@@ -114,6 +114,15 @@ suite("warehouse e confini operativi su PostgreSQL", () => {
     expect((await f.app.inject({ method: "GET", url: `${overview}?period=today` })).json()).toMatchObject({ status: "unavailable" });
   });
 
+  it("limita i risultati alle sedi della baseline", async () => {
+    const f = await fixture();
+    await f.operational.query("UPDATE warehouse_source_state SET store_ids=ARRAY['a'] WHERE id=1");
+    const brand = await f.app.inject({ method: "GET", url: `${overview}?period=today&scope=brand` });
+    expect(brand.json()).toMatchObject({ status: "current", storeIds: ["a"], brandAvailable: false, totals: { salesCents: 1000 } });
+    const outside = await f.app.inject({ method: "GET", url: "/v1/pilot/stores/b/analytics/overview?period=today" });
+    expect(outside.json()).toMatchObject({ status: "unavailable", products: [], forecast: [] });
+  });
+
   it("riusa una bozza, annulla menu e conferma insieme e ritenta la conferma in modo idempotente", async () => {
     const f = await fixture();
     const draft = { method: "POST" as const, url: proposals, payload: { productId: "pizza", proposedPriceCents: 1100 } };

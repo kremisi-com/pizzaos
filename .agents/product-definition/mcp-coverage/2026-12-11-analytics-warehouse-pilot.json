@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "analytics-warehouse-pilot-scope",
+      "reason": "Dot usa gli aggregati delle sedi incluse nella generazione, entro il perimetro del consenso.",
+      "coverage": "exposed",
+      "tools": [
+        "analytics_sales_summary",
+        "analytics_product_performance",
+        "analytics_workload",
+        "analytics_forecast"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/service.ts",
+          "digest": "9acbd63353559af27d35e546134fb6d654255caefd30f91b2c8e2f830303114d"
+        }
+      ]
+    },
+    {
+      "feature": "analytics-warehouse-pilot-bootstrap",
+      "reason": "Il perimetro della baseline, la raccolta e la cadenza si configurano nel rilascio del pilota.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/capture.ts",
+          "digest": "6c957199dde5dd8d34cb74d50efa4abfbf3065156517452f8cf04bbe3d496d95"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/maintenance.ts",
+          "digest": "9ee0e3963a08f418626c16839ccb3dc20882e925cf1b9fd682ba106fd95536f8"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/source-schema.ts",
+          "digest": "88ca079157646fc1266d9e7c41849a5520ac0efd4af55fc51a5645b51e650f8f"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/telemetry.ts",
+          "digest": "0fe0537043fc53aa85e2dc59f39697ba16d85b830848595e5c5fa4ce22a12619"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/worker-command.ts",
+          "digest": "f45dd33d2846ee79f358539819931f975ad21e6bcf43dddd1c443daedbce3672"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "2c111813c4871b7678deeb4b8ef2f5fe10efc15c1f2f1e9395fe3bc836ab183c"
+        }
+      ]
+    }
+  ]
+}

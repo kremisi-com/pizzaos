@@ -29,11 +29,14 @@ export function warehouseAnalytics(options: {
   const now = options.now ?? (() => new Date());
   const access = createAnalyticsAccess(options.operational, options.service);
   const proposals = createPriceProposalService(options.operational, options.service.menu, access.authorize, now);
-  async function sourceEpoch() {
-    const result = await options.operational.query<{ epoch: string }>(
-      "SELECT epoch FROM warehouse_source_state WHERE id=1 AND bootstrapped_at IS NOT NULL");
-    return result.rows[0]?.epoch;
+  async function readySource() {
+    const result = await options.operational.query<{ epoch: string; store_ids: string[] | null }>(
+      "SELECT epoch,store_ids FROM warehouse_source_state WHERE id=1 AND bootstrapped_at IS NOT NULL");
+    return result.rows[0];
   }
+  async function sourceEpoch() { return (await readySource())?.epoch; }
+  const inScope = (source: Awaited<ReturnType<typeof readySource>> | undefined, id: string) =>
+    Boolean(source && (!source.store_ids || source.store_ids.includes(id)));
 
   async function overview(actor: IndividualActor | null, query: PilotAnalyticsOverviewQuery, audience: "panel" | "agent" = "panel"): Promise<PilotAnalyticsOverview> {
     const scope = query.scope ?? "store";
@@ -48,18 +51,23 @@ export function warehouseAnalytics(options: {
       throw new PilotAnalyticsError("invalid_input", "Seleziona un intervallo da uno a 31 giorni.");
     }
     const today = analyticsRange({ storeId: query.storeId, period: "today" }, zone, instant).fromDate;
-    const selected = selectAnalyticsSlices(query.storeId, allowedStores, intervals, scope, today, fromDate, throughDate);
-    const next = selectAnalyticsSlices(query.storeId, allowedStores, intervals, scope, today, today, offsetDay(today, 2));
+    let source: Awaited<ReturnType<typeof readySource>> | undefined;
+    try {
+      if (options.warehouse) source = await readySource();
+    } catch (error) { options.onWarehouseError?.(error); }
+    const scopedStores = allowedStores.filter(id => inScope(source,id));
+    const selected = selectAnalyticsSlices(query.storeId, scopedStores, intervals, scope, today, fromDate, throughDate);
+    const next = selectAnalyticsSlices(query.storeId, scopedStores, intervals, scope, today, today, offsetDay(today, 2));
     const scopeDays = selected.slices.reduce((sum, slice) => sum + (Date.parse(slice.through_date) - Date.parse(slice.from_date)) / dayMs + 1, 0);
     const requestedDays = (Date.parse(throughDate) - Date.parse(fromDate)) / dayMs + 1;
     const partialScope = scope === "brand" && scopeDays < requestedDays * selected.storeIds.length;
-    const base = { scope, partialScope, brandAvailable: Boolean(options.warehouse) && selected.brandAvailable, storeIds: selected.storeIds,
+    const base = { scope, partialScope, brandAvailable: inScope(source,query.storeId) && selected.brandAvailable, storeIds: selected.storeIds,
       fromDate, throughDate, metricVersion, revenueCurrency: "EUR" as const, assistantAvailable: Boolean(options.assistant && options.warehouse) };
     let snapshot: WarehouseAnalyticsSnapshot | null = null;
     let menuTelemetry: PilotAnalyticsOverview["menuTelemetry"];
     try {
-      const epoch = options.warehouse ? await sourceEpoch() : undefined;
-      if (options.warehouse && epoch) {
+      const epoch = source?.epoch;
+      if (options.warehouse && epoch && inScope(source,query.storeId)) {
         snapshot = await readWarehouseAnalytics(options.warehouse, selected.slices, next.slices, selected.storeIds, epoch, instant);
         if (snapshot && await sourceEpoch() !== epoch) snapshot = null;
         if (snapshot && options.menuTelemetry && audience === "panel" && scope === "store" && selected.slices.length === 1) {
@@ -85,15 +93,16 @@ export function warehouseAnalytics(options: {
     overview,
     async insight(actor, storeId, query) {
       if (!options.assistant) throw new PilotAnalyticsError("service_unavailable", "Dot non è configurato per queste statistiche.");
-      const epoch = await sourceEpoch();
+      const source = await readySource();
+      const epoch = source?.epoch;
       const previous = await access.scope(actor, storeId);
       const snapshot = await overview(actor, { ...query, storeId }, "agent");
       const answer = await options.assistant(query.kind, snapshot);
       const current = await access.scope(actor, storeId);
       const date = analyticsRange({ storeId, period: "today" }, current.timeZone, now()).fromDate;
-      const live = selectAnalyticsSlices(storeId, current.allowedStores, current.intervals, snapshot.scope, date,
+      const live = selectAnalyticsSlices(storeId, current.allowedStores.filter(id => inScope(source,id)), current.intervals, snapshot.scope, date,
         snapshot.fromDate, snapshot.throughDate);
-      const original = selectAnalyticsSlices(storeId, previous.allowedStores, previous.intervals, snapshot.scope, date,
+      const original = selectAnalyticsSlices(storeId, previous.allowedStores.filter(id => inScope(source,id)), previous.intervals, snapshot.scope, date,
         snapshot.fromDate, snapshot.throughDate);
       if (live.storeIds.join("\n") !== snapshot.storeIds.join("\n") ||
         JSON.stringify(live.slices) !== JSON.stringify(original.slices) || !epoch || await sourceEpoch() !== epoch) {
@@ -112,8 +121,9 @@ export function warehouseAnalytics(options: {
         return options.legacy.report(actor, query);
       }
       try {
-        const epoch = await sourceEpoch();
-        const snapshot = epoch ? await readWarehouseAnalytics(reader,
+        const source = await readySource();
+        const epoch = source?.epoch;
+        const snapshot = epoch && inScope(source,query.storeId) ? await readWarehouseAnalytics(reader,
           [{ store_id: query.storeId, from_date: range.fromDate, through_date: range.throughDate }], [], [query.storeId], epoch, instant, false) : null;
         if (snapshot?.coverageFrom && snapshot.coverageFrom <= range.fromDate && warehouseIsCurrent(snapshot, instant) && await sourceEpoch() === epoch) {
           return { storeId: query.storeId, range, ...snapshot.totals, topProducts: snapshot.products.map(({ productId, name, quantity }) => ({ productId, name, quantity })) };

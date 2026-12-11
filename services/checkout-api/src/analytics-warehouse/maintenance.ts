@@ -6,20 +6,23 @@ import { captureAnalyticsChanges } from "./capture";
 
 export async function inspectAnalyticsSource(source: Pool) {
   const { rows } = await source.query<{
-    active: boolean; bootstrapped: boolean; terminalEntries: number; orders: number; stores: number;
+    active: boolean; bootstrapped: boolean; storeIds: string[] | null; terminalEntries: number; orders: number; stores: number;
   }>(`SELECT
     (SELECT mode='entities' FROM ordering_storage_control WHERE id=1) AS active,
-    (SELECT bootstrapped_at IS NOT NULL FROM warehouse_source_state WHERE id=1) AS bootstrapped,
+    (state.bootstrapped_at IS NOT NULL) AS bootstrapped,state.store_ids AS "storeIds",
     count(*) FILTER(WHERE namespace='ordering-analytics-entries')::integer AS "terminalEntries",
     count(*) FILTER(WHERE namespace='ordering-orders')::integer AS orders,
     count(*) FILTER(WHERE namespace='ordering-stores')::integer AS stores
-    FROM ordering_entity_records WHERE namespace IN('ordering-analytics-entries','ordering-orders','ordering-stores')`);
+    FROM warehouse_source_state state
+    LEFT JOIN ordering_entity_records records ON namespace IN('ordering-analytics-entries','ordering-orders','ordering-stores')
+      AND (state.store_ids IS NULL OR coalesce(records.store_id,records.id)=ANY(state.store_ids))
+    WHERE state.id=1 GROUP BY state.bootstrapped_at,state.store_ids`);
   if (!rows[0]) throw new Error("Sorgente analytics assente.");
   return rows[0];
 }
 
 /** Explicit maintenance. Writer exclusion gives the baseline a clean boundary with incremental exports. */
-export async function bootstrapAnalyticsSource(source: Pool, options: { reset?: boolean; environment?: string } = {}) {
+export async function bootstrapAnalyticsSource(source: Pool, options: { reset?: boolean; environment?: string; storeIds?: readonly string[] } = {}) {
   const connection = await source.connect();
   try {
     await connection.query("BEGIN");
@@ -31,22 +34,28 @@ export async function bootstrapAnalyticsSource(source: Pool, options: { reset?: 
     await lockOrderingMaintenance(connection);
     const control = await connection.query<{mode: string}>("SELECT mode FROM ordering_storage_control WHERE id=1");
     if (control.rows[0]?.mode !== "entities") throw new Error("Entità ordini inattive.");
-    const { rows } = await connection.query<{ bootstrapped_at: Date | null }>(
-      "SELECT bootstrapped_at FROM warehouse_source_state WHERE id=1 FOR UPDATE");
+    const { rows } = await connection.query<{ bootstrapped_at: Date | null; store_ids: string[] | null }>(
+      "SELECT bootstrapped_at,store_ids FROM warehouse_source_state WHERE id=1 FOR UPDATE");
     if (!rows[0]) throw new Error("Sorgente analytics assente.");
     if (rows[0].bootstrapped_at && !options.reset) throw new Error("Baseline analytics già registrata.");
+    const storeIds = options.storeIds === undefined ? rows[0].store_ids : [...new Set(options.storeIds)].sort();
+    const after = await readOrderingMaintenanceState(connection) as AnalyticsState;
+    if (storeIds && (!storeIds.length || storeIds.some(id => !Object.hasOwn(after.stores,id)))) {
+      throw new Error("Perimetro analytics con sedi assenti.");
+    }
     const now = new Date();
     // A replacement epoch keeps old deliveries out, including delayed acknowledgements.
-    await connection.query("UPDATE warehouse_source_state SET epoch=gen_random_uuid(),bootstrapped_at=$1 WHERE id=1", [now]);
+    await connection.query("UPDATE warehouse_source_state SET epoch=gen_random_uuid(),bootstrapped_at=$1,store_ids=$2 WHERE id=1", [now,storeIds]);
     if (options.reset) {
       await connection.query("DELETE FROM analytics_price_proposals");
       await connection.query("DELETE FROM warehouse_export_outbox");
     }
-    const after = await readOrderingMaintenanceState(connection) as AnalyticsState;
     await captureAnalyticsChanges(connection, { before: emptyOrderingState(), after, now });
     await connection.query("COMMIT");
-    return { stores: Object.keys(after.stores).length, orders: Object.keys(after.orders).length,
-      terminalEntries: Object.keys(after.analytics?.entries ?? {}).length };
+    const includes = (id: string) => storeIds === null || storeIds.includes(id);
+    return { storeIds, stores: Object.keys(after.stores).filter(includes).length,
+      orders: Object.values(after.orders).filter(order => includes(order.storeId)).length,
+      terminalEntries: Object.values(after.analytics?.entries ?? {}).filter(entry => includes(entry.storeId)).length };
   } catch (error) {
     await connection.query("ROLLBACK").catch(() => undefined);
     throw error;
@@ -93,8 +102,8 @@ export async function reconcileAnalyticsSales(source: Pool, warehouse: Pool) {
   try {
     await sourceConnection.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     await sourceConnection.query("SET LOCAL transaction_timeout='60s'");
-    const { rows: states } = await sourceConnection.query<{ epoch: string; pending: boolean }>(`
-      SELECT epoch,EXISTS(SELECT 1 FROM warehouse_export_outbox outbox
+    const { rows: states } = await sourceConnection.query<{ epoch: string; pending: boolean; store_ids: string[] | null }>(`
+      SELECT epoch,store_ids,EXISTS(SELECT 1 FROM warehouse_export_outbox outbox
         WHERE outbox.epoch=state.epoch AND outbox.delivered_at IS NULL) AS pending
       FROM warehouse_source_state state WHERE id=1 AND bootstrapped_at IS NOT NULL`);
     sourceEpoch = states[0]?.epoch ?? null;
@@ -108,7 +117,8 @@ export async function reconcileAnalyticsSales(source: Pool, warehouse: Pool) {
       entry.document->'value'->'lines' AS lines
       FROM ordering_entity_records entry JOIN ordering_entity_records store
         ON store.namespace='ordering-stores' AND store.id=entry.store_id
-      WHERE entry.namespace='ordering-analytics-entries'`);
+      WHERE entry.namespace='ordering-analytics-entries'
+        AND ($1::text[] IS NULL OR entry.store_id=ANY($1::text[]))`, [states[0]?.store_ids ?? null]);
     for (const row of rows) {
       const localDate = businessDate(row.occurred_at, row.time_zone);
       const key = JSON.stringify([row.store_id, localDate]);

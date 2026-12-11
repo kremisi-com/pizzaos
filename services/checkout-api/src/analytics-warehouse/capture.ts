@@ -54,7 +54,8 @@ export async function insertAnalyticsExports(connection: PoolClient, events: rea
     await connection.query(`INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)
       SELECT state.epoch,$1,payload
       FROM warehouse_source_state state CROSS JOIN jsonb_array_elements($2::jsonb) payload
-      WHERE state.id=1`, [analyticsExportVersion, JSON.stringify(events.slice(offset, offset + 400))]);
+      WHERE state.id=1 AND state.bootstrapped_at IS NOT NULL
+        AND (state.store_ids IS NULL OR payload->>'storeId'=ANY(state.store_ids))`, [analyticsExportVersion, JSON.stringify(events.slice(offset, offset + 400))]);
   }
 }
 

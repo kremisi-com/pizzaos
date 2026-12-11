@@ -35,8 +35,9 @@ export interface MenuTelemetryOptions {
   now?: () => Date;
 }
 
-function readEpoch(source: QueryPool) {
-  return source.query<{ epoch: string }>("SELECT epoch FROM warehouse_source_state WHERE id=1 AND bootstrapped_at IS NOT NULL")
+function readEpoch(source: QueryPool, storeId: string) {
+  return source.query<{ epoch: string }>(`SELECT epoch FROM warehouse_source_state
+    WHERE id=1 AND bootstrapped_at IS NOT NULL AND (store_ids IS NULL OR $1=ANY(store_ids))`, [storeId])
     .then(({ rows }) => rows[0]?.epoch ?? null);
 }
 
@@ -60,7 +61,7 @@ export function registerWarehouseMenuTelemetry(app: FastifyInstance, options: Me
     const parsed = batch.safeParse(request.body);
     const storeId = id.safeParse(request.params.id);
     if (!parsed.success || !storeId.success) throw new OrderingError("invalid_input", "Eventi del menu non validi.");
-    const epoch = await readEpoch(options.source);
+    const epoch = await readEpoch(options.source,storeId.data);
     if (!epoch || !options.service.menuTelemetryCatalog) return reply.code(204).send();
     const store = await options.service.menuTelemetryCatalog(storeId.data);
     if (store.id !== storeId.data || (subdomain && origin !== options.customerOrigin && subdomain !== store.orderingSubdomain)) {
@@ -97,7 +98,7 @@ export async function readWarehouseMenuTelemetry(warehouse: QueryPool, source: Q
   const range = telemetryRange.safeParse(query);
   if (!range.success) throw new OrderingError("invalid_input", "Intervallo delle interazioni del menu non valido.");
   const { storeId, fromDate, throughDate } = range.data;
-  const epoch = await readEpoch(source);
+  const epoch = await readEpoch(source,storeId);
   if (!epoch) return null;
   type Row = {
     menu_id: string; layout_revision: string; section_id: string; position_index: number;

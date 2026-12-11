@@ -63,7 +63,7 @@ export const schemaContract = {
   "users": {"columns":{"id":{"type":"integer","notNull":true},"name":{"type":"character varying(255)","notNull":false},"email":{"type":"character varying(255)","notNull":false},"emailVerified":{"type":"timestamp with time zone","notNull":false},"image":{"type":"text","notNull":false}},"primaryKey":["id"]},
   "verification_token": {"columns":{"identifier":{"type":"text","notNull":true},"expires":{"type":"timestamp with time zone","notNull":true},"token":{"type":"text","notNull":true}},"primaryKey":["identifier","token"]},
   "warehouse_export_outbox": {"columns":{"id":{"type":"bigint","notNull":true},"epoch":{"type":"uuid","notNull":true},"schema_version":{"type":"integer","notNull":true},"payload":{"type":"jsonb","notNull":true},"recorded_at":{"type":"timestamp with time zone","notNull":true},"lease_id":{"type":"uuid","notNull":false},"lease_until":{"type":"timestamp with time zone","notNull":false},"delivered_at":{"type":"timestamp with time zone","notNull":false}},"primaryKey":["id"]},
-  "warehouse_source_state": {"columns":{"id":{"type":"integer","notNull":true},"epoch":{"type":"uuid","notNull":true},"bootstrapped_at":{"type":"timestamp with time zone","notNull":false}},"primaryKey":["id"]},
+  "warehouse_source_state": {"columns":{"id":{"type":"integer","notNull":true},"epoch":{"type":"uuid","notNull":true},"bootstrapped_at":{"type":"timestamp with time zone","notNull":false},"store_ids":{"type":"text[]","notNull":false}},"primaryKey":["id"]},
 };
 
 export const requiredIndexes = {

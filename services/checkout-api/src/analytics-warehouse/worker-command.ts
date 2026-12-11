@@ -5,10 +5,14 @@ import { syncAnalyticsWarehouse } from "./worker";
 import { createAnalyticsDatabasePool } from "./database-targets";
 
 async function main() {
-  const [command, ...flags] = process.argv.slice(2);
+  const [command, ...args] = process.argv.slice(2);
+  const stores = args.filter(flag => flag.startsWith("--store=")).map(flag => flag.slice("--store=".length));
+  const flags = args.filter(flag => !flag.startsWith("--store="));
   const supported = ["--install", "--inspect", "--bootstrap", "--sync", "--reconcile"];
   if (!supported.includes(command) || flags.some(flag => !["--apply", "--reset"].includes(flag))
     || flags.length !== new Set(flags).size || (flags.includes("--reset") && command !== "--bootstrap")
+    || stores.some(id => !id || id.trim() !== id || id.length > 200)
+    || (stores.length > 0 && (command !== "--bootstrap" || !flags.includes("--apply")))
     || (flags.includes("--apply") && !["--install", "--bootstrap"].includes(command))) {
     throw new Error("Comando analytics non valido.");
   }
@@ -32,7 +36,7 @@ async function main() {
         return await inspectAnalyticsSource(source);
       }
       if (command === "--bootstrap") return await bootstrapAnalyticsSource(source, {
-        reset: flags.includes("--reset"), environment: process.env.PIZZAOS_ENVIRONMENT
+        reset: flags.includes("--reset"), environment: process.env.PIZZAOS_ENVIRONMENT, storeIds: stores.length ? stores : undefined
       });
       const reconciliation = await reconcileAnalyticsSales(source, open("ANALYTICS_WAREHOUSE_READ_URL", "WAREHOUSE"));
       if (!reconciliation.matches) process.exitCode = 2;
