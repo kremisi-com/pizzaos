@@ -5,6 +5,8 @@ export interface AnalyticsEntry {
   storeId: string;
   status: "completed" | "cancelled";
   occurredAt: string;
+  /** Captured at the terminal event for warehouse reporting; legacy journal rows may omit it. */
+  timeZone?: string;
   totalCents: number;
   /** Actual group refunds; original value, products and terminal timestamp remain immutable. */
   refundedCents?: number;

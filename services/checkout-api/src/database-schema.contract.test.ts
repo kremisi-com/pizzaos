@@ -140,6 +140,17 @@ describe("destinazione database attesa esplicitamente", () => {
 });
 
 describe("migrazione e verifica autorevole prima della pubblicazione", () => {
+  it("inserisce eventi analytics dal checkout e riserva lettura e conferma al worker", async () => {
+    const { runtime, owner } = await installed();
+    await runtime.query(`INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)
+      SELECT epoch,1,'{}' FROM warehouse_source_state WHERE id=1`);
+    await expect(runtime.query("SELECT payload FROM warehouse_export_outbox")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("UPDATE warehouse_export_outbox SET lease_id=gen_random_uuid()")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("INSERT INTO analytics_store_brands VALUES('a','2026-01-01','marchio')")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM analytics_price_proposals")).rejects.toMatchObject({ code: "42501" });
+    expect((await owner.query("SELECT schema_version FROM warehouse_export_outbox")).rows).toEqual([{ schema_version: 1 }]);
+  });
+
   it("il ruolo runtime scrive integrazioni e audit con identità ma non riscrive prove o marcatori di migrazione", async () => {
     const { owner, runtime } = await installed();
     const settings = { mode: "disabled", testRecipients: [], monthlyBudgetCents: 0, messageCostCents: 0, maxDailyAttempts: 0 };

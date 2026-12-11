@@ -1,10 +1,11 @@
 "use client";
 
 import { isCatalogBundle, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
-import type { IndividualLine, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection } from "@pizzaos/domain";
+import type { IndividualLine, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection, MenuTelemetryApi } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { BoxConfigurationDialog, LivePizzaEditor, MealConfigurationDialog, ProductDetailCover, ProductPairings, pizzaInitialSelections, pizzaPreview, useSelectionRecovery } from "../../customization";
+import { menuTelemetryCellKey, useMenuTelemetry } from "../use-menu-telemetry";
 import { lineChoiceLabels, lineIssue, menuMoney, menuSelections } from "../live-menu-model";
 import { MenuFoodSummary, type MenuPreferences } from "./operational-food";
 import { MealCompositionDetails } from "./meal-composition-details";
@@ -204,9 +205,9 @@ export function MenuLineDetails({ product, line, products = [], avoid = [], show
   </>;
 }
 
-function MenuItem({ store, product, preferences, disabled, onAdd }: {
+function MenuItem({ store, product, preferences, disabled, onAdd, onOpen }: {
   store: IndividualStore; product: IndividualProduct; preferences: MenuPreferences;
-  disabled: boolean; onAdd: (line: IndividualLine) => void;
+  disabled: boolean; onAdd: (line: IndividualLine) => void; onOpen?: () => void;
 }) {
   const [configuring, setConfiguring] = useState(false);
   const needsChoices = Boolean(product.groups?.length) || isCatalogBundle(product);
@@ -216,7 +217,7 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
   return <article className={`${styles.item} ${!product.available ? styles.itemUnavailable : ""}`}>
     <div className={styles.itemBody}>
       <h4 aria-label={product.name}>
-        <button className={styles.itemTrigger} type="button" disabled={disabled || !product.available} onClick={() => setConfiguring(true)}
+        <button className={styles.itemTrigger} type="button" disabled={disabled || !product.available} onClick={() => { setConfiguring(true); onOpen?.(); }}
           aria-label={product.available ? `Aggiungi ${product.name}` : `${product.name} non disponibile`}>{product.name}</button>
         <strong className={styles.itemPrice}>{!product.pizza && !product.sandwich && needsChoices && product.groups?.some(group => group.min > 0) ? "Base " : ""}{menuMoney(preview.unitCents)}</strong>
       </h4>
@@ -241,9 +242,10 @@ function MenuItem({ store, product, preferences, disabled, onAdd }: {
 
 const menuItemId = (productId: string) => `voce-${productId}`;
 
-export function OperationalMenu({ store, preferences, disabled = false, onAdd }: {
-  store: IndividualStore; preferences: MenuPreferences; disabled?: boolean; onAdd: (line: IndividualLine) => void;
+export function OperationalMenu({ store, preferences, disabled = false, onAdd, telemetryApi }: {
+  store: IndividualStore; preferences: MenuPreferences; disabled?: boolean; onAdd: (line: IndividualLine) => void; telemetryApi?: MenuTelemetryApi;
 }) {
+  const telemetry = useMenuTelemetry(telemetryApi, store);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const products = new Map(store.products.map(product => [product.id, product]));
   const sections = (store.menu?.sections ?? [{ id: "prodotti", name: "Prodotti", description: undefined, productIds: store.products.map(product => product.id) }])
@@ -259,7 +261,7 @@ export function OperationalMenu({ store, preferences, disabled = false, onAdd }:
     }
   }
   const active = sections.some(section => section.id === selectedSection) ? selectedSection : sections[0]?.id;
-  return <div className={styles.menu}>
+  return <div ref={telemetry.root} className={styles.menu}>
     {sections.length > 1 && <nav className={styles.categoryPicker} aria-label="Categorie del menu">
       <h3>Da dove vuoi iniziare?</h3>
       <div className={styles.categoryCards}>{sections.map(section => <a key={section.id} href={`#categoria-${encodeURIComponent(section.id)}`}
@@ -274,9 +276,14 @@ export function OperationalMenu({ store, preferences, disabled = false, onAdd }:
     {!sections.length && <p>Il menu non contiene ancora prodotti.</p>}
     {sections.map(section => <section className={styles.category} key={section.id} id={`categoria-${section.id}`}>
       {store.menu && <>{sections.length > 1 && <h3>{section.name}</h3>}{section.description && <p>{section.description}</p>}</>}
-      <div className={styles.items}>{section.products.map(product => <div key={product.id} id={firstSectionOfProduct.get(product.id) === section.id ? menuItemId(product.id) : undefined}>
-        <MenuItem store={store} product={product} preferences={preferences} disabled={disabled || !store.acceptingOrders} onAdd={onAdd} />
-      </div>)}</div>
+      <div className={styles.items}>{section.products.map((product, position) => {
+        const cell = { sectionId: section.id, productId: product.id, position };
+        return <div key={product.id} id={firstSectionOfProduct.get(product.id) === section.id ? menuItemId(product.id) : undefined}
+          data-menu-telemetry-cell={telemetry.enabled ? menuTelemetryCellKey(cell) : undefined}>
+          <MenuItem store={store} product={product} preferences={preferences} disabled={disabled || !store.acceptingOrders} onAdd={onAdd}
+            onOpen={telemetry.enabled ? () => telemetry.click(cell) : undefined} />
+        </div>;
+      })}</div>
     </section>)}
   </div>;
 }

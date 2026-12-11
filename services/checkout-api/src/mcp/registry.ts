@@ -1,7 +1,7 @@
 export const MCP_SERVER_NAME = "pizzaos";
 export const MCP_VERSION = "1.0.0";
 
-type Dependency = "images" | "generation" | "offers" | "orderingDomain";
+type Dependency = "images" | "generation" | "offers" | "orderingDomain" | "analytics";
 type Scope = "account" | "store";
 type Permission = "operator" | "superadmin";
 type Tool = {
@@ -21,6 +21,8 @@ const access = "identity-and-access";
 const configuration = "store-configuration";
 const catalog = "menu-ordering";
 const marketing = "promotions-and-loyalty";
+const analytics = `${domain}/pilot-analytics.ts#PilotAnalyticsOverview`;
+const analyticsEvidence = ["mcp/analytics.contract.test.ts"];
 
 const individual = (method: string) => `${domain}/individual-ordering.ts#IndividualApi.${method}`;
 const menu = (method: string) => `${domain}/individual-ordering.ts#MenuAdminApi.${method}`;
@@ -43,6 +45,14 @@ function tool(
 export const MCP_TOOLS = {
   capabilities: tool("Mostra versione, capacità autorizzate e operazioni disponibili nel pannello.", "account", "operator", false,
     individual("session"), access, ["auth-runtime.test.ts"]),
+  analytics_sales_summary: tool("Legge vendite in centesimi, ordini completati, annullamenti e scontrino medio per sede e periodo.", "store", "operator", false,
+    analytics, "analytics", analyticsEvidence, "analytics"),
+  analytics_product_performance: tool("Legge i prodotti più ordinati per quantità nella sede e nel periodo. Restituisce fino a 30 prodotti.", "store", "operator", false,
+    analytics, "analytics", analyticsEvidence, "analytics"),
+  analytics_workload: tool("Legge ordini inviati, occupazione e capienza delle fasce della sede per il periodo.", "store", "operator", false,
+    analytics, "analytics", analyticsEvidence, "analytics"),
+  analytics_forecast: tool("Legge le previsioni della domanda nelle fasce della sede, con intervalli e data di calcolo.", "store", "operator", false,
+    analytics, "analytics", analyticsEvidence, "analytics"),
   store_search: tool("Cerca una sede autorizzata per nome, ID o sottodominio.", "account", "operator", false,
     individual("stores"), configuration, ["store-subdomains.test.ts"]),
   store_read: tool("Legge il profilo, il logo attivo e la revisione di una sede autorizzata.", "store", "operator", false,

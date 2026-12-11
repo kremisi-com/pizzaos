@@ -13,6 +13,9 @@ import { createOperationalServices } from './pilot-extensions';
 import { resetDevelopmentData, type ResetDevelopmentDataOptions } from './reset-development-data';
 import { mcpOAuthSchemaSql } from './mcp/oauth-schema';
 import { assistedCartSchemaSql } from './mcp/customer/repository';
+import { analyticsWarehouseSourceSchemaSql } from './analytics-warehouse/source-schema';
+import { analyticsProposalSchemaSql } from './analytics-warehouse/proposal-schema';
+import { bootstrapAnalyticsSource } from './analytics-warehouse/maintenance';
 
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL
   ?? 'postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test';
@@ -216,6 +219,38 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     await expect(resetDevelopmentData(pool, options)).rejects.toMatchObject({ code: "reset_restaurant_onboarding_present" });
     expect(await dump(pool)).toEqual(other);
   }, 30000);
+
+  it('invalida la generazione analytics e rimuove le proposte di prezzo conservando il marchio', async () => {
+    const pool = await setup();
+    await pool.query(analyticsWarehouseSourceSchemaSql);
+    await pool.query(analyticsProposalSchemaSql);
+    const { rows } = await pool.query<{ epoch: string }>(
+      'UPDATE warehouse_source_state SET bootstrapped_at=clock_timestamp() WHERE id=1 RETURNING epoch');
+    await pool.query(`
+      INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)
+        SELECT epoch,1,'{}' FROM warehouse_source_state;
+      INSERT INTO analytics_store_brands VALUES ('A','2026-01-01','marchio');
+      INSERT INTO analytics_price_proposals(
+        id,store_id,actor_id,menu_id,product_id,product_name,path,expected_cents,proposed_cents,reason,
+        source_epoch,source_observed_at,expires_at,status
+      ) SELECT 'proposta','A','1','menu','pizza','Pizza','{products,pizza,priceCents}',800,900,'Prova',
+        epoch,clock_timestamp(),clock_timestamp()+interval '1 hour','pending' FROM warehouse_source_state;`);
+    const report = await apply(pool);
+    expect(report.after).toMatchObject({
+      warehouse_source_state: 1,warehouse_export_outbox: 0,analytics_price_proposals: 0,analytics_store_brands: 1
+    });
+    const newState = (await pool.query('SELECT epoch,bootstrapped_at FROM warehouse_source_state')).rows[0];
+    expect(newState.epoch).not.toEqual(rows[0].epoch);
+    expect(newState.bootstrapped_at).toBeNull();
+    expect((await pool.query('SELECT brand_id FROM analytics_store_brands')).rows).toEqual([{ brand_id: 'marchio' }]);
+    expect(await bootstrapAnalyticsSource(pool)).toEqual({ stores: 1, orders: 0, terminalEntries: 0 });
+    const reseeded = (await pool.query('SELECT bootstrapped_at FROM warehouse_source_state')).rows[0];
+    expect(reseeded.bootstrapped_at).toBeInstanceOf(Date);
+    const kinds = (await pool.query<{kind: string}>("SELECT payload->>'kind' AS kind FROM warehouse_export_outbox"))
+      .rows.map(row => row.kind);
+    expect(kinds).toContain('store');
+    expect(kinds).not.toContain('sale');
+  }, 20000);
 
   it('un errore tardivo durante la bonifica dello snapshot ripristina tutte le tabelle', async () => {
     const pool = await setup();

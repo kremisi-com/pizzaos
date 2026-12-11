@@ -159,3 +159,31 @@ describe.each(contexts)("$name same-origin ordering proxy", ({ handlers }) => {
     expect(sent?.has("x-pizzaos-client-network")).toBe(false);
   });
 });
+
+it("forwards menu telemetry without request identity, original query, or response cookies", async () => {
+  vi.stubEnv("VERCEL", "1");
+  let forwarded: Request | undefined;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    forwarded = new Request(input, init);
+    return new Response(null, { status: 204, headers: { "set-cookie": "session=renewed" } });
+  }));
+  const path = ["v1", "pilot", "stores", "roma", "menu-telemetry"];
+  const telemetry = new NextRequest(`${appOrigin}/api/pilot/${path.join("/")}?customer=private`, {
+    method: "POST",
+    headers: {
+      origin: appOrigin, cookie: "session=private", "content-type": "application/json",
+      referer: appOrigin + "/ordina?tracking=private", "x-vercel-forwarded-for": "203.0.113.42",
+      "x-pizzaos-client-network": "forged-network", authorization: "Bearer private",
+    },
+    body: "{}",
+  });
+  const result = await clientProxy.POST(telemetry, { params: Promise.resolve({ path }) });
+  expect(result.status).toBe(204);
+  expect(result.headers.has("set-cookie")).toBe(false);
+  expect(forwarded?.url).toBe(`${upstreamOrigin}/${path.join("/")}`);
+  expect(forwarded?.headers.get("origin")).toBe(appOrigin);
+  expect(forwarded?.headers.get("x-pizzaos-proxy-secret")).toBe(serverSecret);
+  for (const header of ["cookie", "authorization", "referer", "x-pizzaos-client-network", "x-vercel-forwarded-for"]) {
+    expect(forwarded?.headers.has(header)).toBe(false);
+  }
+});

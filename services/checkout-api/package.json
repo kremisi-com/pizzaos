@@ -18,6 +18,8 @@
     "release:database": "tsx src/prepare-database-release.ts",
     "storage:convert": "tsx src/convert-ordering-storage.ts",
     "runtime:bootstrap": "tsx src/bootstrap-runtime.ts",
+    "analytics:warehouse": "tsx src/analytics-warehouse/worker-command.ts",
+    "analytics:forecast": "tsx src/analytics-warehouse/forecast-command.ts",
     "invoices:recover-issue-dates": "tsx src/recover-restaurant-invoice-issue-dates.ts",
     "menu:cleanup-legacy": "tsx src/cleanup-menu.ts",
     "benchmark:runtime": "tsx src/benchmarks/runtime-benchmark.ts",

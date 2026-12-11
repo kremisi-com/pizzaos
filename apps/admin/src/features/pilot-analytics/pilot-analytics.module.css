@@ -24,3 +24,28 @@
 .metrics dd { margin: 0.4rem 0 0; font-size: 1.5rem; font-weight: 750; }
 .products { list-style: none; padding: 0; margin-bottom: 0; }
 .products li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--pizzaos-color-border); }
+
+.controls button:disabled, .panel button:disabled { cursor: not-allowed; opacity: 0.6; }
+.dataNotice { color: var(--pizzaos-color-foreground-muted); font-size: 0.9rem; }
+.dataNotice p { margin: 0.35rem 0; }
+.dataNotice strong { color: var(--pizzaos-color-info-foreground); }
+.dataSection { border-top: 1px solid var(--pizzaos-color-border); margin-top: 1.25rem; padding-top: 1.25rem; }
+.productStore { display: block; color: var(--pizzaos-color-foreground-muted); }
+.tableWrap { overflow: auto; max-height: 23rem; border: 1px solid var(--pizzaos-color-border); border-radius: 0.65rem; }
+.table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.table th, .table td { white-space: nowrap; padding: 0.6rem 0.75rem; text-align: left; }
+.table th { position: sticky; top: 0; background: var(--pizzaos-color-info-soft); }
+.table td { border-top: 1px solid var(--pizzaos-color-border); font-variant-numeric: tabular-nums; }
+.proposals { list-style: none; padding: 0; margin-bottom: 0; }
+.proposals li { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-top: 1px solid var(--pizzaos-color-border); }
+.proposals li p { margin: 0.35rem 0 0; }
+.dialog { width: min(calc(100% - 2rem), 32rem); padding: 1.25rem; border: 1px solid var(--pizzaos-color-border); border-radius: 1rem; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-info-foreground); }
+.dialog::backdrop { background: rgb(0 0 0 / 40%); }
+.panel .secondary { background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-info-foreground); }
+
+.menuTable tbody th { position: static; background: transparent; border-top: 1px solid var(--pizzaos-color-border); }
+.menuTable .menuGroup th { background: var(--pizzaos-color-info-soft); }
+.menuHeat { background-color: color-mix(in srgb, var(--pizzaos-color-primary) var(--analytics-heat), transparent); }
+
+.dotAnswer { padding: 0.75rem 1rem; border-radius: 0.7rem; background: var(--pizzaos-color-info-soft); }
+.dotAnswer p { margin: 0.25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }

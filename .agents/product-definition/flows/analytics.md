@@ -1,6 +1,6 @@
 # Analytics operative
 
-Owner: modulo analytics del checkout-api per journal e aggregazioni; admin per filtri e presentazione. Copre la parte persistente di F19, D59/D60. AI, BI avanzata, prezzi automatici ed esportazioni non sono inclusi.
+Owner: modulo analytics del checkout-api per journal e aggregazioni; admin per filtri e presentazione. Copre la parte persistente di F19, D59/D60. Il rapporto originario costituisce il riferimento per le cinque metriche.
 
 L'operatore autorizzato sceglie sede e periodo: oggi, ultimi 7/30 giorni inclusi oggi, oppure date personalizzate inclusive. Il servizio usa il fuso IANA della sede (Europe/Rome per vecchie sedi senza fuso), non quello del browser. Restituisce date locali ed estremi UTC con fine esclusa; i cambi d'ora rispettano anche giornate di 23/25 ore.
 
@@ -15,3 +15,17 @@ I prodotti usano ID, quantità e nome degli snapshot acquistati, indipendentemen
 Sessione assente: 401; cliente/rider senza ruolo operatore: 403. Rapporti non espongono contatti cliente o dati provider. I filtri restano selezionati durante gli aggiornamenti operativi.
 
 [Test aggregazioni e fuso](../../../services/checkout-api/src/analytics/analytics.test.ts), [integrazione HTTP/journal](../../../services/checkout-api/src/pilot-extensions.test.ts), [UI](../../../apps/admin/src/test/pilot-analytics.test.tsx), [browser](../../../tests/e2e/pilot-extensions.spec.ts), [README proprietario](../../../services/checkout-api/src/analytics/README.md). Le prove online di un ordine non certificano tutti i filtri e i casi DST.
+
+## Data warehouse e Dot
+
+La scheda **Analytics & AI** usa il rapporto della sede o il consolidato delle sedi assegnate dello stesso marchio. L'associazione è registrata con data di decorrenza. I dati precedenti al trasferimento di una sede appartengono al marchio del relativo intervallo. Il consolidato somma centesimi e conteggi e ricalcola lo scontrino medio. La classifica identifica ogni prodotto nella propria sede.
+
+Gli aggregati sono pubblicati da un processo indipendente. La scheda mostra la fonte, la copertura e l'ultimo aggiornamento. Oltre 15 minuti di ritardo indica dati non aggiornati. Il riepilogo operativo della sede resta disponibile quando la pubblicazione analitica manca o il servizio precedente espone il solo rapporto originale. La dashboard mantiene il contratto originario. Il passaggio della dashboard alla nuova fonte richiede riconciliazione e attivazione esplicita.
+
+Carico e previsione usano la fascia assegnata e la capacità osservata. Dalle 03:00 locali il processo elabora una volta la previsione per il giorno seguente. La baseline è la mediana delle fasce comparabili dello stesso giorno della settimana nelle ultime otto settimane, con almeno quattro osservazioni. Chiusura, saturazione o copertura assente non diventano zero di domanda. Il servizio conserva i campioni e l'istante di emissione per misurare errore e copertura sui dati successivi.
+
+Dot in Admin usa domande guidate su vendite, prodotti e carico quando è configurato il provider. Riceve una vista limitata dei dati precalcolati. Via ChatGPT sono disponibili quattro strumenti aggregati in sola lettura per la sede autorizzata. Dati mancanti, periodo parziale, cambio di sede e revoca hanno un esito esplicito. La telemetria di test registra impressioni e clic per posizione/revisione, senza identificativi del visitatore. Il pannello mostra il rapporto fra clic e impressioni quando il denominatore è disponibile.
+
+Una proposta di prezzo usa un candidato indicato dall'operatore e le quantità osservate. La bozza dura 30 minuti. La conferma è esplicita e riusa l'aggiornamento autorevole del menu pubblicato, con confronto di prezzo e menu, verifica delle promozioni e commit congiunto del registro della proposta. Dopo perdita di risposta il client rilegge l'esito. I percorsi automatici di listino, il margine per ingrediente e le previsioni scorte restano legati ai futuri contratti operativi.
+
+[Rilascio, ruoli e recupero](../../../services/checkout-api/src/analytics-warehouse/README.md) · [Specifiche](../../design/2026-12-11-analytics-warehouse/design.md) · [Prove PostgreSQL](../../../services/checkout-api/src/analytics-warehouse/service.postgres.test.ts)

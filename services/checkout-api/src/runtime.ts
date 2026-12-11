@@ -35,12 +35,33 @@ import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
 import { registerPlatformIntegrationRoutes } from "./platform-integrations";
 import { registerPhoneVerificationRoutes } from "./phone-verification";
+import { warehouseAnalytics } from "./analytics-warehouse/service";
+import { createWarehouseAssistant } from "./analytics-warehouse/assistant";
+import { registerWarehouseAnalyticsRoutes } from "./analytics-warehouse/http";
+import { registerWarehouseMenuTelemetry } from "./analytics-warehouse/telemetry";
+import { createAnalyticsDatabasePool } from "./analytics-warehouse/database-targets";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
   const context=await createExecutionRuntime(env,diagnostics);
   const {pool,config,reporting,stripe,storeImages,operational,service,groups,auth}=context;
   let oauthPool: Pool | undefined;
+  const analyticsError = (error: unknown) => reporting.report(error, { operation: "warehouse_read", provider: "postgresql", category: "dependency" });
+  let warehouse: Pool | undefined;
+  let telemetryPool: Pool | undefined;
+  try {
+    if (env.ANALYTICS_WAREHOUSE_READ_URL?.trim()) {
+      warehouse = createAnalyticsDatabasePool(env, "ANALYTICS_WAREHOUSE_READ_URL", "WAREHOUSE");
+      warehouse.on("error", analyticsError);
+    }
+    if (warehouse && config.environment === "test" && env.PIZZAOS_WAREHOUSE_MENU_TELEMETRY_ENABLED === "true") {
+      telemetryPool = createAnalyticsDatabasePool(env, "ANALYTICS_WAREHOUSE_TELEMETRY_URL", "WAREHOUSE");
+      telemetryPool.on("error", analyticsError);
+    }
+  } catch (error) { analyticsError(error); }
+  const analytics = warehouseAnalytics({ operational: pool, warehouse, service, legacy: operational.analytics, menuTelemetry: Boolean(telemetryPool),
+    assistant: createWarehouseAssistant({ key: env.ANALYTICS_AI_OPENAI_KEY, model: env.ANALYTICS_AI_MODEL }),
+    usePublishedReport: env.ANALYTICS_WAREHOUSE_USE_PUBLISHED_REPORT === "true", onWarehouseError: analyticsError });
   try {
     registerRuntimeJobExecutor(context);
     const handleStripeEvent = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: config.environment });
@@ -109,7 +130,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       registerPizzaOsMcp(app, {
         resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
         generationEnabled: Boolean(env.OPENAI_API_KEY?.trim()), offers: operational.offers, orderingDomain: config.orderingDomain,
-        addressSearchEnabled: Boolean(config.geoapifyApiKey),
+        addressSearchEnabled: Boolean(config.geoapifyApiKey), analytics: warehouse ? analytics : undefined,
         sandboxOrders: configureSandboxOrders(config, env, pool, stripe, operational.delivery),
         buildRevision: env.PIZZAOS_RELEASE_SHA ?? env.VERCEL_GIT_COMMIT_SHA
       });
@@ -130,7 +151,10 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerCustomerEngagementRoutes(app, { engagement: context.engagement, authenticate: auth.authenticate });
     registerCustomerMembershipRoutes(app, { memberships: context.memberships, authenticate: auth.authenticate });
     registerImageGenerationRoutes(app, { generation: context.imageGeneration, authenticate: auth.authenticate });
-    registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate: auth.authenticate });
+    registerPilotExtensionRoutes(app, { analytics, delivery: operational.delivery, authenticate: auth.authenticate });
+    registerWarehouseAnalyticsRoutes(app, analytics, auth.authenticate);
+    if (telemetryPool) registerWarehouseMenuTelemetry(app, { service, source: pool, pool: telemetryPool,
+      customerOrigin: config.orderingAuthOrigin, orderingDomain: config.orderingDomain });
     registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
     registerDeliveryTipRoutes(app, { tips: context.tips, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
@@ -138,12 +162,12 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });
     registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate: auth.authenticate });
     if (config.realtime) registerRealtimeRoutes(app, { pool, repository: operational.repository, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain });
-    app.addHook("onClose", context.close);
+    app.addHook("onClose", async () => { await Promise.all([context.close(), warehouse?.end(), telemetryPool?.end()]); });
     await app.ready();
     return { app, diagnostics: reporting,
       async close() { try { await app.close(); } finally { await reporting.flush(); } } };
   } catch (error) {
-    try { await oauthPool?.end(); } finally { await context.close(); }
+    try { await Promise.all([oauthPool?.end(), warehouse?.end(), telemetryPool?.end()]); } finally { await context.close(); }
     throw error;
   }
 }

@@ -657,3 +657,7 @@ Andrea approva il piano con zoom minimo al 25% del cover. Nell'editor le diagona
 ## Mance dopo la consegna
 
 Andrea approva l'incasso da parte di ciascun locale tramite Stripe Connect, con attivazione da parte del team PizzaOS e commissioni Stripe a carico del locale. La mancia operativa è successiva alla consegna, senza scadenza e inclusiva dello storico. L'intestatario sceglie 1 €, 2 €, 5 € o un importo da 1 € a 20 €. Il destinatario può essere rider, locale o entrambi, con il centesimo dispari al rider. Per un ordine di gruppo agisce l'organizzatore. Il gestore registra la liquidazione da **Consegne → Mance**. Il rinvio di D79 è superato per questo flusso operativo. [Specifiche](flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna) · [SDD](../design/2026-12-07-delivery-tips/design.md).
+
+## Data warehouse e Analytics & AI
+
+Andrea ha approvato la vista per sede e il consolidato delle sedi autorizzate dello stesso marchio, vendite e carico aggiornati entro 15 minuti durante il servizio e forecast notturno per fascia del giorno seguente. Dot è consultabile in Admin e via ChatGPT per la sola sede autorizzata. Le proposte richiedono conferma in Admin. Queste decisioni estendono D59/D60 al warehouse e conservano la conferma umana del prezzo. [Flusso](flows/analytics.md#data-warehouse-e-dot) · [Disegno](../design/2026-12-11-analytics-warehouse/design.md)

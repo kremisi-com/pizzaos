@@ -133,7 +133,8 @@ export function protectedOrderDates(state: OrderingState, store: IndividualStore
   return Object.keys(state.protectedOrderCalendars?.[store.id] ?? {}).filter(date => date >= today).sort();
 }
 
-export function upcomingOrderSlots(state: OrderingState, store: IndividualStore, instant: number): IndividualSlot[] {
+export function upcomingOrderSlots(state: Pick<OrderingState, "protectedOrderCalendars">,
+  store: Pick<IndividualStore, "id" | "slots" | "orderSchedule" | "timeZone">, instant: number): IndividualSlot[] {
   const schedule = store.orderSchedule;
   let slots = store.slots;
   if (schedule) {

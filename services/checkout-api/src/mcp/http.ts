@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult, ImageContent } from "@modelcontextprotocol/sdk/types.js";
-import { isOrderingSubdomain, STORE_LOGO_IMAGE_TYPES, type IndividualActor, type MenuDraft, type StoreProfileInput, type StorePromotionMutation } from "@pizzaos/domain";
+import { isOrderingSubdomain, STORE_LOGO_IMAGE_TYPES, type IndividualActor, type MenuDraft, type PilotAnalyticsOverviewQuery, type StoreProfileInput, type StorePromotionMutation } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ImageGenerationService } from "../image-generation/contract";
@@ -17,6 +17,8 @@ import { draft, entryInput, generationInput, id, menuImport, outputs, palette, p
 import { withMcpWrite } from "./write-context";
 import { sandboxOrderSummary, sandboxQuote, sandboxSchema, type SandboxOrderOptions } from "./sandbox-orders";
 import { DeliveryError } from "../delivery/delivery-service";
+import { PilotAnalyticsError, type PilotAnalyticsService } from "../analytics";
+import { analyticsOutput, analyticsProductsQuery, analyticsQuery } from "./analytics-schema";
 
 export interface PizzaOsMcpOptions {
   resource: string;
@@ -29,6 +31,7 @@ export interface PizzaOsMcpOptions {
   generationEnabled?: boolean;
   addressSearchEnabled?: boolean;
   offers?: StorePromotionsService;
+  analytics?: Pick<PilotAnalyticsService, "overview">;
   orderingDomain?: string;
   sandboxOrders?: SandboxOrderOptions;
   fetch?: typeof globalThis.fetch;
@@ -64,7 +67,8 @@ function assertRemote(value: boolean, acceptingOrders: boolean): asserts value {
 }
 
 function supported(options: PizzaOsMcpOptions, name: McpToolName) {
-  const definition: { dependsOn?: "images" | "generation" | "offers" | "orderingDomain" } = MCP_TOOLS[name];
+  const definition = MCP_TOOLS[name];
+  if (definition.dependsOn === "analytics") return Boolean(options.analytics?.overview);
   if ((name === "store_sandbox_activate" || name === "storefront_sandbox_verify") && !options.service.sandbox) return false;
   if (name.startsWith("sandbox_") && (!options.service.sandbox || !options.sandboxOrders)) return false;
   if (name === "sandbox_rider_enable" && !options.sandboxOrders?.rider) return false;
@@ -115,7 +119,7 @@ type McpActor = IndividualActor & { mcpStoreId?: string };
 
 export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor, request?: Pick<FastifyRequest, "id" | "log">) {
   const server = new McpServer({ name: MCP_SERVER_NAME, version: MCP_VERSION });
-  const { service, images, generation, offers } = options;
+  const { service, images, generation, offers, analytics } = options;
   const menu = () => defined(service.menu);
   const demo = () => defined(service.demo);
   const media = () => defined(images);
@@ -159,7 +163,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
           ? await withMcpWrite({ actorId: actor.id, storeId, creating: name === "store_create", updatePublished: name === "menu_update_published" }, run)
           : await run();
       } catch (error) {
-        const failure = error instanceof OrderingError || error instanceof DeliveryError ? { code: error.code, message: error.message }
+        const failure = error instanceof OrderingError || error instanceof DeliveryError || error instanceof PilotAnalyticsError ? { code: error.code, message: error.message }
           : error instanceof z.ZodError ? { code: "invalid_input", message: "Controlla i dati dello strumento." }
           : { code: "service_unavailable", message: "Esito non verificabile. Rileggi lo stato prima di riprovare." };
         traceStock(failure.code);
@@ -183,6 +187,29 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
               && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
         })), panel: MCP_PANEL_CAPABILITIES };
     });
+  async function analyticsReport(
+    query: Omit<PilotAnalyticsOverviewQuery, "scope">,
+    outputSchema: z.ZodObject,
+    detail?: "products" | "workload" | "forecast",
+  ) {
+    if (!analytics?.overview) return unavailable();
+    const report = await analytics.overview(actor, { ...query, scope: "store" }, "agent");
+    if (report.scope !== "store" || report.storeIds.length !== 1 || report.storeIds[0] !== query.storeId
+      || detail && report[detail].some(row => row.storeId !== query.storeId)) return unavailable();
+    const forecast = detail === "forecast" ? report.forecast.filter(row => row.localDate >= report.fromDate && row.localDate <= report.throughDate) : undefined;
+    const output = outputSchema.safeParse({ ...report, storeId: query.storeId, ...(forecast ? { forecast } : {}) });
+    if (!output.success) return unavailable();
+    return output.data;
+  }
+
+  register("analytics_sales_summary", analyticsQuery, analyticsOutput.sales,
+    input => analyticsReport(input, analyticsOutput.sales));
+  register("analytics_product_performance", analyticsProductsQuery, analyticsOutput.products,
+    input => analyticsReport(input, analyticsOutput.products, "products"));
+  register("analytics_workload", analyticsQuery, analyticsOutput.workload,
+    input => analyticsReport(input, analyticsOutput.workload, "workload"));
+  register("analytics_forecast", analyticsQuery, analyticsOutput.forecast,
+    input => analyticsReport(input, analyticsOutput.forecast, "forecast"));
   register("store_search", z.strictObject({ query: z.string().max(200).default("") }), z.strictObject({ stores: z.array(outputs.store) }),
     async ({ query }) => {
       const current = await session();

@@ -31,6 +31,7 @@ export function withPilotAnalytics(repository: OrderingRepository, now: () => Da
             storeId: order.storeId,
             status: order.status,
             occurredAt,
+            timeZone: state.stores[order.storeId]?.timeZone ?? "Europe/Rome",
             totalCents: order.quote.totalCents,
             ...(order.settlement ? { refundedCents: order.settlement.refundedCents } : {}),
             lines: order.quote.lines.map(({ productId, name, quantity }) => ({ productId, name, quantity }))

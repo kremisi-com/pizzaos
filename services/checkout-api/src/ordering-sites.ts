@@ -119,6 +119,7 @@ export async function authorizeOrderingSiteRoute(
   if (offerRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
     || route === `POST ${pilot}/stores/:id/cart-prices`
+    || route === `POST ${pilot}/stores/:id/menu-telemetry`
     || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `POST ${pilot}/stores/:id/delivery-address-location`
     || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
     || route === `GET ${pilot}/stores/:id/logo-images/:imageId` || route === `GET ${pilot}/stores/:id/header-images/:imageId`) {

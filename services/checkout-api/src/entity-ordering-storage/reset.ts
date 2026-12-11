@@ -17,7 +17,8 @@ export interface ResetDevelopmentDataReport {
   before: Record<string, number>; after: Record<string, number>;
 }
 
-const billingTables = ["pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding"] as const;
+const preservedTables = ["pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
+const warehouseTables = ["analytics_price_proposals", "analytics_store_brands", "warehouse_export_outbox", "warehouse_source_state"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
   "accounts", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
@@ -28,7 +29,7 @@ const tables = [
   "ordering_entity_stock_reservations", "ordering_entity_stock_totals", "ordering_entity_subscription_index", "ordering_entity_wallet_totals",
   "ordering_entity_write_receipts", "ordering_menu_images", "ordering_storage_control", "payment_attempts",
   "pizzaos_assisted_carts", "pizzaos_mcp_oauth_records",
-  ...billingTables,
+  "pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding",
   "realtime_entity_grant_sources", "realtime_entity_state", "realtime_entity_values", "realtime_grants", "realtime_revisions",
   "runtime_job_dispatches", "runtime_jobs", "runtime_stripe_events", "sessions", "users", "verification_token",
 ] as const;
@@ -63,14 +64,14 @@ function retainedState(state: OrderingState, storeId: string): JsonDocument {
   return result;
 }
 
-async function inventory(connection: PoolClient) {
+async function inventory(connection: PoolClient, includedTables: readonly string[]) {
   // Identifiers below come exclusively from the static table inventory.
-  const rows = (await connection.query<{ name: string; count: number; hash: string }>(tables.map(table =>
+  const rows = (await connection.query<{ name: string; count: number; hash: string }>(includedTables.map(table =>
     `SELECT '${table}' AS name,count(*)::int AS count,md5(COALESCE(string_agg(digest,'' ORDER BY digest),'')) AS hash
      FROM (SELECT md5(to_jsonb(t)::text) AS digest FROM "${table}" t) rows`).join(" UNION ALL "))).rows.sort((left, right) => left.name.localeCompare(right.name, "en"));
   return { counts: Object.fromEntries(rows.map(row => [row.name, row.count])),
     hashes: rows.map(row => [row.name, row.count, row.hash]),
-    billing: rows.filter(row => billingTables.some(table => table === row.name)) };
+    preserved: rows.filter(row => preservedTables.some(table => table === row.name)) };
 }
 
 async function identity(connection: PoolClient, emails: string[]) {
@@ -96,14 +97,16 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     await connection.query("SET LOCAL lock_timeout='10s'");
     await connection.query("SET LOCAL statement_timeout='30s'");
     const actual = (await connection.query<{ name: string }>("SELECT tablename AS name FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename")).rows.map(row => row.name);
-    if (sourceFingerprint({ tables: actual }) !== sourceFingerprint({ tables: [...tables].sort() })) fail("reset_schema_inventory_changed");
-    if (options.apply) await connection.query(`LOCK TABLE ${tables.map(table => `"${table}"`).join(",")} IN ACCESS EXCLUSIVE MODE`);
+    const hasWarehouse = warehouseTables.every(table => actual.includes(table));
+    const includedTables = hasWarehouse ? [...tables, ...warehouseTables] : tables;
+    if (sourceFingerprint({ tables: actual }) !== sourceFingerprint({ tables: [...includedTables].sort() })) fail("reset_schema_inventory_changed");
+    if (options.apply) await connection.query(`LOCK TABLE ${includedTables.map(table => `"${table}"`).join(",")} IN ACCESS EXCLUSIVE MODE`);
     const control = (await connection.query<{ mode: string; writes_paused: boolean }>("SELECT mode,writes_paused FROM ordering_storage_control WHERE id=1")).rows[0];
     if (control?.mode !== "entities" || control.writes_paused) fail("reset_entities_required");
     if ((await connection.query("SELECT 1 FROM runtime_jobs WHERE status IN ('pending','running') LIMIT 1")).rowCount) fail("reset_jobs_active");
     if ((await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE store_id<>$1 OR NOT provisioned LIMIT 1",
       [options.keepStoreId])).rowCount) fail("reset_restaurant_onboarding_present");
-    const before = await inventory(connection);
+    const before = await inventory(connection, includedTables);
     const state = await readCanonicalMaintenanceState(connection);
     const retained = retainedState(state, options.keepStoreId);
     const riders = Object.values(object(object(retained.delivery).riders));
@@ -111,13 +114,13 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       ...riders.map(rider => object(rider).email).filter((value): value is string => typeof value === "string")].map(normalize))].sort();
     const identities = await identity(connection, emails);
     const media = await mediaFingerprint(connection, options.keepStoreId);
-    const preservedFingerprint = sourceFingerprint({ retained, identities, media, billing: before.billing });
+    const preservedFingerprint = sourceFingerprint({ retained, identities, media, preserved: before.preserved });
     const fingerprint = sourceFingerprint({ hashes: before.hashes, keepStoreId: options.keepStoreId, emails });
     const records = encodeCanonicalSnapshot(retained);
     if (sourceFingerprint(decodeCanonicalSnapshot(records)) !== sourceFingerprint(retained)) fail("reset_preservation_failed");
     const projection = deriveEntityRealtimeProjection(retained);
     const unique = (values: unknown[]) => new Set(values.map(value => JSON.stringify(value))).size;
-    const after: Record<string, number> = Object.fromEntries(tables.map(table => [table, 0]));
+    const after: Record<string, number> = Object.fromEntries(includedTables.map(table => [table, 0]));
     Object.assign(after, {
       users: identities.users.length, accounts: identities.accounts.length, ordering_menu_images: media.count,
       individual_ordering_state: 1, ordering_storage_control: 1, ordering_entity_records: records.length,
@@ -125,7 +128,8 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       realtime_revisions: unique(projection.revisions.map(row => [row.scopeKind, row.scopeId, row.topic])),
       realtime_grants: unique(projection.grants.map(row => [row.subjectKind, row.subjectId, row.scopeKind, row.scopeId, row.topic])),
     });
-    for (const table of billingTables) after[table] = before.counts[table];
+    for (const table of preservedTables) if (Object.hasOwn(after, table)) after[table] = before.counts[table];
+    if (hasWarehouse) after.warehouse_source_state = 1;
     if (options.apply) {
       if (options.expectedFingerprint !== fingerprint) fail("reset_preview_changed");
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
@@ -133,6 +137,11 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
         "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "sessions", "verification_token", "pizzaos_assisted_carts", "pizzaos_mcp_oauth_records",
         "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
+      }
+      if (hasWarehouse) {
+        await connection.query("DELETE FROM warehouse_export_outbox");
+        await connection.query("DELETE FROM analytics_price_proposals");
+        await connection.query("UPDATE warehouse_source_state SET epoch=gen_random_uuid(),bootstrapped_at=NULL WHERE id=1");
       }
       await connection.query("DELETE FROM realtime_revisions WHERE topic='delivery-tracking'");
       await connection.query('DELETE FROM users WHERE NOT(id=ANY($1::int[]))', [identities.users.map(user => user.id)]);
@@ -150,9 +159,9 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       for (const record of records) counts[record.ref.namespace] = (counts[record.ref.namespace] ?? 0) + 1;
       await connection.query("UPDATE ordering_storage_control SET mode='entities',writes_paused=false,rollback_open=false,source_hash=$1,restored_hash=$1,counts=$2 WHERE id=1", [hash, JSON.stringify(counts)]);
       const readback = JSON.parse(JSON.stringify(await readCanonicalMaintenanceState(connection))) as JsonDocument;
-      const current = await inventory(connection);
+      const current = await inventory(connection, includedTables);
       if (sourceFingerprint({ retained: readback, identities: await identity(connection, emails),
-        media: await mediaFingerprint(connection, options.keepStoreId), billing: current.billing }) !== preservedFingerprint) fail("reset_preservation_failed");
+        media: await mediaFingerprint(connection, options.keepStoreId), preserved: current.preserved }) !== preservedFingerprint) fail("reset_preservation_failed");
       if (sourceFingerprint(current.counts) !== sourceFingerprint(after)) fail("reset_counts_failed");
     }
     await connection.query(options.apply ? "COMMIT" : "ROLLBACK");

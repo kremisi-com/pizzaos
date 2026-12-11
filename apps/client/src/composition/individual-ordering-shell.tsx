@@ -7,6 +7,7 @@ import { useOrderingData, type OrderingData } from "./ordering-data";
 import { createCustomerContactApi } from "./api/customer-contact-api";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createOrderPushApi } from "./api/order-push-api";
+import { createMenuTelemetryApi } from "./api/menu-telemetry-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createStorePromotionsApi } from "./api/store-promotions-api";
 import type { GroupContext, GroupSnapshot, IndividualCart, UpdateScope } from "@pizzaos/domain";
@@ -16,6 +17,8 @@ import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
 import { readSharedCartDraft, readSharedCartStoreId, rememberSharedCartStore, rememberActiveGroup, resetIndividualCart, openSharedCart, SharedCartTransferConfirmation } from "./shared-cart-bootstrap";
 import { TransferPriceChanges } from "../features/cart";
 import { OrderModificationScreen, readOrderModification, type OrderModificationDraft } from "../features/individual-ordering";
+
+const menuTelemetryApi = createMenuTelemetryApi();
 
 /** Use only complete, currently valid snapshots; preserve the existing selection rules. */
 function restoreCachedOrdering(data: OrderingData) {
@@ -190,5 +193,5 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   if (activeGroup && !history && view !== "all") return <>{contextFeedback}<PersistentGroupScreen key={`${epoch}-${activeGroup.id}-${view}`} initialSession={resumedData?.initialData.session}
     initialCatalog={resumedData?.initialData.store.id === activeGroup.storeId ? resumedData.initialData.store : undefined} contextReady={contextReady} view={view} api={groupsApi} individualApi={api}
     contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} groupId={activeGroup.id} initialGroup={activeGroup} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onGroupEnded={groupEnded} /></>;
-  return <>{contextFeedback}<IndividualOrderingScreen key={`${epoch}-${view}-${cartGeneration}`} preferredStoreId={selectedStoreId} initialData={contextEpoch === epoch ? resumedData?.initialData : undefined} contextReady={contextReady} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} /></>;
+  return <>{contextFeedback}<IndividualOrderingScreen key={`${epoch}-${view}-${cartGeneration}`} preferredStoreId={selectedStoreId} initialData={contextEpoch === epoch ? resumedData?.initialData : undefined} contextReady={contextReady} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} menuTelemetryApi={menuTelemetryApi} /></>;
 }

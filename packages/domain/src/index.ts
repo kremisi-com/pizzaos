@@ -19,6 +19,7 @@ export * from "./operational-emails";
 export * from "./order-push";
 
 export * from "./menu-ordering";
+export * from "./menu-telemetry";
 export * from "./menu-image-generation";
 export * from "./menu-composition";
 

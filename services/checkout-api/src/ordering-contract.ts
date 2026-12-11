@@ -114,6 +114,7 @@ export interface OrderingService {
     saveTag(actor: IndividualActor | null, storeId: string, tagId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;
   };
   customerCatalog?(storeId: string, actor: IndividualActor | null): Promise<IndividualStore>;
+  menuTelemetryCatalog?(storeId: string): Promise<Pick<IndividualStore, "id" | "menu" | "orderingSubdomain" | "products" | "timeZone">>;
   sandbox?: {
     activate(actor: IndividualActor, input: SandboxActivation): Promise<IndividualStore>;
     checkout(operator: IndividualActor, customer: IndividualActor, key: SandboxOrderKey, input: Omit<IndividualCheckout, "idempotencyKey">): Promise<IndividualOrder>;

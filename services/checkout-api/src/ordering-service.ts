@@ -1813,6 +1813,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       .map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
     async customerCatalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor, true, true)); },
+    async menuTelemetryCatalog(storeId) {
+      return read(state => {
+        const { id, menu, orderingSubdomain, products, timeZone } = visibleStore(state, getStore(state, storeId), null, false, true);
+        return { id, menu, orderingSubdomain, products, timeZone };
+      }, { kind: "stores", operation: "catalogs", storeIds: [storeId] });
+    },
     async cartPrices(storeId, input, actor) {
       identifier(storeId);
       if (!record(input) || !priceTokenValid(input.token) || !["read", "start", "extend", "renew", "review"].includes(input.action)

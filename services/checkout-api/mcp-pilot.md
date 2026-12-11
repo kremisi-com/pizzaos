@@ -25,6 +25,12 @@ Per impostare una scorta numerica usa `inventory_set_stock`. Rileggi `store_read
 
 Per il logo, verifica `capabilities` sulla sede test con ordini disattivati. Rileggi `store_read`, poi invia il PNG, JPEG o WebP originale autorizzato (fino a 2 MiB) con `store_logo_upload`, `mimeType`, `base64` e `authorized: true`. Il risultato è privato e ripetibile con lo stesso file. Rileggi la revisione corrente e associa l’ID con `store_profile_save` impostando solo `changes.logoImageId`. Rileggi ID e presentazione per confermare il risultato, anche se la risposta alla scrittura va persa. Controlla la resa sul sito cliente a larghezza mobile e desktop. [Flusso del logo](../../.agents/product-definition/flows/store-configuration.md#logo-della-sede-tramite-mcp).
 
+## Leggi le statistiche della sede
+
+Con il warehouse configurato, `capabilities` segnala quattro strumenti di sola lettura. Usa `analytics_sales_summary` per vendite e ordini, `analytics_product_performance` per quantità ordinate per prodotto, `analytics_workload` per carico e capienza delle fasce e `analytics_forecast` per la domanda prevista. Imposta `storeId` sulla sede del consenso ChatGPT. Ogni richiesta riguarda una singola sede a cui l'operatore ha accesso.
+
+Usa `today`, `last_7_days`, `last_30_days` o `custom` in `period`. Per `custom` invia `fromDate` e `throughDate` come date locali inclusive, per un massimo di 31 giorni. La classifica accetta `limit` da 1 a 30. Per la previsione del giorno seguente usa la sua data locale in entrambi i campi. Nella risposta controlla lo stato di aggiornamento e la copertura prima di usare i dati. Per confrontare le sedi autorizzate dello stesso marchio o confermare una proposta di prezzo usa **Analytics & AI** in Admin. [Flusso analytics](../../.agents/product-definition/flows/analytics.md).
+
 ## Abilitazione e rilascio
 
 Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PIZZAOS_MCP_ENABLED=true`, `PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app` e `PIZZAOS_RELEASE_SHA` della candidata. L’origine del consenso è l’Admin già configurato. La sessione Auth.js e la chiave server esistente sostengono l’interazione OAuth. Browser e client negoziano credenziali distinte.

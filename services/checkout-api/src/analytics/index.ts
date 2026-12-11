@@ -1,4 +1,4 @@
-import type { IndividualActor, IndividualStore, PilotAnalyticsProduct, PilotAnalyticsQuery, PilotAnalyticsReport } from "@pizzaos/domain";
+import type { DraftPilotAnalyticsPriceProposal, PilotAnalyticsInsight, PilotAnalyticsInsightQuery, PilotAnalyticsOverview, PilotAnalyticsOverviewQuery, PilotAnalyticsPriceProposal, IndividualActor, IndividualStore, PilotAnalyticsProduct, PilotAnalyticsQuery, PilotAnalyticsReport } from "@pizzaos/domain";
 import type { OrderingRepository } from "../ordering-contract";
 import { readOrdering } from "../ordering-read";
 import { PilotAnalyticsError } from "./error";
@@ -11,6 +11,10 @@ export { withPilotAnalytics } from "./repository";
 
 export interface PilotAnalyticsService {
   report(actor: IndividualActor | null, query: PilotAnalyticsQuery): Promise<PilotAnalyticsReport>;
+  overview?(actor: IndividualActor | null, query: PilotAnalyticsOverviewQuery, audience?: "panel" | "agent"): Promise<PilotAnalyticsOverview>;
+  insight?(actor: IndividualActor | null, storeId: string, query: PilotAnalyticsInsightQuery): Promise<PilotAnalyticsInsight>;
+  draftPriceProposal?(actor: IndividualActor | null, storeId: string, input: DraftPilotAnalyticsPriceProposal): Promise<PilotAnalyticsPriceProposal>;
+  confirmPriceProposal?(actor: IndividualActor | null, storeId: string, proposalId: string): Promise<void>;
 }
 export interface PilotAnalyticsOptions {
   repository: OrderingRepository;

@@ -16,23 +16,24 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const publicOrigin = host.origin;
   const suppliedOrigin = request.headers.get("origin");
   const { path } = await context.params;
+  const menuTelemetry = request.method === "POST" && path.length === 5 && path[0] === "v1" && path[1] === "pilot" && path[2] === "stores" && path[4] === "menu-telemetry";
   const demoHandoff = !host.storefront && request.method === "POST" && path.join("/") === "auth/demo/handoff";
   if (request.method !== "GET" && !demoHandoff && suppliedOrigin !== publicOrigin) return Response.json({ code: "forbidden", message: "Origine richiesta non consentita." }, { status: 403 });
   if (!path.length || path.some(part => !part || part === "." || part === ".." || part.includes("/") || part.includes("\\")) || !(path[0] === "auth" || (path[0] === "v1" && path[1] === "pilot"))) return Response.json({ code: "not_found", message: "Percorso non disponibile." }, { status: 404 });
   const targetPath = (path[0] === "auth" ? "/api/pilot/" : "/") + path.map(encodeURIComponent).join("/");
   const target = new URL(targetPath, endpoint);
-  target.search = new URL(request.url).search;
+  if (!menuTelemetry) target.search = new URL(request.url).search;
   const headers = new Headers({ "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
   // Vercel overwrites this platform header. Never trust browser-supplied forwarding/network headers.
-  const platformIp = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
+  const platformIp = !menuTelemetry && process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
   if (platformIp && isIP(platformIp)) headers.set("x-pizzaos-client-network", createHmac("sha256", secret).update(`group-network:${platformIp}`).digest("hex"));
-  for (const name of ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
+  for (const name of menuTelemetry ? ["content-type"] : ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   if (suppliedOrigin) headers.set("origin", suppliedOrigin);
   try {
     const response = await fetch(target, { method: request.method, headers, body: request.method === "GET" ? undefined : await request.arrayBuffer(), redirect: "manual", cache: "no-store", signal: request.signal });
     const output = new Headers();
     for (const name of ["content-type", "location", "x-accel-buffering", "x-request-id", "x-content-type-options"]) { const value = response.headers.get(name); if (value) output.set(name, value); }
-    for (const cookie of response.headers.getSetCookie()) output.append("set-cookie", cookie);
+    if (!menuTelemetry) for (const cookie of response.headers.getSetCookie()) output.append("set-cookie", cookie);
     const menuImage = request.method === "GET" && response.ok && ["menu-images", "logo-images", "header-images"].includes(path[4]) && path.length === 6;
     output.set("cache-control", menuImage ? response.headers.get("cache-control") ?? "no-store" : "no-store");
     return new Response(response.body, { status: response.status, headers: output });

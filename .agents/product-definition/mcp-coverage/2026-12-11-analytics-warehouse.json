@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "analytics-warehouse-operator-read",
+      "reason": "Dot usa aggregati in sola lettura per una singola sede autorizzata, con filtri limitati e metadati di copertura.",
+      "coverage": "exposed",
+      "tools": [
+        "analytics_sales_summary",
+        "analytics_product_performance",
+        "analytics_workload",
+        "analytics_forecast"
+      ],
+      "changes": [
+        {
+          "path": "packages/domain/src/pilot-analytics.ts",
+          "digest": "45721efa15528b8ec437130d4a3e7cfeb3830370fdf9aa0d605a3d1b33e4f2fc"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/access.ts",
+          "digest": "217a147dd2ee2ce10643de7aeb5368f0b2b34d22fdefca103ba8fbd4f3d0ee3d"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/service.ts",
+          "digest": "dc587a8903b2ef50d78ffe5dcabf0c168b2f5f392681b2dd8fd6733417e739d1"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/warehouse-read.ts",
+          "digest": "1cdbd8285322c226177485461640bca93bfef4df0d488134759b85fc4b6256a2"
+        },
+        {
+          "path": "services/checkout-api/src/analytics/error.ts",
+          "digest": "32d14fcc26d6cfd2305757544e7110fd896e280822836d8ca557a1e12ccbb574"
+        },
+        {
+          "path": "services/checkout-api/src/analytics/index.ts",
+          "digest": "4114bf48f49d1a6095c4db903f184926f16d9a4431e449734d782dd02a099ee0"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/analytics-schema.ts",
+          "digest": "42e051b8410f2cb66730fa50a90f9a9cabb8425788f1527611e8fc65cd22ca75"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "ca5b9ed78791492929bb77df3ba77e58c8213d5fa7af15598bfc5afdadaa51e6"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "6ab0295ec8111fdf02b56fc038b306d8d2abb8d7de1135cd2c1358800d202a01"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "5d5624a3813f0d11058724f87added19215b008c525a966e59e42422b2cc6d2d"
+        }
+      ]
+    },
+    {
+      "feature": "analytics-warehouse-admin",
+      "reason": "Consolidato, configurazione, domande guidate e conferma di prezzo appartengono al pannello o al processo di servizio.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/pilot-analytics-api.ts",
+          "digest": "110eb279fc0100bc02e3e14a99ed9af3f1890d16473f3ccdfacf93366cbccf01"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "c23ddc165da1c983e5cb9855a56fc4e9ce003f3ab067299e74b5060302114afd"
+        },
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "4aa1321edc7f6a67e6be3d3a13b77e1c990de5468ffe5052d6d28b31b7940a84"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/analytics-dot.tsx",
+          "digest": "1fe220488c7f9c1d2e4d7030cccf531283f25c782b3dc15d0d1ee81b9f5d16aa"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/index.tsx",
+          "digest": "8fb6f9287849b7c608a26281a3f2509f274d9f09744d52e34d0cdffd90794d2b"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/pilot-analytics.module.css",
+          "digest": "2bc653dfb090ae01dd59b9af3ef09a69494d7c3bb17f952598ef190c4c7ec191"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/warehouse-insights.tsx",
+          "digest": "d3d11846cf6d5212751f7e3c8c64022d3820dfb964cb9171ea4c3156b83e051b"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "419da772e082194c66d19f34e7cc51adf6a5f4189eb8ea082f19220e2faadfb7"
+        },
+        {
+          "path": "services/checkout-api/package.json",
+          "digest": "356182e56c511070c9a8e25e28dc564ff2c0a855494f1a056a6473c4acc8f2d2"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/aggregates.ts",
+          "digest": "9d6bac4716bdc2f8059c9b30d48d50b3314824d05af1854d252d94709f77b110"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/assistant.ts",
+          "digest": "702fa483b0c26b7378ee195b28217923142da05dab67f8fc9eae7b1def53ebd4"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/capture.ts",
+          "digest": "fdca1c6f0dc1db4bcf7b85836746c37fa368eb97fbf708243ba905f28346a4d5"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/contract.ts",
+          "digest": "e6ab7fc3a8d0800fe1b8bff27ffb54507b1f12b6594103bf6245003528f238ac"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/cron.ts",
+          "digest": "6cf54e0ca7f0da75c480da3b7ef8a2fac29037acea6d204106725639ce303a94"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/database-targets.ts",
+          "digest": "b98437bdcad51efaa5b520a7bfb50701f45f0cd5699091bf0e23ecda51f626b2"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast-command.ts",
+          "digest": "b3763f4219fe262c106d7dac82b713ca507966646c5fa8727950bf812000f110"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast-schema.ts",
+          "digest": "f429bbc90a92c514b5a3693385abb26ebc2aeead57778f085442f44ec10c0a18"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast.ts",
+          "digest": "5c4e67ab94c681680066c35f19a25f48ccf4a582ca0862f5a469fdedcfb4c94d"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/http.ts",
+          "digest": "cd1adda26d07a87cd539aa203ac6bf40e4100259e5921e8b4c5e49aa6f2702da"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/maintenance.ts",
+          "digest": "a51ce425f3edbeb9aa50b9a4f8993004afcd52eaea2407118793dcc9fa30ba1e"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/price-proposals.ts",
+          "digest": "73d99f1fe271c83c342882242aee89da7d9e9de21dc964b830bdd66e04de9b92"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/proposal-schema.ts",
+          "digest": "7098bc852585e4e693795ab15c53b9439a80734416a43a89e5ab140fbd605daa"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/scheduler.ts",
+          "digest": "dc509fcbe93ac29202a8700e667b40e429eee22e627127e11e7404dd38a7a303"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/source-schema.ts",
+          "digest": "fdffe22c4332de285bc289c07547d364306cc95475e0886f3aff2321ff7165a8"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/storage.ts",
+          "digest": "044b9ce63b29f302c517809a52f0ec3425657572f6c4e0c0acd9fce2b826f343"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/worker-command.ts",
+          "digest": "81be1953a437e2e381a56b60d4cd7abf074cf86b2fcc4e5c3ade1c5aa4f3937c"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/worker.ts",
+          "digest": "399aa4aa0741115a596397bc268d56b4520f2fb7d3b28d549ac5c43a9f08348e"
+        },
+        {
+          "path": "services/checkout-api/src/analytics/journal.ts",
+          "digest": "35c31a04f9c81f13d1503b6c3bdf397e60c38950d850a11ba80c473ff3936424"
+        },
+        {
+          "path": "services/checkout-api/src/analytics/repository.ts",
+          "digest": "a96fe15e52788bf034b64956c2b3de4ac0c753ccf1e2e24deddb885860983e22"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "8a354076da29b3c4c5c8ab274704a1b5505ca7f0d2e7a1a46ba2157d3f815230"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "3cc19dac6b7f68204b9da7dbeb12f55630922598d6bc969c008f0b79d1616e73"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/schema.ts",
+          "digest": "8f909800365aa211ecf489f2d774ba17e3703353e83901f055582604d59bdbfc"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "ac3742a068a7725c02951845d3dc5740413c4968d28eb99e510b358cd4f580e1"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "d0c3bd44f67d2d12a95038fff4b6fecf38df8590fd77331b0d2c5bd6dddd7307"
+        },
+        {
+          "path": "services/checkout-api/src/order-calendar.ts",
+          "digest": "71ea0deeafede0977f6dc3b4d025a0a1a2884d3d926bbc6ead54b06bb70fe202"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "875ab5d4c651afc5639121d6714f8aad73bb0d1460d80935e9abc7c90f7fe3f4"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-runtime-repository.ts",
+          "digest": "b4378a0834d35c8b44a7723ac1fdafaaa64ad24386922604cc4782fc5a7b3da3"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "1787194bd4f6eabd8639b24434c279018e72bb85f057001088df8d480826e258"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "b41fba0448280c76ec87d82a62379d98edd039217fbd9b2f36ea919575f620dc"
+        }
+      ]
+    },
+    {
+      "feature": "analytics-warehouse-menu-telemetry",
+      "reason": "Raccolta test sul menu cliente e mappa per sede nel pannello operatore.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/pilot-analytics/menu-telemetry.tsx",
+          "digest": "77c5807018c646200eefa881438986e594baa9967af9dc70d008f0976f01b589"
+        },
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "fe6ddc6ef0a47ef98f8caa4fe9cdd1f8538346a97f1e9bcd84eba03d3623bc3d"
+        },
+        {
+          "path": "apps/client/src/composition/api/menu-telemetry-api.ts",
+          "digest": "869934534c691d0a693c5edf35fbc8e115046a305acbcca1a46a7d3edd8b1616"
+        },
+        {
+          "path": "apps/client/src/composition/individual-ordering-shell.tsx",
+          "digest": "3150d5e4de4c0e375b93c30b6ad4c68e4307e30383106e9067a32406dbe6482a"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "690af08e1c5fd373b527a5fa4e29633f41244050d98dc4eeda80494580f7c2c8"
+        },
+        {
+          "path": "apps/client/src/features/menu/components/operational-menu.tsx",
+          "digest": "3836ffe7538b5019e9ae0e090034709efa8838bb0494817ca833215901ba21d1"
+        },
+        {
+          "path": "apps/client/src/features/menu/use-menu-telemetry.ts",
+          "digest": "12012bdf5a6658953cba5a07e57a680ebe10d1640ddf7a39184676a3eb3bced8"
+        },
+        {
+          "path": "packages/domain/src/menu-telemetry.ts",
+          "digest": "237fd797c2986c1a0ce31c35c2aa372e8f3c73fba8e49ad90b1d2b2f148165e3"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/telemetry-schema.ts",
+          "digest": "cfb5ef968723bc3661f84b224a579ab0822051f26e8fbec1c19e2d7c269ffa60"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/telemetry.ts",
+          "digest": "e2d31b3ad9e61825878ebd3b38736f0b3604d40e0b59a061d18325da86c45891"
+        }
+      ]
+    }
+  ]
+}

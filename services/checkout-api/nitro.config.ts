@@ -8,7 +8,13 @@ export default defineNitroConfig({
   rolldownConfig: { output: { sourcemapExcludeSources: true } },
   modules: ["workflow/nitro"],
   devServer: { runner: "node-process" },
-  vercel: { entryFormat: "node", functions: { runtime: "nodejs24.x", maxDuration: 300 } },
-  routes: { "/**": { handler: "./src/vercel-api.ts", format: "node" } },
+  vercel: {
+    entryFormat: "node", functions: { runtime: "nodejs24.x", maxDuration: 300 },
+    config: { version: 3, crons: [{ path: "/internal/analytics-warehouse", schedule: "*/5 * * * *" }] }
+  },
+  routes: {
+    "/internal/analytics-warehouse": { handler: "./src/analytics-warehouse/cron.ts", format: "node" },
+    "/**": { handler: "./src/vercel-api.ts", format: "node" }
+  },
   externals: { inline: ["@pizzaos/domain"] }
 });

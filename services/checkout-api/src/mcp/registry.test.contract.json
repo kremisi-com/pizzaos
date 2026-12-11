@@ -9,13 +9,18 @@
     "packages/domain/src/inventory.ts": "472046d3b71598d151fbab07e6b9547d2ddc518c587f703832afadb74f47c1f1",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
+    "packages/domain/src/pilot-analytics.ts": "45721efa15528b8ec437130d4a3e7cfeb3830370fdf9aa0d605a3d1b33e4f2fc",
     "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",
     "packages/domain/src/store-promotions.ts": "039fdab340312adcba0232f1b96ab85c9f7c000dc06f1c6495de2b0f76fe4446",
     "services/checkout-api/src/delivery/delivery-service.ts": "36b529c0b0db22462b51a41d2528a992aee5efd22275ddffa759f2eaf2cc3271",
     "services/checkout-api/src/menu-http.ts": "764720c1128327263d7bfa9369965773c2858a8ca369154ca14c25fb841ac04b",
-    "services/checkout-api/src/ordering-contract.ts": "ec577e0476f7cf4b5ee2596d7f1f53d82dbf88c5ed53b60246775f8292601985"
+    "services/checkout-api/src/ordering-contract.ts": "875ab5d4c651afc5639121d6714f8aad73bb0d1460d80935e9abc7c90f7fe3f4"
   },
   "tools": {
+    "analytics_forecast": "01c867a1610f177ccf628d43cbefe54871efc69a52bdf1c62a4fc10a8c055fdc",
+    "analytics_product_performance": "00c7ec40a7ad99437d3bc9fd3e8caec3f460de7bf798b6855388f82a50374572",
+    "analytics_sales_summary": "52fd7bc6fbc3e3fc3594e3fbd647b51ea668d7416e9ece3cb2ea444e945bc578",
+    "analytics_workload": "6d30771578489933e568e8e630fed3ecc7cc300a10f1af4a3332239bb82b325a",
     "capabilities": "b2c0e0b19e182c528b1e6d5e0a4d67f70f4e2920872890b82e7400ec54f7c963",
     "image_generation_latest": "f2dc7be8bb94e3ca8fffc4116ca052485764e21589cc13951037c1aa5024090f",
     "image_generation_read": "ea2416e50d441d20a21b6fa22e2f47555a708a06d9ebac7ba3d1b6d88b9b214e",

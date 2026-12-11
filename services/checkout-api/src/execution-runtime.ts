@@ -42,7 +42,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   integrationPool.on("error", error => { reporting.report(error, { operation: "integration_policy_database", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
     const admission = createWorkflowAdmission();
-    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails);
+    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true");
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"

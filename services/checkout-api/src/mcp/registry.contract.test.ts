@@ -22,6 +22,7 @@ const options = () => {
   return {
     service: createOrderingService(orderingOptions),
     offers: createStorePromotionsService(orderingOptions),
+    analytics: { overview: async () => { throw new Error("Lettura fuori dal test di registro."); } },
     resource: "https://api.example.test/mcp",
     issuer: "https://admin.example.test",
     verify: async () => null,

@@ -104,6 +104,12 @@ From repository root:
 - `pnpm --filter @pizzaos/client test`
 - `pnpm architecture:check` from the repository root
 
+## Telemetria del menu nel pilota
+
+`NEXT_PUBLIC_PIZZAOS_MENU_TELEMETRY_ENABLED=true` attiva il raccoglitore del menu individuale solo nella build di collaudo con API telemetria del pilota configurata. L'impostazione è assente per impostazione iniziale. Non costituisce una preferenza del cliente e non autorizza da sola il rilascio commerciale. La demo, il menu del gruppo, la modifica ordine e i cataloghi con prodotti riservati non producono questi eventi.
+
+Una card visibile almeno al 50% nella pagina attiva conta una volta per apertura e posizione. L'apertura della scheda conta il clic sulla card. Il proxy inoltra l'ID del menu, la revisione della griglia, la posizione nella categoria, l'ID prodotto e il tipo evento. Le richieste non trasmettono cookie, referrer, chiavi di rete, ricerca, testo libero o coordinate. I lotti sono best effort e limitati a 30 eventi. [Test del client](src/test/menu-telemetry.test.tsx)
+
 ## Environment
 
 - `NEXT_PUBLIC_CLARITY_PROJECT_ID`: optional Microsoft Clarity project ID. When unset, the Clarity tracking script is not rendered.

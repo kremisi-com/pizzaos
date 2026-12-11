@@ -16,10 +16,11 @@ import { createCustomerClassificationApi, createCustomerMarketingApi, createCust
 import { StorePromotionsPanel } from "../features/store-promotions";
 import { createStorePromotionsAdminApi } from "./api/store-promotions-api";
 
-export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVersion, onChanged, riderHref, stripePanel }: {
+export function PilotOperationalPanels({ tab, storeId, store, stores, orders, refreshVersion, onChanged, riderHref, stripePanel }: {
   tab: "delivery" | "analytics" | "marketing" | "customers" | "integrations";
   storeId: string;
   store: IndividualStore | null;
+  stores?: readonly IndividualStore[];
   orders: IndividualOrder[] | null;
   refreshVersion: number;
   onChanged: () => void;
@@ -38,7 +39,7 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   const [marketingVersion, setMarketingVersion] = useState(0);
 
   if (tab === "integrations") return <>{stripePanel}<OperationalEmailPanel api={emailApi} storeId={storeId} refreshVersion={refreshVersion} /></>;
-  if (tab === "analytics") return <PilotAnalyticsPanel storeId={storeId} api={analyticsApi} refreshVersion={refreshVersion} />;
+  if (tab === "analytics") return <PilotAnalyticsPanel storeId={storeId} api={analyticsApi} stores={stores} catalog={store} refreshVersion={refreshVersion} onPriceApplied={onChanged} />;
   if (tab === "customers") return <CustomersPanel key={storeId} api={customerMarketingApi} classification={customerClassificationApi}
     promotionsApi={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} />;
   if (tab === "marketing") return store

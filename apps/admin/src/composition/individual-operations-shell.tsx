@@ -469,7 +469,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         </form>}
     </div>}
     {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "customers" || tab === "integrations") &&
-      <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders}
+      <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} stores={stores} orders={orders}
         refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" || tab === "customers" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0) + (tab === "customers" ? topicVersions.orders ?? 0 : 0)} onChanged={refresh} riderHref={riderHref}
         stripePanel={requireSuperadminStore && <StoreStripePanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
           interrupted={parameters.get("stripe") === "interrotto"}

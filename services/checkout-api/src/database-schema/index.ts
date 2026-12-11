@@ -45,7 +45,9 @@ function permissions(table: string): string[] {
     "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"].includes(table)) {
     return ["SELECT", "INSERT", "UPDATE"];
   }
-  if (table === "ordering_storage_control") return ["SELECT"];
+  if (table === "ordering_storage_control" || table === "warehouse_source_state" || table === "analytics_store_brands") return ["SELECT"];
+  if (table === "analytics_price_proposals") return ["SELECT", "INSERT", "UPDATE"];
+  if (table === "warehouse_export_outbox") return ["INSERT"];
   return ["SELECT", "INSERT", "UPDATE", "DELETE"];
 }
 
@@ -86,6 +88,21 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
   const schemaAccess = (await connection.query<{ allowed: boolean }>(
     "SELECT has_schema_privilege($1,$2,'USAGE') AND NOT has_schema_privilege($1,$2,'CREATE') AS allowed", [applicationRole, schema])).rows[0]?.allowed;
   if (!schemaAccess) throw failure();
+  for (const [table, forbidden] of [
+    ["warehouse_source_state", ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
+    ["analytics_store_brands", ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
+    ["analytics_price_proposals", ["DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
+    ["warehouse_export_outbox", ["SELECT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]]
+  ] as const) {
+    const excess = await connection.query<{ forbidden: boolean }>(`SELECT EXISTS (
+      SELECT 1 FROM unnest($3::text[]) p WHERE has_table_privilege($1,$2,p)
+      OR CASE WHEN p IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN has_any_column_privilege($1,$2,p) ELSE false END
+    ) AS forbidden`, [applicationRole, qualified(table), forbidden]);
+    if (excess.rows[0]?.forbidden) throw failure();
+  }
+  if (!(await connection.query<{allowed: boolean}>(
+    "SELECT has_sequence_privilege($1,$2,'USAGE') AS allowed",
+    [applicationRole, qualified("warehouse_export_outbox_id_seq")])).rows[0]?.allowed) throw failure();
   for (const table of Object.keys(schemaContract)) {
     for (const privilege of permissions(table)) {
       if (!(await connection.query<{ allowed: boolean }>("SELECT has_table_privilege($1,$2,$3) AS allowed", [applicationRole, qualified(table), privilege])).rows[0]?.allowed) throw failure();
@@ -135,6 +152,7 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
         }
         await connection.query(`GRANT ${permissions(table).join(",")} ON TABLE ${quote(table)} TO ${role}`);
       }
+      await connection.query(`GRANT USAGE ON SEQUENCE warehouse_export_outbox_id_seq TO ${role}`);
       for (const sequence of ["users_id_seq", "accounts_id_seq", "sessions_id_seq", "customer_profile_audit_id_seq"]) {
         await connection.query(`GRANT USAGE,SELECT ON SEQUENCE ${quote(sequence)} TO ${role}`);
       }

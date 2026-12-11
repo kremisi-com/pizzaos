@@ -11,10 +11,12 @@ import { revokeDeliveryTracking } from "./delivery/tracking-repository";
 import { synchronizeRestaurantStore } from "./restaurant-onboarding/ordering";
 import { loadRestaurantOrderAccess } from "./restaurant-order-access";
 import { revokeDotConnectionsForRemovedAccess } from "./mcp/dot-connections";
+import { captureAnalyticsChanges } from "./analytics-warehouse/capture";
+import { recordAnalyticsPriceConfirmation } from "./analytics-warehouse/price-proposals";
 import { assertNewCheckoutContacts } from "./phone-verification/ordering";
 
 /** Common authoritative composition for HTTP, durable steps, and explicit maintenance writers. */
-export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = []) {
+export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = [], captureAnalytics = false) {
   const jobs = createRuntimeJobHooks({ admission });
   const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
   const monthlyAwards = createCustomerOfMonthOrderingHooks();
@@ -31,5 +33,7 @@ export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAd
     await revokeDotConnectionsForRemovedAccess(connection, context, superadminEmails);
     await projectRealtimeChanges(connection, context);
     await monthlyAwards.beforeCommit(connection, context);
+    await recordAnalyticsPriceConfirmation(connection, context.after.__context?.selection);
+    if (captureAnalytics) await captureAnalyticsChanges(connection, context);
   } }));
 }
