@@ -24,7 +24,7 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
     notes: "Carrello da conservare", lines: [{ productId: "pizza", quantity: 3, optionIds: [], notes: "Nota carrello standard" }] } });
   await page.evaluate(raw => localStorage.setItem("pizzaos.individual-cart.v1", raw), legacyStandard);
   await page.goto(`${origin}/ordina/carrello`);
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   await expect(page.getByRole("link", { name: /Vai al checkout/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null")?.cart.priceToken)).toEqual(expect.any(String));
   const standard = await page.evaluate(() => localStorage.getItem("pizzaos.individual-cart.v1"));

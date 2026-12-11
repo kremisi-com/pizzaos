@@ -10,7 +10,7 @@ test("telefono dopo accesso, checkout senza campo e modifica dal profilo", async
     cart: { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] }
   })));
   await page.goto(`${origin}/ordina/checkout`);
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Telefono per l'ordine", exact: true }).click();
   await expect(page).toHaveURL(/\/accesso\/telefono/);

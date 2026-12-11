@@ -48,22 +48,10 @@ export function useCartPriceExpiry(expiresAt: string | null | undefined, onExpir
   return Boolean(expiresAt && elapsed === expiresAt);
 }
 
-function Countdown({ expiresAt }: { expiresAt: string }) {
-  const deadline = Date.parse(expiresAt);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
-  return <p>Prezzi garantiti ancora per <time dateTime={expiresAt} role="timer">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</time></p>;
-}
-
-export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, onReview, canReview, onClear, onRetry, reviewLink, participantName, noticesOnly = false }: {
+export function CartPrices({ prices, expired = false, busy, onRenew, onReview, canReview, onClear, onRetry, reviewLink, participantName, error, noticesOnly = false }: {
   prices: CartPriceView | null;
   expired?: boolean;
   busy: boolean;
-  onExtend?: () => void;
   onRenew?: () => void;
   onReview?: (change: PriceChange) => void;
   canReview?: (change: PriceChange) => boolean;
@@ -71,18 +59,17 @@ export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, o
   onRetry?: () => void;
   reviewLink?: string;
   participantName?: (participantId: string) => string | undefined;
+  error?: string;
   noticesOnly?: boolean;
 }) {
   const needsRenew = prices?.reviewRequired && (!prices.expiresAt || expired || Date.parse(prices.expiresAt) <= Date.now() || prices.changes.some(change => !change.structural));
   const changes = prices?.changes ?? [];
-  if (noticesOnly && !expired && !prices?.reviewRequired && !onRetry) return null;
-  return <section className={noticesOnly ? styles.notices : styles.panel} aria-label="Garanzia prezzi">
-    {!noticesOnly && prices?.expiresAt && !expired && <Countdown expiresAt={prices.expiresAt} />}
-    {prices?.reviewRequired && <p role="status">{needsRenew
-      ? "Il carrello potrebbe aver subito variazioni. Controlla i prezzi aggiornati prima di continuare."
-      : "La composizione di alcune scelte è cambiata. Controlla le righe indicate prima di continuare."}</p>}
-    {expired && !prices?.reviewRequired && !onRetry && <p role="status">Garanzia scaduta. Stiamo verificando i prezzi correnti.</p>}
-    {!prices && onRetry && <p role="status">Non è stato possibile verificare la garanzia dei prezzi.</p>}
+  if (!expired && !prices?.reviewRequired && !onRetry && !error) return null;
+  return <section className={noticesOnly ? styles.notices : styles.panel} aria-label="Verifica del carrello">
+    {prices?.reviewRequired && <p role="status">Alcuni prodotti o prezzi sono cambiati. Controlla il carrello prima di continuare</p>}
+    {expired && !prices?.reviewRequired && !onRetry && <p role="status">Verifica del carrello in corso…</p>}
+    {!prices && onRetry && <p role="status">Non è stato possibile verificare il carrello.</p>}
+    {error && <p role="alert">{error}</p>}
     {changes.length > 0 && <ul className={styles.changes}>{changes.map((change, index) => {
       const person = change.participantId ? participantName?.(change.participantId) : undefined;
       return <li key={`${change.participantId ?? ""}-${change.lineIndex ?? index}-${change.productId}`}>
@@ -93,11 +80,10 @@ export function CartPrices({ prices, expired = false, busy, onExtend, onRenew, o
       </li>;
     })}</ul>}
     <div className={styles.actions}>
-      {prices?.canExtend && !expired && onExtend && <button type="button" disabled={busy} onClick={onExtend}>Proroga di 5 minuti</button>}
-      {needsRenew && onRenew && <button type="button" disabled={busy || changes.some(change => change.currentUnitCents === null)} onClick={onRenew}>Conferma i prezzi aggiornati</button>}
+      {needsRenew && onRenew && <button type="button" disabled={busy || changes.some(change => change.currentUnitCents === null)} onClick={onRenew}>Conferma gli aggiornamenti</button>}
       {needsRenew && onClear && <button type="button" disabled={busy} onClick={onClear}>Svuota carrello</button>}
       {reviewLink && prices?.reviewRequired && changes.some(change => change.structural || change.currentUnitCents === null) && <a href={reviewLink}>Rivedi le scelte nel carrello</a>}
-      {onRetry && <button type="button" disabled={busy} onClick={onRetry}>Riprova verifica prezzi</button>}
+      {onRetry && <button type="button" disabled={busy} onClick={onRetry}>Riprova verifica carrello</button>}
     </div>
   </section>;
 }

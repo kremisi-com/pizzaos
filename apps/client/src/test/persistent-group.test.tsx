@@ -56,34 +56,31 @@ describe("carrello condiviso persistente", () => {
     const { api, individualApi } = ports(empty);
     api.prices = vi.fn(async () => empty);
     render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="menu" />);
-    expect(screen.queryByRole("region", { name: "Garanzia prezzi" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Verifica del carrello" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /^Aggiungi Pizza$/ }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Aggiungi$/ }));
     await waitFor(() => expect(api.replaceLines).toHaveBeenCalledWith("group", expect.objectContaining({ expectedPrices: [800] })));
   });
 
-  it("propaga la proroga richiesta dall’invitato al timer del creatore", async () => {
+  it("aggiorna il timer del gruppo da una rilettura senza fascia o comandi di proroga", async () => {
     const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
     const extendedAt = new Date(Date.parse(expiresAt) + 5 * 60_000).toISOString();
     const host = { ...initial, prices: { revision: "listino-prima", expiresAt, canExtend: true, reviewRequired: false, changes: [], catalog: store } };
     const guest: GroupSnapshot = { ...host, role: "participant", participantId: "marco" };
     const hostPorts = ports(host);
     const guestPorts = ports(guest);
-    guestPorts.api.prices = vi.fn(async () => ({
-      ...guest, revision: guest.revision + 1,
-      prices: { ...host.prices, revision: "listino-prorogato", expiresAt: extendedAt, canExtend: false }
-    }));
     const creator = render(<PersistentGroupScreen {...hostPorts} groupId="group" view="cart" />);
     const participant = render(<PersistentGroupScreen {...guestPorts} groupId="group" view="cart" />);
     const hostView = within(creator.container);
     const guestView = within(participant.container);
     expect((await hostView.findByRole("timer")).getAttribute("datetime")).toBe(expiresAt);
     expect((await guestView.findByRole("timer")).getAttribute("datetime")).toBe(expiresAt);
-    fireEvent.click(await guestView.findByRole("button", { name: "Proroga di 5 minuti" }));
-    await waitFor(() => expect(guestView.getByRole("timer").getAttribute("datetime")).toBe(extendedAt));
-    expect(guestPorts.api.prices).toHaveBeenCalledWith("group", { action: "extend", revision: "listino-prima" });
-    const updated = await vi.mocked(guestPorts.api.prices).mock.results[0].value;
-    vi.mocked(hostPorts.api.read).mockResolvedValue({ ...updated, role: "host", participantId: "alice" });
+    expect(hostView.queryByRole("region", { name: "Verifica del carrello" })).toBeNull();
+    expect(guestView.queryByRole("region", { name: "Verifica del carrello" })).toBeNull();
+    expect(hostView.queryByRole("button", { name: /Proroga/ })).toBeNull();
+    expect(guestView.queryByRole("button", { name: /Proroga/ })).toBeNull();
+    vi.mocked(hostPorts.api.read).mockResolvedValue({ ...host, revision: host.revision + 1,
+      prices: { ...host.prices, revision: "listino-prorogato", expiresAt: extendedAt, canExtend: false } });
     creator.rerender(<PersistentGroupScreen {...hostPorts} groupId="group" view="cart" refreshVersion={1} />);
     await waitFor(() => expect(hostView.getByRole("timer").getAttribute("datetime")).toBe(extendedAt));
     expect(guestView.queryByRole("button", { name: "Proroga di 5 minuti" })).toBeNull();
@@ -814,7 +811,7 @@ describe("carrello condiviso persistente", () => {
     }));
     render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
     await screen.findByLabelText("Riepilogo da confermare");
-    expect(screen.queryByRole("region", { name: "Garanzia prezzi" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Verifica del carrello" })).toBeNull();
     await screen.findByText(/3331234567/);
     fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
     const confirm = screen.getByRole("button", { name: /Conferma e (invia ordine|paga)/ });

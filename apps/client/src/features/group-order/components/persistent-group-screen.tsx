@@ -13,7 +13,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
-import { CartPrices, CartProductRow, cartLineUnitPrice, cartPresentationStyles, OrderActionDock, useCartPriceExpiry } from "../../cart";
+import { CartPriceTimer, CartPrices, CartProductRow, cartLineUnitPrice, cartPresentationStyles, OrderActionDock, useCartPriceExpiry } from "../../cart";
 import { GroupCheckout } from "./group-checkout";
 import { inspectGroupCart, type GroupCartIssue } from "../group-cart-readiness";
 import { OrderConfirmation } from "../../order-confirmation";
@@ -609,7 +609,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     {view === "menu" && <OrderingMenuHeader store={store} showActions={false} />}
     {view === "menu" && store && storePromotionsApi && <StorePromotionsCarousel api={storePromotionsApi} storeId={store.id} refreshVersion={refreshVersion} />}
     {view === "cart" && <header className={styles.cartHeader}>
-      <Link className={styles.backButton} href="/ordina#il-menu">← Menu</Link><h1>Carrello condiviso</h1>
+      <Link className={styles.backButton} href="/ordina#il-menu">← Menu</Link><div className={styles.cartTitleRow}><h1>Carrello condiviso</h1>
+        {group?.prices?.expiresAt && hasPriceGuarantee && active && group.role !== "visitor" && !pending && <CartPriceTimer key={group.prices.expiresAt} expiresAt={group.prices.expiresAt} expired={priceExpired} />}</div>
       <p>Rivedi prodotti, quantità e totale prima del checkout.</p>
     </header>}
     {error && <div role="alert" className={styles.error}>{error}</div>}
@@ -619,7 +620,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
 
     {group && <>
       {group.prices && hasPriceGuarantee && active && group.role !== "visitor" && !pending && <CartPrices prices={group.prices} expired={priceExpired}
-        busy={busy || !contextReady} onExtend={() => void run(() => changePrices("extend"))}
+        busy={busy || !contextReady}
         onRenew={() => void run(() => changePrices("renew"))}
         onReview={change => void run(() => changePrices("review", change.participantId, change.lineIndex))}
         canReview={change => change.lineIndex !== undefined && Boolean(host || change.participantId === group.participantId)}

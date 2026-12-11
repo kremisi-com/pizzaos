@@ -116,3 +116,5 @@
 
 .cartIssue { margin: 12px 0; padding: 12px; border: 1px solid var(--pizzaos-color-critical-foreground); border-radius: 12px; color: var(--pizzaos-color-critical-foreground); background: var(--pizzaos-color-background-accent); scroll-margin-block: 100px; }
 .cartIssue ul { margin: 8px 0 0; padding-left: 20px; }
+
+.cartTitleRow { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }

@@ -75,7 +75,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
-  else if (pricesBlocked) reason = "Verifica i prezzi del carrello condiviso prima di confermare.";
+  else if (pricesBlocked) reason = "Verifica il carrello condiviso prima di confermare.";
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";

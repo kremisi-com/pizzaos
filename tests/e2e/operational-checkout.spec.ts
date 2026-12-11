@@ -11,7 +11,7 @@ async function openCheckout(page: Page, draft = cart) {
   await page.goto(`${origin}/ordina`);
   await page.evaluate(value => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: value })), draft);
   await page.goto(`${origin}/ordina/checkout`);
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   await expect(page.getByRole("radio", { name: draft.mode === "pickup" ? "Ritiro in pizzeria" : "Consegna a domicilio" })).toBeChecked();
 }
 

@@ -16,7 +16,7 @@ test.beforeEach(async ({ request }) => {
   expect(reset.ok(), await reset.text()).toBe(true);
 });
 
-test("garanzia prezzi individuale: il prezzo live cambia e il carrello chiede conferma alla scadenza", async ({ browser, request }) => {
+test("verifica carrello individuale: il prezzo live cambia e il carrello chiede conferma alla scadenza", async ({ browser, request }) => {
   const alice = await account(browser, "alice");
   const operator = await account(browser, "operator", adminOrigin);
   try {
@@ -42,6 +42,17 @@ test("garanzia prezzi individuale: il prezzo live cambia e il carrello chiede co
     });
     expect(timerStyle.position).toBeGreaterThan(timerStyle.headingRight);
     await expect(timer.locator("..")).toHaveCSS("background-color", timerStyle.color);
+    for (const width of [375, 390, 1280]) {
+      await alice.page.setViewportSize({ width, height: 844 });
+      const position = await timer.evaluate(element => ({
+        left: element.getBoundingClientRect().left,
+        headingRight: document.querySelector("h1")!.getBoundingClientRect().right,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      }));
+      expect(position.left).toBeGreaterThan(position.headingRight);
+      expect(position.overflow).toBe(false);
+    }
+    await alice.page.setViewportSize({ width: 390, height: 844 });
     const expiry = await timer.getAttribute("datetime");
     expect(expiry).toBeTruthy();
     const note = alice.page.getByLabel("Note per Pizza", { exact: true });
@@ -65,14 +76,9 @@ test("garanzia prezzi individuale: il prezzo live cambia e il carrello chiede co
 
     const deadline = Date.parse(expiry!);
     await alice.page.clock.pauseAt(new Date(deadline - 181_000));
-    const offer = alice.page.getByRole("dialog", { name: "Proroga garanzia prezzi" });
-    await expect(offer).toHaveCount(0);
-    await alice.page.clock.runFor(1000);
-    await expect(offer).toBeVisible();
-    await offer.getByRole("button", { name: "Chiudi", exact: true }).click();
-    await expect(timer).toBeVisible();
-    await alice.page.clock.runFor(1000);
-    await expect(offer).toHaveCount(0);
+    await alice.page.clock.runFor(2000);
+    await expect(alice.page.getByRole("dialog")).toHaveCount(0);
+    await expect(alice.page.getByRole("button", { name: /Proroga/ })).toHaveCount(0);
     await expect(timer).toHaveText("02:59");
 
     const clock = await request.post(`${process.env.PIZZAOS_E2E_SERVICE_URL}/_test/advance-clock`, {
@@ -85,19 +91,23 @@ test("garanzia prezzi individuale: il prezzo live cambia e il carrello chiede co
     const heldRead = new Promise<void>(resolve => { finishRead = resolve; });
     await alice.page.route("**/cart-prices", async route => { await heldRead; await route.continue(); });
     await alice.page.clock.fastForward(179_250);
-    const guarantee = alice.page.getByRole("dialog", { name: "Garanzia scaduta" });
-    await expect(guarantee.getByText("Garanzia scaduta. Stiamo verificando i prezzi correnti.")).toBeVisible();
+    const guarantee = alice.page.getByRole("region", { name: "Verifica del carrello" });
+    await expect(guarantee.getByText("Verifica del carrello in corso…")).toBeVisible();
+    await expect(timer).toHaveText("00:00");
+    await expect(alice.page.getByRole("dialog")).toHaveCount(0);
     finishRead();
     await alice.page.clock.runFor(250);
     await expect(guarantee).toContainText(/Prima 8,00\s*€.*Ora 10,00\s*€/);
     await expect(alice.page.getByRole("link", { name: /Vai al checkout/ })).toHaveCount(0);
-    await guarantee.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+    await guarantee.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
     await expect(timer).toBeVisible();
     await expect(timer).not.toHaveAttribute("datetime", expiry!);
     await alice.page.clock.resume();
     await expect(note).toHaveValue("Ben cotta");
     await expect(alice.page.getByText(/^10,00\s*€$/).first()).toBeVisible();
     await alice.page.getByRole("link", { name: /Vai al checkout/ }).click();
+    await expect(alice.page.getByRole("region", { name: "Verifica del carrello" })).toHaveCount(0);
+    await expect(alice.page.getByText(/Prezzi garantiti/)).toHaveCount(0);
     await alice.page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const submitted = alice.page.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith("/v1/pilot/checkouts"));
     await alice.page.getByRole("button", { name: "Conferma e invia ordine" }).click();
@@ -108,42 +118,7 @@ test("garanzia prezzi individuale: il prezzo live cambia e il carrello chiede co
   } finally { await Promise.all([alice.context.close(), operator.context.close()]); }
 });
 
-for (const loseResponse of [false, true]) {
-  test(`garanzia prezzi individuale: la proroga si conferma ${loseResponse ? "dopo una risposta interrotta" : "con la scadenza del servizio"}`, async ({ browser }) => {
-    const { page, context } = await account(browser, "alice");
-    try {
-      await page.clock.install();
-      await addPriceProtectedProduct(page);
-      await page.goto(`${clientOrigin}/ordina/carrello`);
-      const timer = page.getByRole("timer");
-      await expect(timer).toBeVisible();
-      const expiry = (await timer.getAttribute("datetime"))!;
-      await expect(page.getByRole("button", { name: "Proroga di 5 minuti" })).toHaveCount(0);
-      await page.clock.pauseAt(new Date(Date.parse(expiry) - 180_000));
-      const offer = page.getByRole("dialog", { name: "Proroga garanzia prezzi" });
-      await expect(offer).toBeVisible();
-      // Drop the browser response only after the same authenticated request commits.
-      if (loseResponse) await page.route("**/cart-prices", async route => {
-        const request = route.request();
-        if (request.postDataJSON().action !== "extend") return route.continue();
-        const response = await fetch(request.url(), { method: request.method(), headers: await request.allHeaders(), body: request.postData() });
-        expect(response.ok, await response.text()).toBe(true);
-        await route.abort("failed");
-      });
-      await offer.getByRole("button", { name: "Proroga di 5 minuti" }).click();
-      await page.clock.resume();
-      const extended = new Date(Date.parse(expiry) + 300_000).toISOString();
-      await expect(timer).toHaveAttribute("datetime", extended);
-      await expect(offer).toHaveCount(0);
-      await page.reload();
-      await expect(timer).toHaveAttribute("datetime", extended);
-      await page.clock.pauseAt(new Date(Date.parse(extended) - 180_000));
-      await expect(offer).toHaveCount(0);
-    } finally { await context.close(); }
-  });
-}
-
-test("garanzia prezzi di gruppo: il partecipante proroga la scadenza condivisa", async ({ browser }) => {
+test("verifica carrello di gruppo: timer condiviso senza fascia o proroga", async ({ browser }) => {
   const alice = await account(browser, "alice");
   const bob = await account(browser, "bob");
   try {
@@ -164,13 +139,13 @@ test("garanzia prezzi di gruppo: il partecipante proroga la scadenza condivisa",
     }).toBe(1);
     await bob.page.goto(`${clientOrigin}/ordina/carrello`);
     await expect(bob.page.getByRole("timer")).toHaveAttribute("datetime", individualExpiry!);
-    await bob.page.getByRole("button", { name: "Proroga di 5 minuti", exact: true }).click();
-    const sharedExpiry = new Date(Date.parse(individualExpiry!) + 5 * 60_000).toISOString();
-    await expect(bob.page.getByRole("timer")).toHaveAttribute("datetime", sharedExpiry);
-    await expect(bob.page.getByRole("button", { name: "Proroga di 5 minuti", exact: true })).toHaveCount(0);
+    await expect(bob.page.getByRole("button", { name: /Proroga/ })).toHaveCount(0);
+    await expect(bob.page.getByRole("region", { name: "Verifica del carrello" })).toHaveCount(0);
+    await expect(bob.page.getByRole("dialog")).toHaveCount(0);
     await alice.page.goto(`${clientOrigin}/ordina/carrello`);
-    await expect(timer).toHaveAttribute("datetime", sharedExpiry);
-    expect((await snapshot(alice.page, id)).prices).toMatchObject({ expiresAt: sharedExpiry, canExtend: false });
+    await expect(timer).toHaveAttribute("datetime", individualExpiry!);
+    await expect(alice.page.getByText(/Prezzi garantiti/)).toHaveCount(0);
+    expect((await snapshot(alice.page, id)).prices).toMatchObject({ expiresAt: individualExpiry });
   } finally { await Promise.all([alice.context.close(), bob.context.close()]); }
 });
 
@@ -546,7 +521,7 @@ test("menu, carrello e checkout del creatore mantengono le azioni fisse su mobil
     };
     await page.evaluate(draft => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft })), cart);
     await page.goto(`${clientOrigin}/ordina/carrello`);
-    await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+    await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
     await page.goto(`${clientOrigin}/ordina/gruppo`);
     await invitation(page);
     await page.goto(`${clientOrigin}/ordina#il-menu`);
@@ -605,7 +580,7 @@ test("il carrello breve non duplica lo spazio sotto le scelte e il footer resta 
     ] };
     await page.evaluate(draft => localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft })), cart);
     await page.goto(`${clientOrigin}/ordina/carrello`);
-    await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+    await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
     await page.goto(`${clientOrigin}/ordina/gruppo`);
     await invitation(page);
     await page.goto(`${clientOrigin}/ordina/carrello`);

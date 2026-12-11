@@ -1,6 +1,6 @@
 # Ordine di gruppo
 
-Il gruppo operativo mostra a tutti i partecipanti la garanzia prezzi condivisa. La scadenza riaggiorna lo snapshot e il pagamento attende la revisione della parte non ancora pagata. I partecipanti possono prorogare o rinnovare il listino comune. Le scelte trasferite da un altro carrello passano da un riepilogo delle variazioni, collegato al listino osservato. Le quote già pagate e i tentativi da recuperare continuano a usare i propri importi. Copertura del trasferimento in `shared-cart-bootstrap.test.ts`.
+Il gruppo operativo mostra nel carrello soltanto icona e tempo residuo del listino condiviso, senza fasce, promesse sui prezzi, popup o comandi di proroga. La scadenza riaggiorna lo snapshot e il pagamento attende la revisione della parte non ancora pagata. Verifiche e variazioni sono inline; la conferma degli aggiornamenti rinnova il listino comune tramite il contratto esistente. Le scelte trasferite da un altro carrello passano dal riepilogo delle variazioni collegato al listino osservato. Quote già pagate e tentativi da recuperare conservano i propri importi. Copertura in `persistent-group.test.tsx` e `shared-cart-bootstrap.test.ts`.
 
 La presentazione iniziale attende identità e catalogo necessari senza header anticipati. Le quote pagate restano consultabili dai propri dati congelati; un errore iniziale mostra recupero senza una pizza perpetua. Refresh con dati validi mantengono la schermata e i pagamenti; il layout possiede il presentatore unico.
 

@@ -180,7 +180,7 @@ test("delivery reuses an older cart and recovers the original checkout request",
   await page.goto(`${clientOrigin}/ordina`);
   await page.goto(`${clientOrigin}/ordina/checkout`);
   await expect(page.getByRole("region", { name: "Garanzia prezzi", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   const address = page.getByLabel("Indirizzo completo", { exact: true });
   await expect(address).toHaveValue(savedAddress.text);
   await expect(page.getByRole("region", { name: "Riepilogo da confermare", exact: true })).toBeVisible();

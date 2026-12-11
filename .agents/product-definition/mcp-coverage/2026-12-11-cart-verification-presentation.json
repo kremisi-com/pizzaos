@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Presentazione neutra delle verifiche del carrello",
+      "reason": "Timer compatto, avvisi inline e rimozione delle promesse sui prezzi sono presentazione del sito cliente. I contratti economici e i tool MCP esistenti restano invariati.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/cart/components/cart-price-timer.tsx",
+          "digest": "6f3ba349437ca1f7513f6634ad69c312f762afc1d139466458ff34ae4cf407a4"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.module.css",
+          "digest": "9876a20972cbff5d9efe74e37a29296a64a6eaf89a29109a8a62c4db5b81f9ac"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.tsx",
+          "digest": "8ad2c07dbe4ed22f6708148a61ac3123c929fe73578756fe754f54e095acc1be"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "955039fef62b943213b9d6225ba8da8be4b136f0bcc3abf7a846da527f9ca408"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.module.css",
+          "digest": "e155610207263017b47e81a7f87b8d04bfbbc94090b44b93cf855e7889af49be"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "4a8fdc6ba2422b0f01d47ec78608c31c8bab1f0f49e77c42307af3d55a6413bd"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "9da2758b10d82967b939f878e06d3222c51657ed409d7c20b9166f3cffbc8df4"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "cc4d6af15a492ba14e322e1055bc17d88476cadf4ee6d55720a219e7ad3e6000"
+        }
+      ]
+    }
+  ]
+}

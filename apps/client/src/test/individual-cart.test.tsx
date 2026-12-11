@@ -38,7 +38,7 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
-  it("ripristina il prezzo garantito e chiede conferma del prezzo corrente dopo la scadenza", async () => {
+  it("ripristina il prezzo del carrello e chiede conferma del prezzo corrente dopo la scadenza", async () => {
     const { api, store } = fixture([{ ...pizza, priceCents: 1000 }]);
     const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";
     const lines = [{ productId: "pizza", quantity: 2, optionIds: [], notes: "Ben cotta" }];
@@ -57,14 +57,52 @@ describe("contratto della vista carrello individuale", () => {
     await domScreen.findByRole("timer");
     expect(domScreen.getAllByText(/16,00\s*€/).length).toBeGreaterThan(0);
     expect(readPrices).toHaveBeenCalledWith("roma", { token, action: "read", lines });
+    expect(domScreen.queryByRole("region", { name: "Verifica del carrello" })).toBeNull();
+    expect(domScreen.queryByRole("dialog")).toBeNull();
+    expect(domScreen.queryByRole("button", { name: /Proroga/ })).toBeNull();
     rendered.rerender(<IndividualOrderingScreen api={api} view="cart" refreshVersion={1} />);
     await domScreen.findByText(/Prima 8,00\s*€ · Ora 10,00\s*€/);
+    expect(domScreen.queryByRole("dialog")).toBeNull();
+    expect(domScreen.getByRole("timer").textContent).toBe("00:00");
     expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
-    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma i prezzi aggiornati" }));
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma gli aggiornamenti" }));
     await domScreen.findByRole("link", { name: /Vai al checkout/ });
     expect(readPrices).toHaveBeenCalledWith("roma", { token, action: "renew", revision: "expired", lines });
     expect(domScreen.getAllByText(/20,00\s*€/).length).toBeGreaterThan(0);
     expect(persistedCart()).toMatchObject({ priceToken: token, lines });
+  });
+
+  it.each([false, true])("riconcilia la conferma interrotta con commit=%s prima di permettere un altro invio", async committed => {
+    const { api, store } = fixture();
+    const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";
+    seed();
+    const cart = persistedCart();
+    window.localStorage.setItem(draftKey, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, priceToken: token } }));
+    const expired = { revision: "expired", expiresAt: new Date(Date.now() - 1000).toISOString(), canExtend: false,
+      reviewRequired: true, catalog: store, changes: [] };
+    const fresh = { ...expired, revision: "fresh", expiresAt: new Date(Date.now() + 900_000).toISOString(), reviewRequired: false };
+    let reconcile!: (value: typeof expired) => void;
+    const read = vi.fn<NonNullable<IndividualApi["cartPrices"]>>()
+      .mockResolvedValueOnce(expired)
+      .mockRejectedValueOnce(new Error("Risposta interrotta"))
+      .mockImplementationOnce(() => new Promise(resolve => { reconcile = resolve; }))
+      .mockResolvedValue(fresh);
+    api.cartPrices = read;
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    domFireEvent.click(await domScreen.findByRole("button", { name: "Conferma gli aggiornamenti" }));
+    await domWaitFor(() => expect(read).toHaveBeenCalledTimes(3));
+    expect(domScreen.getByRole("button", { name: "Conferma gli aggiornamenti" }).hasAttribute("disabled")).toBe(true);
+    expect(domScreen.queryByRole("link", { name: /Vai al checkout/ })).toBeNull();
+    expect(domScreen.queryByRole("dialog")).toBeNull();
+    reconcile(committed ? fresh : expired);
+    if (!committed) {
+      await domWaitFor(() => expect(domScreen.getByRole("button", { name: "Conferma gli aggiornamenti" }).hasAttribute("disabled")).toBe(false));
+      expect(domScreen.getByRole("alert").textContent).toContain("Non è stato possibile completare");
+      domFireEvent.click(domScreen.getByRole("button", { name: "Conferma gli aggiornamenti" }));
+    }
+    await domScreen.findByRole("link", { name: /Vai al checkout/ });
+    expect(read).toHaveBeenCalledTimes(committed ? 3 : 4);
+    expect(persistedCart().lines).toEqual(cart.lines);
   });
 
   it("mostra il carrello anche mentre lo storico autenticato resta in attesa", async () => {

@@ -127,7 +127,7 @@ test("il carrello attende un catalogo lento senza mostrare identificativi o fals
   await expect(page.getByRole("heading", { name: "Pizza", exact: true })).toBeVisible();
   await expect(page.getByLabel("Note per Pizza", { exact: true })).toHaveValue("Ben cotta");
   await expect(page.getByText("Caricamento del carrello…", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   await expect(page.getByRole("link", { name: /Vai al checkout/ })).toBeVisible();
   await expect(page.getByText(/non più/)).toHaveCount(0);
 });
@@ -203,7 +203,7 @@ test("il checkout resta ancorato sopra la navigazione e il riepilogo è leggibil
     localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: draft }));
   }, cart);
   await page.goto(`${clientOrigin}/ordina/carrello`);
-  await page.getByRole("button", { name: "Conferma i prezzi aggiornati", exact: true }).click();
+  await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   for (const viewport of [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => window.scrollTo(0, 0));

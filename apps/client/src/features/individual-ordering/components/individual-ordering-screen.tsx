@@ -92,7 +92,6 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const [priceReadFailed, setPriceReadFailed] = useState(false);
   const [priceActionFailure, setPriceActionFailure] = useState<{ token: string; revision: string; message: string; reconciling: boolean } | null>(null);
   const actionFailure = priceActionFailure?.token === cart.priceToken ? priceActionFailure : null;
-  const [dismissedExpiry, setDismissedExpiry] = useState<string>();
   const [priceVersion, setPriceVersion] = useState(0);
   const requestPricingRefresh = useCallback(() => setPriceVersion(version => version + 1), []);
   const priceExpired = useCartPriceExpiry(priceView?.expiresAt, requestPricingRefresh);
@@ -594,7 +593,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const priceControlsBusy = priceBusy || busy || !contextReady || Boolean(attempt) || Boolean(actionFailure?.reconciling);
   const pricePanel = view !== "menu" && api.cartPrices && cart.lines.length > 0 && (priceView || priceReadFailed) && <CartPrices
     prices={priceReadFailed || (priceExpired && !expiryReviewReady) ? null : priceView} expired={priceExpired}
-    busy={priceControlsBusy} noticesOnly={view === "cart"}
+    busy={priceControlsBusy} noticesOnly={view === "cart"} error={actionFailure?.message}
     onRenew={() => void changePrices("renew")}
     onReview={change => { if (change.lineIndex !== undefined) void changePrices("review", change.lineIndex); }}
     onClear={view === "cart" ? undefined : () => changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined })}
@@ -602,13 +601,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     reviewLink={view === "checkout" ? "/ordina/carrello" : undefined} />;
   const expiresAt = priceView?.expiresAt;
   const expiryKey = `${cart.priceToken}:${expiresAt}`;
-  const showExpiry = priceExpired && dismissedExpiry !== expiryKey;
   const cartTimer = view === "cart" && expiresAt && cart.priceToken && <CartPriceTimer key={expiryKey}
-    expiresAt={expiresAt} token={cart.priceToken} canExtend={Boolean(priceView?.canExtend && !attempt)}
-    busy={priceControlsBusy} expired={priceExpired} expiredPricing={showExpiry ? pricePanel : undefined}
-    onCloseExpiry={priceReadFailed || (expiryReviewReady && priceView?.reviewRequired) ? () => { if (!priceBusy) setDismissedExpiry(expiryKey); } : undefined}
-    onExtend={() => void changePrices("extend")} onRetry={priceReadFailed ? requestPricingRefresh : undefined}
-    error={actionFailure?.message} />;
+    expiresAt={expiresAt} expired={priceExpired} />;
 
   if (confirmation && view !== "all") {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
@@ -622,7 +616,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
     && !priceReadFailed && !attempt && !pendingOrder && !error) {
-    return <PizzaLoading label="Verifica dei prezzi del carrello…" />;
+    return <PizzaLoading label="Verifica del carrello in corso…" />;
   }
 
   return <>
@@ -649,7 +643,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "all" && pricePanel}
       {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || priceBusy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion}
-        pricing={showExpiry ? undefined : pricePanel} priceTimer={cartTimer} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
+        pricing={pricePanel} priceTimer={cartTimer} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
       {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
         pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}

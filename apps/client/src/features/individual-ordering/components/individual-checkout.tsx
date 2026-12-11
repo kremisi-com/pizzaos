@@ -99,7 +99,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!hasLines) reason = "Il carrello è vuoto. Scegli dal menu.";
   else if (!store) reason = "Caricamento della sede…";
   else if (!store.acceptingOrders) reason = "Gli ordini sono temporaneamente sospesi.";
-  else if (pricesBlocked) reason = "Verifica i prezzi del carrello prima di confermare.";
+  else if (pricesBlocked) reason = "Verifica il carrello prima di confermare.";
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";

@@ -73,7 +73,7 @@ it("il menu recuperato attende il listino della garanzia prima di mostrare le ca
   renderDom(<IndividualOrderingScreen api={api} view="menu" />);
   await domWaitFor(() => expect(api.cartPrices).toHaveBeenCalledWith(store.id, expect.objectContaining({ action: "read", token })));
   expect(domScreen.queryByRole("button", { name: "Aggiungi Pizza" })).toBeNull();
-  expect(domScreen.getByText("Verifica dei prezzi del carrello…")).toBeTruthy();
+  expect(domScreen.getByText("Verifica del carrello in corso…")).toBeTruthy();
   const protectedCatalog = { ...store, products: [{ ...store.products[0], priceCents: 450 }] };
   await act(async () => finish({ revision: "protected-read", expiresAt: new Date(Date.now() + 900_000).toISOString(),
     canExtend: true, reviewRequired: false, lineAmounts: [{ lineIndex: 0, unitCents: 450 }], changes: [], catalog: protectedCatalog }));
