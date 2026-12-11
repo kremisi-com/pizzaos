@@ -7,6 +7,7 @@ export interface StorePromotionContent {
   title: string; caption: string; description: string; productId: string;
   imageId: string | null; imagePosition: { x: number; y: number };
   offer: StorePromotionOffer; startsAt: string | null; endsAt: string | null; inHome: boolean;
+  audience?: "public" | "monthly-award";
 }
 export interface StorePromotion {
   id: string; storeId: string; revision: number; draft: StorePromotionContent;
@@ -16,7 +17,11 @@ export interface PublicStorePromotion extends StorePromotionContent { id: string
 export interface StorePromotionCollection { items: StorePromotion[]; homeOrder: string[]; }
 export type StorePromotionChanges = { [K in keyof StorePromotionContent]?: { expected: StorePromotionContent[K]; value: StorePromotionContent[K] } };
 export interface StorePromotionMutation { changes: StorePromotionChanges; }
-export interface StorePromotionContext { promotion: PublicStorePromotion; catalog: IndividualStore; catalogRevision: string; }
+export interface StorePromotionContext {
+  promotion: PublicStorePromotion; catalog: IndividualStore; catalogRevision: string;
+  recoveredActivation?: StorePromotionActivation;
+  recoveredGroupId?: string;
+}
 export interface StorePromotionActivation {
   id: string; promotion: PublicStorePromotion; line: IndividualLine;
 }
@@ -41,6 +46,7 @@ export interface StorePromotionsAdminApi {
  * distinct activations. A line with activationId can be reconfigured within the original allowed choices.
  */
 export interface StorePromotionsClientApi {
+  awards?(storeId: string): Promise<import("./marketing-automations").CustomerOfMonthOffer[]>;
   list(storeId: string): Promise<PublicStorePromotion[]>;
   /** One-shot clock boundary refresh; future promotion content is never exposed. */
   schedule?(storeId: string): Promise<{ items: PublicStorePromotion[]; nextChangeAt: string | null; serverNow?: string }>;

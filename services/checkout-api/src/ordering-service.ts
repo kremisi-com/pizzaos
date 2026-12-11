@@ -1,5 +1,5 @@
 import { isStoreClientPalette } from "./store-client-palette";
-import { activationIn, activatedProducts, activeOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
+import { activationIn, activatedProducts, activePublicOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
 import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
 import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
 import { applyPublishedSuggestions, validatePublishedSuggestions } from "./published-product-suggestions";
@@ -1529,7 +1529,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             }
             const promotions = offerCollection(state, store.id).items;
             const at = now();
-            if (!input.promotionIds.every(id => promotions.some(item => item.id === id && item.published?.inHome && activeOffer(item, at)))) {
+            if (!input.promotionIds.every(id => promotions.some(item => item.id === id && item.published?.inHome && activePublicOffer(item, at)))) {
               fail("revision_conflict", "I banner pubblicati sono cambiati. Ripeti la verifica anonima.");
             }
             requireRestaurantOrderAccess(state, store.id);

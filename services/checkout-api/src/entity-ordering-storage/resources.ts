@@ -20,6 +20,7 @@ export function recoversOrderingRequest(materialized: MaterializedOrdering): boo
 export function selectionIsValid(input: OrderingSelection | undefined): asserts input is OrderingSelection {
   if (!input || typeof input !== "object" || typeof input.kind !== "string" || typeof input.operation !== "string") throw orderingSelectionError();
   const operations: Record<string, readonly string[]> = {
+    "customer-of-month": ["rank", "award"],
     classification: ["read", "write"],
     "store-offers": ["read", "write", "activate"],
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
@@ -36,6 +37,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
   const required: Partial<Record<OrderingSelection["kind"], readonly string[]>> = { preferences: ["customerId"], site: ["subdomain"], store: ["storeId"], pricing: ["storeId"], checkout: ["storeId"], order: ["orderId"], "group-context": ["storeId"], group: ["groupId"], groups: ["storeId"], promotions: ["storeId"], email: ["orderId", "recipientHash"], "email-list": ["storeId"], analytics: ["storeId"] };
   const values = input as unknown as Record<string, unknown>;
   if (input.kind === "classification" && (typeof input.storeId !== "string" || !input.storeId)) throw orderingSelectionError();
+  if (input.kind === "customer-of-month" && (typeof input.storeId !== "string" || !input.storeId)) throw orderingSelectionError();
   for (const field of required[input.kind] ?? []) if (typeof values[field] !== "string" || !values[field]) throw orderingSelectionError();
   for (const field of ["requests", "creates", "principals"]) if (values[field] !== undefined && !Array.isArray(values[field])) throw orderingSelectionError();
   if (input.plan && (!Array.isArray(input.plan.ingredientIds) || !Array.isArray(input.plan.slotIds) || typeof input.plan.configurationRevision !== "string")) throw orderingSelectionError();
@@ -63,9 +65,10 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     const maintenanceEdit = selection.kind === "maintenance" && ["cleanup", "import"].includes(selection.operation);
     const edit = maintenanceEdit || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
-    add(mapRef("storeOffers", storeId), selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
+    const awarding = selection.kind === "customer-of-month" && selection.operation === "award";
+    add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
-    add({ namespace: "ordering-promotion-configuration", id: storeId }, selection.kind === "promotions" && ["save-program", "save-coupon", "automatic-coupon"].includes(selection.operation) ? "exclusive" : "shared");
+    add({ namespace: "ordering-promotion-configuration", id: storeId }, awarding || selection.kind === "promotions" && ["save-program", "save-coupon", "automatic-coupon"].includes(selection.operation) ? "exclusive" : "shared");
     if (selection.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId) add({ namespace: "ordering-customer-completion", id: compositeId(storeId, selection.customerId) });
     if (selection.kind === "store" && ["save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-remove", "save"].includes(selection.operation)) add(mapRef("menuDrafts", storeId));
     if (maintenanceEdit) add(mapRef("menuDrafts", storeId));

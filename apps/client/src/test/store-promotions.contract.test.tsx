@@ -44,6 +44,33 @@ describe("attivazione promozionale dal dettaglio", () => {
     await screen.findByText("Promozione non disponibile"); expect(f.onAdd).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Recupera aggiunta" })).toBeNull();
   });
+
+  it("recupera l’attivazione del premio già confermata senza crearne una nuova", async () => {
+    const reward: PublicStorePromotion = { ...item, id: "award", audience: "monthly-award", inHome: false };
+    const recovered = { ...grant, promotion: reward };
+    const f = fixture([]);
+    vi.mocked(f.api.context).mockResolvedValue({ promotion: reward, catalog, catalogRevision: "catalog-v1", recoveredActivation: recovered });
+    const onAdd = vi.fn(async () => {});
+    renderDom(<StorePromotionsScreen api={f.api} storeId="store-a" promotionId={reward.id} onAdd={onAdd} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Recupera aggiunta" }));
+    await screen.findByText("Promozione aggiunta al carrello.");
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith(recovered);
+    expect(f.api.activate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Aggiungi un’altra promozione" })).toBeNull();
+  });
+
+  it("evita di aggiungere in un altro carrello il premio già vincolato a un gruppo", async () => {
+    const reward: PublicStorePromotion = { ...item, id: "award", audience: "monthly-award", inHome: false };
+    const f = fixture([]);
+    vi.mocked(f.api.context).mockResolvedValue({ promotion: reward, catalog, catalogRevision: "catalog-v1",
+      recoveredActivation: { ...grant, promotion: reward }, recoveredGroupId: "group-a" });
+    const onAdd = vi.fn(async () => {});
+    renderDom(<StorePromotionsScreen api={f.api} storeId="store-a" promotionId={reward.id} groupId="group-b" onAdd={onAdd} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Recupera aggiunta" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
 });
 function fixture(items: PublicStorePromotion[]) {
   const api: StorePromotionsClientApi = {

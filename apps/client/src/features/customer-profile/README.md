@@ -12,4 +12,6 @@ I piani usano acquisto separato: preparazione server idempotente, condizioni acq
 
 Lo switch temporaneo «posizione rider simulata» è in **Accesso e account**. È spento di default. La preferenza di collaudo si conserva nel browser per il solo account corrente. Spegnerla ripristina la lettura del GPS reale della consegna. [Tracking negli ordini](../orders/README.md)
 
+In **Fedeltà e vantaggi** il cliente del mese trova il coupon personale nel wallet oppure l'offerta assegnata con il collegamento al configuratore della stessa sede. La lista è restituita per l'account autenticato e riletta al cambio sede o su invalidazione. [Requisiti](../../../../../.agents/design/2026-12-11-customer-of-month/design.md).
+
 Comportamento e limiti: [flusso proprietario](../../../../../.agents/product-definition/flows/customer-profile.md). Test indipendenti in `src/test/customer-profile-complete.contract.test.tsx`; prova browser `pnpm exec playwright test --config playwright.checkout-profile.config.ts` dalla root. Le fixture non attestano Stripe/email/push reali.

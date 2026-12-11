@@ -596,6 +596,10 @@ Coupon dopo ordine soltanto insieme alla richiesta recensione già prevista: ste
 
 Tre orari per sede distinti, inizialmente 10:00: inattività, compleanno e recensione. Compleanno assegna subito nella finestra, messaggio al prossimo orario utile dentro la finestra; campagne manuali mantengono data/ora. Modifiche e disattivazione fermano solo nuove programmazioni; pendenti conservano configurazione/orario e ricontrollano idoneità, consensi e modello. Questa scelta estende la precedente decisione sulla richiesta recensione; raccolta/moderazione delle recensioni resta esclusa. [Flusso proprietario](flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine), [SDD](../design/2026-12-04-marketing-automations/design.md). Nessuna attivazione, migrazione remota, spedizione reale o pubblicazione online implicita.
 
+## Cliente del mese — 11 dicembre 2026
+
+Andrea sceglie i punti guadagnati nel mese precedente, poi il numero di ordini e l'istante di raggiungimento del punteggio. Partecipano solo account raggiungibili con email o push promozionale e sono ammesse vittorie consecutive. Il gestore può scegliere un coupon personale oppure una promozione pubblicata come modello riservato, per una sola unità al vincitore. [Flusso](flows/promotions-and-loyalty.md#cliente-del-mese) · [SDD](../design/2026-12-11-customer-of-month/design.md).
+
 ## Conflitti del checkout di gruppo — 5 dicembre 2026
 
 Andrea approva la verifica della personalizzazione rifiutata e la correzione del checkout di gruppo: **Correggi il carrello** per i conflitti delle scelte, retry soltanto per errori tecnici. Le scelte non vengono sostituite automaticamente. [Flusso proprietario](flows/group-ordering.md#verifica-implicita-del-checkout-finale).

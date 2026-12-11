@@ -6,6 +6,7 @@ import type { ImageGenerationService } from "../image-generation/contract";
 import type { GroupAccess } from "../group/group-service";
 import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-images";
 import { OrderingError } from "../ordering-service";
+import { isMonthlyOfferId } from "./state";
 export function offerGuestCapability(request: FastifyRequest): string | undefined {
   const raw = request.headers.cookie?.split(";").map(part => part.trim()).find(part => part.startsWith("pizzaos-group-access="))?.slice("pizzaos-group-access=".length);
   try { const value = raw && decodeURIComponent(raw); return value && /^[A-Za-z0-9_-]{32,100}$/.test(value) ? value : undefined; } catch { return undefined; }
@@ -28,13 +29,17 @@ export function registerStorePromotionRoutes(app: FastifyInstance, options: { of
     });
     routes.get<{ Params: { id: string } }>(base, request => options.offers.list(request.params.id));
     routes.get<{ Params: { id: string } }>(`${base}/schedule`, request => options.offers.schedule(request.params.id));
+    routes.get<{ Params: { id: string } }>(`${base}/awards`, async request => options.offers.awards(await options.authenticate(request), request.params.id));
     routes.get<{ Params: { id: string } }>(`${base}/admin`, async request => options.offers.adminList(await options.authenticate(request), request.params.id));
     routes.post<{ Params: { id: string }; Body: { requestId: string; duplicateId?: string } }>(`${base}/admin`, async request => options.offers.create(await options.authenticate(request), request.params.id, request.body));
     routes.patch<{ Params: { id: string; promotionId: string }; Body: StorePromotionMutation }>(`${base}/:promotionId/admin`, async request => options.offers.save(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.post<{ Params: { id: string; promotionId: string }; Body: { revision: number } }>(`${base}/:promotionId/publish`, async request => options.offers.publish(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.post<{ Params: { id: string; promotionId: string }; Body: { revision: number } }>(`${base}/:promotionId/suspend`, async request => options.offers.suspend(await options.authenticate(request), request.params.id, request.params.promotionId, request.body));
     routes.put<{ Params: { id: string }; Body: { expected: string[]; value: string[] } }>(`${base}/order`, async request => options.offers.reorder(await options.authenticate(request), request.params.id, request.body));
-    routes.get<{ Params: { id: string; promotionId: string } }>(`${base}/:promotionId/context`, request => options.offers.context(request.params.id, request.params.promotionId));
+    routes.get<{ Params: { id: string; promotionId: string } }>(`${base}/:promotionId/context`, async request => {
+      const { id, promotionId } = request.params;
+      return options.offers.context(id, promotionId, isMonthlyOfferId(promotionId) ? await options.authenticate(request) : null);
+    });
     routes.post<{ Params: { id: string; promotionId: string }; Body: { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string } }>(`${base}/:promotionId/activate`, async (request, reply) => options.offers.activate(await access(request, reply), request.params.id, request.params.promotionId, request.body));
     routes.get<{ Params: { id: string; activationId: string } }>("/v1/pilot/stores/:id/offer-activations/:activationId/context", async (request, reply) => options.offers.activationContext(await access(request, reply), request.params.id, request.params.activationId));
     routes.post<{ Params: { id: string }; Body: Buffer }>("/v1/pilot/stores/:id/offer-images", { bodyLimit: MENU_IMAGE_BODY_LIMIT }, async request => {

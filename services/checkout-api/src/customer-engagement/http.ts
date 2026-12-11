@@ -1,4 +1,4 @@
-import type { CustomerBirthdayCampaign, CustomerCampaignInput, CustomerCommunicationMutation, CustomerFieldChange, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaignInput, CustomerCommunicationMutation, CustomerFieldChange, CustomerOfMonthMutation, IndividualActor } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CustomerEngagementService } from "./contract";
 import { OrderingError } from "../ordering-service";
@@ -34,6 +34,12 @@ export function registerCustomerEngagementRoutes(app: FastifyInstance, options: 
     routes.get<{ Params: { id: string } }>(`${base}/marketing-automations`, async request => engagement.automation(await options.authenticate(request), request.params.id));
     routes.patch<{ Params: { id: string }; Body: import("@pizzaos/domain").CustomerMarketingAutomationMutation }>(`${base}/marketing-automations`, async request => engagement.saveAutomation(await options.authenticate(request), request.params.id, request.body));
     routes.get<{ Params: { id: string } }>(`${base}/marketing-automations/deliveries`, async request => engagement.automationDeliveries(await options.authenticate(request), request.params.id));
+    routes.get<{ Params: { id: string } }>(`${base}/marketing-automations/customer-of-month`, async request =>
+      engagement.customerOfMonth(await options.authenticate(request), request.params.id));
+    routes.patch<{ Params: { id: string }; Body: CustomerOfMonthMutation }>(`${base}/marketing-automations/customer-of-month`, async request =>
+      engagement.saveCustomerOfMonth(await options.authenticate(request), request.params.id, request.body));
+    routes.get<{ Params: { id: string } }>(`${base}/marketing-automations/customer-of-month/results`, async request =>
+      engagement.customerOfMonthResults(await options.authenticate(request), request.params.id));
     routes.patch<{ Params: { id: string }; Body: import("@pizzaos/domain").CustomerReviewRequestMutation }>(`${base}/review-request`, async request => engagement.saveReviewRequest(await options.authenticate(request), request.params.id, request.body));
     routes.put<{ Params: { id: string }; Body: CustomerBirthdayCampaign }>(`${base}/birthday-campaign`, async request => engagement.saveBirthday(await options.authenticate(request), request.params.id, request.body));
   });

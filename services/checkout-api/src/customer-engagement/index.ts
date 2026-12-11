@@ -5,6 +5,7 @@ import type { CustomerEngagementOptions, CustomerEngagementService } from "./con
 import { EngagementConsentChangedError } from "./repository";
 import { createReviewRequestService } from "./review-requests";
 import { createInactivityService } from "./inactivity";
+import { createCustomerOfMonthService } from "./customer-of-month";
 import { readAutomationConfiguration, saveAutomationConfiguration, defaultAutomationConfiguration, automationConfigurationDocument } from "./automation-configuration";
 import { nextMarketingAt } from "./marketing-calendar";
 export { nextMarketingAt, marketingLocalDate } from "./marketing-calendar";
@@ -16,6 +17,7 @@ export { EngagementConsentChangedError } from "./repository";
 export { registerCustomerEngagementRoutes } from "./http";
 export { createCustomerDirectory } from "./directory";
 export { createCustomerCouponGateway } from "./customer-coupons";
+export { createCustomerOfMonthGateway, createCustomerOfMonthOrderingHooks } from "./customer-of-month-ordering";
 export { createCustomerCampaignSender } from "./sender";
 export { createCustomerEngagementAdmission } from "./admission";
 export { registerCustomerEngagementExecutor } from "./registry";
@@ -67,6 +69,7 @@ function localMidnight(date: string, timeZone: string): string {
 export function createCustomerEngagementService(options: CustomerEngagementOptions): CustomerEngagementService {
   const reviews = createReviewRequestService(options);
   const inactivity = createInactivityService(options);
+  const monthly = createCustomerOfMonthService(options);
   const { repository, profiles, directory, coupons, sender } = options; const now = options.now ?? (() => new Date());
   async function preferences(customer: IndividualActor, storeId: string) {
     identifier(storeId); await directory.store(storeId);
@@ -129,6 +132,21 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
     if (result === "rejected") await dispatchOne(storeId, id, customerId);
   }
   const service: CustomerEngagementService = {
+    async customerOfMonth(actor, storeId) {
+      await operator(actor, storeId);
+      return monthly.configuration(storeId);
+    },
+    async saveCustomerOfMonth(actor, storeId, input) {
+      const authorized = await operator(actor, storeId);
+      const { timeZone } = await directory.store(storeId);
+      return monthly.save(authorized, storeId, input, timeZone);
+    },
+    async customerOfMonthResults(actor, storeId) {
+      await operator(actor, storeId);
+      return monthly.results(storeId);
+    },
+    runCustomerOfMonth: storeId => monthly.run(storeId),
+    nextCustomerOfMonthRun: (storeId, generation) => monthly.next(storeId, generation),
     async automation(actor, storeId) { await operator(actor, storeId); return readAutomationConfiguration(repository, storeId); },
     async saveAutomation(actor, storeId, input) { const admin = await operator(actor, storeId); const { timeZone } = await directory.store(storeId); return saveAutomationConfiguration(repository, admin, storeId, input, options.admit, now(), timeZone); },
     async automationDeliveries(actor, storeId) {

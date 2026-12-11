@@ -59,6 +59,27 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
     return () => { active = false; if (timer !== undefined) clearTimeout(timer); };
   }, [api, storeId, promotionId, retry, listVersion]);
 
+  function finishAdd() {
+    if (!promotionId) return;
+    try { sessionStorage.removeItem(pendingKey(storeId, promotionId)); } catch { /* The cart recognizes the confirmed activation by ID. */ }
+    if (alive.current) { setPending(null); setAdded(true); }
+  }
+
+  async function recoverActivation(activation: StorePromotionActivation) {
+    if (!onAdd || inFlight.current || disabled) return;
+    if (context?.recoveredGroupId && context.recoveredGroupId !== groupId) {
+      setError("La promozione appartiene a un altro carrello condiviso.");
+      return;
+    }
+    inFlight.current = true; setBusy(true); setError(""); setConfiguring(false);
+    try {
+      await onAdd(activation);
+      finishAdd();
+    } catch (failure) {
+      if (alive.current) setError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare l’aggiunta.");
+    } finally { inFlight.current = false; if (alive.current) setBusy(false); }
+  }
+
   async function add(input: Pending) {
     if (!promotionId || !onAdd || inFlight.current || disabled) return;
     if (input.groupId !== groupId) { setError("Il carrello è cambiato. Recupera le tue scelte prima di continuare."); return; }
@@ -70,26 +91,32 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
       confirmed = true;
       if (!alive.current) return;
       await onAdd(activation);
-      try { sessionStorage.removeItem(pendingKey(storeId, promotionId)); } catch { /* A recovered duplicate is recognized by activation id. */ }
-      if (alive.current) { setPending(null); setAdded(true); }
+      finishAdd();
     } catch (failure) {
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-      if (!confirmed && ["revision_conflict", "customization_changed", "not_found", "product_unavailable", "invalid_input", "forbidden", "group_closed", "slot_unavailable"].includes(code)) {
+      const alreadyActivated = code === "idempotency_conflict" && context?.promotion.audience === "monthly-award";
+      if (!confirmed && (alreadyActivated || ["revision_conflict", "customization_changed", "not_found", "product_unavailable", "invalid_input", "forbidden", "group_closed", "slot_unavailable"].includes(code))) {
         try { sessionStorage.removeItem(pendingKey(storeId, promotionId)); } catch { /* No activation was confirmed. */ }
         if (alive.current) setPending(null);
       }
-      if (alive.current) setError(failure instanceof Error ? failure.message : "Esito da verificare. Riprova l’aggiunta originale.");
+      if (alive.current) {
+        if (alreadyActivated) setRetry(value => value + 1);
+        else setError(failure instanceof Error ? failure.message : "Esito da verificare. Riprova l’aggiunta originale.");
+      }
     } finally { inFlight.current = false; if (alive.current) setBusy(false); }
   }
 
   const promotion = context?.promotion;
+  const reserved = promotion?.audience === "monthly-award";
+  const recovered = context?.recoveredActivation;
   const catalog = context && promotionPreviewCatalog(context.catalog, context.promotion);
   const product = catalog?.products.find(item => item.id === promotion?.productId);
+  const backPath = reserved ? "/ordina/profilo" : "/ordina/promozioni";
   return <main className={styles.page}>
-    <a href={promotionId ? `/ordina/promozioni?sede=${encodeURIComponent(storeId)}` : "/ordina"}>← {promotionId ? "Promozioni" : "Menu"}</a>
+    <a href={promotionId ? `${backPath}?sede=${encodeURIComponent(storeId)}${reserved ? "#fedelta" : ""}` : "/ordina"}>← {promotionId ? reserved ? "Fedeltà e vantaggi" : "Promozioni" : "Menu"}</a>
     {loading && <PizzaLoading label="Caricamento delle promozioni…" />}
     {error && <div role="alert" className={styles.error}><p>{error}</p>{!pending && <button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento</button>}</div>}
-    {pending && <div className={styles.notice}><p>Un’aggiunta è da completare. Recupera il tentativo originale prima di scegliere un’altra offerta.</p>
+    {pending && !recovered && <div className={styles.notice}><p>Un’aggiunta è da completare. Recupera il tentativo originale prima di scegliere un’altra offerta.</p>
       <button className={styles.primary} type="button" disabled={busy || disabled} onClick={() => void add(pending)}>{busy ? "Verifica dell’aggiunta…" : "Recupera aggiunta"}</button></div>}
     {!promotionId && !loading && <><h1>Promozioni</h1>{!items.length && !error && <p>Non ci sono promozioni disponibili.</p>}
       <div className={styles.list}>{items.map(item => <a className={styles.banner} key={item.id} href={`/ordina/promozioni/${encodeURIComponent(item.id)}?sede=${encodeURIComponent(storeId)}`}>
@@ -105,12 +132,14 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
         <p>{product?.name}</p>{promotion.offer.kind !== "price" && <p>Extra e supplementi esclusi.</p>}
         {product && context && <p>Prezzo base in promozione: {promotionMoney(promotionUnitPrice(context.catalog, promotion, product.priceCents))}</p>}
       </div>
-      {!pending && !added && <button className={styles.primary} type="button" disabled={busy || disabled || !product?.available || !catalog?.acceptingOrders || !onAdd}
+      {recovered && !added && <button className={styles.primary} type="button" disabled={busy || disabled || !onAdd}
+        onClick={() => void recoverActivation(recovered)}>{busy ? "Verifica dell’aggiunta…" : "Recupera aggiunta"}</button>}
+      {!recovered && !pending && !added && <button className={styles.primary} type="button" disabled={busy || disabled || !product?.available || !catalog?.acceptingOrders || !onAdd}
         onClick={() => setConfiguring(true)}>Attiva promozione</button>}
       {product && !product.available && <p role="status">Il prodotto non è attualmente disponibile.</p>}
     </>}
     {added && <div className={styles.notice} role="status"><p>Promozione aggiunta al carrello.</p><a href="/ordina/carrello">Vai al carrello →</a>
-      {promotion && <button className={styles.edit} type="button" onClick={() => { setAdded(false); setConfiguring(true); }}>Aggiungi un’altra promozione</button>}</div>}
+      {promotion && !reserved && <button className={styles.edit} type="button" onClick={() => { setAdded(false); setConfiguring(true); }}>Aggiungi un’altra promozione</button>}</div>}
     {configuring && catalog && product && <MenuProductConfigurator store={catalog} product={product} quantity={1} quantityLimit={1} avoid={[]} disabled={busy || disabled}
       unitPrice={original => promotion && context ? promotionUnitPrice(context.catalog, promotion, original) : original}
       onClose={() => setConfiguring(false)} onSave={line => { if (promotion && context) void add({ requestId: crypto.randomUUID(), expectedRevision: promotion.revision, expectedCatalogRevision: context.catalogRevision, line: { ...line, quantity: 1 }, ...(groupId ? { groupId } : {}) }); }} />}

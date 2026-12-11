@@ -1,6 +1,6 @@
 // Independent acceptance tests: approved requirements/public contracts only.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CustomerAccountProfile, CustomerCommunicationPreferences, PhoneVerification, PhoneVerificationStart } from "@pizzaos/domain";
+import type { CustomerAccountProfile, CustomerCommunicationPreferences, CustomerOfMonthOffer, PhoneVerification, PhoneVerificationStart } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { FoodProfileShell } from "../composition/food-profile-shell";
 
@@ -19,6 +19,7 @@ function fixture(verificationEnabled = false) {
     state.profile.phoneVerificationStatus = "legacy";
   }
   const writes: unknown[] = [];
+  const awards: Record<string, CustomerOfMonthOffer[]> = {};
   const verificationRequests: PhoneVerificationStart[] = [];
   let challenge: PhoneVerification | null = null;
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -60,6 +61,7 @@ function fixture(verificationEnabled = false) {
     const storeId = url.includes("store-b") ? "store-b" : "store-a";
     if (url.endsWith("/loyalty")) return reply({ storeId, program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
     if (url.endsWith("/customer-coupons")) return reply([{ id: "coupon-a", code: "PERSONALE", kind: "percent", value: 1000, startsAt: null, endsAt: "2027-01-01T00:00:00Z", minimumCents: 0, productIds: [], personal: true, available: true }]);
+    if (url.endsWith("/offers/awards")) return reply(awards[storeId] ?? []);
     if (url.endsWith("/customer-communications")) {
       const current = state.preferences[storeId] ??= { email: false, push: false };
       if (method === "PATCH") {
@@ -81,7 +83,7 @@ function fixture(verificationEnabled = false) {
     throw new Error(`Unexpected request: ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetcher);
-  return { state, writes, fetcher, verificationRequests };
+  return { state, writes, awards, fetcher, verificationRequests };
 }
 function openSection(text: string) {
   const summary = [...document.querySelectorAll("summary")].find(element => element.textContent?.includes(text));
@@ -95,6 +97,19 @@ async function ready() {
 afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
 describe("profilo mobile completo: contratto indipendente", () => {
+  it("mostra l’offerta assegnata in Fedeltà e vantaggi preservando la sede al passaggio al dettaglio", async () => {
+    const f = fixture();
+    f.awards["store-a"] = [{ id: "award-a", title: "Menu del mese", endsAt: "2030-01-15T09:00:00Z", available: true, activationId: null }];
+    renderDom(<FoodProfileShell />);
+    await ready();
+    openSection("Fedeltà e vantaggi");
+    const link = await screen.findByRole("link", { name: "Apri promozione" });
+    expect(link.getAttribute("href")).toBe("/ordina/promozioni/award-a?sede=store-a");
+    fireEvent.change(screen.getByLabelText("Sede"), { target: { value: "store-b" } });
+    await waitFor(() => expect(f.fetcher).toHaveBeenCalledWith(`${base}/stores/store-b/offers/awards`, expect.objectContaining({ method: "GET" })));
+    expect(screen.queryByText("Menu del mese")).toBeNull();
+  });
+
   it("verifica il candidato senza salvare prima della conferma unica dei dati personali", async () => {
     const f = fixture(true); renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });

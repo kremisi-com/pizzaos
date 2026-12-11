@@ -13,6 +13,7 @@ import { cloneOrderingValue, observeBatch } from "./diagnostics";
 import { orderingQueueSpecs, readOrderingQueueContexts } from "./queue-state";
 import { customerMembershipKey } from "../customer-memberships";
 import { linkedCustomerAccountsSql } from "../customer-classification";
+import { monthlyOfferActivationId } from "../store-promotions/state";
 export { observeBatch } from "./diagnostics";
 
 const object = (value: JsonValue | undefined): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -250,6 +251,10 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     }
     await loadRows("ordering-groupPaymentNotifications", "group_id=$2", [groupId]);
     await loadRows("ordering-operationalEmails-messages", "order_id=$2", [groupId]);
+    if (selection.kind === "group" && ["cancel", "refund", "reconcile", "settlement"].includes(selection.operation)) {
+      // The awarded line may have been removed while a refund was uncertain.
+      await loadRows("ordering-offerActivations", "group_id=$2 AND document#>>'{value,promotion,audience}'='monthly-award'", [groupId]);
+    }
   }
   for (const orderId of orderIds) {
     loadedOrderIds.add(orderId); await loadMap("orders", orderId);
@@ -285,6 +290,12 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     if (selection.kind === "store-offers" && selection.activationId) await loadMap("offerActivations", selection.activationId);
     const activationIds = new Set<string>();
     for (const id of selection.offerActivationIds ?? []) activationIds.add(id);
+    if (selection.kind === "store-offers" && selection.offerAwardList && selection.actorId) {
+      const awards = object(object(object(state.storeOffers)[storeId]).monthlyAwards);
+      for (const [awardId, award] of Object.entries(awards)) {
+        if (object(award).customerId === selection.actorId) activationIds.add(monthlyOfferActivationId(storeId, awardId));
+      }
+    }
     const inspectOfferLines = (value: JsonValue | undefined) => {
       if (Array.isArray(value)) for (const line of value) { const id = string(object(line).promotionActivationId); if (id) activationIds.add(id); }
     };

@@ -10,4 +10,6 @@ Il percorso conferma una unità per attivazione con requestId persistito come co
 
 Le righe promozionali non vengono accorpate né aumentate in quantità; ogni nuova unità passa da nuova attivazione. La modifica recupera i prodotti e i prezzi congelati, mantenendo identificativo e quantità. Disponibilità e totale restano verificati dal servizio. Le letture tardive e i risultati di un'altra risorsa sono scartati.
 
+Il dettaglio di un premio **Cliente del mese** si apre dal profilo e recupera l'eventuale attivazione già confermata. Riaggiungere la stessa unità conserva l'identificativo, evita il duplicato e verifica il vincolo al gruppo prima di comporre il carrello. Il servizio garantisce l'accesso riservato e l'utilizzo singolo.
+
 Fonte corrente: [promozioni e fedeltà](../../../../../.agents/product-definition/flows/promotions-and-loyalty.md). Verifiche e limiti nell'[SDD](../../../../../.agents/design/2026-12-04-store-promotions/design.md).

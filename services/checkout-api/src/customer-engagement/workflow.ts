@@ -17,6 +17,14 @@ export async function customerEngagementWorkflow(storeId: string, campaignId: st
   if (campaignId === "@inactivity") {
     for (;;) { const next = await executeInactivity(storeId); await sleep(new Date(next)); }
   }
+  if (campaignId.startsWith("@customer-of-month:")) {
+    const generation = Number(campaignId.slice("@customer-of-month:".length));
+    for (;;) {
+      const next = await executeCustomerOfMonth(storeId, generation);
+      if (!next) return;
+      await sleep(new Date(next));
+    }
+  }
   if (campaignId.startsWith("@review:")) {
     for (;;) {
       const next = await executeReview(storeId, campaignId);
@@ -31,6 +39,12 @@ export async function customerEngagementWorkflow(storeId: string, campaignId: st
     if (await execute(storeId, campaignId)) return;
     await sleep("5s");
   }
+}
+async function executeCustomerOfMonth(storeId: string, generation: number): Promise<string | null> {
+  "use step";
+  const service = await customerEngagementExecutor();
+  await service.runCustomerOfMonth(storeId);
+  return service.nextCustomerOfMonthRun(storeId, generation);
 }
 async function executeReview(storeId: string, requestId: string): Promise<string | null> {
   "use step";

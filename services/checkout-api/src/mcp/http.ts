@@ -309,20 +309,20 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
   });
 
   register("promotion_list", storeInput, z.strictObject({ items: z.array(outputs.promotion), homeOrder: z.array(id) }),
-    ({ storeId }) => defined(offers).adminList(actor, storeId));
+    ({ storeId }) => defined(offers).adminList(actor, storeId, "public"));
   register("promotion_create", storeInput.extend({ requestId: id }), outputs.promotion,
-    ({ storeId, requestId }) => defined(offers).create(actor, storeId, { requestId }));
+    ({ storeId, requestId }) => defined(offers).create(actor, storeId, { requestId }, "public"));
   const change = <S extends z.ZodType>(value: S) => z.strictObject({ expected: value, value }).optional();
   register("promotion_save", promo.extend({ changes: z.strictObject({
     title: change(z.string()), caption: change(z.string()), description: change(z.string()), productId: change(z.string()),
     imageId: change(id.nullable()), imagePosition: change(z.strictObject({ x: z.number(), y: z.number() })),
     offer: change(z.strictObject({ kind: z.enum(["price", "percent", "fixed"]), value: z.int() })),
     startsAt: change(z.string().nullable()), endsAt: change(z.string().nullable()), inHome: change(z.boolean())
-  }) }), outputs.promotion, ({ storeId, promotionId, changes }) => defined(offers).save(actor, storeId, promotionId, { changes } as StorePromotionMutation));
+  }) }), outputs.promotion, ({ storeId, promotionId, changes }) => defined(offers).save(actor, storeId, promotionId, { changes } as StorePromotionMutation, "public"));
   register("promotion_publish", promo.extend({ revision, confirm: confirmation }), outputs.promotion,
-    ({ storeId, promotionId, revision }) => defined(offers).publish(actor, storeId, promotionId, { revision }));
+    ({ storeId, promotionId, revision }) => defined(offers).publish(actor, storeId, promotionId, { revision }, "public"));
   register("menu_publication_preview", publication, z.strictObject({ promotions: z.array(z.strictObject({ id, title: z.string() })), promotionRevision: z.string() }),
-    ({ storeId, revision, draftId }) => menu().previewPublication(actor, storeId, revision, draftId));
+    ({ storeId, revision, draftId }) => withMcpWrite({ actorId: actor.id, storeId }, () => menu().previewPublication(actor, storeId, revision, draftId)));
   register("menu_publish", publication.extend({ promotionRevision: z.string().optional(), confirm: confirmation }), outputs.workspace,
     ({ storeId, revision, draftId, promotionRevision }) => menu().publish(actor, storeId, revision, draftId, promotionRevision));
   register("storefront_verify", storefrontInput, storefrontOutput.extend({ acceptingOrders: z.literal(false) }), async input => {

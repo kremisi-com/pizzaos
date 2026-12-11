@@ -107,6 +107,9 @@ export function createCustomerCampaignSender(options: {
       await repository.transact<Receipt, void>("provider-receipt", input.key, { outcome: "uncertain" }, receipt => { receipt.outcome = outcome; }); return outcome;
     },
     async reconcile(key) { return (await repository.read<Receipt>("provider-receipt", key, { outcome: "uncertain" })).outcome; },
+    async attemptStatus(key) {
+      return (await repository.read<PendingReceipt>("provider-receipt", key, { outcome: null })).outcome ?? "unattempted";
+    },
     close() { closed = true; for (const cancel of active) cancel(); }
   };
 }

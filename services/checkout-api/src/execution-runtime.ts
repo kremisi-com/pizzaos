@@ -20,7 +20,7 @@ import { createImageGenerationAdmission } from "./image-generation/admission";
 import { loadMenuImageContext } from "./image-generation-context";
 import { createCustomerMembershipService, createStripeMembershipProvider } from "./customer-memberships";
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "./customer-profile";
-import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
+import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createCustomerOfMonthGateway, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
 import { OrderingError } from "./ordering-service";
 import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider } from "./delivery-tips/stripe";
@@ -98,6 +98,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       allowEmailRecipient: recipient => integrations.allowed("marketing_email", recipient) });
     const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
       coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: config.superadminEmails }),
+      monthlyAwards: createCustomerOfMonthGateway(repository),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
     return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,

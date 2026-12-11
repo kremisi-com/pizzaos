@@ -7,12 +7,13 @@ import { FoodPreferenceEditor, useMenuPreferences } from "../features/menu";
 import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createIndividualApi } from "./api/individual-api";
 import { createPromotionsApi } from "./api/promotions-api";
+import { createStorePromotionsApi } from "./api/store-promotions-api";
 import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPhoneVerificationApi } from "./api/phone-verification-api";
 import { PromotionWalletPanel } from "../features/promotions";
 import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
-import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
+import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -45,6 +46,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const profileApi = useMemo(() => createCustomerProfileApi(), []);
   const foodApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
+  const storePromotionsApi = useMemo(() => createStorePromotionsApi(), []);
   const engagementApi = useMemo(() => createCustomerEngagementApi(), []);
   const membershipApi = useMemo(() => createCustomerMembershipApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
@@ -91,6 +93,8 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       <ProfileSection id="fedelta" title="Fedeltà e vantaggi" icon="gift" open>
         <PromotionWalletPanel key={`wallet:${storeId}`} api={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} onWallet={setWallet} />
         <ProfileCoupons key={`coupons:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} />
+        {storePromotionsApi.awards && <ProfileMonthlyOffers key={`offers:${storeId}`} readAwards={storePromotionsApi.awards}
+          storeId={storeId} timeZone={selectedStore?.timeZone} refreshVersion={refreshVersion} />}
       </ProfileSection>
       <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici e rinnovo" icon="card">
         <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}

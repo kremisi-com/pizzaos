@@ -4,9 +4,10 @@ import Image from "next/image";
 import { storePromotionImagePath, type IndividualProduct, type StoreClientPalette, type StorePromotion, type StorePromotionCollection, type StorePromotionsAdminApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StorePromotionEditor } from "./promotion-editor";
+import { samePromotionValue } from "./editor-adapter";
 import styles from "./store-promotions.module.css";
 
-export interface StorePromotionsPanelProps { api: StorePromotionsAdminApi; storeId: string; products: IndividualProduct[]; storeName?: string; palette?: StoreClientPalette | null; refreshVersion?: number; }
+export interface StorePromotionsPanelProps { api: StorePromotionsAdminApi; storeId: string; products: IndividualProduct[]; storeName?: string; palette?: StoreClientPalette | null; refreshVersion?: number; onChanged?(): void; }
 function status(item: StorePromotion) {
   if (!item.published) return "Bozza";
   if (item.suspended) return "Sospesa";
@@ -17,7 +18,7 @@ function status(item: StorePromotion) {
 function date(value: string) { return new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)); }
 function period(item: StorePromotion) { const value = item.published ?? item.draft; return value.startsAt || value.endsAt ? `${value.startsAt ? date(value.startsAt) : "Da subito"} → ${value.endsAt ? date(value.endsAt) : "Senza scadenza"}` : "Senza scadenza"; }
 
-export function StorePromotionsPanel({ api, storeId, products, storeName = "", palette, refreshVersion = 0 }: StorePromotionsPanelProps) {
+export function StorePromotionsPanel({ api, storeId, products, storeName = "", palette, refreshVersion = 0, onChanged }: StorePromotionsPanelProps) {
   const [collection, setCollection] = useState<StorePromotionCollection | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -40,7 +41,12 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
   }, [reload, refreshVersion]);
   function saved(value: StorePromotion) {
     reads.current++;
+    const previous = collection?.items.find(item => item.id === value.id);
     setCollection(current => current ? { ...current, items: current.items.map(item => item.id === value.id ? value : item) } : current);
+    if (!samePromotionValue(previous?.published, value.published) || previous?.suspended !== value.suspended) {
+      onChanged?.();
+      void reload().catch(failure => { if (live.current) setError(failure instanceof Error ? failure.message : "Promozioni non disponibili."); });
+    }
   }
   async function create(duplicateId?: string) {
     if (busy) return;
@@ -91,10 +97,11 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
     <div className={styles.toolbar}><label>Cerca una promozione<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><label>Stato<select value={filter} onChange={event => setFilter(event.target.value)}>{["Tutti gli stati", "Bozza", "Pubblicata", "Programmata", "Sospesa", "Scaduta"].map(value => <option key={value}>{value}</option>)}</select></label></div>
     {!collection ? <p role="status">Caricamento delle promozioni…</p> : <div className={styles.table}><table><thead><tr><th>Promozione</th><th>Stato</th><th>Periodo</th><th>In home</th><th>Ordine</th><th>Azioni</th></tr></thead><tbody>{items.map(item => {
       const index = collection.homeOrder.indexOf(item.id);
-      return <tr key={item.id} draggable={!busy && index >= 0} onDragStart={() => setDragged(item.id)} onDragEnd={() => setDragged(null)} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (dragged) void reorder(dragged, item.id); setDragged(null); }}>
-        <td><div className={styles.identity}>{item.draft.imageId && <Image src={storePromotionImagePath(storeId, item.draft.imageId)} width={88} height={60} alt="" unoptimized />}<div><strong>{item.draft.title || "Senza titolo"}</strong><p className={styles.caption}>{item.draft.caption}</p></div></div></td>
-        <td><span className={styles.badge}>{status(item)}</span></td><td>{period(item)}</td><td>{item.published?.inHome && !item.suspended ? "Sì" : "No"}</td>
-        <td>{index >= 0 ? <div className={styles.order}><span>{index + 1}</span><button type="button" className={styles.secondary} aria-label={`Sposta su ${item.draft.title}`} disabled={busy || index === 0} onClick={() => void reorder(item.id, collection.homeOrder[index - 1])}>↑</button><button type="button" className={styles.secondary} aria-label={`Sposta giù ${item.draft.title}`} disabled={busy || index >= collection.homeOrder.length - 1} onClick={() => void reorder(item.id, collection.homeOrder[index + 1])}>↓</button></div> : "—"}</td>
+      const reserved = (item.published ?? item.draft).audience === "monthly-award";
+      return <tr key={item.id} draggable={!busy && index >= 0 && !reserved} onDragStart={() => setDragged(item.id)} onDragEnd={() => setDragged(null)} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (dragged && !reserved) void reorder(dragged, item.id); setDragged(null); }}>
+        <td><div className={styles.identity}>{item.draft.imageId && <Image src={storePromotionImagePath(storeId, item.draft.imageId)} width={88} height={60} alt="" unoptimized />}<div><strong>{item.draft.title || "Senza titolo"}</strong><p className={styles.caption}>{item.draft.caption}</p>{reserved && <p className={styles.caption}>Riservata al cliente del mese</p>}</div></div></td>
+        <td><span className={styles.badge}>{status(item)}</span></td><td>{period(item)}</td><td>{!reserved && item.published?.inHome && !item.suspended ? "Sì" : "No"}</td>
+        <td>{index >= 0 && !reserved ? <div className={styles.order}><span>{index + 1}</span><button type="button" className={styles.secondary} aria-label={`Sposta su ${item.draft.title}`} disabled={busy || index === 0} onClick={() => void reorder(item.id, collection.homeOrder[index - 1])}>↑</button><button type="button" className={styles.secondary} aria-label={`Sposta giù ${item.draft.title}`} disabled={busy || index >= collection.homeOrder.length - 1} onClick={() => void reorder(item.id, collection.homeOrder[index + 1])}>↓</button></div> : "—"}</td>
         <td><div className={styles.actions}><button type="button" className={styles.secondary} aria-label={`Modifica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => setEditing(item.id)}>Modifica</button><button type="button" className={styles.secondary} aria-label={`Duplica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void create(item.id)}>Duplica</button>{item.published && !item.suspended && <button type="button" className={styles.secondary} aria-label={`Sospendi ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void suspend(item)}>Sospendi</button>}</div></td>
       </tr>;
     })}</tbody></table>{items.length === 0 && <p className={styles.empty}>{query || filter !== "Tutti gli stati" ? "Nessuna promozione corrisponde ai filtri." : "Non ci sono ancora promozioni. Crea la prima promozione."}</p>}</div>}

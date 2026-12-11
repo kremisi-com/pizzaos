@@ -49,6 +49,18 @@ describe("promozioni admin: contratto editor e concorrenza", () => {
     expect(f.api.publish).not.toHaveBeenCalled();
   });
 
+  it("riserva la promozione e la rimuove dalla home in un unico salvataggio", async () => {
+    const f = fixture();
+    renderDom(<StorePromotionEditor api={f.api} storeId="store-a" initial={original} products={[product]} onSaved={f.onSaved} onClose={f.onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Visibilità" }));
+    fireEvent.change(screen.getByLabelText("Destinazione"), { target: { value: "monthly-award" } });
+    await waitFor(() => expect(f.api.save).toHaveBeenCalledWith("store-a", "one", { changes: {
+      audience: { expected: "public", value: "monthly-award" }, inHome: { expected: true, value: false }
+    } }));
+    expect(screen.queryByLabelText("Mostra nella home")).toBeNull();
+    expect(f.api.publish).not.toHaveBeenCalled();
+  });
+
   it("conserva la didascalia intera nel salvataggio senza aggiungere ellissi ai dati", async () => {
     const f = fixture(); renderDom(<StorePromotionEditor api={f.api} storeId="store-a" initial={original} products={[product]} onSaved={f.onSaved} onClose={f.onClose} />);
     const text = "Una descrizione lunga della promozione che deve essere conservata integralmente anche se nel banner manca spazio";

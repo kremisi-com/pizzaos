@@ -1,11 +1,22 @@
 import { createHash } from "node:crypto";
-import type { IndividualActor, IndividualCart, IndividualLine, IndividualProduct, PublicStorePromotion, StorePromotion, StorePromotionContent } from "@pizzaos/domain";
+import type { CustomerOfMonthOffer, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualLine, IndividualProduct, PublicStorePromotion, StorePromotion, StorePromotionContent } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
 import { canonicalEntityDocument } from "../persistence";
 import { referencesGoldenProduct } from "../customer-classification";
+import { isMcpStoreWork } from "../mcp/write-context";
 
-export interface OfferCollection { storeId: string; items: StorePromotion[]; homeOrder: string[]; requests: Record<string, { fingerprint: string; id: string }>; }
+export interface MonthlyStoreOffer {
+  customerId: string;
+  promotion: PublicStorePromotion & { startsAt: string; endsAt: string };
+}
+export interface OfferCollection {
+  storeId: string;
+  items: StorePromotion[];
+  homeOrder: string[];
+  requests: Record<string, { fingerprint: string; id: string }>;
+  monthlyAwards?: Record<string, MonthlyStoreOffer>;
+}
 export interface OfferActivationRecord {
   id: string; storeId: string; principals: string[]; promotion: PublicStorePromotion;
   products: IndividualProduct[]; fingerprint: string; line: IndividualLine;
@@ -14,6 +25,16 @@ export interface OfferActivationRecord {
 export interface OfferOrderingState extends OrderingState {
   storeOffers?: Record<string, OfferCollection>;
   offerActivations?: Record<string, OfferActivationRecord>;
+}
+interface OfferUsageGroup {
+  id: string;
+  storeId: string;
+  status: GroupSnapshot["status"];
+  orderId?: string;
+  frozen?: unknown;
+  checkoutCompleted?: boolean;
+  payments?: Pick<GroupSharePayment, "participantId" | "status">[];
+  participants: { id: string; actorId?: string; capabilityHash?: string; lines: IndividualLine[] }[];
 }
 export const offerHash = (value: unknown) => createHash("sha256").update(canonicalEntityDocument({ value })).digest("hex");
 export function offerPrincipals(access: { actor: IndividualActor | null; capability?: string }): string[] {
@@ -32,6 +53,44 @@ export function publicOffer(item: StorePromotion): PublicStorePromotion {
 export function activeOffer(item: StorePromotion, at: Date): boolean {
   const content = item.published;
   return Boolean(content && !item.suspended && (!content.startsAt || Date.parse(content.startsAt) <= at.getTime()) && (!content.endsAt || Date.parse(content.endsAt) > at.getTime()));
+}
+export const isMonthlyOfferId = (id: string) => id.startsWith("monthly-");
+export const monthlyOfferActivationId = (storeId: string, awardId: string) => offerHash(["customer-of-month", storeId, awardId]);
+
+export function activePublicOffer(item: StorePromotion, at: Date): boolean {
+  return item.published?.audience !== "monthly-award" && activeOffer(item, at);
+}
+
+export function monthlyStoreOfferView(state: OfferOrderingState, award: MonthlyStoreOffer, at: Date): CustomerOfMonthOffer {
+  const { id, storeId, title, startsAt, endsAt } = award.promotion;
+  const activation = state.offerActivations?.[monthlyOfferActivationId(storeId, id)];
+  return {
+    id,
+    title,
+    endsAt,
+    available: activation ? !activation.orderId : Date.parse(startsAt) <= at.getTime() && at.getTime() < Date.parse(endsAt),
+    activationId: activation?.id ?? null
+  };
+}
+
+/** Snapshot an eligible model into a private grant in the caller's authoritative transaction. */
+export function grantMonthlyStoreOffer(state: OfferOrderingState, input: {
+  storeId: string; templateId: string; customerId: string; awardId: string; startsAt: string; endsAt: string;
+}): CustomerOfMonthOffer | null {
+  const { storeId, templateId, customerId, awardId, startsAt, endsAt } = input;
+  const instant = new Date(startsAt);
+  const data = offerCollection(state, storeId);
+  const existing = data.monthlyAwards?.[awardId];
+  if (existing) return existing.customerId === customerId ? monthlyStoreOfferView(state, existing, instant) : null;
+  const template = data.items.find(item => item.id === templateId);
+  if (!isMonthlyOfferId(awardId) || !template || template.published?.audience !== "monthly-award" || !activeOffer(template, instant)) return null;
+  const products = state.stores[storeId]?.products;
+  if (!products?.some(product => product.id === template.published?.productId && product.available && !referencesGoldenProduct(product, products))) return null;
+  const publication = { ...structuredClone(template.published), startsAt, endsAt, inHome: false };
+  const promotion = publicOffer({ ...template, id: awardId, published: publication });
+  const award: MonthlyStoreOffer = { customerId, promotion: { ...promotion, startsAt, endsAt } };
+  (data.monthlyAwards ??= {})[awardId] = award;
+  return monthlyStoreOfferView(state, award, instant);
 }
 export function promotionBasePrice(base: number, offer: StorePromotionContent["offer"]): number {
   if (offer.kind === "price") return Math.min(base, offer.value);
@@ -74,19 +133,28 @@ export function suspendInvalidOffers(state: OfferOrderingState, storeId: string)
 
 export function offerPublicationImpact(state: OfferOrderingState, storeId: string, draftId: string, products: IndividualProduct[]) {
   const affected = (state.storeOffers?.[storeId]?.items ?? []).filter(item => item.published && !item.suspended && !products.some(product => product.id === item.published?.productId && product.available && !referencesGoldenProduct(product, products)));
+  if (isMcpStoreWork(storeId) && affected.some(item => item.published?.audience === "monthly-award")) {
+    throw new OrderingError("forbidden", "Completa la modifica del menu nel pannello.");
+  }
   return { promotions: affected.map(item => ({ id: item.id, title: item.published!.title })),
     promotionRevision: offerHash([draftId, affected.map(item => [item.id, item.revision]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]) };
 }
 
 /** Run in the canonical repository transaction, after intentional writes and before commit. */
 export function reconcileOfferUsage(state: OfferOrderingState, previousOrderIds: ReadonlySet<string>): void {
+  const groups = (state as OfferOrderingState & { groups?: Record<string, OfferUsageGroup> }).groups;
   for (const grant of Object.values(state.offerActivations ?? {})) {
     const order = grant.orderId ? state.orders[grant.orderId] : undefined;
     // Pending checkout holds the grant. Only a confirmed cancellation before submission
     // releases it; an uncertain provider response and a refund after submission do not.
     if (order?.status === "cancelled" && !order.submittedAt) delete grant.orderId;
+    const group = grant.groupId ? groups?.[grant.groupId] : undefined;
+    if (grant.promotion.audience !== "monthly-award" || grant.orderId || !group || group.status === "submitted" || group.frozen && !group.checkoutCompleted) continue;
+    const stillInGroup = group.participants.some(person => person.lines.some(line => line.promotionActivationId === grant.id));
+    const paymentHeld = group.payments?.some(payment => payment.participantId === grant.participantId && payment.status !== "failed" && payment.status !== "refunded");
+    // Keep the award bound while the old contribution can still be spent.
+    if (!stillInGroup && !paymentHeld) { delete grant.groupId; delete grant.participantId; }
   }
-  const groups = (state as OfferOrderingState & { groups?: Record<string, { id: string; storeId: string; status: string; orderId?: string; participants: { id: string; actorId?: string; capabilityHash?: string; lines: IndividualLine[] }[] }> }).groups;
   for (const group of Object.values(groups ?? {})) {
     if (group.status === "cancelled") continue;
     const seen = new Set<string>();

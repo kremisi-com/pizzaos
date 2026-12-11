@@ -6,7 +6,7 @@ import { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { createPromotionsOrderingServices } from "./promotions";
-import { createStorePromotionsService } from "./store-promotions";
+import { createStorePromotionsService, grantMonthlyStoreOffer } from "./store-promotions";
 import { cart, customer, operator, root, store, TestPayments } from "./promotions/promotions.test-fixture";
 import type { OrderingState } from "./ordering-contract";
 
@@ -76,5 +76,42 @@ describe("promozioni con persistenza per entità e due pool PostgreSQL", () => {
     const outcomes = await Promise.allSettled([f.service.checkout(customer, first), f.restarted.service.checkout(customer, second)]);
     expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
     const orders = await f.restarted.service.orders(customer); expect(orders).toHaveLength(1); expect(orders[0].quote.subtotalCents).toBe(800);
+  }, 30_000);
+
+  it("due richieste su pool distinti confermano una singola attivazione privata e il profilo riflette l'utilizzo", async () => {
+    const f = await setup();
+    const storeId = "store-a";
+    const awardId = "monthly-2030-01";
+    const model = await f.a.create(operator, storeId, { requestId: "private-pg" });
+    const draft = await f.a.save(operator, storeId, model.id, { changes: {
+      title: { expected: "", value: "Cliente del mese" },
+      productId: { expected: "", value: "a" },
+      audience: { expected: "public", value: "monthly-award" },
+      offer: { expected: model.draft.offer, value: { kind: "price", value: 800 } }
+    } });
+    await f.a.publish(operator, storeId, model.id, { revision: draft.revision });
+    await f.options.repository.transact(state => grantMonthlyStoreOffer(state, {
+      storeId, templateId: model.id, customerId: customer.id, awardId,
+      startsAt: f.options.now().toISOString(), endsAt: "2030-01-15T12:00:00.000Z"
+    }), { kind: "store-offers", operation: "write", storeId });
+    const { promotion, catalogRevision } = await f.b.context(storeId, awardId, customer);
+    const request = (requestId: string) => ({
+      requestId, line: { productId: "a", quantity: 1, notes: "", optionIds: [] },
+      expectedRevision: promotion.revision, expectedCatalogRevision: catalogRevision
+    });
+    const activationRace = await Promise.allSettled([
+      f.a.activate({ actor: customer }, storeId, awardId, request("private-a")),
+      f.b.activate({ actor: customer }, storeId, awardId, request("private-b"))
+    ]);
+    expect(activationRace.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(activationRace.find(result => result.status === "rejected")).toMatchObject({ reason: { code: "idempotency_conflict" } });
+    const activation = (await f.b.context(storeId, awardId, customer)).recoveredActivation!;
+    expect(await f.b.awards(customer, storeId)).toMatchObject([{ id: awardId, available: true, activationId: activation.id }]);
+    const first = await f.checkoutInput(cart({ lines: [activation.line] }));
+    const orders = await Promise.allSettled([
+      f.service.checkout(customer, first), f.restarted.service.checkout(customer, { ...first, idempotencyKey: randomUUID() })
+    ]);
+    expect(orders.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(await f.b.awards(customer, storeId)).toMatchObject([{ id: awardId, available: false, activationId: activation.id }]);
   }, 30_000);
 });

@@ -42,10 +42,11 @@ export function PilotOperationalPanels({ tab, storeId, store, orders, refreshVer
   if (tab === "customers") return <CustomersPanel key={storeId} api={customerMarketingApi} classification={customerClassificationApi}
     promotionsApi={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} />;
   if (tab === "marketing") return store
-    ? <><StorePromotionsPanel key={`offers:${storeId}`} storeId={storeId} storeName={store.name} palette={store.clientPalette} products={store.products} api={storePromotionsApi} refreshVersion={refreshVersion} />
+    ? <><StorePromotionsPanel key={`offers:${storeId}`} storeId={storeId} storeName={store.name} palette={store.clientPalette} products={store.products} api={storePromotionsApi} refreshVersion={refreshVersion}
+      onChanged={() => setMarketingVersion(value => value + 1)} />
       <PromotionAdminPanel key={`promotions:${storeId}`} storeId={storeId} products={store.products} api={promotionsApi} refreshVersion={refreshVersion}
       onChanged={() => { setMarketingVersion(value => value + 1); onChanged(); }} />
-      <CustomerMarketingPanel key={`marketing:${storeId}`} storeId={storeId} products={store.products} api={customerMarketingApi} classification={customerClassificationApi} plansApi={customerPlansApi} promotionsApi={promotionsApi} refreshVersion={refreshVersion + marketingVersion} /></>
+      <CustomerMarketingPanel key={`marketing:${storeId}`} storeId={storeId} products={store.products} api={customerMarketingApi} classification={customerClassificationApi} plansApi={customerPlansApi} promotionsApi={promotionsApi} offersApi={storePromotionsApi} refreshVersion={refreshVersion + marketingVersion} /></>
     : <p role="status">Caricamento del catalogo promozioni…</p>;
   return <>
     {orders ? <DeliveryAssignmentsPanel storeId={storeId} orders={orders} api={deliveryApi} onChanged={onChanged} refreshVersion={refreshVersion} riderHref={riderHref} />

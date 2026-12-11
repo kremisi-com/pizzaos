@@ -87,7 +87,9 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
         }
         if (plan.changes.length) await refreshOrderingQueueContext(sql, after, afterContext, hooks);
         phase("entityWritesAndProjections");
-        if (plan.changes.length && hooks.beforeCommit) await hooks.beforeCommit(connection, { before, after, now: selection.at ? new Date(selection.at) : new Date() });
+        if ((plan.changes.length || selection.kind === "customer-of-month") && hooks.beforeCommit) {
+          await hooks.beforeCommit(connection, { before, after, now: selection.at ? new Date(selection.at) : new Date() });
+        }
         phase("beforeCommitHooks");
         if (plan.changes.length) await publishOrderingEmailSequences(sql, plan, after, hooks);
         if (plan.changes.length) await publishOrderingEmailRevisions(sql, before, after, hooks);

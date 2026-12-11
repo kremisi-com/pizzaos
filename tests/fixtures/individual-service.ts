@@ -4,7 +4,7 @@ import type { IndividualActor, IndividualStore, RestaurantStoreOverview } from "
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
-import { createStorePromotionsService } from "../../services/checkout-api/src/store-promotions";
+import { createStorePromotionsService, grantMonthlyStoreOffer } from "../../services/checkout-api/src/store-promotions";
 import { registerStorePromotionRoutes } from "../../services/checkout-api/src/store-promotions/http";
 import { createOperationalEmailServices, registerOperationalEmailRoutes } from "../../services/checkout-api/src/operational-emails";
 import { createOperationalWorkers } from "../../services/checkout-api/src/reconciliation-worker";
@@ -143,7 +143,7 @@ const profiles = createCustomerProfileService({ repository: profileRepository, o
 const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
   coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: [actors.superadmin.email] }),
   sender: { available: async () => true, send: async () => "sent", reconcile: async () => "sent" },
-  async admit(storeId, campaignId, at) { if (campaignId === "@birthdays" || campaignId.startsWith("@inactivity")) return;
+  async admit(storeId, campaignId, at) { if (campaignId === "@birthdays" || campaignId.startsWith("@inactivity") || campaignId.startsWith("@customer-of-month:")) return;
     setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
 });
 const app = buildOrderingApp({ service,
@@ -233,6 +233,15 @@ app.post<{ Body: { milliseconds?: number } }>("/_test/advance-clock", async (req
   if (typeof milliseconds !== "number" || !Number.isSafeInteger(milliseconds) || milliseconds <= 0) return reply.code(400).send({ advanced: false });
   clockOffsetMs += milliseconds;
   return { now: fixtureNow().toISOString() };
+});
+app.post<{ Body: { templateId: string } }>("/_test/customer-of-month-offer", async (request, reply) => {
+  if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ awarded: false });
+  const startsAt = fixtureNow();
+  const offer = await repository.transact(value => grantMonthlyStoreOffer(value, {
+    storeId: "roma", templateId: request.body.templateId, customerId: "alice", awardId: "monthly-browser-award",
+    startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 14 * 86400000).toISOString()
+  }));
+  return offer ?? reply.code(400).send({ awarded: false });
 });
 if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request, reply) => {
   const email = new URLSearchParams(request.body).get("email") ?? "";

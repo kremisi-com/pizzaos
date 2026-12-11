@@ -6,6 +6,7 @@ import { withOrderPush } from "./order-push";
 import { projectRealtimeChanges } from "./realtime/repository";
 import { createReviewRequestOrderHook } from "./customer-engagement/review-requests";
 import { createCustomerEngagementAdmission } from "./customer-engagement/admission";
+import { createCustomerOfMonthOrderingHooks } from "./customer-engagement/customer-of-month-ordering";
 import { revokeDeliveryTracking } from "./delivery/tracking-repository";
 import { synchronizeRestaurantStore } from "./restaurant-onboarding/ordering";
 import { loadRestaurantOrderAccess } from "./restaurant-order-access";
@@ -16,7 +17,11 @@ import { assertNewCheckoutContacts } from "./phone-verification/ordering";
 export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = []) {
   const jobs = createRuntimeJobHooks({ admission });
   const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
-  return withOrderPush(createEntityOrderingRepository(pool, { enrichContext: loadRestaurantOrderAccess, async beforeCommit(connection, context) {
+  const monthlyAwards = createCustomerOfMonthOrderingHooks();
+  return withOrderPush(createEntityOrderingRepository(pool, { async enrichContext(connection, state, context, write) {
+    await loadRestaurantOrderAccess(connection, state, context, write);
+    await monthlyAwards.enrichContext(connection, state, context, write);
+  }, async beforeCommit(connection, context) {
     await assertNewCheckoutContacts(connection, context);
     await synchronizeRestaurantStore(connection, context);
     // Admission may wait on the provider: acquire common revision/grant rows only afterwards.
@@ -25,5 +30,6 @@ export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAd
     await revokeDeliveryTracking(connection, context);
     await revokeDotConnectionsForRemovedAccess(connection, context, superadminEmails);
     await projectRealtimeChanges(connection, context);
+    await monthlyAwards.beforeCommit(connection, context);
   } }));
 }

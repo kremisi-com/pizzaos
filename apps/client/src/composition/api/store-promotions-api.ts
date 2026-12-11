@@ -21,6 +21,7 @@ export function createStorePromotionsApi(): StorePromotionsClientApi {
   return {
     list: storeId => request(storeId, "/offers"),
     schedule: storeId => request(storeId, "/offers/schedule"),
+    awards: storeId => request(storeId, "/offers/awards"),
     context: (storeId, promotionId) => request(storeId, `/offers/${id(promotionId)}/context`),
     activationContext: (storeId, activationId) => request(storeId, `/offer-activations/${id(activationId)}/context`),
     activate: (storeId, promotionId, input) => request(storeId, `/offers/${id(promotionId)}/activate`, input)

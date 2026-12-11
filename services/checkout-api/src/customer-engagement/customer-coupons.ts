@@ -22,6 +22,29 @@ function completed(state: CouponState, storeId: string) {
 function personal(coupon: PromotionCoupon): CustomerCoupon {
   return { id: coupon.id, code: coupon.code, kind: coupon.kind, value: coupon.value, startsAt: coupon.startsAt, endsAt: coupon.endsAt, minimumCents: coupon.minimumCents, productIds: [...coupon.productIds], personal: true, available: coupon.active };
 }
+
+export function automaticCouponIn(state: CouponState, input: {
+  storeId: string; couponId: string; customerId: string; requestId: string; startsAt: string; endsAt: string;
+  expectedLastCompletedOrderId?: string;
+}): CustomerCoupon | null {
+  const { storeId, couponId, customerId, requestId, startsAt, endsAt } = input;
+  const digest = createHash("sha256").update(JSON.stringify([storeId, customerId, requestId])).digest("hex");
+  const id = `automatic-${digest}`;
+  const list = state.promotions?.coupons[storeId] ?? [];
+  const existing = list.find(coupon => coupon.id === id);
+  if (existing) return personal(existing);
+  if (input.expectedLastCompletedOrderId && completed(state, storeId).find(row => row.customerId === customerId)?.orderId !== input.expectedLastCompletedOrderId) {
+    throw new OrderingError("revision_conflict", "Il cliente ha completato un nuovo ordine.");
+  }
+  const template = list.find(coupon => coupon.id === couponId);
+  const instant = Date.parse(startsAt);
+  if (!template || !template.active || template.customerIds?.length || template.startsAt && Date.parse(template.startsAt) > instant || template.endsAt && Date.parse(template.endsAt) <= instant) return null;
+  const clone: PromotionCoupon = { ...structuredClone(template), id, code: `${template.code.slice(0, 25)}_${digest.slice(0, 16).toUpperCase()}`,
+    public: false, customerIds: [customerId], revision: 0, globalLimit: 1, perCustomerLimit: 1, startsAt, endsAt };
+  if (!state.promotions) throw new OrderingError("service_unavailable", "Promozioni temporaneamente non disponibili.");
+  state.promotions.coupons[storeId] = [...list, clone];
+  return personal(clone);
+}
 export function createCustomerCouponGateway(options: { repository: OrderingRepository; superadminEmails: string[]; now?: () => Date }): CustomerCouponGateway {
   const now = options.now ?? (() => new Date());
   function operator(state: OrderingState, actor: IndividualActor, storeId: string) {
@@ -35,19 +58,11 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
     async assignAutomatic(input) {
       const { storeId, couponId, customerId, requestId, validityDays } = input;
       if (!Number.isSafeInteger(validityDays) || validityDays <= 0 || !Number.isFinite(new Date(now().getTime() + validityDays * 86400000).getTime())) throw new OrderingError("invalid_input", "Durata coupon non valida.");
-      const digest = createHash("sha256").update(JSON.stringify([storeId, customerId, requestId])).digest("hex"); const id = `automatic-${digest}`;
       return options.repository.transact((state: CouponState) => {
         if (!state.stores[storeId]) throw new OrderingError("not_found", "Sede non trovata.");
-        const list = state.promotions?.coupons[storeId] ?? [];
-        const existing = list.find(coupon => coupon.id === id); if (existing) return personal(existing);
-        if (input.expectedLastCompletedOrderId && completed(state, storeId).find(row => row.customerId === customerId)?.orderId !== input.expectedLastCompletedOrderId) throw new OrderingError("revision_conflict", "Il cliente ha completato un nuovo ordine.");
-        const template = list.find(coupon => coupon.id === couponId);
-        const instant = now().getTime();
-        if (!template || !template.active || template.customerIds?.length || template.startsAt && Date.parse(template.startsAt) > instant || template.endsAt && Date.parse(template.endsAt) <= instant) return null;
-        const clone: PromotionCoupon = { ...structuredClone(template), id, code: `${template.code.slice(0, 25)}_${digest.slice(0, 16).toUpperCase()}`, public: false, customerIds: [customerId], revision: 0,
-          globalLimit: 1, perCustomerLimit: 1, startsAt: now().toISOString(), endsAt: new Date(instant + validityDays * 86400000).toISOString() };
-        if (!state.promotions) throw new OrderingError("service_unavailable", "Promozioni temporaneamente non disponibili.");
-        state.promotions.coupons[storeId] = [...list, clone]; return personal(clone);
+        const instant = now();
+        return automaticCouponIn(state, { storeId, couponId, customerId, requestId, startsAt: instant.toISOString(),
+          endsAt: new Date(instant.getTime() + validityDays * 86400000).toISOString(), expectedLastCompletedOrderId: input.expectedLastCompletedOrderId });
       }, { kind: "promotions", operation: "automatic-coupon", storeId, customerId, couponId, marketingChannel: input.channel, at: now().toISOString() });
     },
     async list(actor, storeId) {

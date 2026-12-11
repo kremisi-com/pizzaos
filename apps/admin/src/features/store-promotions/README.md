@@ -8,4 +8,6 @@ L’anteprima mobile mostra banner o dettaglio, caption su due righe con ellissi
 
 Il trasporto same-origin è in `composition/api/store-promotions-api.ts`; autorizzazioni, condizioni economiche, periodo, sospensione e attivazioni appartengono al servizio. Nessun contenuto commerciale viene aggiunto come seed.
 
+La scheda Visibilità consente di destinare un'offerta al **Cliente del mese**. L'editor aggiorna destinazione e presenza in home insieme. Il modello pubblicato è selezionabile nell'automazione e resta riservato. [Requisiti](../../../../../.agents/design/2026-12-11-customer-of-month/design.md).
+
 Requisiti e casi limite: `.agents/design/2026-12-04-store-promotions/`. Le prove locali non attestano un deploy o una generazione online.

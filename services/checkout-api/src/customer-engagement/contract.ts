@@ -1,5 +1,6 @@
-import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, CustomerOfMonthConfiguration, CustomerOfMonthMutation, CustomerOfMonthResult, IndividualActor } from "@pizzaos/domain";
 import type { CustomerProfileService } from "../customer-profile";
+import type { CustomerOfMonthGateway } from "./customer-of-month-model";
 import type { EngagementRepository } from "./repository";
 
 export interface CustomerDirectory {
@@ -18,14 +19,21 @@ export interface CustomerCampaignSender {
   send(input: { storeId: string; customer: IndividualActor; channel: "email" | "push"; title: string; body: string; key: string }): Promise<"sent" | "rejected" | "uncertain">;
   available(storeId: string, customerId: string, channel: "email" | "push"): Promise<boolean>;
   reconcile(key: string): Promise<"sent" | "rejected" | "uncertain">;
+  attemptStatus?(key: string): Promise<"sent" | "rejected" | "uncertain" | "unattempted">;
 }
 export interface CustomerEngagementOptions {
   repository: EngagementRepository; profiles: CustomerProfileService; directory: CustomerDirectory;
   coupons: CustomerCouponGateway; sender: CustomerCampaignSender;
+  monthlyAwards?: CustomerOfMonthGateway;
   admit(storeId: string, campaignId: string, at: string): Promise<void>;
   now?: () => Date;
 }
 export interface CustomerEngagementService {
+  customerOfMonth(actor: IndividualActor | null, storeId: string): Promise<CustomerOfMonthConfiguration>;
+  saveCustomerOfMonth(actor: IndividualActor | null, storeId: string, input: CustomerOfMonthMutation): Promise<CustomerOfMonthConfiguration>;
+  customerOfMonthResults(actor: IndividualActor | null, storeId: string): Promise<CustomerOfMonthResult[]>;
+  runCustomerOfMonth(storeId: string): Promise<void>;
+  nextCustomerOfMonthRun(storeId: string, generation: number): Promise<string | null>;
   automation(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerMarketingAutomationConfiguration>;
   saveAutomation(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").CustomerMarketingAutomationMutation): Promise<import("@pizzaos/domain").CustomerMarketingAutomationConfiguration>;
   automationDeliveries(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerMarketingAutomationDelivery[]>;

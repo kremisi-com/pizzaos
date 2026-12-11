@@ -7,6 +7,13 @@ export interface RealtimeProjection { revisions: RevisionValue[]; grants: Realti
 type Document = Readonly<Record<string, unknown>>;
 export function document(value: unknown): Document { return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Document : {}; }
 export function documents(value: unknown): Document[] { return Array.isArray(value) ? value.map(document) : Object.values(document(value)).map(document); }
+export function publicOffersProjection(offers: Document) {
+  const items = documents(offers.items).filter(item => item.published && !item.suspended && document(item.published).audience !== "monthly-award")
+    .map(item => ({ id: item.id, published: item.published }));
+  const ids = new Set(items.map(item => item.id));
+  const order = Array.isArray(offers.homeOrder) ? offers.homeOrder.filter(id => ids.has(id)) : [];
+  return { items, order };
+}
 function text(value: unknown): string { return typeof value === "string" ? value : ""; }
 export function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
@@ -61,7 +68,7 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     const publicStore = Object.fromEntries([...publicFields, "siteVisibility"].map(key => [key, store[key]]));
     const reservations = document(snapshot.reservations);
     const offers = document(document(snapshot.storeOffers)[storeId]);
-    signal("public-store", storeId, "catalog", { store: publicStore, offers: { items: documents(offers.items).filter(item => item.published && !item.suspended).map(item => ({ id: item.id, published: item.published })), order: offers.homeOrder }, program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], couponUsage,
+    signal("public-store", storeId, "catalog", { store: publicStore, offers: publicOffersProjection(offers), program: document(promotions.programs)[storeId], coupons: document(promotions.coupons)[storeId], couponUsage,
       occupiedSlots: ownOrders.filter(order => order.status !== "cancelled" && order.payment !== "failed" && document(order.quote).slotId).map(order => [order.id, document(order.quote).slotId]),
       stockReservations: ownOrders.flatMap(order => [
         ...(!order.reservationReleased && order.status !== "completed" && order.status !== "cancelled" && reservations[text(order.id)] ? [[order.id, reservations[text(order.id)]]] : []),
@@ -88,7 +95,8 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     signal("customer", actorId, "orders", ownOrders);
     signal("customer", actorId, "groups", ownGroups);
     signal("customer", actorId, "context", { groups: ownGroups.map(group => [group.id, group.status, group.revision, group.participants]), contexts: Object.keys(stores).map(storeId => document(snapshot.groupContexts)[digest([`actor:${actorId}`, storeId])]), orders: ownOrders.filter(order => order.status === "pending_payment").map(order => [order.id, order.status, order.payment]) });
-    signal("customer", actorId, "wallet", { movements: documents(promotions.movements).filter(item => item.customerId === actorId), terms: documents(promotions.terms).filter(item => item.customerId === actorId), programs: promotions.programs });
+    const offers = Object.values(document(snapshot.storeOffers)).flatMap(offer => documents(document(offer).monthlyAwards)).filter(offer => offer.customerId === actorId);
+    signal("customer", actorId, "wallet", { movements: documents(promotions.movements).filter(item => item.customerId === actorId), terms: documents(promotions.terms).filter(item => item.customerId === actorId), programs: promotions.programs, offers });
     for (const topic of ["orders", "groups", "context", "wallet"] as const) grant("actor", `id:${actorId}`, "customer", actorId, topic);
   }
   for (const guestId of guestIds) {

@@ -51,3 +51,5 @@ Pizza, Panino, Prodotto, Box e Menu sequenziale sono approvati nella [specifica 
 L’incremento [push operative F15](flows/order-push.md) comprende consenso post-invio individuale/gruppo e dispatch durevole. Client/servizio rilasciati insieme e VAPID configurato nel sandbox. Rimane la prova di ricezione a pagina chiusa su desktop/Android e iPhone dalla Home: test automatici con provider simulato e configurazione cloud non la certificano.
 
 Il [recupero inattività, coupon con richiesta recensione e orari per tipo](flows/customer-profile.md#coupon-automatici-per-inattività-e-dopo-ordine) hanno implementazione locale dedicata: [verifiche e limiti](../design/2026-12-04-marketing-automations/REVIEW.md). Restano distinti attivazione delle configurazioni e collaudo con provider reali.
+
+Il [Cliente del mese](flows/promotions-and-loyalty.md#cliente-del-mese) aggiunge l'assegnazione mensile per punti e la scelta del premio nel pannello Marketing. Collaudo dei recapiti email e push reali e rilascio online restano distinti dalle prove locali.

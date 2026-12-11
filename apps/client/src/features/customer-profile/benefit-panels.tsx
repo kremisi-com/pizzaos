@@ -1,6 +1,6 @@
 "use client";
 import { PizzaLoading } from "@/features/loading";
-import type { CustomerCommunicationPreferences, CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
+import type { CustomerCommunicationPreferences, CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerOfMonthOffer, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "../individual-ordering";
 import type { FieldMutation } from "./autosave";
@@ -38,6 +38,39 @@ export function ProfileCoupons({ api, storeId, refreshVersion }: { api: Customer
     </li>)}</ul>
   </section>;
 }
+
+export function ProfileMonthlyOffers({ readAwards, storeId, timeZone = "Europe/Rome", refreshVersion }: {
+  readAwards(storeId: string): Promise<CustomerOfMonthOffer[]>;
+  storeId: string;
+  timeZone?: string;
+  refreshVersion: number;
+}) {
+  const [offers, setOffers] = useState<CustomerOfMonthOffer[]>([]);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void readAwards(storeId).then(value => {
+      if (active) { setOffers(value); setError(""); }
+    }).catch(value => { if (active) setError(failure(value)); });
+    return () => { active = false; };
+  }, [readAwards, storeId, refreshVersion, retry]);
+  if (!offers.length && !error) return null;
+
+  const deadline = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short", timeZone });
+  return <section aria-label="Premi cliente del mese">
+    <h3>Premi cliente del mese</h3>
+    {error && <><p role="alert">{error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento premi</button></>}
+    <ul className={styles.list}>{offers.map(offer => <li className={styles.card} key={offer.id}>
+      <strong>{offer.title}</strong>
+      {offer.activationId === null && <p>Attivabile fino al <time dateTime={offer.endsAt}>{deadline.format(new Date(offer.endsAt))}</time></p>}
+      {offer.available ? <a href={`/ordina/promozioni/${encodeURIComponent(offer.id)}?sede=${encodeURIComponent(storeId)}`}>
+        {offer.activationId === null ? "Apri promozione" : "Recupera promozione"}
+      </a> : <p>Non disponibile</p>}
+    </li>)}</ul>
+  </section>;
+}
+
 export function ProfileCommunications({ api, storeId, refreshVersion, onPending }: { api: CustomerEngagementApi; storeId: string; refreshVersion: number; onPending?: (pending: boolean) => void }) {
   const read = useCallback(() => api.preferences(storeId), [api, storeId]);
   const write = useCallback((input: FieldMutation<CustomerCommunicationPreferences>) => api.savePreferences(storeId, input), [api, storeId]);

@@ -33,12 +33,17 @@ export function StorePromotionEditor({ api, storeId, initial, products, storeNam
   useUnsavedChanges(snapshot.hasUnsavedChanges || snapshot.state === "saving");
   useEffect(() => { controller.receiveRemote(initial); }, [controller, initial]);
   const value = snapshot.draft.draft;
+  const reserved = value.audience === "monthly-award";
   const saved = !snapshot.hasUnsavedChanges && snapshot.state === "idle";
   const locked = busy || publicationPending !== null;
   function change<K extends keyof StorePromotionContent>(key: K, next: StorePromotionContent[K], immediate = false) {
     const current = controller.getSnapshot().draft;
     const draft = { ...current, draft: { ...current.draft, [key]: next } };
     if (immediate) controller.enqueue(draft); else controller.setDraft(draft);
+  }
+  function changeAudience(audience: NonNullable<StorePromotionContent["audience"]>) {
+    const current = controller.getSnapshot().draft;
+    controller.enqueue({ ...current, draft: { ...current.draft, audience, inHome: audience === "public" && current.draft.inHome } });
   }
   function flush() { controller.enqueue(controller.getSnapshot().draft); }
   async function upload(file: File) {
@@ -106,11 +111,14 @@ export function StorePromotionEditor({ api, storeId, initial, products, storeNam
         <p className={styles.hint}>Prodotti e combinazioni si configurano nel Menu. Puoi collegare anche prodotti di categorie nascoste.</p>
         <label>Formula<select aria-label="Formula" value={value.offer.kind} onChange={event => { const kind = event.target.value; if (kind === "price" || kind === "percent" || kind === "fixed") change("offer", { kind, value: value.offer.value }, true); }}><option value="price">Prezzo promozionale</option><option value="percent">Sconto percentuale</option><option value="fixed">Sconto fisso</option></select></label>
         <label>{value.offer.kind === "percent" ? "Sconto (%)" : value.offer.kind === "price" ? "Prezzo promozionale (€)" : "Sconto (€)"}<input type="number" min={0} max={value.offer.kind === "percent" ? 100 : 1000000} step="0.01" value={value.offer.value / 100} onChange={event => change("offer", { ...value.offer, value: Math.round(Number(event.target.value) * 100) })} onBlur={flush} /></label>
-        <p className={styles.hint}>L’offerta riguarda il prezzo base. Extra e supplementi si aggiungono a parte. Ogni attivazione aggiunge una configurazione; puoi ripeterla senza limiti.</p>
+        <p className={styles.hint}>L’offerta riguarda il prezzo base. Extra e supplementi si aggiungono a parte. {reserved ? "Il premio consente al vincitore di acquistare una sola unità." : "Ogni attivazione aggiunge una configurazione; puoi ripeterla senza limiti."}</p>
       </>}{tab === "Visibilità" && <>
-        <label className={styles.check}><input type="checkbox" checked={value.inHome} onChange={event => change("inHome", event.target.checked, true)} />Mostra nella home</label>
+        <label>Destinazione<select aria-label="Destinazione" value={value.audience ?? "public"} onChange={event => changeAudience(event.target.value === "monthly-award" ? "monthly-award" : "public")}>
+          <option value="public">Promozione pubblica</option><option value="monthly-award">Riservata al cliente del mese</option>
+        </select></label>
+        {!reserved && <label className={styles.check}><input type="checkbox" checked={value.inHome} onChange={event => change("inHome", event.target.checked, true)} />Mostra nella home</label>}
         <div className={styles.twoColumns}><label>Inizio<input type="datetime-local" value={datetime(value.startsAt)} onChange={event => change("startsAt", iso(event.target.value), true)} /></label><label>Fine<input type="datetime-local" value={datetime(value.endsAt)} onChange={event => change("endsAt", iso(event.target.value), true)} /></label></div>
-        <p className={styles.hint}>Date e orari nel fuso del dispositivo. Lascia vuoti per non impostare limiti. La pubblicazione rende visibile la promozione nel periodo indicato.</p>
+        <p className={styles.hint}>Date e orari nel fuso del dispositivo. Lascia vuoti per non impostare limiti. {reserved ? "Pubblica il modello per selezionarlo tra i premi del cliente del mese." : "La pubblicazione rende visibile la promozione nel periodo indicato."}</p>
         <p className={styles.hint}>Le attivazioni già confermate conservano le proprie condizioni fino all’invio dell’ordine, anche dopo scadenza o sospensione.</p>
       </>}</fieldset></div>
       <PromotionPreview storeId={storeId} storeName={storeName} palette={palette} value={value} detail={detail} setDetail={setDetail} /></div>

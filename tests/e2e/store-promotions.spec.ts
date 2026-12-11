@@ -1,10 +1,12 @@
 import { expect, test } from "../menu-ordering/fixture";
 import { writeFile } from "node:fs/promises";
-import type { IndividualCart, IndividualQuote, PublicStorePromotion, StorePromotion, StorePromotionCollection } from "@pizzaos/domain";
+import type { CustomerOfMonthConfiguration, CustomerOfMonthOffer, IndividualCart, IndividualQuote, PublicStorePromotion, StorePromotion, StorePromotionCollection } from "@pizzaos/domain";
 
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:4061";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:4062";
+const serviceOrigin = process.env.PIZZAOS_E2E_SERVICE_URL ?? "http://127.0.0.1:4064";
 const offersPath = "/api/pilot/v1/pilot/stores/roma/offers";
+const monthlyPath = "/api/pilot/v1/pilot/stores/roma/marketing-automations/customer-of-month";
 
 test("l’operatore pubblica una promozione, il cliente la configura e conserva l’offerta dopo sospensione", async ({ browser }, testInfo) => {
   const operator = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -118,4 +120,69 @@ test("l’operatore pubblica una promozione, il cliente la configura e conserva 
     await testInfo.attach("runtime-browser-evidence", { path: runtimeEvidence, contentType: "text/plain" });
     await Promise.allSettled([operator.close(), customer.close()]);
   }
+});
+
+test("Cliente del mese: il gestore configura il modello riservato e solo il vincitore può usare il premio", async ({ browser, request }) => {
+  const operator = await browser.newContext();
+  const winner = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await browser.newContext();
+  await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
+  await winner.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
+  await other.addCookies([{ name: "pizzaos-e2e-actor", value: "bob", url: clientOrigin }]);
+  try {
+    const admin = await operator.newPage();
+    await admin.goto(`${adminOrigin}/operazioni/marketing`);
+    await admin.getByRole("button", { name: "Nuova promozione", exact: true }).click();
+    await admin.getByLabel("Titolo", { exact: true }).fill("Pizza del cliente del mese");
+    await admin.getByRole("button", { name: "Offerta", exact: true }).click();
+    await admin.getByLabel("Prodotto o Menu/Box").selectOption("pizza");
+    await admin.getByLabel("Prezzo promozionale (€)", { exact: true }).fill("6");
+    await admin.getByRole("button", { name: "Visibilità", exact: true }).click();
+    await admin.getByLabel("Destinazione", { exact: true }).selectOption("monthly-award");
+    await admin.getByRole("button", { name: "Pubblica", exact: true }).click();
+    const adminOffers = () => operator.request.get(`${adminOrigin}${offersPath}/admin`).then(response => response.json() as Promise<StorePromotionCollection>);
+    await expect.poll(async () => (await adminOffers()).items[0]?.published?.audience).toBe("monthly-award");
+    const template = (await adminOffers()).items[0];
+    expect(await (await other.request.get(`${clientOrigin}${offersPath}`)).json()).toEqual([]);
+    expect((await other.request.get(`${clientOrigin}${offersPath}/${template.id}/context`)).status()).toBe(404);
+    await admin.getByRole("button", { name: "Torna alle promozioni", exact: true }).click();
+    const setup = admin.getByRole("region", { name: "Cliente del mese", exact: true });
+    await setup.getByLabel("Premio cliente del mese", { exact: true }).selectOption(`offer:${template.id}`);
+    await setup.getByLabel("Titolo notifica cliente del mese", { exact: true }).fill("Il tuo premio di questo mese");
+    await setup.getByLabel("Messaggio cliente del mese", { exact: true }).fill("Apri Fedeltà e vantaggi per utilizzare la promozione.");
+    await setup.getByLabel("Cliente del mese attivo", { exact: true }).check();
+    await expect.poll(() => operator.request.get(`${adminOrigin}${monthlyPath}`).then(response => response.json() as Promise<CustomerOfMonthConfiguration>))
+      .toMatchObject({ enabled: true, reward: { kind: "offer", templateId: template.id }, validityDays: 14, sendTime: "10:00" });
+
+    const issued = await request.post(`${serviceOrigin}/_test/customer-of-month-offer`, {
+      headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-fixture-reset": "menu-ordering-reset",
+        "x-pizzaos-origin": adminOrigin, origin: adminOrigin },
+      data: { templateId: template.id }
+    });
+    expect(issued.ok(), await issued.text()).toBe(true);
+    const award = await issued.json() as CustomerOfMonthOffer;
+    expect(await (await other.request.get(`${clientOrigin}${offersPath}/awards`)).json()).toEqual([]);
+    expect((await other.request.get(`${clientOrigin}${offersPath}/${award.id}/context`)).status()).toBe(404);
+
+    const client = await winner.newPage();
+    await client.goto(`${clientOrigin}/ordina/profilo?sede=roma`);
+    await client.getByRole("region", { name: "Premi cliente del mese" }).getByRole("link", { name: "Apri promozione" }).click();
+    await client.getByRole("button", { name: "Attiva promozione", exact: true }).click();
+    await client.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(client.getByText("Promozione aggiunta al carrello.", { exact: true })).toBeVisible();
+    await expect(client.getByRole("button", { name: "Aggiungi un’altra promozione", exact: true })).toHaveCount(0);
+    const selected = await client.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null") as { cart: IndividualCart } | null);
+    expect(selected?.cart.lines[0].promotionActivationId).toBeTruthy();
+    const cart = { ...selected!.cart, slotId: "evening" };
+    const quote = await winner.request.post(`${clientOrigin}/api/pilot/v1/pilot/quote`, { headers: { origin: clientOrigin }, data: { cart } });
+    expect(quote.ok(), await quote.text()).toBe(true);
+    const priced = await quote.json() as IndividualQuote;
+    expect(priced.subtotalCents).toBe(600);
+    const checkout = await winner.request.post(`${clientOrigin}/api/pilot/v1/pilot/checkouts`, { headers: { origin: clientOrigin }, data: {
+      cart, fingerprint: priced.fingerprint, method: "cash", phone: "3331234567", idempotencyKey: "customer-of-month-offer-browser"
+    } });
+    expect(checkout.ok(), await checkout.text()).toBe(true);
+    const duplicate = await winner.request.post(`${clientOrigin}/api/pilot/v1/pilot/quote`, { headers: { origin: clientOrigin }, data: { cart } });
+    expect(duplicate.ok()).toBe(false);
+  } finally { await Promise.allSettled([operator.close(), winner.close(), other.close()]); }
 });

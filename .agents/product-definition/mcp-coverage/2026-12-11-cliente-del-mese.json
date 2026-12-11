@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Cliente del mese",
+      "reason": "Configurazione, modelli riservati ed esiti sono gestiti dal pannello Marketing. Il premio è consultabile nel profilo dell’account vincitore. I tool MCP correnti continuano a gestire le offerte pubbliche.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/customer-marketing-api.ts",
+          "digest": "9271d96ebf571ece3fb86ac58b7cb8895ba4a5518220ed3e52a81012599bedb6"
+        },
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "8fd7c8b02ed0dc122c9d0ae2c8e9df394184c1a93731467b5f76338885dee6a9"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/customer-of-month-editor.tsx",
+          "digest": "8a90f7158f2d18e42a81594038bbdf4ae518b2a24025b036aecddcb7a7e2fb86"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/index.tsx",
+          "digest": "00c225b5eec346fd93bac9bc3df0ca76466f92e5ce96237f3e4df6b5fd66b087"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/editor-adapter.ts",
+          "digest": "abfbb1a01ad10202726775556e5377f463a6077f19bf9134acf89a7ed6eba34f"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/promotion-editor.tsx",
+          "digest": "ea2b90899846ecd495f26372f54dc58a78ce243835b011a71213a45632d044d5"
+        },
+        {
+          "path": "apps/admin/src/features/store-promotions/promotion-panel.tsx",
+          "digest": "bdcc640b3775199dc19c4a60703c05bb22011bc14c3305113b404bda77e425fd"
+        },
+        {
+          "path": "apps/client/src/composition/api/store-promotions-api.ts",
+          "digest": "5a1e12946ef0f8add89c5382906ae61b8c7378b9fc881bdc57eabb7c23c4313e"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "0e6788eb2d3ad33052db18aa4685e294a010694f1a893dad21786259847c4307"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
+          "digest": "2e417b638d80a19dde6016d2bb1fb863a90876e268310fa24cbc8be68e0c1fd6"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/index.ts",
+          "digest": "4f71abd47b8144e2ebb6d2ee2795a87a968e6b8d531000fb9aa3e0be68a0e9fd"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-screen.tsx",
+          "digest": "6e5557c587335dc18d6ded9eb9759d14a0aad13c256df8fe4d98b854d065210f"
+        },
+        {
+          "path": "packages/domain/src/customer-profile.ts",
+          "digest": "53d2efb0777ce07d327125946ee21abb0723d5e9db35f7e9930b34aa2dc354b3"
+        },
+        {
+          "path": "packages/domain/src/marketing-automations.ts",
+          "digest": "0971cee79e19ec7d8498e79bd9902ff1b43404e05b548a808624bab6880d3df3"
+        },
+        {
+          "path": "packages/domain/src/store-promotions.ts",
+          "digest": "039fdab340312adcba0232f1b96ab85c9f7c000dc06f1c6495de2b0f76fe4446"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/contract.ts",
+          "digest": "1db93038a500b2bd1a52e36a65b914ce1ef3b91bfad32e6d5c55a58308930ba1"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "48e6dcab0c9d8f6c6c20f3e25e0e3e7dc7bd2249ae08d6e6fd2a9f07eba47589"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-of-month-model.ts",
+          "digest": "8efcccb03988a6a165e039dc8591d2c68c8547180e476294d69581e9b44a12ce"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-of-month-ordering.ts",
+          "digest": "7634d78caefce4f56c717b5eed750d2c4dfd7498ff4345e748b7a85ad5e241b5"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-of-month.ts",
+          "digest": "b7f48f3082f9bd56e4b9042c89456fce6b1e7072c1aeb845876b2b1729a6a048"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/http.ts",
+          "digest": "a81accb21eaf4811cf33deb3762a1bd40cfc7bc30c70c66d75202aa207f378b0"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/index.ts",
+          "digest": "18fb99f1bb4b1ef3b5d90e04efd4cae45b084e08c0eba0269bb2a23911ab062f"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/marketing-calendar.ts",
+          "digest": "8968cf290c105143220fea000f11c6d1cec7307a871b12af8f4dd691bd4e2e8a"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/sender.ts",
+          "digest": "073e22d9dbeaa5e69d2e53e8f8ef1f1b74fcfb57c723ff857bffa85e9d118672"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/workflow.ts",
+          "digest": "2ef55ec6f61202cc4ae2608c400e2799e25d201524d75318e5dae5b294ddb3f0"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "c587b9dababa4bbaabd03ea812ddcd0c69db592d0245b5c9cc0ef0bf24b8b7e4"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "4a62f68639d090f0eb8a7217ce86b11cbe280977a9d7c33dac6cc1d7610db015"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "a91af51e0b6af2eff080f93ff204d9206eb7bed29435dcdcbf2f33a2037d78af"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "e636d9d2812e4459c05aa8f207eed35a24be0b56098b60d9fff1e67721b79cf4"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "5ea10701ca50da3c1744e9ed6049faa67cbb1167bb241cb1d62b47c8521ba93c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/write-context.ts",
+          "digest": "6bc2f1665d6b93622f9df4831d81291c2c8391ef3cdabd227ba87764e0c010b2"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-runtime-repository.ts",
+          "digest": "ec2b072ba624ca7e4159e8b3e22c21b3437f488dc2e793f450d1c31d9c1d3db3"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "8e72b47c3b838ddaea7874a1e454e99c5770b7313e4736aa2916c88e8425e317"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "53da2d60cbdcaa834e9e6a5a30e3396e497a33d6ccaf20c9d52b8b1874efc39e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "e8a73890813db30b4af9351844d08acf7fcb82a4dfb46b7da9f7776fd4c6b1a4"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/entity-projection.ts",
+          "digest": "e9d4328552e9a12aa554f614c690860848434cf414d6dd875e591dca0ea9af9d"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/projection.ts",
+          "digest": "f0b446be2ed322e22b4d952d897a5a5a73bc7ca2375da4727dfb5fd522fe45af"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/http.ts",
+          "digest": "deeee56272f50fac3a49e4f41a43902d85beaafa280d42f0e54be7c982c10555"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "657482a620485c5e325f8ba088b7f353b2d5656ae409a63d05d4f705ee153326"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/state.ts",
+          "digest": "81ad83c02284224472b489014d34b022d108de2fe97e85298ed417c227b69c3b"
+        }
+      ]
+    }
+  ]
+}

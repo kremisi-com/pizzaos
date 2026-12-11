@@ -1,7 +1,7 @@
 import type { StorePromotion, StorePromotionChanges, StorePromotionContent, StorePromotionMutation, StorePromotionsAdminApi } from "@pizzaos/domain";
 import type { SaveAdapter } from "../autosave";
 
-const keys = ["title", "caption", "description", "productId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome"] as const;
+const keys = ["title", "caption", "description", "productId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome", "audience"] as const;
 /** Object key order has no domain meaning; arrays retain their order. */
 export function samePromotionValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
@@ -11,22 +11,25 @@ export function samePromotionValue(left: unknown, right: unknown): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && samePromotionValue(a[key], b[key]));
 }
 const conflict = () => Object.assign(new Error("La promozione è cambiata altrove. La bozza è conservata."), { code: "revision_conflict" });
+function field<K extends keyof StorePromotionContent>(value: StorePromotionContent, key: K) {
+  return key === "audience" ? value.audience ?? "public" : value[key];
+}
 function assignChange<K extends keyof StorePromotionContent>(changes: StorePromotionChanges, key: K, baseline: StorePromotionContent, draft: StorePromotionContent) {
-  Object.assign(changes, { [key]: { expected: baseline[key], value: draft[key] } });
+  Object.assign(changes, { [key]: { expected: field(baseline, key), value: field(draft, key) } });
 }
 function rebaseField<K extends keyof StorePromotionContent>(merged: StorePromotionContent, local: StorePromotionContent, submitted: StorePromotionContent, confirmed: StorePromotionContent, key: K) {
-  if (!samePromotionValue(local[key], submitted[key])) {
-    if (!samePromotionValue(confirmed[key], submitted[key])) throw conflict();
+  if (!samePromotionValue(field(local, key), field(submitted, key))) {
+    if (!samePromotionValue(field(confirmed, key), field(submitted, key))) throw conflict();
     merged[key] = local[key];
   }
 }
 export function promotionEditorAdapter(api: StorePromotionsAdminApi, storeId: string, promotionId: string,
   active: () => boolean, onSaved: (value: StorePromotion) => void): SaveAdapter<StorePromotion, StorePromotionMutation> {
   return {
-    same: (a, b) => samePromotionValue(a.draft, b.draft),
+    same: (a, b) => keys.every(key => samePromotionValue(field(a.draft, key), field(b.draft, key))),
     changes: (baseline, draft) => {
       const changes: StorePromotionChanges = {};
-      for (const key of keys) if (!samePromotionValue(baseline.draft[key], draft.draft[key])) assignChange(changes, key, baseline.draft, draft.draft);
+      for (const key of keys) if (!samePromotionValue(field(baseline.draft, key), field(draft.draft, key))) assignChange(changes, key, baseline.draft, draft.draft);
       return Object.keys(changes).length ? { changes } : null;
     },
     save: async input => { const value = await api.save(storeId, promotionId, input); if (active()) onSaved(value); return value; },
@@ -44,8 +47,8 @@ export function promotionEditorAdapter(api: StorePromotionsAdminApi, storeId: st
       if (!active()) throw new Error("L’editor è stato chiuso. Nessuna nuova richiesta è stata inviata.");
       if (!remote) return { kind: "conflict", error: conflict() };
       const changed = keys.filter(key => input.changes[key]);
-      if (changed.every(key => samePromotionValue(remote.draft[key], input.changes[key]?.value))) return { kind: "confirmed", value: remote };
-      if (changed.every(key => samePromotionValue(remote.draft[key], input.changes[key]?.expected))) return { kind: "unapplied" };
+      if (changed.every(key => samePromotionValue(field(remote.draft, key), input.changes[key]?.value))) return { kind: "confirmed", value: remote };
+      if (changed.every(key => samePromotionValue(field(remote.draft, key), input.changes[key]?.expected))) return { kind: "unapplied" };
       return { kind: "conflict", error: conflict() };
     }
   };

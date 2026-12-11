@@ -22,7 +22,7 @@ function fixture() {
       }
       return response({ name: "Alice", email: "alice@example.test", phone: state.phone, birthDate: null, billing: null });
     }
-    if (path.endsWith("/customer-coupons") || path.endsWith("/customer-plans")) return response([]);
+    if (path.endsWith("/customer-coupons") || path.endsWith("/customer-plans") || path.endsWith("/offers/awards")) return response([]);
     if (path.endsWith("/customer-membership")) return response(null);
     if (path.endsWith("/customer-communications")) return response({ email: false, push: false });
     if (/\/stores\/store-[ab]\/loyalty$/.test(path)) return response({ storeId: path.includes("store-b") ? "store-b" : "store-a", program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });

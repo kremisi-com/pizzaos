@@ -1,0 +1,9 @@
+# Contratto
+
+Tutti i percorsi sono relativi a `/v1/pilot/stores/:id`. Le API admin richiedono appartenenza operatore alla sede o superadmin. Le letture private richiedono il proprio account. La risorsa per un'altra sede non è accessibile.
+
+- GET/PATCH `/marketing-automations/customer-of-month` legge o modifica la configurazione. Il PATCH invia `{ campo: { expected, value } }` per i campi intenzionali. L'omissione conserva, null svuota reward a funzione disabilitata. Scritture su campi indipendenti si preservano. Un valore già uguale al desiderato è idempotente. Conflitto su un altro valore restituisce 409. Abilitazione richiede reward, titolo e testo. Orario HH:mm e durata positiva intera.
+- GET `/marketing-automations/customer-of-month/results` restituisce esiti per mese, dal più recente, inclusi vincitore/punti quando assegnati e stato notifica.
+- La bozza promozione accetta il campo `audience` con valori `public` e `monthly-award`; l'omissione legacy equivale a `public`. La pubblicazione riservata compare nel pannello e si seleziona quale modello. L'ID del modello è inaccessibile via dettaglio cliente. Le API pubbliche di volantino, dettaglio, media e attivazione non rivelano offerte riservate a ospiti o terzi.
+- GET `/offers/awards` restituisce i soli premi su prodotto assegnati all'account. Il dettaglio e l'attivazione usano l'ID premio sulle route esistenti `/offers/:promotionId/context` e `/offers/:promotionId/activate`; la richiesta originale resta idempotente. L'attivazione già confermata è recuperabile e vincolata al vincitore. Un uso inviato preclude un secondo acquisto.
+- Il port server `CustomerEngagementService.runCustomerOfMonth(storeId)` elabora la scadenza maturata e le notifiche pendenti. Due esecuzioni concorrenti condividono il risultato. Il risultato della selezione ha senso solo dopo il commit del beneficio corrispondente.

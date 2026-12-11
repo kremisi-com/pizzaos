@@ -1,2 +1,2 @@
 export { useProfileEditor, ProfilePersonal, ProfileBilling, SaveStatus } from "./account-panels";
-export { ProfileCoupons, ProfileCommunications, ProfileOrderPush, ProfileMemberships } from "./benefit-panels";
+export { ProfileCoupons, ProfileMonthlyOffers, ProfileCommunications, ProfileOrderPush, ProfileMemberships } from "./benefit-panels";

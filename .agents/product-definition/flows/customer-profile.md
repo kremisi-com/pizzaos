@@ -86,6 +86,8 @@ Test indipendenti profilo/engagement/piani, concorrenza PostgreSQL tra pool, eco
 
 ## Coupon automatici per inattività e dopo ordine
 
+Il [Cliente del mese](promotions-and-loyalty.md#cliente-del-mese) riusa le preferenze di recapito per sede. Il vincitore consulta in Fedeltà e vantaggi il coupon personale o l'offerta riservata assegnata.
+
 Decisioni approvate il 4 dicembre 2026, implementazione locale nel [disegno dedicato](../../design/2026-12-04-marketing-automations/design.md). Owner: customer-engagement per configurazione, calendario e consegne; servizio promozioni per assegnazione e utilizzo autorevoli. Si usano esclusivamente i coupon di Coupon e fedeltà, separati dalle offerte attivabili della sede.
 
 Configurazione per sede inizialmente disattivata. Recupero inattività: soglia 30/60/90 giorni di calendario locale dall'ultimo ordine completato del cliente nella sede, inclusi clienti già inattivi, esclusi quelli senza completamenti. Sono usate le date effettive di completamento del journal autorevole; record terminali storici privi di quella data non vengono retrodatati usando la creazione. Un beneficio per periodo; nuovo completamento prima del claim annulla la pendente e fa ripartire il conteggio. Dopo il claim non si ritira un messaggio già ammesso al provider. Nel gruppo conta l'acquirente/organizzatore. Titolo, testo, coupon, durata e orario sono configurabili. Email prima di push secondo consensi e disponibilità; fallback solo dopo rifiuto certo, esito incerto richiede riconciliazione.

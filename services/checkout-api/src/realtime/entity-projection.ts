@@ -1,5 +1,5 @@
 import type { UpdateScopeKind, UpdateTopic } from "@pizzaos/domain";
-import { digest, document, documents, stable } from "./projection";
+import { digest, document, documents, publicOffersProjection, stable } from "./projection";
 import type { RealtimeGrant, RevisionValue } from "./projection";
 
 export interface EntityRevisionValue extends RevisionValue { sourceKind: string; sourceId: string; }
@@ -45,7 +45,14 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
   for (const [storeId, value] of Object.entries(document(snapshot.storeOffers))) {
     const offers = document(value); const src = source("store-offers", storeId);
     src.signal("store", storeId, "promotions", offers);
-    src.signal("public-store", storeId, "catalog", { items: documents(offers.items).filter(item => item.published && !item.suspended).map(item => ({ id: item.id, published: item.published })), order: offers.homeOrder });
+    src.signal("public-store", storeId, "catalog", publicOffersProjection(offers));
+    for (const [awardId, raw] of Object.entries(document(offers.monthlyAwards))) {
+      const award = document(raw);
+      const actorId = text(award.customerId);
+      const grant = source("monthly-store-offer", awardId);
+      customer(grant, actorId);
+      grant.signal("customer", actorId, "wallet", award);
+    }
   }
   const delivery = document(snapshot.delivery); const riders = document(delivery.riders);
   const assignments = document(delivery.assignments); const issues = document(delivery.issues);

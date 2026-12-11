@@ -108,6 +108,18 @@ async function fixture() {
 }
 
 describe("sottodomini di ordinazione per sede", () => {
+  it("espone i premi personali soltanto nella sede del sottodominio e dopo accesso", async () => {
+    const { app, save } = await fixture();
+    expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
+    const read = (storeId: string, actor?: typeof owner) =>
+      app.inject({ url: `${base}/stores/${storeId}/offers/awards`, headers: headers(siteOrigin, actor) });
+    const own = await read(roma.id, owner);
+    expect(own.statusCode).toBe(200);
+    expect(own.json()).toEqual([]);
+    expect((await read(roma.id)).statusCode).toBe(401);
+    expect((await read(napoli.id, owner)).statusCode).toBe(404);
+  });
+
   it("assegna solo come superadmin e conserva l'indirizzo nei salvataggi senza il nuovo campo", async () => {
     const { app, save } = await fixture();
     const publication = { ...roma, orderingSubdomain: "lapizzaspeciale" };

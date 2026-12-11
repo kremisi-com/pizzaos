@@ -13,6 +13,10 @@ export function withMcpWrite<T>(context: WriteContext, action: () => T): T {
   return writes.run(context, action);
 }
 
+export function isMcpStoreWork(storeId: string): boolean {
+  return writes.getStore()?.storeId === storeId;
+}
+
 export function mcpStoreWrite(store: IndividualStore | undefined, storeId: string, actorId?: string, operation?: "update-published") {
   const write = writes.getStore();
   if (!write || write.storeId !== storeId || write.actorId !== actorId) return;

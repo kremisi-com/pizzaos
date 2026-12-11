@@ -1,4 +1,5 @@
 import type { IndividualCart } from "@pizzaos/domain";
+import type { MonthlyEvaluation, MonthlyOrderingContext, MonthlyPeriod } from "./customer-engagement/customer-of-month-model";
 
 /** Server-only selection of entities; absence never means "load the whole system". */
 export interface OrderingRequestSelection {
@@ -32,8 +33,10 @@ interface SelectionIdentity {
   plan?: OrderingReservationPlan;
 }
 export type OrderingSelection = SelectionIdentity & (
+  | { kind: "customer-of-month"; operation: "rank"; storeId: string; period: MonthlyPeriod }
+  | { kind: "customer-of-month"; operation: "award"; storeId: string; period: MonthlyEvaluation; customerId?: string }
   | { kind: "classification"; operation: "read" | "write"; storeId: string; targetCustomerId?: string }
-  | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string }
+  | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string; offerAwardList?: true }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
@@ -109,6 +112,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  monthlyAward?: MonthlyOrderingContext;
   readonly classificationCustomerLinked?: boolean;
   selection: OrderingSelection;
   restaurantAccess?: Readonly<Record<string, RestaurantOrderAccess>>;
