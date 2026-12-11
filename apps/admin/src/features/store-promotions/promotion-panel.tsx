@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { storePromotionImagePath, type IndividualProduct, type StoreClientPalette, type StorePromotion, type StorePromotionCollection, type StorePromotionsAdminApi } from "@pizzaos/domain";
+import { storePromotionImagePath, type IndividualProduct, type IndividualStore, type StoreClientPalette, type StorePromotion, type StorePromotionCollection, type StorePromotionCreation, type StorePromotionsAdminApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StorePromotionEditor } from "./promotion-editor";
+import { useConfirmNavigation } from "../unsaved-changes";
 import { samePromotionValue } from "./editor-adapter";
 import styles from "./store-promotions.module.css";
 
-export interface StorePromotionsPanelProps { api: StorePromotionsAdminApi; storeId: string; products: IndividualProduct[]; storeName?: string; palette?: StoreClientPalette | null; refreshVersion?: number; onChanged?(): void; }
+export interface StorePromotionsPanelProps { api: StorePromotionsAdminApi; storeId: string; products: IndividualProduct[]; storeName?: string; palette?: StoreClientPalette | null; refreshVersion?: number; sections?: NonNullable<IndividualStore["menu"]>["sections"]; onCampaign?(item: StorePromotion): void; onChanged?(): void; }
 function status(item: StorePromotion) {
   if (!item.published) return "Bozza";
   if (item.suspended) return "Sospesa";
@@ -18,7 +19,7 @@ function status(item: StorePromotion) {
 function date(value: string) { return new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)); }
 function period(item: StorePromotion) { const value = item.published ?? item.draft; return value.startsAt || value.endsAt ? `${value.startsAt ? date(value.startsAt) : "Da subito"} → ${value.endsAt ? date(value.endsAt) : "Senza scadenza"}` : "Senza scadenza"; }
 
-export function StorePromotionsPanel({ api, storeId, products, storeName = "", palette, refreshVersion = 0, onChanged }: StorePromotionsPanelProps) {
+export function StorePromotionsPanel({ api, storeId, products, storeName = "", palette, refreshVersion = 0, sections = [], onCampaign, onChanged }: StorePromotionsPanelProps) {
   const [collection, setCollection] = useState<StorePromotionCollection | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -28,7 +29,10 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
   const [dragged, setDragged] = useState<string | null>(null);
   const live = useRef(true);
   const reads = useRef(0);
-  const createRequest = useRef<{ requestId: string; duplicateId?: string } | null>(null);
+  const createRequest = useRef<StorePromotionCreation | null>(null);
+  const confirmNavigation = useConfirmNavigation();
+  const publicProducts = new Set(products.filter(product => !product.goldenOnly).map(product => product.id));
+  const categories = sections.filter(section => !section.hidden && section.productIds.some(id => publicProducts.has(id)));
   const reload = useCallback(async () => {
     const version = ++reads.current;
     const value = await api.list(storeId);
@@ -48,10 +52,10 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
       void reload().catch(failure => { if (live.current) setError(failure instanceof Error ? failure.message : "Promozioni non disponibili."); });
     }
   }
-  async function create(duplicateId?: string) {
+  async function create(duplicateId?: string, kind?: StorePromotionCreation["kind"]) {
     if (busy) return;
-    if (createRequest.current && createRequest.current.duplicateId !== duplicateId) { setError("Completa il recupero della creazione precedente prima di crearne un’altra."); return; }
-    const input = createRequest.current ?? { requestId: crypto.randomUUID(), ...(duplicateId ? { duplicateId } : {}) };
+    if (createRequest.current && (createRequest.current.duplicateId !== duplicateId || createRequest.current.kind !== kind)) { setError("Completa il recupero della creazione precedente prima di crearne un’altra."); return; }
+    const input = createRequest.current ?? { requestId: crypto.randomUUID(), ...(duplicateId ? { duplicateId } : {}), ...(kind ? { kind } : {}) };
     createRequest.current = input;
     setBusy(true); setError(""); reads.current++;
     try {
@@ -86,14 +90,14 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
     finally { if (live.current) setBusy(false); }
   }
   const selected = collection?.items.find(item => item.id === editing);
-  if (selected) return <StorePromotionEditor key={`${storeId}:${selected.id}`} api={api} storeId={storeId} initial={selected} products={products} storeName={storeName} palette={palette} onSaved={saved} onClose={() => setEditing(null)} />;
+  if (selected) return <StorePromotionEditor key={`${storeId}:${selected.id}`} api={api} storeId={storeId} initial={selected} products={products} categories={categories} storeName={storeName} palette={palette} onSaved={saved} onClose={() => setEditing(null)} />;
   const ordered = collection ? [...collection.items].sort((a, b) => {
     const ai = collection.homeOrder.indexOf(a.id); const bi = collection.homeOrder.indexOf(b.id);
     return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
   }) : [];
   const items = ordered.filter(item => item.draft.title.toLocaleLowerCase("it").includes(query.toLocaleLowerCase("it")) && (filter === "Tutti gli stati" || status(item) === filter));
-  return <section className={styles.panel} aria-label="Promozioni"><header className={styles.header}><div><h2>Promozioni</h2><p className={styles.hint}>Gestisci le offerte e la loro visibilità nell’app.</p></div><div className={styles.actions}><button type="button" className={styles.secondary} disabled={busy} onClick={() => { setError(""); void reload().catch(failure => { if (live.current) setError(failure instanceof Error ? failure.message : "Rilettura non riuscita."); }); }}>Aggiorna promozioni</button><button type="button" disabled={busy} onClick={() => void create()}>Nuova promozione</button></div></header>
-    {error && <div className={styles.error}><p role="alert">{error}</p>{createRequest.current && <button type="button" disabled={busy} onClick={() => void create(createRequest.current?.duplicateId)}>Recupera creazione</button>}</div>}
+  return <section className={styles.panel} aria-label="Promozioni"><header className={styles.header}><div><h2>Promozioni</h2><p className={styles.hint}>Gestisci le offerte e la loro visibilità nell’app.</p></div><div className={styles.actions}><button type="button" className={styles.secondary} disabled={busy} onClick={() => { setError(""); void reload().catch(failure => { if (live.current) setError(failure instanceof Error ? failure.message : "Rilettura non riuscita."); }); }}>Aggiorna promozioni</button><button type="button" disabled={busy} onClick={() => void create()}>Nuova promozione</button><button type="button" className={styles.secondary} disabled={busy} onClick={() => void create(undefined, "category")}>Nuovo banner</button></div></header>
+    {error && <div className={styles.error}><p role="alert">{error}</p>{createRequest.current && <button type="button" disabled={busy} onClick={() => void create(createRequest.current?.duplicateId, createRequest.current?.kind)}>Recupera creazione</button>}</div>}
     <div className={styles.toolbar}><label>Cerca una promozione<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label><label>Stato<select value={filter} onChange={event => setFilter(event.target.value)}>{["Tutti gli stati", "Bozza", "Pubblicata", "Programmata", "Sospesa", "Scaduta"].map(value => <option key={value}>{value}</option>)}</select></label></div>
     {!collection ? <p role="status">Caricamento delle promozioni…</p> : <div className={styles.table}><table><thead><tr><th>Promozione</th><th>Stato</th><th>Periodo</th><th>In home</th><th>Ordine</th><th>Azioni</th></tr></thead><tbody>{items.map(item => {
       const index = collection.homeOrder.indexOf(item.id);
@@ -102,7 +106,7 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
         <td><div className={styles.identity}>{item.draft.imageId && <Image src={storePromotionImagePath(storeId, item.draft.imageId)} width={88} height={60} alt="" unoptimized />}<div><strong>{item.draft.title || "Senza titolo"}</strong><p className={styles.caption}>{item.draft.caption}</p>{reserved && <p className={styles.caption}>Riservata al cliente del mese</p>}</div></div></td>
         <td><span className={styles.badge}>{status(item)}</span></td><td>{period(item)}</td><td>{!reserved && item.published?.inHome && !item.suspended ? "Sì" : "No"}</td>
         <td>{index >= 0 && !reserved ? <div className={styles.order}><span>{index + 1}</span><button type="button" className={styles.secondary} aria-label={`Sposta su ${item.draft.title}`} disabled={busy || index === 0} onClick={() => void reorder(item.id, collection.homeOrder[index - 1])}>↑</button><button type="button" className={styles.secondary} aria-label={`Sposta giù ${item.draft.title}`} disabled={busy || index >= collection.homeOrder.length - 1} onClick={() => void reorder(item.id, collection.homeOrder[index + 1])}>↓</button></div> : "—"}</td>
-        <td><div className={styles.actions}><button type="button" className={styles.secondary} aria-label={`Modifica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => setEditing(item.id)}>Modifica</button><button type="button" className={styles.secondary} aria-label={`Duplica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void create(item.id)}>Duplica</button>{item.published && !item.suspended && <button type="button" className={styles.secondary} aria-label={`Sospendi ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void suspend(item)}>Sospendi</button>}</div></td>
+        <td><div className={styles.actions}><button type="button" className={styles.secondary} aria-label={`Modifica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => setEditing(item.id)}>Modifica</button><button type="button" className={styles.secondary} aria-label={`Duplica ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void create(item.id)}>Duplica</button>{!reserved && onCampaign && item.published && !item.suspended && status(item) !== "Scaduta" && <button type="button" className={styles.secondary} disabled={busy} onClick={() => { if (confirmNavigation()) onCampaign(item); }}>Prepara campagna</button>}{item.published && !item.suspended && <button type="button" className={styles.secondary} aria-label={`Sospendi ${item.draft.title || "promozione"}`} disabled={busy} onClick={() => void suspend(item)}>Sospendi</button>}</div></td>
       </tr>;
     })}</tbody></table>{items.length === 0 && <p className={styles.empty}>{query || filter !== "Tutti gli stati" ? "Nessuna promozione corrisponde ai filtri." : "Non ci sono ancora promozioni. Crea la prima promozione."}</p>}</div>}
     <p className={styles.hint}>Le bozze non sono visibili ai clienti. Per riordinare il carosello trascina le righe oppure usa le frecce.</p>

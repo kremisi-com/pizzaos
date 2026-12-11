@@ -337,11 +337,11 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
 
   register("promotion_list", storeInput, z.strictObject({ items: z.array(outputs.promotion), homeOrder: z.array(id) }),
     ({ storeId }) => defined(offers).adminList(actor, storeId, "public"));
-  register("promotion_create", storeInput.extend({ requestId: id }), outputs.promotion,
-    ({ storeId, requestId }) => defined(offers).create(actor, storeId, { requestId }, "public"));
+  register("promotion_create", storeInput.extend({ requestId: id, kind: z.literal("category").optional() }), outputs.promotion,
+    ({ storeId, requestId, kind }) => defined(offers).create(actor, storeId, { requestId, ...(kind ? { kind } : {}) }, "public"));
   const change = <S extends z.ZodType>(value: S) => z.strictObject({ expected: value, value }).optional();
   register("promotion_save", promo.extend({ changes: z.strictObject({
-    title: change(z.string()), caption: change(z.string()), description: change(z.string()), productId: change(z.string()),
+    title: change(z.string()), caption: change(z.string()), description: change(z.string()), productId: change(z.string()), categoryId: change(id.nullable()),
     imageId: change(id.nullable()), imagePosition: change(z.strictObject({ x: z.number(), y: z.number() })),
     offer: change(z.strictObject({ kind: z.enum(["price", "percent", "fixed"]), value: z.int() })),
     startsAt: change(z.string().nullable()), endsAt: change(z.string().nullable()), inHome: change(z.boolean())

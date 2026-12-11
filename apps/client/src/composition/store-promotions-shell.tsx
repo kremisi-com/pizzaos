@@ -2,17 +2,17 @@
 
 import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { GroupSnapshot, IndividualStore, StorePromotionActivation, UpdateScope } from "@pizzaos/domain";
+import { orderingSubdomainForHost, storePromotionLinkPath, type GroupSnapshot, type IndividualStore, type StorePromotionActivation, type UpdateScope } from "@pizzaos/domain";
 import { StorePromotionsScreen } from "../features/store-promotions";
 import { readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
 import { appendMenuLine } from "../features/menu";
 import { useStoreClientTheme } from "../features/identity";
-import { createIndividualApi } from "./api/individual-api";
+import { createIndividualApi, IndividualApiError } from "./api/individual-api";
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createStorePromotionsApi } from "./api/store-promotions-api";
 import { usePilotUpdates } from "./use-pilot-updates";
 
-export function StorePromotionsShell({ promotionId }: { promotionId?: string }) {
+export function StorePromotionsShell({ promotionId, orderingDomain }: { promotionId?: string; orderingDomain?: string }) {
   const individual = useMemo(() => createIndividualApi(), []);
   const groups = useMemo(() => createGroupOrderingApi(), []);
   const api = useMemo(() => createStorePromotionsApi(), []);
@@ -35,16 +35,37 @@ export function StorePromotionsShell({ promotionId }: { promotionId?: string }) 
     setError("");
     void (async () => {
       const stores = await individual.stores();
-      const desired = new URLSearchParams(location.search).get("sede") ?? readIndividualDraft(localStorage)?.storeId;
-      const selected = stores.find(item => item.id === desired) ?? stores[0];
+      const query = new URLSearchParams(location.search);
+      const linked = Boolean(promotionId && query.get("campagna") === "1");
+      const desired = query.get("sede") ?? readIndividualDraft(localStorage)?.storeId;
+      const selected = stores.find(item => item.id === desired) ?? (linked ? undefined : stores[0]);
       if (!selected) throw new Error("Sede non disponibile.");
+      if (linked && promotionId && api.destination) {
+        const subdomain = selected.orderingSubdomain;
+        const host = `${subdomain}.${orderingDomain}`;
+        if (orderingDomain && subdomain && host !== location.hostname && orderingSubdomainForHost(host, orderingDomain) === subdomain) {
+          if (active) location.replace(`https://${host}${storePromotionLinkPath(selected.id, promotionId)}`);
+          return;
+        }
+        try {
+          const destination = await api.destination(selected.id, promotionId);
+          if (destination.kind === "category") {
+            if (active) location.replace(`/ordina?categoria=${encodeURIComponent(destination.categoryId)}`);
+            return;
+          }
+        } catch (failure) {
+          if (!(failure instanceof IndividualApiError && failure.code === "not_found")) throw failure;
+          if (active) location.replace("/ordina");
+          return;
+        }
+      }
       const [catalog, context] = await Promise.all([individual.catalog(selected.id), groups.context(selected.id)]);
       if (context.conflicts?.length) throw new Error("Risolvi il carrello condiviso corrente prima di attivare una promozione.");
       const current = context.groups.find(item => item.id === context.activeId) ?? null;
       if (active) { setStore(catalog); setGroup(current); }
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Non è stato possibile caricare la sede."); });
     return () => { active = false; };
-  }, [individual, groups, retry]);
+  }, [api, individual, groups, orderingDomain, promotionId, retry]);
 
   async function add(activation: StorePromotionActivation) {
     if (!store || adding.current) throw new Error("Un’aggiunta è già in corso.");

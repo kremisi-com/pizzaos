@@ -40,6 +40,7 @@ interface CustomerMarketingPanelProps {
   offersApi?: Pick<StorePromotionsAdminApi, "list">;
   classification?: CustomerClassificationApi;
   storeId: string; products: IndividualProduct[]; refreshVersion?: number;
+  promotionCampaign?: { item: StorePromotion; requestId: string } | null;
 }
 
 /** Public app-local feature: composition injects all transports and the active store. */
@@ -47,10 +48,11 @@ export function CustomerMarketingPanel(props: CustomerMarketingPanelProps) {
   return <CustomerMarketingStorePanel key={props.storeId} {...props} />;
 }
 
-function CustomerMarketingStorePanel({ api, plansApi, promotionsApi, offersApi, classification, storeId, products, refreshVersion = 0 }: CustomerMarketingPanelProps) {
+function CustomerMarketingStorePanel({ api, plansApi, promotionsApi, offersApi, classification, storeId, products, refreshVersion = 0, promotionCampaign }: CustomerMarketingPanelProps) {
   const [resources, setResources] = useState<Resources>(empty);
   const [errors, setErrors] = useState<string[]>([]);
   const [campaignId, setCampaignId] = useState<string | null>(null);
+  useEffect(() => { if (promotionCampaign) setCampaignId(promotionCampaign.requestId); }, [promotionCampaign]);
   const [planId, setPlanId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const epoch = useRef(0); const mounted = useRef(true);
@@ -104,7 +106,8 @@ function CustomerMarketingStorePanel({ api, plansApi, promotionsApi, offersApi, 
     <section className={styles.panel} aria-label="Campagne promozionali"><header className={styles.header}><div><h2>Campagne promozionali</h2><p className={styles.small}>Bozze salvate automaticamente, anteprima e invio confermato.</p></div>
       <button type="button" disabled={!resources.campaigns || !resources.customers} onClick={() => { if (confirmNavigation()) setCampaignId("new"); }}>Nuova campagna</button></header>
       {resources.campaigns && <div className={styles.grid}><ul className={styles.list}>{resources.campaigns.map(campaign => <li key={campaign.id}><button type="button" className={styles.secondary} onClick={() => { if (confirmNavigation()) setCampaignId(campaign.id); }}>{campaign.title}</button><p className={styles.small}>{statusNames[campaign.status]}{campaign.scheduledAt && ` · ${new Date(campaign.scheduledAt).toLocaleString("it-IT")}`}</p></li>)}{!resources.campaigns.length && <li>Nessuna campagna salvata.</li>}</ul>
-        {campaignId && <CustomerCampaignEditor key={campaignId} api={api} storeId={storeId} initial={resources.campaigns.find(campaign => campaign.id === campaignId) ?? null} customers={customers} classification={resources.classification} coupons={templates} onSaved={savedCampaign} />}
+        {campaignId && <CustomerCampaignEditor key={campaignId} api={api} storeId={storeId} initial={resources.campaigns.find(campaign => campaign.id === campaignId) ?? null} customers={customers} classification={resources.classification} coupons={templates} onSaved={savedCampaign}
+          promotion={promotionCampaign?.requestId === campaignId ? promotionCampaign.item : undefined} />}
       </div>}
       {resources.birthday && <CustomerBirthdayEditor api={api} storeId={storeId} initial={resources.birthday} coupons={templates} onSaved={value => {
         epoch.current++; setLoading(false); setResources(current => ({ ...current, birthday: value }));

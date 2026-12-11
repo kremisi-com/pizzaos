@@ -16,6 +16,8 @@ Il catalogo corrente governa disponibilità e scorte; l'attivazione non prenota 
 
 La generazione AI riusa il workflow menu con contesto privato `offer:`; i DTO esterni conservano l'ID promozione. Produce un media privato senza modificare la bozza. Immagini e provider appartengono al servizio, con scelta esplicita nell'admin prima dell'applicazione.
 
+Il banner `kind: "category"` usa una categoria pubblica del menu come destinazione. L’editor salva `categoryId` con expected/value; pubblicazione, risoluzione e impatto del menu controllano il catalogo autorevole. `GET /offers/:promotionId/destination` distingue categoria e offerta pubblica e restituisce 404 per una destinazione indisponibile. Il contratto di attivazione continua ad applicarsi alle offerte acquistabili.
+
 Il modello `monthly-award` si pubblica dall'admin e resta escluso da home, elenco, scadenze pubbliche e strumenti MCP. L'assegnazione Cliente del mese salva nella stessa transazione una copia privata con scadenza propria. L'account destinatario la legge con `GET /offers/awards` e la configura nel flusso ordinario di dettaglio. Associazione di sede, destinatario e attivazione unica fanno rispettare un solo acquisto. L'attivazione confermata si recupera anche dopo la scadenza, con le condizioni e l'eventuale carrello di gruppo originali. Le immagini del premio richiedono lo stesso account, salvo usi già pubblici o autorizzazione operatore.
 
 Persistenza: entità `storeOffers` per sede e `offerActivations` per attivazione, caricate soltanto per sede e ID coinvolti. Risorse ordinate e ledger nel repository entity; invalidazioni admin `store/promotions` e client `public-store/catalog` nel medesimo commit. Nessuna nuova tabella o migrazione di dati commerciali, nessun seed automatico.

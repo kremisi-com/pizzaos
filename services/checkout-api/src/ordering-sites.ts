@@ -112,7 +112,7 @@ export async function authorizeOrderingSiteRoute(
   if (profileStoreRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
   const offerRoutes = new Set([
     `GET ${pilot}/stores/:id/offers`, `GET ${pilot}/stores/:id/offers/schedule`, `GET ${pilot}/stores/:id/offers/awards`,
-    `GET ${pilot}/stores/:id/offers/:promotionId/context`,
+    `GET ${pilot}/stores/:id/offers/:promotionId/context`, `GET ${pilot}/stores/:id/offers/:promotionId/destination`,
     `POST ${pilot}/stores/:id/offers/:promotionId/activate`, `GET ${pilot}/stores/:id/offer-activations/:activationId/context`,
     `GET ${pilot}/stores/:id/offer-images/:imageId`
   ]);

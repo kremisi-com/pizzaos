@@ -1,0 +1,5 @@
+# Banner di categoria
+
+Un operatore crea una bozza della sede, inserisce titolo e didascalia, seleziona la categoria pubblicata e decide se mostrarla nel menu. Un banner pubblicato senza visibilità nel menu è apribile dal link della campagna. Il tap sul banner apre la categoria, conserva il carrello e consente acquisti ordinari ai prezzi correnti. Una categoria rinominata con lo stesso ID resta raggiungibile. Categorie nascoste, assenti o prive di prodotti pubblici non sono pubblicabili come destinazione. La pubblicazione del menu segnala e sospende atomicamente i banner invalidati. Una modifica diretta al menu pubblicato che invaliderebbe un banner viene rifiutata. Se la categoria o promozione diventa indisponibile, il link già ricevuto apre il menu generale della sede. Le offerte attivabili continuano a usare i prezzi e il dettaglio vigenti.
+
+Le modifiche ai campi indipendenti si conservano. Il conflitto su categoria, immagine o visibilità lascia la bozza disponibile. Le azioni operatore richiedono ruolo per la sede al commit. L'autosalvataggio preserva la bozza durante conflitti e interruzioni e non trasferisce dati tra sedi.

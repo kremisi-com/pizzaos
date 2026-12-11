@@ -12,4 +12,6 @@ Le righe promozionali non vengono accorpate né aumentate in quantità; ogni nuo
 
 Il dettaglio di un premio **Cliente del mese** si apre dal profilo e recupera l'eventuale attivazione già confermata. Riaggiungere la stessa unità conserva l'identificativo, evita il duplicato e verifica il vincolo al gruppo prima di comporre il carrello. Il servizio garantisce l'accesso riservato e l'utilizzo singolo.
 
+Il link di un banner di categoria passa dal resolver pubblico della promozione e apre il menu operativo della stessa sede. Dopo il caricamento della categoria, il menu aggiorna la selezione e porta il focus alla sezione. I link recapitati via email e push passano dallo stesso resolver. Una promozione ora indisponibile riporta al menu generale.
+
 Fonte corrente: [promozioni e fedeltà](../../../../../.agents/product-definition/flows/promotions-and-loyalty.md). Verifiche e limiti nell'[SDD](../../../../../.agents/design/2026-12-04-store-promotions/design.md).

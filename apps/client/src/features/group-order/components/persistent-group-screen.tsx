@@ -677,7 +677,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         {target && target.id !== own?.id && <p>Stai scegliendo per <strong>{target.name}</strong>.</p>}
         <section id="il-menu" tabIndex={-1}><h2>Il menu</h2>
         {store && !store.acceptingOrders && <p className={styles.error}>Gli ordini sono temporaneamente sospesi.</p>}
-        {store && target && <OperationalMenu key={store.id} store={store} preferences={preferences} disabled={busy || !contextReady || !editable(target)} onAdd={line => void run(() => replace(target.id, appendMenuLine(target.lines, line)))} />}
+        {store && target && <OperationalMenu key={store.id} store={store} preferences={preferences} followCategoryLink={view === "menu"} disabled={busy || !contextReady || !editable(target)} onAdd={line => void run(() => replace(target.id, appendMenuLine(target.lines, line)))} />}
         </section>
         {ownLocked && <p className={styles.notice}>Le tue scelte sono bloccate dal pagamento.</p>}
         <MenuCartEntry count={ownCount} />

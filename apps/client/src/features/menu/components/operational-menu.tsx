@@ -242,8 +242,8 @@ function MenuItem({ store, product, preferences, disabled, onAdd, onOpen }: {
 
 const menuItemId = (productId: string) => `voce-${productId}`;
 
-export function OperationalMenu({ store, preferences, disabled = false, onAdd, telemetryApi }: {
-  store: IndividualStore; preferences: MenuPreferences; disabled?: boolean; onAdd: (line: IndividualLine) => void; telemetryApi?: MenuTelemetryApi;
+export function OperationalMenu({ store, preferences, disabled = false, followCategoryLink = false, onAdd, telemetryApi }: {
+  store: IndividualStore; preferences: MenuPreferences; disabled?: boolean; followCategoryLink?: boolean; onAdd: (line: IndividualLine) => void; telemetryApi?: MenuTelemetryApi;
 }) {
   const telemetry = useMenuTelemetry(telemetryApi, store);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
@@ -260,6 +260,19 @@ export function OperationalMenu({ store, preferences, disabled = false, onAdd, t
       if (!firstSectionOfProduct.has(product.id)) firstSectionOfProduct.set(product.id, section.id);
     }
   }
+  const followedCategory = useRef<string | null>(null);
+  const sectionIds = sections.map(section => section.id);
+  const linkedCategory = followCategoryLink && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("categoria") : null;
+  const targetCategory = linkedCategory && sectionIds.includes(linkedCategory) ? linkedCategory : null;
+  useEffect(() => {
+    if (!targetCategory || followedCategory.current === targetCategory) return;
+    const target = document.getElementById(`categoria-${targetCategory}`);
+    if (!target) return;
+    followedCategory.current = targetCategory;
+    setSelectedSection(targetCategory);
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: "start" });
+  }, [targetCategory]);
   const active = sections.some(section => section.id === selectedSection) ? selectedSection : sections[0]?.id;
   return <div ref={telemetry.root} className={styles.menu}>
     {sections.length > 1 && <nav className={styles.categoryPicker} aria-label="Categorie del menu">
@@ -274,7 +287,7 @@ export function OperationalMenu({ store, preferences, disabled = false, onAdd, t
         aria-current={active === section.id ? "location" : undefined} onClick={() => setSelectedSection(section.id)}>{section.name}</a>)}
     </nav>}
     {!sections.length && <p>Il menu non contiene ancora prodotti.</p>}
-    {sections.map(section => <section className={styles.category} key={section.id} id={`categoria-${section.id}`}>
+    {sections.map(section => <section className={styles.category} key={section.id} id={`categoria-${section.id}`} tabIndex={targetCategory === section.id ? -1 : undefined}>
       {store.menu && <>{sections.length > 1 && <h3>{section.name}</h3>}{section.description && <p>{section.description}</p>}</>}
       <div className={styles.items}>{section.products.map((product, position) => {
         const cell = { sectionId: section.id, productId: product.id, position };

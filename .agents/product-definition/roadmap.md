@@ -6,6 +6,8 @@ Ordini avviati con Dot: collaudare il collegamento al plugin cliente e l'apertur
 
 Promozioni attivabili della sede: il [flusso proprietario](flows/promotions-and-loyalty.md#promozioni-attivabili-della-sede) comprende editor Marketing, immagini AI, pubblicazione esplicita, carosello/elenco/dettaglio e attivazioni personali prodotto/Menu/Box. [Avanzamento e verifiche dell'incremento](../design/2026-12-04-store-promotions/design.md). Le condizioni confermate restano valide fino all'invio; provider AI reale e rilascio coordinato richiedono evidenza online separata, non attestata dalle prove locali.
 
+Banner collegati al menu e campagne promozionali: collaudare email con il provider configurato e Web Push su dispositivo fisico prima del rilascio. WhatsApp resta il secondo incremento. [Flussi e prove locali](../design/2026-12-11-promotion-campaigns/design.md).
+
 Preparazione ingredienti e suggerimenti sul pubblicato: incremento locale del 4 dicembre 2026, con tre schermate e scritture condizionali; impasto consigliato escluso per pizze usate da Menu/Box. [Riesame e limiti](../design/2026-12-04-ingredient-preparation/REVIEW.md). Rilascio e verifica online non attestati da questo incremento.
 
 Punto zero del 25 novembre 2026, aggiornato alle prove della candidata Realtime del 1 dicembre. Il [perimetro corrente](current-state.md) e l'[inventario dei flussi](flow-inventory.md) distinguono implementazione e lacune; la precedente [tabella degli incrementi](../archive/2026-11-25-pilot-progress.md) è archiviata. Questo ordine tecnico non modifica decisioni commerciali.

@@ -1,6 +1,6 @@
 /** Isolated browser-test server. Never imported by the production entry point. */
 import { randomUUID } from "node:crypto";
-import type { IndividualActor, IndividualStore, RestaurantStoreOverview } from "@pizzaos/domain";
+import { storePromotionLinkPath, type IndividualActor, type IndividualStore, type RestaurantStoreOverview } from "@pizzaos/domain";
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
@@ -29,6 +29,13 @@ const store: IndividualStore = {
   products: [{ id: "pizza", name: "Pizza", description: "Pizza del pilota", priceCents: 800, available: true, allergens: ["Glutine"], ingredients: { dough: 1 }, options: [] }],
   slots: [{ id: "evening", startsAt: new Date(Date.now() + 20 * 60_000).toISOString(), capacity: 100 }], deliveryBands: [{ upToKm: 5, feeCents: 200, minimumCents: 500 }]
 };
+if (process.env.PIZZAOS_E2E_PROMOTION_BANNERS === "1") {
+  store.products.push({ ...store.products[0], id: "pizza-invernale", name: "Pizza invernale" });
+  store.menu = { id: "menu-promozioni", name: "Menu", sections: [
+    { id: "classiche", name: "Classiche", description: "", productIds: ["pizza"] },
+    { id: "invernali", name: "Pizze Invernali", description: "", productIds: ["pizza-invernale"] }
+  ] };
+}
 const orderingDomain = process.env.PIZZAOS_E2E_ORDERING_DOMAIN;
 const stores: OrderingState["stores"] = { roma: store };
 if (orderingDomain || process.env.PIZZAOS_E2E_TWO_STORES === "1") stores.napoli = { ...store, id: "napoli", name: "Napoli", products: [{ ...store.products[0], id: "marinara", name: "Marinara" }] };
@@ -140,9 +147,26 @@ const directory: CustomerDirectory = {
 const profiles = createCustomerProfileService({ repository: profileRepository, onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId), authorizeCorrection: async (actor, storeId, customerId) => {
   await directory.authorize(actor, storeId); if (!(await directory.customers(storeId)).some(value => value.id === customerId)) throw new Error("Cliente non collegato");
 } });
+const campaignLinks: { channel: string; url: string }[] = [];
 const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
   coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: [actors.superadmin.email] }),
-  sender: { available: async () => true, send: async () => "sent", reconcile: async () => "sent" },
+  sender: {
+    available: async () => true,
+    async send(input) {
+      if (input.promotion) campaignLinks.push({ channel: input.channel, url: input.promotion.url });
+      return "sent";
+    },
+    reconcile: async () => "sent"
+  },
+  async campaignPromotion(storeId, promotionId, at) {
+    if (process.env.PIZZAOS_E2E_PROMOTION_BANNERS !== "1") return null;
+    const collection = await operational.offers.adminList(actors.superadmin, storeId, "public");
+    const item = collection.items.find(candidate => candidate.id === promotionId);
+    const published = item?.published;
+    if (!published || item.suspended || published.startsAt && Date.parse(published.startsAt) > at.getTime() || published.endsAt && Date.parse(published.endsAt) <= at.getTime()) return null;
+    const origin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:4061";
+    return { destinationKey: published.kind === "category" ? String(published.categoryId) : published.productId, url: new URL(storePromotionLinkPath(storeId, promotionId), origin).href };
+  },
   async admit(storeId, campaignId, at) { if (campaignId === "@birthdays" || campaignId.startsWith("@inactivity") || campaignId.startsWith("@customer-of-month:")) return;
     setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
 });
@@ -256,6 +280,9 @@ registerPromotionRoutes(app, { promotions: operational.promotions, authenticate 
 const offers = createStorePromotionsService({ repository: operational.repository, payments, storeImages, superadminEmails: [actors.superadmin.email] });
 registerStorePromotionRoutes(app, { offers, authenticate, images: storeImages });
 registerCustomerProfileRoutes(app, { profiles, authenticate });
+if (process.env.PIZZAOS_E2E_PROMOTION_BANNERS === "1") {
+  app.get("/_test/promotion-links", request => request.headers["x-pizzaos-fixture-reset"] === "menu-ordering-reset" ? campaignLinks : []);
+}
 registerCustomerEngagementRoutes(app, { engagement, authenticate });
 registerCustomerMembershipRoutes(app, { memberships, authenticate });
 registerGroupOrderingRoutes(app, { groups, authenticate });

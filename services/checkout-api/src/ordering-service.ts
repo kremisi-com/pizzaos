@@ -1703,7 +1703,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (!(images?.owns ? await images.owns(storeId, imageId) : await images?.get(storeId, imageId))) invalid("La foto selezionata non appartiene a questa sede.");
           }
           const { products, ...published } = next;
-          const impact = offerPublicationImpact(state, storeId, published.id, products);
+          const impact = offerPublicationImpact(state, storeId, published.id, { menu: published, products });
           if (impact.promotions.length) invalid(`Correggi o sospendi le promozioni prima di salvare il menu: ${impact.promotions.map(item => item.title).join(", ")}.`);
           store.menu = copy(published);
           store.products = copy(products);
@@ -1746,7 +1746,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           let draft = current.drafts.find(item => item.id === draftId); if (!draft) fail("not_found", "Bozza del menu non trovata.");
           draft = preparePizzaMenu(syncPizzaInventory(draft, store.ingredients), new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
           draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
-          return offerPublicationImpact(state, storeId, draftId, normalizeProductTypes(draft, store.ingredients).products);
+          return offerPublicationImpact(state, storeId, draftId, { menu: draft, products: normalizeProductTypes(draft, store.ingredients).products });
         }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       publish(actor, storeId, revision, draftId, promotionRevision) {
@@ -1761,7 +1761,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (!draft) fail("not_found", "Bozza del menu non trovata.");
           draft = preparePublishedDraft(store, draft);
           const { products, ...menu } = copy(draft);
-          const impact = offerPublicationImpact(state, storeId, draftId, products);
+          const impact = offerPublicationImpact(state, storeId, draftId, { menu, products });
           if ((impact.promotions.length > 0 || promotionRevision !== undefined) && promotionRevision !== impact.promotionRevision) fail("revision_conflict", "Le promozioni coinvolte sono cambiate: riapri la conferma di pubblicazione.");
           store.menu = menu;
           store.products = products;

@@ -2,7 +2,7 @@
 
 import { PizzaLoading } from "@/features/loading";
 import Image from "next/image";
-import { storePromotionImagePath, type IndividualLine, type PublicStorePromotion, type StorePromotionActivation, type StorePromotionContext, type StorePromotionsClientApi } from "@pizzaos/domain";
+import { storePromotionImagePath, storePromotionLinkPath, type IndividualLine, type PublicStorePromotion, type StorePromotionActivation, type StorePromotionContext, type StorePromotionsClientApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { MenuProductConfigurator } from "../menu";
 import { promotionBoundaryDelay, promotionMoney, promotionOfferLabel, promotionPreviewCatalog, promotionUnitPrice } from "./promotion-model";
@@ -119,7 +119,7 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
     {pending && !recovered && <div className={styles.notice}><p>Un’aggiunta è da completare. Recupera il tentativo originale prima di scegliere un’altra offerta.</p>
       <button className={styles.primary} type="button" disabled={busy || disabled} onClick={() => void add(pending)}>{busy ? "Verifica dell’aggiunta…" : "Recupera aggiunta"}</button></div>}
     {!promotionId && !loading && <><h1>Promozioni</h1>{!items.length && !error && <p>Non ci sono promozioni disponibili.</p>}
-      <div className={styles.list}>{items.map(item => <a className={styles.banner} key={item.id} href={`/ordina/promozioni/${encodeURIComponent(item.id)}?sede=${encodeURIComponent(storeId)}`}>
+      <div className={styles.list}>{items.map(item => <a className={styles.banner} key={item.id} href={item.kind === "category" ? storePromotionLinkPath(storeId, item.id) : `/ordina/promozioni/${encodeURIComponent(item.id)}?sede=${encodeURIComponent(storeId)}`}>
         {item.imageId && <Image unoptimized fill className={styles.bannerImage} src={storePromotionImagePath(storeId, item.imageId)} alt=""
           style={{ objectPosition: `${item.imagePosition.x * 100}% ${item.imagePosition.y * 100}%` }} />}
         <div className={styles.bannerText}><h2>{item.title}</h2><p>{item.caption}</p></div>

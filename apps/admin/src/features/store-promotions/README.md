@@ -10,4 +10,6 @@ Il trasporto same-origin è in `composition/api/store-promotions-api.ts`; autori
 
 La scheda Visibilità consente di destinare un'offerta al **Cliente del mese**. L'editor aggiorna destinazione e presenza in home insieme. Il modello pubblicato è selezionabile nell'automazione e resta riservato. [Requisiti](../../../../../.agents/design/2026-12-11-customer-of-month/design.md).
 
+I banner di categoria usano il selettore del menu pubblicato, il caricamento immagine e il punto focale. La visibilità nel menu si configura nella bozza. Dall’elenco, la promozione pubblicata avvia la preparazione di una campagna nell’editor Marketing. [Requisiti banner e campagne](../../../../../.agents/design/2026-12-11-promotion-campaigns/design.md).
+
 Requisiti e casi limite: `.agents/design/2026-12-04-store-promotions/`. Le prove locali non attestano un deploy o una generazione online.

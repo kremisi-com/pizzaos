@@ -1,7 +1,8 @@
 import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, CustomerOfMonthConfiguration, CustomerOfMonthMutation, CustomerOfMonthResult, IndividualActor } from "@pizzaos/domain";
 import type { CustomerProfileService } from "../customer-profile";
 import type { CustomerOfMonthGateway } from "./customer-of-month-model";
-import type { EngagementRepository } from "./repository";
+import type { CampaignPromotionTarget, EngagementRepository } from "./repository";
+export type { CampaignPromotionTarget } from "./repository";
 
 export interface CustomerDirectory {
   authorize(actor: IndividualActor, storeId: string): Promise<void>;
@@ -16,7 +17,7 @@ export interface CustomerCouponGateway {
   assign(actor: IndividualActor, storeId: string, couponId: string, customerId: string, requestId: string, window?: { startsAt: string; endsAt: string }): Promise<void>;
 }
 export interface CustomerCampaignSender {
-  send(input: { storeId: string; customer: IndividualActor; channel: "email" | "push"; title: string; body: string; key: string }): Promise<"sent" | "rejected" | "uncertain">;
+  send(input: { storeId: string; customer: IndividualActor; channel: "email" | "push"; title: string; body: string; key: string; promotion?: { id: string; url: string } }): Promise<"sent" | "rejected" | "uncertain">;
   available(storeId: string, customerId: string, channel: "email" | "push"): Promise<boolean>;
   reconcile(key: string): Promise<"sent" | "rejected" | "uncertain">;
   attemptStatus?(key: string): Promise<"sent" | "rejected" | "uncertain" | "unattempted">;
@@ -26,6 +27,7 @@ export interface CustomerEngagementOptions {
   coupons: CustomerCouponGateway; sender: CustomerCampaignSender;
   monthlyAwards?: CustomerOfMonthGateway;
   admit(storeId: string, campaignId: string, at: string): Promise<void>;
+  campaignPromotion?(storeId: string, promotionId: string, at: Date): Promise<CampaignPromotionTarget | null>;
   now?: () => Date;
 }
 export interface CustomerEngagementService {
