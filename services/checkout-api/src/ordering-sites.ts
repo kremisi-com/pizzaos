@@ -54,6 +54,7 @@ const customerRoutes = new Set([
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`
   , `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`
   , `GET ${pilot}/customer-profile`, `PATCH ${pilot}/customer-profile`
+  , `POST ${pilot}/phone-verifications`, `GET ${pilot}/phone-verifications/:id`, `POST ${pilot}/phone-verifications/:id/check`
   , `POST ${pilot}/realtime/subscriptions`
 ]);
 const orderRoutes = new Set([
@@ -75,6 +76,7 @@ const hiddenSiteRoutes = new Set([
   `GET ${pilot}/orders/:id/tracking`, `POST ${pilot}/orders/:id/reconcile`,
   `POST ${pilot}/orders/:id/actions`, `PATCH ${pilot}/orders/:id/notes`, `POST ${pilot}/realtime/subscriptions`,
   `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`,
+  `POST ${pilot}/phone-verifications`, `GET ${pilot}/phone-verifications/:id`, `POST ${pilot}/phone-verifications/:id/check`,
   `POST ${pilot}/groups/:id/payments/:paymentId/reconcile`, `POST ${pilot}/groups/:id/recover`
 ]);
 

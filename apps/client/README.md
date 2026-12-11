@@ -1,5 +1,9 @@
 # @pizzaos/client
 
+## Verifica telefono
+
+Completamento dopo login e profilo usano `PhoneVerificationApi` per SMS/WhatsApp, poi confermano il numero tramite il contratto contatto/profilo con prova privata. Contatti preesistenti utilizzabili come legacy; nuovi numeri richiedono verifica. Il widget non salva autonomamente e conserva esiti incerti e bozze. [Flusso](../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente); test `phone-verification-fields.test.tsx`, `contact-completion.test.tsx` e contratto profilo.
+
 ## Caricamenti operativi
 
 Il [coordinatore nella composizione](src/composition/ordering-data/README.md) condivide sessione, sedi, catalogo e contesto tra route e tema. Revisioni, recupero connessione e cambi di identità invalidano i dati pertinenti; preventivi e pagamenti restano autorevoli nel servizio. Menu/carrello/checkout usano navigazione client anche nei collegamenti principali. La CTA carta mostra una cifra soltanto dal preventivo autorevole; l'icona account attende la verifica della sessione prima di diventare navigabile. [Contratti e piano](../../.agents/design/2026-12-05-client-loading/design.md).

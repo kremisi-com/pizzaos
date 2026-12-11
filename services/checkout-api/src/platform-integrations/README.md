@@ -1,0 +1,9 @@
+# Integrazioni della piattaforma
+
+Owner delle policy persistenti e dei comandi superadmin GET/PATCH `/v1/pilot/platform/integrations`. Contratti pubblici in `@pizzaos/domain`; console distinta dalle integrazioni della sede. `createPlatformIntegrations` riceve definizioni estendibili e ambiente immutabile. Configurazione/audit atomici, expected/value per campo e ledger delle nuove operazioni Stripe ammesse; recuperi, cancellazioni e rimborsi mantengono il contesto.
+
+`configuration.ts` deriva requisiti non segreti e default; `providers.ts` applica policy a ordini, piani e mance. Email operative/marketing controllano il destinatario prima del dispatch; accesso email indipendente. Nessun provider di fatturazione già integrato. [Regole e casi limite](../../../../.agents/product-definition/flows/platform-integrations.md).
+
+Prove indipendenti: `acceptance.test.ts`, test console e contratti runtime/onboarding. `CHECKOUT_ACCEPTANCE_DATABASE_URL` deve indicare PostgreSQL locale con schemi isolati; non usare il database remoto.
+
+L'ammissione usa un pool policy separato, limitato a due connessioni con timeout di connessione di quattro secondi: i flussi onboarding possono già detenere una connessione operativa e non devono esaurire il proprio pool mentre attendono la policy. Entrambi i pool vengono chiusi dal runtime. I destinatari telefonici di collaudo devono essere già in formato internazionale canonico, con `+` e senza spazi; i valori non canonici vengono rifiutati, senza mutare precondizioni o salvare configurazioni non utilizzabili.

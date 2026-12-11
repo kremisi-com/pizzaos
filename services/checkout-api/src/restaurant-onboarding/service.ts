@@ -18,6 +18,7 @@ import type { RestaurantOnboardingPort } from "./http";
 import { provisionRestaurant, restaurantPublication } from "./ordering";
 import { billingState, inTransaction, listInvoices, registrationBy, type RegistrationRow } from "./repository";
 import { createRestaurantSelfServicePayments } from "./self-service-payments";
+import type { PlatformIntegrationService } from "../platform-integrations";
 
 const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
 const iso = (value: Date | null | undefined) => value?.toISOString() ?? null;
@@ -56,12 +57,13 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 export function createRestaurantOnboarding(options: {
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
   orderingDomain?: string; repository: OrderingRepository; ordering: OrderingService; superadminEmails: string[];
+  integrations?: PlatformIntegrationService;
 }) {
   const { pool, stripe, configuration, ordering, repository } = options;
-  const billing = createRestaurantBilling(pool, stripe, configuration);
+  const billing = createRestaurantBilling(pool, stripe, configuration, options.integrations);
   const profile = createRestaurantBillingProfile(pool, stripe);
-  const payments = createRestaurantSelfServicePayments(stripe);
-  const connect = createRestaurantConnect(pool, stripe, configuration);
+  const payments = createRestaurantSelfServicePayments(stripe, configuration?.environment === "production", options.integrations);
+  const connect = createRestaurantConnect(pool, stripe, configuration, options.integrations);
   const isSuper = (actor: IndividualActor) => options.superadminEmails.includes(actor.email.toLowerCase());
   function superadmin(actor: IndividualActor) {
     if (!isSuper(actor)) throw new OrderingError("forbidden", "Funzione riservata al super admin.");

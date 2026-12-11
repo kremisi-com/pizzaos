@@ -150,9 +150,13 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
         let failure: unknown;
         const recipients = new Set((email.testRecipients ?? []).map(value => value.trim().toLowerCase()).filter(value => validRecipient(value) && !value.includes("*")));
         if (!email.sender || !email.from || !validFrom(email.from)) error = "not_configured";
-        else if (!validRecipient(record.recipient) || (mode === "test" && !recipients.has(record.recipient))) error = "recipient_not_allowed";
+        else if (!validRecipient(record.recipient)) error = "recipient_not_allowed";
         else {
-          try { await email.sender.send({ to: record.recipient, from: email.from, messageId: record.messageId, subject: record.subject, text: record.text }); }
+          try {
+            const allowed = email.allowRecipient ? await email.allowRecipient(record.recipient) : mode !== "test" || recipients.has(record.recipient);
+            if (!allowed) error = "recipient_not_allowed";
+            else await email.sender.send({ to: record.recipient, from: email.from, messageId: record.messageId, subject: record.subject, text: record.text });
+          }
           catch (cause) { error = "smtp_unavailable"; failure = cause; }
         }
         const finalized = await repository.transact(state => {

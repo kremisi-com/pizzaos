@@ -1,5 +1,7 @@
 # Inventario corrente dei flussi
 
+La [gestione delle integrazioni e verifica telefono](flows/platform-integrations.md) estende identità cliente e console superadmin: controlli distinti, isolamento ambienti e prove SMS/WhatsApp. Implementazione e verifiche locali nell'[SDD](../design/2026-12-11-phone-verification-integrations/design.md); collaudo reale e futura fatturazione separati.
+
 Consolidamento documentale del 25 novembre 2026, allineato alle prove della candidata corretta `f4faf8a` del 1 dicembre. Ingresso: [stato corrente](current-state.md). Gli ID F01-F24 sono conservati dalla ricognizione iniziale. Questo indice descrive copertura e lacune; lo stato degli incrementi e delle prove è nella [roadmap](roadmap.md). La sola modifica dell'indice non attesta nuove esecuzioni: le prove effettive sono nel [registro online](../../services/checkout-api/online-deployment.md).
 
 ## Come leggere l'inventario

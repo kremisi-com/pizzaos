@@ -9,6 +9,7 @@ import { createIndividualApi } from "./api/individual-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
 import { createOrderPushApi } from "./api/order-push-api";
+import { createPhoneVerificationApi } from "./api/phone-verification-api";
 import { PromotionWalletPanel } from "../features/promotions";
 import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
 import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
@@ -47,6 +48,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const engagementApi = useMemo(() => createCustomerEngagementApi(), []);
   const membershipApi = useMemo(() => createCustomerMembershipApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
+  const verificationApi = useMemo(() => createPhoneVerificationApi(), []);
   const [stores, setStores] = useState<IndividualStore[]>([]); const [storeId, setStoreId] = useState("");
   const [storeError, setStoreError] = useState(""); const [retry, setRetry] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0); const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
@@ -54,7 +56,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const [communicationsPending, setCommunicationsPending] = useState(false);
   const [simulationError, setSimulationError] = useState(false);
   const riderSimulation = useRiderSimulation(actor.id);
-  const { editor, state } = useProfileEditor(profileApi, refreshVersion);
+  const { editor, state, registerPhoneVerification } = useProfileEditor(profileApi, refreshVersion);
   const preferences = useMenuPreferences(foodApi, actor.id);
   usePilotUpdates(storeId ? [{ kind: "customer", id: "self" }, { kind: "public-store", id: storeId }] : [], () => setRefreshVersion(version => version + 1));
   useEffect(() => {
@@ -83,7 +85,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       <a href="#fedelta" onClick={() => openSection("fedelta")}><span>Saldo punti</span><strong>{selectedWallet?.balancePoints ?? "—"}</strong></a>
       <a href="#abbonamento" onClick={() => openSection("abbonamento")}><span>Abbonamento</span><strong>{membership?.status === "active" ? membership.plan.name : "—"}</strong></a>
     </div>}
-    <ProfileSection id="dati-personali" title="Dati personali" description="Account, telefono e compleanno" icon="user" open><ProfilePersonal editor={editor} state={state} /></ProfileSection>
+    <ProfileSection id="dati-personali" title="Dati personali" description="Account, telefono e compleanno" icon="user" open><ProfilePersonal editor={editor} state={state} verificationApi={verificationApi} registerPhoneVerification={registerPhoneVerification} /></ProfileSection>
     <ProfileSection id="preferenze-alimentari" title="Allergeni e preferenze" description="Le tue preferenze alimentari" icon="food"><FoodPreferenceEditor preferences={preferences} /></ProfileSection>
     {storeId && <>
       <ProfileSection id="fedelta" title="Fedeltà e vantaggi" icon="gift" open>

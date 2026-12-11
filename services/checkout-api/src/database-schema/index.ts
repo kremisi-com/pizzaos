@@ -39,9 +39,9 @@ export function validateReleaseConfiguration(configuration: DatabaseReleaseConfi
 }
 
 function permissions(table: string): string[] {
-  if (["individual_ordering_state", "realtime_entity_state", "pizzaos_ai_tracking"].includes(table)) return ["SELECT"];
-  if (["customer_profile_audit", "ordering_entity_write_receipts", "ordering_menu_images"].includes(table)) return ["SELECT", "INSERT"];
-  if (["customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "pizzaos_ai_requests", "customer_ordering_contacts",
+  if (["individual_ordering_state", "realtime_entity_state", "pizzaos_ai_tracking", "phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations"].includes(table)) return ["SELECT"];
+  if (["customer_profile_audit", "ordering_entity_write_receipts", "ordering_menu_images", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) return ["SELECT", "INSERT"];
+  if (["customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "pizzaos_ai_requests", "customer_ordering_contacts", "pizzaos_platform_integrations", "phone_verifications",
     "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"].includes(table)) {
     return ["SELECT", "INSERT", "UPDATE"];
   }
@@ -95,6 +95,14 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
     if (!(await connection.query<{ allowed: boolean }>("SELECT has_sequence_privilege($1,$2,'USAGE') AND has_sequence_privilege($1,$2,'SELECT') AS allowed",
       [applicationRole, qualified(sequence)])).rows[0]?.allowed) throw failure();
   }
+  for (const table of ["phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"]) {
+    const forbidden = permissions(table).length === 1 ? ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
+      : ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
+    const excess = await connection.query<{ forbidden: boolean }>(`SELECT EXISTS (
+      SELECT 1 FROM unnest($3::text[]) p WHERE has_table_privilege($1,$2,p)
+    ) AS forbidden`, [applicationRole, qualified(table), forbidden]);
+    if (excess.rows[0]?.forbidden) throw failure();
+  }
   for (const table of ["ordering_storage_control", "ordering_entity_write_receipts", "realtime_entity_state"]) {
     const forbidden = table === "ordering_entity_write_receipts" ? ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
       : ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
@@ -122,6 +130,9 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
       const role = quote(options.applicationRole);
       for (const table of Object.keys(schemaContract).filter(table => !table.startsWith("ordering_entity_")
         && !["ordering_storage_control", "realtime_entity_state", "realtime_entity_values", "realtime_entity_grant_sources"].includes(table))) {
+        if (["phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) {
+          await connection.query(`REVOKE ALL ON TABLE ${quote(table)} FROM ${role}`);
+        }
         await connection.query(`GRANT ${permissions(table).join(",")} ON TABLE ${quote(table)} TO ${role}`);
       }
       for (const sequence of ["users_id_seq", "accounts_id_seq", "sessions_id_seq", "customer_profile_audit_id_seq"]) {

@@ -140,6 +140,36 @@ describe("destinazione database attesa esplicitamente", () => {
 });
 
 describe("migrazione e verifica autorevole prima della pubblicazione", () => {
+  it("il ruolo runtime scrive integrazioni e audit con identità ma non riscrive prove o marcatori di migrazione", async () => {
+    const { owner, runtime } = await installed();
+    const settings = { mode: "disabled", testRecipients: [], monthlyBudgetCents: 0, messageCostCents: 0, maxDailyAttempts: 0 };
+    await runtime.query("INSERT INTO pizzaos_platform_integrations(id,settings,updated_at) VALUES($1,$2,current_timestamp)", ["contract-integration", settings]);
+    const audit = await runtime.query<{ id: string }>("INSERT INTO pizzaos_platform_integration_audit(integration_id,actor_id,changes,created_at) VALUES($1,$2,$3,current_timestamp) RETURNING id::text", ["contract-integration", "contract-admin", { mode: { expected: "disabled", value: "testing" } }]);
+    expect(BigInt(audit.rows[0]!.id)).toBeGreaterThan(0n);
+    await runtime.query("INSERT INTO pizzaos_platform_integration_operations(integration_id,operation_key,environment,created_at) VALUES($1,$2,$3,current_timestamp)", ["contract-integration", "contract-operation", "test"]);
+    expect((await runtime.query("SELECT settings FROM pizzaos_platform_integrations WHERE id=$1", ["contract-integration"])).rows).toEqual([{ settings }]);
+
+    await owner.query("INSERT INTO pizzaos_platform_integration_legacy_operations(integration_id,operation_key) VALUES($1,$2)", ["contract-integration", "legacy-operation"]);
+    await owner.query("INSERT INTO pizzaos_platform_integration_migrations(id) VALUES($1)", ["contract-migration"]);
+    await owner.query("INSERT INTO phone_verification_migrations(id) VALUES($1)", ["contract-migration"]);
+    expect((await runtime.query("SELECT operation_key FROM pizzaos_platform_integration_legacy_operations WHERE integration_id=$1", ["contract-integration"])).rows).toEqual([{ operation_key: "legacy-operation" }]);
+    for (const table of ["pizzaos_platform_integration_migrations", "phone_verification_migrations"]) {
+      expect((await runtime.query(`SELECT id FROM ${table} WHERE id=$1`, ["contract-migration"])).rows).toEqual([{ id: "contract-migration" }]);
+      await expect(runtime.query(`INSERT INTO ${table}(id) VALUES($1)`, ["runtime-forged-migration"])).rejects.toMatchObject({ code: "42501" });
+      await expect(runtime.query(`UPDATE ${table} SET id=$1 WHERE id=$2`, ["runtime-forged-migration", "contract-migration"])).rejects.toMatchObject({ code: "42501" });
+      await expect(runtime.query(`DELETE FROM ${table} WHERE id=$1`, ["contract-migration"])).rejects.toMatchObject({ code: "42501" });
+    }
+    await expect(runtime.query("INSERT INTO pizzaos_platform_integration_legacy_operations(integration_id,operation_key) VALUES($1,$2)", ["contract-integration", "forged-operation"])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("UPDATE pizzaos_platform_integration_legacy_operations SET operation_key=$1 WHERE integration_id=$2", ["forged-operation", "contract-integration"])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM pizzaos_platform_integration_legacy_operations WHERE integration_id=$1", ["contract-integration"])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("UPDATE pizzaos_platform_integration_audit SET changes=$1 WHERE id=$2", [{}, audit.rows[0]!.id])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM pizzaos_platform_integration_audit WHERE id=$1", [audit.rows[0]!.id])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("UPDATE pizzaos_platform_integration_operations SET environment='production' WHERE integration_id=$1", ["contract-integration"])).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM pizzaos_platform_integration_operations WHERE integration_id=$1", ["contract-integration"])).rejects.toMatchObject({ code: "42501" });
+    expect((await owner.query("SELECT environment FROM pizzaos_platform_integration_operations WHERE integration_id=$1", ["contract-integration"])).rows).toEqual([{ environment: "test" }]);
+    expect((await owner.query("SELECT changes FROM pizzaos_platform_integration_audit WHERE id=$1", [audit.rows[0]!.id])).rows).toEqual([{ changes: { mode: { expected: "disabled", value: "testing" } } }]);
+  }, 20000);
+
   it("installa schema completo e consente la verifica anche dalla connessione runtime limitata", async () => {
     const { owner, runtime } = await installed();
     await expect(verifyDatabaseSchema(owner, { applicationRole })).resolves.toBeUndefined();

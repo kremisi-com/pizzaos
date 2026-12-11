@@ -1,5 +1,7 @@
 # Lavoro residuo e criteri di rilascio
 
+Verifica telefono e integrazioni: collaudare SMS/WhatsApp dopo configurazione Twilio e mittente Business; verificare separatamente Stripe produzione, Connect, canoni ed email nel rispettivo ambiente. [Flusso](flows/platform-integrations.md) · [SDD](../design/2026-12-11-phone-verification-integrations/design.md). La configurazione locale non attesta consegna online o abilitazione commerciale. Provider di fatturazione ancora da selezionare e integrare.
+
 Ordini avviati con Dot: collaudare il collegamento al plugin cliente e l'apertura del carrello sul dominio della sede dopo l'abilitazione sandbox. Preparare la pubblicazione nella directory quando l'ambiente operativo è disponibile, poi implementare il flusso di conferma e ripresa per Muse. [Flusso](flows/customer-ordering-and-payment.md#ordini-avviati-con-dot).
 
 Promozioni attivabili della sede: il [flusso proprietario](flows/promotions-and-loyalty.md#promozioni-attivabili-della-sede) comprende editor Marketing, immagini AI, pubblicazione esplicita, carosello/elenco/dettaglio e attivazioni personali prodotto/Menu/Box. [Avanzamento e verifiche dell'incremento](../design/2026-12-04-store-promotions/design.md). Le condizioni confermate restano valide fino all'invio; provider AI reale e rilascio coordinato richiedono evidenza online separata, non attestata dalle prove locali.

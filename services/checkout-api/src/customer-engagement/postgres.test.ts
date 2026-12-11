@@ -7,6 +7,7 @@ import type { IndividualActor } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "../entity-ordering-repository";
 import { createPostgresCustomerContacts } from "../customer-contact";
+import { phoneVerificationSchemaSql } from "../phone-verification";
 import { createCustomerProfileService, createPostgresCustomerProfiles, customerProfileSchemaSql } from "../customer-profile";
 import { createCustomerCouponGateway } from "./customer-coupons";
 import { createCustomerDirectory } from "./directory";
@@ -44,6 +45,7 @@ beforeAll(async () => {
   const source: OrderingState = { stores: {}, memberships: [], orders: {}, idempotency: {}, events: [], cursor: 0 };
   await pools[0].query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(source)]);
   await pools[0].query(entityOrderingSchemaSql);
+  await pools[0].query(phoneVerificationSchemaSql);
   const conversion = await convertOrderingStorage(pools[0], { apply: false, environment: "test" });
   await convertOrderingStorage(pools[0], { apply: true, environment: "test", expectedSourceHash: conversion.sourceHash });
   await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: conversion.sourceHash, writersStopped: true });
@@ -55,26 +57,35 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
   it("conserva nome, telefono e dati account tra connessioni, rifiutando conflitti reali", async () => {
     await pools[0].query("INSERT INTO users(id,name,email) VALUES(101,'Alice','alice@example.test')");
     const alice: IndividualActor = { id: "101", name: "Alice", email: "alice@example.test" };
-    await createPostgresCustomerContacts(pools[0]).save(alice.id, { phone: "3331111111" });
+    await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES($1,$2,'legacy')", [alice.id, "3331111111"]);
+    async function proof(phone: string, expected: string) {
+      const id = randomUUID();
+      await pools[0].query("INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at) VALUES($1,$2,$1,$3,$4,'sms','approved','test','fixture',0,now(),now()+interval '10 minutes',now())", [id, alice.id, phone, expected]);
+      return id;
+    }
     const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0]), now });
     const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1]), now });
-    await Promise.all([a.save(alice, { name: { expected: "Alice", value: "Alice aggiornata" } }), b.save(alice, { phone: { expected: "3331111111", value: "3332222222" } })]);
-    expect(await b.get(alice)).toMatchObject({ name: "Alice aggiornata", phone: "3332222222" });
-    expect(await createPostgresCustomerContacts(pools[1]).get(alice.id)).toEqual({ phone: "3332222222" });
+    const firstProof = await proof("+393332222222", "3331111111");
+    await Promise.all([a.save(alice, { name: { expected: "Alice", value: "Alice aggiornata" } }), b.save(alice, { phone: { expected: "3331111111", value: "+393332222222" }, phoneVerificationId: firstProof })]);
+    expect(await b.get(alice)).toMatchObject({ name: "Alice aggiornata", phone: "+393332222222" });
+    expect(await createPostgresCustomerContacts(pools[1]).get(alice.id)).toMatchObject({ phone: "+393332222222", verificationStatus: "verified" });
     expect((await pools[1].query<{ name: string }>("SELECT name FROM users WHERE id=101")).rows[0].name).toBe("Alice aggiornata");
-    await Promise.all([a.save(alice, { name: { expected: "Alice aggiornata", value: "Nome con contatto legacy" } }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "3334444444" })]);
-    expect(await b.get(alice)).toMatchObject({ name: "Nome con contatto legacy", phone: "3334444444" });
+    const secondProof = await proof("+393334444444", "+393332222222");
+    await Promise.all([a.save(alice, { name: { expected: "Alice aggiornata", value: "Nome con contatto legacy" } }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "+393334444444" }, "+393332222222", secondProof)]);
+    expect(await b.get(alice)).toMatchObject({ name: "Nome con contatto legacy", phone: "+393334444444" });
     const results = await Promise.allSettled([a.save(alice, { name: { expected: "Nome con contatto legacy", value: "Prima" } }), b.save(alice, { name: { expected: "Nome con contatto legacy", value: "Seconda" } })]);
     expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
     await a.save(alice, { birthDate: { expected: null, value: "1990-02-28" }, confirmBirthDate: true });
     expect((await pools[1].query("SELECT 1 FROM customer_profile_audit WHERE customer_id='101'")).rowCount).toBe(1);
     expect((await pools[1].query("SELECT revision FROM realtime_revisions WHERE scope_kind='customer' AND scope_id='101' AND topic='access'")).rows[0]).toBeTruthy();
-    const phoneResults = await Promise.allSettled([a.save(alice, { phone: { expected: "3334444444", value: "3335555555" } }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "3336666666" }, "3334444444")]);
+    const profileProof = await proof("+393335555555", "+393334444444");
+    const contactProof = await proof("+393336666666", "+393334444444");
+    const phoneResults = await Promise.allSettled([a.save(alice, { phone: { expected: "+393334444444", value: "+393335555555" }, phoneVerificationId: profileProof }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "+393336666666" }, "+393334444444", contactProof)]);
     expect(phoneResults.filter(result => result.status === "fulfilled")).toHaveLength(1);
     const conflict = phoneResults.find(result => result.status === "rejected");
     expect(conflict?.status === "rejected" ? conflict.reason : null).toMatchObject({ code: "revision_conflict" });
     const actualPhone = (await b.get(alice)).phone;
-    expect(await createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: actualPhone }, "3334444444")).toEqual({ phone: actualPhone });
+    expect(await createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: actualPhone }, "+393334444444")).toMatchObject({ phone: actualPhone, verificationStatus: "verified" });
   });
   it("persiste il coupon assegnato nuovo sotto lock configurazione e non lo rende spendibile da altri", async () => {
     const repository = createEntityOrderingRepository(pools[0]); const f = commerce;

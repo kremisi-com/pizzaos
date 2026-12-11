@@ -1,0 +1,21 @@
+# Contratto pubblico
+
+Tipi esportati da domain/integrations: IntegrationMode = disabled|testing|live; PlatformIntegrationId string estendibile. IntegrationSettings {mode; testRecipients:string[]; monthlyBudgetCents:number; messageCostCents:number; maxDailyAttempts:number}. Settings completi, ogni patch proprietà {expected,value}, omissione conserva. Integrazioni non telefoniche ignorano budget ma mantengono contratto uniforme. PlatformIntegration {id,label,settings,requirements:string[],ready:boolean}. PlatformIntegrations {environment:test|production; integrations:PlatformIntegration[]}. PlatformIntegrationsApi {get():Promise<PlatformIntegrations>; save(id,patch):Promise<PlatformIntegrations>}.
+
+HTTP GET /v1/pilot/platform/integrations; PATCH /v1/pilot/platform/integrations/:id. Auth session, superadmin server-side, no-store. Errori OrderingError esistenti invalid_input, forbidden, revision_conflict, service_unavailable. Registro non contiene credenziali. GET è anche recupero dopo scrittura incerta.
+
+Service entry services/checkout-api/src/platform-integrations/index.ts exports createPlatformIntegrations({pool,environment,superadminEmails,definitions}) -> {get(actor),save(actor,id,patch),assertEnabled(id,recipient?),...}. Definizioni server {id,label,requirements:string[],defaults:IntegrationSettings}; proprietà requirements sono nomi mancanti non valori. registerPlatformIntegrationRoutes(app,{integrations,authenticate}) pubblico app-local.
+
+## Admission e adapter
+
+Service.admit(id:string,operationKey:string):Promise<void> prenota in modo durevole una creazione con chiave stabile e ambiente corrente. Prima chiamata richiede integrazione attiva/pronta; successive con stessa chiave sono ammesse anche se sospesa per riconciliare un possibile commit. Una nuova chiave dopo sospensione è rifiutata. Non chiama provider.
+
+Un rifiuto certo della policy prima dell'ammissione/provider espone `definitive:true` insieme a `service_unavailable`, permettendo al flusso economico di rilasciare la prenotazione senza dichiarare pagamento incerto. Errori infrastrutturali o risposte perse dopo possibile commit non sono trasformati in rifiuti certi.
+
+La allowlist `phone.testRecipients` richiede valori già canonici E.164 (`+` e cifre, senza spazi): un valore nazionale o formattato è rifiutato con invalid_input e non salva il resto del comando. La destinazione cliente viene normalizzata dal contratto di verifica; il pannello specifica il formato richiesto per la allowlist. Nessuna normalizzazione nascosta cambia gli expected ricevuti.
+
+platform-integrations/providers.ts exports guardOrderingPayments(provider,integrations):OrderingPayments. provider shape: create({orderId:string,totalCents:number,key:string,stripeAccount?:string,reservedAt?:string}):Promise<ProviderPayment>; read(intentId:string):Promise<ProviderPayment>; cancel(intentId:string):Promise<ProviderPayment>; refund({intentId:string,key:string,amountCents?:number}):Promise<ProviderRefund>; readRefund(refundId:string):Promise<ProviderRefund>. ProviderPayment {id:string,status:'requires_action'|'processing'|'paid'|'cancelled'|'failed',clientSecret?:string,stripeAccount?:string,authenticationRequired?:boolean}; ProviderRefund {id:string,status:'pending'|'failed'|'succeeded'}. Il wrapper ammette create tramite ledger prima di chiamare provider, delega read/cancel/refund/readRefund anche con integrazione sospesa.
+
+Runtime readRuntimeConfiguration(env:Record<string,string|undefined>):RuntimeConfiguration rifiuta test con sk_live_ e production (anche default) con sk_test_. restaurantStripeConfiguration(env,runtime) consente configurazione completa test e production, restituisce stripeConfiguration.environment corrispondente; nessuna promozione di risorse.
+
+UI pubblica PlatformIntegrationsScreen({api:PlatformIntegrationsApi}) legge all'apertura e mostra ambiente, registro, requisiti e form per integrazione. Salva patch dei soli campi cambiati. Dopo errore conserva draft; Riprova legge prima di riscrivere, non cambia precondizioni conflittuali. Usa configurazione salvata è scelta esplicita per scartare draft. Bottone Passaggio a operativo legge requisiti e mostra riepilogo, non modifica modalità. Credenziali mai mostrate.

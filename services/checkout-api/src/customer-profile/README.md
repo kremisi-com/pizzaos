@@ -1,5 +1,7 @@
 # Profilo account cliente
 
+Le modifiche telefono consumano la [prova SMS/WhatsApp](../phone-verification/README.md) approvata tramite `phoneVerificationId`, nella medesima transazione del profilo. Numeri invariati e contatti legacy non richiedono un nuovo codice. Una prova assente, scaduta, già consumata o relativa a candidato/account/baseline differenti annulla l'intero comando, inclusi gli altri dati personali. Il vecchio numero resta valido fino alla conferma riuscita.
+
 Owner server di nome, nascita confermata e rubrica fiscale. `CustomerProfileApi` di `@pizzaos/domain` restituisce `CustomerAccountProfile`; non è il modello demo omonimo storico. Le route sono `GET/PATCH /v1/pilot/customer-profile`.
 
 Ogni modifica contiene expected/value per i soli campi intenzionali. Omissione conserva; null elimina i campi facoltativi. Confronti fiscali indipendenti dall'ordine delle chiavi. Un replay già applicato è innocuo; un valore atteso obsoleto dà `revision_conflict` e non salva gli altri campi del comando. Nascita completa facoltativa con prima conferma esplicita, poi correzione operatore autorizzato per relazione alla sede e audit. `onBirthDateChanged` consente il recupero immediato dei benefici compleanno dopo il commit.

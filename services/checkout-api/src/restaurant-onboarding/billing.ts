@@ -6,6 +6,7 @@ import { billingAllowedUntil } from "./billing-state";
 import { invoiceIssuedAt } from "./invoice-issue-date";
 import { activateExistingStore, billingState, inTransaction, registrationBy, type RegistrationRow } from "./repository";
 import type { RestaurantStripeConfiguration } from "./configuration";
+import type { PlatformIntegrationService } from "../platform-integrations";
 
 export const growPlan: RestaurantPlan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" };
 
@@ -61,7 +62,7 @@ export async function persistSubscription(connection: PoolClient, row: Registrat
   return state.paidInitial;
 }
 
-export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined) {
+export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined, integrations?: PlatformIntegrationService) {
   function configured() {
     if (!configuration) throw new OrderingError("service_unavailable", "Registrazione e pagamento non disponibili.");
     return configuration;
@@ -82,6 +83,7 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
           throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
         }
         if (row.customer_id) return row.customer_id;
+        await integrations?.admit("stripe", `grow-customer:${row.id}`);
         const customer = await stripe.customers.create({
           email: row.owner_email, name: row.details.restaurantName, metadata: { pizzaosRegistration: row.id }
         }, { idempotencyKey: `pizzaos-grow-customer:${row.id}` });
@@ -104,6 +106,7 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
           throw new OrderingError("revision_conflict", "Il pagamento è in verifica. Ricarica tra poco.");
         }
         const attempt = previous?.status === "expired" ? previous.id : "first";
+        await integrations?.admit("stripe", `grow-checkout:${row.id}:${attempt}`);
         const returnPath = row.adopting_existing_store ? `/operazioni/abbonamento?sede=${encodeURIComponent(row.store_id)}` : "/registrazione";
         const session = await stripe.checkout.sessions.create({
           mode: "subscription", customer: customerId, line_items: [{ price: priceId, quantity: 1 }],

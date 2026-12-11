@@ -16,7 +16,7 @@ function validEnvironment(): Record<string, string | undefined> {
     AUTH_GOOGLE_SECRET: "fake-google-client-secret",
     SMTP_URL: "smtp://fake_user:fake_password@mail.invalid:587",
     AUTH_EMAIL_FROM: "PizzaOS Test Fixture <fixture@example.org>",
-    STRIPE_SECRET_KEY: "sk_test_explicitly_fake_runtime_fixture",
+    STRIPE_SECRET_KEY: "sk_live_explicitly_fake_runtime_fixture",
     STRIPE_WEBHOOK_SECRET: "whsec_explicitly_fake_runtime_fixture",
   };
 }
@@ -132,7 +132,7 @@ describe("runtime configuration public contract", () => {
       ...validEnvironment(), PIZZAOS_ENVIRONMENT: "production",
       STRIPE_SECRET_KEY: "sk_live_explicitly_fake_runtime_fixture",
     }).environment).toBe("production");
-    expect(readRuntimeConfiguration({ ...validEnvironment(), PIZZAOS_ENVIRONMENT: "test" }).environment).toBe("test");
+    expect(readRuntimeConfiguration({ ...validEnvironment(), PIZZAOS_ENVIRONMENT: "test", STRIPE_SECRET_KEY: "sk_test_explicitly_fake_runtime_fixture" }).environment).toBe("test");
   });
 
   it.each(["preview", "development", "TEST", ""])("rejects unsupported environment %s", (environment) => {
@@ -143,6 +143,10 @@ describe("runtime configuration public contract", () => {
     expectConfigurationError({
       ...validEnvironment(), PIZZAOS_ENVIRONMENT: "test", STRIPE_SECRET_KEY: key,
     }, "STRIPE_SECRET_KEY");
+  });
+
+  it("rejects production startup with a test Stripe key", () => {
+    expectConfigurationError({ ...validEnvironment(), STRIPE_SECRET_KEY: "sk_test_explicitly_fake_runtime_fixture" }, "STRIPE_SECRET_KEY");
   });
 
   it("converts fractional reservation minutes to milliseconds", () => {

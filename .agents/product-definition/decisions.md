@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Verifica telefono e integrazioni della piattaforma
+
+Andrea approva verifica SMS o WhatsApp tramite Twilio Verify, con account/mittente e costi PizzaOS senza riaddebiti alle sedi. Obbligatoria per numeri nuovi o modificati; contatti preesistenti utilizzabili senza dichiararli verificati. Il superadmin gestisce separatamente verifica, Stripe ed email, con controllo comune per il passaggio a operativo. Test e produzione mantengono dati, credenziali e risorse provider separati. La struttura accoglierà altri provider, inclusa fatturazione, senza integrare Billy ora. Collaudi reali dopo configurazione delle credenziali. Il rinvio di WhatsApp marketing resta valido: qui viene introdotta soltanto la verifica del numero. [Flusso](flows/platform-integrations.md) · [SDD](../design/2026-12-11-phone-verification-integrations/design.md).
+
 ## Ordini avviati con Dot
 
 Andrea approva Dot come primo canale cliente per ritiro e consegna in tutte le sedi pubblicate e ordinabili del pilota test. L'account PizzaOS si collega al momento di preparare il carrello. Il sito della sede riprende la bozza, raccoglie l'indirizzo e gestisce conferma e pagamento. Il primo incremento operatore consolida i tool esistenti e la verifica di copertura in CI. L'integrazione Muse segue in un incremento dedicato. [Flusso cliente](flows/customer-ordering-and-payment.md#ordini-avviati-con-dot).

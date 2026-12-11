@@ -1,16 +1,24 @@
 "use client";
 import { PizzaLoading } from "@/features/loading";
-import type { CustomerBilling, CustomerAccountProfile, CustomerProfileApi } from "@pizzaos/domain";
-import { useCallback } from "react";
+import type { CustomerBilling, CustomerAccountProfile, CustomerProfileApi, PhoneVerification, PhoneVerificationApi } from "@pizzaos/domain";
+import { useCallback, useRef, useState } from "react";
+import { PhoneVerificationFields } from "../identity/components/phone-verification-fields";
 import type { createFieldEditor, FieldEditorSnapshot, FieldMutation } from "./autosave";
 import { useFieldEditor } from "./use-field-editor";
 import styles from "./profile.module.css";
 
 export type ProfileEditor = ReturnType<typeof createFieldEditor<CustomerAccountProfile>>;
 export function useProfileEditor(api: CustomerProfileApi, refreshVersion: number) {
+  const proofs = useRef(new Map<string, string>());
   const read = useCallback(() => api.get(), [api]);
-  const write = useCallback((input: FieldMutation<CustomerAccountProfile>) => api.save({ ...input, ...(input.birthDate ? { confirmBirthDate: true } : {}) }), [api]);
-  return useFieldEditor(read, write, refreshVersion);
+  const write = useCallback((input: FieldMutation<CustomerAccountProfile>) => {
+    const proof = input.phone ? proofs.current.get(JSON.stringify([input.phone.value, input.phone.expected])) : undefined;
+    return api.save({ ...input, ...(input.birthDate ? { confirmBirthDate: true } : {}), ...(proof ? { phoneVerificationId: proof } : {}) });
+  }, [api]);
+  const registerPhoneVerification = useCallback((phone: string, expectedPhone: string, verification: PhoneVerification) => {
+    proofs.current.set(JSON.stringify([phone, expectedPhone]), verification.id);
+  }, []);
+  return { ...useFieldEditor(read, write, refreshVersion), registerPhoneVerification };
 }
 export function SaveStatus<T extends object>({ state, retry, discard }: { state: FieldEditorSnapshot<T>; retry: () => Promise<void>; discard?: () => Promise<void> }) {
   return <div aria-live="polite" className={styles.saveStatus}>
@@ -26,27 +34,41 @@ function FieldIcon({ locked = false }: { locked?: boolean }) {
     <path d={locked ? "M5 11h14v11H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v3" : "m16 3 5 5-12 12-6 1 1-6L16 3ZM13 6l5 5"} />
   </svg>;
 }
-export function ProfilePersonal({ editor, state }: { editor: ProfileEditor; state: FieldEditorSnapshot<CustomerAccountProfile> }) {
+export function ProfilePersonal({ editor, state, verificationApi, registerPhoneVerification }: {
+  editor: ProfileEditor; state: FieldEditorSnapshot<CustomerAccountProfile>;
+  verificationApi?: PhoneVerificationApi;
+  registerPhoneVerification?: (phone: string, expectedPhone: string, verification: PhoneVerification) => void;
+}) {
+  const [verified, setVerified] = useState<{ phone: string; expectedPhone: string } | null>(null);
   const value = state.value; const committed = editor.committed(); const birthConfirmed = Boolean(committed?.birthDate);
   if (!value) return null;
   const fields = ["name", "phone", ...(!birthConfirmed ? ["birthDate" as const] : [])] as const;
   const changed = editor.hasChanges(...fields);
   const blocked = ["failed", "uncertain", "conflict"].includes(state.status);
+  const needsVerification = Boolean(verificationApi && value.phone !== committed?.phone && value.phoneVerificationChannels !== undefined);
+  const phoneApproved = verified?.phone === value.phone && verified.expectedPhone === committed?.phone;
   return <form className={`${styles.form} ${styles.personalForm}`} onSubmit={event => {
     event.preventDefault();
-    if (!blocked && event.currentTarget.reportValidity()) editor.save(...fields);
+    if (!blocked && (!needsVerification || phoneApproved) && event.currentTarget.reportValidity()) editor.save(...fields);
   }}>
     <label><span className={styles.fieldLabel}>Nome<FieldIcon /></span><input autoComplete="name" required maxLength={100} value={value.name}
       onChange={event => editor.edit("name", event.target.value)} /></label>
     <label><span className={styles.fieldLabel}>Email<FieldIcon locked /></span><input type="email" autoComplete="email" value={value.email} readOnly /></label>
-    <label><span className={styles.fieldLabel}>Telefono per l&apos;ordine<FieldIcon /></span><input type="tel" autoComplete="tel" required maxLength={100} value={value.phone}
+    <label><span className={styles.fieldLabel}>Telefono per l&apos;ordine<FieldIcon /></span><input type="tel" autoComplete="tel" required maxLength={100} disabled={state.status === "saving"} value={value.phone}
       onChange={event => editor.edit("phone", event.target.value)} /></label>
     <p>Il telefono viene usato per i prossimi ordini.</p>
+    {needsVerification && phoneApproved && <p role="status">Telefono verificato. Conferma per salvare il numero. <button type="button" onClick={() => setVerified(null)}>Verifica di nuovo</button></p>}
+    {needsVerification && !phoneApproved && verificationApi && <PhoneVerificationFields api={verificationApi} phone={value.phone} expectedPhone={committed?.phone ?? ""}
+      channels={value.phoneVerificationChannels} onVerified={verification => {
+        registerPhoneVerification?.(verification.phone, committed?.phone ?? "", verification);
+        editor.edit("phone", verification.phone);
+        setVerified({ phone: verification.phone, expectedPhone: committed?.phone ?? "" });
+      }} />}
     <label><span className={styles.fieldLabel}>Data di nascita<FieldIcon locked={birthConfirmed} /></span><input type="date" autoComplete="bday" max={new Date().toLocaleDateString("en-CA")} readOnly={birthConfirmed} disabled={!birthConfirmed && state.status === "saving"}
       value={value.birthDate ?? ""} onChange={event => editor.edit("birthDate", event.target.value || null)} /></label>
     <p>Ogni compleanno ricevi un buono regalo, se la promozione compleanno è attiva in questa sede e hai acconsentito alle comunicazioni promozionali.</p>
     {birthConfirmed && <p>Per correggere la data di nascita contatta la pizzeria.</p>}
-    <button type="submit" disabled={!changed || blocked}>Conferma nuovi dati</button>
+    <button type="submit" disabled={!changed || blocked || needsVerification && !phoneApproved}>Conferma nuovi dati</button>
   </form>;
 }
 const emptyBilling = (): CustomerBilling => ({ kind: "private", name: "", taxCode: "", vatNumber: "", address: "", postalCode: "", city: "", province: "", recipientCode: "", pec: "" });

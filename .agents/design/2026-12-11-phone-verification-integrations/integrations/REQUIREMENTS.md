@@ -1,0 +1,7 @@
+# Requisiti osservabili
+
+Solo superadmin legge/modifica configurazione piattaforma. Elenco riporta ambiente immutabile test/production, integrazioni e requisiti mancanti senza segreti. Integrazioni iniziali phone, stripe, operational_email, marketing_email; auth email distinta e non sospesa. Futuri adapter registrabili senza logica condizionale nella UI.
+
+Modalità disabled/testing/live. testing ammessa solo test; live solo production. Configurazione per campo expected/value; omissione preserva. Comandi concorrenti su campi diversi convivono, stesso campo conflitto atomico; replay identico innocuo. Audit e configurazione nello stesso commit. Risposta persa riconciliabile con GET; letture non mutano o contattano provider. Stato pronto deriva dalla presenza e coerenza configurazione, non attesta consegna reale. Attivazione bloccata con requisiti mancanti.
+
+Esempi: operatore normale GET -> forbidden; produzione con chiave Stripe test -> avvio rifiutato; test richiesta live -> invalid_input; Stripe disabilitato -> nuovo tentativo pagamento rifiutato ma webhook/rimborso/recupero continua. Email testing -> destinatario fuori allowlist nessun invio, nessun falso successo. Auth email continua. Nessun cambio ambiente muove dati o risorse. Controllo preparazione comune legge tutte le integrazioni senza attivarle implicitamente. Budget e limiti verifica obbligatori per invii, in USD minor units con riserva conservativa persistente.

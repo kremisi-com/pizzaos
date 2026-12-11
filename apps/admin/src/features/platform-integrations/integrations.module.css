@@ -1,0 +1,15 @@
+.screen { display: grid; gap: 20px; }
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.toolbar p { flex: 1 1 200px; margin: 0; }
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.card { padding: 22px; background: var(--pizzaos-color-background-accent); border: 1px solid var(--pizzaos-color-border); border-radius: 16px; }
+.card h2 { margin: 0 0 12px; }
+.card fieldset { display: grid; gap: 16px; padding: 0; margin: 16px 0; border: 0; min-width: 0; }
+.card label { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
+.card input, .card textarea, .card select { width: 100%; padding: 10px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 8px; background: var(--pizzaos-color-background); color: inherit; font: inherit; }
+.card textarea { min-height: 85px; resize: vertical; }
+.card p { font-size: .9rem; }
+.hint { color: var(--pizzaos-color-foreground-muted); font-size: .85rem; }
+.error { color: var(--pizzaos-color-critical-foreground); }
+.requirements { overflow-wrap: anywhere; font-size: .85rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }

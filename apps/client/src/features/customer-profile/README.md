@@ -1,5 +1,7 @@
 # Profilo cliente
 
+La modifica telefono verifica il candidato tramite `PhoneVerificationApi` prima della conferma unica dei dati personali. Il vecchio contatto resta utilizzabile; il comando include `phoneVerificationId` e mantiene expected/value originali. Risposte tardive non approvano un candidato cambiato; dopo risposta persa si rilegge prima del retry. [Regole](../../../../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente).
+
 Feature operativa per dati personali/fiscali, coupon, comunicazioni e piani. La composizione inietta i contratti pubblici di `@pizzaos/domain`; nessun accesso a servizi o persistenza dal browser. `FoodProfileShell` conserva sede e account e coordina preferenze alimentari, wallet e logout già esistenti.
 
 `createFieldEditor` serializza scritture expected/value. Modificare un campo aggiorna il draft; i dati personali richiedono «Conferma nuovi dati» e inviano in un solo comando i campi cambiati, mentre il blur salva i dati fiscali completi; una risposta canonica aggiorna soltanto i valori non modificati nel frattempo. Solo i campi del proprio commit aggiornano le precondizioni della coda. Letture remote non sostituiscono bozze o richieste incerte. Riprova rilegge l'esito originale prima di scrivere; un conflitto conserva la bozza fino a una scelta esplicita. Un editor smontato non invia la coda. Confronti oggetti semantici, array ordinati.

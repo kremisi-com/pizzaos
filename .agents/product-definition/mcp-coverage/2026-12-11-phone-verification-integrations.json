@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Verifica telefono SMS/WhatsApp e gestione estendibile integrazioni piattaforma",
+      "reason": "Configurazione riservata alla console superadmin; codice di verifica inserito dal cliente nel flusso account. Le operazioni MCP esistenti riusano i controlli autorevoli del servizio; nessun nuovo tool o scope.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/integrazioni/page.tsx",
+          "digest": "d35b65f6be2910b3dff7e4f4cb2698e4c1ce70eee2721d2a2d285746be3f09d7"
+        },
+        {
+          "path": "apps/admin/src/composition/api/platform-integrations-api.ts",
+          "digest": "faec6ce1ff659edd487c43f1d373481291e22cb91f2c0fb4b47eb73646d61dbd"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "b394b34f52c69a6a5882400bb53c6f6a97643ac40e128b49d149fcc04aa85829"
+        },
+        {
+          "path": "apps/admin/src/features/platform-integrations/index.tsx",
+          "digest": "dcd19119c9b43e307de01fd47581e1fdbc9f4334f40f0ee9eb9726e9f18b389e"
+        },
+        {
+          "path": "apps/admin/src/features/platform-integrations/integrations.module.css",
+          "digest": "6e787c8632bb1284d1d4fbdd0d9abb4a10e29bb63f868baaca128395cb22adcb"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "9adf328e95f712db664b0f3532597861306569e22d2144da7bef34d2a1de11cc"
+        },
+        {
+          "path": "apps/client/src/composition/api/customer-contact-api.ts",
+          "digest": "c165f7df1751ddf1fbadc1f050370ff8c05d84caee0e786e38f21a9f0188b3a1"
+        },
+        {
+          "path": "apps/client/src/composition/api/phone-verification-api.ts",
+          "digest": "bbaf592eea66cc121d0f4e570367e4f8233a7dff2b9919d4af2d32e032ead3dd"
+        },
+        {
+          "path": "apps/client/src/composition/contact-completion-shell.tsx",
+          "digest": "6dbdb2610e6f795fba6fe423ffea967b630c6a005edbd22781fdaf53cc3312c2"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "e9176d2777699036559cc1fbe42e7432bc964df6c6507e3f3ae8099a8bda7187"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/account-panels.tsx",
+          "digest": "833f85a17905b05078083ee85c37e8fd15c31c4eafd4d1214a802fcc02e31430"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/contact-completion-screen.tsx",
+          "digest": "a9883b375f48747a39b23a5dbf844f162d6a0b5c2a93d920e0c1f03da276df0e"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/phone-verification-fields.tsx",
+          "digest": "0996ac745b6e7ee198c3667f252090b03ac97cec79912015be725c26c4908f48"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/phone-verification.module.css",
+          "digest": "f6e520d7208853dbfef85aba6e7e5f108cd3a64e59ec89b2c80de57005b5b77b"
+        },
+        {
+          "path": "packages/domain/src/customer-contact.ts",
+          "digest": "ee46ec53d94c53a4e18435189be6b2af6ac4e16181171e95b084a3aa9b24e812"
+        },
+        {
+          "path": "packages/domain/src/customer-profile.ts",
+          "digest": "497dc77473d16f5e9399404d42542e544b3a5745da9c9e19d18e1f799b0a2675"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "a33ac4f6ee9d382c118a73f096ddb11f851db40b280e76941e13831b700a2f17"
+        },
+        {
+          "path": "packages/domain/src/phone-verification.ts",
+          "digest": "1706d6858af5d36368acf22738a922636f0269fb69611b3bcffd744504cf0d05"
+        },
+        {
+          "path": "packages/domain/src/platform-integrations.ts",
+          "digest": "070cd0b6447cbffd90c85440d0e750e928624d332c19a6dc16b7353c868880f0"
+        },
+        {
+          "path": "services/checkout-api/src/customer-contact.ts",
+          "digest": "4c51684615c5723c509731b69074104c335fb5d6b2fe9cf68ac63e35a42f5a9e"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/sender.ts",
+          "digest": "485a8418af123950ff12b77228ca8482d20a982438512c7654f4b1f292d0022c"
+        },
+        {
+          "path": "services/checkout-api/src/customer-profile/index.ts",
+          "digest": "e3bf7b248060f95aa6aa6d0541dc61d9ef61e9492ba4a32b884198c32e022ad8"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "531f182b957802ba79f55be3543c9f98e5ed82bbfab647612f1679b6fd4e3452"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "02d59a79fc1ce7bee5c0e6cfd2ebe6ea9c1e10d3d7a5f2f18da779a840acc15a"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/schema.ts",
+          "digest": "0e6f02a64ff475dd56246a622469c013258daf78b7de8f225615583e08f255d9"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "a205a686e5a537651262fb10e01019ee60f89464a135366f1168f8e6ae103048"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/contract.ts",
+          "digest": "c8e3481f3c2bbe876a2d4f66909c6f70abe1d401333494361b5df68eb934ee4d"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "ed912713fb893dc9f6a57cd617185486fdebb5561bf1015c1b1376aa898b3929"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-runtime-repository.ts",
+          "digest": "81abc3aace7c62c0c77216d0a0e227e577843cbb1071242dda439faefbb1060e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "b6b2bd6a4a5b5ff4183537fe96906414eb9da292655cd7b63f34e96f4fc4849b"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/index.ts",
+          "digest": "953ca36d2f79d08039eb73391bcf6b3150c74b232ac4c2782d4e3fb725c129f4"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/ordering.ts",
+          "digest": "13dffa737d17810bbfd3805ce2091416a9b0a2a2c8140bbbd583b4d1a9d0179c"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/phone.ts",
+          "digest": "cd42c510327d0acdb05a4910ba76321690a73f3019626302d91090f16106cef6"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/provider.ts",
+          "digest": "8fe2e9bf49b51a484d1ef471819913806c5c57fe6bcd848b8cfedbaa5664eaea"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/schema.ts",
+          "digest": "55db5de6aa30840372a010cb2d72682ebd6cfa18d3deb2a3bbb90f41270601a3"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/configuration.ts",
+          "digest": "4717a3a0a0af6d0e5da0ae4344362e7b670ec9d21222b9e22eedd3a48c7cd412"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/index.ts",
+          "digest": "0edda25134eda941aa39577a5c58f80106423645e1d2e7609860e0b120a5d1f3"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/legacy-operations.ts",
+          "digest": "32ffece929d0cc60f4d5dc908598a202a07058e63a90a6689cfe88227a2efe82"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/providers.ts",
+          "digest": "3149f4b6e15fe74821ef5bdcffb4982bdb7ab36c75816110f7659c25a3d1d6c6"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/billing.ts",
+          "digest": "b2a76ab09341af404fb3abb8be8c6159c0f05f78703f41afdcf08da7ef505cc8"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/configuration.ts",
+          "digest": "6692dab29250742cd2f318243bd108b9df06bfceb0b6ac9f4de75100db4a2003"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect.ts",
+          "digest": "03b9330218a16fbee259a4abc888eacaa54d26432bf74bfd4fb50474081c22ab"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/self-service-payments.ts",
+          "digest": "078cb6970345ffebc67a652da754051ac2972e7ec43f63312dcf235c42c347da"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "f0f58c289d2eb3f92a9f48cabe8480dfd6fac3039a96fa556724c41a873d87b1"
+        },
+        {
+          "path": "services/checkout-api/src/runtime-config.ts",
+          "digest": "580a738b06e0f54de837d4d6b704b79d62a33f1d4201fbfe33cdb6d18a3e9b93"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "86a344cb731eb0674a534e7824d4358191aedb518850d83d079f3b52617457ae"
+        }
+      ]
+    }
+  ]
+}

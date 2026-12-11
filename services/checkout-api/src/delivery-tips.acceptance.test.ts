@@ -14,6 +14,7 @@ import { createGroupOrderingService } from "./group/group-service";
 import { buildOrderingApp } from "./http-app";
 import type { OrderingState } from "./ordering-contract";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { phoneVerificationSchemaSql } from "./phone-verification";
 import { cart, fixture, operator, outsider, rider, root, store as storeFixture } from "./promotions/promotions.test-fixture";
 
 const database = process.env.PIZZAOS_TEST_DATABASE_URL;
@@ -152,6 +153,7 @@ describe.skipIf(!database)("Contratto HTTP delle mance su PostgreSQL", { timeout
   async function person(name: string, email = `${randomUUID()}@example.test`): Promise<IndividualActor> {
     const result = await pools[0].query<{ id: string }>("INSERT INTO users(name,email) VALUES ($1,$2) RETURNING id::text", [name, email]);
     const actor = { id: result.rows[0].id, name, email };
+    await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')", [actor.id, "+393331234567"]);
     actors.set(actor.id, actor);
     return actor;
   }
@@ -161,6 +163,7 @@ describe.skipIf(!database)("Contratto HTTP delle mance su PostgreSQL", { timeout
     await admin.query(`CREATE SCHEMA "${schema}"`);
     pools.push(...[0, 1].map(() => new Pool({ connectionString: database, options: `-c search_path=${schema},public`, connectionTimeoutMillis: 2_000 })));
     await pools[0].query(await databaseSchemaSql());
+    await pools[0].query(phoneVerificationSchemaSql);
     buyer = await person("Cliente");
     guest = await person("Partecipante");
     deliveryRider = await person(rider.name, rider.email);
@@ -292,7 +295,7 @@ describe.skipIf(!database)("Contratto HTTP delle mance su PostgreSQL", { timeout
     const fulfillment = { mode: "delivery" as const, slotId: "slot", notes: "", address };
     const quote = await groups.quote(hostAccess, group.id, { revision: financed.group.revision, fulfillment });
     const { order } = await groups.checkout(hostAccess, group.id, {
-      revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "3331234567", method: "cash",
+      revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "+393331234567", method: "cash",
       idempotencyKey: "delivery-tip-submit-group",
     });
     await completeWithRider(order);

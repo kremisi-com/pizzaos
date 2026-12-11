@@ -5,6 +5,8 @@ export interface RestaurantStripeConfiguration {
   priceId: string;
   connectClientId: string;
   connectWebhookSecret: string;
+  /** Omitted only by existing local fixtures, which use Stripe test objects. */
+  environment?: "test" | "production";
 }
 
 export function restaurantStripeConfiguration(env: Record<string, string | undefined>, runtime: RuntimeConfiguration) {
@@ -17,7 +19,6 @@ export function restaurantStripeConfiguration(env: Record<string, string | undef
   if (!adminOrigin || !priceId?.startsWith("price_") || !connectClientId?.startsWith("ca_") || !connectWebhookSecret?.startsWith("whsec_")) {
     throw new Error("Configurazione Stripe onboarding incompleta.");
   }
-  if (runtime.environment !== "test") throw new Error("L’onboarding è abilitato soltanto in ambiente test.");
-  const stripeConfiguration: RestaurantStripeConfiguration = { adminOrigin, priceId, connectClientId, connectWebhookSecret };
+  const stripeConfiguration: RestaurantStripeConfiguration = { adminOrigin, priceId, connectClientId, connectWebhookSecret, environment: runtime.environment };
   return { adminOrigin, stripeConfiguration };
 }

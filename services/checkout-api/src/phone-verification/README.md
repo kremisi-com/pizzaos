@@ -1,0 +1,9 @@
+# Verifica telefono account
+
+Owner di richieste SMS/WhatsApp e prove consumate nelle transazioni contatto/profilo. POST `/v1/pilot/phone-verifications`, GET `/:id`, POST `/:id/check`; identità dalla sessione, mai dal payload. Contratti pubblici in `@pizzaos/domain`. Twilio REST rimane sul server; codici e payload provider non entrano nei log.
+
+Configurazione: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`; `TWILIO_VERIFY_CHANNELS` contiene `sms,whatsapp` o i canali effettivamente configurati. WhatsApp richiede il mittente Business collegato a Verify; sandbox Programmable Messaging distinta. Prima di abilitare, il superadmin configura destinatari di collaudo, budget stimato e limiti. Nessuna simulazione selezionabile nel runtime operativo.
+
+Il requestId deduplica gli invii e conserva la riserva di budget dopo un esito incerto. Un controllo interrotto mantiene il claim per 30 secondi (timeout provider 8 secondi), poi una lettura lo riconcilia. Solo una risposta autorevole `pending` libera il claim per un nuovo controllo; un errore resta incerto. Le risposte tardive verificano il proprio tentativo e claim prima di aggiornare lo stato. Twilio può eliminare il riferimento anche dopo approvazione: un 404 non dimostra né fallimento né scadenza. Senza evidenza conclusiva, un nuovo invio richiede un'azione esplicita dopo il cooldown.
+
+Migrazione esplicita con schema, indici, backfill legacy una sola volta e privilegi limitati. `ordering.ts` valida contatti per nuovi checkout nella transazione autorevole preservando recuperi. [Flusso](../../../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente). Prove PostgreSQL indipendenti in `acceptance.test.ts`; `CHECKOUT_ACCEPTANCE_DATABASE_URL` locale. Collaudo Twilio reale separato.

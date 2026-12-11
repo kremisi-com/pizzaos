@@ -1,5 +1,9 @@
 # @pizzaos/checkout-api
 
+## Integrazioni piattaforma e verifica telefono
+
+Il [registro delle integrazioni](src/platform-integrations/README.md) consente al superadmin controlli separati su Twilio Verify, Stripe ed email, con ambienti test/produzione distinti. La [verifica account SMS/WhatsApp](src/phone-verification/README.md) protegge numeri nuovi e modificati; migrazione legacy una sola volta, prove consumate atomicamente nel profilo/contatto. Applicare `pnpm migrate` prima del runtime. Configurazione e collaudo reale seguono il [flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).
+
 ## Promozioni attivabili
 
 Le [promozioni editoriali](src/store-promotions/README.md) collegano prodotti e Menu/Box anche nascosti, con bozza/pubblicazione, attivazioni personali e condizioni economiche congelate. Le offerte precedono coupon/fedeltà nel prezzo canonico e mantengono gli extra separati. Pubblicazione menu e sospensione delle offerte coinvolte sono atomiche dopo anteprima autorevole; le immagini riusano deposito e workflow AI del menu. [Specifica corrente](../../.agents/design/2026-12-04-store-promotions/design.md).

@@ -1,5 +1,7 @@
 # Ordinazione cliente e pagamento
 
+Per nuovi ordini il servizio ricontrolla il telefono dell'account nella stessa transazione dell'impegno economico, con lock condiviso con il profilo: contatto legacy utilizzabile oppure numero verificato. Numeri nuovi/modificati seguono la [verifica SMS/WhatsApp](platform-integrations.md#verifica-del-numero-cliente). Un cambiamento concorrente impedisce di inviare uno snapshot di contatto superato; il recupero di tentativi esistenti conserva il numero originale.
+
 Quando il superadmin [oscura il sito](restaurant-onboarding.md#oscuramento-del-sito-di-una-sede), il cliente può seguire gli ordini già ricevuti e recuperare i relativi pagamenti attraverso **Ordini**. Il servizio rifiuta nuovi ordini e nuovi impegni economici.
 
 La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata senza header/contenuto o messaggi visibili, firma e navbar nel viewport. I marker restano continui fra shell e catalogo; con dati validi i refresh non aggiungono una pizza o il normale messaggio connecting. Errori e retry restano visibili. [Regole e verifica dell’incremento](../../design/2026-12-05-unified-loading/design.md).

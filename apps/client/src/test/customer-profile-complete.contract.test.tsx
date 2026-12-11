@@ -1,6 +1,6 @@
 // Independent acceptance tests: approved requirements/public contracts only.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CustomerAccountProfile, CustomerCommunicationPreferences } from "@pizzaos/domain";
+import type { CustomerAccountProfile, CustomerCommunicationPreferences, PhoneVerification, PhoneVerificationStart } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { FoodProfileShell } from "../composition/food-profile-shell";
 
@@ -9,16 +9,34 @@ const base = "/api/pilot/v1/pilot";
 const program = { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 };
 function reply(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
 function deferred() { let release: () => void = () => undefined; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
-function fixture() {
+function fixture(verificationEnabled = false) {
   const state: {
     profile: CustomerAccountProfile; preferences: Record<string, CustomerCommunicationPreferences>; guest: boolean;
     patchGate: Promise<void> | null; readGate: Promise<void> | null; lostResponse: boolean; forceConflict: boolean; profileReads: number;
   } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: null, billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
+  if (verificationEnabled) {
+    state.profile.phoneVerificationChannels = ["sms", "whatsapp"];
+    state.profile.phoneVerificationStatus = "legacy";
+  }
   const writes: unknown[] = [];
+  const verificationRequests: PhoneVerificationStart[] = [];
+  let challenge: PhoneVerification | null = null;
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input); const method = init?.method ?? "GET";
     if (url === `${base}/session`) return reply({ actor: state.guest ? null : { id: "alice", name: state.profile.name, email: state.profile.email }, superadmin: false, storeIds: [] });
     if (url === `${base}/stores`) return reply([{ id: "store-a", name: "Sede A" }, { id: "store-b", name: "Sede B" }]);
+    if (url === `${base}/phone-verifications` && method === "POST") {
+      const request = JSON.parse(String(init?.body)) as PhoneVerificationStart;
+      verificationRequests.push(request);
+      challenge = { id: "profile-phone-proof", phone: request.phone, expectedPhone: request.expectedPhone, channel: request.channel, status: "pending", expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAt: new Date(Date.now() + 60_000).toISOString() };
+      return reply(challenge);
+    }
+    if (url === `${base}/phone-verifications/profile-phone-proof/check` && method === "POST") {
+      if (!challenge) throw new Error("Nessuna verifica richiesta");
+      challenge = { ...challenge, status: "approved" };
+      return reply(challenge);
+    }
+    if (url === `${base}/phone-verifications/profile-phone-proof` && method === "GET") return reply(challenge);
     if (url === `${base}/customer-profile`) {
       if (method === "GET") { state.profileReads++; const value = structuredClone(state.profile); const gate = state.readGate; state.readGate = null; if (gate) await gate; return reply(value); }
       if (method !== "PATCH") throw new Error(`Unexpected method ${method}`);
@@ -63,7 +81,7 @@ function fixture() {
     throw new Error(`Unexpected request: ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetcher);
-  return { state, writes, fetcher };
+  return { state, writes, fetcher, verificationRequests };
 }
 function openSection(text: string) {
   const summary = [...document.querySelectorAll("summary")].find(element => element.textContent?.includes(text));
@@ -77,6 +95,45 @@ async function ready() {
 afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
 describe("profilo mobile completo: contratto indipendente", () => {
+  it("verifica il candidato senza salvare prima della conferma unica dei dati personali", async () => {
+    const f = fixture(true); renderDom(<FoodProfileShell />); await ready();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
+    const phone = screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/i });
+    fireEvent.change(name, { target: { value: "Alice aggiornata" } });
+    fireEvent.change(phone, { target: { value: "+393332222222" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    expect(f.writes).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /^Invia.*codice$/i }));
+    const code = await screen.findByLabelText<HTMLInputElement>(/Codice di verifica/i);
+    expect(f.verificationRequests).toEqual([expect.objectContaining({ phone: "+393332222222", expectedPhone: "3331111111", channel: "sms" })]);
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Verifica codice$/i }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Verifica codice$/i })).toBeNull());
+    expect(f.state.profile).toMatchObject({ name: "Alice", phone: "3331111111" });
+    expect(f.writes).toHaveLength(0);
+    expect(name.value).toBe("Alice aggiornata");
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    expect(f.writes[0]).toEqual({ name: { expected: "Alice", value: "Alice aggiornata" }, phone: { expected: "3331111111", value: "+393332222222" }, phoneVerificationId: "profile-phone-proof" });
+  });
+
+  it("riconcilia il profilo dopo una risposta persa senza cambiare la precondizione della prova", async () => {
+    const f = fixture(true); f.state.lostResponse = true;
+    renderDom(<FoodProfileShell />); await ready();
+    fireEvent.change(screen.getByRole("textbox", { name: /Telefono/i }), { target: { value: "+393332222222" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Invia.*codice$/i }));
+    fireEvent.change(await screen.findByLabelText(/Codice di verifica/i), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Verifica codice$/i }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Verifica codice$/i })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.state.profile.phone).toBe("+393332222222"));
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: /Riprova/i }).length > 0 || f.state.profileReads > 1).toBe(true));
+    const retry = screen.queryAllByRole("button", { name: /Riprova/i })[0]; if (retry) fireEvent.click(retry);
+    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(1));
+    expect(f.writes).toEqual([{ phone: { expected: "3331111111", value: "+393332222222" }, phoneVerificationId: "profile-phone-proof" }]);
+    expect(f.verificationRequests).toHaveLength(1);
+  });
+
   it("presenta le sette sezioni indipendenti e conserva preferenze alimentari, fedeltà e logout", async () => {
     fixture(); renderDom(<FoodProfileShell />); await ready();
     for (const name of ["Dati personali", "Allergeni e preferenze", "Fedeltà e vantaggi", "Abbonamento", "Notifiche e comunicazioni", "Dati di fatturazione", "Accesso e account"]) {

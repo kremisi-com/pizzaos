@@ -33,6 +33,8 @@ import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
 import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
+import { registerPlatformIntegrationRoutes } from "./platform-integrations";
+import { registerPhoneVerificationRoutes } from "./phone-verification";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
 export async function createOrderingRuntime(env:Record<string,string | undefined> = process.env, diagnostics?:Diagnostics) {
@@ -53,7 +55,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
     const onboarding = createRestaurantOnboarding({ pool, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
-      repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails });
+      repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
     const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
       let event: Stripe.Event;
       try { event = stripe.webhooks.constructEvent(body, signature, secret); }
@@ -76,7 +78,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     }
     const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
-      customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+      customerContacts: createPostgresCustomerContacts(pool, { availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
@@ -120,6 +122,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         registerCustomerMcp(app, { resource, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
       }
     }
+    registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
+    registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
     registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });

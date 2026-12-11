@@ -32,6 +32,8 @@ export type { DeliveryVehicle, RiderTrackingApi, RiderTrackingState, RiderPositi
 
 export * from "./store-header";
 export * from "./customer-contact";
+export * from "./phone-verification";
+export * from "./platform-integrations";
 export * from "./customer-profile";
 export * from "./review-request";
 export * from "./marketing-automations";

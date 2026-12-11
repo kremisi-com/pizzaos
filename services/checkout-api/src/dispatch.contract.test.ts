@@ -10,6 +10,7 @@ import { createDiagnostics } from "./diagnostics";
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository } from "./entity-ordering-repository";
 import { buildOrderingApp } from "./http-app";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { phoneVerificationSchemaSql } from "./phone-verification";
 import { createOperationalServices, registerPilotExtensionRoutes } from "./pilot-extensions";
 import { cart, customer, fixture, operator, outsider, rider, root } from "./promotions/promotions.test-fixture";
 
@@ -241,6 +242,8 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
     const pool = () => new Pool({ connectionString: database, options: `-c search_path=${schema},public`, connectionTimeoutMillis: 2_000 });
     pools = [pool(), pool()];
     await pools[0].query(await databaseSchemaSql());
+    await pools[0].query(phoneVerificationSchemaSql);
+    await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')", [customer.id, "+393331234567"]);
     const conversion = await convertOrderingStorage(pools[0], { environment: "test", apply: false });
     await convertOrderingStorage(pools[0], { environment: "test", apply: true, expectedSourceHash: conversion.sourceHash });
     await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: conversion.sourceHash, writersStopped: true });

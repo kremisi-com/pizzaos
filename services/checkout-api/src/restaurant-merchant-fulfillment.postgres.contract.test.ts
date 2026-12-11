@@ -1,3 +1,4 @@
+import { phoneVerificationSchemaSql } from "./phone-verification";
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -77,6 +78,9 @@ async function setup(published = true, adoption = false) {
     await writer.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(snapshot)]);
     await writer.query(entityOrderingSchemaSql);
     await writer.query(entityRealtimeSchemaSql);
+    await writer.query("INSERT INTO customer_ordering_contacts(customer_id,phone) SELECT unnest($1::text[]),'+390000000000' ON CONFLICT DO NOTHING", [["alice", "bob", "addition-buyer", "addition-retry", "balance-host", "balance-guest", "frozen-host", "frozen-guest", "committed-host", "committed-guest"]]);
+    await writer.query("INSERT INTO customer_ordering_contacts(customer_id,phone) VALUES('buyer-adoption','+39061234567'),('buyer-adoption-restricted','+39061234567')");
+    await writer.query(phoneVerificationSchemaSql);
     const preview = await convertOrderingStorage(writer, { apply: false, environment: "test" });
     await convertOrderingStorage(writer, { apply: true, environment: "test", expectedSourceHash: preview.sourceHash });
     await activateOrderingEntityStorage(writer, { environment: "test", expectedSourceHash: preview.sourceHash, writersStopped: true });

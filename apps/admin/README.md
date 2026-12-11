@@ -1,5 +1,9 @@
 # @pizzaos/admin
 
+## Integrazioni della piattaforma
+
+Il superadmin gestisce `/piattaforma/integrazioni`: registro estendibile, modalità per ambiente, destinatari di collaudo e limiti di verifica telefono. Le credenziali restano sul server. Controllo comune di preparazione, salvataggi espliciti e riconciliazione degli esiti incerti nella [feature](src/features/platform-integrations/README.md). [Regole e collaudo](../../.agents/product-definition/flows/platform-integrations.md).
+
 ## Promozioni della sede
 
 Marketing include la [gestione delle promozioni](src/features/store-promotions/README.md): elenco, bozza autosalvata e pubblicazione esplicita, collegamento prodotto/Menu/Box, condizioni economiche, visibilità e ordine in home. L’editor mostra l’anteprima mobile di banner/dettaglio e riusa la generazione AI delle foto con applicazione esplicita. Nessuna offerta commerciale viene inserita nel template.

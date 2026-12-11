@@ -26,13 +26,20 @@ import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider } from "./delivery-tips/stripe";
 import { createRestaurantTipAccountResolver } from "./delivery-tips/restaurant-account";
 import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
+import { createPlatformIntegrations } from "./platform-integrations";
+import { runtimeIntegrationDefinitions } from "./platform-integrations/configuration";
+import { guardMembershipProvider, guardOrderingPayments, guardTipProvider } from "./platform-integrations/providers";
+import { createPhoneVerificationService, createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./phone-verification";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
 export async function createExecutionRuntime(env: Record<string,string | undefined> = process.env, diagnostics?: Diagnostics) {
   const reporting = diagnostics ?? await createRuntimeDiagnostics(env);
   const config = readRuntimeConfiguration(env);
   const pool = new Pool({ connectionString: config.databaseUrl, max: 5 });
+  // Admission may run while an owning flow holds an operational transaction.
+  const integrationPool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 4_000 });
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
+  integrationPool.on("error", error => { reporting.report(error, { operation: "integration_policy_database", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
     const admission = createWorkflowAdmission();
     const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails);
@@ -41,11 +48,21 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
       && await isOrderingTestDatabase(pool);
     const stripe = new Stripe(config.stripeSecretKey);
-    const payments = createStripeOrderingPayments(stripe, reporting);
+    const integrations = createPlatformIntegrations({ pool: integrationPool, environment: config.environment,
+      superadminEmails: config.superadminEmails, definitions: runtimeIntegrationDefinitions(env, config) });
+    const phoneConfiguration = readPhoneVerificationConfiguration(env);
+    const verifications = createPhoneVerificationService({ pool, integrations, provider: createTwilioVerificationProvider(phoneConfiguration),
+      environment: config.environment, channels: phoneConfiguration.channels });
+    const phoneVerificationChannels = async () => {
+      const settings = await integrations.getSettings("phone");
+      return settings.mode === "disabled" || phoneConfiguration.requirements.length ? [] : phoneConfiguration.channels;
+    };
+    const payments = guardOrderingPayments(createStripeOrderingPayments(stripe, reporting), integrations);
     const { stripeConfiguration } = restaurantStripeConfiguration(env, config);
-    const tips = createDeliveryTipService({ pool, provider: createStripeTipProvider(stripe),
+    const tips = createDeliveryTipService({ pool, provider: guardTipProvider(createStripeTipProvider(stripe), integrations),
       accounts: createRestaurantTipAccountResolver(pool, Boolean(stripeConfiguration)), admission, superadminEmails: config.superadminEmails });
     const email = readOperationalEmailConfiguration(env);
+    email.allowRecipient = recipient => integrations.allowed("operational_email", recipient);
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
     const operational = createOperationalEmailServices({ repository, payments,
@@ -68,21 +85,25 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
       smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
-    const memberships = createCustomerMembershipService({ repository: operational.repository, provider: createStripeMembershipProvider(stripe), superadminEmails: config.superadminEmails });
+    const memberships = createCustomerMembershipService({ repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
     const directory = createCustomerDirectory(pool, service);
-    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails }),
+    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails, phoneVerificationChannels }),
       onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId),
       authorizeCorrection: async (actor, storeId, customerId) => {
         await directory.authorize(actor, storeId);
         if (!(await directory.customers(storeId)).some(customer => customer.id === customerId)) throw new OrderingError("forbidden", "Cliente non collegato alla sede.");
       } });
     const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails });
-    const marketingSender = createCustomerCampaignSender({ pool, repository: engagementRepository, env, isSessionActive: auth.isSessionActive });
+    const marketingSender = createCustomerCampaignSender({ pool, repository: engagementRepository, env, isSessionActive: auth.isSessionActive,
+      allowEmailRecipient: recipient => integrations.allowed("marketing_email", recipient) });
     const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
       coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: config.superadminEmails }),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,emails:operational.emails,
-      async close() { try { marketingSender.close(); await email.sender?.close?.(); } finally { await pool.end(); } } };
-  } catch(error) { await pool.end(); throw error; }
+    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
+      async close() {
+        try { marketingSender.close(); await email.sender?.close?.(); }
+        finally { await Promise.all([pool.end(), integrationPool.end()]); }
+      } };
+  } catch(error) { await Promise.all([pool.end(), integrationPool.end()]); throw error; }
 }

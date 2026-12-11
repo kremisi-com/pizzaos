@@ -12,6 +12,7 @@ import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-
 import { createGroupOrderingService } from "./group/group-service";
 import { buildOrderingApp } from "./http-app";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { phoneVerificationSchemaSql } from "./phone-verification";
 import { cart, fixture, root, store } from "./promotions/promotions.test-fixture";
 import { createOrderingRuntime } from "./runtime";
 
@@ -61,6 +62,7 @@ describe.skipIf(!database)("contratto HTTP del tracking consegne su PostgreSQL",
     const newPool = () => new Pool({ connectionString: database, options: `-c search_path=${schema},public`, connectionTimeoutMillis: 2_000 });
     pools = [newPool(), newPool()];
     await pools[0].query(await databaseSchemaSql());
+    await pools[0].query(phoneVerificationSchemaSql);
     const conversion = await convertOrderingStorage(pools[0], { environment: "test", apply: false });
     await convertOrderingStorage(pools[0], { environment: "test", apply: true, expectedSourceHash: conversion.sourceHash });
     await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: conversion.sourceHash, writersStopped: true });
@@ -124,6 +126,7 @@ describe.skipIf(!database)("contratto HTTP del tracking consegne su PostgreSQL",
   async function login(name: string): Promise<Session> {
     const email = `${randomUUID()}@example.test`;
     const result = await pools[0].query<{ id: string }>("INSERT INTO users(name,email) VALUES ($1,$2) RETURNING id::text", [name, email]);
+    await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')", [result.rows[0].id, "+393331234567"]);
     return sessionFor({ id: result.rows[0].id, email, name });
   }
 
@@ -316,7 +319,7 @@ describe.skipIf(!database)("contratto HTTP del tracking consegne su PostgreSQL",
       const fulfillment = { mode: "delivery" as const, slotId: "slot", notes: "", address };
       const quote = await groups.quote(hostAccess, group.id, { revision: share.group.revision, fulfillment });
       const { order } = await groups.checkout(hostAccess, group.id, {
-        revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "3331234567", method: "cash", idempotencyKey: randomUUID(),
+        revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "+393331234567", method: "cash", idempotencyKey: randomUUID(),
       });
       await assignedDelivery(order, rider);
       const version = randomUUID();
@@ -379,7 +382,7 @@ describe.skipIf(!database)("contratto HTTP del tracking consegne su PostgreSQL",
     const url = new URL(database!);
     url.searchParams.set("options", `-c search_path=${schema},public`);
     const runtime = await createOrderingRuntime({
-      NODE_ENV: "test", DATABASE_URL: url.href, AUTH_SECRET: authSecret, PIZZAOS_PROXY_SECRET: proxySecret,
+      NODE_ENV: "test", PIZZAOS_ENVIRONMENT: "test", DATABASE_URL: url.href, AUTH_SECRET: authSecret, PIZZAOS_PROXY_SECRET: proxySecret,
       PIZZAOS_ALLOWED_ORIGINS: origin, PIZZAOS_SUPERADMIN_EMAILS: root.email,
       AUTH_GOOGLE_ID: "test-client", AUTH_GOOGLE_SECRET: "test-client-secret",
       SMTP_URL: "smtp://127.0.0.1:1", AUTH_EMAIL_FROM: "fixture@example.test",

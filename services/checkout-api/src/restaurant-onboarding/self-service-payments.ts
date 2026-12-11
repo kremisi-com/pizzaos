@@ -8,6 +8,7 @@ import type {
 import { OrderingError } from "../ordering-error";
 import { persistSubscription } from "./billing";
 import type { RegistrationRow } from "./repository";
+import type { PlatformIntegrationService } from "../platform-integrations";
 
 const cardSetupPurpose = "pizzaos-grow-renewal-card";
 const pdfHosts = new Set(["invoice.stripe.com", "pay.stripe.com"]);
@@ -32,11 +33,11 @@ function serviceUnavailable(message: string) {
   return new OrderingError("service_unavailable", message);
 }
 
-export function createRestaurantSelfServicePayments(stripe: Stripe) {
+export function createRestaurantSelfServicePayments(stripe: Stripe, live = false, integrations?: PlatformIntegrationService) {
   async function subscriptionFor(row: RegistrationRow): Promise<Stripe.Subscription> {
     if (!row.subscription_id || !row.customer_id) throw new OrderingError("not_found", "Abbonamento non trovato.");
     const subscription = await stripe.subscriptions.retrieve(row.subscription_id);
-    if (subscription.livemode || subscription.id !== row.subscription_id || reference(subscription.customer) !== row.customer_id
+    if (subscription.livemode !== live || subscription.id !== row.subscription_id || reference(subscription.customer) !== row.customer_id
       || subscription.metadata.pizzaosRegistration !== row.id) {
       throw new OrderingError("not_found", "Abbonamento non trovato.");
     }
@@ -47,7 +48,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
     if (!method) return null;
     const card = typeof method === "string" ? await stripe.paymentMethods.retrieve(method) : method;
     const owner = reference(card.customer);
-    return card.type === "card" && card.card && !card.livemode && (owner === customerId || (allowUnattached && !owner)) ? card : null;
+    return card.type === "card" && card.card && card.livemode === live && (owner === customerId || (allowUnattached && !owner)) ? card : null;
   }
 
   async function renewalCard(row: RegistrationRow, subscription: Stripe.Subscription) {
@@ -56,7 +57,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
     if (subscription.default_payment_method) return findCard(subscription.default_payment_method, customerId);
     if (subscription.default_source) return null;
     const customer = await stripe.customers.retrieve(customerId);
-    if (customer.deleted || customer.livemode || customer.id !== customerId) return null;
+    if (customer.deleted || customer.livemode !== live || customer.id !== customerId) return null;
     return findCard(customer.invoice_settings.default_payment_method, customerId);
   }
 
@@ -66,7 +67,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
       if (typeof error === "object" && error && "statusCode" in error && error.statusCode === 404) throw invoiceMissing();
       throw error;
     });
-    if (invoice.id !== invoiceId || invoice.livemode || invoice.currency !== "eur"
+    if (invoice.id !== invoiceId || invoice.livemode !== live || invoice.currency !== "eur"
       || reference(invoice.customer) !== row.customer_id || reference(invoice.subscription) !== row.subscription_id
       || invoice.subscription_details?.metadata?.pizzaosRegistration !== row.id) throw invoiceMissing();
     return invoice;
@@ -75,7 +76,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
   async function paymentIntentFor(row: RegistrationRow, invoice: Stripe.Invoice) {
     const ref = invoice.payment_intent;
     const intent = typeof ref === "string" ? await stripe.paymentIntents.retrieve(ref) : ref;
-    if (!intent || intent.livemode || reference(intent.invoice) !== invoice.id
+    if (!intent || intent.livemode !== live || reference(intent.invoice) !== invoice.id
       || reference(intent.customer) !== row.customer_id || intent.currency !== invoice.currency
       || !intent.payment_method_types.includes("card")) return null;
     return intent;
@@ -103,6 +104,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
     },
 
     async startCardSetup(row: RegistrationRow, requestId: string): Promise<RestaurantCardSetup> {
+      await integrations?.admit("stripe", `grow-card:${row.id}:${requestId}`);
       const subscription = await subscriptionFor(row);
       if (subscription.status === "canceled") throw new OrderingError("revision_conflict", "L’abbonamento è terminato.");
       const card = cardSummary(await renewalCard(row, subscription));
@@ -120,7 +122,7 @@ export function createRestaurantSelfServicePayments(stripe: Stripe) {
       const subscription = await subscriptionFor(row);
       const setup = await stripe.setupIntents.retrieve(input.setupId, { expand: ["payment_method"] });
       const metadata = setup.metadata;
-      if (setup.id !== input.setupId || setup.livemode || reference(setup.customer) !== row.customer_id || metadata?.pizzaosRegistration !== row.id
+      if (setup.id !== input.setupId || setup.livemode !== live || reference(setup.customer) !== row.customer_id || metadata?.pizzaosRegistration !== row.id
         || metadata.purpose !== cardSetupPurpose || setup.usage !== "off_session") {
         throw new OrderingError("not_found", "Verifica della carta non disponibile.");
       }

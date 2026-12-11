@@ -55,6 +55,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   if (environment !== "test" && environment !== "production") throw new Error("PIZZAOS_ENVIRONMENT non valido.");
   const stripeSecretKey = required("STRIPE_SECRET_KEY");
   if (environment === "test" && !stripeSecretKey.startsWith("sk_test_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave test.");
+  if (environment === "production" && !stripeSecretKey.startsWith("sk_live_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave operativa.");
   const reservationMs = Number(env.PAYMENT_RESERVATION_MINUTES ?? 10) * 60_000;
   if (!Number.isFinite(reservationMs) || reservationMs <= 0) throw new Error("PAYMENT_RESERVATION_MINUTES non valido.");
   const geoapifyApiKey = env.GEOAPIFY_API_KEY?.trim();

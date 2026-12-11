@@ -1,13 +1,15 @@
 "use client";
 
 import { PizzaLoading } from "@/features/loading";
-import type { CustomerContactApi, IndividualApi } from "@pizzaos/domain";
+import type { CustomerContactApi, IndividualApi, PhoneVerificationApi, PhoneVerificationChannel } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import styles from "./sign-in.module.css";
+import { PhoneVerificationFields } from "./phone-verification-fields";
 
-export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue }: {
+export function ContactCompletionScreen({ api, contactApi, verificationApi, returnTo, onContinue }: {
   api: Pick<IndividualApi, "session">;
   contactApi: CustomerContactApi;
+  verificationApi?: PhoneVerificationApi;
   returnTo: string;
   onContinue: (target: string) => void;
 }) {
@@ -16,6 +18,8 @@ export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue 
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [channels, setChannels] = useState<PhoneVerificationChannel[] | undefined>();
+  const [proof, setProof] = useState<{ phone: string; expectedPhone: string; id: string } | null>(null);
   const baseline = useRef(""); const uncertain = useRef<{ expected: string; value: string } | null>(null); const generation = useRef(0);
   useEffect(() => {
     const mountedGeneration = ++generation.current;
@@ -27,8 +31,9 @@ export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue 
       const contact = await contactApi.get();
       if (!active) return;
       baseline.current = contact.phone; uncertain.current = null;
-      if (contact.phone.trim()) onContinue(returnTo);
-      else setState("missing");
+      setChannels(contact.availableChannels); setProof(null);
+      if (contact.phone.trim() && contact.verificationStatus !== "missing") onContinue(returnTo);
+      else { setPhone(current => current || contact.phone); setState("missing"); }
     }).catch(() => {
       if (active) { setState("failed"); setError("Telefono salvato non disponibile. Riprova."); }
     });
@@ -37,18 +42,28 @@ export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue 
 
   async function save() {
     if (saving || !phone.trim()) return;
+    const needsVerification = Boolean(verificationApi && channels !== undefined);
+    if (needsVerification && (!proof || proof.phone !== phone || proof.expectedPhone !== baseline.current)) return;
     setSaving(true); setError("");
     const token = generation.current;
     try {
       if (uncertain.current) {
         const original = uncertain.current; const current = await contactApi.get();
         if (token !== generation.current) return;
+        if (current.phone === original.value && (!needsVerification || current.verificationStatus === "verified")) {
+          baseline.current = current.phone; uncertain.current = null; onContinue(returnTo); return;
+        }
         if (current.phone !== original.value && current.phone !== original.expected) throw new Error("Il telefono è cambiato da un’altra sessione. Ricarica il telefono salvato per continuare.");
         baseline.current = current.phone; uncertain.current = null;
       }
       const input = { expected: baseline.current, value: phone.trim() };
-      if (input.value !== baseline.current) {
-        try { const saved = await contactApi.save({ phone: input.value }, input.expected); if (token === generation.current) baseline.current = saved.phone; }
+      if (input.value !== baseline.current || needsVerification) {
+        try {
+          const saved = proof && needsVerification
+            ? await contactApi.save({ phone: input.value }, input.expected, proof.id)
+            : await contactApi.save({ phone: input.value }, input.expected);
+          if (token === generation.current) baseline.current = saved.phone;
+        }
         catch (failure) { if (token === generation.current) uncertain.current = input; throw failure; }
       }
       if (token === generation.current) onContinue(returnTo);
@@ -65,7 +80,10 @@ export function ContactCompletionScreen({ api, contactApi, returnTo, onContinue 
       <form onSubmit={event => { event.preventDefault(); void save(); }}>
         <label>Telefono per l&apos;ordine<input type="tel" autoComplete="tel" required maxLength={100}
           disabled={saving} value={phone} onChange={event => setPhone(event.target.value)} /></label>
-        <button type="submit" disabled={saving || !phone.trim()}>{saving ? "Salvataggio…" : "Salva telefono"}</button>
+        {proof?.phone === phone && proof.expectedPhone === baseline.current && <p role="status">Telefono verificato. Conferma per salvare il numero. <button type="button" onClick={() => setProof(null)}>Verifica di nuovo</button></p>}
+        {verificationApi && channels !== undefined && !(proof?.phone === phone && proof.expectedPhone === baseline.current) && <PhoneVerificationFields api={verificationApi} phone={phone} expectedPhone={baseline.current} channels={channels}
+          onVerified={verification => { setPhone(verification.phone); setProof({ phone: verification.phone, expectedPhone: baseline.current, id: verification.id }); }} />}
+        <button type="submit" disabled={saving || !phone.trim() || Boolean(verificationApi && channels !== undefined && (!proof || proof.phone !== phone || proof.expectedPhone !== baseline.current))}>{saving ? "Salvataggio…" : "Salva telefono"}</button>
       </form>
     </>}
     {error && <p className={styles.error} role="alert">{error}</p>}

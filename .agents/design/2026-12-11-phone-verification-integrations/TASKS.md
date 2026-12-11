@@ -1,0 +1,5 @@
+- [x] **integrations**: Registro persistente, policy provider, API superadmin, Stripe produzione e controlli email.
+- [x] **phone-verification**: Twilio Verify, prove persistenti, contatti legacy e scritture autorevoli.
+- [x] **interfaces**: Console superadmin e flusso cliente SMS/WhatsApp.
+- [x] **verification**: Prove indipendenti, controlli locali, documentazione e riesame.
+- [ ] **provider-collaudo**: Collaudo reale dopo configurazione delle credenziali e del mittente WhatsApp; prerequisiti nel riesame.

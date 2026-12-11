@@ -45,7 +45,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const foreignOwner = { id: "foreign", email: "foreign@example.test", name: "Altro titolare" };
   const now = Math.floor(Date.now() / 1000);
   const subscription = {
-    object: "subscription", id: "sub_fixture", status: "active", customer: "cus_fixture", metadata: { pizzaosRegistration: "" },
+    object: "subscription", id: "sub_fixture", status: "active", customer: "cus_fixture", livemode: false, metadata: { pizzaosRegistration: "" },
     latest_invoice: "in_first", current_period_end: now + 30 * 86400, cancel_at_period_end: false, default_payment_method: null as string | null,
     items: { data: [{ price: { id: "price_grow" }, quantity: 1 }] }
   };
@@ -77,7 +77,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const savedCard = { id: "pm_saved", type: "card", livemode: false, customer: "cus_fixture", card: { brand: "visa", last4: "4242", exp_month: 8, exp_year: 2030 } };
   const newCard = { id: "pm_new", type: "card", livemode: false, customer: "cus_fixture", card: { brand: "mastercard", last4: "4444", exp_month: 9, exp_year: 2031 } };
   const customer = {
-    object: "customer", id: "cus_fixture", name: "Pizzeria iniziale", email: "original@example.test",
+    object: "customer", id: "cus_fixture", livemode: false, name: "Pizzeria iniziale", email: "original@example.test",
     address: { line1: "Via Roma 1", line2: "Scala A", city: "Milano", state: "MI", postal_code: "20121", country: "IT" },
     invoice_settings: { default_payment_method: savedCard.id }
   };
@@ -103,12 +103,12 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     capabilities: { card_payments: allowCard ? "active" : "pending" }, details_submitted: true,
     requirements: { currently_due: [], pending_verification: allowCard ? [] : ["company.tax_id"] }
   });
-  const checkout = () => ({ object: "checkout.session", id: "cs_fixture", url: "https://checkout.stripe.com/fixture", status: completed ? "complete" : "open" });
+  const checkout = () => ({ object: "checkout.session", id: "cs_fixture", livemode: false, url: "https://checkout.stripe.com/fixture", status: completed ? "complete" : "open" });
   const fake = Fastify();
   fake.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, value, done) => done(null, new URLSearchParams(String(value))));
-  fake.get("/v1/prices/price_grow", async () => ({ id: "price_grow", active: true, currency: "eur", unit_amount: 9900,
+  fake.get("/v1/prices/price_grow", async () => ({ id: "price_grow", livemode: false, active: true, currency: "eur", unit_amount: 9900,
     type: "recurring", recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } }));
-  fake.post("/v1/customers", async () => { customerCreates++; return { id: "cus_fixture" }; });
+  fake.post("/v1/customers", async () => { customerCreates++; return { id: "cus_fixture", livemode: false }; });
   fake.get("/v1/customers/cus_fixture", async () => customer);
   fake.post("/v1/customers/cus_fixture", async (request, reply) => {
     if (!(request.body instanceof URLSearchParams)) throw new Error("Aggiornamento cliente inatteso.");

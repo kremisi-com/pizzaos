@@ -1,0 +1,9 @@
+# Requisiti osservabili
+
+Account autenticato sceglie SMS o WhatsApp per un numero internazionale. Normalizzare numeri italiani senza prefisso con +39 e numeri internazionali espliciti. Codice invalido/scaduto rifiutato; success restituisce prova verificata, non cambia ancora contatto. Prova non utilizzabile da altro account o per candidato/precondizione differente. Comando salvataggio numero con prova aggiorna atomicamente contatto e revisioni; profilo salva insieme gli altri campi intenzionali. Prova approvata recuperabile dopo risposta persa. Codici e segreti mai persistiti/loggati nel prodotto.
+
+Numeri preesistenti, inclusi quelli recuperabili dall'ultimo ordine, migrati come legacy utilizzabili, mai verified. Nuovo telefono senza prova rifiutato, anche su vecchio PUT o PATCH profilo. Numero attuale invariato ammesso. Candidato non salva fino alla conferma; vecchio numero resta valido. Verifica per account vale per tutte le sedi. Nessuna unicità globale telefono imposta.
+
+Invio phone disabled -> service_unavailable. testing invia solo allowlist normalizzata; live solo production. Limiti persistenti per account/numero/IP, attesa 60 secondi tra invii, 5 controlli per richiesta, scadenza 10 minuti. Budget mensile conservativo prenotato prima di chiamare provider, non liberato se risposta incerta. RequestId deduplica invio: risposta persa non genera altro SMS. Esito invio incerto resta bloccato/rileggibile, nessun invio automatico alternativo; nuova richiesta esplicita solo dopo cooldown. Revoca/modalità ricontrollata prima degli effetti, prove avviate conservano ambiente/provider.
+
+Checkout nuovi verificano contatto account autorizzato; retry di tentativi esistenti mantiene dati originali. Concorrenza: cambio telefono dopo invio -> conferma vecchia non sovrascrive; due account/IP condividono limiti senza race. Letture tardive e cambio account non rimpiazzano bozze.

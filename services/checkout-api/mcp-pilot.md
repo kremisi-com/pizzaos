@@ -1,5 +1,7 @@
 # MCP PizzaOS per il pilota test
 
+Il checkout sandbox usa un account di prova con contatto account utilizzabile e corrispondente al telefono configurato. La [verifica telefono](../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente) vale anche per nuovi account di collaudo; il numero nei parametri server non aggira i controlli del servizio. Contatti preesistenti qualificati dalla migrazione restano utilizzabili come legacy.
+
 ## Collega Codex
 
 ```powershell

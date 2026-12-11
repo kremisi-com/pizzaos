@@ -135,3 +135,123 @@ test("intolleranze: pillole inizialmente spente, salvataggio e cancellazione", a
   await expect(gluten).toBeEnabled();
   await expect(panel.locator('button[aria-pressed="false"]')).toHaveCount(15);
 });
+
+for (const channel of ["sms", "whatsapp"] as const) {
+  test(`nuovo telefono: verifica ${channel} prima del salvataggio e ritorno al percorso richiesto`, async ({ page, context }) => {
+    await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
+    const canonicalPhone = "+393332222222";
+    let contact = { phone: "", verificationStatus: "missing", availableChannels: ["sms", "whatsapp"] };
+    let approved = false;
+    const sends: Record<string, unknown>[] = [];
+    const saves: Record<string, unknown>[] = [];
+    const challenge = {
+      id: `browser-phone-${channel}`, phone: canonicalPhone, expectedPhone: "", channel,
+      status: "pending", expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    await page.route(`${base}/customer-contact`, async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: contact });
+      expect(route.request().method()).toBe("PUT");
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      saves.push(body);
+      expect(approved).toBe(true);
+      expect(body).toMatchObject({ phone: canonicalPhone, expectedPhone: "", verificationId: challenge.id });
+      contact = { ...contact, phone: canonicalPhone, verificationStatus: "verified" };
+      await route.fulfill({ json: contact });
+    });
+    await page.route(`${base}/phone-verifications`, async route => {
+      expect(route.request().method()).toBe("POST");
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      sends.push(body);
+      expect(body).toMatchObject({ expectedPhone: "", channel, requestId: expect.any(String) });
+      await route.fulfill({ json: challenge });
+    });
+    await page.route(`${base}/phone-verifications/${challenge.id}/check`, async route => {
+      expect(route.request().postDataJSON()).toEqual({ code: "123456" });
+      approved = true;
+      await route.fulfill({ json: { ...challenge, status: "approved" } });
+    });
+    await page.route(`${base}/phone-verifications/${challenge.id}`, route => route.fulfill({ json: { ...challenge, status: approved ? "approved" : "pending" } }));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${origin}/accesso/telefono?ritorno=%2Fordina`);
+    const phone = page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true });
+    await phone.fill("333 222 2222");
+    await page.getByRole("combobox").selectOption(channel);
+    await page.getByRole("button", { name: /^Invia.*codice$/i }).click();
+    const code = page.getByLabel("Codice di verifica", { exact: true });
+    await expect(code).toBeVisible();
+    expect(sends).toHaveLength(1);
+    expect(saves).toHaveLength(0);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `test-results/checkout-profile/phone-${channel}-${width}.png`, fullPage: true });
+    }
+    await code.fill("123456");
+    await page.getByRole("button", { name: "Verifica codice", exact: true }).click();
+    await expect(phone).toHaveValue(canonicalPhone);
+    expect(saves).toHaveLength(0);
+    await page.getByRole("button", { name: "Salva telefono", exact: true }).click();
+    await expect(page).toHaveURL(`${origin}/ordina`);
+    expect(saves).toHaveLength(1);
+    expect(contact).toMatchObject({ phone: canonicalPhone, verificationStatus: "verified" });
+  });
+}
+
+test("profilo: verifica il candidato e conferma nome e telefono con una sola prova", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
+  const canonicalPhone = "+393334444444";
+  let profile: Record<string, unknown> | null = null;
+  let challenge: Record<string, unknown> | null = null;
+  let approved = false;
+  const writes: Record<string, unknown>[] = [];
+  await page.route(`${base}/customer-profile`, async route => {
+    if (route.request().method() === "GET") {
+      if (!profile) {
+        const response = await route.fetch();
+        const original = await response.json() as Record<string, unknown>;
+        profile = { ...original, phoneVerificationChannels: ["sms", "whatsapp"], phoneVerificationStatus: "legacy" };
+      }
+      return route.fulfill({ json: profile });
+    }
+    expect(route.request().method()).toBe("PATCH");
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    writes.push(body);
+    expect(approved).toBe(true);
+    expect(body).toEqual({ name: { expected: profile?.name, value: "Alice aggiornata" }, phone: { expected: profile?.phone, value: canonicalPhone }, phoneVerificationId: "profile-browser-proof" });
+    profile = { ...profile, name: "Alice aggiornata", phone: canonicalPhone, phoneVerificationStatus: "verified" };
+    await route.fulfill({ json: profile });
+  });
+  await page.route(`${base}/phone-verifications`, async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    expect(body).toMatchObject({ phone: canonicalPhone, expectedPhone: profile?.phone, channel: "whatsapp" });
+    challenge = { ...body, id: "profile-browser-proof", status: "pending", expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAt: new Date(Date.now() + 60_000).toISOString() };
+    await route.fulfill({ json: challenge });
+  });
+  await page.route(`${base}/phone-verifications/profile-browser-proof/check`, async route => {
+    expect(route.request().postDataJSON()).toEqual({ code: "123456" });
+    approved = true;
+    await route.fulfill({ json: { ...challenge, status: "approved" } });
+  });
+  await page.route(`${base}/phone-verifications/profile-browser-proof`, route => route.fulfill({ json: { ...challenge, status: approved ? "approved" : "pending" } }));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/ordina/profilo?sede=roma`);
+  await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Alice aggiornata");
+  await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill(canonicalPhone);
+  await page.getByRole("combobox").selectOption("whatsapp");
+  expect(writes).toHaveLength(0);
+  await page.getByRole("button", { name: /^Invia.*codice$/i }).click();
+  await page.getByLabel("Codice di verifica", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Verifica codice", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Verifica codice", exact: true })).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/checkout-profile/profile-phone-proof-${width}.png`, fullPage: true });
+  }
+  await page.getByRole("button", { name: "Conferma nuovi dati", exact: true }).click();
+  await expect(page.getByText("Modifiche salvate.", { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(1);
+});

@@ -4,6 +4,8 @@ Owner: `services/checkout-api` per dati, autorizzazioni, economia e provider; cl
 
 ## Profilo e dati account
 
+Per un telefono nuovo o modificato, la [verifica SMS/WhatsApp](platform-integrations.md#verifica-del-numero-cliente) precede «Conferma nuovi dati». La prova è consumata atomicamente con i campi intenzionali; nome e nascita non vengono salvati anticipatamente. Contatti legacy utilizzabili senza verifica. L'attivazione delle verifiche appartiene al superadmin, non alla sede.
+
 Per il collaudo, **Accesso e account** contiene «posizione rider simulata». Lo switch è spento inizialmente e si applica al browser e all'account corrente. [Comportamento nel dettaglio Ordini](customer-ordering-and-payment.md#posizione-del-rider-e-arrivo-stimato)
 
 `/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sette sezioni indipendenti, espandibili contemporaneamente: Dati personali, Allergeni e preferenze, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.

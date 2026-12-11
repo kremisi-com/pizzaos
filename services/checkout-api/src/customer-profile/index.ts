@@ -1,14 +1,15 @@
-import type { CustomerBilling, CustomerFieldChange, CustomerAccountProfile, CustomerProfileMutation, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBilling, CustomerFieldChange, CustomerAccountProfile, CustomerProfileMutation, IndividualActor, PhoneVerificationChannel } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { OrderingError } from "../ordering-service";
+import { consumePhoneVerification, normalizePhone } from "../phone-verification";
 
 export const customerProfileSchemaSql = `
 CREATE TABLE IF NOT EXISTS customer_profiles(customer_id text PRIMARY KEY,birth_date date,billing jsonb);
 CREATE TABLE IF NOT EXISTS customer_profile_audit(id bigserial PRIMARY KEY,customer_id text NOT NULL,actor_id text NOT NULL,store_id text,previous_birth_date date,birth_date date,created_at timestamptz NOT NULL);
 `;
 export interface CustomerProfileAudit { actorId: string; storeId: string | null; previousBirthDate: string | null; birthDate: string | null; at: string; }
-export interface CustomerProfileDocument { profile: CustomerAccountProfile; audit: CustomerProfileAudit[]; }
+export interface CustomerProfileDocument { profile: CustomerAccountProfile; audit: CustomerProfileAudit[]; phoneVerification?: { id?: string; expected: string; value: string }; }
 export interface CustomerProfileRepository {
   read(customerId: string, fallback: IndividualActor): Promise<CustomerAccountProfile>;
   transact<T>(customerId: string, fallback: IndividualActor, work: (document: CustomerProfileDocument) => T | Promise<T>): Promise<T>;
@@ -56,7 +57,8 @@ function apply<T>(current: T, input: CustomerFieldChange<T>): T {
   return structuredClone(input.value);
 }
 function mutation(value: unknown, now: Date): CustomerProfileMutation {
-  if (!plain(value) || !Object.keys(value).some(key => ["name", "phone", "birthDate", "billing"].includes(key)) || Object.keys(value).some(key => !["name", "phone", "birthDate", "confirmBirthDate", "billing"].includes(key)) || value.confirmBirthDate !== undefined && typeof value.confirmBirthDate !== "boolean") failure("invalid_input", "Modifica del profilo non valida.");
+  if (!plain(value) || !Object.keys(value).some(key => ["name", "phone", "birthDate", "billing"].includes(key)) || Object.keys(value).some(key => !["name", "phone", "birthDate", "confirmBirthDate", "billing", "phoneVerificationId"].includes(key)) || value.confirmBirthDate !== undefined && typeof value.confirmBirthDate !== "boolean"
+    || value.phoneVerificationId !== undefined && (typeof value.phoneVerificationId !== "string" || value.phoneVerificationId.length > 200 || !value.phone)) failure("invalid_input", "Modifica del profilo non valida.");
   for (const key of ["name", "phone", "birthDate", "billing"] as const) {
     const field = value[key]; if (field === undefined) continue; change(field);
     if (key === "name" || key === "phone") { text(field.expected, false); text(field.value); }
@@ -75,7 +77,15 @@ export function createCustomerProfileService(options: CustomerProfileOptions): C
       const saved = await options.repository.transact(customer.id, customer, document => {
         const profile = document.profile;
         if (input.name) profile.name = apply(profile.name, { ...input.name, value: input.name.value.trim() });
-        if (input.phone) profile.phone = apply(profile.phone, { ...input.phone, value: input.phone.value.trim() });
+        if (input.phone) {
+          const value = input.phoneVerificationId ? normalizePhone(input.phone.value) : input.phone.value.trim();
+          const previous = profile.phone;
+          profile.phone = apply(profile.phone, { ...input.phone, value });
+          if (previous !== profile.phone) {
+            document.phoneVerification = { id: input.phoneVerificationId, expected: input.phone.expected, value: profile.phone };
+            if (profile.phoneVerificationStatus !== undefined || input.phoneVerificationId) profile.phoneVerificationStatus = "verified";
+          }
+        }
         if (input.billing) profile.billing = apply(profile.billing, input.billing);
         if (input.birthDate) {
           if (profile.birthDate !== null && profile.birthDate !== input.birthDate.value) failure("forbidden", "La data confermata può essere corretta dalla pizzeria.");
@@ -117,14 +127,19 @@ export function createMemoryCustomerProfiles(initial: Record<string, CustomerAcc
   };
 }
 async function load(connection: Pick<PoolClient, "query">, id: string, fallback: IndividualActor, emailAccessEnabled: boolean): Promise<CustomerAccountProfile> {
-  const saved = await connection.query<{ name: string | null; email: string; phone: string | null; birthDate: string | null; billing: CustomerBilling | null; accessMethods: "google"[] }>(`SELECT u.name,u.email,c.phone,p.birth_date::text AS "birthDate",p.billing,ARRAY(SELECT DISTINCT a.provider FROM accounts a WHERE a."userId"=u.id AND a.provider='google') AS "accessMethods" FROM users u LEFT JOIN customer_profiles p ON p.customer_id=u.id::text LEFT JOIN customer_ordering_contacts c ON c.customer_id=u.id::text WHERE u.id::text=$1`, [id]);
+  const saved = await connection.query<{ name: string | null; email: string; phone: string | null; phoneVerificationStatus: "legacy" | "verified" | "missing" | null; birthDate: string | null; billing: CustomerBilling | null; accessMethods: "google"[] }>(`SELECT u.name,u.email,c.phone,c.verification_status AS "phoneVerificationStatus",p.birth_date::text AS "birthDate",p.billing,ARRAY(SELECT DISTINCT a.provider FROM accounts a WHERE a."userId"=u.id AND a.provider='google') AS "accessMethods" FROM users u LEFT JOIN customer_profiles p ON p.customer_id=u.id::text LEFT JOIN customer_ordering_contacts c ON c.customer_id=u.id::text WHERE u.id::text=$1`, [id]);
   const row = saved.rows[0]; if (!row) failure("not_found", "Account non disponibile.");
-  return { name: row.name ?? fallback.name, email: row.email, phone: row.phone ?? "", birthDate: row.birthDate ?? null, billing: row.billing ?? null, accessMethods: [...row.accessMethods, ...(emailAccessEnabled ? ["email" as const] : [])] };
+  return { name: row.name ?? fallback.name, email: row.email, phone: row.phone ?? "", phoneVerificationStatus: row.phoneVerificationStatus ?? "missing", birthDate: row.birthDate ?? null, billing: row.billing ?? null, accessMethods: [...row.accessMethods, ...(emailAccessEnabled ? ["email" as const] : [])] };
 }
-export function createPostgresCustomerProfiles(pool: Pool, options: { emailAccessEnabled?: boolean; superadminEmails?: string[] } = {}): CustomerProfileRepository {
+export function createPostgresCustomerProfiles(pool: Pool, options: { emailAccessEnabled?: boolean; superadminEmails?: string[]; phoneVerificationChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date } = {}): CustomerProfileRepository {
   return {
-    read: (id, fallback) => load(pool, id, fallback, options.emailAccessEnabled === true),
+    async read(id, fallback) {
+      const profile = await load(pool, id, fallback, options.emailAccessEnabled === true);
+      return options.phoneVerificationChannels ? { ...profile, phoneVerificationChannels: await options.phoneVerificationChannels() } : profile;
+    },
     async transact(id, fallback, work) {
+      // Resolve public capability metadata before acquiring the transaction connection.
+      const channels = await options.phoneVerificationChannels?.();
       const connection = await pool.connect();
       try {
         await connection.query("BEGIN");
@@ -132,8 +147,13 @@ export function createPostgresCustomerProfiles(pool: Pool, options: { emailAcces
         const identity = await connection.query("SELECT id FROM users WHERE id::text=$1 FOR UPDATE", [id]);
         if (!identity.rowCount) failure("not_found", "Account non disponibile.");
         const document: CustomerProfileDocument = { profile: await load(connection, id, fallback, options.emailAccessEnabled === true), audit: [] };
-        const before = stable(document.profile);
+        if (channels) document.profile.phoneVerificationChannels = channels;
+        const before = stable(document.profile); const previousPhone = document.profile.phone;
         const result = await work(document);
+        if (document.profile.phone !== previousPhone) {
+          await consumePhoneVerification(connection, id, document.phoneVerification?.expected ?? previousPhone, document.profile.phone, document.phoneVerification?.id, options.now?.());
+          document.profile.phoneVerificationStatus = "verified";
+        }
         // A correction must retain its operator permission and customer relationship
         // until commit, including when another request revokes them concurrently.
         for (const audit of document.audit.filter(item => item.storeId !== null)) {
@@ -153,7 +173,7 @@ export function createPostgresCustomerProfiles(pool: Pool, options: { emailAcces
           if (!relationship.rowCount) failure("forbidden", "Il cliente non è più collegato alla sede.");
         }
         await connection.query("UPDATE users SET name=$2 WHERE id::text=$1", [id, document.profile.name]);
-        if (document.profile.phone) await connection.query("INSERT INTO customer_ordering_contacts(customer_id,phone) VALUES($1,$2) ON CONFLICT(customer_id) DO UPDATE SET phone=EXCLUDED.phone", [id, document.profile.phone]);
+        if (document.profile.phone) await connection.query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES($1,$2,$3) ON CONFLICT(customer_id) DO UPDATE SET phone=EXCLUDED.phone,verification_status=EXCLUDED.verification_status", [id, document.profile.phone, document.profile.phoneVerificationStatus ?? "missing"]);
         await connection.query("INSERT INTO customer_profiles(customer_id,birth_date,billing) VALUES($1,$2,$3::jsonb) ON CONFLICT(customer_id) DO UPDATE SET birth_date=EXCLUDED.birth_date,billing=EXCLUDED.billing", [id, document.profile.birthDate, document.profile.billing === null ? null : JSON.stringify(document.profile.billing)]);
         for (const audit of document.audit) await connection.query("INSERT INTO customer_profile_audit(customer_id,actor_id,store_id,previous_birth_date,birth_date,created_at) VALUES($1,$2,$3,$4,$5,$6)", [id, audit.actorId, audit.storeId, audit.previousBirthDate, audit.birthDate, audit.at]);
         if (stable(document.profile) !== before) await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-profile') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-profile'", [id]);

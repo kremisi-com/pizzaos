@@ -20,12 +20,13 @@ export interface PlatformActions {
   existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
-export type PlatformSection = "dashboard" | "restaurants" | "billing";
+export type PlatformSection = "dashboard" | "restaurants" | "billing" | "integrations";
 
 const navigation = {
   dashboard: { href: "/piattaforma", label: "Dashboard PizzaOS", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
   restaurants: { href: "/piattaforma/pizzerie", label: "Pizzerie", icon: "M3 9l2-5h14l2 5v3H3z M5 12v8h14v-8 M9 20v-5h6v5" },
-  billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" }
+  billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" },
+  integrations: { href: "/piattaforma/integrazioni", label: "Integrazioni", icon: "M9 3v6H3v6h6v6h6v-6h6V9h-6V3z" }
 } as const;
 
 const romeDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -458,7 +459,7 @@ function RefreshButton() {
   </Button>;
 }
 
-export function RestaurantPlatformScreen({ section, selected = "" }: { section: PlatformSection; selected?: string }) {
+export function RestaurantPlatformScreen({ section, selected = "", integrations }: { section: PlatformSection; selected?: string; integrations?: ReactNode }) {
   const { view, reading, readError } = usePlatform();
   return <div className={consoleStyles.shell}>
     <aside className={consoleStyles.sidebar}>
@@ -474,13 +475,14 @@ export function RestaurantPlatformScreen({ section, selected = "" }: { section: 
       <header className={consoleStyles.header}>
         <h1>{navigation[section].label}</h1>
         <div className={styles.actions}>
-          {section !== "dashboard" && <RefreshButton />}
-          {section !== "billing" && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
+          {section !== "dashboard" && section !== "integrations" && <RefreshButton />}
+          {section !== "billing" && section !== "integrations" && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
       </header>
-      {readError && <p className={styles.error} role="alert">{readError}</p>}
-      {reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
-      {section !== "restaurants" && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">
+      {section === "integrations" && integrations}
+      {section !== "integrations" && readError && <p className={styles.error} role="alert">{readError}</p>}
+      {section !== "integrations" && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
+      {section !== "restaurants" && section !== "integrations" && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">
         <div className={consoleStyles.toolbar}>
           {section === "dashboard" && <h2>Canoni PizzaOS</h2>}
           <div className={consoleStyles.periodActions}>

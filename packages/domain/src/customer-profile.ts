@@ -9,11 +9,14 @@ export interface CustomerBilling {
 export interface CustomerAccountProfile {
   name: string; email: string; phone: string; birthDate: string | null; billing: CustomerBilling | null;
   accessMethods?: ("google" | "email")[];
+  phoneVerificationStatus?: "legacy" | "verified" | "missing";
+  phoneVerificationChannels?: import("./phone-verification").PhoneVerificationChannel[];
 }
 export interface CustomerProfileMutation {
   name?: CustomerFieldChange<string>; phone?: CustomerFieldChange<string>;
   birthDate?: CustomerFieldChange<string | null>; confirmBirthDate?: boolean;
   billing?: CustomerFieldChange<CustomerBilling | null>;
+  phoneVerificationId?: string;
 }
 export interface CustomerProfileApi {
   get(): Promise<CustomerAccountProfile>;

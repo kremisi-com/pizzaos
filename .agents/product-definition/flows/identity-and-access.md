@@ -6,7 +6,9 @@ Owner: `services/checkout-api` per Auth.js, sessioni e appartenenze; client/admi
 
 ## Percorso operativo
 
-Il [profilo cliente completo](customer-profile.md) estende telefono/preferenze con nome autosalvato, nascita completa confermata, rubrica fiscale, coupon, piani e preferenze promozionali per sede. Email/metodi di accesso restano consultabili. Il completamento telefono usa il valore letto come precondizione e riconcilia gli esiti incerti; non riscrive un telefono modificato nel frattempo nel profilo. Queste capacità hanno implementazione e verifiche locali proprie, senza sostituire le evidenze online storiche sotto.
+La [verifica telefono](platform-integrations.md#verifica-del-numero-cliente) richiede SMS o WhatsApp per numeri nuovi e modificati. I numeri preesistenti rimangono utilizzabili come legacy. Il completamento salva dopo approvazione del codice e conferma, preservando ritorno e precondizioni originali.
+
+Il [profilo cliente completo](customer-profile.md) estende telefono/preferenze con dati personali confermati, nascita completa, rubrica fiscale, coupon, piani e preferenze promozionali per sede. Email/metodi di accesso restano consultabili. Il completamento telefono usa il valore letto come precondizione e riconcilia gli esiti incerti; non riscrive un telefono modificato nel frattempo nel profilo. Queste capacità hanno implementazione e verifiche locali proprie, senza sostituire le evidenze online storiche sotto.
 
 Il [carrello condiviso](group-ordering.md) consente creazione e partecipazione ospite con identità privata HttpOnly e nome generato modificabile. Account richiesto al pagamento e al creatore alla conferma finale; l'accesso collega la partecipazione esistente. Dopo perdita dei cookie si recuperano soltanto partecipazioni già collegate all'account. Nome e link invito non autorizzano il recupero dei permessi.
 

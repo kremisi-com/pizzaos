@@ -49,6 +49,7 @@ async function setup() {
   const pool = new Pool({ connectionString: database, options: `-c search_path=${schema}` });
   cleanup.push(async () => { await pool.end(); await admin.query(`DROP SCHEMA "${schema}" CASCADE`); });
   await pool.query(await databaseSchemaSql());
+  await pool.query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES($1,'+393331234567','legacy'),($2,'+393331234567','legacy')", [customer.id,otherCustomer.id]);
   await pool.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [{
     stores: { [shop.id]: shop, "store-b": store("store-b") },
     memberships: [{ storeId: shop.id, email: operator.email }], orders: {}, idempotency: {}, events: [], cursor: 0

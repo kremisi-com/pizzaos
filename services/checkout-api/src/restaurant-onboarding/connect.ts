@@ -5,6 +5,7 @@ import type { IndividualActor, RestaurantConnectStatus } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import type { RestaurantStripeConfiguration } from "./configuration";
 import { activateExistingStore, inTransaction, registrationBy, type RegistrationRow } from "./repository";
+import type { PlatformIntegrationService } from "../platform-integrations";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const integrationPath = (storeId: string) => `/operazioni/integrazioni?sede=${encodeURIComponent(storeId)}`;
@@ -35,7 +36,7 @@ async function saveAccount(connection: PoolClient, row: RegistrationRow, account
   }
 }
 
-export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined) {
+export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined, integrations?: PlatformIntegrationService) {
   function configured() {
     if (!configuration) throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
     return configuration;
@@ -44,6 +45,7 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
   return {
     async connect(actor: IndividualActor, storeId: string, mode: "new" | "existing") {
       const { adminOrigin, connectClientId } = configured();
+      await integrations?.admit("stripe", `connect:${actor.id}:${storeId}:${mode}`);
       const path = `${adminOrigin}${integrationPath(storeId)}`;
       return inTransaction(pool, async connection => {
         const row = await registrationBy(connection, "store_id", storeId);
@@ -87,7 +89,7 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
           return `${integrationPath(row.store_id)}&stripe=interrotto`;
         }
         const authorization = await stripe.oauth.token({ grant_type: "authorization_code", code });
-        if (!authorization.stripe_user_id || authorization.livemode !== false || authorization.scope !== "read_write") {
+        if (!authorization.stripe_user_id || authorization.livemode !== (configuration?.environment === "production") || authorization.scope !== "read_write") {
           throw new OrderingError("invalid_input", "Il conto Stripe non è idoneo. Verifica ambiente e permessi.");
         }
         await saveAccount(connection, row, await stripe.accounts.retrieve(authorization.stripe_user_id));

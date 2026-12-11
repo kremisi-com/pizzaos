@@ -1,0 +1,30 @@
+import type { IntegrationSettings } from "@pizzaos/domain";
+import type { RuntimeConfiguration } from "../runtime-config";
+import type { PlatformIntegrationDefinition } from "./index";
+import { readPhoneVerificationConfiguration } from "../phone-verification";
+
+/** Readiness means configured, not remotely tested. Never return credential values. */
+export function runtimeIntegrationDefinitions(env: Record<string, string | undefined>, runtime: RuntimeConfiguration): PlatformIntegrationDefinition[] {
+  const active = runtime.environment === "test" ? "testing" : "live";
+  const defaults = (mode: IntegrationSettings["mode"], recipients = ""): IntegrationSettings => ({
+    mode, testRecipients: recipients.split(",").map(item => item.trim().toLowerCase()).filter(Boolean),
+    monthlyBudgetCents: 0, messageCostCents: 0, maxDailyAttempts: 0
+  });
+  const missing = (names: string[]) => names.filter(name => !env[name]?.trim());
+  const stripeRequirements = missing(["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]);
+  const publishable = env.PIZZAOS_STRIPE_PUBLISHABLE_KEY?.trim() || env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim();
+  if (publishable && !publishable.startsWith(runtime.environment === "test" ? "pk_test_" : "pk_live_")) stripeRequirements.push("PIZZAOS_STRIPE_PUBLISHABLE_KEY");
+  if (runtime.environment === "production" && !publishable) stripeRequirements.push("PIZZAOS_STRIPE_PUBLISHABLE_KEY");
+  if (runtime.environment === "production") stripeRequirements.push(...missing(["PIZZAOS_GROW_STRIPE_PRICE_ID", "PIZZAOS_STRIPE_CONNECT_CLIENT_ID", "PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET"]));
+  const operationalMissing: string[] = [];
+  if (!(env.OPERATIONAL_SMTP_URL || env.SMTP_URL)?.trim()) operationalMissing.push("OPERATIONAL_SMTP_URL");
+  if (!(env.OPERATIONAL_EMAIL_FROM || env.AUTH_EMAIL_FROM)?.trim()) operationalMissing.push("OPERATIONAL_EMAIL_FROM");
+  return [
+    { id: "phone", label: "Verifica telefono", requirements: readPhoneVerificationConfiguration(env).requirements, defaults: defaults("disabled") },
+    { id: "stripe", label: "Stripe", requirements: stripeRequirements, defaults: defaults(active) },
+    { id: "operational_email", label: "Email operative", requirements: operationalMissing,
+      defaults: defaults(runtime.environment === "production" && env.OPERATIONAL_EMAIL_MODE !== "live" ? "disabled" : active, env.OPERATIONAL_EMAIL_TEST_RECIPIENTS) },
+    { id: "marketing_email", label: "Email marketing", requirements: missing(["MARKETING_SMTP_URL", "MARKETING_EMAIL_FROM"]),
+      defaults: defaults(runtime.environment === "production" && env.MARKETING_EMAIL_MODE !== "live" ? "disabled" : active, env.MARKETING_TEST_RECIPIENTS) }
+  ];
+}

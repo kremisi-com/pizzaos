@@ -17,6 +17,7 @@ interface PendingReceipt { outcome: Outcome | null; }
 export function createCustomerCampaignSender(options: {
   pool: Pool; repository: EngagementRepository; env: Record<string, string | undefined>;
   isSessionActive(sessionId: string, customerId: string): Promise<boolean>;
+  allowEmailRecipient?(recipient: string): Promise<boolean>;
 }): CustomerCampaignSender & { close(): void } {
   const { env, pool, repository } = options;
   const mode = env.MARKETING_EMAIL_MODE ?? "test";
@@ -81,13 +82,14 @@ export function createCustomerCampaignSender(options: {
   }
   return {
     async available(storeId, customerId, channel) {
-      if (closed || !allow(await email(customerId))) return false;
+      const recipient = await email(customerId);
+      if (closed || (channel === "email" && options.allowEmailRecipient ? !await options.allowEmailRecipient(recipient) : !allow(recipient))) return false;
       return channel === "email" ? Boolean(smtp && from) : Boolean(pushConfiguration && (await subscriptions(storeId, customerId)).length);
     },
     async send(input) {
       const current = await repository.read<PendingReceipt>("provider-receipt", input.key, { outcome: null });
       if (current.outcome !== null) return current.outcome;
-      if (!allow(input.customer.email)) return "rejected";
+      if (input.channel === "email" && options.allowEmailRecipient ? !await options.allowEmailRecipient(input.customer.email) : !allow(input.customer.email)) return "rejected";
       const claimed = await repository.transact<PendingReceipt, boolean>("provider-receipt", input.key, { outcome: null }, receipt => { if (receipt.outcome !== null) return false; receipt.outcome = "uncertain"; return true; });
       if (!claimed) return (await repository.read<Receipt>("provider-receipt", input.key, { outcome: "uncertain" })).outcome;
       let outcome: Outcome = "uncertain";
