@@ -7,7 +7,7 @@ import { PhoneVerificationFields } from "../features/identity/components/phone-v
 const phone = "+393332222222";
 const expectedPhone = "+393331111111";
 const pending: PhoneVerification = {
-  id: "challenge-one", phone, expectedPhone, channel: "sms", status: "pending",
+  id: "challenge-one", phone, expectedPhone, channel: "whatsapp", status: "pending",
   expiresAt: "2026-12-11T12:10:00.000Z", resendAt: "2026-12-11T12:01:00.000Z",
 };
 const approved: PhoneVerification = { ...pending, status: "approved" };
@@ -47,7 +47,6 @@ describe("phone verification fields public UI contract", () => {
     api.start.mockResolvedValue({ ...pending, channel: "whatsapp" });
     api.check.mockResolvedValue({ ...approved, channel: "whatsapp" });
     render(<PhoneVerificationFields api={api} phone={phone} expectedPhone={expectedPhone} channels={["sms", "whatsapp"]} onVerified={onVerified} />);
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "whatsapp" } });
     await request();
     expect(api.start).toHaveBeenCalledWith(expect.objectContaining({ requestId: expect.any(String), phone, expectedPhone, channel: "whatsapp" }));
     expect(onVerified).not.toHaveBeenCalled();

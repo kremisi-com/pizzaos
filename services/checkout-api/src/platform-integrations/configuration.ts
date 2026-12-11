@@ -1,7 +1,7 @@
 import type { IntegrationSettings } from "@pizzaos/domain";
 import type { RuntimeConfiguration } from "../runtime-config";
 import type { PlatformIntegrationDefinition } from "./index";
-import { readPhoneVerificationConfiguration } from "../phone-verification";
+import { readPhoneVerificationConfiguration, readMetaVerificationConfiguration } from "../phone-verification";
 
 /** Readiness means configured, not remotely tested. Never return credential values. */
 export function runtimeIntegrationDefinitions(env: Record<string, string | undefined>, runtime: RuntimeConfiguration): PlatformIntegrationDefinition[] {
@@ -20,7 +20,8 @@ export function runtimeIntegrationDefinitions(env: Record<string, string | undef
   if (!(env.OPERATIONAL_SMTP_URL || env.SMTP_URL)?.trim()) operationalMissing.push("OPERATIONAL_SMTP_URL");
   if (!(env.OPERATIONAL_EMAIL_FROM || env.AUTH_EMAIL_FROM)?.trim()) operationalMissing.push("OPERATIONAL_EMAIL_FROM");
   return [
-    { id: "phone", label: "Verifica telefono", requirements: readPhoneVerificationConfiguration(env).requirements, defaults: defaults("disabled") },
+    { id: "meta_whatsapp", label: "Meta WhatsApp", requirements: readMetaVerificationConfiguration(env).requirements, defaults: defaults("disabled") },
+    { id: "twilio_sms", label: "Twilio SMS", requirements: readPhoneVerificationConfiguration(env).requirements, defaults: defaults("disabled") },
     { id: "stripe", label: "Stripe", requirements: stripeRequirements, defaults: defaults(active) },
     { id: "operational_email", label: "Email operative", requirements: operationalMissing,
       defaults: defaults(runtime.environment === "production" && env.OPERATIONAL_EMAIL_MODE !== "live" ? "disabled" : active, env.OPERATIONAL_EMAIL_TEST_RECIPIENTS) },

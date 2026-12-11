@@ -121,8 +121,8 @@ function IntegrationEditor({ integration, environment, api, onRead }: {
         </select></label>
         {integration.id !== "stripe" && <label>Destinatari autorizzati al collaudo<textarea value={recipientsText}
           onChange={event => { setRecipientsText(event.target.value); edit("testRecipients", event.target.value.split(/[\n,]/).map(value => value.trim()).filter(Boolean)); }} /></label>}
-        {integration.id === "phone" && <>
-          <p className={styles.hint}>Numeri internazionali con prefisso +, senza spazi. Il budget usa una stima prudenziale per invio, comprensiva della verifica; non rappresenta una fattura Twilio.</p>
+        {["phone", "meta_whatsapp", "twilio_sms"].includes(integration.id) && <>
+          <p className={styles.hint}>Numeri internazionali con prefisso +, senza spazi. Il budget usa una stima prudenziale per invio, comprensiva della verifica; non rappresenta una fattura del provider. I tentativi giornalieri conteggiano entrambi i canali.</p>
           <label>Budget mensile stimato (centesimi USD)<input type="number" min="0" step="1" value={draft.monthlyBudgetCents} onChange={event => edit("monthlyBudgetCents", Number(event.target.value))} /></label>
           <label>Costo prudenziale per invio (centesimi USD)<input type="number" min="0" step="1" value={draft.messageCostCents} onChange={event => edit("messageCostCents", Number(event.target.value))} /></label>
           <label>Limite giornaliero per account, numero e IP<input type="number" min="0" step="1" value={draft.maxDailyAttempts} onChange={event => edit("maxDailyAttempts", Number(event.target.value))} /></label>

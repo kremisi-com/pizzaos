@@ -24,6 +24,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   let now: Date;
   let integrations: ReturnType<typeof createPlatformIntegrations>;
   let service: ReturnType<typeof createPhoneVerificationService>;
+  let whatsappCode: string;
   let provider: { start: ReturnType<typeof vi.fn<(phone: string, channel: "sms" | "whatsapp") => Promise<{ id: string }>>>; check: ReturnType<typeof vi.fn<(id: string, code: string) => Promise<boolean>>> };
 
   const input = (overrides = {}) => ({ requestId: randomUUID(), phone: candidate, expectedPhone: baseline, channel: "sms" as const, ...overrides });
@@ -41,8 +42,8 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     await pool.query("INSERT INTO customer_ordering_contacts(customer_id, phone) VALUES ($1,$2),($3,$2)", [actor.id, baseline, other.id]);
     await pool.query(platformIntegrationSchemaSql);
     await pool.query(phoneVerificationSchemaSql);
-    integrations = createPlatformIntegrations({ pool, environment: "test", superadminEmails: [admin.email], definitions: [{ id: "phone", label: "Telefono", requirements: [], defaults }] });
-    await integrations.save(admin, "phone", {
+    integrations = createPlatformIntegrations({ pool, environment: "test", superadminEmails: [admin.email], definitions: ["twilio_sms", "meta_whatsapp"].map(id => ({ id, label: "Telefono", requirements: [], defaults })) });
+    for (const id of ["twilio_sms", "meta_whatsapp"]) await integrations.save(admin, id, {
       mode: { expected: "disabled", value: "testing" },
       testRecipients: { expected: [], value: [candidate, secondCandidate] },
       monthlyBudgetCents: { expected: 0, value: 100 },
@@ -54,7 +55,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
       start: vi.fn<(phone: string, channel: "sms" | "whatsapp") => Promise<{ id: string }>>().mockImplementation(async () => ({ id: randomUUID() })),
       check: vi.fn(async (_id: string, code: string) => code === "123456"),
     };
-    service = createPhoneVerificationService({ pool, integrations, provider, environment: "test", now: () => now });
+    service = createPhoneVerificationService({ pool, integrations, provider, whatsapp: { send: async (_phone, code) => { whatsappCode = code; return { id: randomUUID() }; } }, otpSecret: "local-test-secret-with-at-least-32-bytes", environment: "test", now: () => now });
   });
 
   afterEach(async () => {
@@ -68,10 +69,11 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   it.each(["sms", "whatsapp"] as const)("normalizes Italian numbers and approves %s without saving contact", async channel => {
     const challenge = await service.start(actor, input({ phone: "333 222 2222", channel }), "127.0.0.1");
     expect(challenge).toMatchObject({ phone: candidate, expectedPhone: baseline, channel, status: "pending" });
-    expect(provider.start).toHaveBeenCalledWith(candidate, channel);
+    if (channel === "sms") expect(provider.start).toHaveBeenCalledWith(candidate, channel);
+    else expect(provider.start).not.toHaveBeenCalled();
     expect(new Date(challenge.expiresAt).getTime() - now.getTime()).toBe(600_000);
     expect(new Date(challenge.resendAt).getTime() - now.getTime()).toBe(60_000);
-    expect(await service.check(actor, challenge.id, "123456")).toMatchObject({ id: challenge.id, status: "approved" });
+    expect(await service.check(actor, challenge.id, channel === "whatsapp" ? whatsappCode : "123456")).toMatchObject({ id: challenge.id, status: "approved" });
     expect(await service.get(actor, challenge.id)).toMatchObject({ status: "approved" });
     const contact = await pool.query<{ phone: string }>("SELECT phone FROM customer_ordering_contacts WHERE customer_id=$1", [actor.id]);
     expect(contact.rows[0]?.phone).toBe(baseline);
@@ -86,7 +88,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("preserves an explicit international country code", async () => {
     const international = "+447700900123";
-    await integrations.save(admin, "phone", { testRecipients: { expected: [candidate, secondCandidate], value: [international] } });
+    await integrations.save(admin, "twilio_sms", { testRecipients: { expected: [candidate, secondCandidate], value: [international] } });
     expect(await service.start(actor, input({ phone: "+44 7700 900123" }), "127.0.0.1")).toMatchObject({ phone: international });
     expect(provider.start).toHaveBeenCalledWith(international, "sms");
   });
@@ -129,20 +131,20 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("blocks disabled mode and recipients outside the testing allowlist before provider effects", async () => {
     await expect(service.start(actor, input({ phone: "+393339999999" }), "127.0.0.1")).rejects.toMatchObject({ code: "service_unavailable" });
-    await integrations.save(admin, "phone", { mode: { expected: "testing", value: "disabled" } });
+    await integrations.save(admin, "twilio_sms", { mode: { expected: "testing", value: "disabled" } });
     await expect(service.start(actor, input(), "127.0.0.1")).rejects.toMatchObject({ code: "service_unavailable" });
     expect(provider.start).not.toHaveBeenCalled();
   });
 
   it("rechecks revocation before checking with the provider", async () => {
     const challenge = await service.start(actor, input(), "127.0.0.1");
-    await integrations.save(admin, "phone", { mode: { expected: "testing", value: "disabled" } });
+    await integrations.save(admin, "twilio_sms", { mode: { expected: "testing", value: "disabled" } });
     await expect(service.check(actor, challenge.id, "123456")).rejects.toMatchObject({ code: "service_unavailable" });
     expect(provider.check).not.toHaveBeenCalled();
   });
 
   it.each(["account", "number", "ip"])("enforces the persistent daily %s limit after cooldown", async scope => {
-    await integrations.save(admin, "phone", { maxDailyAttempts: { expected: 10, value: 1 } });
+    await integrations.save(admin, "twilio_sms", { maxDailyAttempts: { expected: 10, value: 1 } });
     await service.start(actor, input(), "127.0.0.1");
     advance(60_001);
     const nextActor = scope === "account" ? actor : other;
@@ -153,7 +155,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   });
 
   it.each(["number", "ip"])("atomically shares the daily %s limit between accounts", async scope => {
-    await integrations.save(admin, "phone", { maxDailyAttempts: { expected: 10, value: 1 } });
+    await integrations.save(admin, "twilio_sms", { maxDailyAttempts: { expected: 10, value: 1 } });
     const outcomes = await Promise.allSettled([
       service.start(actor, input(), "127.0.0.1"),
       service.start(other, input({ phone: scope === "number" ? candidate : secondCandidate }), scope === "ip" ? "127.0.0.1" : "127.0.0.2"),
@@ -174,7 +176,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   });
 
   it("reserves budget before sends and retains reservations after uncertain responses", async () => {
-    await integrations.save(admin, "phone", { monthlyBudgetCents: { expected: 100, value: 10 } });
+    await integrations.save(admin, "twilio_sms", { monthlyBudgetCents: { expected: 100, value: 10 } });
     provider.start.mockRejectedValueOnce(new Error("Uncertain delivery"));
     await service.start(actor, input(), "127.0.0.1").catch(() => undefined);
     advance(60_001);
@@ -183,7 +185,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   });
 
   it("cannot overspend one remaining reservation through concurrent accounts", async () => {
-    await integrations.save(admin, "phone", { monthlyBudgetCents: { expected: 100, value: 10 } });
+    await integrations.save(admin, "twilio_sms", { monthlyBudgetCents: { expected: 100, value: 10 } });
     const outcomes = await Promise.allSettled([
       service.start(actor, input(), "127.0.0.1"),
       service.start(other, input({ phone: secondCandidate }), "127.0.0.2"),
@@ -261,8 +263,8 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     ]);
     expect(outcomes.filter(item => item.status === "fulfilled")).toHaveLength(1);
     const failed = outcomes.find(item => item.status === "rejected");
-    expect(failed?.status === "rejected" ? failed.reason : null).toMatchObject({ code: "revision_conflict" });
-    expect(await contacts.get(actor.id)).toMatchObject({ verificationStatus: "verified" });
+    expect(failed?.status === "rejected" ? failed.reason : null).toMatchObject({ code: "invalid_input" });
+    expect(await contacts.get(actor.id)).toMatchObject({ phone: secondCandidate, verificationStatus: "verified" });
   });
 
   it("retains verification channels in the confirmed response to a non-phone profile edit", async () => {

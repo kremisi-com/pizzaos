@@ -22,6 +22,26 @@ CREATE INDEX IF NOT EXISTS phone_verifications_customer ON phone_verifications(c
 CREATE INDEX IF NOT EXISTS phone_verifications_phone ON phone_verifications(phone,created_at);
 CREATE INDEX IF NOT EXISTS phone_verifications_ip ON phone_verifications(ip_hash,created_at);
 DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='phone_verifications'::regclass AND attname='otp_digest' AND NOT attisdropped) THEN
+  ALTER TABLE phone_verifications ADD COLUMN otp_digest text;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='phone_verifications'::regclass AND attname='integration_id' AND NOT attisdropped) THEN
+  ALTER TABLE phone_verifications ADD COLUMN integration_id text NOT NULL DEFAULT 'twilio_sms';
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM phone_verification_migrations WHERE id='meta-whatsapp-twilio-sms') THEN
+  ALTER TABLE phone_verifications DROP CONSTRAINT IF EXISTS phone_verifications_status_check;
+  ALTER TABLE phone_verifications ADD CONSTRAINT phone_verifications_status_check CHECK(status IN ('pending','approved','uncertain','failed','expired','superseded'));
+  IF to_regclass('pizzaos_platform_integrations') IS NOT NULL THEN
+   INSERT INTO pizzaos_platform_integrations(id,settings)
+   SELECT target.id, settings || '{"mode":"disabled"}'::jsonb
+   FROM pizzaos_platform_integrations CROSS JOIN (VALUES('meta_whatsapp'),('twilio_sms')) target(id)
+   WHERE pizzaos_platform_integrations.id='phone'
+   ON CONFLICT(id) DO NOTHING;
+  END IF;
+  INSERT INTO phone_verification_migrations(id) VALUES('meta-whatsapp-twilio-sms');
+ END IF;
+END $$;
+DO $$ BEGIN
  IF NOT EXISTS (SELECT 1 FROM phone_verification_migrations WHERE id='legacy-account-contacts') THEN
   IF to_regclass('ordering_entity_records') IS NOT NULL THEN
    INSERT INTO customer_ordering_contacts(customer_id,phone)

@@ -63,7 +63,7 @@ export function createPlatformIntegrations(options: {
   }
   function requirements(id: string, settings: IntegrationSettings) {
     const missing = [...definition(id).requirements];
-    if (id === "phone") {
+    if (["phone", "meta_whatsapp", "twilio_sms"].includes(id)) {
       if (!settings.monthlyBudgetCents) missing.push("monthlyBudgetCents");
       if (!settings.messageCostCents) missing.push("messageCostCents");
       if (!settings.maxDailyAttempts) missing.push("maxDailyAttempts");
@@ -95,6 +95,11 @@ export function createPlatformIntegrations(options: {
     return settings;
   }
   return {
+    /** Availability for client channel discovery; recipient policy is checked on every write. */
+    async available(id: string) {
+      const settings = await getSettings(id);
+      return settings.mode !== "disabled" && requirements(id, settings).length === 0;
+    },
     getSettings, assertEnabled,
     async allowed(id: string, recipient?: string) {
       try { await assertEnabled(id, recipient); return true; }
@@ -123,7 +128,7 @@ export function createPlatformIntegrations(options: {
           Object.assign(next, { [key]: structuredClone(change.value) });
         }
         validate(next, options.environment);
-        if (id === "phone" && next.testRecipients.some(value => !/^\+[1-9]\d{7,14}$/.test(value))) {
+        if (["phone", "meta_whatsapp", "twilio_sms"].includes(id) && next.testRecipients.some(value => !/^\+[1-9]\d{7,14}$/.test(value))) {
           throw new OrderingError("invalid_input", "Per il collaudo telefono usa numeri internazionali senza spazi, con prefisso +.");
         }
         if (["operational_email", "marketing_email"].includes(id)

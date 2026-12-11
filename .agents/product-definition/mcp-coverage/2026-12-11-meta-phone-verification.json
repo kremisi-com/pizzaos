@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Verifica telefono Meta WhatsApp e Twilio SMS",
+      "reason": "Configurazione riservata al pannello superadmin e verifica interattiva nel client autenticato. Nessun tool MCP invia o controlla OTP; i contratti MCP esistenti non cambiano.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/platform-integrations/index.tsx",
+          "digest": "4621593433a334dae217f819ea4de34ce64a85571c7efe60f4b20fd45f3bb397"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/phone-verification-fields.tsx",
+          "digest": "8211fd5537abafe2669431335d14238703d43ba9af91fd03149d5de4362a8146"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/phone-verification.module.css",
+          "digest": "37c5557316f36f563f581a1b45f37931a3ad7b4936960251114486b134d3828c"
+        },
+        {
+          "path": "packages/domain/src/phone-verification.ts",
+          "digest": "295a279fc1b862b89c1e36f25e9bb18d2d1adf6c6e35f5233be882549e9b9222"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "85bba2ccdbd51971d4963da6756a94f1c9b636ca1670a760bbb8b8c053931c87"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "9bc5877ad215a98ff917e376fa824c8334de960bb8c93e426f81f0c0c79b3df2"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/index.ts",
+          "digest": "d630ada4463843618250d552260aac4fee5885a3bf48ea81daedd01c1c247228"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/provider.ts",
+          "digest": "f0d5faf5314af23db7e120b498116d7e84400bc98cb3c7e5fe6bb711f7f7f921"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/schema.ts",
+          "digest": "b854ded3afdabf590381a8f2b560394ce87afac664d17abd27ef66a829eb5b9e"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/configuration.ts",
+          "digest": "23a170e3791d5e465efe8af7af3ce8fdcd44be1597ba7e2c4fbbf52801f28fe9"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/index.ts",
+          "digest": "3a853b2ece41421181678c1bd37469e7d2469327d20c4546f299e4afcf582617"
+        }
+      ]
+    }
+  ]
+}

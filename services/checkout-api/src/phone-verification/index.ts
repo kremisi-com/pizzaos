@@ -1,13 +1,13 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IndividualActor, PhoneVerification, PhoneVerificationChannel, PhoneVerificationStart } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { OrderingError } from "../ordering-error";
-import type { PhoneVerificationProvider } from "./provider";
+import type { PhoneVerificationProvider, WhatsAppVerificationSender } from "./provider";
 import { normalizePhone } from "./phone";
 export { phoneVerificationSchemaSql } from "./schema";
 export { normalizePhone } from "./phone";
-export { createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./provider";
+export { createTwilioVerificationProvider, readPhoneVerificationConfiguration, readMetaVerificationConfiguration, createMetaVerificationSender } from "./provider";
 export type { PhoneVerificationProvider } from "./provider";
 
 interface Settings { maxDailyAttempts: number; monthlyBudgetCents: number; messageCostCents: number; }
@@ -15,6 +15,7 @@ export interface PhoneVerificationPolicy { assertEnabled(id: string, recipient?:
 interface Row {
   id: string; customer_id: string; request_id: string; phone: string; expected_phone: string; channel: PhoneVerificationChannel;
   status: PhoneVerification["status"]; provider_id: string | null; environment: "test" | "production";
+  provider_name: string; integration_id: string; otp_digest: string | null;
   created_at: Date; expires_at: Date; resend_at: Date; check_attempts: number; checking_at: Date | null;
   consumed_at: Date | null;
 }
@@ -33,7 +34,7 @@ function validId(value: unknown): asserts value is string {
 }
 function view(row: Row, now: Date): PhoneVerification {
   return { id: row.id, phone: row.phone, expectedPhone: row.expected_phone, channel: row.channel,
-    status: row.expires_at <= now && row.status === "pending" ? "expired" : row.status,
+    status: row.expires_at <= now && (row.status === "pending" || row.status === "approved" || row.provider_name === "meta" && row.status === "uncertain") ? "expired" : row.status,
     expiresAt: row.expires_at.toISOString(), resendAt: row.resend_at.toISOString() };
 }
 async function transaction<T>(pool: Pool, work: (connection: PoolClient) => Promise<T>): Promise<T> {
@@ -50,19 +51,25 @@ async function readRow(connection: Pick<PoolClient, "query">, customerId: string
   if (!row || row.customer_id !== customerId) throw new OrderingError("forbidden", "Verifica non disponibile per questo account.");
   return row;
 }
-export function createPhoneVerificationService(options: { pool: Pool; integrations: PhoneVerificationPolicy; provider: PhoneVerificationProvider; environment: "test" | "production"; channels?: PhoneVerificationChannel[]; now?: () => Date }): PhoneVerificationService {
+export function createPhoneVerificationService(options: { pool: Pool; integrations: PhoneVerificationPolicy; provider: PhoneVerificationProvider; whatsapp?: WhatsAppVerificationSender; otpSecret?: string; environment: "test" | "production"; channels?: PhoneVerificationChannel[]; now?: () => Date }): PhoneVerificationService {
   const { pool, integrations, provider } = options;
   const now = options.now ?? (() => new Date());
+  const integrationId = (channel: PhoneVerificationChannel) => channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms";
+  function digest(id: string, code: string) {
+    const secret = options.otpSecret;
+    if (!secret || Buffer.byteLength(secret) < 32) throw new OrderingError("service_unavailable", "Verifica WhatsApp non configurata.");
+    return createHmac("sha256", secret).update(JSON.stringify([id, code])).digest();
+  }
   async function reconcile(customerId: string, id: string) {
     let row = await readRow(pool, customerId, id);
     if (row.checking_at && now().getTime() - row.checking_at.getTime() > 30_000 && row.status === "pending") {
       await pool.query("UPDATE phone_verifications SET status='uncertain' WHERE id=$1 AND status='pending' AND checking_at=$2", [row.id, row.checking_at]);
       row = await readRow(pool, customerId, id);
     }
-    if (row.status === "uncertain" && row.provider_id && provider.status) {
+    if (row.status === "uncertain" && row.provider_name === "twilio" && row.provider_id && provider.status) {
       try {
         const status = await provider.status(row.provider_id);
-        await pool.query("UPDATE phone_verifications SET status=$2,checking_at=NULL WHERE id=$1 AND status='uncertain'", [row.id, status]);
+        await pool.query("UPDATE phone_verifications SET status=$2,checking_at=NULL WHERE id=$1 AND status='uncertain' AND provider_id=$3 AND check_attempts=$4 AND checking_at IS NOT DISTINCT FROM $5", [row.id, status, row.provider_id, row.check_attempts, row.checking_at]);
         row = await readRow(pool, customerId, id);
       } catch { /* An uncertain result remains explicit until a provider read confirms it. */ }
     }
@@ -75,6 +82,9 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
       validId(raw.requestId);
       if (typeof raw.expectedPhone !== "string" || raw.expectedPhone.length > 100 || !["sms", "whatsapp"].includes(raw.channel) || options.channels && !options.channels.includes(raw.channel)) throw new OrderingError("invalid_input", "Canale o numero di verifica non valido.");
       const phone = normalizePhone(raw.phone); const at = now();
+      const requestId = randomUUID();
+      const code = raw.channel === "whatsapp" ? String(randomInt(0, 1_000_000)).padStart(6, "0") : null;
+      const policyId = integrationId(raw.channel);
       const ipHash = createHash("sha256").update(ip).digest("hex");
       const reserved = await transaction(pool, async connection => {
         // A global budget lock also serializes all account/number/network limits.
@@ -84,7 +94,8 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
           if (previous.phone !== phone || previous.expected_phone !== raw.expectedPhone || previous.channel !== raw.channel) throw new OrderingError("revision_conflict", "Questa richiesta riguarda già un altro numero o canale.");
           return { row: previous, send: false };
         }
-        const settings = await integrations.assertEnabled("phone", phone, connection);
+        const settings = await integrations.assertEnabled(policyId, phone, connection);
+        if (raw.channel === "whatsapp" && !options.whatsapp) unavailable("Verifica WhatsApp non configurata.");
         if (settings.messageCostCents <= 0 || settings.monthlyBudgetCents <= 0 || settings.maxDailyAttempts <= 0) unavailable("Configura budget e limiti prima di inviare codici.");
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
         if (await contact(connection, customer.id) !== raw.expectedPhone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Rileggi il contatto salvato.");
@@ -93,19 +104,21 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         const counts = (await connection.query<{ account: string; phone: string; network: string }>(`SELECT count(*) FILTER(WHERE customer_id=$2)::text AS account,count(*) FILTER(WHERE phone=$3)::text AS phone,count(*) FILTER(WHERE ip_hash=$4)::text AS network FROM phone_verifications WHERE created_at>=$1 AND (customer_id=$2 OR phone=$3 OR ip_hash=$4)`, [new Date(at.getTime() - 86_400_000), customer.id, phone, ipHash])).rows[0];
         if (counts && [counts.account, counts.phone, counts.network].some(value => Number(value) >= settings.maxDailyAttempts)) unavailable("Limite giornaliero di verifiche raggiunto. Riprova più tardi.");
         const month = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
-        const spent = (await connection.query<{ cents: string }>("SELECT coalesce(sum(reserved_cents),0)::text AS cents FROM phone_verifications WHERE created_at>=$1", [month])).rows[0];
+        const spent = (await connection.query<{ cents: string }>("SELECT coalesce(sum(reserved_cents),0)::text AS cents FROM phone_verifications WHERE created_at>=$1 AND integration_id=$2", [month, policyId])).rows[0];
         if (Number(spent?.cents ?? 0) + settings.messageCostCents > settings.monthlyBudgetCents) unavailable("Budget delle verifiche esaurito. Contatta l’assistenza.");
-        const result = await connection.query<Row>(`INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at) VALUES($1,$2,$3,$4,$5,$6,'uncertain',$7,$8,$9,$10,$11,$12) RETURNING *`, [randomUUID(), customer.id, raw.requestId, phone, raw.expectedPhone, raw.channel, options.environment, ipHash, settings.messageCostCents, at, new Date(at.getTime() + 600_000), new Date(at.getTime() + 60_000)]);
+        const otpDigest = code ? digest(requestId, code).toString("hex") : null;
+        await connection.query("UPDATE phone_verifications SET status='superseded',checking_at=NULL,otp_digest=NULL WHERE customer_id=$1 AND consumed_at IS NULL AND status<>'superseded'", [customer.id]);
+        const result = await connection.query<Row>(`INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at,provider_name,integration_id,otp_digest) VALUES($1,$2,$3,$4,$5,$6,'uncertain',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [requestId, customer.id, raw.requestId, phone, raw.expectedPhone, raw.channel, options.environment, ipHash, settings.messageCostCents, at, new Date(at.getTime() + 600_000), new Date(at.getTime() + 60_000), raw.channel === "whatsapp" ? "meta" : "twilio", policyId, otpDigest]);
         return { row: result.rows[0]!, send: true };
       });
       if (!reserved.send) return view(await reconcile(customer.id, reserved.row.id), at);
       try {
         // Recheck revocation immediately before the external effect; no provider call holds a SQL lock.
-        await integrations.assertEnabled("phone", phone);
-        const started = await provider.start(phone, raw.channel);
+        await integrations.assertEnabled(policyId, phone);
+        const started = code ? await options.whatsapp!.send(phone, code) : await provider.start(phone, "sms");
         await pool.query("UPDATE phone_verifications SET provider_id=$2,status='pending' WHERE id=$1 AND status='uncertain' AND provider_id IS NULL", [reserved.row.id, started.id]);
       } catch (error) {
-        if (error instanceof OrderingError && error.code === "invalid_input") await pool.query("UPDATE phone_verifications SET status='failed' WHERE id=$1 AND provider_id IS NULL", [reserved.row.id]);
+        if (error instanceof OrderingError && error.code === "invalid_input") await pool.query("UPDATE phone_verifications SET status='failed' WHERE id=$1 AND status='uncertain' AND provider_id IS NULL", [reserved.row.id]);
         // The reservation remains charged after errors: delivery may already have occurred.
         if (error instanceof OrderingError && error.code === "invalid_input") throw error;
       }
@@ -116,33 +129,68 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
       const customer = identity(actor);
       if (typeof code !== "string" || !/^\d{4,10}$/.test(code)) throw new OrderingError("invalid_input", "Inserisci il codice ricevuto.");
       const reconciled = await reconcile(customer.id, id);
-      if (reconciled.status === "approved") return view(reconciled, now());
+      if (reconciled.status === "approved") return transaction(pool, async connection => {
+        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
+        const current = await readRow(connection, customer.id, id);
+        if (current.status !== "approved" || current.consumed_at || current.expires_at <= now() || current.environment !== options.environment) {
+          throw new OrderingError("invalid_input", "La verifica non è più valida. Richiedi un nuovo codice.");
+        }
+        if (await contact(connection, customer.id) !== current.expected_phone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Rileggi il contatto salvato.");
+        return view(current, now());
+      });
+      if (reconciled.provider_name === "meta") {
+        return transaction(pool, async connection => {
+          await integrations.assertEnabled(reconciled.integration_id, reconciled.phone, connection);
+          await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
+          const current = await readRow(connection, customer.id, id);
+          if (current.environment !== options.environment) unavailable("Verifica appartenente a un altro ambiente.");
+          if (current.status === "approved" && !current.consumed_at && current.expires_at > now()) return view(current, now());
+          if (!["pending", "uncertain"].includes(current.status) || current.consumed_at || !current.otp_digest) throw new OrderingError("invalid_input", "La verifica non è più valida. Richiedi un nuovo codice.");
+          if (current.expires_at <= now()) throw new OrderingError("invalid_input", "Codice scaduto. Richiedine uno nuovo.");
+          if (current.check_attempts >= 5) unavailable("Troppi tentativi. Richiedi un nuovo codice.");
+          if (await contact(connection, customer.id) !== current.expected_phone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Rileggi il contatto salvato.");
+          const expected = Buffer.from(current.otp_digest, "hex");
+          const candidate = digest(current.id, code);
+          const approved = expected.length === candidate.length && timingSafeEqual(expected, candidate);
+          const attempts = current.check_attempts + 1;
+          const result = (await connection.query<Row>("UPDATE phone_verifications SET check_attempts=$2,status=$3,otp_digest=CASE WHEN $4 THEN NULL ELSE otp_digest END WHERE id=$1 RETURNING *", [id, attempts, approved ? "approved" : attempts >= 5 ? "failed" : current.status, approved || attempts >= 5])).rows[0]!;
+          return { result, approved };
+        }).then(outcome => {
+          if (!("result" in outcome)) return outcome;
+          if (!outcome.approved) throw new OrderingError("invalid_input", "Codice non corretto. Controlla il messaggio ricevuto.");
+          return view(outcome.result, now());
+        });
+      }
       const row = await transaction(pool, async connection => {
-        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`phone-check:${id}`]);
+        await integrations.assertEnabled(reconciled.integration_id, reconciled.phone, connection);
+        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
         const current = await readRow(connection, customer.id, id);
         if (current.environment !== options.environment) unavailable("Verifica appartenente a un altro ambiente.");
         if (current.expires_at <= now()) throw new OrderingError("invalid_input", "Codice scaduto. Richiedine uno nuovo.");
         if (current.status !== "pending" || !current.provider_id || current.checking_at) unavailable("Esito della verifica da riconciliare prima di riprovare.");
         if (current.check_attempts >= 5) unavailable("Troppi tentativi. Richiedi un nuovo codice.");
         if (await contact(connection, customer.id) !== current.expected_phone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. La verifica precedente non può sostituirlo.");
-        await integrations.assertEnabled("phone", current.phone, connection);
         const checkingAt = now();
         await connection.query("UPDATE phone_verifications SET check_attempts=check_attempts+1,checking_at=$2 WHERE id=$1", [id, checkingAt]);
         return { ...current, check_attempts: current.check_attempts + 1, checking_at: checkingAt };
       });
       let approved = false;
-      try { await integrations.assertEnabled("phone", row.phone); approved = await provider.check(row.provider_id!, code); }
+      try { await integrations.assertEnabled(row.integration_id, row.phone); approved = await provider.check(row.provider_id!, code); }
       catch {
         await pool.query("UPDATE phone_verifications SET status='uncertain' WHERE id=$1 AND status='pending' AND check_attempts=$2 AND checking_at=$3", [id, row.check_attempts, row.checking_at]);
         unavailable("Esito del controllo da verificare. Rileggi prima di riprovare.");
       }
       const result = await transaction(pool, async connection => {
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
+        if (row.expires_at <= now()) {
+          await connection.query("UPDATE phone_verifications SET status='expired',checking_at=NULL WHERE id=$1 AND status IN ('pending','uncertain') AND check_attempts=$2 AND checking_at=$3", [id, row.check_attempts, row.checking_at]);
+          return readRow(connection, customer.id, id);
+        }
         if (approved && await contact(connection, customer.id) !== row.expected_phone) {
-          await connection.query("UPDATE phone_verifications SET status='failed',checking_at=NULL WHERE id=$1 AND check_attempts=$2 AND checking_at=$3", [id, row.check_attempts, row.checking_at]);
+          await connection.query("UPDATE phone_verifications SET status='failed',checking_at=NULL WHERE id=$1 AND status IN ('pending','uncertain') AND check_attempts=$2 AND checking_at=$3", [id, row.check_attempts, row.checking_at]);
           return null;
         }
-        const updated = await connection.query<Row>("UPDATE phone_verifications SET status=CASE WHEN status='approved' THEN status ELSE $2 END,checking_at=NULL WHERE id=$1 AND check_attempts=$3 AND checking_at=$4 RETURNING *", [id, approved ? "approved" : "pending", row.check_attempts, row.checking_at]);
+        const updated = await connection.query<Row>("UPDATE phone_verifications SET status=CASE WHEN status='approved' THEN status ELSE $2 END,checking_at=NULL WHERE id=$1 AND status IN ('pending','uncertain','approved') AND check_attempts=$3 AND checking_at=$4 RETURNING *", [id, approved ? "approved" : row.check_attempts >= 5 ? "failed" : "pending", row.check_attempts, row.checking_at]);
         return updated.rows[0] ?? readRow(connection, customer.id, id);
       });
       if (!result) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Le tue modifiche sono conservate.");

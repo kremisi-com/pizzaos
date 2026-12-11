@@ -1,6 +1,6 @@
 # Lavoro residuo e criteri di rilascio
 
-Verifica telefono e integrazioni: collaudare SMS/WhatsApp dopo configurazione Twilio e mittente Business; verificare separatamente Stripe produzione, Connect, canoni ed email nel rispettivo ambiente. [Flusso](flows/platform-integrations.md) · [SDD](../design/2026-12-11-phone-verification-integrations/design.md). La configurazione locale non attesta consegna online o abilitazione commerciale. Provider di fatturazione ancora da selezionare e integrare.
+Verifica telefono e integrazioni: creare le nuove suite per Meta diretto, sostituzione prove e cambio canale; poi collaudare SMS/WhatsApp dopo configurazione Meta Cloud API, template autenticazione e Twilio SMS; verificare separatamente Stripe produzione, Connect, canoni ed email nel rispettivo ambiente. [Flusso](flows/platform-integrations.md) · [SDD corrente](../design/2026-12-11-meta-phone-verification/design.md). La configurazione locale non attesta consegna online o abilitazione commerciale. Provider di fatturazione ancora da selezionare e integrare.
 
 Ordini avviati con Dot: collaudare il collegamento al plugin cliente e l'apertura del carrello sul dominio della sede dopo l'abilitazione sandbox. Preparare la pubblicazione nella directory quando l'ambiente operativo è disponibile, poi implementare il flusso di conferma e ripresa per Muse. [Flusso](flows/customer-ordering-and-payment.md#ordini-avviati-con-dot).
 

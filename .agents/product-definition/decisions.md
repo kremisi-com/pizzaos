@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## WhatsApp diretto e alternativa SMS
+
+Andrea conferma WhatsApp principale tramite Meta Cloud API e SMS tramite Twilio Verify, con account/mittente e costi PizzaOS. Il superadmin gestisce due integrazioni separate: «Meta WhatsApp» e «Twilio SMS». «Non ho WhatsApp» e «Non ricevi il codice? Prova via SMS» aprono SMS senza invio automatico; invio esplicito dopo i 60 secondi condivisi. Restano verifica per numeri nuovi/modificati e legacy utilizzabili. Questa scelta supera Twilio per WhatsApp nella decisione precedente; WhatsApp marketing resta rinviato. Credenziali, attivazioni, collaudi reali e nuove suite di test seguono in fasi successive; le suite esistenti vengono riallineate. [SDD](../design/2026-12-11-meta-phone-verification/design.md).
+
 ## Verifica telefono e integrazioni della piattaforma
 
 Andrea approva verifica SMS o WhatsApp tramite Twilio Verify, con account/mittente e costi PizzaOS senza riaddebiti alle sedi. Obbligatoria per numeri nuovi o modificati; contatti preesistenti utilizzabili senza dichiararli verificati. Il superadmin gestisce separatamente verifica, Stripe ed email, con controllo comune per il passaggio a operativo. Test e produzione mantengono dati, credenziali e risorse provider separati. La struttura accoglierà altri provider, inclusa fatturazione, senza integrare Billy ora. Collaudi reali dopo configurazione delle credenziali. Il rinvio di WhatsApp marketing resta valido: qui viene introdotta soltanto la verifica del numero. [Flusso](flows/platform-integrations.md) · [SDD](../design/2026-12-11-phone-verification-integrations/design.md).

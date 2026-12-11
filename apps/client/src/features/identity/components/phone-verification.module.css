@@ -3,4 +3,6 @@
 .fields label { display: grid; gap: 8px; }
 .fields select, .fields input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 10px; background: var(--pizzaos-color-background-accent); color: var(--pizzaos-color-foreground); font: inherit; }
 .fields p { margin: 0; overflow-wrap: anywhere; }
+.fields .alternative { background: transparent; border: 0; padding: 4px; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
+.fields .alternative:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 .fields select:focus-visible, .fields input:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: 3px; }

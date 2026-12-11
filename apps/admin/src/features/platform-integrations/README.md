@@ -5,3 +5,5 @@ La console superadmin presenta configurazione e requisiti delle integrazioni del
 Il controllo «Passaggio a operativo» rilegge l'intero registro e presenta i requisiti: non cambia ambiente, non sposta dati e non attiva tutte le integrazioni. Test e produzione hanno risorse separate. Verifiche locali e collaudo provider remoto restano distinti.
 
 La composizione riusa `UnsavedChangesProvider`: bozze, scritture pendenti ed esiti da riconciliare richiedono conferma prima di lasciare la console. Le risposte di una scheda aggiornano soltanto quella scheda; una rilettura comune iniziata prima di una conferma non ripristina dati superati.
+
+Le schede «Meta WhatsApp» e «Twilio SMS» sono indipendenti e mostrano budget, costo stimato, allowlist e soglia giornaliera. Il conteggio antiabuso resta condiviso tra i canali; credenziali e template Meta si configurano soltanto sul server.

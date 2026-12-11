@@ -29,7 +29,7 @@ import { restaurantStripeConfiguration } from "./restaurant-onboarding/configura
 import { createPlatformIntegrations } from "./platform-integrations";
 import { runtimeIntegrationDefinitions } from "./platform-integrations/configuration";
 import { guardMembershipProvider, guardOrderingPayments, guardTipProvider } from "./platform-integrations/providers";
-import { createPhoneVerificationService, createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./phone-verification";
+import { createPhoneVerificationService, createTwilioVerificationProvider, readPhoneVerificationConfiguration, readMetaVerificationConfiguration, createMetaVerificationSender } from "./phone-verification";
 
 /** Lowest owner of authoritative domain composition, shared by HTTP and durable job steps. */
 export async function createExecutionRuntime(env: Record<string,string | undefined> = process.env, diagnostics?: Diagnostics) {
@@ -51,11 +51,14 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const integrations = createPlatformIntegrations({ pool: integrationPool, environment: config.environment,
       superadminEmails: config.superadminEmails, definitions: runtimeIntegrationDefinitions(env, config) });
     const phoneConfiguration = readPhoneVerificationConfiguration(env);
+    const metaConfiguration = readMetaVerificationConfiguration(env);
     const verifications = createPhoneVerificationService({ pool, integrations, provider: createTwilioVerificationProvider(phoneConfiguration),
-      environment: config.environment, channels: phoneConfiguration.channels });
+      whatsapp: createMetaVerificationSender(metaConfiguration), otpSecret: metaConfiguration.otpSecret,
+      environment: config.environment, channels: ["whatsapp", "sms"] });
     const phoneVerificationChannels = async () => {
-      const settings = await integrations.getSettings("phone");
-      return settings.mode === "disabled" || phoneConfiguration.requirements.length ? [] : phoneConfiguration.channels;
+      const channels = ["whatsapp", "sms"] as const;
+      const availability = await Promise.all(channels.map(channel => integrations.available(channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms")));
+      return channels.filter((_, index) => availability[index]);
     };
     const payments = guardOrderingPayments(createStripeOrderingPayments(stripe, reporting), integrations);
     const { stripeConfiguration } = restaurantStripeConfiguration(env, config);

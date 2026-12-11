@@ -118,9 +118,9 @@ describe("profilo mobile completo: contratto indipendente", () => {
     fireEvent.change(phone, { target: { value: "+393332222222" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     expect(f.writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: /^Invia.*codice$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Ricevi il codice su WhatsApp" }));
     const code = await screen.findByLabelText<HTMLInputElement>(/Codice di verifica/i);
-    expect(f.verificationRequests).toEqual([expect.objectContaining({ phone: "+393332222222", expectedPhone: "3331111111", channel: "sms" })]);
+    expect(f.verificationRequests).toEqual([expect.objectContaining({ phone: "+393332222222", expectedPhone: "3331111111", channel: "whatsapp" })]);
     fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /^Verifica codice$/i }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Verifica codice$/i })).toBeNull());
@@ -136,7 +136,7 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const f = fixture(true); f.state.lostResponse = true;
     renderDom(<FoodProfileShell />); await ready();
     fireEvent.change(screen.getByRole("textbox", { name: /Telefono/i }), { target: { value: "+393332222222" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Invia.*codice$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Ricevi il codice su WhatsApp" }));
     fireEvent.change(await screen.findByLabelText(/Codice di verifica/i), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /^Verifica codice$/i }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Verifica codice$/i })).toBeNull());

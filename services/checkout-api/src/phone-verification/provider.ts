@@ -12,9 +12,52 @@ export function readPhoneVerificationConfiguration(env: Record<string, string | 
   const accountSid = env.TWILIO_ACCOUNT_SID?.trim() ?? "";
   const authToken = env.TWILIO_AUTH_TOKEN?.trim() ?? "";
   const serviceSid = env.TWILIO_VERIFY_SERVICE_SID?.trim() ?? "";
-  const channels = (env.TWILIO_VERIFY_CHANNELS ?? "sms,whatsapp").split(",").map(item => item.trim()).filter((item): item is PhoneVerificationChannel => item === "sms" || item === "whatsapp");
-  const requirements = [!/^AC[\da-fA-F]{32}$/.test(accountSid) && "TWILIO_ACCOUNT_SID", !authToken && "TWILIO_AUTH_TOKEN", !/^VA[\da-fA-F]{32}$/.test(serviceSid) && "TWILIO_VERIFY_SERVICE_SID", !channels.length && "TWILIO_VERIFY_CHANNELS"].filter((item): item is string => Boolean(item));
+  const channels: PhoneVerificationChannel[] = ["sms"];
+  const requirements = [!/^AC[\da-fA-F]{32}$/.test(accountSid) && "TWILIO_ACCOUNT_SID", !authToken && "TWILIO_AUTH_TOKEN", !/^VA[\da-fA-F]{32}$/.test(serviceSid) && "TWILIO_VERIFY_SERVICE_SID"].filter((item): item is string => Boolean(item));
   return { accountSid, authToken, serviceSid, channels, requirements };
+}
+
+export function readMetaVerificationConfiguration(env: Record<string, string | undefined>) {
+  const accessToken = env.META_WHATSAPP_ACCESS_TOKEN?.trim() ?? "";
+  const phoneNumberId = env.META_WHATSAPP_PHONE_NUMBER_ID?.trim() ?? "";
+  const template = env.META_WHATSAPP_AUTH_TEMPLATE?.trim() ?? "";
+  const apiVersion = env.META_WHATSAPP_API_VERSION?.trim() ?? "";
+  const otpSecret = env.PHONE_VERIFICATION_OTP_SECRET?.trim() ?? "";
+  const requirements = [!accessToken && "META_WHATSAPP_ACCESS_TOKEN", !/^\d+$/.test(phoneNumberId) && "META_WHATSAPP_PHONE_NUMBER_ID",
+    !/^[a-z0-9_]+$/.test(template) && "META_WHATSAPP_AUTH_TEMPLATE", !/^v\d+\.\d+$/.test(apiVersion) && "META_WHATSAPP_API_VERSION",
+    Buffer.byteLength(otpSecret) < 32 && "PHONE_VERIFICATION_OTP_SECRET"].filter((item): item is string => Boolean(item));
+  return { accessToken, phoneNumberId, template, apiVersion, otpSecret, requirements };
+}
+
+export interface WhatsAppVerificationSender {
+  send(phone: string, code: string): Promise<{ id: string }>;
+}
+
+/** Sends an approved Italian authentication template; it never validates customer codes. */
+export function createMetaVerificationSender(configuration: ReturnType<typeof readMetaVerificationConfiguration>, request: typeof fetch = fetch): WhatsAppVerificationSender {
+  return {
+    async send(phone, code) {
+      if (configuration.requirements.length) throw new OrderingError("service_unavailable", "Verifica WhatsApp non configurata.");
+      const response = await request(`https://graph.facebook.com/${configuration.apiVersion}/${configuration.phoneNumberId}/messages`, {
+        method: "POST", signal: AbortSignal.timeout(8_000),
+        headers: { Authorization: `Bearer ${configuration.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", to: phone.replace(/^\+/, ""), type: "template",
+          template: { name: configuration.template, language: { code: "it" }, components: [
+            { type: "body", parameters: [{ type: "text", text: code }] },
+            { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] }
+          ] } })
+      });
+      // Do not retain or expose Meta response payloads, including configuration errors.
+      if (!response.ok) throw new OrderingError("service_unavailable", "Invio WhatsApp non confermato. Controlla l’esito prima di riprovare.");
+      const value: unknown = await response.json();
+      const messages = value && typeof value === "object" && "messages" in value ? value.messages : null;
+      const first: unknown = Array.isArray(messages) ? messages[0] : null;
+      if (!first || typeof first !== "object" || !("id" in first) || typeof first.id !== "string" || !first.id) {
+        throw new OrderingError("service_unavailable", "Invio WhatsApp non confermato.");
+      }
+      return { id: first.id };
+    }
+  };
 }
 
 export function createTwilioVerificationProvider(configuration: ReturnType<typeof readPhoneVerificationConfiguration>, request: typeof fetch = fetch): PhoneVerificationProvider {
@@ -39,7 +82,7 @@ export function createTwilioVerificationProvider(configuration: ReturnType<typeo
   }
   return {
     async start(phone, channel) {
-      if (!configuration.channels.includes(channel)) throw new OrderingError("invalid_input", "Canale di verifica non disponibile.");
+      if (channel !== "sms" || !configuration.channels.includes(channel)) throw new OrderingError("invalid_input", "Canale di verifica non disponibile.");
       const result = await call("Verifications", new URLSearchParams({ To: phone, Channel: channel, Locale: "it" }));
       if (typeof result.sid !== "string" || !/^VE[\da-fA-F]{32}$/.test(result.sid)) throw new OrderingError("service_unavailable", "Esito dell’invio da verificare.");
       return { id: result.sid };

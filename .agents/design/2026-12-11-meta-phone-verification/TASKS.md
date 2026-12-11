@@ -1,0 +1,1 @@
+- [x] **phone-verification**: Integrare Meta WhatsApp e Twilio SMS, configurazione superadmin e flusso cliente con sostituzione atomica delle prove. Nuove suite e collaudo provider rinviati su richiesta; evidenze in REVIEW.md.

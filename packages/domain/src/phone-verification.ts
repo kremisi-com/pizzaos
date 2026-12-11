@@ -1,6 +1,6 @@
 /** Delivery channel selected explicitly by the account owner. */
 export type PhoneVerificationChannel = "sms" | "whatsapp";
-export type PhoneVerificationStatus = "pending" | "approved" | "uncertain" | "failed" | "expired";
+export type PhoneVerificationStatus = "pending" | "approved" | "uncertain" | "failed" | "expired" | "superseded";
 export interface PhoneVerification {
   id: string;
   phone: string;

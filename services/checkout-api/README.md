@@ -2,7 +2,7 @@
 
 ## Integrazioni piattaforma e verifica telefono
 
-Il [registro delle integrazioni](src/platform-integrations/README.md) consente al superadmin controlli separati su Twilio Verify, Stripe ed email, con ambienti test/produzione distinti. La [verifica account SMS/WhatsApp](src/phone-verification/README.md) protegge numeri nuovi e modificati; migrazione legacy una sola volta, prove consumate atomicamente nel profilo/contatto. Applicare `pnpm migrate` prima del runtime. Configurazione e collaudo reale seguono il [flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).
+Il [registro delle integrazioni](src/platform-integrations/README.md) consente al superadmin controlli separati su Meta WhatsApp, Twilio SMS, Stripe ed email, con ambienti test/produzione distinti. La [verifica account SMS/WhatsApp](src/phone-verification/README.md) protegge numeri nuovi e modificati; migrazione legacy una sola volta, prove consumate atomicamente nel profilo/contatto. Applicare `pnpm migrate` prima del runtime. Configurazione e collaudo reale seguono il [flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).
 
 ## Promozioni attivabili
 

@@ -2,7 +2,7 @@
 
 ## Verifica telefono
 
-Completamento dopo login e profilo usano `PhoneVerificationApi` per SMS/WhatsApp, poi confermano il numero tramite il contratto contatto/profilo con prova privata. Contatti preesistenti utilizzabili come legacy; nuovi numeri richiedono verifica. Il widget non salva autonomamente e conserva esiti incerti e bozze. [Flusso](../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente); test `phone-verification-fields.test.tsx`, `contact-completion.test.tsx` e contratto profilo.
+Completamento dopo login e profilo usano `PhoneVerificationApi` con WhatsApp principale e alternativa SMS esplicita dopo il cooldown condiviso, poi confermano il numero tramite il contratto contatto/profilo con prova privata. Contatti preesistenti utilizzabili come legacy; nuovi numeri richiedono verifica. Il widget non salva autonomamente e conserva esiti incerti e bozze. [Flusso](../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente); test `phone-verification-fields.test.tsx`, `contact-completion.test.tsx` e contratto profilo.
 
 ## Caricamenti operativi
 
