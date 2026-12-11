@@ -69,7 +69,9 @@ test("l’operatore pubblica una promozione, il cliente la configura e conserva 
     }
     await admin.getByRole("button", { name: "Torna alle promozioni", exact: true }).click();
     await admin.getByRole("button", { name: "Aggiorna promozioni", exact: true }).click();
-    await expect(admin.getByRole("row").filter({ hasText: "Il bosco conviene" }).getByRole("button", { name: /^Modifica/ })).toBeVisible();
+    const publishedPromotion = admin.getByRole("row").filter({ hasText: "Il bosco conviene" })
+      .filter({ has: admin.getByRole("button", { name: "Sospendi Il bosco conviene", exact: true }) });
+    await expect(publishedPromotion.getByRole("button", { name: "Modifica Il bosco conviene", exact: true })).toBeVisible();
     await admin.screenshot({ path: testInfo.outputPath("admin-list-desktop.png"), fullPage: true });
 
     await client.goto(`${clientOrigin}/ordina`);
