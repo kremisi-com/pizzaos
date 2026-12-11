@@ -60,7 +60,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
     {pricing}
     {modification?.purchased}
     {!count ? <div className={styles.emptyState}>
-      {!modification && <p className={styles.emptyLead}>Carrello vuoto</p>}<p className={styles.emptyCopy}>{modification ? "Puoi aggiungere prodotti prima dell'accettazione." : "Apri il menu e personalizza una pizza per iniziare il checkout."}</p>
+      {!modification && <p className={styles.emptyLead}>Carrello vuoto</p>}<p className={styles.emptyCopy}>{modification ? "Puoi aggiungere prodotti fino all'inizio della preparazione." : "Apri il menu e personalizza una pizza per iniziare il checkout."}</p>
       <Link className={styles.menuLink} href="/ordina#il-menu">Sfoglia il menu →</Link>
     </div> : <>
       <section className={styles.itemsSection} aria-label="Prodotti nel carrello">

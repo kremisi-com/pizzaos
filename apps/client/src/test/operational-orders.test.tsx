@@ -260,6 +260,20 @@ describe("pagina ordini operativa: contratto pubblico", () => {
     expect(screen.getByRole("textbox", { name: /note/i })).toHaveProperty("value", confirmed.notes);
   });
 
+  it.each(["awaiting_acceptance", "awaiting_customer", "accepted", "preparing"] as const)("espone le aggiunte fino allo stato accettato incluso: %s", async status => {
+    const { api, onReorder } = ports([orderFixture({ status })]);
+    const onAddProducts = vi.fn();
+    render(<OperationalOrdersScreen api={api} onReorder={onReorder} renderAdditions={() => <button onClick={onAddProducts}>Aggiungi prodotti</button>} />);
+    await screen.findAllByText(/ordine-storico/);
+    const button = screen.queryByRole("button", { name: "Aggiungi prodotti" });
+    if (status === "preparing") expect(button).toBeNull();
+    else {
+      expect(button).toBeTruthy();
+      fireEvent.click(button!);
+      await waitFor(() => expect(onAddProducts).toHaveBeenCalled());
+    }
+  });
+
   it.each([
     ["pending_payment", true, false], ["awaiting_acceptance", true, true], ["awaiting_customer", true, true],
     ["accepted", true, false], ["preparing", false, false], ["ready", false, false],

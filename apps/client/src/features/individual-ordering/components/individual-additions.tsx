@@ -16,7 +16,7 @@ export function IndividualAdditions({ api, order, avoid, onChanged }: { api: Ind
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = order.additions?.find(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
-  const enabled = ["awaiting_acceptance", "awaiting_customer"].includes(order.status);
+  const enabled = ["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -29,7 +29,7 @@ export function IndividualAdditions({ api, order, avoid, onChanged }: { api: Ind
     if (!store?.products.some(item => item.id === line.productId && item.available && item.standaloneAvailable !== false)) return;
     setLines(current => [...current, { ...line, quantity }]);
   }
-  return <details className={styles.additions}><summary>Aggiungi prodotti a questo ordine</summary><p className={styles.small}>Puoi aggiungere prodotti prima dell&apos;accettazione. L&apos;ordine originale resta invariato finché l&apos;eventuale pagamento aggiuntivo non è confermato.</p>
+  return <details className={styles.additions}><summary>Aggiungi prodotti a questo ordine</summary><p className={styles.small}>Puoi aggiungere prodotti fino all&apos;inizio della preparazione. L&apos;ordine originale resta invariato finché l&apos;eventuale pagamento aggiuntivo non è confermato.</p>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!pending && <><label>Prodotto da aggiungere<select value={productId} onChange={event => setProductId(event.target.value)}>{store?.products.filter(item => item.available && item.standaloneAvailable !== false).map(item => <option key={item.id} value={item.id}>{item.name} · {money(item.priceCents)}</option>)}</select></label>
       <label>Quantità da aggiungere<input type="number" min="1" max="99" step="1" value={quantity} onChange={event => setQuantity(Number(event.target.value))} /></label>

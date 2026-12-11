@@ -18,6 +18,11 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   const sent = await page.request.post(`${base}/checkouts`, { headers: { origin }, data: { cart, fingerprint: quote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: crypto.randomUUID() } });
   expect(sent.ok(), await sent.text()).toBe(true);
   const { order } = await sent.json() as IndividualCheckoutResult;
+  const accepted = await page.request.post("http://127.0.0.1:3764/v1/pilot/orders/" + order.id + "/actions", {
+    headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": origin, origin, cookie: "pizzaos-e2e-actor=operator" },
+    data: { action: "accept" }
+  });
+  expect(accepted.ok(), await accepted.text()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/ordina/ordini#ordine-${order.id}`);
   const legacyStandard = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, slotId: null,
@@ -93,14 +98,14 @@ test("modifica dal carrello: snapshot bloccati, annulla ripristina e conferma so
   await page.getByRole("button", { name: "Aggiungi prodotti", exact: true }).click();
   await page.getByRole("link", { name: /Sfoglia il menu/ }).click();
   await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
-  const accepted = await page.request.post("http://127.0.0.1:3764/v1/pilot/orders/" + order.id + "/actions", {
+  const preparing = await page.request.post("http://127.0.0.1:3764/v1/pilot/orders/" + order.id + "/actions", {
     headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": origin, origin, cookie: "pizzaos-e2e-actor=operator" },
-    data: { action: "accept" }
+    data: { action: "prepare" }
   });
-  expect(accepted.ok(), await accepted.text()).toBe(true);
+  expect(preparing.ok(), await preparing.text()).toBe(true);
   // The isolated fixture has no external realtime transport: reload requests the authoritative state.
   await page.reload();
-  const ended = page.getByRole("dialog", { name: "Ordine accettato" });
+  const ended = page.getByRole("dialog", { name: "Ordine non più modificabile" });
   await expect(ended).toBeVisible();
   await expect(ended.getByRole("button", { name: "Torna al carrello" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toHaveCount(0);

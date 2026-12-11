@@ -175,7 +175,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   function details(order: IndividualOrder, open = false) {
     const contact = stores.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
-    const additions = (["awaiting_acceptance", "awaiting_customer"].includes(order.status)
+    const additions = (["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)
       || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)))
       ? renderAdditions?.(order, readOrders) : null;
     const needsCard = (order.status === "pending_payment" && order.payment === "requires_action")

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Aggiunte ordine fino allo stato accettato incluso",
+      "reason": "La modifica ordine e il pagamento del delta restano nel percorso cliente autenticato del sito. Nessun nuovo tool MCP: i port HTTP esistenti verificano proprietà, stato e recupero idempotente; il servizio blocca la preparazione con un pagamento aggiuntivo irrisolto.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/cart/components/individual-cart.tsx",
+          "digest": "719440ff6687c8a2812954bd6568b40ef10290b9805ddf4adc7caea973568047"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-additions.tsx",
+          "digest": "04af69922803c301648dd1ee7a4aa746237eec4e80295fe52d1cff3abb6fd015"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-modification-screen.tsx",
+          "digest": "288eaefdf0c1fbedd761208829a256bc4e4bf1270baf2773d2d2b30dc6a1a49a"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/order-modification.ts",
+          "digest": "71953f38a5f9d345dd90ddf97643cf2303ddcc450b6feb8d731a7bcf9166a09e"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "6e6acaad788664196269d7bb708090fc95918b0692c1522716f3beb81dc28d73"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "ec577e0476f7cf4b5ee2596d7f1f53d82dbf88c5ed53b60246775f8292601985"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "653a65d6148295d033ab5aa76ebd662bb082dfb4479be55e6f2f01043c1a5235"
+        }
+      ]
+    }
+  ]
+}

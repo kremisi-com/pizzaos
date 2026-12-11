@@ -27,3 +27,5 @@ Nello storico operativo lo stato compare nella colonna destra sotto il totale. �
 Nel dettaglio operativo, «Aggiorna note» e «Aggiungi prodotti» condividono una riga a larghezza piena; la singola azione disponibile si estende sulla riga. «Annulla ordine» occupa la riga successiva con il bordo rosso semantico, indipendente dalla palette della sede.
 
 Il dettaglio operativo di una consegna completata monta la mancia all'apertura e usa `CustomerTipApi`. La selezione e Stripe Elements appartengono alla mancia. Reload e riconciliazione usano il tentativo dell'ordine. [Flusso cliente](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna).
+
+«Aggiungi prodotti» resta disponibile nello stato `accepted` incluso e scompare all’avvio della preparazione; l’annullamento cliente conserva il limite precedente all’accettazione.

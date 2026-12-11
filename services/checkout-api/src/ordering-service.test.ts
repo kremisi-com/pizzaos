@@ -516,7 +516,7 @@ describe("D36 owner-confirmed order additions", () => {
     expect(await f.service.orders(alice)).toHaveLength(1);
   });
 
-  it("allows only the owning customer before acceptance, including while awaiting customer", async () => {
+  it("allows only the owning customer through acceptance and rejects a quote after preparation starts", async () => {
     const f = await fixture(); const original = (await f.submit()).order;
     for (const actor of [bob, operator]) await expect(f.service.additionQuote(actor, original.id, lines())).rejects.toMatchObject({ code: "forbidden" });
     await expect(f.service.additionQuote(null, original.id, lines())).rejects.toMatchObject({ code: "unauthorized" });
@@ -525,8 +525,35 @@ describe("D36 owner-confirmed order additions", () => {
     const input = { lines: lines(), fingerprint: quote.fingerprint, idempotencyKey: "after-wait" };
     await f.service.additions(alice, original.id, input);
     await f.service.action(operator, original.id, { action: "accept" });
+    const acceptedQuote = await f.service.additionQuote(alice, original.id, lines());
+    const acceptedInput = { lines: lines(), fingerprint: acceptedQuote.fingerprint, idempotencyKey: "after-accept" };
+    const applied = await f.service.additions(alice, original.id, acceptedInput);
+    expect(applied.order).toMatchObject({ status: "accepted", quote: { totalCents: 2400 } });
+    const stale = await f.service.additionQuote(alice, original.id, lines());
+    await f.service.action(operator, original.id, { action: "prepare" });
     await expect(f.service.additionQuote(alice, original.id, lines())).rejects.toMatchObject({ code: "invalid_transition" });
-    await expect(f.service.additions(alice, original.id, { ...input, idempotencyKey: "after-accept" })).rejects.toMatchObject({ code: "invalid_transition" });
+    await expect(f.service.additions(alice, original.id, { ...acceptedInput, fingerprint: stale.fingerprint, idempotencyKey: "after-prepare" })).rejects.toMatchObject({ code: "invalid_transition" });
+    const recovered = await f.service.additions(alice, original.id, acceptedInput);
+    expect(recovered.order).toMatchObject({ status: "preparing", quote: { totalCents: 2400 } });
+    expect(recovered.order.additions).toHaveLength(2);
+  });
+
+  it("blocks preparation for an accepted order until its card addition is reconciled", async () => {
+    const f = await fixture(); f.payments.initial = "paid";
+    const original = (await f.submit(alice, cart(), "accepted-card", "card")).order;
+    await f.service.action(operator, original.id, { action: "accept" });
+    f.payments.initial = "requires_action";
+    const quote = await f.service.additionQuote(alice, original.id, lines());
+    const input = { lines: lines(), fingerprint: quote.fingerprint, idempotencyKey: "accepted-delta" };
+    const pending = await f.service.additions(alice, original.id, input);
+    expect(pending.order).toMatchObject({ status: "accepted", quote: { totalCents: 800 } });
+    await expect(f.service.action(operator, original.id, { action: "prepare" })).rejects.toMatchObject({ code: "payment_unresolved" });
+    await f.service.notes(alice, original.id, "Nota indipendente");
+    f.payments.setPayment(pending.order.additions![0]!.providerIntentId!, "paid");
+    const recovered = await createOrderingService(f.options).additions(alice, original.id, input);
+    expect(recovered.order).toMatchObject({ status: "accepted", notes: "Nota indipendente", quote: { totalCents: 1600 } });
+    expect(recovered.order.additions).toHaveLength(1);
+    expect((await f.service.action(operator, original.id, { action: "prepare" })).status).toBe("preparing");
   });
 
   it("rejects changed prices and client-supplied payment method before any delta charge", async () => {

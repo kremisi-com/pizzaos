@@ -35,7 +35,7 @@ export function readOrderModification(storage: Pick<Storage, "getItem" | "remove
 export function beginOrderModification(storage: Storage, order: IndividualOrder): OrderModificationDraft {
   if (readCheckoutAttempt(storage)) throw new Error("Recupera il tentativo esistente prima di modificare l'ordine.");
   const recovering = order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
-  if (!["awaiting_acceptance", "awaiting_customer"].includes(order.status) && !recovering) throw new Error("L'ordine non consente più aggiunte.");
+  if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && !recovering) throw new Error("L'ordine non consente più aggiunte.");
   if (storage.getItem(`pizzaos.group-active.${order.storeId}`) || storage.getItem(`pizzaos.cart-transition.${order.storeId}`)) {
     throw new Error("Concludi il flusso del gruppo prima di modificare l'ordine.");
   }

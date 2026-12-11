@@ -569,3 +569,47 @@ describe('code durevoli e benefici storici nel writer canonico', () => {
     expect(used).toHaveLength(1); expect(Math.abs(used[0]!.points)).toBe(100);
   }, 25000);
 });
+
+
+describe('aggiunte nello stato accettato: concorrenza PostgreSQL', () => {
+  it.each([true, false])('serializza aggiunta e preparazione fra due istanze (aggiunta avviata prima: %s)', async additionFirst => {
+    const fixture = await setup(); const first = fixture.runtime(fixture.a); const second = fixture.runtime(fixture.b);
+    const alice = customer('alice'); const { order } = await checkout(first, alice);
+    await first.service.action(operator, order.id, { action: 'accept' });
+    const lines = [line()]; const quote = await first.service.additionQuote(alice, order.id, lines);
+    const input = { lines, fingerprint: quote.fingerprint, idempotencyKey: randomUUID() };
+    const add = () => first.service.additions(alice, order.id, input);
+    const prepare = () => second.service.action(operator, order.id, { action: 'prepare' });
+    const operations = additionFirst ? [add(), prepare()] : [prepare(), add()];
+    const results = await bounded(Promise.allSettled(operations));
+    const addition = results[additionFirst ? 0 : 1]!;
+    expect(results[additionFirst ? 1 : 0]!.status).toBe('fulfilled');
+    const current = (await second.service.orders(alice)).find(item => item.id === order.id)!;
+    expect(current.status).toBe('preparing');
+    if (addition.status === 'fulfilled') {
+      expect(current.quote.totalCents).toBe(order.quote.totalCents + quote.deltaCents);
+      expect(current.additions).toHaveLength(1);
+      expect(current.additions![0]!.applied).toBe(true);
+      const recovered = await second.service.additions(alice, order.id, input);
+      expect(recovered.order.additions).toHaveLength(1);
+    } else {
+      expect(addition.reason).toMatchObject({ code: 'invalid_transition' });
+      expect(current.quote).toEqual(order.quote);
+      expect(current.additions ?? []).toHaveLength(0);
+    }
+  });
+
+  it('preserva note indipendenti mentre applica un’aggiunta allo stesso ordine accettato', async () => {
+    const fixture = await setup(); const first = fixture.runtime(fixture.a); const second = fixture.runtime(fixture.b);
+    const alice = customer('alice'); const { order } = await checkout(first, alice);
+    await first.service.action(operator, order.id, { action: 'accept' });
+    const lines = [line()]; const quote = await first.service.additionQuote(alice, order.id, lines);
+    await bounded(Promise.all([
+      first.service.additions(alice, order.id, { lines, fingerprint: quote.fingerprint, idempotencyKey: randomUUID() }),
+      second.service.notes(alice, order.id, 'Nota concorrente')
+    ]));
+    const current = (await second.service.orders(alice)).find(item => item.id === order.id)!;
+    expect(current).toMatchObject({ status: 'accepted', notes: 'Nota concorrente', quote: { totalCents: order.quote.totalCents + quote.deltaCents } });
+    expect(current.additions).toHaveLength(1);
+  });
+});

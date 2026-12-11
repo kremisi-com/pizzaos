@@ -148,7 +148,9 @@ export interface OrderingService {
   reconcile(actor: IndividualActor | null, orderId: string): Promise<IndividualCheckoutResult>;
   action(actor: IndividualActor | null, orderId: string, input: IndividualAction, customerOnly?: boolean): Promise<IndividualOrder>;
   notes(actor: IndividualActor | null, orderId: string, notes: string): Promise<IndividualOrder>;
+  /** Owner only, through accepted inclusive. Quote and commit recheck status atomically in the service. */
   additionQuote(actor: IndividualActor | null, orderId: string, lines: IndividualLine[]): Promise<IndividualAdditionQuote>;
+  /** Adds only new lines; preserves original fulfillment and benefits. Idempotent retries recover the original attempt, including uncertain responses, after preparation starts. New attempts require status awaiting_acceptance, awaiting_customer or accepted; unresolved payments block preparation. */
   additions(actor: IndividualActor | null, orderId: string, input: IndividualAdditionRequest): Promise<IndividualCheckoutResult>;
   searchStoreAddresses(actor: IndividualActor | null, storeId: string, query: string): Promise<StoreAddressCandidate[]>;
   saveStore(actor: IndividualActor | null, store: IndividualStore, addressConfirmation?: string): Promise<IndividualStore>;

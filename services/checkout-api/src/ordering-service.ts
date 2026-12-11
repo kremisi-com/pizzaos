@@ -644,10 +644,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   function deadlineExpired(order: IndividualOrder) {
     return order.status === "awaiting_acceptance" && order.acceptanceDeadline !== null && Date.parse(order.acceptanceDeadline) <= now().getTime();
   }
-  function customerBeforeAcceptance(actor: IndividualActor | null, order: IndividualOrder) {
+  function customerBeforePreparation(actor: IndividualActor | null, order: IndividualOrder) {
     const user = authenticated(actor);
     if (user.id !== order.customerId) fail("forbidden", "Solo il cliente può aggiungere prodotti al proprio ordine.");
-    if (!["awaiting_acceptance", "awaiting_customer"].includes(order.status)) fail("invalid_transition", "Puoi aggiungere prodotti solo prima dell'accettazione.");
+    if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)) fail("invalid_transition", "Puoi aggiungere prodotti solo fino all'inizio della preparazione.");
     return user;
   }
   function unresolvedAddition(addition: IndividualAddition) {
@@ -1061,7 +1061,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             order.status = "awaiting_customer"; order.unavailableProductIds = ids; order.acceptanceDeadline = null; order.reservationExpiresAt = null; changed(order);
           }
         } else {
-          if (input.action === "accept" && order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "L'aggiunta del cliente ha un pagamento in verifica: attendi l'esito prima di accettare.");
+          if (["accept", "prepare"].includes(input.action) && order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "L'aggiunta del cliente ha un pagamento in verifica: attendi l'esito prima di accettare o avviare la preparazione.");
           const transition: Record<string, { from: string[]; to: IndividualOrder["status"] }> = {
             accept: { from: ["awaiting_acceptance", "awaiting_customer"], to: "accepted" },
             prepare: { from: ["accepted"], to: "preparing" }, ready: { from: ["preparing"], to: "ready" },
@@ -1892,10 +1892,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, { kind: "order", operation: "notes", orderId, actorId: user.id, actorEmail: user.email });
     },
     async additionQuote(actor, orderId, lines) {
-      await transact(state => customerBeforeAcceptance(actor, getOrder(state, orderId)), { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
+      await transact(state => customerBeforePreparation(actor, getOrder(state, orderId)), { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
       await expireOrder(orderId);
       return transact(state => {
-        const order = getOrder(state, orderId); customerBeforeAcceptance(actor, order);
+        const order = getOrder(state, orderId); customerBeforePreparation(actor, order);
         requireRestaurantOrderAccess(state, order.storeId, order.method);
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica.");
         return copy(additionQuoteIn(state, order, lines).result);
@@ -1919,7 +1919,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un'aggiunta diversa.");
           return undefined;
         }
-        customerBeforeAcceptance(user, order);
+        customerBeforePreparation(user, order);
         if (deadlineExpired(order)) return undefined;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const priced = additionQuoteIn(state, order, lines);
@@ -1935,7 +1935,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un'aggiunta diversa.");
           return previous.additionId;
         }
-        customerBeforeAcceptance(user, order);
+        customerBeforePreparation(user, order);
         if (deadlineExpired(order)) return null;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);

@@ -70,7 +70,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   const refresh = useCallback(async () => { setReload(value => value + 1); }, []);
   const recovering = savedAttempt || Boolean(order?.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const ended = valid && !loading && loadedContext === contextRevision && !recovering && !paying
-    && Boolean(order && !["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+    && Boolean(order && !["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status));
   useEffect(() => {
     const dialog = endedDialog.current;
     if (!ended || !dialog) return;
@@ -80,7 +80,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   }, [ended]);
   const cashAdditionBlocked = order?.method === "cash" && store?.cashAllowed === false;
   const editable = valid && !loading && loadedContext === contextRevision && !error && !blocked && !recovering && !cashAdditionBlocked
-    && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+    && Boolean(order && ["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status));
   function change(next: IndividualCart) {
     if (!editable || locked) return;
     try { writeOrderModification(localStorage, { ...draft, cart: next }); cartRef.current = next; setCart(next); generation.current++; }
@@ -100,7 +100,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   const context = <div className={styles.context}>
     {cashAdditionBlocked && !recovering && <p role="status">Per questo ordine non è più possibile aggiungere prodotti.</p>}
     {view !== "cart" && view !== "all" && <strong>Modifica ordine</strong>}
-    <p>I prodotti già inviati restano invariati. Puoi aggiungere prodotti prima dell&apos;accettazione; l&apos;eventuale pagamento aggiuntivo deve essere confermato.</p>
+    <p>I prodotti già inviati restano invariati. Puoi aggiungere prodotti fino all&apos;inizio della preparazione; l&apos;eventuale pagamento aggiuntivo deve essere confermato.</p>
     <button type="button" disabled={exiting || paying} onClick={() => exit()}>Annulla modifica ordine</button>
   </div>;
   const checkoutHeader = <header className={styles.checkoutHeader}>
@@ -120,8 +120,8 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   if (ended) return <main className={styles.page}>
     <dialog ref={endedDialog} className={styles.endedDialog} aria-labelledby="modification-ended-title" aria-describedby="modification-ended-description"
       onCancel={event => { event.preventDefault(); exit(); }}>
-      <h2 id="modification-ended-title">{order?.status === "cancelled" ? "Ordine annullato" : "Ordine accettato"}</h2>
-      <p id="modification-ended-description">{order?.status === "cancelled" ? "L’ordine è stato annullato" : "L’ordine è stato accettato"} e non è più possibile modificarlo. La modifica ordine viene annullata e tornerai al carrello standard.</p>
+      <h2 id="modification-ended-title">{order?.status === "cancelled" ? "Ordine annullato" : "Ordine non più modificabile"}</h2>
+      <p id="modification-ended-description">{order?.status === "cancelled" ? "L’ordine è stato annullato" : "La preparazione dell’ordine è già iniziata o l’ordine è concluso"} e non è più possibile modificarlo. La modifica ordine viene annullata e tornerai al carrello standard.</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <button className={styles.link} type="button" disabled={exiting} onClick={() => exit()}>Torna al carrello</button>
     </dialog>
@@ -133,7 +133,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     {loading && <PizzaLoading label={"Caricamento dell'ordine…"} />}
     {error && <div className={styles.content}><p className={styles.error} role="alert">{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Riprova</button></div>}
     {blocked && <p className={styles.content} role="alert">Concludi il flusso del gruppo prima di modificare l&apos;ordine.</p>}
-    {order && valid && !["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <p className={styles.content} role="status">L&apos;ordine non consente più aggiunte. Puoi tornare al carrello standard.</p>}
+    {order && valid && !["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <p className={styles.content} role="status">L&apos;ordine non consente più aggiunte. Puoi tornare al carrello standard.</p>}
     {recovering && view !== "checkout" && <div className={styles.content}><p className={styles.notice}>Pagamento dell&apos;aggiunta in verifica. Non inviare un&apos;altra aggiunta.</p><a className={styles.link} href="/ordina/checkout">Recupera pagamento aggiunta</a></div>}
     {(view === "cart" || view === "all") && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={!editable || locked}
       onChange={change} modification={{ header: context, purchased, purchasedCount: order?.quote.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0 }} />}

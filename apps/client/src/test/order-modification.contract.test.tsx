@@ -155,9 +155,9 @@ describe("persistenza pubblica della composizione aggiunte", () => {
     expect(window.localStorage.getItem(standardKey)).toBe(raw);
   });
 
-  it("inizia vuoto e non converte prodotti già comprati o standard in aggiunte", () => {
+  it.each(["awaiting_acceptance", "awaiting_customer", "accepted"] as const)("inizia vuoto nello stato %s senza convertire prodotti già comprati o standard in aggiunte", status => {
     window.localStorage.setItem(standardKey, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: standard }));
-    const draft = beginOrderModification(window.localStorage, order());
+    const draft = beginOrderModification(window.localStorage, order({ status }));
     expect(draft).toMatchObject({ version: 1, orderId: "ordine", customerId: "cliente", cart: { storeId: "sede", lines: [] } });
     expect(draft.id).toEqual(expect.any(String));
   });
@@ -471,7 +471,22 @@ describe("schermata pubblica modifica ordine", () => {
     await verifyQuote();
   });
 
-  it.each(["accepted", "cancelled", "completed", "missing", "account", "group"] as const)("dopo quote impedisce invii quando il contesto diventa %s, consentendo uscita", async context => {
+  it("mantiene le nuove scelte e consente la conferma quando l'ordine viene accettato", async () => {
+    const { api, state } = fixture(); const { draft, raw } = seed();
+    const page = render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={vi.fn()} refreshVersion={0} />);
+    await verifyQuote();
+    state.orders = [order({ status: "accepted", revision: 2 })];
+    page.rerender(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={vi.fn()} refreshVersion={1} />);
+    await waitFor(() => expect(api.additionQuote).toHaveBeenCalledTimes(2));
+    await verifyQuote();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(readOrderModification(window.localStorage)?.cart.lines).toEqual(additions);
+    fireEvent.click(screen.getByRole("button", { name: /Conferma aggiunta/ }));
+    await waitFor(() => expect(api.additions).toHaveBeenCalledWith("ordine", expect.objectContaining({ lines: additions })));
+    expect(window.localStorage.getItem(standardKey)).toBe(raw);
+  });
+
+  it.each(["preparing", "cancelled", "completed", "missing", "account", "group"] as const)("dopo quote impedisce invii quando il contesto diventa %s, consentendo uscita", async context => {
     const { api, state } = fixture(); const { draft, raw } = seed(); const onExit = vi.fn();
     const page = render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} refreshVersion={0} />);
     await verifyQuote();
@@ -484,7 +499,7 @@ describe("schermata pubblica modifica ordine", () => {
     await waitFor(() => expect(unusable(screen.queryByRole("button", { name: /Conferma aggiunta/ }))).toBe(true));
     expect(api.additions).not.toHaveBeenCalled();
     expect(api.checkout).not.toHaveBeenCalled();
-    if (["accepted", "cancelled", "completed"].includes(context)) {
+    if (["preparing", "cancelled", "completed"].includes(context)) {
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("button", { name: "Torna al carrello" }));
     } else fireEvent.click(screen.getByRole("button", { name: "Annulla modifica ordine" }));
@@ -492,15 +507,15 @@ describe("schermata pubblica modifica ordine", () => {
     expect(window.localStorage.getItem(standardKey)).toBe(raw);
   });
 
-  it.each(["menu", "cart", "checkout"] as const)("l'accettazione interrompe %s con un modal e ripristina il carrello standard", async view => {
+  it.each(["menu", "cart", "checkout"] as const)("l'avvio della preparazione interrompe %s con un modal e ripristina il carrello standard", async view => {
     const { api, state } = fixture(); const { draft, raw } = seed(); const onExit = vi.fn();
     const page = render(<OrderModificationScreen api={api} draft={draft} view={view} onExit={onExit} />);
     await screen.findByRole("button", { name: "Annulla modifica ordine" });
     if (view === "checkout") await verifyQuote();
     else await screen.findByText(view === "cart" ? /Pizza acquistata/ : "Il menu");
-    state.orders = [order({ status: "accepted", revision: 2 })];
+    state.orders = [order({ status: "preparing", revision: 2 })];
     page.rerender(<OrderModificationScreen api={api} draft={draft} view={view} onExit={onExit} refreshVersion={1} />);
-    const dialog = await screen.findByRole("dialog", { name: "Ordine accettato" });
+    const dialog = await screen.findByRole("dialog", { name: "Ordine non più modificabile" });
     const back = within(dialog).getByRole("button", { name: "Torna al carrello" });
     expect(document.activeElement).toBe(back);
     expect(screen.queryByRole("button", { name: "Aggiungi Bibita" })).toBeNull();
@@ -520,11 +535,11 @@ describe("schermata pubblica modifica ordine", () => {
     const stale = deferred<IndividualOrder[]>();
     vi.mocked(api.orders).mockReturnValueOnce(stale.promise);
     page.rerender(<OrderModificationScreen api={api} draft={draft} view="menu" onExit={onExit} refreshVersion={1} />);
-    state.orders = [order({ status: "accepted", revision: 3 })];
+    state.orders = [order({ status: "preparing", revision: 3 })];
     page.rerender(<OrderModificationScreen api={api} draft={draft} view="menu" onExit={onExit} refreshVersion={2} />);
-    const dialog = await screen.findByRole("dialog", { name: "Ordine accettato" });
+    const dialog = await screen.findByRole("dialog", { name: "Ordine non più modificabile" });
     await act(async () => { stale.resolve([order({ revision: 2 })]); await stale.promise; });
-    expect(screen.getByRole("dialog", { name: "Ordine accettato" })).toBe(dialog);
+    expect(screen.getByRole("dialog", { name: "Ordine non più modificabile" })).toBe(dialog);
     endOrderModification(window.localStorage, draft.id);
     const newer = beginOrderModification(window.localStorage, order({ id: "altro-ordine" }));
     fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
