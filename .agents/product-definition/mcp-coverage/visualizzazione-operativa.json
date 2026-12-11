@@ -33,7 +33,7 @@
         },
         {
           "path": "apps/admin/src/composition/individual-operations-shell.tsx",
-          "digest": "5bc410dc2eb57d92e69a981570867586eb9a350e3394f8329bb26439684f8e03"
+          "digest": "d4e4bf7a0ab3ff9c46f2c9be5c652c54500d5925eb76ea116759d842c8562031"
         },
         {
           "path": "apps/admin/src/composition/operational-board-page.tsx",
@@ -101,7 +101,7 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "231a7753ff21891f83960d30cf097a1fdf2c206527a970d50c4617ca8abf07bd"
+          "digest": "7a173187d53e521e5a8039bbc6be2215f9dc9e769bd0aee418e1c4152cdca1b0"
         },
         {
           "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
@@ -109,7 +109,7 @@
         },
         {
           "path": "packages/domain/src/index.ts",
-          "digest": "5f52b0d4df6ead27b38bd04a3e81c1a23f3d17a4c5aa71772d4bc107eee8db09"
+          "digest": "a64ead66acb471d755e01ddd86332993660bd5cadea9173870f5a50aa9e78828"
         },
         {
           "path": "packages/domain/src/individual-ordering.ts",
@@ -141,7 +141,7 @@
         },
         {
           "path": "services/checkout-api/package.json",
-          "digest": "157196aa00902d0c6196aa8ff52b0b5d9a100d0437f84a2cd220333828902e11"
+          "digest": "e93e6278a58102b8f1216bbff3e6550a26b61320ac34777495b12b410298ecb8"
         },
         {
           "path": "services/checkout-api/src/delivery/delivery-service.ts",
@@ -153,7 +153,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
-          "digest": "5c9d5f645ad9786c14cc8c3c1dc56a7d92b3f872ddc568d03717827e2a86aff8"
+          "digest": "7a3a7f08df9ae7ddbc4184fd84cdf43c3d7e9b2cc4968fb9cd3657a5548a6683"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/projections.ts",
@@ -161,7 +161,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
-          "digest": "811b0d503e28dd8b930a7a4abc4decfef341f4bef058f804aeb7861c7372cd94"
+          "digest": "21d6755adb81dc2e08ae7a9c3f186f1d3dd69b5701c52e74934c5033da35f4c6"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/write-plan.ts",
@@ -169,7 +169,7 @@
         },
         {
           "path": "services/checkout-api/src/execution-runtime.ts",
-          "digest": "fe19f9e8bbda332f5ace54d82dcbd3c06e065e560ae31c60a986169126259f03"
+          "digest": "9625aa96391ead613ad708c329b6576c07bd9473d605ad52d08ede076743c617"
         },
         {
           "path": "services/checkout-api/src/http-app.ts",
@@ -201,7 +201,7 @@
         },
         {
           "path": "services/checkout-api/src/ordering-contract.ts",
-          "digest": "3359b263220b3052fce605f69c503a9155483c9efcbd3015df23f81eb947091c"
+          "digest": "eae426ec80a4592fd0f0f353e89aa89374788f0225ab2d0d5808a66585034397"
         },
         {
           "path": "services/checkout-api/src/ordering-scope.ts",
@@ -209,15 +209,15 @@
         },
         {
           "path": "services/checkout-api/src/ordering-selection.ts",
-          "digest": "907ba98886f25ef1f22b27d4b78317e0230d218a86ae999328dfe73681d604b8"
+          "digest": "d0d94e72e60e95b9b17536fea6abdb02e2ff913e81ecc8379813f9f96e515675"
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "cd9c223ae5174488420ac5c4a85b1e808dd6028a6f87078ad60d6383ddeb573b"
+          "digest": "1ac156660c3df8714e95f7f6ddba059fdbc9c40ac7c38343f985fe9107ef7e49"
         },
         {
           "path": "services/checkout-api/src/realtime/entity-projection.ts",
-          "digest": "af2b4ff04f742c5bd7ffb8334c7c132840c4ee04437c10c87441292e5b27a4c5"
+          "digest": "f88900230cd45101c7af18bc53de77e80b61e9d838406f3cba1622b4bee30cad"
         },
         {
           "path": "services/checkout-api/src/store-configuration-version.ts",

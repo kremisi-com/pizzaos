@@ -46,11 +46,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "888983f0c6dd354de634037bc9adf16437ef1cff85776c71c72fbe14ad9f7ca8"
+          "digest": "7a173187d53e521e5a8039bbc6be2215f9dc9e769bd0aee418e1c4152cdca1b0"
         },
         {
           "path": "apps/client/src/features/menu/components/operational-menu.tsx",
-          "digest": "d608f6336e4dc9dc617332e3022af0816bb9532c7a7e0e4d35cdc86430244330"
+          "digest": "8cc5ba4e33c17254a0edbb307156bc6393196099d4c5dfcf41f543172042a04d"
         },
         {
           "path": "apps/client/src/features/store-promotions/promotion-model.ts",
@@ -70,19 +70,19 @@
         },
         {
           "path": "services/checkout-api/src/mcp/http.ts",
-          "digest": "53680b9dd8280d862bfe2a4f9ef163ae52ce2169953d3ae3ac2e52f1abcaf03b"
+          "digest": "d2c05e1cb1fb177d97a234745d0e727e40b91486fe4b73e9ab10dd824a743ecc"
         },
         {
           "path": "services/checkout-api/src/mcp/registry.ts",
-          "digest": "d84e4c2f1e21fd89d685acb75370adb9b9eb4e248b01650fb059cdc7d761bf8a"
+          "digest": "ffa69f0bebce1093703da0c2575f0950011306f7e61fc2a1fc853ab358e80a10"
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "2036e04c6b8fc48b960cb08b396d660daf0544b27624f0a8d50e6a40e81559ea"
+          "digest": "1ac156660c3df8714e95f7f6ddba059fdbc9c40ac7c38343f985fe9107ef7e49"
         },
         {
           "path": "services/checkout-api/src/ordering-sites.ts",
-          "digest": "ff35c5ca6f92b6f4e81b2c6ef48bdbc41d95365435528312dab2a12b723083d9"
+          "digest": "408e210cfcf2c20e24a45587ba2146b3565653d0c89421dd15213979701ac954"
         },
         {
           "path": "services/checkout-api/src/store-promotions/http.ts",
@@ -106,7 +106,7 @@
       "changes": [
         {
           "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
-          "digest": "2d1d14acdc80fb8bff69b24186d04f93c5dbc641fa5412eafdb3a69841005ff9"
+          "digest": "c112a166994025f0d49c511048b2f278c8f4a58371d072fa8e9dda6441101a58"
         },
         {
           "path": "apps/admin/src/features/customer-marketing/campaign-editor.tsx",
@@ -138,7 +138,7 @@
         },
         {
           "path": "services/checkout-api/src/execution-runtime.ts",
-          "digest": "21bd45612c8d0e1d426ad19358017e2499a826edc026536b183791a3b1570737"
+          "digest": "9625aa96391ead613ad708c329b6576c07bd9473d605ad52d08ede076743c617"
         }
       ]
     }
