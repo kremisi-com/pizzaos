@@ -103,6 +103,35 @@ describe.skipIf(!databaseUrl)("platform integrations public contract (isolated P
     await expect(service.assertEnabled("marketing_email", "other@example.test")).rejects.toMatchObject({ code: "service_unavailable" });
   });
 
+  it.each(["operational_email", "marketing_email"])("rejects malformed %s recipients atomically and preserves valid address preconditions", async id => {
+    // Both adapters are configured so missing provider requirements cannot mask recipient validation.
+    const configured = createPlatformIntegrations({ pool, environment: "test", superadminEmails: [admin.email], definitions: definitions.map(item => ({ ...item, requirements: [] })) });
+    const before = await configured.get(admin);
+    await expect(configured.save(admin, id, {
+      mode: { expected: "disabled", value: "testing" },
+      testRecipients: { expected: [], value: ["valid@example.test", "not-an-email"] },
+    })).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await configured.get(admin)).toEqual(before);
+
+    const valid = ["Allowed+tag@Example.test", "second@example.test"];
+    await configured.save(admin, id, { testRecipients: { expected: [], value: valid } });
+    expect((await configured.get(admin)).integrations.find(item => item.id === id)?.settings).toMatchObject({ mode: "disabled", testRecipients: valid });
+    await expect(configured.save(admin, id, { testRecipients: { expected: valid, value: ["replacement@example.test"] } })).resolves.toBeDefined();
+  });
+
+  it("rejects non-E164 phone recipients atomically even while disabled", async () => {
+    const before = await service.get(admin);
+    await expect(service.save(admin, "phone", {
+      testRecipients: { expected: [], value: ["+393332222222", "3331111111"] },
+      monthlyBudgetCents: { expected: 0, value: 100 },
+    })).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await service.get(admin)).toEqual(before);
+    const valid = ["+393332222222"];
+    await service.save(admin, "phone", { testRecipients: { expected: [], value: valid } });
+    expect((await service.get(admin)).integrations.find(item => item.id === "phone")?.settings).toMatchObject({ mode: "disabled", testRecipients: valid });
+    await expect(service.save(admin, "phone", { testRecipients: { expected: valid, value: ["+447700900123"] } })).resolves.toBeDefined();
+  });
+
   it("forbids testing mode in production", async () => {
     const production = createPlatformIntegrations({ pool, environment: "production", superadminEmails: [admin.email], definitions });
     await expect(production.save(admin, "stripe", { mode: { expected: "disabled", value: "testing" } })).rejects.toMatchObject({ code: "invalid_input" });

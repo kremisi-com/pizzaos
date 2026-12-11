@@ -3,7 +3,7 @@
   "decisions": [
     {
       "feature": "Verifica telefono SMS/WhatsApp e gestione estendibile integrazioni piattaforma",
-      "reason": "Configurazione riservata alla console superadmin; codice di verifica inserito dal cliente nel flusso account. Le operazioni MCP esistenti riusano i controlli autorevoli del servizio; nessun nuovo tool o scope.",
+      "reason": "Configurazione riservata alla console superadmin; codice di verifica inserito dal cliente nel flusso account. Le operazioni MCP esistenti riusano i controlli autorevoli del servizio; nessun nuovo tool o scope. I destinatari telefonici ed email di collaudo sono validati atomicamente senza normalizzazioni nascoste.",
       "coverage": "panel",
       "tools": [],
       "changes": [

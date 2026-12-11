@@ -126,6 +126,10 @@ export function createPlatformIntegrations(options: {
         if (id === "phone" && next.testRecipients.some(value => !/^\+[1-9]\d{7,14}$/.test(value))) {
           throw new OrderingError("invalid_input", "Per il collaudo telefono usa numeri internazionali senza spazi, con prefisso +.");
         }
+        if (["operational_email", "marketing_email"].includes(id)
+          && next.testRecipients.some(value => !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value))) {
+          throw new OrderingError("invalid_input", "Inserisci indirizzi email validi per i destinatari di collaudo.");
+        }
         if (next.mode !== "disabled" && requirements(id, next).length) throw new OrderingError("invalid_input", "Completa i requisiti prima di attivare l’integrazione.");
         if (!same(current, next)) {
           await connection.query(`INSERT INTO pizzaos_platform_integrations(id,settings) VALUES($1,$2)
