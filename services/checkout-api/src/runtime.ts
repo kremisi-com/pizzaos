@@ -28,6 +28,10 @@ import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createMcpIdentity } from "./mcp/oauth";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
+import { customerMcpMetadataPath, customerMcpPath } from "./mcp/customer/contract";
+import { registerCustomerMcp } from "./mcp/customer/http";
+import { createAssistedOrdering } from "./mcp/customer/ordering";
+import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
 
 /** HTTP composition; durable steps use execution-runtime without importing this module. */
@@ -41,6 +45,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const { adminOrigin, stripeConfiguration } = restaurantStripeConfiguration(env, config);
     const mcpEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true";
     const mcpOrigin = mcpEnabled ? new URL(env.PIZZAOS_MCP_ORIGIN ?? "") : undefined;
+    const assistedStores = env.PIZZAOS_MCP_CUSTOMER_STORE_IDS?.trim();
+    const assistedStoreIds = assistedStores === "*" ? "all" : new Set(assistedStores?.split(",").map(id => id.trim()).filter(Boolean));
     if (mcpOrigin && (mcpOrigin.protocol !== "https:" || mcpOrigin.href !== mcpOrigin.origin + "/"
       || !config.orderingDomain || !adminOrigin || !config.origins.includes(adminOrigin))) {
       throw new Error("Configurazione del server MCP PizzaOS non valida.");
@@ -58,7 +64,17 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
       return event;
     };
-    const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: mcpOrigin ? MCP_PUBLIC_ROUTES : undefined,
+    const customerIssuer = config.orderingAuthOrigin;
+    const orderingDomain = config.orderingDomain;
+    const assistedOrdering = mcpOrigin && customerIssuer && orderingDomain && (assistedStoreIds === "all" || assistedStoreIds.size)
+      ? createAssistedOrdering({ service, repository: createAssistedCartRepository(pool), domain: orderingDomain, storeIds: assistedStoreIds })
+      : undefined;
+    const publicMcpRoutes = new Set(mcpOrigin ? MCP_PUBLIC_ROUTES : []);
+    if (assistedOrdering) {
+      publicMcpRoutes.add(customerMcpPath);
+      publicMcpRoutes.add(customerMcpMetadataPath);
+    }
+    const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
       customerContacts: createPostgresCustomerContacts(pool), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
@@ -95,6 +111,14 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         sandboxOrders: configureSandboxOrders(config, env, pool, stripe, operational.delivery),
         buildRevision: env.PIZZAOS_RELEASE_SHA ?? env.VERCEL_GIT_COMMIT_SHA
       });
+      if (assistedOrdering && customerIssuer) {
+        const resource = new URL(customerMcpPath, mcpOrigin).href;
+        const customer = createMcpIdentity({
+          pool: oauthPool, auth, service, adminOrigin: customerIssuer, resource, authSecret: config.authSecret, audience: "customer",
+        });
+        customer.register(app);
+        registerCustomerMcp(app, { resource, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
+      }
     }
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });

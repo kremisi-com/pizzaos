@@ -1,5 +1,7 @@
 # Lavoro residuo e criteri di rilascio
 
+Ordini avviati con Dot: collaudare il collegamento al plugin cliente e l'apertura del carrello sul dominio della sede dopo l'abilitazione sandbox. Preparare la pubblicazione nella directory quando l'ambiente operativo è disponibile, poi implementare il flusso di conferma e ripresa per Muse. [Flusso](flows/customer-ordering-and-payment.md#ordini-avviati-con-dot).
+
 Promozioni attivabili della sede: il [flusso proprietario](flows/promotions-and-loyalty.md#promozioni-attivabili-della-sede) comprende editor Marketing, immagini AI, pubblicazione esplicita, carosello/elenco/dettaglio e attivazioni personali prodotto/Menu/Box. [Avanzamento e verifiche dell'incremento](../design/2026-12-04-store-promotions/design.md). Le condizioni confermate restano valide fino all'invio; provider AI reale e rilascio coordinato richiedono evidenza online separata, non attestata dalle prove locali.
 
 Preparazione ingredienti e suggerimenti sul pubblicato: incremento locale del 4 dicembre 2026, con tre schermate e scritture condizionali; impasto consigliato escluso per pizze usate da Menu/Box. [Riesame e limiti](../design/2026-12-04-ingredient-preparation/REVIEW.md). Rilascio e verifica online non attestati da questo incremento.

@@ -5,7 +5,7 @@ import Fastify, { LogController, type FastifyRequest, type FastifyBaseLogger } f
 import { randomUUID } from "node:crypto";
 import { classifyFailure, createDiagnostics, type Diagnostics } from "./diagnostics";
 import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, STORE_LOGO_MAX_ZOOM, STORE_LOGO_MIN_ZOOM, isIngredientPreparation, isStoreLogoCrop } from "@pizzaos/domain";
-import type { IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
+import type { AssistedCartPreview, IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { DeliveryAddressAutocomplete, DeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
@@ -38,6 +38,7 @@ export interface OrderingHttpOptions {
   beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
   menuImages?: MenuImages;
   customerContacts?: CustomerContactRepository;
+  assistedCarts?: { read(customerId: string, storeId: string, id: string): Promise<AssistedCartPreview | null> };
 }
 
 const deliveryAddressSearch = "/v1/pilot/stores/:id/delivery-address-search";
@@ -196,6 +197,21 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const actor = await authenticate(request);
     return requestSites.has(request) ? { actor, superadmin: false, storeIds: [] } : service.session(actor);
   });
+  if (options.assistedCarts) {
+    const assistedCarts = options.assistedCarts;
+    app.get<{ Params: { id: string } }>("/v1/pilot/assisted-carts/:id", async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      const site = requestSites.get(request);
+      const { id } = request.params;
+      const unavailable = () => new OrderingError("not_found", "Carrello non disponibile o scaduto.");
+      if (!site || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw unavailable();
+      const actor = await authenticate(request);
+      if (!actor) throw new OrderingError("unauthorized", "Accedi per aprire il carrello.");
+      const preview = await assistedCarts.read(actor.id, site.storeId, id);
+      if (!preview) throw unavailable();
+      return preview;
+    });
+  }
   app.get("/v1/pilot/stores", async request => {
     const site = requestSites.get(request);
     const publicOrigin = options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin;

@@ -83,6 +83,41 @@ test("il dominio non associato mostra il messaggio e il pilota conserva la selez
   await expect(selector.getByRole("option", { name: "Napoli" })).toBeAttached();
 });
 
+test("riprende un carrello assistito sul dominio della sede per ritiro e consegna", async ({ context, page, request }) => {
+  const headers = { origin: admin, "x-pizzaos-origin": admin,
+    "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", cookie: "pizzaos-e2e-actor=superadmin" };
+  const route = `${service}/v1/pilot/stores/roma`;
+  const current = await request.get(route, { headers });
+  expect(current.ok()).toBe(true);
+  const store = await current.json() as IndividualStore;
+  if (!store.orderingSubdomain) {
+    const saved = await request.put(route, { headers, data: { ...store, orderingSubdomain: "lapizzaspeciale" } });
+    expect(saved.ok()).toBe(true);
+  }
+  await context.route(url => /(^|\.)(googletagmanager|google-analytics|clarity)\.com$/.test(url.hostname), route => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  const base = `${assigned}/ordina/carrello/assistito/2679d6cb-4531-487d-bd1f-6193f34d093`;
+  await page.goto(base + "0");
+  await expect(page.getByRole("link", { name: "Accedi", exact: true }).last()).toHaveAttribute("href", /ritorno=/);
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "bob", url: assigned, httpOnly: true, secure: true }]);
+  await page.reload();
+  await expect(page.getByText("Il carrello è scaduto o non è disponibile per questo account.")).toBeVisible();
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: assigned, httpOnly: true, secure: true }]);
+  let submissions = 0;
+  page.on("request", item => { if (item.method() === "POST" && item.url().endsWith("/checkouts")) submissions++; });
+  for (const [suffix, mode] of [["0", "pickup"], ["1", "delivery"]]) {
+    await page.goto(base + suffix);
+    await expect(page.getByRole("heading", { name: "Carrello preparato con ChatGPT" })).toBeVisible();
+    await expect(page.getByText("2 × Pizza", { exact: true })).toBeVisible();
+    const confirm = page.getByRole("button", { name: mode === "pickup" ? "Usa questo carrello" : "Sostituisci carrello" });
+    await confirm.click();
+    await expect(page).toHaveURL(`${assigned}/ordina/carrello`);
+    const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart);
+    expect(draft).toMatchObject({ storeId: "roma", mode, lines: [{ productId: "pizza", quantity: 2 }] });
+  }
+  expect(submissions).toBe(0);
+});
+
 test("Bella Napoli conserva il pilota fino all’assegnazione e poi apre solo la sede Napoli", async ({ page, context }) => {
   await page.goto(`${legacy}/`);
   await expect(page).toHaveURL(`${legacy}/`);

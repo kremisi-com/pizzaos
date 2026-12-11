@@ -1,4 +1,4 @@
-import type { CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualAvailability } from "@pizzaos/domain";
+import type { AssistedCartPreview, CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualAvailability } from "@pizzaos/domain";
 
 function availabilityPayload(value: unknown): IndividualAvailability | undefined {
   if (!value || typeof value !== "object" || !("storeId" in value) || typeof value.storeId !== "string"
@@ -49,6 +49,10 @@ async function request<T>(path: string, method = "GET", body?: unknown, signal?:
 
 export function createCustomerDeliveryTrackingApi(): CustomerDeliveryTrackingApi {
   return { read: (orderId, signal) => request(`/orders/${encodeURIComponent(orderId)}/tracking`, "GET", undefined, signal) };
+}
+
+export function readAssistedCart(id: string, signal?: AbortSignal): Promise<AssistedCartPreview> {
+  return request(`/assisted-carts/${encodeURIComponent(id)}`, "GET", undefined, signal);
 }
 
 export function createCustomerTipApi(): CustomerTipApi {

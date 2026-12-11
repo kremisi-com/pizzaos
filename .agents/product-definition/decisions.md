@@ -1,5 +1,9 @@
 # Decisioni di prodotto
 
+## Ordini avviati con Dot
+
+Andrea approva Dot come primo canale cliente per ritiro e consegna in tutte le sedi pubblicate e ordinabili del pilota test. L'account PizzaOS si collega al momento di preparare il carrello. Il sito della sede riprende la bozza, raccoglie l'indirizzo e gestisce conferma e pagamento. Il primo incremento operatore consolida i tool esistenti e la verifica di copertura in CI. L'integrazione Muse segue in un incremento dedicato. [Flusso cliente](flows/customer-ordering-and-payment.md#ordini-avviati-con-dot).
+
 ## Foto AI dal menu pubblicato — 9 dicembre 2026
 
 Andrea richiede **Genera con AI** anche nella scheda del prodotto pubblicato. L'anteprima resta privata. **Usa questa immagine** sostituisce la foto pubblica con un salvataggio esplicito, mantenendo gli ordini attivi. [Flusso](flows/menu-ordering.md#generazione-delle-foto-del-catalogo) · [Progettazione](../design/2026-12-09-foto-ai-menu-pubblicato/design.md)

@@ -1,0 +1,1 @@
+- [x] **customer-ordering**: consultazione pubblica, preparazione e recupero della bozza cliente, collegamento Dot e gate MCP.

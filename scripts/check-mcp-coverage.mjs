@@ -4,11 +4,12 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MCP_TOOL_NAMES } from "../services/checkout-api/src/mcp/registry.ts";
+import { CUSTOMER_MCP_TOOL_NAMES } from "../services/checkout-api/src/mcp/customer/registry.ts";
 
 const directory = ".agents/product-definition/mcp-coverage";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const statuses = new Set(["exposed", "panel", "deferred"]);
-const knownTools = new Set(MCP_TOOL_NAMES);
+const knownTools = new Set([...MCP_TOOL_NAMES, ...CUSTOMER_MCP_TOOL_NAMES]);
 const productRoots = /^(apps\/[^/]+\/(?:app|src)\/|services\/[^/]+\/src\/|packages\/[^/]+\/src\/)/;
 const workspaceManifest = /^(apps|services|packages)\/[^/]+\/package\.json$/;
 

@@ -1,0 +1,30 @@
+import type { IndividualCart, IndividualProduct, IndividualSlot } from "@pizzaos/domain";
+
+type Store = { id: string; name: string; address?: string; url: string };
+type PublishedProduct = Pick<IndividualProduct, "id" | "name" | "description" | "priceCents" | "available" | "allergens" | "options">;
+type PublicSlot = Omit<IndividualSlot, "capacity">;
+type Choice = { optionId: string; quantity: number };
+type MealChoice = { stepId: string; productId: string; removedIngredientIds?: string[]; quantity?: number; doughOptionId?: string };
+type Line = {
+  productId: string; quantity: number; kind?: "product" | "pizza_taste" | "pizza_formula";
+  optionIds?: string[]; selections?: Choice[]; mealSelections?: MealChoice[];
+};
+type Request = { requestId: string; storeId: string; mode: "pickup" | "delivery"; slotId?: string; lines: Line[] };
+type Summary = {
+  id: string; expiresAt: string; currency: "EUR"; subtotalCents: number;
+  lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[] }[];
+};
+
+/** Search open sandbox sites anonymously. */
+declare function search_stores(input: { query?: string }): Promise<{ stores: Store[] }>;
+
+/** Read the published catalog, disclosed allergens and available slots. */
+declare function get_menu(input: { storeId: string }): Promise<{
+  store: Store; products: PublishedProduct[]; slots: PublicSlot[]; deliveryAvailable: boolean; allergenNotice?: string;
+}>;
+
+/** With the customer's permission, replay identical requests or persist a cart for 24 hours. */
+declare function prepare_cart(input: Request): Promise<Summary & { url: string }>;
+
+/** Read using the owner account and the assigned storefront. */
+declare function readAssistedCart(id: string): Promise<Summary & { cart: IndividualCart }>;

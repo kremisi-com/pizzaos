@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import { Pool } from "pg";
 import type Stripe from "stripe";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activateOrderingEntityStorage, convertOrderingStorage, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { entityRealtimeSchemaSql } from "./realtime/repository";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
@@ -24,6 +24,10 @@ const now = new Date("2026-12-10T09:00:00.000Z");
 const merchant = "acct_MerchantA";
 const operator = { id: "operator", name: "Operatore", email: "operator@example.test" };
 const legacyOwner = { id: "legacy-owner", name: "Titolare", email: "legacy-owner@example.test" };
+
+// Keep Stripe's real-time idempotency window aligned with the ordering fixture clock.
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(now.getTime()); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 function customer(id: string): IndividualActor {
   return { id, name: `Cliente ${id}`, email: `${id}@example.test` };

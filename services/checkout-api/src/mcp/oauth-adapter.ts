@@ -9,8 +9,10 @@ const digest = (id: string) => createHash("sha256").update(id).digest("hex");
 export function createOAuthAdapter(
   database: () => Pick<Pool, "query">,
   kind: string,
-  lockDotGrant?: (grantId: string) => Promise<void>
+  lockDotGrant?: (grantId: string) => Promise<void>,
+  audience = ""
 ): Adapter {
+  const recordKind = audience + kind;
   const key = (id: string) => protectedIds.has(kind) ? digest(id) : id;
 
   return {
@@ -20,12 +22,12 @@ export function createOAuthAdapter(
       const expiry = payload.exp ?? Math.floor(Date.now() / 1000) + (expiresIn ?? 3600);
       await database().query(`INSERT INTO pizzaos_mcp_oauth_records(kind,id,document,expires_at) VALUES($1,$2,$3,to_timestamp($4))
         ON CONFLICT(kind,id) DO UPDATE SET document=EXCLUDED.document,expires_at=EXCLUDED.expires_at`,
-      [kind, key(id), JSON.stringify(document), expiry]);
+      [recordKind, key(id), JSON.stringify(document), expiry]);
     },
     async find(id) {
       const read = () => database().query<{ document: AdapterPayload }>(
         "SELECT document FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND id=$2 AND expires_at>clock_timestamp()",
-        [kind, key(id)]);
+        [recordKind, key(id)]);
       let { rows: [record] } = await read();
       if (lockDotGrant && protectedIds.has(kind) && record?.document.clientId === dotClientId && record.document.grantId) {
         await lockDotGrant(record.document.grantId);
@@ -36,7 +38,7 @@ export function createOAuthAdapter(
     async findByUid(uid) {
       const { rows } = await database().query<{ document: AdapterPayload }>(
         "SELECT document FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND document->>'uid'=$2 AND expires_at>now()",
-        [kind, uid]);
+        [recordKind, uid]);
       return rows[0]?.document;
     },
     async findByUserCode() { return undefined; },
@@ -55,14 +57,14 @@ export function createOAuthAdapter(
           expires_at=target.retention
         FROM target
         WHERE record.kind=$1 AND record.id=target.id AND record.expires_at>clock_timestamp() AND NOT record.document ? 'consumed'`,
-      [kind, key(id), dotClientId]);
+      [recordKind, key(id), dotClientId]);
       if (rowCount !== 1) throw new errors.InvalidGrant("Concessione già usata o scaduta.");
     },
     async destroy(id) {
-      await database().query("DELETE FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND id=$2", [kind, key(id)]);
+      await database().query("DELETE FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND id=$2", [recordKind, key(id)]);
     },
     async revokeByGrantId(grantId) {
-      await database().query("DELETE FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND document->>'grantId'=$2", [kind, grantId]);
+      await database().query("DELETE FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND document->>'grantId'=$2", [recordKind, grantId]);
     }
   };
 }

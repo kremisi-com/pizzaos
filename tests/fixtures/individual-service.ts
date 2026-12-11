@@ -147,6 +147,17 @@ const engagement = createCustomerEngagementService({ repository: engagementRepos
     setTimeout(() => { void engagement.dispatch(storeId, campaignId); }, Math.max(50, Date.parse(at) - Date.now())); }
 });
 const app = buildOrderingApp({ service,
+  assistedCarts: {
+    async read(customerId, storeId, id) {
+      if (customerId !== "alice" || storeId !== "roma" || !["2679d6cb-4531-487d-bd1f-6193f34d0930", "2679d6cb-4531-487d-bd1f-6193f34d0931"].includes(id)) return null;
+      return {
+        id, expiresAt: new Date(Date.now() + 60_000).toISOString(), currency: "EUR", subtotalCents: 1600,
+        lines: [{ productId: "pizza", name: "Pizza", unitCents: 800, quantity: 2, optionIds: [] }],
+        cart: { storeId, mode: id.endsWith("0") ? "pickup" : "delivery", slotId: null, notes: "",
+          lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }] },
+      };
+    },
+  },
   async deliveryAddressLocation({ latitude, longitude }) {
     return latitude === 41.901 && longitude === 12.501
       ? { text: "Via Verdi 10, Roma", latitude: 41.902, longitude: 12.502 } : null;

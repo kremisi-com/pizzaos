@@ -29,6 +29,14 @@ Lo staging del rilascio coordinato passa a ciascun deployment API del pilota `PI
 
 Applicare la [procedura di rilascio coordinato](pilot-operations.md#rilascio-coordinato-con-github-actions) con migrazione e verifica del database effettivo. Il progetto Vercel servito dagli alias operativi usa l’ambiente PizzaOS `test`. L’abilitazione del MCP è limitata a quel valore. Per disabilitarlo impostare `PIZZAOS_MCP_ENABLED=false` nel comando di staging dell’API e ripetere il rilascio coordinato.
 
+## Ordini avviati con Dot
+
+Il rilascio coordinato del pilota test imposta `PIZZAOS_MCP_CUSTOMER_STORE_IDS=*` per tutte le sedi pubblicate che accettano ordini e hanno un sottodominio assegnato. Il runtime accetta anche una lista di ID separati da virgole per prove ristrette. Il rilascio API/Client applica la migrazione e usa `PIZZAOS_ORDERING_AUTH_ORIGIN` come origine canonica del Client. Senza sedi configurate la superficie cliente è disattivata.
+
+Nel plugin personalizzato ChatGPT usare `https://api.pizzaos.app/mcp/customer` con autenticazione mista (OAuth o anonima) e CIMD. Verificare che Dot legga sedi e menu prima di collegare un account. Chiedere di preparare un ritiro con una personalizzazione, connettere l'account cliente di prova e aprire il link del carrello ricevuto. Ripetere per la consegna e completare l'indirizzo sul sito. Usare soltanto la sede sandbox e il pagamento di test. Verificare che un secondo account riceva un carrello indisponibile e che un carrello già presente richieda conferma prima della sostituzione. Annotare versione, esiti e sede nel registro online.
+
+La pubblicazione nella directory ChatGPT richiede un ambiente operativo e la revisione del plugin. Per Muse serve un incremento con ripresa e conferma dell'ordine dopo i passaggi interattivi. [Revisione ChatGPT](https://developers.openai.com/plugins/deploy/submission) · [Linee guida Muse](https://platform.muse.ai/docs).
+
 ## Collaudo della versione pubblicata
 
 1. Collegarsi a Codex come superadmin. Annotare la versione restituita da `capabilities` e la SHA del rilascio. Cercare prima l’identificativo della sede di collaudo con `store_search`. Usare i contenuti fittizi già presenti nelle fixture PizzaOS e l’identificativo tecnico dedicato. Confermare l’indirizzo tramite i risultati della ricerca. Verificare che la palette sia impostata e gli ordini disattivati.

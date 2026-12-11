@@ -1,0 +1,8 @@
+# Requisiti
+
+- L'assistente consulta tutte le sedi pubblicate e ordinabili con sottodominio assegnato del pilota test, menu pubblicato, allergeni dichiarati, opzioni e fasce senza collegare l'account. Il cliente collega l'account soltanto per salvare la bozza. I tool operatore sono assenti dalla superficie cliente. Una credenziale operatore non abilita la scrittura cliente.
+- Dot prepara ritiro o consegna con prodotti e personalizzazioni. Il preventivo del carrello in chat comprende i prodotti. Indirizzo, totale di consegna, conferma e pagamento sono nel sito. Salvare la bozza non crea ordini, riserve, fasce occupate o tentativi di pagamento.
+- La bozza dura 24 ore. Una scrittura ripetuta dello stesso account con la stessa chiave e composizione restituisce la stessa ricevuta, anche dopo una risposta persa. Una composizione differente con la stessa chiave viene rifiutata. L'ordine delle proprietà JSON è irrilevante, quello delle righe è significativo.
+- La lettura non rinnova la scadenza. Il link può essere aperto soltanto con l'account dell'autore sulla sede assegnata. Un altro account, un'altra sede o un link scaduto ricevono lo stesso esito del riferimento inesistente.
+- Il cliente vede una preview. Accettare una bozza richiede un'azione esplicita, anche se il browser ha già un carrello. Un gruppo attivo, una modifica ordine o un pagamento da recuperare hanno precedenza. Se cambia il carrello durante la preview, il cliente vede il nuovo contesto prima di accettare.
+- La CI confronta entrambi i registri con i tool restituiti e impone una decisione sulla copertura per le funzionalità cambiate.

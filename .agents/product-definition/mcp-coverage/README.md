@@ -1,6 +1,6 @@
 # Decisioni sulla copertura MCP
 
-Ogni variazione che tocca una funzionalità richiede una decisione sulla sua copertura MCP. Il [registro dei tool](../../../services/checkout-api/src/mcp/registry.ts) associa ogni azione a un contratto, al flusso proprietario, ai permessi e alle prove. La prova del registro verifica anche l’elenco restituito da un client MCP.
+Ogni variazione che tocca una funzionalità richiede una decisione sulla sua copertura MCP. I registri [operatore](../../../services/checkout-api/src/mcp/registry.ts) e [cliente](../../../services/checkout-api/src/mcp/customer/registry.ts) associano ogni azione a un contratto, al flusso proprietario, ai permessi e alle prove. I test confrontano ciascun registro con l'elenco restituito da un client MCP.
 
 ## Registrare una decisione
 
@@ -17,4 +17,4 @@ node --test scripts/check-mcp-coverage.test.mjs
 pnpm --filter @pizzaos/checkout-api exec vitest run --config ../../vitest.config.ts src/mcp
 ```
 
-Il test del registro confronta le impronte di schema, permessi, prove collegate e contratti pubblici con `services/checkout-api/src/mcp/registry.test.contract.json`. Dopo una modifica intenzionale, allineare schemi e prove, verificare gli strumenti restituiti dal client e rigenerare il file impostando `PIZZAOS_WRITE_MCP_CONTRACT=1` per il solo test `src/mcp/registry.contract.test.ts`. Rieseguire il test con l’impostazione predefinita prima del commit.
+Il test di ciascun registro confronta schemi, permessi, prove collegate e contratti pubblici con il rispettivo `registry.test.contract.json`. Dopo una modifica intenzionale, allineare schemi e prove, verificare gli strumenti restituiti dal client e rigenerare il file impostando `PIZZAOS_WRITE_MCP_CONTRACT=1` per il solo test `registry.contract.test.ts` del registro interessato. Rieseguire il test con l’impostazione predefinita prima del commit.

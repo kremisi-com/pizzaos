@@ -297,6 +297,14 @@ Sul medesimo browser il draft recupera la garanzia con il tempo residuo. Alla sc
 
 La garanzia riguarda il listino. Scorte, fasce, consegna e benefici si verificano alle condizioni correnti. Un tentativo di pagamento già registrato usa l'importo originale anche se la garanzia scade durante l'autenticazione o il recupero. [Contratti e casi limite](../../design/2026-12-09-live-menu-prices/cart-prices/REQUIREMENTS.md).
 
+## Ordini avviati con Dot
+
+Nel pilota test, Dot consulta prima del login il menu pubblicato, gli allergeni dichiarati e le fasce di tutte le sedi pubblicate che accettano ordini e hanno un sottodominio assegnato. Quando il cliente chiede di preparare un carrello, ChatGPT ottiene il consenso dell'account PizzaOS per il solo salvataggio della bozza. Il risultato contiene il subtotale prodotti e un collegamento personale al sito della sede. La consegna richiede l'indirizzo sul sito, dove il cliente vede anche il totale definitivo. La bozza non crea ordini, riserve, tentativi di pagamento o garanzie di prezzo.
+
+Il servizio lega bozza, sede, account e chiave della richiesta in una scrittura atomica. Un retry identico entro le 24 ore recupera la stessa ricevuta, anche dopo una risposta persa. Cambiare composizione con la stessa chiave genera un conflitto. Un link scaduto, aperto da un altro account o su un'altra sede risulta indisponibile. Il sito presenta l'anteprima e richiede conferma per importarla. Un nuovo carrello comparso durante la rilettura richiede una nuova conferma. Un gruppo attivo, una modifica d'ordine o un pagamento da recuperare hanno precedenza. Menu, scorte e fasce possono cambiare dopo la preparazione. Il carrello e il checkout esistenti verificano di nuovo prezzi e disponibilità prima della conferma.
+
+Contratti indipendenti in `services/checkout-api/src/mcp/customer/*.contract.test.ts`. [Attivazione e collaudo Dot](../../../services/checkout-api/mcp-pilot.md#ordini-avviati-con-dot).
+
 ## Collaudo degli ordini tramite MCP
 
 L’operatore autorizzato della sede test può provare ritiro in contanti, ritiro carta e consegna carta con un cliente dedicato configurato nel server. Preventivo e checkout applicano disponibilità, riserve, fasce, costo e minimo di consegna canonici. La prova usa un UUID persistente e circoscritto alla sede e all’operatore. Dopo un esito incerto si rilegge la prova con lo stesso UUID. L’eventuale retry del checkout conserva impronta e input. Il collaudo crea ordini di test nello storico canonico e applica le normali transizioni su riserve e scorte.

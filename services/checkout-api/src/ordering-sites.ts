@@ -48,6 +48,7 @@ export function findOrderingSite(sites: OrderingSites, subdomain: string): Promi
 
 const pilot = "/v1/pilot";
 const customerRoutes = new Set([
+  `GET ${pilot}/assisted-carts/:id`,
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/stores`,
   `GET ${pilot}/orders`,
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`

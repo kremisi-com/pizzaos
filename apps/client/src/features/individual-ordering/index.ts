@@ -4,7 +4,7 @@ export type { ConfirmIndividualPayment } from "./components/individual-stripe-fi
 export type { IndividualOrderingBootstrap } from "./components/individual-ordering-screen";
 export { OrderSlotSelect } from "./components/order-slot-select";
 export { DeliveryAddressField, hasDeliveryPoint } from "./components/delivery-address-field";
-export { readIndividualDraft, acknowledgeIndividualDraft, writeIndividualDraft } from "./draft";
+export { readIndividualDraft, acknowledgeIndividualDraft, copyIndividualCart, writeIndividualDraft } from "./draft";
 export { readCheckoutAttempt } from "./checkout-attempt";
 export { IndividualAdditions } from "./components/individual-additions";
 export { beginOrderModification, readOrderModification, writeOrderModification, endOrderModification, ORDER_MODIFICATION_KEY } from "./order-modification";

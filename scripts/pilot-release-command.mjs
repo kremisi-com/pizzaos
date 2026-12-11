@@ -60,6 +60,7 @@ const ports = {
     const runtimeEnvironment = project.name === "pizzaos-api" && process.env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" ? [
       "--env", "PIZZAOS_MCP_ENABLED=true",
       "--env", "PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app",
+      "--env", "PIZZAOS_MCP_CUSTOMER_STORE_IDS=*",
       "--env", "PIZZAOS_RELEASE_SHA=" + sha
     ] : [];
     // Secret variables are intentionally non-exportable. Build remotely with

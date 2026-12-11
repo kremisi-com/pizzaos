@@ -12,6 +12,7 @@ import {
 import { createOperationalServices } from './pilot-extensions';
 import { resetDevelopmentData, type ResetDevelopmentDataOptions } from './reset-development-data';
 import { mcpOAuthSchemaSql } from './mcp/oauth-schema';
+import { assistedCartSchemaSql } from './mcp/customer/repository';
 
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL
   ?? 'postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test';
@@ -114,8 +115,11 @@ async function setup(active = true) {
   await pool.query('INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)', [JSON.stringify(initial())]);
   await pool.query(entityOrderingSchemaSql);
   await pool.query(mcpOAuthSchemaSql);
+  await pool.query(assistedCartSchemaSql);
   await pool.query(`INSERT INTO pizzaos_mcp_oauth_records(kind,id,document,expires_at)
     VALUES('AccessToken','fixture-token','{}',now()+interval '1 hour')`);
+  await pool.query(`INSERT INTO pizzaos_assisted_carts(id,customer_id,store_id,request_id,input,summary,expires_at)
+    VALUES(gen_random_uuid(),'4','A',gen_random_uuid(),'{}','{}',now()+interval '1 hour')`);
   for (const [index, email] of ['operator@example.test', 'rider@example.test', 'root@example.test', 'customer@example.test', 'other@example.test'].entries()) {
     const id = index + 1;
     await pool.query('INSERT INTO users(id,name,email) VALUES($1,$2,$3)', [id, `Identità ${id}`, email]);
@@ -275,7 +279,7 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     expect(after.users).toEqual(before.users!.filter(row => [1, 2, 3].includes((row as { id: number }).id)));
     expect(after.accounts).toEqual(before.accounts!.filter(row => [1, 2, 3].includes((row as { userId: number }).userId)));
     expect(after.ordering_menu_images).toEqual(before.ordering_menu_images!.filter(row => (row as { store_id: string }).store_id === 'A'));
-    for (const table of ['sessions', 'verification_token', 'pizzaos_mcp_oauth_records', 'customer_ordering_contacts', 'delivery_tracking', 'runtime_jobs', 'runtime_job_dispatches',
+    for (const table of ['sessions', 'verification_token', 'pizzaos_assisted_carts', 'pizzaos_mcp_oauth_records', 'customer_ordering_contacts', 'delivery_tracking', 'runtime_jobs', 'runtime_job_dispatches',
       'runtime_stripe_events', 'checkout_orders', 'payment_attempts', 'checkout_idempotency', 'ordering_entity_order_index',
       'ordering_entity_group_index', 'ordering_entity_group_members', 'ordering_entity_group_orders', 'ordering_entity_group_creations',
       'ordering_entity_provider_targets', 'ordering_entity_stock_reservations', 'ordering_entity_stock_totals',

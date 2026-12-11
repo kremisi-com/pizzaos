@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Avvio ordine cliente con Dot",
+      "reason": "Il MCP cliente consulta sedi e menu pubblicati e prepara bozze private. La conferma resta nel checkout PizzaOS. Il registro operatore conserva la propria risorsa.",
+      "coverage": "exposed",
+      "tools": [
+        "search_stores",
+        "get_menu",
+        "prepare_cart"
+      ],
+      "changes": [
+        {
+          "path": "apps/client/app/.well-known/oauth-authorization-server/route.ts",
+          "digest": "fc83192dc66d202eb8268d2b9df89654910fc7a9b660638971a8483ecb871c1a"
+        },
+        {
+          "path": "apps/client/app/oauth/mcp/customer/[...path]/route.ts",
+          "digest": "a5d3cbed8081da99c47910d34605f81b8919b59bd5304a1690c6e87d202eec0e"
+        },
+        {
+          "path": "apps/client/app/ordina/carrello/assistito/[id]/page.tsx",
+          "digest": "6a986ce2001fdd08565253f9d2a2150f6d8430ba166f7dedec215a4587a82974"
+        },
+        {
+          "path": "apps/client/app/ordina/collegamento/[id]/page.tsx",
+          "digest": "fef0c484bf08cdaf4e12ae776295d49bb4649d6a93023919aa96f64641fe3553"
+        },
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "60d6b05f99d6101eaf77253776218aacddf17e4ba00f85b24adf54e3628b385f"
+        },
+        {
+          "path": "apps/client/src/composition/assisted-cart-screen.tsx",
+          "digest": "dd6fae86f5daecbaac9bbf7aa551f461c5f0c8916e9d0a2ada2e8e46d74801e8"
+        },
+        {
+          "path": "apps/client/src/composition/assisted-cart.module.css",
+          "digest": "a2803ad6a7810b7a0d5e1ad4f09dd703a039a832181f07607c4ac1eaa541d2b7"
+        },
+        {
+          "path": "apps/client/src/composition/customer-oauth-proxy.ts",
+          "digest": "f6c6d0243afb62dc61966e70c6cb77a67c92da0a7a9f50cdb5e4903bf4521d6e"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/sign-in-screen.tsx",
+          "digest": "ec29f91aeb66b76d8202058a2c21f4b3b58eccb3ac73c8b922f84b875ff5621a"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/index.ts",
+          "digest": "03f2ad810b6c3a3fada73f3cc3c908f0556f14c6364a3d6d4142923065eeffcb"
+        },
+        {
+          "path": "packages/domain/src/assisted-cart.ts",
+          "digest": "177ee8749f78deab3d46ba9eb9fc5ff98fa1719033cab0bd06e46be05a55874a"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "016208bbd7041d5e53bc9fde2fa9b3aa3f94be6d0805e74b1ccf2114a46183ca"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "c37cc465b7ed67418930969d74d24244054bd8eb01063e01ca770a822cee1b28"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/schema.ts",
+          "digest": "0b6951f4248c8c7f39e2a8a41accc24721e34f8f7efbfeee1828255729471170"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "ee20815fc1e30a4f4188090f99ebb35c76ee7b5e792980c605cecb1ef58bbb7c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/contract.ts",
+          "digest": "c188a83a69a3a1af5ce3a106ced15a1a97e8164e4b9c87c7f1e50c5d44c4cc4b"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/http.ts",
+          "digest": "78f4f78b6db7cb225280bf6000c20c3942175148cb82753cd551d78211660cbf"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/ordering.ts",
+          "digest": "507299b1eee306f9feb0db14e65bbf4e922540c6e9e6bd5fe398920628b82e91"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/registry.ts",
+          "digest": "979d091dde887741db67f18a750e010b870036e189fa8c2c47ca8ea54aa3c350"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/repository.ts",
+          "digest": "b32c11b45ce9ebb72f80d968fea65e33b4eba439e303b890ed65e34ac87fd494"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-adapter.ts",
+          "digest": "b1221c8033626b8b4b96854610c4755c37c26474db05a35cf18a9cb7a428e88f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "99394ca291339ff49812b861a099e34e87a8a7b6098f1b2bfd37d910a4f3e5fc"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "9ea2070b47c98cc1df38e80caf6e77c64e9127faa7ea73e98132fac1158a88ba"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "e838296b51efca2039a35ce4c3cd0729ec7f7b9bc6a72d9e25fc26fd41531ce7"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "740b6579b7ef479620cbea01e16b576b5beff48e34e6052907de74a4925d1081"
+        }
+      ]
+    },
+    {
+      "feature": "Azzeramento dati di sviluppo",
+      "reason": "La pulizia della fixture rimuove anche le bozze assistite tramite il comando amministrativo.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "8890c274f58539cb9d9ad430826572adbb80a2d345fe5452da17fcd7cfac5ed6"
+        }
+      ]
+    }
+  ]
+}

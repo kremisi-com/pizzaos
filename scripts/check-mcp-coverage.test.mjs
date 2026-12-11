@@ -36,4 +36,5 @@ test("una decisione dichiarata deve citare tool esistenti, caso o motivazione", 
   assert.equal(validateDecisions("test", { ...document, decisions: [{ ...decision, coverage: "panel", tools: [] }] }).length, 1);
   const nextRoute = { path: "apps/admin/app/oauth/mcp/[...path]/route.ts", digest };
   assert.equal(validateDecisions("test", { ...document, decisions: [{ ...decision, changes: [nextRoute] }] }).length, 1);
+  assert.equal(validateDecisions("test", { ...document, decisions: [{ ...decision, tools: ["prepare_cart"] }] }).length, 1);
 });

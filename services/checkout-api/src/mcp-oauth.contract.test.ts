@@ -16,6 +16,8 @@ if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test")
 
 const issuer = "https://admin.pizzaos.app";
 const resource = "https://api.pizzaos.app/mcp";
+const customerIssuer = "https://client.pizzaos.app";
+const customerResource = "https://api.pizzaos.app/mcp/customer";
 const redirectUri = "http://127.0.0.1:49342/callback";
 const verifier = "pizzaos-test-mcp-pkce-code-verifier-64a8a-84961a997";
 const authSecret = "pizzaos-mcp-test-auth-secret-32-characters";
@@ -37,6 +39,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
   let app: FastifyInstance;
   let address: string;
   let verify: ReturnType<typeof createMcpIdentity>["verify"];
+  let verifyCustomer: ReturnType<typeof createMcpIdentity>["verify"];
   let actorId: string;
   let operator = true;
 
@@ -48,7 +51,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const account = await pool.query<{ id: number }>("INSERT INTO users(name,email) VALUES('Operatore','mcp-test@example.test') RETURNING id");
     actorId = String(account.rows[0].id);
     const auth = createOrderingAuth({
-      pool, secret: authSecret, proxySecret, origins: [issuer], emailFrom: "fixture@example.test",
+      pool, secret: authSecret, proxySecret, origins: [issuer, customerIssuer], emailFrom: "fixture@example.test",
       googleClientId: "test-google-id", googleClientSecret: "test-google-secret", smtpUrl: "smtp://127.0.0.1:0"
     });
     const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
@@ -62,6 +65,9 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     verify = authorization.verify;
     app = buildOrderingApp({ service, ...auth });
     authorization.register(app);
+    const customer = createMcpIdentity({ pool, auth, adminOrigin: customerIssuer, resource: customerResource, authSecret, service, audience: "customer" });
+    verifyCustomer = customer.verify;
+    customer.register(app);
     address = await app.listen({ host: "127.0.0.1", port: 0 });
   });
 
@@ -78,13 +84,13 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     return token;
   }
 
-  function browser(token?: string) {
+  function browser(token?: string, origin = issuer) {
     const cookies = new Map(token ? [[cookieName, token]] : []);
     return async (url: string, init?: RequestInit): Promise<Response> => {
-      const target = new URL(url, issuer);
-      expect(target.origin).toBe(issuer);
+      const target = new URL(url, origin);
+      expect(target.origin).toBe(origin);
       const headers = new Headers(init?.headers);
-      headers.set("x-pizzaos-origin", issuer);
+      headers.set("x-pizzaos-origin", origin);
       headers.set("x-pizzaos-proxy-secret", proxySecret);
       if (cookies.size) headers.set("cookie", [...cookies].map(([key, value]) => `${key}=${value}`).join("; "));
       const response = await fetch(`${address}${target.pathname}${target.search}`, { ...init, headers, redirect: "manual" });
@@ -128,6 +134,54 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const start = await anonymous(`/oauth/mcp/authorize?${new URLSearchParams(baseAuthorize)}`);
     const interaction = await anonymous(dest(start));
     expect(dest(interaction)).toMatch(/^\/accesso\?mcp=/);
+  });
+
+  it("collega un cliente senza accesso Admin e isola il gettone cliente da quello operatore", async () => {
+    const originalFetch = globalThis.fetch;
+    const stub = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if ((input instanceof Request ? input.url : String(input)) === chatGptClientId) return Response.json({
+        client_id: chatGptClientId, client_name: "ChatGPT", redirect_uris: [chatGptRedirectUri],
+        grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none",
+      });
+      return originalFetch(input, init);
+    });
+    operator = false;
+    try {
+      const login = browser(await seedSession(), customerIssuer);
+      const path = "/oauth/mcp/customer";
+      expect(await login(`${path}/metadata`).then(response => response.json())).toMatchObject({
+        issuer: customerIssuer, token_endpoint: `${customerIssuer}${path}/token`, scopes_supported: ["pizzaos:cart:prepare"],
+      });
+      const params = new URLSearchParams({ ...baseAuthorize, client_id: chatGptClientId, redirect_uri: chatGptRedirectUri,
+        resource: customerResource, scope: "pizzaos:cart:prepare" });
+      const guest = browser(undefined, customerIssuer);
+      const guestInteraction = await guest(dest(await guest(`${path}/authorize?${params}`)));
+      expect(new URL(dest(guestInteraction), customerIssuer).searchParams.get("ritorno")).toMatch(/^\/ordina\/collegamento\//);
+      const start = await login(`${path}/authorize?${params}`);
+      const authenticated = await login(dest(start));
+      const resume = await login(dest(authenticated));
+      const consent = dest(resume);
+      expect(await login(consent).then(response => response.text())).toContain("preparare carrelli");
+      const accepted = await login(consent, {
+        method: "POST", headers: { origin: customerIssuer }, body: new URLSearchParams({ decision: "allow" }),
+      });
+      const callback = new URL(dest(await login(dest(accepted))));
+      expect(callback.searchParams.get("iss")).toBe(customerIssuer);
+      const code = callback.searchParams.get("code");
+      expect(code).toBeTruthy();
+      const tokenResponse = await browser(undefined, customerIssuer)(`${path}/token`, { method: "POST", body: new URLSearchParams({
+        client_id: chatGptClientId, grant_type: "authorization_code", redirect_uri: chatGptRedirectUri, code: code ?? "",
+        code_verifier: verifier, resource: customerResource,
+      }) });
+      expect(tokenResponse.status).toBe(200);
+      const tokens = await tokenResponse.json();
+      expect(tokens).toMatchObject({ scope: "pizzaos:cart:prepare", access_token: expect.any(String) });
+      expect(await verifyCustomer(tokens.access_token)).toMatchObject({ id: actorId });
+      expect(await verify(tokens.access_token)).toBeNull();
+    } finally {
+      operator = true;
+      stub.mockRestore();
+    }
   });
 
   it("nega il consenso cross-origin e riusa l'identità autorevole fino a revoca o logout", async () => {

@@ -152,7 +152,7 @@ export type OAuthClientName = "Codex" | "ChatGPT";
 const htmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEntities[character]);
 
-export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[]): string {
+export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[], customer = false): string {
   const selector = stores ? `<label class="store" for="storeId">Sede
     <select id="storeId" name="storeId" required>
       <option value=""></option>
@@ -163,7 +163,7 @@ export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { i
     Il collegamento scade dopo 7 giorni senza rinnovi e al massimo dopo 30 giorni.
     Puoi revocarlo da <a href="/oauth/mcp/connections" target="_blank" rel="noopener">Collegamenti ChatGPT</a>.</p>` : "";
   return renderPage(`Collega ${clientName} a PizzaOS`, `
-    <p>Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.</p>
+    <p>${customer ? "Consenti a ChatGPT di preparare carrelli per il tuo account PizzaOS." : `Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.`}</p>
     ${policy}
     <form method="post">
       ${selector}
