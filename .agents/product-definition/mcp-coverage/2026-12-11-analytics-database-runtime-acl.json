@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Privilegi PostgreSQL del runtime Analytics & AI",
+      "reason": "La migrazione applica i privilegi previsti per le tabelle analytics. I flussi operatore e cliente conservano i contratti MCP esistenti.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "95c0b571e19b1428596037c15158c4fcb0ec0c9ae09131e93291a2d5e81fd5ec"
+        }
+      ]
+    }
+  ]
+}

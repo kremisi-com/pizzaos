@@ -140,6 +140,18 @@ describe("destinazione database attesa esplicitamente", () => {
 });
 
 describe("migrazione e verifica autorevole prima della pubblicazione", () => {
+  it("limita i grant predefiniti del provider sulle nuove tabelle analytics", async () => {
+    const { schema, owner, runtime } = await setup();
+    await owner.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}"
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${applicationRole}"`);
+    await migrateDatabase(owner, { applicationRole });
+    await expect(verifyDatabaseSchema(runtime, { applicationRole })).resolves.toBeUndefined();
+    await runtime.query(`INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)
+      SELECT epoch,1,'{}' FROM warehouse_source_state WHERE id=1`);
+    await expect(runtime.query("SELECT payload FROM warehouse_export_outbox")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("UPDATE warehouse_source_state SET bootstrapped_at=now()")).rejects.toMatchObject({ code: "42501" });
+  }, 20000);
+
   it("inserisce eventi analytics dal checkout e riserva lettura e conferma al worker", async () => {
     const { runtime, owner } = await installed();
     await runtime.query(`INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)

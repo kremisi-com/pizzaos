@@ -12,6 +12,12 @@ const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
 const failure = () => new Error("Schema o privilegi database non conformi al rilascio.");
 const validRole = (role: string) => /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(role) && role.toUpperCase() !== "PUBLIC";
 const databaseHost = (hostname: string) => hostname.endsWith(".neon.tech") ? hostname.replace(/-pooler(?=\.)/, "") : hostname;
+const analyticsRuntimeRestrictions = {
+  warehouse_source_state: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
+  analytics_store_brands: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
+  analytics_price_proposals: ["DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
+  warehouse_export_outbox: ["SELECT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
+} as const;
 
 export function validateDatabaseTarget(value: string, expected: { hostname: string; database: string }): void {
   try {
@@ -88,12 +94,7 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
   const schemaAccess = (await connection.query<{ allowed: boolean }>(
     "SELECT has_schema_privilege($1,$2,'USAGE') AND NOT has_schema_privilege($1,$2,'CREATE') AS allowed", [applicationRole, schema])).rows[0]?.allowed;
   if (!schemaAccess) throw failure();
-  for (const [table, forbidden] of [
-    ["warehouse_source_state", ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
-    ["analytics_store_brands", ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
-    ["analytics_price_proposals", ["DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]],
-    ["warehouse_export_outbox", ["SELECT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]]
-  ] as const) {
+  for (const [table, forbidden] of Object.entries(analyticsRuntimeRestrictions)) {
     const excess = await connection.query<{ forbidden: boolean }>(`SELECT EXISTS (
       SELECT 1 FROM unnest($3::text[]) p WHERE has_table_privilege($1,$2,p)
       OR CASE WHEN p IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN has_any_column_privilege($1,$2,p) ELSE false END
@@ -145,6 +146,9 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
     if (options.applicationRole !== undefined) {
       await configureOrderingApplicationRole(connection, options.applicationRole);
       const role = quote(options.applicationRole);
+      for (const [table, forbidden] of Object.entries(analyticsRuntimeRestrictions)) {
+        await connection.query(`REVOKE ${forbidden.join(",")} ON TABLE ${quote(table)} FROM ${role}`);
+      }
       for (const table of Object.keys(schemaContract).filter(table => !table.startsWith("ordering_entity_")
         && !["ordering_storage_control", "realtime_entity_state", "realtime_entity_values", "realtime_entity_grant_sources"].includes(table))) {
         if (["phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) {

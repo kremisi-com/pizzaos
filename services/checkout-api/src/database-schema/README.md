@@ -10,4 +10,6 @@ I wrapper automatici controllano inoltre hostname/database attesi espliciti. `sc
 
 Lo schema atteso in `contract.ts` si aggiorna insieme al SQL tramite `pnpm schema:contract:write`, con `PIZZAOS_TEST_DATABASE_URL` del solo PostgreSQL18 loopback `pizzaos_individual_test`. Il generatore crea uno schema temporaneo in una transazione annullata; `schema:contract:check` blocca la CI se il contratto non segue il SQL. Non eseguire il generatore sul cloud. Test indipendenti in `../database-schema.contract.test.ts`.
 
+Per le tabelle analytics, la migrazione revoca al ruolo applicativo i grant di tabella vietati dal contratto, anche quando il provider li assegna alla creazione tramite i privilegi predefiniti. La verifica controlla anche eventuali privilegi effettivi provenienti da altri ruoli.
+
 Comandi `migrate`, `schema:verify` e `release:database` dalla root del servizio. Configurazione e recupero dei deploy nel [runbook](../../pilot-operations.md#rilascio-coordinato-con-github-actions).
