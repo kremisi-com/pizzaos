@@ -7,6 +7,8 @@ export interface TimedOrder {
   ends: number;
   state: "onboard" | "underway" | "pending";
   receivedAt?: number;
+  /** Early pickup waits for every order collected at this stop. */
+  pickupNotBefore?: number;
 }
 
 export interface TimedInput {
@@ -16,6 +18,7 @@ export interface TimedInput {
   speedKmH: number;
   deliveryMinutes: number;
   pickupMinutes: number;
+  travelMinutes?(from: Coordinates, to: Coordinates): number | undefined;
   orders: readonly TimedOrder[];
 }
 
@@ -52,7 +55,7 @@ export interface TimedBenchmarkRow {
   lateMinutes: number;
 }
 
-type Step = { kind: "delivery"; order: TimedOrder } | { kind: "pickup"; ids: string[] };
+type Step = { kind: "delivery"; order: TimedOrder } | { kind: "pickup"; ids: string[]; notBefore?: number };
 type Protected = Map<string, { time: number; deadline: number }>;
 
 interface Candidate {
@@ -64,6 +67,7 @@ interface Candidate {
   lateTotal: number;
   pendingLateCount: number;
   pendingLateTotal: number;
+  suppliedTravel: number;
 }
 
 const epsilon = 1e-7;
@@ -82,14 +86,17 @@ function evaluate(input: TimedInput, steps: readonly Step[], protectedOrders: Pr
   let pendingLateCount = 0;
   let pendingLateTotal = 0;
   let harm = 0;
+  let suppliedTravel = 0;
   for (const step of steps) {
     const pickup = step.kind === "pickup";
     const ids = pickup ? step.ids : [step.order.id];
     const point = pickup ? input.store : step.order.point;
     const distance = distanceKm(previous, point);
-    const arrival = time + distance * 60 / input.speedKmH;
+    const duration = input.travelMinutes?.(previous, point) ?? distance * 60 / input.speedKmH;
+    if (input.travelMinutes) suppliedTravel += duration;
+    const arrival = time + duration;
     const handoff = arrival + (pickup ? input.pickupMinutes : input.deliveryMinutes);
-    time = pickup ? handoff : Math.max(step.order.starts, handoff);
+    time = pickup ? Math.max(arrival, step.notBefore ?? -Infinity) + input.pickupMinutes : Math.max(step.order.starts, handoff);
     const lateMinutes = !pickup && time - step.order.ends > epsilon ? time - step.order.ends : 0;
     const baseline = pickup ? undefined : protectedOrders.get(step.order.id);
     if (baseline && time - Math.max(baseline.time, baseline.deadline) > epsilon) {
@@ -108,7 +115,7 @@ function evaluate(input: TimedInput, steps: readonly Step[], protectedOrders: Pr
     totalDistance += distance;
     previous = point;
   }
-  return { steps, route: { legs, distanceKm: totalDistance, finish: time }, conflicts, harm, lateCount, lateTotal, pendingLateCount, pendingLateTotal };
+  return { steps, route: { legs, distanceKm: totalDistance, finish: time }, conflicts, harm, lateCount, lateTotal, pendingLateCount, pendingLateTotal, suppliedTravel };
 }
 
 function better(candidate: Candidate, current: Candidate): boolean {
@@ -119,6 +126,7 @@ function better(candidate: Candidate, current: Candidate): boolean {
     candidate.pendingLateTotal - current.pendingLateTotal,
     candidate.lateCount - current.lateCount,
     candidate.lateTotal - current.lateTotal,
+    candidate.suppliedTravel - current.suppliedTravel,
     candidate.route.distanceKm - current.route.distanceKm
   ];
   return (costs.find(cost => Math.abs(cost) > epsilon) ?? 0) < 0;
@@ -206,7 +214,11 @@ export function compareTimedRoutes(input: TimedInput): TimedComparison {
       return [step.order.id, { time: baseline.route.legs[index]!.time, deadline: step.order.ends }];
     })
   );
-  const pickup: Step = { kind: "pickup", ids: pending.map(order => order.id) };
+  const pickup: Step = {
+    kind: "pickup",
+    ids: pending.map(order => order.id),
+    notBefore: pending.reduce((latest, order) => Math.max(latest, order.pickupNotBefore ?? -Infinity), -Infinity)
+  };
   const existing = baseline.steps.slice(prefix.length);
   const newStops = [...pending].sort((a, b) => a.ends - b.ends).map(deliver);
   const variants = existing.length + newStops.length + 1 > exactLimit
@@ -275,7 +287,11 @@ export function benchmarkTimedRoutes(input: TimedInput, suggested: TimedRoute): 
     for (const leg of suggested.legs) {
       if (leg.kind === "pickup") {
         flush();
-        steps.push({ kind: "pickup", ids: leg.ids });
+        steps.push({
+          kind: "pickup",
+          ids: leg.ids,
+          notBefore: leg.ids.reduce((latest, id) => Math.max(latest, orders.get(id)?.pickupNotBefore ?? -Infinity), -Infinity)
+        });
         origin = leg.point;
       } else {
         const order = orders.get(leg.ids[0]!)!;

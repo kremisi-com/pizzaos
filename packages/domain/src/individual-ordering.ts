@@ -242,7 +242,16 @@ export interface IndividualAddition {
   stripeAccount?: string;
   reservationExpiresAt: string | null; reservationReleased: boolean; createdAt: string;
 }
+export interface IndividualFulfillmentWindow {
+  slotId: string;
+  slotStartsAt: string;
+  slotEndsAt?: string;
+  slotTimeZone?: string;
+}
 export interface IndividualOrder {
+  /** Confirmed operational window after a reschedule. Original quote stays immutable. */
+  fulfillmentWindow?: IndividualFulfillmentWindow;
+  operationalWorkManaged?: boolean;
   settlement?: import("./order-settlement").OrderSettlementSummary;
   id: string; storeId: string; customerId: string; cart: IndividualCart; quote: IndividualQuote;
   contact: { name: string; email: string; phone: string }; status: IndividualOrderStatus;
@@ -254,6 +263,10 @@ export interface IndividualOrder {
   stripeAccount?: string;
   refundAttempt: number; revision: number;
   additions?: IndividualAddition[];
+}
+/** The commitment used by operations and customer views. Older orders use the original quote. */
+export function fulfillmentWindow(order: Pick<IndividualOrder, "quote" | "fulfillmentWindow">): IndividualFulfillmentWindow {
+  return order.fulfillmentWindow ?? order.quote;
 }
 export interface IndividualCheckout {
   cart: IndividualCart; fingerprint: string; phone: string; method: "card" | "cash";

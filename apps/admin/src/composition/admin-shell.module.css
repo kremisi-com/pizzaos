@@ -304,6 +304,11 @@
 }
 
 .operationalHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 18px;
 }
 
@@ -317,6 +322,15 @@
 .operationalHeading p {
   margin: 8px 0 0;
   color: var(--pizzaos-color-foreground-muted);
+}
+
+.operationalBoardLink {
+  padding: 9px 13px;
+  color: var(--pizzaos-color-primary-foreground);
+  background: var(--pizzaos-color-primary);
+  border-radius: var(--pizzaos-radius-control);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .operationalSettings {

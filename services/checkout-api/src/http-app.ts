@@ -10,6 +10,7 @@ import type { DeliveryAddressAutocomplete, DeliveryAddressLocation } from "./del
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
+import { registerOperationalBoardRoutes } from "./operational-board-http";
 import { registerMenuRoutes } from "./menu-http";
 import { registerCustomerClassificationRoutes } from "./customer-classification";
 import { registerCustomerContactRoutes, type CustomerContactRepository } from "./customer-contact";
@@ -182,6 +183,12 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.addHook("preHandler", async request => {
     const site = requestSites.get(request);
     if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
+  });
+  if (service.operationalBoard) registerOperationalBoardRoutes(app, service.operationalBoard, async request => {
+    if (requestSites.has(request) || (options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin)) {
+      throw new OrderingError("forbidden", "Operazione riservata alla sede.");
+    }
+    return authenticate(request);
   });
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerCustomerClassificationRoutes(app, { service, authenticate });

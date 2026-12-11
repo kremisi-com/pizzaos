@@ -23,7 +23,8 @@ export async function importOrderingProjections(connection: OrderingSql, snapsho
     const needsWork = status === "pending_payment" || status === "awaiting_acceptance" || payment === "refund_pending"
       || status === "cancelled" && payment === "failed" && Boolean(order.providerIntentId)
       || additions.some(addition => ["processing", "requires_action", "refund_pending"].includes(text(addition.payment)));
-    orders.push({ id, store_id: storeId, customer_id: customerId, status, payment, slot_id: quote.slotId ?? null, slot_starts_at: quote.slotStartsAt ?? null,
+    const window = order.fulfillmentWindow ? object(order.fulfillmentWindow) : quote;
+    orders.push({ id, store_id: storeId, customer_id: customerId, status, payment, slot_id: window.slotId ?? null, slot_starts_at: window.slotStartsAt ?? null,
       created_at: order.createdAt ?? null, group_id: object(order.settlement).groupId ?? null, submitted_at: order.submittedAt ?? null, is_group: Boolean(order.settlement), needs_work: needsWork });
     if (typeof order.providerIntentId === "string" && order.providerIntentId) targets.push({ provider_id: order.providerIntentId, kind: "order", entity_id: id, related_id: "" });
     const active = !order.reservationReleased && status !== "completed" && status !== "cancelled";
@@ -32,7 +33,7 @@ export async function importOrderingProjections(connection: OrderingSql, snapsho
       if (typeof addition.providerIntentId === "string" && addition.providerIntentId) targets.push({ provider_id: addition.providerIntentId, kind: "order", entity_id: id, related_id: text(addition.id) });
       if (!addition.applied && !addition.reservationReleased) recipe(text(addition.id), "addition", storeId, object(object(object(snapshot.reservations)[text(addition.id)]).ingredients), id, null);
     }
-    if (status !== "cancelled" && payment !== "failed" && typeof quote.slotId === "string") slots.push({ order_id: id, store_id: storeId, slot_id: quote.slotId, starts_at: quote.slotStartsAt ?? null, active });
+    if (status !== "cancelled" && payment !== "failed" && typeof window.slotId === "string") slots.push({ order_id: id, store_id: storeId, slot_id: window.slotId, starts_at: window.slotStartsAt ?? null, active });
     if (status !== "cancelled") for (const coupon of array(object(quote.promotions).coupons)) if (typeof coupon.id === "string") coupons.push({ order_id: id, coupon_id: coupon.id, store_id: storeId, customer_id: customerId, state: status === "pending_payment" ? "reserved" : "consumed" });
   }
   const reservationGroups = new Map<string, string>();

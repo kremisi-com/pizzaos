@@ -1,6 +1,6 @@
 "use client";
 
-import { formatOrderWindow } from "@pizzaos/domain";
+import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder } from "@pizzaos/domain";
 import Image from "next/image";
 import { useState } from "react";
@@ -27,7 +27,7 @@ function queueKey(order: IndividualOrder, groups: GroupOperationalOrder[]) {
   return groupId ? `group:${groupId}` : `order:${order.id}`;
 }
 
-export function OperationalOrders({ orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund, dispatchApi, dispatchVersion }: {
+export function OperationalOrders({ orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund, dispatchApi, dispatchVersion, operationalBoard }: {
   orders: IndividualOrder[];
   groups?: GroupOperationalOrder[];
   products?: import("@pizzaos/domain").IndividualProduct[];
@@ -38,6 +38,7 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
   onRefund?: RefundGroup;
   dispatchApi?: DeliveryDispatchOptionsApi;
   dispatchVersion?: number;
+  operationalBoard?: { href: string; configured?: boolean };
 }) {
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
@@ -51,7 +52,11 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
       kind: "order", order, key: queueKey(order, groups), id: order.id, createdAt: order.createdAt,
       name: order.contact.name, phone: order.contact.phone, status: order.status,
       statusLabel: statusLabels[order.status], tone: tones[order.status],
-      window: formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone ?? timeZone),
+      window: formatOrderWindow(
+        fulfillmentWindow(order).slotStartsAt,
+        fulfillmentWindow(order).slotEndsAt,
+        fulfillmentWindow(order).slotTimeZone ?? timeZone
+      ),
       totalCents: order.quote.totalCents, paymentLabel: paymentLabels[order.payment],
       search: [order.id, order.contact.name, order.contact.phone, ...(order.settlement ? [order.settlement.groupId] : []),
         ...groups.filter(group => group.orderId === order.id || group.id === order.settlement?.groupId)
@@ -136,7 +141,8 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
         {selected.kind === "group"
           ? <OperationalGroupDetails key={selected.key} group={selected.group} products={products} busy={busy} onRefund={onRefund} />
           : <OperationalOrderDetails key={selected.order.id} order={selected.order} timeZone={timeZone} busy={busy} action={onAction}
-            dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
+            dispatchApi={dispatchApi} dispatchVersion={dispatchVersion} boardHref={operationalBoard?.href}
+            workManaged={selected.order.operationalWorkManaged || (selected.order.status === "accepted" && operationalBoard?.configured)}
             group={groups.find(group => group.orderId === selected.id || group.id === selected.order.settlement?.groupId)} onRefund={onRefund} />}
       </aside>}
     </div>

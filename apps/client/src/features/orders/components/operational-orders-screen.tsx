@@ -1,7 +1,7 @@
 "use client";
 
 import { PizzaLoading } from "@/features/loading";
-import { formatOrderWindow } from "@pizzaos/domain";
+import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -180,10 +180,11 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
       ? renderAdditions?.(order, readOrders) : null;
     const needsCard = (order.status === "pending_payment" && order.payment === "requires_action")
       || order.additions?.some(item => !item.applied && item.payment === "requires_action");
-    return <div className={styles.details}>
+    const effectiveWindow = fulfillmentWindow(order);
+  return <div className={styles.details}>
       <p>Codice Ordine:<br />{order.id}</p>
       <p>{paymentLabels[order.payment]}</p>
-      <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone)}</p>
+      <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(effectiveWindow.slotStartsAt, effectiveWindow.slotEndsAt, effectiveWindow.slotTimeZone)}</p>
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
       {open && trackingApi && session?.actor?.id === order.customerId && order.status === "out_for_delivery"
         && order.cart.mode === "delivery" && order.cart.address && (

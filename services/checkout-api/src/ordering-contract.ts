@@ -1,4 +1,6 @@
 import type { IndividualActor, IndividualApi, IndividualCart, IndividualCheckout, IndividualCheckoutResult, IndividualOrder, IndividualSlot, IndividualStore, IndividualSession, IndividualAction, IndividualQuote, IndividualAdditionQuote, IndividualAdditionRequest, IndividualLine, StoreAddressCandidate } from "@pizzaos/domain";
+import type { OperationalBoardApi, OperationalSettings, OperationalWork } from "@pizzaos/domain";
+import type { OperationalPlanningInput, OperationalRoadTime } from "./operational-planning";
 import type { FoodPreferences, MenuDraft, MenuWorkspace } from "@pizzaos/domain";
 import type { StoreAddressGeocoder } from "./store-address";
 import type { Diagnostics } from "./diagnostics";
@@ -13,6 +15,13 @@ export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from
 /** Frozen legacy evidence retained for the entity-storage migration; no runtime producer. */
 export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
+export interface ProductionOrder extends IndividualOrder {
+  production?: { routingToken: string; work: OperationalWork[] };
+  operationalSequence?: { departureId: string; position: number };
+}
+export type OperationalBoardService = {
+  [K in keyof OperationalBoardApi]: (actor: IndividualActor | null, ...args: Parameters<OperationalBoardApi[K]>) => ReturnType<OperationalBoardApi[K]>;
+};
 export interface OrderingState {
   storeClassification?: Record<string, import("@pizzaos/domain").CustomerClassificationWorkspace>;
   cartPriceWindows?: Record<string, PriceWindow>;
@@ -22,9 +31,9 @@ export interface OrderingState {
   providerCancellationConfirmations?: Record<string, true>;
   orderPush?: import("./order-push/contract").OrderPushState;
   groupPaymentNotifications?: GroupPaymentNotification[];
-  stores: Record<string, IndividualStore & { siteVisibility?: import("@pizzaos/domain").RestaurantSiteVisibility }>;
+  stores: Record<string, IndividualStore & { siteVisibility?: import("@pizzaos/domain").RestaurantSiteVisibility; operationalSettings?: OperationalSettings }>;
   memberships: { storeId: string; email: string }[];
-  orders: Record<string, IndividualOrder>;
+  orders: Record<string, ProductionOrder>;
   idempotency: Record<string, { hash: string; orderId: string }>;
   /** Frozen legacy fields; canonical transitions no longer append or increment them. */
   events: LegacyOrderingEvent[];
@@ -108,6 +117,7 @@ export interface SandboxOrderKey {
 }
 
 export interface OrderingService {
+  operationalBoard?: OperationalBoardService;
   customerClassification?: {
     classification(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;
     saveClassification(actor: IndividualActor | null, storeId: string, customerId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassification>;
@@ -167,6 +177,7 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  operationalRoadTimes?: (input: Pick<OperationalPlanningInput, "store" | "orders" | "riders" | "settings">) => Promise<OperationalRoadTime>;
   environment?: "test" | "production";
   demoImportSecret?: string;
   storeImages?: MenuImages;

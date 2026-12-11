@@ -22,3 +22,10 @@
 .order details { margin-top: 18px; }
 .order summary { cursor: pointer; color: var(--pizzaos-color-foreground); font-weight: 600; }
 .order .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+
+.boardLink {
+  display: inline-flex;
+  align-items: center;
+  color: var(--pizzaos-color-primary);
+  font-weight: 600;
+}

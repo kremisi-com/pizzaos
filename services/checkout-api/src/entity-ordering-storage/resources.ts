@@ -26,6 +26,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
     store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite", "site-visibility"],
     pricing: ["quote", "preflight", "cart-prices"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
+    "operational-board": ["read", "setup", "settings", "work", "depart", "reschedule"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
     group: ["read", "edit", "rename", "join", "transfer", "leave", "cancel", "close", "quote", "pay-share", "checkout", "recover", "refund", "settlement", "reconcile", "prices"],
     groups: ["operations"], promotions: ["configuration", "save-program", "save-coupon", "wallet", "completions", "automatic-coupon"], email: ["claim", "finalize", "status"], "email-list": ["overview"],
@@ -34,7 +35,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     maintenance: ["order-targets", "group-targets", "email-targets", "group-cleanup", "bootstrap", "import", "cleanup"]
   };
   if (!operations[input.kind]?.includes(input.operation)) throw orderingSelectionError();
-  const required: Partial<Record<OrderingSelection["kind"], readonly string[]>> = { preferences: ["customerId"], site: ["subdomain"], store: ["storeId"], pricing: ["storeId"], checkout: ["storeId"], order: ["orderId"], "group-context": ["storeId"], group: ["groupId"], groups: ["storeId"], promotions: ["storeId"], email: ["orderId", "recipientHash"], "email-list": ["storeId"], analytics: ["storeId"] };
+  const required: Partial<Record<OrderingSelection["kind"], readonly string[]>> = { "operational-board": ["storeId"], preferences: ["customerId"], site: ["subdomain"], store: ["storeId"], pricing: ["storeId"], checkout: ["storeId"], order: ["orderId"], "group-context": ["storeId"], group: ["groupId"], groups: ["storeId"], promotions: ["storeId"], email: ["orderId", "recipientHash"], "email-list": ["storeId"], analytics: ["storeId"] };
   const values = input as unknown as Record<string, unknown>;
   if (input.kind === "classification" && (typeof input.storeId !== "string" || !input.storeId)) throw orderingSelectionError();
   if (input.kind === "customer-of-month" && (typeof input.storeId !== "string" || !input.storeId)) throw orderingSelectionError();
@@ -63,7 +64,7 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
       add(mapRef("storeClassification", storeId), selection.kind === "classification" && selection.operation === "write" ? "exclusive" : "shared");
     }
     const maintenanceEdit = selection.kind === "maintenance" && ["cleanup", "import"].includes(selection.operation);
-    const edit = maintenanceEdit || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
+    const edit = maintenanceEdit || (selection.kind === "operational-board" && selection.operation === "settings") || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
     const awarding = selection.kind === "customer-of-month" && selection.operation === "award";
     add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
@@ -92,7 +93,8 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
   for (const [memberKey] of Object.entries(object(raw.customerMemberships))) add(mapRef("customerMemberships", memberKey));
   if (["checkout", "pricing", "group"].includes(selection.kind) && selection.actorId) for (const storeId of storeScopes) add(mapRef("customerMemberships", customerMembershipKey(selection.actorId, storeId)));
   for (const orderId of context.loadedOrderIds) {
-    add(mapRef("orders", orderId));
+    const capacityOnly = selection.kind === "operational-board" && selection.operation === "work" && selection.orderId !== orderId;
+    add(mapRef("orders", orderId), capacityOnly ? "shared" : "exclusive");
     const order = object(orders[orderId]);
     if (selection.kind === "order" && !["read", "authorize", "notes", "addition-quote"].includes(selection.operation) && typeof order.storeId === "string" && typeof order.customerId === "string") add({ namespace: "ordering-customer-completion", id: compositeId(order.storeId, order.customerId) });
   }
@@ -101,12 +103,22 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     if (created.collection === "orders" || created.collection === "groups") add(mapRef(created.collection, created.id));
     else if (created.ownerId) add(mapRef(created.collection === "additions" ? "orders" : "groups", created.ownerId));
   }
+  if (selection.kind === "operational-board") {
+    add({ namespace: "ordering-production", id: selection.storeId });
+    if (selection.operation === "reschedule" && selection.orderId && selection.slotId) {
+      const order = object(orders[selection.orderId]);
+      const current = object(order.fulfillmentWindow).slotId ?? object(order.quote).slotId;
+      add({ namespace: "ordering-slot", id: compositeId(selection.storeId, selection.slotId) });
+      if (typeof current === "string") add({ namespace: "ordering-slot", id: compositeId(selection.storeId, current) });
+    }
+  }
   const noEffects = selection.kind === "order" && ["notes", "read", "authorize", "addition-quote"].includes(selection.operation)
     || selection.kind === "group" && ["read", "rename", "edit", "quote", "close"].includes(selection.operation);
   if (!noEffects) for (const queue of Object.values(context.queues ?? {})) add({ namespace: `ordering-queue-${queue.kind}`, id: queue.id });
   const economicOrder = selection.kind === "order" && !["notes", "read", "authorize", "addition-quote"].includes(selection.operation);
   const economicGroup = selection.kind === "group" && !["read", "rename", "edit", "close", "quote"].includes(selection.operation);
-  const economic = economicOrder || economicGroup || selection.kind === "checkout" && selection.operation === "reserve";
+  const economic = economicOrder || economicGroup || selection.kind === "checkout" && selection.operation === "reserve"
+    || selection.kind === "operational-board" && ["work", "depart", "reschedule"].includes(selection.operation);
   if (selection.plan) {
     const storeId = "storeId" in selection && selection.storeId ? selection.storeId : Object.keys(stores)[0];
     if (!storeId) throw orderingSelectionError();
@@ -117,10 +129,12 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
   }
   if (economic) {
     for (const [orderId, inputOrder] of Object.entries(orders)) {
+      if (selection.kind === "operational-board" && selection.operation === "work" && selection.orderId !== orderId) continue;
       const order = object(inputOrder); const storeId = String(order.storeId); const quote = object(order.quote);
       const ownIds = [orderId, ...array(order.additions).map(addition => String(addition.id))];
       for (const ownerId of ownIds) for (const ingredientId of Object.keys(object(object(object(raw.reservations)[ownerId]).ingredients))) add({ namespace: "ordering-stock", id: compositeId(storeId, ingredientId) });
-      if (typeof quote.slotId === "string") add({ namespace: "ordering-slot", id: compositeId(storeId, quote.slotId) });
+      const slotId = object(order.fulfillmentWindow).slotId ?? quote.slotId;
+      if (typeof slotId === "string") add({ namespace: "ordering-slot", id: compositeId(storeId, slotId) });
       for (const coupon of array(object(quote.promotions).coupons)) if (typeof coupon.id === "string") add({ namespace: "ordering-coupon-use", id: compositeId(storeId, coupon.id) });
       if (typeof order.customerId === "string") add({ namespace: "ordering-wallet", id: compositeId(storeId, order.customerId) });
     }

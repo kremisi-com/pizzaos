@@ -353,3 +353,9 @@ Il server MCP test verifica il database effettivo prima di abilitare l’apertur
 Le [mance dopo la consegna](../../.agents/product-definition/flows/customer-ordering-and-payment.md#mancia-dopo-la-consegna) usano le API `/v1/pilot/orders/:id/tip` e `/v1/pilot/stores/:id/tips`, il registro SQL `delivery_tips` e il webhook firmato `/v1/stripe/connect-webhook`. [Proprietà del servizio e prove](src/delivery-tips/README.md) · [Configurazione operativa](pilot-operations.md#attivazione-delle-mance-stripe-connect).
 
 Le aggiunte del cliente sono ammesse fino a `accepted` incluso. Quote e invio verificano lo stato nella transazione autorevole; un delta irrisolto blocca anche `prepare`. I retry idempotenti conservano il recupero dopo il passaggio di stato. [Regole e regressioni](../../.agents/product-definition/flows/customer-ordering-and-payment.md#regole-di-modifica-approvate).
+
+## Visualizzazione Operativa
+
+`/v1/pilot/stores/:storeId/operational-board` restituisce il piano operatore. I suffissi `/settings`, `/orders/:orderId/work`, `/depart` e `/orders/:orderId/reschedule` gestiscono le transazioni di sede. Configurazione e lavorazioni sono conservate nelle entità canoniche esistenti. Il cambio di fascia aggiorna proiezioni di occupazione, orario cliente e outbox nella stessa transazione. [Flusso](../../.agents/product-definition/flows/operations-and-delivery.md#visualizzazione-operativa).
+
+`GOOGLE_ROUTES_API_KEY` configura una chiave server per Compute Route Matrix. In assenza della chiave o di una tratta valida il servizio applica la velocità di riserva della sede e contrassegna la stima. [Documentazione del provider](https://developers.google.com/maps/documentation/routes/compute_route_matrix).

@@ -1,0 +1,487 @@
+// @vitest-environment node
+
+import { randomUUID } from "node:crypto";
+import type { FastifyInstance, FastifyRequest, InjectOptions } from "fastify";
+import type {
+  IndividualActor,
+  IndividualCart,
+  IndividualOrder,
+  IndividualSlot,
+  OperationalBoard,
+  OperationalBoardOrder,
+  OperationalDepartment,
+  OperationalDepartureCommand,
+  OperationalSettingsPatch,
+  OperationalSetup,
+  OperationalWorkCommand,
+} from "@pizzaos/domain";
+import { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { databaseSchemaSql } from "./database-schema/schema";
+import { createDiagnostics } from "./diagnostics";
+import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-ordering-repository";
+import { buildOrderingApp } from "./http-app";
+import type { OrderingRepository } from "./ordering-contract";
+import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
+import { createOrderingService } from "./ordering-service";
+import { phoneVerificationSchemaSql } from "./phone-verification";
+import { cart, customer, fixture, operator, outsider, rider, root, store } from "./promotions/promotions.test-fixture";
+
+const actors = [root, operator, outsider, customer, rider];
+const baseUrl = "/v1/pilot/stores/store-a/operational-board";
+const settingsUrl = `${baseUrl}/settings`;
+const workUrl = (id: string) => `${baseUrl}/orders/${id}/work`;
+const ordersUrl = "/v1/pilot/orders?storeId=store-a";
+const minutes = (value: number) => value * 60_000;
+
+const fryer: OperationalDepartment = { id: "fritti", name: "Fritti", capacityGroup: "banco", minutes: 8, batchSize: null };
+const drinks: OperationalDepartment = { id: "bibite", name: "Bibite", capacityGroup: "banco", minutes: 2, batchSize: null };
+const address = { text: "Via Roma 10", latitude: 45.04, longitude: 9 };
+const applications: FastifyInstance[] = [];
+
+afterEach(async () => { await Promise.all(applications.splice(0).map(app => app.close())); });
+
+async function setup(slots?: IndividualSlot[], roadTimes?: Parameters<typeof createOrderingService>[0]["operationalRoadTimes"], repository?: OrderingRepository) {
+  const commerce = await fixture(repository);
+  const service = roadTimes ? createOrderingService({ ...commerce.options, operationalRoadTimes: roadTimes }) : commerce.service;
+  if (repository) await service.invite(root, "store-a", operator.email);
+  const current = await service.catalog("store-a", operator);
+  const configuration = store();
+  configuration.products[0] = { ...configuration.products[0], name: "Fritto" };
+  configuration.products[1] = { ...configuration.products[1], name: "Bibita" };
+  const windows = slots ?? configuration.slots.map(slot => ({ ...slot, endsAt: new Date(Date.parse(slot.startsAt) + minutes(10)).toISOString() }));
+  await service.saveStore(root, { ...configuration, configurationRevision: current.configurationRevision, slots: windows });
+  const api = client(service);
+  if (!repository) applications.push(api.app);
+  async function accept(selected: IndividualCart = cart(), method: "cash" | "card" = "cash") {
+    const { order } = await commerce.submit(selected, method);
+    return api.result<IndividualOrder>("POST", `/v1/pilot/orders/${order.id}/actions`, { action: "accept" });
+  }
+  return { ...commerce, ...api, service, accept };
+}
+
+function client(service: Parameters<typeof buildOrderingApp>[0]["service"]) {
+  async function authenticate(request: FastifyRequest) {
+    return actors.find(actor => actor.id === request.headers["x-test-actor"]) ?? null;
+  }
+
+  const app = buildOrderingApp({ service, authenticate, diagnostics: createDiagnostics({ level: "silent" }) });
+  function request(method: InjectOptions["method"], url: string, payload?: object, actor: IndividualActor | null = operator) {
+    return app.inject({ method, url, payload, headers: actor ? { "x-test-actor": actor.id } : {} });
+  }
+  async function result<T>(method: InjectOptions["method"], url: string, payload?: object) {
+    const response = await request(method, url, payload);
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<T>();
+  }
+  function board() { return result<OperationalBoard>("GET", baseUrl); }
+  function readSettings() { return result<OperationalSetup>("GET", settingsUrl); }
+  function saveSettings(patch: OperationalSettingsPatch) { return result<OperationalSetup>("PATCH", settingsUrl, patch); }
+  async function configure(otherPatch: OperationalSettingsPatch = {}) {
+    const { settings } = await readSettings();
+    return saveSettings({
+      departments: { expected: settings.departments, value: [fryer, drinks] },
+      defaultDepartmentId: { expected: settings.defaultDepartmentId, value: drinks.id },
+      products: { expected: settings.products, value: { a: fryer.id } },
+      ...otherPatch,
+    });
+  }
+  async function row(id: string) { return findOrder(await board(), id); }
+  async function canonical(id: string) {
+    const order = (await result<IndividualOrder[]>("GET", ordersUrl)).find(candidate => candidate.id === id);
+    if (!order) throw new Error(`Ordine ${id} assente dalla coda canonica`);
+    return order;
+  }
+  function update(orderId: string, input: OperationalWorkCommand) {
+    return result<IndividualOrder>("POST", workUrl(orderId), input);
+  }
+  return { app, request, result, board, readSettings, saveSettings, configure, row, canonical, update };
+}
+
+function findOrder(board: OperationalBoard, id: string) {
+  const row = board.orders.find(candidate => candidate.order.id === id);
+  if (!row) throw new Error(`Ordine ${id} assente dalla visualizzazione operativa`);
+  return row;
+}
+
+function command(row: OperationalBoardOrder, departmentId: string, action: OperationalWorkCommand["action"]): OperationalWorkCommand {
+  const work = row.work.find(candidate => candidate.departmentId === departmentId);
+  if (!work) throw new Error(`Lavorazione ${departmentId} assente dall'ordine ${row.order.id}`);
+  return { workId: work.id, action, expected: action === "start" ? "pending" : "started", routingToken: row.routingToken, requestId: randomUUID() };
+}
+
+function line(productId: string, notes = "") {
+  return { productId, quantity: 1, optionIds: [], notes };
+}
+
+describe("contratto HTTP della visualizzazione operativa", () => {
+  it("limita letture e modifiche agli operatori della sede", async () => {
+    const f = await setup();
+    await f.configure();
+    const order = await f.accept();
+    const change = command(await f.row(order.id), fryer.id, "start");
+    for (const [method, url, payload] of [
+      ["GET", baseUrl, undefined],
+      ["GET", settingsUrl, undefined],
+      ["PATCH", settingsUrl, { fallbackSpeedKmH: { expected: 15, value: 18 } }],
+      ["POST", workUrl(order.id), change],
+    ] as const) {
+      expect((await f.request(method, url, payload, null)).statusCode).toBe(401);
+      for (const actor of [outsider, customer, rider]) {
+        expect((await f.request(method, url, payload, actor)).statusCode).toBe(403);
+      }
+    }
+    expect((await f.canonical(order.id)).status).toBe("accepted");
+    expect((await f.row(order.id)).work[0].state).toBe("pending");
+  });
+
+  it("applica solo i campi previsti, confronta le mappe per contenuto e rifiuta il patch intero in conflitto", async () => {
+    const f = await setup();
+    const initial = await f.configure();
+    const { settings } = initial;
+    const products = { a: fryer.id, b: drinks.id };
+    const [productWrite, speedWrite] = await Promise.all([
+      f.saveSettings({ products: { expected: settings.products, value: products } }),
+      f.saveSettings({ fallbackSpeedKmH: { expected: settings.fallbackSpeedKmH, value: 19 } }),
+    ]);
+    expect(productWrite.settings.products).toEqual(products);
+    expect(speedWrite.settings.fallbackSpeedKmH).toBe(19);
+    const precedence = [...settings.precedence].reverse();
+    const rejected = await f.request("PATCH", settingsUrl, {
+      precedence: { expected: settings.precedence, value: precedence },
+      fallbackSpeedKmH: { expected: settings.fallbackSpeedKmH, value: 22 },
+    });
+    expect(rejected.statusCode, rejected.body).toBe(409);
+    expect((await f.readSettings()).settings).toEqual({ ...settings, products, fallbackSpeedKmH: 19 });
+
+    const saved = await f.saveSettings({
+      products: { expected: { b: drinks.id, a: fryer.id }, value: { a: fryer.id } },
+      precedence: { expected: settings.precedence, value: precedence },
+    });
+    expect(saved.settings).toEqual({ ...settings, products: { a: fryer.id }, precedence, fallbackSpeedKmH: 19 });
+
+    const cleared = await f.saveSettings({
+      departments: { expected: saved.settings.departments, value: [] },
+      defaultDepartmentId: { expected: saved.settings.defaultDepartmentId, value: null },
+      products: { expected: saved.settings.products, value: {} },
+    });
+    expect(cleared.settings.defaultDepartmentId).toBeNull();
+    expect(cleared.settings.fallbackSpeedKmH).toBe(19);
+  });
+
+  it("smista due lavorazioni, conserva la nota del singolo articolo e cambia stato solo alla prima partenza e all'ultima conferma", async () => {
+    const f = await setup();
+    await f.configure();
+    const order = await f.accept(cart({ lines: [line("a", "Senza sale"), line("b")] }));
+    const first = await f.row(order.id);
+    expect(first.work).toHaveLength(2);
+    expect(first.work).toEqual(expect.arrayContaining([
+      expect.objectContaining({ departmentId: fryer.id, state: "pending", items: [expect.objectContaining({ productId: "a", instructions: expect.arrayContaining(["Senza sale"]) })] }),
+      expect.objectContaining({ departmentId: drinks.id, state: "pending", items: [expect.objectContaining({ productId: "b", instructions: [] })] }),
+    ]));
+
+    const start = command(first, fryer.id, "start");
+    const preparing = await f.update(order.id, start);
+    expect(preparing.status).toBe("preparing");
+    expect(await f.update(order.id, start)).toMatchObject({ status: "preparing", revision: preparing.revision });
+    expect(await f.canonical(order.id)).toMatchObject({ status: "preparing", revision: preparing.revision });
+    expect((await f.row(order.id)).routingToken).toBe(first.routingToken);
+
+    const blocked = await f.request("POST", workUrl(order.id), command(first, drinks.id, "start"));
+    expect(blocked.statusCode, blocked.body).toBe(409);
+    const readyFryer = await f.update(order.id, command(first, fryer.id, "ready"));
+    expect(readyFryer.status).toBe("preparing");
+    expect((await f.update(order.id, command(first, drinks.id, "start"))).status).toBe("preparing");
+    const ready = await f.update(order.id, command(first, drinks.id, "ready"));
+    expect(ready.status).toBe("ready");
+    expect(await f.canonical(order.id)).toMatchObject({ status: "ready", revision: ready.revision });
+    const final = await f.row(order.id);
+    expect(final.work.map(work => work.state)).toEqual(["ready", "ready"]);
+    expect(final.routingToken).toBe(first.routingToken);
+  });
+
+  it("risolve atomicamente due avvii concorrenti di ordini diversi sullo stesso gruppo", async () => {
+    const f = await setup();
+    await f.configure();
+    const first = await f.accept();
+    const second = await f.accept(cart({ lines: [line("b")] }));
+    const inputs = [
+      { id: first.id, department: fryer.id, row: await f.row(first.id) },
+      { id: second.id, department: drinks.id, row: await f.row(second.id) },
+    ];
+    const responses = await Promise.all(inputs.map(input => f.request("POST", workUrl(input.id), command(input.row, input.department, "start"))));
+    expect(responses.map(response => response.statusCode).sort()).toEqual([200, 409]);
+    const rows = await Promise.all(inputs.map(input => f.row(input.id)));
+    expect(rows.map(row => row.order.status).sort()).toEqual(["accepted", "preparing"]);
+    expect(rows.flatMap(row => row.work.map(work => work.state)).sort()).toEqual(["pending", "started"]);
+  });
+
+  it("aspetta l'esito di un'aggiunta e rifiuta il token precedente dopo l'aggiornamento degli articoli", async () => {
+    const f = await setup();
+    await f.configure();
+    f.payments.createStatus = "paid";
+    const order = await f.accept(cart(), "card");
+    const before = await f.row(order.id);
+    const start = command(before, fryer.id, "start");
+    f.payments.createStatus = "requires_action";
+    const additions = [line("b")];
+    const quote = await f.service.additionQuote(customer, order.id, additions);
+    const pending = await f.service.additions(customer, order.id, { lines: additions, fingerprint: quote.fingerprint, idempotencyKey: randomUUID() });
+    const intent = pending.order.additions?.[0]?.providerIntentId;
+    if (!intent) throw new Error("Intento dell'aggiunta in attesa assente");
+
+    const blocked = await f.request("POST", workUrl(order.id), start);
+    expect(blocked.statusCode, blocked.body).toBeGreaterThanOrEqual(400);
+    expect(blocked.statusCode, blocked.body).toBeLessThan(500);
+    expect((await f.canonical(order.id)).status).toBe("accepted");
+    expect((await f.row(order.id)).work[0].state).toBe("pending");
+    f.payments.settle(intent, "paid");
+    await f.service.reconcile(customer, order.id);
+
+    const after = await f.row(order.id);
+    expect(after.routingToken).not.toBe(before.routingToken);
+    expect(after.work).toHaveLength(2);
+    const stale = await f.request("POST", workUrl(order.id), start);
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect((await f.canonical(order.id)).status).toBe("accepted");
+    expect((await f.update(order.id, command(after, fryer.id, "start"))).status).toBe("preparing");
+  });
+
+  it("mantiene visibile la consegna senza un piano e usa l'inizio fascia per il ritiro", async () => {
+    const f = await setup();
+    await f.configure();
+    const delivery = await f.accept(cart({ mode: "delivery", address }));
+    const pickup = await f.accept();
+    const plan = await f.board();
+    expect(plan.runs).toEqual([]);
+    expect(findOrder(plan, delivery.id)).toMatchObject({ risk: "route_unavailable", order: { status: "accepted" } });
+    expect(findOrder(plan, pickup.id)).toMatchObject({ targetAt: pickup.quote.slotStartsAt, order: { status: "accepted" } });
+    expect((await f.canonical(delivery.id)).status).toBe("accepted");
+  });
+
+  it("antepone l'ora limite di avvio alla precedenza del ritiro ed evita sovrapposizioni di capacità", async () => {
+    const f = await setup();
+    const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const initial = await f.readSettings();
+    const { settings } = await f.configure({ riders: { expected: initial.settings.riders, value: [{ riderId: assigned.id, vehicle: "bike" }] } });
+    expect(settings.precedence[0]).toBe("pickup");
+    const pickup = await f.accept();
+    const delivery = await f.accept(cart({ mode: "delivery", address, lines: [line("b")] }));
+    const plan = await f.board();
+    const pickupPlan = findOrder(plan, pickup.id);
+    const deliveryPlan = findOrder(plan, delivery.id);
+    const run = plan.runs.find(candidate => candidate.orderIds.includes(delivery.id));
+    expect(run).toMatchObject({ riderId: assigned.id, orderIds: [delivery.id], estimated: true });
+    const prepPickup = pickupPlan.work[0];
+    const prepDelivery = deliveryPlan.work[0];
+    expect(deliveryPlan.targetAt).not.toBeNull();
+    expect(Date.parse(deliveryPlan.targetAt ?? "")).toBeLessThanOrEqual(Date.parse(run?.departureAt ?? ""));
+    expect(Date.parse(run?.departureAt ?? "")).toBeLessThan(Date.parse(delivery.quote.slotStartsAt));
+    expect(Date.parse(prepDelivery.latestStartAt ?? "")).toBeLessThan(Date.parse(prepPickup.latestStartAt ?? ""));
+    expect(Date.parse(prepDelivery.startAt ?? "") + minutes(prepDelivery.minutes)).toBeLessThanOrEqual(Date.parse(prepPickup.startAt ?? ""));
+    expect((await f.canonical(pickup.id)).status).toBe("accepted");
+    expect((await f.canonical(delivery.id)).status).toBe("accepted");
+  });
+
+  it("conferma la partenza di un giro pronto solo sul piano corrente e recupera la stessa richiesta", async () => {
+    const f = await setup();
+    const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const initial = await f.readSettings();
+    await f.configure({ riders: { expected: initial.settings.riders, value: [{ riderId: assigned.id, vehicle: "bike" }] } });
+    const order = await f.accept(cart({ mode: "delivery", address }));
+    const before = await f.board();
+    const row = findOrder(before, order.id);
+    await f.update(order.id, command(row, fryer.id, "start"));
+    await f.update(order.id, command(row, fryer.id, "ready"));
+
+    const plan = await f.board();
+    const run = plan.runs.find(candidate => candidate.orderIds.includes(order.id));
+    if (!run) throw new Error("Giro della consegna assente");
+    const departure: OperationalDepartureCommand = { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() };
+    const stale = await f.request("POST", `${baseUrl}/depart`, { ...departure, expectedVersion: before.version });
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect((await f.canonical(order.id)).status).toBe("ready");
+    const confirmed = await f.request("POST", `${baseUrl}/depart`, departure);
+    expect(confirmed.statusCode, confirmed.body).toBeGreaterThanOrEqual(200);
+    expect(confirmed.statusCode, confirmed.body).toBeLessThan(300);
+    const departed = await f.canonical(order.id);
+    expect(departed.status).toBe("out_for_delivery");
+    const replay = await f.request("POST", `${baseUrl}/depart`, departure);
+    expect(replay.statusCode, replay.body).toBe(confirmed.statusCode);
+    expect(await f.canonical(order.id)).toMatchObject({ status: "out_for_delivery", revision: departed.revision });
+  });
+
+  it("una riprogrammazione confermata sposta la capienza senza cambiare il preventivo", async () => {
+    const original = { id: "originale", startsAt: "2030-01-01T12:30:00.000Z", capacity: 1 };
+    const next = { id: "nuova", startsAt: "2030-01-01T13:30:00.000Z", capacity: 1 };
+    const f = await setup([original, next]);
+    await f.configure();
+    const order = await f.accept(cart({ slotId: original.id }));
+    const url = `${baseUrl}/orders/${order.id}/reschedule`;
+    const reschedule = { slotId: next.id, expectedRevision: order.revision, requestId: randomUUID() };
+    const stale = await f.request("POST", url, { ...reschedule, expectedRevision: order.revision - 1 });
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect((await f.row(order.id)).targetAt).toBe(original.startsAt);
+
+    const confirmed = await f.request("POST", url, reschedule);
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    const changed = confirmed.json<IndividualOrder>();
+    expect(changed.fulfillmentWindow).toMatchObject({ slotId: next.id, slotStartsAt: next.startsAt });
+    expect(changed.quote).toEqual(order.quote);
+    expect((await f.row(order.id)).targetAt).toBe(next.startsAt);
+    const replay = await f.request("POST", url, reschedule);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(await f.canonical(order.id)).toMatchObject({ revision: changed.revision, fulfillmentWindow: changed.fulfillmentWindow });
+
+    await expect(f.service.quote(cart({ slotId: original.id }), customer)).resolves.toMatchObject({ slotId: original.id });
+    await expect(f.service.quote(cart({ slotId: next.id }), customer)).rejects.toMatchObject({ code: "slot_unavailable" });
+  });
+
+  it("mantiene fermo l'intero giro finché anche l'ultima consegna è pronta", async () => {
+    const f = await setup();
+    const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const initial = await f.readSettings();
+    await f.configure({ riders: { expected: initial.settings.riders, value: [{ riderId: assigned.id, vehicle: "bike" }] } });
+    const first = await f.accept(cart({ mode: "delivery", address }));
+    const second = await f.accept(cart({ mode: "delivery", address }));
+    const firstWork = await f.row(first.id);
+    await f.update(first.id, command(firstWork, fryer.id, "start"));
+    await f.update(first.id, command(firstWork, fryer.id, "ready"));
+
+    const plan = await f.board();
+    const run = plan.runs.find(candidate => candidate.orderIds.includes(first.id));
+    if (!run) throw new Error("Giro della consegna assente");
+    expect(run.orderIds).toEqual(expect.arrayContaining([first.id, second.id]));
+    const rejected = await f.request("POST", `${baseUrl}/depart`, { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() });
+    expect(rejected.statusCode, rejected.body).toBe(409);
+    expect((await f.canonical(first.id)).status).toBe("ready");
+    expect((await f.canonical(second.id)).status).toBe("accepted");
+  });
+
+  it("preferisce i tempi stradali alla stima di distanza e velocità", async () => {
+    const fallback = await setup();
+    const routed = await setup(undefined, async () => () => 3);
+    const plans = await Promise.all([fallback, routed].map(async f => {
+      const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+      const initial = await f.readSettings();
+      await f.configure({ riders: { expected: initial.settings.riders, value: [{ riderId: assigned.id, vehicle: "bike" }] } });
+      const order = await f.accept(cart({ mode: "delivery", address }));
+      const run = (await f.board()).runs.find(candidate => candidate.orderIds.includes(order.id));
+      if (!run) throw new Error("Giro della consegna assente");
+      return run;
+    }));
+    expect(plans[0].estimated).toBe(true);
+    expect(plans[1].estimated).toBe(false);
+    expect(Date.parse(plans[1].departureAt)).toBeGreaterThan(Date.parse(plans[0].departureAt));
+  });
+});
+
+const database = process.env.PIZZAOS_TEST_DATABASE_URL;
+if (database) {
+  const target = new URL(database);
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/pizzaos_individual_test") {
+    throw new Error("Il test richiede il database locale pizzaos_individual_test.");
+  }
+}
+
+describe.skipIf(!database)("contratto HTTP operativo con persistenza per entità su PostgreSQL", { timeout: 30_000 }, () => {
+  const schema = `operational_board_contract_${randomUUID().replaceAll("-", "")}`;
+  const original = { id: "originale", startsAt: "2030-01-01T13:30:00.000Z", capacity: 1 };
+  const next = { id: "nuova", startsAt: "2030-01-01T14:30:00.000Z", capacity: 1 };
+  const slot = { id: "slot", startsAt: "2030-01-01T12:30:00.000Z", endsAt: "2030-01-01T12:40:00.000Z", capacity: 20 };
+  let admin: Pool;
+  let pools: [Pool, Pool];
+  let writer: Awaited<ReturnType<typeof setup>>;
+  let reader: ReturnType<typeof client>;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: database, connectionTimeoutMillis: 2_000 });
+    await admin.query(`CREATE SCHEMA "${schema}"`);
+    const pool = () => new Pool({ connectionString: database, options: `-c search_path=${schema},public`, connectionTimeoutMillis: 2_000 });
+    pools = [pool(), pool()];
+    await pools[0].query(await databaseSchemaSql());
+    await pools[0].query(phoneVerificationSchemaSql);
+    await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')", [customer.id, "+393331234567"]);
+    const converted = await convertOrderingStorage(pools[0], { environment: "test", apply: false });
+    await convertOrderingStorage(pools[0], { environment: "test", apply: true, expectedSourceHash: converted.sourceHash });
+    await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: converted.sourceHash, writersStopped: true });
+    const repository = (scoped: Pool) => createOrderingRuntimeRepository(scoped, { async admit(attemptId) { return { runId: attemptId }; } });
+    writer = await setup([slot, original, next], undefined, repository(pools[0]));
+    reader = client(createOrderingService({ ...writer.options, repository: repository(pools[1]) }));
+    await writer.configure();
+  });
+
+  afterAll(async () => {
+    await Promise.all([writer?.app.close(), reader?.app.close()]);
+    await Promise.all(pools?.map(pool => pool.end()) ?? []);
+    if (!admin) return;
+    try { await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); }
+    finally { await admin.end(); }
+  });
+
+  it("conserva i campi indipendenti e impedisce due avvii sul gruppo condiviso anche da processi diversi", async () => {
+    const oven: OperationalDepartment = { id: "forno", name: "Forno", capacityGroup: "forno", minutes: 5, batchSize: null };
+    const { settings } = await writer.readSettings();
+    const [departments, speed] = await Promise.all([
+      writer.saveSettings({ departments: { expected: settings.departments, value: [...settings.departments, oven] } }),
+      reader.saveSettings({ fallbackSpeedKmH: { expected: settings.fallbackSpeedKmH, value: 20 } }),
+    ]);
+    const configured = await writer.saveSettings({ products: { expected: settings.products, value: { ...settings.products, cent: oven.id } } });
+    expect((await reader.readSettings()).settings).toEqual({ ...configured.settings, departments: departments.settings.departments, fallbackSpeedKmH: speed.settings.fallbackSpeedKmH });
+    const rejected = await reader.request("PATCH", settingsUrl, { fallbackSpeedKmH: { expected: settings.fallbackSpeedKmH, value: 24 } });
+    expect(rejected.statusCode, rejected.body).toBe(409);
+
+    const orders = [
+      { order: await writer.accept(cart({ lines: [line("a")] })), department: fryer.id, api: writer },
+      { order: await writer.accept(cart({ lines: [line("b")] })), department: drinks.id, api: reader },
+      { order: await writer.accept(cart({ lines: [line("cent")] })), department: oven.id, api: reader },
+    ];
+    const inputs = await Promise.all(orders.map(async ({ order, department, api }) => command(await api.row(order.id), department, "start")));
+    const responses = await Promise.all(orders.map(({ order, api }, index) => api.request("POST", workUrl(order.id), inputs[index])));
+    expect(responses.slice(0, 2).map(response => response.statusCode).sort()).toEqual([200, 409]);
+    expect(responses[2].statusCode, responses[2].body).toBe(200);
+    for (const [index, { order, department }] of orders.entries()) {
+      const expected = responses[index].statusCode === 200 ? "preparing" : "accepted";
+      expect((await reader.canonical(order.id)).status).toBe(expected);
+      if (expected === "preparing") await reader.update(order.id, command(await reader.row(order.id), department, "ready"));
+    }
+  });
+
+  it("rende disponibile la fascia precedente e nega un nuovo checkout su quella occupata", async () => {
+    const order = await writer.accept(cart({ slotId: original.id }));
+    const destination = cart({ slotId: next.id });
+    const before = await writer.checkoutInput(destination);
+    const command = { slotId: next.id, expectedRevision: order.revision, requestId: randomUUID() };
+    const response = await reader.request("POST", `${baseUrl}/orders/${order.id}/reschedule`, command);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await writer.canonical(order.id)).toMatchObject({
+      fulfillmentWindow: { slotId: next.id, slotStartsAt: next.startsAt },
+      quote: order.quote,
+    });
+    await expect(writer.service.checkout(customer, before)).rejects.toMatchObject({ code: "slot_unavailable" });
+    expect((await writer.submit(cart({ slotId: original.id }))).order.quote.slotId).toBe(original.id);
+  });
+
+  it("conferma tutte le consegne del giro in un commit osservabile da un altro processo", async () => {
+    const active = await writer.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const { settings } = await reader.readSettings();
+    await reader.saveSettings({ riders: { expected: settings.riders, value: [{ riderId: active.id, vehicle: "bike" }] } });
+    const deliveries = [await writer.accept(cart({ mode: "delivery", address })), await writer.accept(cart({ mode: "delivery", address }))];
+    for (const order of deliveries) {
+      const row = await writer.row(order.id);
+      await writer.update(order.id, command(row, fryer.id, "start"));
+      await writer.update(order.id, command(row, fryer.id, "ready"));
+    }
+    const plan = await reader.board();
+    const run = plan.runs.find(candidate => candidate.orderIds.includes(deliveries[0].id));
+    if (!run) throw new Error("Giro della consegna assente");
+    expect(run.orderIds).toEqual(expect.arrayContaining(deliveries.map(order => order.id)));
+    const input = { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() };
+    const confirmed = await reader.request("POST", `${baseUrl}/depart`, input);
+    expect(confirmed.statusCode, confirmed.body).toBeGreaterThanOrEqual(200);
+    expect(confirmed.statusCode, confirmed.body).toBeLessThan(300);
+    expect(await Promise.all(deliveries.map(async order => (await writer.canonical(order.id)).status))).toEqual(["out_for_delivery", "out_for_delivery"]);
+    const replay = await writer.request("POST", `${baseUrl}/depart`, input);
+    expect(replay.statusCode, replay.body).toBe(confirmed.statusCode);
+  });
+});

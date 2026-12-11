@@ -46,6 +46,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
+  | { kind: "operational-board"; operation: "read" | "setup" | "settings" | "work" | "depart" | "reschedule"; storeId: string; orderId?: string; slotId?: string }
   | { kind: "orders"; operation: "history"; storeId?: string; customerStoreId?: string }
   | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
   | { kind: "group"; operation: "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile" | "prices"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }

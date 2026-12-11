@@ -23,7 +23,7 @@ interface State extends OrderingState {
 }
 const titles: Record<OperationalEmailEvent, string> = {
   received: "Ordine ricevuto", accepted: "Ordine accettato", ready: "Ordine pronto", out_for_delivery: "Ordine in consegna",
-  cancelled: "Ordine annullato", refund_succeeded: "Rimborso completato", refund_failed: "Rimborso da verificare", share_paid: "Quota pagata"
+  cancelled: "Ordine annullato", refund_succeeded: "Rimborso completato", refund_failed: "Rimborso da verificare", share_paid: "Quota pagata", rescheduled: "Orario ordine aggiornato"
 };
 const errorMessages: Record<OperationalEmailErrorCode, string> = {
   smtp_unavailable: "Invio email temporaneamente non disponibile. Verrà riprovato automaticamente.",
@@ -73,6 +73,9 @@ function journal(state: State, previous: Map<string, IndividualOrder>, date: str
       if (order.status === "ready" && order.cart.mode === "pickup") enqueue(state, order, "ready", "", date);
       if (order.status === "out_for_delivery" && order.cart.mode === "delivery") enqueue(state, order, "out_for_delivery", "", date);
       if (order.status === "cancelled") enqueue(state, order, "cancelled", "", date);
+    }
+    if (old && order.fulfillmentWindow && old.fulfillmentWindow?.slotId !== order.fulfillmentWindow.slotId) {
+      enqueue(state, order, "rescheduled", String(order.revision), date);
     }
     const charge = (current: { payment: string; providerIntentId: string | null; refundAttempt: number }, before: { payment: string; refundAttempt: number } | undefined, amount: number, scope: string) => {
       if (!before || !current.providerIntentId || amount <= 0 || current.refundAttempt <= 0

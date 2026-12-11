@@ -1,5 +1,7 @@
 "use client";
 
+import { fulfillmentWindow } from "@pizzaos/domain";
+
 import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
@@ -30,6 +32,10 @@ const catalogTerms = (store: IndividualStore) => orderingValueSnapshot({ id: sto
   menu: store.menu, products: store.products, ingredients: store.ingredients, slots: store.slots, deliveryBands: store.deliveryBands });
 const confirmedTerms = (quote: IndividualQuote) => orderingValueSnapshot([quote.subtotalCents, quote.deliveryCents, quote.totalCents,
   quote.flexibleDiscountCents, quote.promotions, quote.lines, quote.slotId, quote.slotStartsAt, quote.slotEndsAt, quote.cashAllowed]);
+const confirmedOrderWindow = (order: IndividualOrder) => {
+  const { slotStartsAt, slotEndsAt, slotTimeZone } = fulfillmentWindow(order);
+  return formatOrderWindow(slotStartsAt, slotEndsAt, slotTimeZone);
+};
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const statusLabels: Record<IndividualOrder["status"], string> = {
   pending_payment: "Pagamento da completare", awaiting_acceptance: "In attesa del ristorante", awaiting_customer: "Il ristorante attende una tua risposta",
@@ -716,7 +722,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {orders.length === 0 && <p>Non hai ancora inviato ordini.</p>}
       {orders.map(order => <article id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${styles.order} ${order.status === "awaiting_customer" ? styles.waiting : ""}`}><div className={styles.headingRow}><div><p className={styles.small}>Ordine {order.id}</p><h3>{statusLabels[order.status]}</h3></div><strong>{money(order.quote.totalCents)}</strong></div>
         <OrderTimeline status={order.status} mode={order.cart.mode} />
-        <p>{paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(order.quote.slotStartsAt, order.quote.slotEndsAt, order.quote.slotTimeZone)}</p>
+        <p>{paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {confirmedOrderWindow(order)}</p>
         {order.acceptanceDeadline && order.status === "awaiting_acceptance" && <p>Risposta del ristorante entro le {new Date(order.acceptanceDeadline).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</p>}
         <ul>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
           {line.quantity} × {line.name}{line.notes ? ` — ${line.notes}` : ""}

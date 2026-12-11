@@ -50,7 +50,7 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
   await connection.query("DELETE FROM ordering_entity_provider_targets WHERE kind='order' AND entity_id=$1", [orderId]);
   if (!order) { await connection.query("DELETE FROM ordering_entity_order_index WHERE id=$1", [orderId]); return; }
   const storeId = string(order.storeId) ?? ""; const customerId = string(order.customerId) ?? "";
-  const quote = object(order.quote); const settlement = object(order.settlement);
+  const quote = object(order.quote); const window = order.fulfillmentWindow ? object(order.fulfillmentWindow) : quote; const settlement = object(order.settlement);
   const status = string(order.status) ?? ""; const payment = string(order.payment) ?? "";
   const needsWork = status === "pending_payment" || status === "awaiting_acceptance" || payment === "refund_pending"
     || status === "cancelled" && payment === "failed" && Boolean(order.providerIntentId)
@@ -58,7 +58,7 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
   await connection.query(`INSERT INTO ordering_entity_order_index(id,store_id,customer_id,status,payment,slot_id,slot_starts_at,created_at,group_id,submitted_at,is_group,needs_work) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
     ON CONFLICT(id) DO UPDATE SET store_id=EXCLUDED.store_id,customer_id=EXCLUDED.customer_id,status=EXCLUDED.status,payment=EXCLUDED.payment,
       slot_id=EXCLUDED.slot_id,slot_starts_at=EXCLUDED.slot_starts_at,created_at=EXCLUDED.created_at,group_id=EXCLUDED.group_id,
-      submitted_at=EXCLUDED.submitted_at,is_group=EXCLUDED.is_group,needs_work=EXCLUDED.needs_work`, [orderId, storeId, customerId, status, payment, string(quote.slotId) ?? null, string(quote.slotStartsAt) ?? null, string(order.createdAt) ?? null, string(settlement.groupId) ?? null, string(order.submittedAt) ?? null, Boolean(order.settlement), needsWork]);
+      submitted_at=EXCLUDED.submitted_at,is_group=EXCLUDED.is_group,needs_work=EXCLUDED.needs_work`, [orderId, storeId, customerId, status, payment, string(window.slotId) ?? null, string(window.slotStartsAt) ?? null, string(order.createdAt) ?? null, string(settlement.groupId) ?? null, string(order.submittedAt) ?? null, Boolean(order.settlement), needsWork]);
   const providerIds: [string | undefined, string][] = [[string(order.providerIntentId), ""], ...array(order.additions).map((addition): [string | undefined, string] => [string(addition.providerIntentId), string(addition.id) ?? ""])];
   for (const [providerId, relatedId] of providerIds) if (providerId) await connection.query("INSERT INTO ordering_entity_provider_targets(provider_id,kind,entity_id,related_id) VALUES($1,'order',$2,$3) ON CONFLICT DO NOTHING", [providerId, orderId, relatedId]);
   const active = !order.reservationReleased && status !== "completed" && status !== "cancelled";
@@ -68,8 +68,8 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
     const additionId = string(addition.id); if (additionId) stock.push(...recipeRows(additionId, "addition", storeId, object(object(reservations[additionId]).ingredients), orderId, null));
   }
   await insertStock(connection, stock);
-  if (status !== "cancelled" && payment !== "failed" && typeof quote.slotId === "string") {
-    const slot: SlotRow = { order_id: orderId, store_id: storeId, slot_id: quote.slotId, starts_at: string(quote.slotStartsAt) ?? null, active };
+  if (status !== "cancelled" && payment !== "failed" && typeof window.slotId === "string") {
+    const slot: SlotRow = { order_id: orderId, store_id: storeId, slot_id: window.slotId, starts_at: string(window.slotStartsAt) ?? null, active };
     await connection.query("INSERT INTO ordering_entity_slot_occupations(order_id,store_id,slot_id,starts_at,active) VALUES($1,$2,$3,$4,$5)", [orderId, storeId, slot.slot_id, slot.starts_at, active]);
     await slotDelta(connection, slot, 1);
   }

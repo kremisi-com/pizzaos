@@ -344,3 +344,7 @@ Gli importi rapidi sono 1 €, 2 € e 5 €. L'importo personalizzato va da 1 �
 Il cliente può recuperare lo stesso pagamento dopo ricarica, autenticazione 3DS, risposta persa o apertura in un'altra scheda. Un tentativo in verifica viene riletto e una scelta diversa richiede prima che l'annullamento del tentativo precedente sia confermato. Dopo l'incasso confermato, lo storico presenta l'importo e le quote. Il registro conserva l'unico incasso riuscito anche in caso di rimborso.
 
 [Contratto HTTP e scenari PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Percorso browser con API di pagamento simulata](../../../tests/e2e/customer-orders.spec.ts) · [Liquidazione](operations-and-delivery.md#mance-e-liquidazioni).
+
+### Nuova fascia confermata dal ristorante
+
+Una [riprogrammazione dalla Visualizzazione Operativa](operations-and-delivery.md#visualizzazione-operativa) aggiorna l'orario mostrato nel dettaglio Ordini. Il servizio verifica la capienza e registra l'email operativa nella transazione che conferma il nuovo impegno. Il prezzo, i pagamenti e la composizione dell'ordine rimangono quelli confermati.

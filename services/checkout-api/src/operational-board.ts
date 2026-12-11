@@ -1,0 +1,406 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
+import { DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
+import { applyOperatorDispatch, type DeliveryOrderingState } from "./delivery/delivery-service";
+import type { OperationalBoardService, OrderingSelection, OrderingState, ProductionOrder } from "./ordering-contract";
+import { OrderingError } from "./ordering-error";
+import { planOperationalBoard, type OperationalPlanningInput, type OperationalRoadTime } from "./operational-planning";
+
+type Store = OrderingState["stores"][string];
+type PlanningSnapshot = OperationalPlanningInput & { version: string };
+type Read = <T>(work: (state: OrderingState) => T, selection: OrderingSelection) => Promise<T>;
+
+interface Options {
+  read: Read;
+  transact: Read;
+  now: () => Date;
+  authorize(state: OrderingState, actor: IndividualActor | null, storeId: string): void;
+  slots(state: OrderingState, store: Store, instant: number): IndividualSlot[];
+  roadTimes?: (input: Pick<OperationalPlanningInput, "store" | "orders" | "riders" | "settings">) => Promise<OperationalRoadTime>;
+}
+
+const identifier = z.string().min(1).max(200).refine(value => !["__proto__", "prototype", "constructor"].includes(value));
+const department = z.strictObject({
+  id: identifier,
+  name: z.string().trim().min(1).max(80),
+  capacityGroup: identifier,
+  minutes: z.number().int().min(1).max(240),
+  batchSize: z.number().int().min(1).max(1000).nullable()
+});
+
+const settings = z.strictObject({
+  departments: z.array(department).max(40),
+  defaultDepartmentId: identifier.nullable(),
+  categories: z.record(identifier, identifier),
+  products: z.record(identifier, identifier),
+  precedence: z.array(z.enum(["pickup", "delivery"])).length(2),
+  riders: z.array(z.strictObject({ riderId: identifier, vehicle: z.enum(DELIVERY_VEHICLES) })).max(40),
+  fallbackSpeedKmH: z.number().finite().min(1).max(130)
+});
+const change = <T extends z.ZodType>(value: T) => z.strictObject({ expected: value, value }).optional();
+const patchSchema = z.strictObject({
+  departments: change(settings.shape.departments),
+  defaultDepartmentId: change(settings.shape.defaultDepartmentId),
+  categories: change(settings.shape.categories),
+  products: change(settings.shape.products),
+  precedence: change(settings.shape.precedence),
+  riders: change(settings.shape.riders),
+  fallbackSpeedKmH: change(settings.shape.fallbackSpeedKmH)
+});
+const workSchema = z.strictObject({
+  workId: identifier, action: z.enum(["start", "ready"]), expected: z.enum(["pending", "started"]),
+  routingToken: identifier, requestId: identifier
+});
+const departureSchema = z.strictObject({ runId: identifier, expectedVersion: identifier, requestId: identifier });
+const rescheduleSchema = z.strictObject({ slotId: identifier, expectedRevision: z.number().int().nonnegative(), requestId: identifier });
+const activeStatuses = ["awaiting_acceptance", "awaiting_customer", "accepted", "preparing", "ready", "out_for_delivery"];
+
+function invalid(message = "Dati della visualizzazione operativa non validi."): never { throw new OrderingError("invalid_input", message); }
+function conflict(message = "La comanda è cambiata. Rileggi prima di riprovare."): never { throw new OrderingError("revision_conflict", message); }
+function invalidTransition(message: string): never { throw new OrderingError("invalid_transition", message); }
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) invalid();
+  return result.data;
+}
+
+function readSettings(store: Store): OperationalSettings {
+  return store.operationalSettings ?? {
+    departments: [], defaultDepartmentId: null, categories: {}, products: {},
+    precedence: ["pickup", "delivery"], riders: [], fallbackSpeedKmH: 15
+  };
+}
+
+function readRiders(state: OrderingState, storeId: string) {
+  const data = (state as DeliveryOrderingState).delivery;
+  return Object.values(data?.riders ?? {}).filter(rider => rider.storeId === storeId && rider.active);
+}
+
+function setup(state: OrderingState, store: Store): OperationalSetup {
+  return {
+    settings: readSettings(store),
+    categories: (store.menu?.sections ?? []).map(({ id, name }) => ({ id, name })),
+    products: store.products.map(({ id, name }) => ({ id, name })),
+    riders: readRiders(state, store.id).map(({ id, name }) => ({ id, name }))
+  };
+}
+
+function patched(current: OperationalSetup, patch: z.infer<typeof patchSchema>): OperationalSettings {
+  const next = structuredClone(current.settings);
+  function apply<Key extends keyof OperationalSettings>(key: Key, edit: { expected: OperationalSettings[Key]; value: OperationalSettings[Key] } | undefined) {
+    if (!edit) return;
+    if (!isDeepStrictEqual(next[key], edit.expected)) conflict("Le regole sono cambiate. Verifica le modifiche prima di salvarle di nuovo.");
+    next[key] = edit.value;
+  }
+  apply("departments", patch.departments);
+  apply("defaultDepartmentId", patch.defaultDepartmentId);
+  apply("categories", patch.categories);
+  apply("products", patch.products);
+  apply("precedence", patch.precedence);
+  apply("riders", patch.riders);
+  apply("fallbackSpeedKmH", patch.fallbackSpeedKmH);
+  const departments = new Set(next.departments.map(value => value.id));
+  const names = new Set(next.departments.map(value => value.name.toLocaleLowerCase("it-IT")));
+  if (departments.size !== next.departments.length || names.size !== departments.size || new Set(next.precedence).size !== 2
+    || new Set(next.riders.map(value => value.riderId)).size !== next.riders.length) invalid("Reparti, rider e precedenze devono essere univoci.");
+  if (next.defaultDepartmentId === null ? departments.size > 0 : !departments.has(next.defaultDepartmentId)) invalid("Scegli un reparto predefinito.");
+  if ([...Object.values(next.categories), ...Object.values(next.products)].some(value => !departments.has(value))) invalid("Le regole devono puntare a un reparto esistente.");
+  if (patch.categories && Object.keys(next.categories).some(id => !current.categories.some(category => category.id === id))) invalid("Seleziona categorie del menu pubblicato.");
+  if (patch.products && Object.keys(next.products).some(id => !current.products.some(product => product.id === id))) invalid("Seleziona prodotti del menu pubblicato.");
+  if (patch.riders && next.riders.some(value => !current.riders.some(rider => rider.id === value.riderId))) invalid("Seleziona rider attivi della sede.");
+  return next;
+}
+
+function digest(value: unknown): string {
+  const payload = JSON.stringify(value, (_field, item: unknown) =>
+    item !== null && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)))
+      : item);
+  return createHash("sha256").update(payload).digest("hex");
+}
+
+function productionFor(order: ProductionOrder, store: Store): NonNullable<ProductionOrder["production"]> {
+  if (order.production) return order.production;
+  const config = readSettings(store);
+  const grouped = new Map<string, OperationalItem[]>();
+  function add(item: OperationalItem) {
+    const categories = store.menu?.sections.filter(section => section.productIds.includes(item.productId)) ?? [];
+    const matches = [...new Set(categories.flatMap(category => config.categories[category.id] ?? []))];
+    const target = config.products[item.productId] ?? (matches.length === 1 ? matches[0] : config.defaultDepartmentId);
+    if (!target) return;
+    const items = grouped.get(target) ?? [];
+    items.push(item);
+    grouped.set(target, items);
+  }
+  if (order.status === "accepted") {
+    order.quote.lines.forEach((line, index) => {
+      const prefix = `${order.id}:${index}`;
+      const steps = line.composition?.mealSteps;
+      if (steps?.length) {
+        steps.forEach((step, stepIndex) => add({
+          id: `${prefix}:${stepIndex}`,
+          productId: step.productId,
+          name: step.productName,
+          quantity: line.quantity * (step.quantity ?? 1),
+          instructions: [
+            ...(line.notes ? [line.notes] : []),
+            ...(step.notes ? [step.notes] : []),
+            ...(step.removedIngredientNames ?? []).map(name => `Senza ${name}`),
+            ...step.composition.choices.map(choice => choice.name)
+          ]
+        }));
+        return;
+      }
+      add({
+        id: prefix, productId: line.productId, name: line.name, quantity: line.quantity,
+        instructions: [...(line.notes ? [line.notes] : []), ...(line.composition?.choices ?? []).map(choice => choice.name)]
+      });
+    });
+  }
+  const work: OperationalWork[] = config.departments.flatMap(value => {
+    const items = grouped.get(value.id);
+    if (!items?.length) return [];
+    const quantity = items.reduce((total, item) => total + item.quantity, 0);
+    return [{
+      id: value.id, departmentId: value.id, departmentName: value.name, capacityGroup: value.capacityGroup,
+      minutes: value.minutes * (value.batchSize === null ? 1 : Math.ceil(quantity / value.batchSize)),
+      items, state: "pending", startedAt: null, readyAt: null, requestIds: []
+    }];
+  });
+  return { routingToken: digest(work), work };
+}
+
+export function operationalOrderView(order: ProductionOrder): IndividualOrder {
+  const { production, operationalSequence, ...visible } = order;
+  void operationalSequence;
+  return production ? { ...visible, operationalWorkManaged: true } : visible;
+}
+
+function snapshot(state: OrderingState, store: Store, now: Date): PlanningSnapshot {
+  const config = readSettings(store);
+  const delivery = (state as DeliveryOrderingState).delivery;
+  const orders = Object.values(state.orders)
+    .filter(order => order.storeId === store.id && activeStatuses.includes(order.status) && (!order.settlement || order.submittedAt))
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map(order => {
+      const production = productionFor(order, store);
+      return { order: operationalOrderView(order), work: production.work, routingToken: production.routingToken };
+    });
+  const shifted = new Set(config.riders.map(rider => rider.riderId));
+  const riders = readRiders(state, store.id).filter(rider => shifted.has(rider.id)).map(rider => {
+    const assigned = Object.values(state.orders)
+      .filter(order => order.storeId === store.id && order.status === "out_for_delivery" && delivery?.assignments?.[order.id]?.riderId === rider.id)
+      .sort((left, right) => (left.operationalSequence?.departureId ?? "").localeCompare(right.operationalSequence?.departureId ?? "")
+        || (left.operationalSequence?.position ?? 0) - (right.operationalSequence?.position ?? 0)
+        || fulfillmentWindow(left).slotStartsAt.localeCompare(fulfillmentWindow(right).slotStartsAt)
+        || left.id.localeCompare(right.id));
+    return { id: rider.id, name: rider.name, activeOrderIds: assigned.map(order => order.id) };
+  });
+  const version = digest([
+    store.id, store.latitude, store.longitude, config,
+    orders.map(({ order, routingToken }) => [order.id, order.revision, routingToken, delivery?.assignments?.[order.id] ?? null]),
+    riders
+  ]);
+  return { store, settings: config, orders, riders, now, version };
+}
+
+function windowFor(slot: IndividualSlot, timeZone?: string) {
+  return {
+    slotId: slot.id, slotStartsAt: slot.startsAt,
+    ...(slot.endsAt ? { slotEndsAt: slot.endsAt } : {}),
+    ...(slot.timeZone ?? timeZone ? { slotTimeZone: slot.timeZone ?? timeZone } : {})
+  };
+}
+
+function addAlternatives(source: PlanningSnapshot, rows: ReturnType<typeof planOperationalBoard>["orders"], slots: IndividualSlot[], roadTimes?: OperationalRoadTime) {
+  const available = slots.filter(slot => slot.capacity > 0 && Date.parse(slot.startsAt) > source.now.getTime())
+    .sort((left, right) => left.startsAt.localeCompare(right.startsAt) || left.id.localeCompare(right.id));
+  const initiallyAtRisk = new Set(rows.filter(row => row.risk).map(row => row.order.id));
+  let remaining = 20;
+  for (const row of rows) {
+    if (row.risk !== "late") continue;
+    const committed = fulfillmentWindow(row.order);
+    const candidates = available.filter(slot => slot.startsAt > committed.slotStartsAt && slot.id !== committed.slotId
+      && (row.order.cart.mode === "delivery" || !row.estimatedReadyAt || slot.startsAt >= row.estimatedReadyAt));
+    for (const slot of candidates.slice(0, 5)) {
+      if (remaining <= 0) return;
+      remaining--;
+      const orders = source.orders.map(entry => entry.order.id === row.order.id
+        ? { ...entry, order: { ...entry.order, fulfillmentWindow: windowFor(slot, source.store.timeZone) } }
+        : entry);
+      const proposal = planOperationalBoard({ ...source, orders, roadTimes });
+      const selected = proposal.orders.find(item => item.order.id === row.order.id);
+      if (selected?.targetAt && !selected.risk && proposal.orders.every(item => !item.risk || initiallyAtRisk.has(item.order.id))) {
+        row.suggestedSlotId = slot.id;
+        break;
+      }
+    }
+  }
+}
+
+function orderAt(state: OrderingState, storeId: string, orderId: string): ProductionOrder {
+  const order = Object.hasOwn(state.orders, orderId) ? state.orders[orderId] : undefined;
+  if (!order || order.storeId !== storeId || (order.settlement && !order.submittedAt)) throw new OrderingError("not_found", "Ordine non disponibile.");
+  return order;
+}
+
+export function createOperationalBoardService(options: Options): OperationalBoardService {
+  type Operation = Extract<OrderingSelection, { kind: "operational-board" }>["operation"];
+  function select(actor: IndividualActor | null, storeId: string, operation: Operation, extra?: Pick<Extract<OrderingSelection, { kind: "operational-board" }>, "orderId" | "slotId">, key?: string): OrderingSelection {
+    return {
+      kind: "operational-board", operation, storeId, ...extra, actorId: actor?.id, actorEmail: actor?.email,
+      ...(key ? { requests: [{ collection: "idempotency", key }] } : {})
+    };
+  }
+  function storeFor(state: OrderingState, actor: IndividualActor | null, storeId: string) {
+    options.authorize(state, actor, storeId);
+    return state.stores[storeId];
+  }
+  async function plan(actor: IndividualActor | null, storeId: string) {
+    const selection = select(actor, storeId, "read");
+    function inputs(state: OrderingState) {
+      const store = storeFor(state, actor, storeId);
+      const now = options.now();
+      return { source: snapshot(state, store, now), availableSlots: options.slots(state, store, now.getTime()) };
+    }
+    const initial = await options.read(inputs, selection);
+    const roadTimes = await options.roadTimes?.(initial.source);
+    const { source, availableSlots } = options.roadTimes ? await options.read(inputs, selection) : initial;
+    return { source, availableSlots, roadTimes, ...planOperationalBoard({ ...source, roadTimes }) };
+  }
+  return {
+    async setup(actor, storeId) {
+      return options.read(state => setup(state, storeFor(state, actor, storeId)), select(actor, storeId, "setup"));
+    },
+    async saveSettings(actor, storeId, input) {
+      const patch = parse(patchSchema, input);
+      return options.transact(state => {
+        const store = storeFor(state, actor, storeId);
+        store.operationalSettings = patched(setup(state, store), patch);
+        return setup(state, store);
+      }, select(actor, storeId, "settings"));
+    },
+    async board(actor, storeId) {
+      const { source, orders, runs, availableSlots, roadTimes } = await plan(actor, storeId);
+      addAlternatives(source, orders, availableSlots, roadTimes);
+      return { version: source.version, serverTime: source.now.toISOString(), timeZone: source.store.timeZone ?? "Europe/Rome", orders, runs };
+    },
+    async updateWork(actor, storeId, orderId, input) {
+      const command = parse(workSchema, input);
+      if (command.expected !== (command.action === "start" ? "pending" : "started")) invalid();
+      return options.transact(state => {
+        const store = storeFor(state, actor, storeId);
+        const order = orderAt(state, storeId, orderId);
+        const production = productionFor(order, store);
+        if (production.routingToken !== command.routingToken) conflict();
+        const work = production.work.find(item => item.id === command.workId);
+        if (!work) conflict("La lavorazione non è più disponibile.");
+        const receipt = `${command.action}:${command.requestId}`;
+        if (work.requestIds.includes(receipt)) return operationalOrderView(order);
+        if (production.work.some(item => item.requestIds.some(value => value.slice(value.indexOf(":") + 1) === command.requestId))) {
+          throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata per un’altra azione.");
+        }
+        if (!["accepted", "preparing"].includes(order.status) || work.state !== command.expected) conflict();
+        if (command.action === "start") {
+          if (order.additions?.some(item => !item.applied && (item.payment === "requires_action" || item.payment === "processing"))) {
+            throw new OrderingError("payment_unresolved", "Il pagamento di un’aggiunta è in verifica.");
+          }
+          if (Object.values(state.orders).some(item => item.storeId === storeId && item.status === "preparing"
+            && item.production?.work.some(other => other.state === "started" && other.capacityGroup === work.capacityGroup))) {
+            conflict("La capacità di questo reparto è già impegnata.");
+          }
+          work.state = "started";
+          work.startedAt = options.now().toISOString();
+          order.status = "preparing";
+          order.acceptanceDeadline = null;
+        } else {
+          work.state = "ready";
+          work.readyAt = options.now().toISOString();
+          if (production.work.every(item => item.state === "ready")) order.status = "ready";
+        }
+        work.requestIds.push(receipt);
+        order.production = production;
+        order.revision++;
+        return operationalOrderView(order);
+      }, select(actor, storeId, "work", { orderId }));
+    },
+    async depart(actor, storeId, input) {
+      const command = parse(departureSchema, input);
+      const key = digest(["operational-departure", storeId, command.requestId]);
+      const requestHash = digest(command);
+      const selection = select(actor, storeId, "depart", undefined, key);
+      const recovered = await options.read(state => {
+        storeFor(state, actor, storeId);
+        return state.idempotency[key];
+      }, select(actor, storeId, "setup", undefined, key));
+      if (recovered) {
+        if (recovered.hash !== requestHash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
+        return;
+      }
+      const { source, runs } = await plan(actor, storeId);
+      const run = runs.find(item => item.id === command.runId);
+      if (source.version !== command.expectedVersion || !run) conflict("Il giro è cambiato. Rileggilo prima di partire.");
+      await options.transact(state => {
+        const store = storeFor(state, actor, storeId);
+        const receipt = state.idempotency[key];
+        if (receipt) {
+          if (receipt.hash !== requestHash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
+          return;
+        }
+        if (snapshot(state, store, source.now).version !== command.expectedVersion) conflict("Il giro è cambiato. Rileggilo prima di partire.");
+        const orders = run.orderIds.map(id => orderAt(state, storeId, id));
+        if (!orders.length || orders.some(order => order.status !== "ready" || order.cart.mode !== "delivery")) {
+          invalidTransition("Tutte le comande del giro devono essere pronte prima della partenza.");
+        }
+        const delivery = (state as DeliveryOrderingState).delivery;
+        if (Object.values(state.orders).some(order => order.storeId === storeId && order.status === "out_for_delivery"
+          && delivery?.assignments?.[order.id]?.riderId === run.riderId)) {
+          invalidTransition("Il rider ha ancora consegne in corso.");
+        }
+        const departedAt = options.now();
+        for (const [position, order] of orders.entries()) {
+          const assignment = delivery?.assignments?.[order.id];
+          applyOperatorDispatch(state as DeliveryOrderingState, order, {
+            action: "dispatch", riderId: run.riderId,
+            expectedAssignment: assignment ? { riderId: assignment.riderId, assignedAt: assignment.assignedAt } : null
+          }, departedAt);
+          order.operationalSequence = { departureId: key, position };
+          order.status = "out_for_delivery";
+          order.revision++;
+        }
+        state.idempotency[key] = { hash: requestHash, orderId: orders[0].id };
+      }, selection);
+    },
+    async reschedule(actor, storeId, orderId, input) {
+      const command = parse(rescheduleSchema, input);
+      const key = digest(["operational-reschedule", storeId, command.requestId]);
+      const requestHash = digest([orderId, command]);
+      return options.transact(state => {
+        const store = storeFor(state, actor, storeId);
+        const order = orderAt(state, storeId, orderId);
+        const receipt = state.idempotency[key];
+        if (receipt) {
+          if (receipt.hash !== requestHash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
+          return operationalOrderView(order);
+        }
+        if (order.revision !== command.expectedRevision) conflict();
+        if (!["accepted", "preparing", "ready"].includes(order.status)) invalidTransition("Non puoi riprogrammare questo ordine.");
+        if (command.slotId !== fulfillmentWindow(order).slotId) {
+          const instant = options.now().getTime();
+          const slot = options.slots(state, store, instant).find(candidate => candidate.id === command.slotId);
+          if (!slot || slot.capacity <= 0 || Date.parse(slot.startsAt) <= instant) throw new OrderingError("slot_unavailable", "La fascia selezionata non è disponibile.");
+          order.fulfillmentWindow = windowFor(slot, store.timeZone);
+          const reservations = (state as OrderingState & { reservations?: Record<string, { slotId: string }> }).reservations;
+          for (const reservationId of [order.id, ...(order.additions ?? []).map(addition => addition.id)]) {
+            const reservation = reservations?.[reservationId];
+            if (reservation) reservation.slotId = slot.id;
+          }
+          order.revision++;
+        }
+        state.idempotency[key] = { hash: requestHash, orderId };
+        return operationalOrderView(order);
+      }, select(actor, storeId, "reschedule", { orderId, slotId: command.slotId }, key));
+    }
+  };
+}

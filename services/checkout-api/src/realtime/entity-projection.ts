@@ -64,7 +64,9 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
     // Stock belongs to individual ingredient sources. Otherwise two completions
     // on disjoint ingredients would overwrite each other's stale store hash.
     const metadata = Object.fromEntries(Object.entries(store).filter(([key]) => key !== "ingredients"));
-    src.signal("public-store", storeId, "catalog", metadata);
+    const { operationalSettings: _operationalSettings, ...publicMetadata } = metadata;
+    void _operationalSettings;
+    src.signal("public-store", storeId, "catalog", publicMetadata);
     src.signal("store", storeId, "configuration", metadata);
     src.signal("store", storeId, "catalog", { store: metadata, drafts: document(snapshot.menuDrafts)[storeId] });
     for (const ingredient of documents(store.ingredients)) {
@@ -93,7 +95,7 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
     const held = !order.reservationReleased && order.status !== "completed" && order.status !== "cancelled";
     const availability = source("order-availability", id);
     availability.signal("public-store", storeId, "catalog", {
-      slot: occupied ? quote.slotId : null,
+      slot: occupied ? document(order.fulfillmentWindow).slotId ?? quote.slotId : null,
       ingredients: held ? document(reservations[id]).ingredients ?? {} : {},
       additions: documents(order.additions).filter(addition => !addition.applied && !addition.reservationReleased)
         .map(addition => [addition.id, document(reservations[text(addition.id)]).ingredients ?? {}])

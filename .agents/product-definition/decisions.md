@@ -661,3 +661,7 @@ Andrea approva l'incasso da parte di ciascun locale tramite Stripe Connect, con 
 ## Data warehouse e Analytics & AI
 
 Andrea ha approvato la vista per sede e il consolidato delle sedi autorizzate dello stesso marchio, vendite e carico aggiornati entro 15 minuti durante il servizio e forecast notturno per fascia del giorno seguente. Dot è consultabile in Admin e via ChatGPT per la sola sede autorizzata. Le proposte richiedono conferma in Admin. Queste decisioni estendono D59/D60 al warehouse e conservano la conferma umana del prezzo. [Flusso](flows/analytics.md#data-warehouse-e-dot) · [Disegno](../design/2026-12-11-analytics-warehouse/design.md)
+
+## Visualizzazione Operativa e pianificazione
+
+Andrea approva l'accesso da **Ordini**, la rimozione della navigazione laterale dalla vista operativa e il ritorno alla stessa coda dalla fascia blu. Il superadmin mantiene separato il ritorno alla console. Approva l'ora limite di avvio come criterio primario e la precedenza Ritiro/Consegna solo a parità di orario. La configurazione copre reparti e capacità condivise, rider in servizio e tempi su strada con ripiego stimato. Per il ritiro il riferimento è l'inizio della fascia. L'operatore conferma partenza e nuovo orario del cliente. [Flusso](flows/operations-and-delivery.md#visualizzazione-operativa) · [Disegno](../design/2026-12-11-visualizzazione-operativa/design.md)

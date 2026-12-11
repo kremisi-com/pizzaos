@@ -1,3 +1,4 @@
+import { fulfillmentWindow } from "@pizzaos/domain";
 import type {
   AdminDeliveryItem,
   DeliveryAssignment,
@@ -204,6 +205,7 @@ function requireAssignment(state: DeliveryOrderingState, actor: IndividualActor,
 function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & { status: "ready" | "out_for_delivery" }): RiderDelivery {
   const store = lookup(state.stores, order.storeId);
   const address = order.cart.address;
+  const window = fulfillmentWindow(order);
   if (!store || !address) fail("service_unavailable", "Dati della consegna incompleti. Contatta il ristorante.");
   return {
     orderId: order.id,
@@ -211,8 +213,8 @@ function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & 
     storeName: store.name,
     storeLocation: { latitude: store.latitude, longitude: store.longitude },
     status: order.status,
-    slotStartsAt: order.quote.slotStartsAt,
-    ...(order.quote.slotEndsAt === undefined ? {} : { slotEndsAt: order.quote.slotEndsAt }),
+    slotStartsAt: window.slotStartsAt,
+    ...(window.slotEndsAt === undefined ? {} : { slotEndsAt: window.slotEndsAt }),
     address: { text: address.text, latitude: address.latitude, longitude: address.longitude },
     contact: { name: order.contact.name, phone: order.contact.phone },
     notes: order.notes,
@@ -263,7 +265,14 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
       const user = authenticated(actor);
       return read(state => Object.values(state.orders)
         .filter(order => actionable(order) && ownsAssignment(state, user, order))
-        .sort((first, second) => first.quote.slotStartsAt.localeCompare(second.quote.slotStartsAt) || first.id.localeCompare(second.id))
+        .sort((first, second) => {
+          if (first.operationalSequence && second.operationalSequence) {
+            return first.operationalSequence.departureId.localeCompare(second.operationalSequence.departureId)
+              || first.operationalSequence.position - second.operationalSequence.position;
+          }
+          if (first.operationalSequence || second.operationalSequence) return first.operationalSequence ? -1 : 1;
+          return fulfillmentWindow(first).slotStartsAt.localeCompare(fulfillmentWindow(second).slotStartsAt) || first.id.localeCompare(second.id);
+        })
         .filter(actionable)
         .map(order => toRiderDelivery(state, order)), { kind: "delivery", operation: "deliveries", actorId: user.id, actorEmail: user.email });
     },

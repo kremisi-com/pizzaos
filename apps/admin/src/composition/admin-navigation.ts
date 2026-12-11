@@ -14,3 +14,8 @@ export function adminHref(tab: AdminTab, demo = false, storeId?: string): string
   const href = `${demo ? "/poc" : "/operazioni"}/${ADMIN_PATHS[tab]}`;
   return storeId && !demo ? `${href}?${new URLSearchParams({ sede: storeId })}` : href;
 }
+
+export function operationalBoardHref(storeId: string, rules = false): string {
+  const search = new URLSearchParams({ sede: storeId });
+  return `/operazioni/ordini/visualizzazione-operativa${rules ? "/regole" : ""}?${search}`;
+}
