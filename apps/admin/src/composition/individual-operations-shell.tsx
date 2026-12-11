@@ -84,6 +84,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const [stores, setStores] = useState<IndividualStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [catalog, setCatalog] = useState<IndividualStore | null>(null);
+  const [productionSetup, setProductionSetup] = useState<{ storeId: string; configured: boolean } | null>(null);
   const [queue, setQueue] = useState<{ storeId: string; orders: IndividualOrder[] } | null>(null);
   const [groupQueue, setGroupQueue] = useState<{ storeId: string; groups: GroupOperationalOrder[] } | null>(null);
   const [groupError, setGroupError] = useState("");
@@ -174,6 +175,17 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     }).catch(failure => { if (active) setOrderError(errorText(failure)); });
     return () => { active = false; };
   }, [api, storeId, orderUpdates]);
+
+  useEffect(() => {
+    if (!storeId || tab !== "orders") return;
+    let active = true;
+    void api.setup(storeId).then(({ settings }) => {
+      if (active) setProductionSetup({ storeId, configured: settings.departments.length > 0 });
+    }, () => {
+      if (active) setProductionSetup(null);
+    });
+    return () => { active = false; };
+  }, [api, catalogUpdates, storeId, tab]);
 
   useEffect(() => {
     if (!storeId || !["orders", "dashboard"].includes(tab)) return;
@@ -428,7 +440,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     {storeId && tab === "orders" && (orders
       ? <><p role={groupError ? "alert" : undefined}>{groupError}</p><OperationalOrders key={storeId} orders={orders} groups={groups} products={store?.products ?? []}
           timeZone={timeZone} busy={busy} onRefresh={refresh} onAction={action} onRefund={refundGroup} dispatchApi={dispatchApi}
-          operationalBoard={{ href: operationalBoardHref(storeId), configured: store?.operationalBoardConfigured }}
+          operationalBoard={{ href: operationalBoardHref(storeId), configured: productionSetup?.storeId === storeId && productionSetup.configured }}
           dispatchVersion={orderUpdates + (topicVersions.deliveries ?? 0) + (topicVersions.access ?? 0)} /></>
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}
     {isSettings(tab) && session?.actor && <div className={styles.operationalSettings}>

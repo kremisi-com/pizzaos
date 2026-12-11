@@ -28,8 +28,8 @@ export function selectionAt(selection: OrderingSelection, now: () => Date): Orde
 }
 /** Planning version excludes live stock: unrelated inventory changes must not invalidate it. */
 export function orderingCommercialRevision(store: IndividualStore & { siteVisibility?: unknown; operationalSettings?: unknown }, priceProtected = false): string {
-  const { ingredients, configurationRevision: _revision, siteVisibility: _visibility, operationalSettings: _production, operationalBoardConfigured: _board, ...commercial } = store;
-  void _revision; void _visibility; void _production; void _board;
+  const { ingredients, configurationRevision: _revision, siteVisibility: _visibility, operationalSettings: _production, ...commercial } = store;
+  void _revision; void _visibility; void _production;
   const metadata = ingredients.map(({ stock: _stock, ...ingredient }) => { void _stock; return ingredient; });
   const replacer = priceProtected ? (key: string, value: unknown) =>
     ["priceCents", "extraOffer", "inventorySignature"].includes(key) ? undefined : value : undefined;

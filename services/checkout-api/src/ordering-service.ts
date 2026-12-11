@@ -927,8 +927,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (initializeCalendar) ensureCalendar(state, store, instant);
     const operatorView = !customerSurface && member(state, actor, store.id);
     const { siteVisibility, operationalSettings, ...visible } = copy(store);
+    void operationalSettings;
     if (operatorView) {
-      const operatorStore = { ...visible, operationalBoardConfigured: Boolean(operationalSettings?.departments.length), openingHours: store.orderSchedule?.days.map(day => ({
+      const operatorStore = { ...visible, openingHours: store.orderSchedule?.days.map(day => ({
         weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
       })), configurationRevision: storeConfigurationVersion(store) };
       return store.orderSchedule ? {
@@ -1447,7 +1448,6 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const saved: OrderingState["stores"][string] = copy(next);
         delete saved.siteVisibility;
         delete saved.operationalSettings;
-        delete saved.operationalBoardConfigured;
         if (existing?.operationalSettings) saved.operationalSettings = existing.operationalSettings;
         if (existing?.siteVisibility) saved.siteVisibility = existing.siteVisibility;
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;

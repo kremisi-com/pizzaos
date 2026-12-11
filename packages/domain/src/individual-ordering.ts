@@ -137,8 +137,6 @@ export interface StoreClientPalette {
 }
 
 export interface IndividualStore {
-  /** Operator projection used to link legacy order detail to the production board. */
-  operationalBoardConfigured?: boolean;
   /** Omission on update preserves the saved information; {} clears it. */
   publicInformation?: StorePublicInformation;
   openingHours?: StoreOpeningDay[];
