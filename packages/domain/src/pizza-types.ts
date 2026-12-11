@@ -11,6 +11,7 @@ export interface PizzaComponent {
 export interface PizzaTopping extends PizzaComponent { category: string; inventoryIngredientId?: string; }
 export interface PizzaPreviewImage { doughId: string; baseId: string; imagePath: string; }
 export interface PizzaEntry {
+  goldenOnly?: boolean;
   ingredientPreparation?: Record<string, import("./ingredient-preparation").IngredientPreparation>;
   id: string; name: string; description: string; priceCents: number; available: boolean;
   standardDoughId: string; standardBaseId: string; standardFormatId: string;

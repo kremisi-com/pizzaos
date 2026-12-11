@@ -200,7 +200,7 @@ export function openSharedCart(api: GroupOrderingApi, individualApi: IndividualA
       return {};
     }
     const [live, held] = await Promise.all([
-      individualApi.catalog(group.storeId),
+      (individualApi.publicCatalog ?? individualApi.catalog)(group.storeId),
       source.priceToken && individualApi.cartPrices(group.storeId, { token: source.priceToken, action: "read", lines: source.lines })
     ]);
     const target = group.prices?.catalog ?? live;

@@ -28,6 +28,14 @@ L'uscita dalla pagina con modifiche o richieste non riconciliate richiede confer
 
 ## Fedeltà e coupon
 
+## Clienti della sede e tag marketing
+
+La directory si apre da **Clienti**. Il gestore cerca per nome, email o telefono e filtra per lista o tag. La scheda cliente include correzione della nascita e assegnazione dei coupon personali. I clienti già classificati rimangono in directory per consentire la rimozione dell'assegnazione anche dopo la revoca delle comunicazioni.
+
+Il gestore crea, rinomina e rimuove i tag della sede. La rinomina conserva le associazioni e la rimozione le cancella. In Marketing i tag e la Goldenlist filtrano la selezione esplicita dei destinatari. L'anteprima e l'invio usano le selezioni già previste e i consensi vengono ricontrollati prima dell'invio.
+
+[Contratti e casi verificati](../../design/2026-12-11-customer-classification/design.md).
+
 Saldo, punti impegnati/disponibili, premi, regole e movimenti riusano il [flusso fedeltà](promotions-and-loyalty.md). Il profilo elenca coupon personali assegnati dall'admin e coupon esplicitamente pubblici, con condizioni, validità e disponibilità. Il cliente copia il codice; nessuna modifica automatica al carrello. Codici non pubblicizzati restano utilizzabili da chi li conosce.
 
 L'assegnazione autorizzata crea un coupon riservato al destinatario con condizioni congelate, ID/codice deterministici per richiesta e limiti autorevoli. Non pubblica il template e non concede utilizzo ad altri account. Assegnazione/retry e invalidazioni appartengono alla transazione promozioni; preventivo e checkout verificano destinatario, periodo e utilizzi, senza fidarsi della lista visualizzata.

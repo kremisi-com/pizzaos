@@ -26,10 +26,10 @@ import type { StorePromotionsClientApi } from "@pizzaos/domain";
 import { StorePromotionsCarousel, PromotionLineEditor } from "../../store-promotions";
 
 const EMPTY_CART: IndividualCart = { storeId: "", lines: [], mode: "pickup", slotId: null, notes: "" };
-const catalogTerms = (store: IndividualStore) => orderingValueSnapshot({ id: store.id, acceptingOrders: store.acceptingOrders,
+const catalogTerms = (store: IndividualStore) => orderingValueSnapshot({ id: store.id, acceptingOrders: store.acceptingOrders, cashAllowed: store.cashAllowed,
   menu: store.menu, products: store.products, ingredients: store.ingredients, slots: store.slots, deliveryBands: store.deliveryBands });
 const confirmedTerms = (quote: IndividualQuote) => orderingValueSnapshot([quote.subtotalCents, quote.deliveryCents, quote.totalCents,
-  quote.flexibleDiscountCents, quote.promotions, quote.lines, quote.slotId, quote.slotStartsAt, quote.slotEndsAt]);
+  quote.flexibleDiscountCents, quote.promotions, quote.lines, quote.slotId, quote.slotStartsAt, quote.slotEndsAt, quote.cashAllowed]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const statusLabels: Record<IndividualOrder["status"], string> = {
   pending_payment: "Pagamento da completare", awaiting_acceptance: "In attesa del ristorante", awaiting_customer: "Il ristorante attende una tua risposta",
@@ -52,6 +52,7 @@ function errorText(error: unknown): string {
     outside_delivery_area: "L'indirizzo è fuori dalla zona di consegna. Puoi scegliere il ritiro.",
     minimum_not_met: "Non hai raggiunto il minimo per questa zona di consegna.",
     payment_unresolved: "Un pagamento è ancora in verifica. Recupera il tentativo esistente senza pagare di nuovo.",
+    online_payment_required: "Per questo ordine è richiesto il pagamento online.",
     unauthorized: "Accedi per continuare con l'ordine.", forbidden: "Non puoi accedere a questo ordine.",
     invalid_input: "Controlla i dati dell'ordine.",
     service_unavailable: "Il servizio non è disponibile. Mantieni il tentativo esistente e riprova il recupero.",
@@ -109,7 +110,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
-  const [method, setMethod] = useState<"card" | "cash">("cash");
+  const [preferredMethod, setMethod] = useState<"card" | "cash">("cash");
+  const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
+  const method = cashAllowed ? preferredMethod : "card";
   const [error, setError] = useState("");
   const [availabilityFailure, setAvailabilityFailure] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<{ value: IndividualAvailability; request: number; refresh: number } | null>(null);
@@ -463,7 +466,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     if (!currentCart() || !ordersReadyRef.current || sending.current || pricesBlocked
       || (priceView?.expiresAt && Date.parse(priceView.expiresAt) <= Date.now())) return;
     if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
-    if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) { setError("Attendi il caricamento del pagamento sicuro o scegli i contanti."); return; }
+    if (!cashAllowed && quote.totalCents > 0 && quote.totalCents < 50) { setError("Il pagamento online richiede almeno 0,50 €."); return; }
+    if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) {
+      setError(cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.");
+      return;
+    }
     if (view !== "checkout") {
       const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
@@ -533,7 +540,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
-      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "ordering_suspended", "payment_method_unavailable", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
+      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "ordering_suspended", "payment_method_unavailable", "online_payment_required", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
       const latest = await reloadOrders().catch(() => undefined);
       const known = attemptRef.current;
       const recovered = known?.key === submitted.key && known.orderId
@@ -698,10 +705,12 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
         {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}</p>
-          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}><option value="cash">Contanti al ritiro o alla consegna</option><option value="card" disabled={store?.acceptingCards === false}>Carta</option></select></label>
-          {method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false && !resumeOrderId ? <p>La carta è temporaneamente indisponibile. Puoi pagare in contanti.</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
+          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}>{cashAllowed && <option value="cash">Contanti al ritiro o alla consegna</option>}<option value="card" disabled={store?.acceptingCards === false && quote?.totalCents !== 0}>Carta</option></select></label>
+          {!cashAllowed && quote?.totalCents !== 0 && <p>Per questo ordine è richiesto il pagamento online.</p>}
+          {method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false && !resumeOrderId ? <p>{cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile."}</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote.totalCents > 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || !cashAllowed && quote.totalCents < 50))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          {!cashAllowed && quote && quote.totalCents > 0 && quote.totalCents < 50 && <p role="status">Il pagamento online richiede almeno 0,50 €.</p>}
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
         {unresolved && <p className={styles.notice}>Hai un pagamento da verificare. Recuperalo nei tuoi ordini prima di inviarne un altro.</p>}

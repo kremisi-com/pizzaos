@@ -78,6 +78,8 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
     : method === "card" && (quote ? quote.totalCents > 0 : retainedCard.current));
   const cardUnavailable = !recovering && !busy && store?.acceptingCards === false;
+  const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
+  const belowMinimum = !cashAllowed && Boolean(quote && quote.totalCents > 0 && quote.totalCents < 50);
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
   const canRecoverAttempt = Boolean(attempt?.input && attempt.actorId === session?.actor?.id);
   const timingIncomplete = cart.slotId === "" || cart.flexibleSlotId === "";
@@ -103,11 +105,12 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
-  else if (needsCard && cardUnavailable) reason = "La carta è temporaneamente indisponibile. Puoi pagare in contanti.";
-  else if (needsCard && !hasCardKey) reason = "Pagamento carta non configurato. Puoi scegliere i contanti.";
-  else if (needsCard && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
+  else if (belowMinimum) reason = "Il pagamento online richiede almeno 0,50 €.";
+  else if (needsCard && cardUnavailable) reason = cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile.";
+  else if (needsCard && !hasCardKey) reason = cashAllowed ? "Pagamento carta non configurato. Puoi scegliere i contanti." : "Il pagamento online è temporaneamente indisponibile.";
+  else if (needsCard && !cardReady) reason = cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.";
 
-  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || (needsCard && (cardUnavailable || !hasCardKey || !cardReady));
+  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || belowMinimum || (needsCard && (cardUnavailable || !hasCardKey || !cardReady));
   const helpId = `${id}-next-step`;
   const frozen = busy || recovering || !contextReady;
 
@@ -165,11 +168,12 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
     </>}
 
     {session?.actor && (confirmingPayment || hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
-      {!recovering && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-        options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: cardUnavailable }]}
+      {!recovering && <>{(cashAllowed || quote?.totalCents !== 0) && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
+        options={[...(cashAllowed ? [{ value: "cash" as const, label: "Contanti al ritiro o alla consegna" }] : []), { value: "card", label: "Carta", disabled: cardUnavailable || belowMinimum }]}
         onChange={onMethod} />}
+        {!cashAllowed && quote?.totalCents !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}</>}
       {pendingOrder && <h2>Pagamento da completare</h2>}
-      {needsCard && !cardUnavailable && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
+      {needsCard && !cardUnavailable && !belowMinimum && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
       <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
     </section>}
 
@@ -201,7 +205,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href="/accesso?ritorno=%2Fordina%2Fcheckout" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
             : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
-                {busy ? "Verifica in corso…" : method === "card" ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
+                {busy ? "Verifica in corso…" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

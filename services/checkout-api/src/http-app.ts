@@ -11,6 +11,7 @@ import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { registerMenuRoutes } from "./menu-http";
+import { registerCustomerClassificationRoutes } from "./customer-classification";
 import { registerCustomerContactRoutes, type CustomerContactRepository } from "./customer-contact";
 import { registerIngredientRemovalRoutes } from "./ingredient-removal-http";
 import { validateMenuSelections } from "./menu-catalog";
@@ -183,6 +184,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
   });
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
+  registerCustomerClassificationRoutes(app, { service, authenticate });
   registerIngredientRemovalRoutes(app, { ...options, authenticate });
   registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerStoreHeaderRoutes(app, { service, authenticate, menuImages: options.menuImages });
@@ -217,8 +219,15 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const publicOrigin = options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin;
     return site ? [await service.catalog(site.storeId)] : service.stores(publicOrigin ? null : await authenticate(request));
   });
-  app.get<{ Params: { id: string } }>("/v1/pilot/stores/:id", async request => service.catalog(request.params.id,
-    requestSites.has(request) || (options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin) ? null : await authenticate(request)));
+  app.get<{ Params: { id: string }; Querystring: { audience?: string } }>("/v1/pilot/stores/:id", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (request.query.audience === "public") return service.catalog(request.params.id, null);
+    const actor = await authenticate(request);
+    if (requestSites.has(request) || options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin) {
+      return service.customerCatalog ? service.customerCatalog(request.params.id, actor) : service.catalog(request.params.id, null);
+    }
+    return service.catalog(request.params.id, actor);
+  });
   app.post<{ Params: { id: string }; Body: { query?: unknown } | null }>(deliveryAddressSearch, { bodyLimit: 4096 }, async request => {
     const body = request.body;
     const query = typeof body?.query === "string" && Object.keys(body).length === 1 ? body.query.trim() : "";

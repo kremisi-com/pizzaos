@@ -80,16 +80,18 @@ export function lockedLinePrice(window: PriceWindow, catalog: PriceCatalog, entr
   return current && previous?.structure === current.structure ? previous : null;
 }
 
-export function priceView(window: PriceWindow | undefined, catalog: PriceCatalog, lines: PriceLine[], now: number): CartPriceView {
+export function priceView(window: PriceWindow | undefined, catalog: PriceCatalog, lines: PriceLine[], now: number,
+  concealed?: (line: IndividualLine) => boolean): CartPriceView {
   const expired = window !== undefined && now >= window.expiresAt;
   const pending = Boolean(window?.firstOffer);
   const compared = lines.filter(({ line }) => !line.promotionActivationId).map(entry => {
-    const current = linePrices(catalog, entry.line);
-    const previous = window ? originalPrice(window, entry) : null;
-    const structural = Boolean(window && (!current || previous?.structure !== current.structure));
-    const previousUnitCents = window?.firstOffer?.key === lineKey(entry) ? window.firstOffer.unitCents : previous?.unitCents ?? null;
+    const hidden = concealed?.(entry.line) === true;
+    const current = hidden ? null : linePrices(catalog, entry.line);
+    const previous = window && !hidden ? originalPrice(window, entry) : null;
+    const structural = hidden || Boolean(window && (!current || previous?.structure !== current.structure));
+    const previousUnitCents = !hidden && window?.firstOffer?.key === lineKey(entry) ? window.firstOffer.unitCents : previous?.unitCents ?? null;
     const currentUnitCents = current?.unitCents ?? null;
-    return { entry, current, previous, structural, previousUnitCents, currentUnitCents };
+    return { entry, current, previous, structural, previousUnitCents, currentUnitCents, ...(hidden ? { hidden } : {}) };
   });
   return {
     revision: digest([window?.expiresAt, window?.extended, expired, pending, compared.map(item =>
@@ -101,12 +103,12 @@ export function priceView(window: PriceWindow | undefined, catalog: PriceCatalog
       lineIndex: entry.lineIndex, ...(entry.participantId ? { participantId: entry.participantId } : {}),
       unitCents: expired || pending || !window || structural ? currentUnitCents : previousUnitCents
     })),
-    changes: compared.flatMap(({ entry, structural, previousUnitCents, currentUnitCents }) =>
+    changes: compared.flatMap(({ entry, structural, previousUnitCents, currentUnitCents, hidden }) =>
       structural || (expired || pending || !window) && previousUnitCents !== currentUnitCents
         ? [{ productId: entry.line.productId, lineIndex: entry.lineIndex,
           ...(entry.participantId ? { participantId: entry.participantId } : {}),
-          name: catalog.products.find(item => item.id === entry.line.productId)?.name
-            ?? window?.catalog.products.find(item => item.id === entry.line.productId)?.name ?? "Prodotto non più presente nel menu",
+          name: (hidden ? undefined : catalog.products.find(item => item.id === entry.line.productId)?.name
+            ?? window?.catalog.products.find(item => item.id === entry.line.productId)?.name) ?? "Prodotto non più presente nel menu",
           previousUnitCents, currentUnitCents, ...(structural ? { structural } : {}) }]
         : [])
   };

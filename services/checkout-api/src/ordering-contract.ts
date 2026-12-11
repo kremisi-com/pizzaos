@@ -14,6 +14,7 @@ export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from
 export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
 export interface OrderingState {
+  storeClassification?: Record<string, import("@pizzaos/domain").CustomerClassificationWorkspace>;
   cartPriceWindows?: Record<string, PriceWindow>;
   /** Local transaction metadata, non-enumerable and never part of durable state or DTOs. */
   readonly __context?: OrderingContext;
@@ -79,6 +80,7 @@ export interface GroupCanonicalContext {
   groupId: string; reservationIds: string[]; lockedLines: GroupLockedLine[]; prepaidCents: number;
   priceWindow?: PriceWindow;
   priceParticipants?: string[];
+  lineCustomerIds?: (string | null)[];
   /** Original merchant accounts of paid shares; null identifies historical platform charges. */
   prepaidStripeAccounts?: (string | null)[];
 }
@@ -106,6 +108,12 @@ export interface SandboxOrderKey {
 }
 
 export interface OrderingService {
+  customerClassification?: {
+    classification(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;
+    saveClassification(actor: IndividualActor | null, storeId: string, customerId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassification>;
+    saveTag(actor: IndividualActor | null, storeId: string, tagId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;
+  };
+  customerCatalog?(storeId: string, actor: IndividualActor | null): Promise<IndividualStore>;
   sandbox?: {
     activate(actor: IndividualActor, input: SandboxActivation): Promise<IndividualStore>;
     checkout(operator: IndividualActor, customer: IndividualActor, key: SandboxOrderKey, input: Omit<IndividualCheckout, "idempotencyKey">): Promise<IndividualOrder>;

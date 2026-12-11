@@ -26,7 +26,7 @@ export interface Diagnostics {
 const expectedCodes = new Set([
   "unauthorized", "forbidden", "not_found", "invalid_input", "product_unavailable", "customization_changed", "inventory_changed",
   "slot_unavailable", "price_changed", "outside_delivery_area", "minimum_not_met", "idempotency_conflict",
-  "payment_unresolved", "ordering_suspended", "payment_method_unavailable", "invalid_transition", "revision_conflict", "coupon_unavailable", "coupon_limit_reached",
+  "payment_unresolved", "ordering_suspended", "payment_method_unavailable", "online_payment_required", "invalid_transition", "revision_conflict", "coupon_unavailable", "coupon_limit_reached",
   "loyalty_insufficient", "loyalty_unavailable", "demo_session", "group_closed", "checkout_pending", "group_full", "participant_removed", "group_conflict", "rate_limited",
 ]);
 const temporaryCodes = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "EPIPE", "08000", "08001", "08003", "08006", "08004", "08007", "08P01", "57P01", "57P02", "57P03", "53000", "53300", "53400", "40001", "40P01"]);

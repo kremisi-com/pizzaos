@@ -54,6 +54,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   const frozen = busy || pending || !contextReady;
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
   const belowCardMinimum = remaining !== null && remaining > 0 && remaining < 50;
+  const cashAllowed = quote?.quote.cashAllowed !== false;
   const cardUnavailable = store?.acceptingCards === false && !pending && !busy;
   const estimatedRemaining = estimate === null ? null : Math.max(0, estimate - prepaidCents);
   const timingIncomplete = fulfillment.slotId === "" || fulfillment.flexibleSlotId === "";
@@ -79,9 +80,9 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
-  else if (method === "card" && belowCardMinimum) reason = "Il residuo sotto 0,50 € si salda in contanti.";
-  else if (method === "card" && remaining !== 0 && cardUnavailable) reason = "La carta è temporaneamente indisponibile. Puoi pagare in contanti.";
-  else if (method === "card" && remaining !== 0 && !cardReady) reason = "Attendi il caricamento del pagamento sicuro o scegli i contanti.";
+  else if (method === "card" && belowCardMinimum) reason = cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €.";
+  else if (method === "card" && remaining !== 0 && cardUnavailable) reason = cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile.";
+  else if (method === "card" && remaining !== 0 && !cardReady) reason = cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.";
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
@@ -113,10 +114,11 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
             onChange={benefits => onFulfillment({ ...fulfillment, benefits })} onTermsChange={onTermsChange} />
         </div>}
         <section className={styles.section} aria-label="Pagamento">
-          <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-            options={[{ value: "cash", label: "Contanti al ritiro o alla consegna" }, { value: "card", label: "Carta", disabled: belowCardMinimum || cardUnavailable }]}
-            onChange={onMethod} />
-          {belowCardMinimum && <p className={styles.small}>Il residuo sotto 0,50 € si salda in contanti.</p>}
+          {(cashAllowed || remaining !== 0) && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
+            options={[...(cashAllowed ? [{ value: "cash" as const, label: "Contanti al ritiro o alla consegna" }] : []), { value: "card", label: "Carta", disabled: belowCardMinimum || cardUnavailable }]}
+            onChange={onMethod} />}
+          {!cashAllowed && remaining !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}
+          {belowCardMinimum && <p className={styles.small}>{cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €."}</p>}
           {showCard && !cardUnavailable && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={store?.checkoutCard ?? undefined} /></div>}
           <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>
         </section>
@@ -145,7 +147,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
             : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && (belowCardMinimum || remaining !== 0 && cardUnavailable)}
-                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
+                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" && (cashAllowed || remaining !== 0) ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

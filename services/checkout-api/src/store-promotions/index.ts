@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { containsGoldenProduct, referencesGoldenProduct } from "../customer-classification";
 import { isDeepStrictEqual } from "node:util";
 import type { IndividualActor, IndividualLine, IndividualStore, PublicStorePromotion, StorePromotion, StorePromotionContent, StorePromotionMutation, StorePromotionContext, StorePromotionActivation } from "@pizzaos/domain";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
@@ -56,11 +57,19 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
   function contextIn(state: OfferOrderingState, storeId: string, promotion: PublicStorePromotion, snapshots?: OfferActivationRecord["products"]): StorePromotionContext {
     const source = store(state, storeId); const current = inventoryExtraProducts(source);
     const target = promotion.productId;
+    if (containsGoldenProduct(current, [target, ...(snapshots ?? []).map(product => product.id)])) {
+      throw new OrderingError("product_unavailable", "Prodotto non disponibile.");
+    }
     const sourceProducts = snapshots ?? current;
     const selected = sourceProducts.find(product => product.id === target); if (!selected) throw new OrderingError("product_unavailable", "Prodotto non disponibile.");
     const permitted = new Set([target, ...(selected.meal?.included ?? []).map(item => item.productId), ...(selected.meal?.steps ?? []).flatMap(step => step.alternatives.map(item => item.productId))]);
     const reserved = scopedAvailability(state, storeId)?.reservedIngredients ?? {};
-    const products = sourceProducts.filter(product => permitted.has(product.id)).map(snapshot => publicProduct({ ...structuredClone(snapshot), available: Boolean(current.find(product => product.id === snapshot.id)?.available) }, source, reserved));
+    const products = sourceProducts.filter(product => permitted.has(product.id)).map(snapshot => {
+      const view = publicProduct({ ...structuredClone(snapshot), available: Boolean(current.find(product => product.id === snapshot.id)?.available) }, source, reserved);
+      if (view.pairingProductIds) view.pairingProductIds = view.pairingProductIds.filter(id =>
+        current.some(product => product.id === id && !referencesGoldenProduct(product, current)));
+      return view;
+    });
     const catalog: IndividualStore = { id: source.id, name: source.name, latitude: source.latitude, longitude: source.longitude,
       acceptingOrders: source.acceptingOrders, deliveryBands: [], ingredients: [], products, slots: [], ...(source.clientPalette ? { clientPalette: source.clientPalette } : {}),
       ...(source.menu ? { menu: { id: source.menu.id, name: source.menu.name, sections: [{ id: "promotion", name: promotion.title, description: "", productIds: [target] }] } } : {}) };
@@ -105,8 +114,9 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       return repository.transact((state: OfferOrderingState) => {
         authorize(state, actor, storeId); const item = find(state, storeId, promotionId); requireRevision(item, input); validateStorePromotionContent(item.draft, true);
         mcpStoreWrite(store(state, storeId), storeId, actor?.id);
-        const product = inventoryExtraProducts(store(state, storeId)).find(product => product.id === item.draft.productId);
-        if (!product?.available) invalid("Seleziona un prodotto disponibile nel menu pubblicato.");
+        const products = inventoryExtraProducts(store(state, storeId));
+        const product = products.find(product => product.id === item.draft.productId);
+        if (!product?.available || referencesGoldenProduct(product, products)) invalid("Seleziona un prodotto disponibile nel menu pubblico.");
         item.published = structuredClone(item.draft); item.suspended = false; item.revision++; return structuredClone(item);
       }, select(storeId, "write", actor));
     },
@@ -145,7 +155,13 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       return repository.transact((state: OfferOrderingState) => {
         publicStore(state, storeId);
         const grants = state.offerActivations ??= {}; const fingerprint = offerHash([promotionId, input]); const previous = candidates.map(id => grants[id]).find(grant => grant && grant.principals.some(principal => principals.includes(principal)));
-        if (previous) { if (previous.fingerprint !== fingerprint) throw new OrderingError("idempotency_conflict", "La richiesta è già associata a un’altra scelta."); return { id: previous.id, promotion: structuredClone(previous.promotion), line: structuredClone(previous.line) }; }
+        if (previous) {
+          if (previous.fingerprint !== fingerprint) throw new OrderingError("idempotency_conflict", "La richiesta è già associata a un’altra scelta.");
+          if (!previous.orderId && containsGoldenProduct(store(state, storeId).products, previous.products.map(product => product.id))) {
+            throw new OrderingError("product_unavailable", "Prodotto non disponibile.");
+          }
+          return { id: previous.id, promotion: structuredClone(previous.promotion), line: structuredClone(previous.line) };
+        }
         const promotion = getPublic(state, storeId, promotionId); const source = store(state, storeId);
         if (promotion.revision !== input.expectedRevision) throw new OrderingError("revision_conflict", "La promozione è cambiata: controlla nuovamente le condizioni.");
         if (orderingCommercialRevision(source) !== input.expectedCatalogRevision) throw new OrderingError("revision_conflict", "Il menu è cambiato: controlla nuovamente le scelte e il prezzo.");

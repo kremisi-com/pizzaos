@@ -35,6 +35,8 @@ export interface IndividualOption extends MenuSpecificOption {
   ingredientIds?: string[];
 }
 export interface IndividualProduct {
+  /** Available only in the individual catalogue of customers on the Goldenlist. */
+  goldenOnly?: boolean;
   ingredientPreparation?: Record<string, import("./ingredient-preparation").IngredientPreparation>;
   /** Explicit behavior; absent only in catalogs saved before product types. */
   productType?: import("./product-type-contracts").ProductType;
@@ -155,6 +157,7 @@ export interface IndividualStore {
   checkoutCard?: string | null;
   /** Omission preserves legacy platform checkout behavior. */
   acceptingCards?: boolean;
+  cashAllowed?: boolean;
   menu?: PublishedMenu;
   id: string; name: string; latitude: number; longitude: number; acceptingOrders: boolean;
   /** Confirmed store address, also visible to customers. */
@@ -218,6 +221,7 @@ export interface IndividualCart {
 export interface IndividualDraft { version: 1; updatedAt: string; cart: IndividualCart; }
 /** Card availability and connected account for the authoritative store. */
 export interface IndividualQuote {
+  cashAllowed?: boolean;
   fingerprint: string; subtotalCents: number; deliveryCents: number; totalCents: number;
   /** Server-calculated 3% benefit on unpaid products after coupons and rewards. */
   flexibleDiscountCents?: number;
@@ -278,12 +282,13 @@ export interface StoreAddressApi {
   searchStoreAddresses(storeId: string, query: string): Promise<StoreAddressCandidate[]>;
 }
 /** Public error payload, shared by HTTP and direct service callers. */
-export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
+export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "online_payment_required" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
 export interface IndividualApi {
   cartPrices?(storeId: string, request: CartPriceRequest): Promise<CartPriceView>;
   session(): Promise<IndividualSession>;
   stores(): Promise<IndividualStore[]>;
   catalog(storeId: string): Promise<IndividualStore>;
+  publicCatalog?(storeId: string): Promise<IndividualStore>;
   searchDeliveryAddresses?(storeId: string, query: string, signal?: AbortSignal): Promise<DeliveryAddressSuggestion[]>;
   /** Resolves a device position to a complete delivery address, or null when no civic address is available. */
   locateDeliveryAddress?(storeId: string, coordinates: Pick<IndividualDeliveryAddress, "latitude" | "longitude">, signal?: AbortSignal): Promise<IndividualDeliveryAddress | null>;

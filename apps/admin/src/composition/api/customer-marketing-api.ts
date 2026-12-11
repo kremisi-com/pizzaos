@@ -1,4 +1,4 @@
-import type { CustomerMarketingApi, CustomerPlansAdminApi } from "@pizzaos/domain";
+import type { CustomerClassificationApi, CustomerMarketingApi, CustomerPlansAdminApi } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 /** Same-origin transport. The service resolves the operator and store permissions. */
@@ -34,6 +34,15 @@ export function createCustomerMarketingApi(): CustomerMarketingApi {
     send: (store, campaign, revision, requestId) => request(store, `campaigns/${id(campaign)}/send`, "POST", { revision, requestId }),
     birthday: store => request(store, "birthday-campaign"),
     saveBirthday: (store, input) => request(store, "birthday-campaign", "PUT", input)
+  };
+}
+
+export function createCustomerClassificationApi(): CustomerClassificationApi {
+  const path = "customer-classification";
+  return {
+    classification: store => request(store, path),
+    saveClassification: (store, customer, input) => request(store, `${path}/customers/${encodeURIComponent(customer)}`, "PATCH", input),
+    saveTag: (store, tag, input) => request(store, `${path}/tags/${encodeURIComponent(tag)}`, "PUT", input)
   };
 }
 

@@ -312,6 +312,12 @@ Il servizio salva e valida la sorgente privata e rigenera le opzioni autorevoli,
 
 Approvazione e disegno nel [SDD](../../design/2026-12-03-sandwich-dough/design.md). Copertura: `sandwich-bread.contract.test.ts` (dominio), `sandwich-bread.acceptance.test.ts` (HTTP), `sandwich-bread-settings.test.tsx` (admin), `sandwich-bread.test.tsx` (client) e `tests/menu-ordering/sandwich-bread.spec.ts` (browser). Gli esiti realmente eseguiti sono registrati nel riesame SDD; nessuna prova online implicita.
 
+## Prodotti riservati alla Goldenlist
+
+Il gestore imposta la visibilità nella scheda della bozza. Pubblicando il menu, il servizio espone i prodotti riservati, le foto e gli abbinamenti solo nel catalogo individuale degli account Goldenlist della sede. Il catalogo pubblico viene usato anche per gruppi e MCP cliente.
+
+La pubblicazione verifica che Box e Menu pubblici contengano soltanto prodotti pubblici. Se un prodotto collegato a una promozione pubblica diventa riservato, l'anteprima segnala la sospensione dell'offerta e la applica dopo la conferma della pubblicazione.
+
 ## Generazione delle foto del catalogo
 
 Le richieste inviate a OpenAI contribuiscono al [riepilogo mensile del consumo AI](restaurant-onboarding.md#consumo-ai-della-piattaforma), comprese le risposte misurate la cui immagine risulta inutilizzabile.

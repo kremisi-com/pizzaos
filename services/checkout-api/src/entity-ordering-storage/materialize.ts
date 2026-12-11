@@ -12,6 +12,7 @@ import { document, key, mapRef, sourcePath, string, type StoredCanonicalRecord }
 import { cloneOrderingValue, observeBatch } from "./diagnostics";
 import { orderingQueueSpecs, readOrderingQueueContexts } from "./queue-state";
 import { customerMembershipKey } from "../customer-memberships";
+import { linkedCustomerAccountsSql } from "../customer-classification";
 export { observeBatch } from "./diagnostics";
 
 const object = (value: JsonValue | undefined): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -272,6 +273,14 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   for (const providerId of "providerIds" in selection ? selection.providerIds ?? [] : []) await loadMap("providerCancellationConfirmations", providerId);
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
   for (const storeId of storeIds) {
+    if (["classification", "store", "stores", "pricing", "checkout", "order", "group", "group-context"].includes(selection.kind)) {
+      await loadMap("storeClassification", storeId);
+    }
+    if (selection.kind === "classification") {
+      await loadRows("ordering-memberships", "store_id=$2", [storeId]);
+      await loadMap("stores", storeId);
+      continue;
+    }
     await loadMap("storeOffers", storeId);
     if (selection.kind === "store-offers" && selection.activationId) await loadMap("offerActivations", selection.activationId);
     const activationIds = new Set<string>();
@@ -388,7 +397,14 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   }
   if (state.orderPush) { const push = document(state.orderPush); if (!push.subscriptions) own(push, "subscriptions", []); if (!push.messages) own(push, "messages", []); }
   const queues = await readOrderingQueueContexts(connection, orderingQueueSpecs(state as unknown as OrderingState, selection), hooks);
-  const context: OrderingContext = { selection, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
+  let classificationCustomerLinked: boolean | undefined;
+  if (selection.kind === "classification" && selection.targetCustomerId) {
+    const { rows } = await connection.query<{ linked: boolean }>(`SELECT EXISTS (
+      SELECT 1 FROM users u WHERE u.id::text=$2 AND u.id::text IN (${linkedCustomerAccountsSql})
+    ) AS linked`, [selection.storeId, selection.targetCustomerId]);
+    classificationCustomerLinked = rows[0]?.linked === true;
+  }
+  const context: OrderingContext = { selection, classificationCustomerLinked, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
     ...(storeIds.size === 1 ? { availability: availabilityByStore[[...storeIds][0]], benefits: benefitsByStore[[...storeIds][0]] } : {}), availabilityByStore, benefitsByStore,
     activeGroupIds, pendingCheckoutOrderIds, pendingIndividualCheckoutOrderIds, queues };
   Object.defineProperty(state, "__context", { value: context, enumerable: false });

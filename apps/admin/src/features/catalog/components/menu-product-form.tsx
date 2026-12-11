@@ -162,6 +162,8 @@ export function MenuProductForm({ storeId, product, index, ingredients, products
       onChange={event => onChange({ description: event.target.value })} /></label>
     <label className={styles.check}><input type="checkbox" checked={product.available}
       onChange={event => onChange({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
+    {!published && <label className={styles.check}><input type="checkbox" checked={product.goldenOnly === true}
+      onChange={event => onChange({ goldenOnly: event.target.checked || undefined })} />Riservato alla Goldenlist</label>}
     {type !== "meal" && type !== "box" && <MenuRecipeFields label="Ricetta base"
       recipe={product.ingredients} ingredients={ingredients} onChange={changeRecipe} singleUnit
       preparation={product.ingredientPreparation} onPreparationChange={ingredientPreparation => onChange({ ingredientPreparation })}>

@@ -71,6 +71,7 @@ export function createIndividualApi(): IndividualApi {
     session: () => request("/session"),
     stores: () => request("/stores"),
     catalog: storeId => request(`/stores/${id(storeId)}`),
+    publicCatalog: storeId => request(`/stores/${id(storeId)}?audience=public`),
     cartPrices: (storeId, input) => request(`/stores/${id(storeId)}/cart-prices`, "POST", input),
     searchDeliveryAddresses: (storeId, query, signal) => request(`/stores/${id(storeId)}/delivery-address-search`, "POST", { query }, signal),
     locateDeliveryAddress: (storeId, coordinates, signal) => request(`/stores/${id(storeId)}/delivery-address-location`, "POST", coordinates, signal),

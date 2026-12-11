@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { id: "orders", label: "Ordini", iconSrc: "/images/sidebar/bag.png" },
   { id: "catalog", label: "Menu", iconSrc: "/images/sidebar/pizza.png" },
   { id: "inventory", label: "Magazzino", iconSrc: "/images/sidebar/box.png" },
+  { id: "customers", label: "Clienti", iconSrc: "/images/sidebar/user.png" },
   {
     id: "marketing",
     label: "Marketing",
@@ -91,7 +92,7 @@ export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFoote
             </div>
 
             <nav className={styles.nav} aria-label="Navigazione admin">
-              {NAV_ITEMS.filter(item => item.id !== "subscription" || (showSubscription && !demo)).map((item) => (
+              {NAV_ITEMS.filter(item => item.id === "subscription" ? showSubscription && !demo : item.id !== "customers" || !demo).map((item) => (
                 <a
                   key={item.id}
                   aria-label={

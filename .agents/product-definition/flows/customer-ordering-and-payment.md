@@ -311,6 +311,14 @@ L’operatore autorizzato della sede test può provare ritiro in contanti, ritir
 
 Per la carta, la conferma verifica il PaymentIntent nel sandbox prima di chiamare Stripe con una chiave idempotente legata all’intento. Il servizio riconcilia l’ordine tramite il percorso ordinario. La prova riporta soltanto esiti e identificativi operativi e distingue la conferma provider dall’esito letto dalla prospettiva del cliente di prova. Browser, autenticazione interattiva, 3D Secure e notifiche hanno prove dedicate. [Contratto e recupero](../../design/2026-12-10-mcp-pilot-sandbox/orders/CONTRACT_DESIGN.md) · [Test MCP](../../../services/checkout-api/src/mcp-sandbox-orders.contract.test.ts).
 
+## Blacklist e Goldenlist
+
+La sede può impostare Blacklist e Goldenlist indipendentemente sullo stesso cliente. Con Blacklist i nuovi importi dovuti si saldano online. L’ordine a totale zero si conferma senza addebito. Carta indisponibile o importo positivo inferiore al minimo lasciano il carrello modificabile. L’ingresso in Blacklist blocca le nuove aggiunte a ordini in contanti già inviati.
+
+Il saldo di gruppo richiede il pagamento online se l’organizzatore è in Blacklist o se deve ancora coprire una quota positiva di quel cliente. Una quota già pagata online conserva il proprio esito. Il servizio applica la regola al preventivo e all’ammissione canonica. Il recupero dei tentativi già ammessi usa le condizioni registrate.
+
+Il catalogo Goldenlist è disponibile nella sola ordinazione individuale con account e sede autorizzati. Dopo una revoca, il servizio rifiuta nuove ammissioni delle righe riservate e il carrello permette di correggerle. I prezzi già consultati non concedono accesso. [Regole di pubblicazione](menu-ordering.md#prodotti-riservati-alla-goldenlist).
+
 ## Incasso Stripe della sede
 
 Con carta, ordine individuale, aggiunte, quote e saldo di gruppo sono addebitati direttamente sul conto Stripe Connect della sede. La carta è disponibile quando il collegamento autorizzato è attivo e il conto è idoneo. In caso di conto indisponibile, il cliente può usare i contanti dove la sede li prevede. Un totale a zero non richiede un addebito. A ogni tentativo è associato il conto originario per recuperi, annullamenti e rimborsi, anche dopo una sospensione. [Piano e contratti](../../design/2026-12-08-stripe-connect-per-sede/design.md)

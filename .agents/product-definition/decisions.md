@@ -8,6 +8,10 @@ Andrea approva Dot come primo canale cliente per ritiro e consegna in tutte le s
 
 Andrea richiede **Genera con AI** anche nella scheda del prodotto pubblicato. L'anteprima resta privata. **Usa questa immagine** sostituisce la foto pubblica con un salvataggio esplicito, mantenendo gli ordini attivi. [Flusso](flows/menu-ordering.md#generazione-delle-foto-del-catalogo) · [Progettazione](../design/2026-12-09-foto-ai-menu-pubblicato/design.md)
 
+## Clienti, tag e regole di ordinazione
+
+Andrea approva una pagina Clienti per sede, tag liberi per segmentare le campagne e due impostazioni di ordinazione indipendenti. Blacklist richiede il pagamento online. Goldenlist rende visibili i prodotti riservati nel catalogo individuale. Il gestore imposta la visibilità nella bozza e la attiva pubblicando il menu. [SDD](../design/2026-12-11-customer-classification/design.md).
+
 ## Server MCP PizzaOS per le demo commerciali — 9 dicembre 2026
 
 Andrea approva il collegamento per gli operatori già abilitati al pannello, inclusi i superadmin. Le scritture MCP sono ammesse su qualunque sede autorizzata del pilota test con ordini disattivati. Per la prova pubblica si usa una nuova sede con dati fittizi già presenti nelle fixture PizzaOS e ordini sospesi. [Flusso](flows/mcp-commercial-demo.md) · [Progettazione](../design/2026-12-09-pizzaos-mcp/design.md)

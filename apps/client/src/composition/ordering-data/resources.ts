@@ -27,6 +27,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
   const session = resource<IndividualSession>();
   const stores = resource<IndividualStore[]>();
   const catalogs = new Map<string, Resource<IndividualStore>>();
+  const publicCatalogs = new Map<string, Resource<IndividualStore>>();
   const contexts = new Map<string, Resource<GroupContext>>();
   const revisions = new Map<string, string>();
   const subscribers = new Set<() => void>();
@@ -36,13 +37,13 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     return value;
   };
   const dirty = <T>(value: Resource<T>) => { value.generation++; value.ready = false; value.value = undefined; };
-  const dirtyBusiness = () => { dirty(stores); catalogs.forEach(dirty); contexts.forEach(dirty); };
+  const dirtyBusiness = () => { dirty(stores); catalogs.forEach(dirty); publicCatalogs.forEach(dirty); contexts.forEach(dirty); };
   const invalidateAll = () => { dirty(session); dirtyBusiness(); };
   const reset = () => {
     epoch++; invalidateAll(); revisions.clear();
     // Old requests must not block a request in the new authorization epoch.
     session.pending = undefined; stores.pending = undefined;
-    catalogs.clear(); contexts.clear();
+    catalogs.clear(); publicCatalogs.clear(); contexts.clear();
     subscribers.forEach(changed => changed());
   };
   const revoke = (failure: unknown) => {
@@ -109,13 +110,14 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
       if (previousIdentity !== undefined && previousIdentity !== nextIdentity) {
         accessFailed = false;
         // The session response itself belongs to the new epoch; all other responses do not.
-        epoch++; dirtyBusiness(); stores.pending = undefined; catalogs.clear(); contexts.clear();
+        epoch++; dirtyBusiness(); stores.pending = undefined; catalogs.clear(); publicCatalogs.clear(); contexts.clear();
         previousIdentity = nextIdentity;
         subscribers.forEach(changed => changed());
       } else previousIdentity = nextIdentity;
     }),
     stores: () => read(stores, ports.individual.stores),
     catalog: id => read(entry(catalogs, id), () => ports.individual.catalog(id)),
+    ...(ports.individual.publicCatalog ? { publicCatalog: (id: string) => read(entry(publicCatalogs, id), () => ports.individual.publicCatalog!(id)) } : {}),
     orders: readThrough(ports.individual.orders), quote: readThrough(ports.individual.quote),
     ...(ports.individual.cartPrices ? { cartPrices: readThrough(ports.individual.cartPrices) } : {}),
     ...(ports.individual.additionQuote ? { additionQuote: readThrough(ports.individual.additionQuote) } : {}),
@@ -167,7 +169,8 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
             dirty(stores);
             if (signal.scopeKind === "store" || signal.scopeKind === "public-store") {
               const catalog = catalogs.get(signal.scopeId); if (catalog) dirty(catalog);
-            } else catalogs.forEach(dirty);
+              const publicCatalog = publicCatalogs.get(signal.scopeId); if (publicCatalog) dirty(publicCatalog);
+            } else { catalogs.forEach(dirty); publicCatalogs.forEach(dirty); }
             break;
           }
           case "groups": case "context": contexts.forEach(dirty); break;

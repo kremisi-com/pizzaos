@@ -6,7 +6,7 @@ Marketing include la [gestione delle promozioni](src/features/store-promotions/R
 
 ## Clienti, campagne e piani
 
-La scheda Marketing operativa include la [feature clienti/campagne/piani](src/features/customer-marketing/README.md): directory autorizzata, correzione nascita, coupon personali/pubblici, campagne manuali e compleanno, bozze piani con pubblicazione e rimborsi assistiti. [Flusso proprietario](../../.agents/product-definition/flows/customer-profile.md). Autosalvataggio tramite lifecycle app-local; invio e pubblicazione restano espliciti. Billing PizzaOS della demo distinto dai piani venduti dalla sede ai propri clienti.
+Le schede [Clienti e Marketing](src/features/customer-marketing/README.md) condividono la directory della sede. Clienti gestisce tag, Blacklist, Goldenlist, correzione della nascita e coupon personali. Marketing gestisce campagne e automazioni, coupon pubblici, piani e rimborsi assistiti. [Flusso proprietario](../../.agents/product-definition/flows/customer-profile.md).
 
 ## Purpose
 
@@ -86,7 +86,7 @@ Verifica browser: `pnpm exec playwright test --config playwright.promotions-loya
 
 ## Clienti, campagne e abbonamenti
 
-Marketing comprende anche la [gestione clienti e vantaggi](src/features/customer-marketing/README.md): directory autorizzata per sede, correzione assistita della nascita, assegnazione coupon personali, campagne manuali immediate/programmate e compleanno. Le preferenze email/push del cliente vengono verificate dal servizio; WhatsApp resta rinviato. I coupon esplicitamente pubblici sono visibili nel profilo cliente.
+In [Clienti](src/features/customer-marketing/README.md) il gestore consulta la directory autorizzata per sede, dopo la ricerca può assegnare tag, Blacklist, Goldenlist e coupon personali. In Marketing i tag e la Goldenlist filtrano i destinatari delle campagne manuali. Il servizio verifica le preferenze email/push. I coupon esplicitamente pubblici sono visibili nel profilo cliente.
 
 Nella stessa sezione, «Richiesta recensione Google» permette di salvare il link Google della sede e attivare/disattivare l’email automatica con testo fisso consultabile. Dopo consegna o ritiro il servizio programma l’orario recensione configurato (inizialmente 10:00) del giorno seguente, verifica il consenso email promozionali e limita gli invii a uno ogni 180 giorni per cliente/sede. La disattivazione ferma soltanto nuove programmazioni; le pendenti mantengono il proprio link. L’editor salva link al blur e interruttore immediatamente, con precondizioni per campo e recupero degli esiti incerti. I test locali non attestano invii reali.
 

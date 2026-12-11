@@ -1,6 +1,6 @@
 "use client";
 
-import type { CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerDirectoryEntry, CustomerMarketingApi, PromotionCoupon } from "@pizzaos/domain";
+import type { CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerClassificationWorkspace, CustomerDirectoryEntry, CustomerMarketingApi, PromotionCoupon } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { useAdminToast } from "../notifications";
 import { useCommercialDraft, failureMessage } from "./draft";
@@ -11,9 +11,10 @@ const localDate = (iso: string | null) => iso ? new Date(new Date(iso).getTime()
 const statuses = { draft: "Bozza", scheduled: "Programmata", sending: "Invio in corso", completed: "Completata", cancelled: "Annullata" };
 const deliveryStatuses = { eligible: "Idoneo", skipped: "Non idoneo", pending: "In attesa", sent: "Inviato", failed: "Non riuscito", uncertain: "Esito da verificare" };
 
-export function CustomerCampaignEditor({ api, storeId, initial, customers, coupons, onSaved }: {
+export function CustomerCampaignEditor({ api, storeId, initial, customers, classification, coupons, onSaved }: {
   api: CustomerMarketingApi; storeId: string; initial: CustomerCampaign | null;
   customers: CustomerDirectoryEntry[]; coupons: PromotionCoupon[]; onSaved(value: CustomerCampaign): void;
+  classification?: CustomerClassificationWorkspace;
 }) {
   const [seed] = useState<CustomerCampaign>(() => initial ?? { id: "", revision: 0, title: "", body: "", customerIds: null, couponId: null, scheduledAt: null, status: "draft" });
   const identity = useRef(seed.id);
@@ -22,6 +23,7 @@ export function CustomerCampaignEditor({ api, storeId, initial, customers, coupo
   const [preview, setPreview] = useState<{ revision: number; deliveries: CustomerCampaignDelivery[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [segment, setSegment] = useState("");
   const sendId = useRef("");
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const editor = useCommercialDraft<CustomerCampaign, CustomerCampaignInput>(initial ?? seed, {
@@ -34,6 +36,12 @@ export function CustomerCampaignEditor({ api, storeId, initial, customers, coupo
     load: async () => (await api.campaigns(storeId)).find(value => value.id === identity.current) ?? null
   });
   const value = editor.snapshot.draft;
+  const matched = customers.filter(customer => {
+    if (!segment) return true;
+    const entry = classification?.customers[customer.id];
+    return segment === "goldenlist" ? entry?.goldenlist === true : entry?.tagIds.includes(segment.slice(4));
+  });
+  const selectedIds = new Set(value.customerIds ?? []);
   const locked = value.status !== "draft";
   const clean = !editor.snapshot.hasUnsavedChanges && Boolean(value.id);
   async function inspect() {
@@ -82,7 +90,16 @@ export function CustomerCampaignEditor({ api, storeId, initial, customers, coupo
       <label>Destinatari<select aria-label="Destinatari" value={value.customerIds === null ? "all" : "selected"} onChange={event => editor.change("customerIds", event.target.value === "all" ? null : [], true)}>
         <option value="all">Tutti i clienti idonei</option><option value="selected">Seleziona clienti</option>
       </select></label>
-      {value.customerIds !== null && <fieldset><legend>Clienti selezionati</legend>{customers.map(customer => <label className={styles.check} key={customer.id}>
+      {value.customerIds !== null && <fieldset><legend>Clienti selezionati</legend>
+        {classification && <><label>Filtra destinatari<select aria-label="Filtra destinatari" value={segment} onChange={event => setSegment(event.target.value)}>
+          <option value="">Tutti</option><option value="goldenlist">Goldenlist</option>
+          {classification.tags.map(tag => <option key={tag.id} value={`tag:${tag.id}`}>{tag.name}</option>)}
+        </select></label>
+          <button type="button" className={styles.secondary} disabled={!matched.some(customer => !selectedIds.has(customer.id))}
+            onClick={() => editor.change("customerIds", [...new Set([...selectedIds, ...matched.map(customer => customer.id)])], true)}>Seleziona i risultati</button>
+          <p className={styles.small}>{selectedIds.size} selezionati</p>
+        </>}
+        {matched.map(customer => <label className={styles.check} key={customer.id}>
         <input type="checkbox" checked={value.customerIds?.includes(customer.id) ?? false} onChange={event => editor.change("customerIds", event.target.checked ? [...value.customerIds ?? [], customer.id] : value.customerIds?.filter(id => id !== customer.id) ?? [], true)} />{customer.name} · {customer.email}
       </label>)}</fieldset>}
       <label>Coupon da assegnare<select aria-label="Coupon da assegnare" value={value.couponId ?? ""} onChange={event => editor.change("couponId", event.target.value || null, true)}>

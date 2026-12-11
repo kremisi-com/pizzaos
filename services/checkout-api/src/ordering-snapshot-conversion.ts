@@ -13,7 +13,7 @@ const rootFields = new Set([
   "groupReservations", "protectedOrderCalendars", "providerCancellationConfirmations", "groupPaymentNotifications",
   "orderPush", "reservations", "groupAdditionRefundRequests", "groupCheckouts", "additionIdempotency", "groups",
   "groupContexts", "groupLimits", "groupJoins", "groupTransfers", "groupTransitions", "groupRefundRequests",
-  "promotions", "operationalEmails", "analytics", "delivery", "customerPlans", "customerMemberships", "storeOffers", "offerActivations", "demoMenuReceipts", "cartPriceWindows"
+  "promotions", "operationalEmails", "analytics", "delivery", "customerPlans", "customerMemberships", "storeOffers", "offerActivations", "demoMenuReceipts", "cartPriceWindows", "storeClassification"
 ]);
 const rootArrays = new Set(["memberships", "events", "groupPaymentNotifications"]);
 const manifestRef: EntityRef = { namespace: "ordering-conversion-manifest", id: "v1" };
@@ -158,7 +158,7 @@ export function decomposeOrderingSnapshot(input: unknown): SnapshotEntity[] {
     else if (["promotions", "operationalEmails", "analytics", "delivery", "orderPush"].includes(field)) child = extension(field, requireObject(value));
     else child = map(`ordering-${field}`, [field], requireObject(value), {}, (key, entry) => {
       const inherited: EntityDimensions = {};
-      if (["stores", "menuDrafts", "protectedOrderCalendars"].includes(field) && validString(key)) inherited.storeId = key;
+      if (["stores", "menuDrafts", "protectedOrderCalendars", "storeClassification"].includes(field) && validString(key)) inherited.storeId = key;
       if (["orders", "groupCheckouts"].includes(field) && validString(key)) inherited.orderId = key;
       if (field === "reservations") Object.assign(inherited, reservationOwners.get(key));
       if (field === "groups" && validString(key)) inherited.groupId = key;

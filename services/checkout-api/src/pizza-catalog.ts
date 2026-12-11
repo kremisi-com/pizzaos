@@ -69,9 +69,10 @@ export function validatePizzaCatalog(value: unknown, ingredientIds: Set<string>,
   }
   const ids = new Set<string>();
   for (const entry of [...catalog.tastes, ...catalog.formulas]) {
-    if (!isMenuRecord(entry) || !only(entry, ["id", "name", "description", "priceCents", "available", "standardDoughId", "recommendedDoughId", "standardBaseId", "standardFormatId", "doughIds", "baseIds", "formatIds", "toppingIds", "imageId", "pairingProductIds", "ingredientPreparation", "includedToppingIds", "offer", "extraOffer", "previewImages", "toppingImagePath", "customizations", "food", "allergens"]) ||
+    if (!isMenuRecord(entry) || !only(entry, ["id", "name", "description", "priceCents", "available", "goldenOnly", "standardDoughId", "recommendedDoughId", "standardBaseId", "standardFormatId", "doughIds", "baseIds", "formatIds", "toppingIds", "imageId", "pairingProductIds", "ingredientPreparation", "includedToppingIds", "offer", "extraOffer", "previewImages", "toppingImagePath", "customizations", "food", "allergens"]) ||
       !safeId(entry.id) || ids.has(entry.id) || !label(entry.name) || typeof entry.description !== "string" || entry.description.length > 2000 || !cents(entry.priceCents) || typeof entry.available !== "boolean") invalid("Gusto o formula pizza non validi.");
     ids.add(entry.id);
+    if (entry.goldenOnly !== undefined && typeof entry.goldenOnly !== "boolean") invalid("Visibilità Goldenlist non valida.");
     const included = Array.isArray(entry.includedToppingIds) ? entry.includedToppingIds : [];
     const baseId = catalog.defaults?.baseId ?? entry.standardBaseId;
     validateIngredientPreparation(entry.ingredientPreparation, new Set([

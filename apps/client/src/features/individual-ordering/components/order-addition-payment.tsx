@@ -108,7 +108,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Verifica lo stato del pagamento prima di riprovare.");
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition", "ordering_suspended", "payment_method_unavailable"].includes(code)) { forget(); setVerified(null); }
+      if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition", "ordering_suspended", "payment_method_unavailable", "online_payment_required"].includes(code)) { forget(); setVerified(null); }
       await onChanged().catch(() => undefined);
     } finally { inFlight.current = false; if (current.current) { setBusy(false); setConfirming(false); } }
   }

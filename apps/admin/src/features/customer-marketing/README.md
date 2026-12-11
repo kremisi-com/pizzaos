@@ -1,5 +1,7 @@
 # Clienti, campagne e piani
 
+La pagina **Clienti** riusa la directory, le azioni personali e i contratti di autosalvataggio. Il servizio salva tag, Blacklist e Goldenlist per sede e account. Le campagne in Marketing filtrano la selezione esplicita per tag o Goldenlist. [Requisiti e contratti](../../../../../.agents/design/2026-12-11-customer-classification/design.md).
+
 La feature operativa riceve `CustomerMarketingApi`, `CustomerPlansAdminApi` e `PromotionsApi` dalla composizione della scheda Marketing. La demo conserva le proprie simulazioni separate. L'entry pubblico esporta `CustomerMarketingPanel` e gli editor dei contratti commerciali.
 
 La directory mostra soltanto clienti collegati alla sede e consente correzione assistita della nascita e assegnazione idempotente di coupon. I template personali generati non sono riproposti come coupon da assegnare. Le campagne manuali hanno bozza, destinatari espliciti o tutti gli idonei, coupon opzionale, data/ora, anteprima e conferma; gli esiti e la riconciliazione non avviano un invio alternativo alla cieca. La configurazione compleanno espone finestra e attivazione confermata. WhatsApp resta rinviato.

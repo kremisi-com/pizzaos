@@ -20,6 +20,7 @@ export function recoversOrderingRequest(materialized: MaterializedOrdering): boo
 export function selectionIsValid(input: OrderingSelection | undefined): asserts input is OrderingSelection {
   if (!input || typeof input !== "object" || typeof input.kind !== "string" || typeof input.operation !== "string") throw orderingSelectionError();
   const operations: Record<string, readonly string[]> = {
+    classification: ["read", "write"],
     "store-offers": ["read", "write", "activate"],
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs"],
     store: ["catalog", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "invite", "site-visibility"],
@@ -34,6 +35,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
   if (!operations[input.kind]?.includes(input.operation)) throw orderingSelectionError();
   const required: Partial<Record<OrderingSelection["kind"], readonly string[]>> = { preferences: ["customerId"], site: ["subdomain"], store: ["storeId"], pricing: ["storeId"], checkout: ["storeId"], order: ["orderId"], "group-context": ["storeId"], group: ["groupId"], groups: ["storeId"], promotions: ["storeId"], email: ["orderId", "recipientHash"], "email-list": ["storeId"], analytics: ["storeId"] };
   const values = input as unknown as Record<string, unknown>;
+  if (input.kind === "classification" && (typeof input.storeId !== "string" || !input.storeId)) throw orderingSelectionError();
   for (const field of required[input.kind] ?? []) if (typeof values[field] !== "string" || !values[field]) throw orderingSelectionError();
   for (const field of ["requests", "creates", "principals"]) if (values[field] !== undefined && !Array.isArray(values[field])) throw orderingSelectionError();
   if (input.plan && (!Array.isArray(input.plan.ingredientIds) || !Array.isArray(input.plan.slotIds) || typeof input.plan.configurationRevision !== "string")) throw orderingSelectionError();
@@ -55,6 +57,9 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
   }
   const storeScopes = new Set([...Object.keys(stores), ...Object.values(orders).flatMap(order => typeof object(order).storeId === "string" ? [String(object(order).storeId)] : []), ...("storeId" in selection && selection.storeId ? [selection.storeId] : [])]);
   for (const storeId of storeScopes) {
+    if (["classification", "store", "stores", "pricing", "checkout", "order", "group", "group-context"].includes(selection.kind)) {
+      add(mapRef("storeClassification", storeId), selection.kind === "classification" && selection.operation === "write" ? "exclusive" : "shared");
+    }
     const maintenanceEdit = selection.kind === "maintenance" && ["cleanup", "import"].includes(selection.operation);
     const edit = maintenanceEdit || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");

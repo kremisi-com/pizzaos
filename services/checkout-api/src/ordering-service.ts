@@ -65,6 +65,7 @@ import { mcpFingerprint, mcpPreviewSignature, mcpStoreWrite } from "./mcp/write-
 import type { MenuImportInput } from "./mcp/demo-contract";
 export { OrderingError } from "./ordering-error";
 import { requireRestaurantOrderAccess } from "./restaurant-order-access";
+import { changeClassification, changeCustomerTag, classification, containsGoldenProduct, individualClassification, referencesGoldenProduct, restrictedLine } from "./customer-classification";
 
 function fail(code: IndividualErrorCode, message: string): never { throw new OrderingError(code, message); }
 function invalid(message: string): never { return fail("invalid_input", message); }
@@ -456,19 +457,20 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       ...slot, capacity: Math.max(0, slot.capacity - (occupied.get(slot.id) ?? 0))
     }));
   }
-  function currentPriceCatalog(store: IndividualStore): PriceCatalog {
+  function currentPriceCatalog(store: IndividualStore, goldenAllowed = false): PriceCatalog {
     const standalone = standaloneProductIds(store);
-    return { managed: Boolean(store.menu), products: inventoryExtraProducts(store).map(product => ({
+    return { managed: Boolean(store.menu), products: inventoryExtraProducts(store)
+      .filter(product => goldenAllowed || !referencesGoldenProduct(product, store.products)).map(product => ({
       ...describeFood(product, store), ...(standalone && !standalone.has(product.id) ? { standaloneAvailable: false } : {})
     })) };
   }
-  function priceDisplay(state: State, storeId: string, window?: PriceWindow): IndividualStore {
-    const catalog = visibleStore(state, getStore(state, storeId), null, false);
+  function priceDisplay(state: State, storeId: string, window?: PriceWindow, actor?: IndividualActor | null): IndividualStore {
+    const catalog = visibleStore(state, getStore(state, storeId), actor, false, true);
     if (window && !window.firstOffer && now().getTime() < window.expiresAt) catalog.products = applyPriceCatalog(catalog.products, window.catalog);
     return catalog;
   }
   const priceReview = () => fail("price_changed", "I prezzi o le scelte sono cambiati. Ricontrolla il carrello prima di continuare.");
-  function priceLinesIn(state: State, storeId: string, cartLines: IndividualLine[], context?: GroupCanonicalContext, guarantee?: PriceWindow) {
+  function priceLinesIn(state: State, storeId: string, cartLines: IndividualLine[], context?: GroupCanonicalContext, guarantee?: PriceWindow, goldenAllowed = false) {
     const store = getStore(state, storeId);
     requireRestaurantOrderAccess(state, storeId);
     if (!store.acceptingOrders) fail("slot_unavailable", "La sede non accetta ordini in questo momento.");
@@ -476,7 +478,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     let subtotalCents = 0;
     const products = inventoryExtraProducts(store);
     const window = context?.priceWindow ?? guarantee;
-    const currentPrices = window ? currentPriceCatalog(store) : undefined;
+    const currentPrices = window ? currentPriceCatalog(store, goldenAllowed) : undefined;
     const standalone = standaloneProductIds(store);
     const availabilityLines: PricedAvailabilityLine[] = [];
     const lines = cartLines.map((line, index) => {
@@ -490,8 +492,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         subtotalCents += locked.line.unitCents * locked.line.quantity;
         return { ...copy(locked.line), notes: line.notes };
       }
+      if (!goldenAllowed && restrictedLine(store, line)) {
+        fail("product_unavailable", "Un prodotto del carrello non è disponibile. Controlla le tue scelte.");
+      }
       const grant = activationIn(state, storeId, line);
       if (grant?.orderId) fail("invalid_transition", "La promozione è già stata usata in un ordine.");
+      if (grant && containsGoldenProduct(store.products, grant.products.map(product => product.id))) {
+        fail("product_unavailable", "Un prodotto del carrello non è disponibile. Controlla le tue scelte.");
+      }
       const configuredProducts = activatedProducts(state, storeId, line, products);
       const product = configuredProducts.find(item => item.id === line.productId);
       if (!product?.available || !grant && standalone && !standalone.has(product.id)) {
@@ -575,12 +583,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     return { lines, subtotalCents, recipe: trackedRecipe(recipe, store) };
   }
-  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext): { quote: IndividualQuote; recipe: Record<string, number> } {
+  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string): { quote: IndividualQuote; recipe: Record<string, number> } {
     validCart(cart);
     const store = getStore(state, cart.storeId);
     const individualWindow = cart.priceToken ? state.cartPriceWindows?.[priceWindowKey(cart.storeId, cart.priceToken)] : undefined;
     if (cart.priceToken && !individualWindow) priceReview();
-    const { lines, subtotalCents, recipe } = priceLinesIn(state, cart.storeId, cart.lines, context, individualWindow);
+    const rules = individualClassification(state, store.id, actorId);
+    const { lines, subtotalCents, recipe } = priceLinesIn(state, cart.storeId, cart.lines, context, individualWindow, !context && rules.goldenlist);
     const instant = now().getTime();
     ensureCalendar(state, store, instant);
     const slots = reservedSlot ? [] : remainingSlots(state, store, instant);
@@ -613,7 +622,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const details = { subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
       ...(slot.endsAt ? { slotEndsAt: slot.endsAt, ...(slot.timeZone !== undefined ? { slotTimeZone: slot.timeZone } : {}) } : {}), lines };
     const guarantee = individualWindow ?? context?.priceWindow;
-    return { quote: { ...details, fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
+    return { quote: { ...details, ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
       ...(guarantee ? { priceWindow: [guarantee.expiresAt, guarantee.extended, guarantee.reviewed] } : {}) }) }, recipe: trackedRecipe(recipe, store) };
   }
   function submitted(order: IndividualOrder) {
@@ -645,10 +654,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     return !addition.applied && ["processing", "requires_action"].includes(addition.payment);
   }
   function additionQuoteIn(state: State, order: IndividualOrder, lines: IndividualLine[]): { result: IndividualAdditionQuote; recipe: Record<string, number> } {
+    if (order.method === "cash" && individualClassification(state, order.storeId, order.customerId).blacklist) {
+      fail("online_payment_required", "Per questo ordine non è più possibile aggiungere prodotti.");
+    }
     const deltaCart: IndividualCart = { storeId: order.storeId, lines, mode: "pickup", slotId: order.quote.slotId, notes: "" };
     const { quote: delta, recipe } = quoteIn(state, deltaCart, {
       id: order.quote.slotId, startsAt: order.quote.slotStartsAt, endsAt: order.quote.slotEndsAt, timeZone: order.quote.slotTimeZone
-    });
+    }, undefined, order.settlement ? undefined : order.customerId);
     const subtotalCents = order.quote.subtotalCents + delta.subtotalCents;
     const totalCents = order.quote.totalCents + delta.subtotalCents;
     if (!Number.isSafeInteger(totalCents) || !Number.isSafeInteger(subtotalCents)) fail("invalid_input", "Totale non valido.");
@@ -907,10 +919,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
     }
   }
-  function visibleStore(state: State, store: OrderingState["stores"][string], actor?: IndividualActor | null, initializeCalendar = true): IndividualStore {
+  function visibleStore(state: State, store: OrderingState["stores"][string], actor?: IndividualActor | null, initializeCalendar = true, customerSurface = false): IndividualStore {
     const instant = now().getTime();
     if (initializeCalendar) ensureCalendar(state, store, instant);
-    const operatorView = member(state, actor, store.id);
+    const operatorView = !customerSurface && member(state, actor, store.id);
     const { siteVisibility, ...visible } = copy(store);
     if (operatorView) {
       const operatorStore = { ...visible, openingHours: store.orderSchedule?.days.map(day => ({
@@ -923,6 +935,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (siteVisibility?.hidden) fail("not_found", "Sede non disponibile.");
     const reserved = ingredientsReserved(state, store.id);
     const publicStore = visible;
+    const rules = individualClassification(state, store.id, actor?.id);
+    if (rules.blacklist) publicStore.cashAllowed = false;
     const restaurantAccess = state.__context?.restaurantAccess?.[store.id];
     if (restaurantAccess) {
       if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");
@@ -940,8 +954,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     publicStore.ingredients = [];
     const products = inventoryExtraProducts(store);
     const standalone = standaloneProductIds(store);
-    const hiddenProductIds = new Set(store.outOfStockBehavior === "hide"
-      ? products.filter(product => hasZeroStock(product.ingredients, store)).map(product => product.id) : []);
+    const hiddenProductIds = new Set(products.filter(product => !rules.goldenlist && referencesGoldenProduct(product, products)
+      || store.outOfStockBehavior === "hide" && hasZeroStock(product.ingredients, store)).map(product => product.id));
     publicStore.products = products
       .filter(product => !hiddenProductIds.has(product.id))
       .map(product => publicProduct(product, store, reserved));
@@ -1081,9 +1095,21 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
   }
   const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
+  function groupCashAllowed(state: State, storeId: string, context: GroupCanonicalContext, quote: IndividualQuote, actor: IndividualActor): boolean {
+    if (individualClassification(state, storeId, actor.id).blacklist) return false;
+    return !context.lineCustomerIds?.some((customerId, index) => {
+      if (!customerId || context.lockedLines.some(item => item.index === index)) return false;
+      const line = quote.lines[index];
+      const due = quote.promotions?.lines[index]?.netCents ?? (line ? line.unitCents * line.quantity : 0);
+      return due > 0 && individualClassification(state, storeId, customerId).blacklist;
+    });
+  }
   function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor) {
     const result = quoteIn(state, cart, undefined, context);
-    if (!options.priceQuote && cart.flexibleSlotId === undefined) return result;
+    if (!options.priceQuote && cart.flexibleSlotId === undefined) {
+      if (!groupCashAllowed(state, cart.storeId, context, result.quote, actor)) result.quote.cashAllowed = false;
+      return result;
+    }
     const unpaidIndexes = result.quote.lines.flatMap((_, index) => context.lockedLines.some(item => item.index === index) ? [] : [index]);
     const unpaidLines = unpaidIndexes.map(index => result.quote.lines[index]);
     const subtotalCents = unpaidLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0);
@@ -1093,7 +1119,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const prepaidSubtotal = result.quote.subtotalCents - subtotalCents;
     const promotions = priced.promotions ? { ...priced.promotions, originalSubtotalCents: priced.promotions.originalSubtotalCents + prepaidSubtotal, netSubtotalCents: priced.promotions.netSubtotalCents + prepaidSubtotal,
       lines: result.quote.lines.map((line, index) => { const unpaid = unpaidIndexes.indexOf(index); return unpaid >= 0 ? priced.promotions!.lines[unpaid] : { productId: line.productId, grossCents: line.unitCents * line.quantity, discountCents: 0, netCents: line.unitCents * line.quantity }; }) } : undefined;
-    return { ...result, quote: { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(priced.flexibleDiscountCents !== undefined ? { flexibleDiscountCents: priced.flexibleDiscountCents } : {}), ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) } };
+    const quote = { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(priced.flexibleDiscountCents !== undefined ? { flexibleDiscountCents: priced.flexibleDiscountCents } : {}), ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) };
+    if (!groupCashAllowed(state, cart.storeId, context, quote, actor)) quote.cashAllowed = false;
+    return { ...result, quote };
   }
   function restorePrepaid(state: State, order: IndividualOrder) {
     const context = state.groupCheckouts?.[order.id];
@@ -1123,7 +1151,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const pending = state.__context ? (state.__context.pendingCheckoutOrderIds ?? []).length > 0
         : Object.values(state.orders).some(order => order.customerId === user.id && order.storeId === cart.storeId && order.status === "pending_payment");
       if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
-      const canonical = context ? groupQuoteIn(state, cart, context, user) : quoteIn(state, cart);
+      const canonical = context ? groupQuoteIn(state, cart, context, user) : quoteIn(state, cart, undefined, undefined, user.id);
       const quote = context ? canonical.quote : flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, canonical.quote, user) : canonical.quote);
       const priceProtected = Boolean(cart.priceToken || context?.priceWindow);
       return { configurationRevision: orderingCommercialRevision(getStore(state, cart.storeId), priceProtected), priceProtected, ingredientIds: Object.keys(canonical.recipe), slotIds: [quote.slotId],
@@ -1176,16 +1204,20 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           : Object.values(state.orders).some(item => item.customerId === user.id && item.storeId === input.cart.storeId && item.status === "pending_payment");
         const selectedBenefits = input.cart.benefits && (input.cart.benefits.couponCodes.length > 0 || input.cart.benefits.redeemReward);
         if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
-        const canonical = context ? groupQuoteIn(state, input.cart, context, user) : quoteIn(state, input.cart);
+        const canonical = context ? groupQuoteIn(state, input.cart, context, user) : quoteIn(state, input.cart, undefined, undefined, user.id);
         const recipe = canonical.recipe;
         const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote);
         verifyReservationPlan(state, recipe, quote.slotId);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
+        const onlineRequired = canonical.quote.cashAllowed === false;
+        if (input.method === "cash" && onlineRequired && remainingCents > 0) fail("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
         const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, remainingCents > 0 ? input.method : undefined);
         if (input.method === "card" && remainingCents > 0 && context?.prepaidStripeAccounts?.some(account => account !== (stripeAccount ?? null))) {
           fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
         }
-        if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid("Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
+        if (remainingCents < 0 || (input.method === "card" && remainingCents > 0 && remainingCents < 50)) invalid(onlineRequired
+          ? "Il pagamento online richiede almeno 0,50 euro."
+          : "Il residuo inferiore a 0,50 euro può essere saldato in contanti.");
         if (pending) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
         const createdAt = now().toISOString();
@@ -1419,6 +1451,32 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
 
   const service: RiderOrderingService = {
+    customerClassification: {
+      classification(actor, storeId) {
+        return read(state => {
+          operator(state, actor, storeId);
+          return copy(classification(state, storeId));
+        }, { kind: "classification", operation: "read", storeId, actorId: actor?.id, actorEmail: actor?.email });
+      },
+      saveClassification(actor, storeId, customerId, input) {
+        identifier(customerId);
+        return transact(state => {
+          operator(state, actor, storeId);
+          const current = classification(state, storeId);
+          const linked = state.__context?.classificationCustomerLinked
+            ?? Object.values(state.orders).some(order => order.storeId === storeId && order.customerId === customerId);
+          if (!linked && !Object.hasOwn(current.customers, customerId)) fail("forbidden", "Il cliente non appartiene a questa sede.");
+          return changeClassification(state, storeId, customerId, input);
+        }, { kind: "classification", operation: "write", storeId, targetCustomerId: customerId, actorId: actor?.id, actorEmail: actor?.email });
+      },
+      saveTag(actor, storeId, tagId, input) {
+        identifier(tagId);
+        return transact(state => {
+          operator(state, actor, storeId);
+          return changeCustomerTag(state, storeId, tagId, input);
+        }, { kind: "classification", operation: "write", storeId, actorId: actor?.id, actorEmail: actor?.email });
+      }
+    },
     inventory: {
       async save(actor, storeId, mutation) {
         const user = authenticated(actor);
@@ -1719,7 +1777,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const store = getStore(state, storeId);
           if (imageId !== undefined) {
             identifier(imageId);
-            if (!store.siteVisibility?.hidden && store.products.some(product => product.imageId === imageId)) return "published";
+            if (!store.siteVisibility?.hidden && state.__context?.restaurantAccess?.[storeId]?.published !== false) {
+              const matches = store.products.filter(product => product.imageId === imageId);
+              if (matches.some(product => !referencesGoldenProduct(product, store.products))) return "published";
+              if (matches.length && individualClassification(state, storeId, actor?.id).goldenlist) return "private";
+            }
             if (!member(state, actor, storeId)) fail("not_found", "Foto non trovata.");
           } else operator(state, actor, storeId);
           return "private";
@@ -1750,6 +1812,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       .filter(store => (!store.siteVisibility?.hidden && state.__context?.restaurantAccess?.[store.id]?.published !== false) || member(state, actor, store.id))
       .map(store => visibleStore(state, store, actor))); },
     async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
+    async customerCatalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor, true, true)); },
     async cartPrices(storeId, input, actor) {
       identifier(storeId);
       if (!record(input) || !priceTokenValid(input.token) || !["read", "start", "extend", "renew", "review"].includes(input.action)
@@ -1763,14 +1826,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const access = input.action === "read" ? read : transact;
       return access(state => {
         const store = getStore(state, storeId);
-        const catalog = currentPriceCatalog(store);
+        const goldenAllowed = individualClassification(state, storeId, actor?.id).goldenlist;
+        const catalog = currentPriceCatalog(store, goldenAllowed);
+        const concealed = (line: IndividualLine) => !goldenAllowed && restrictedLine(store, line);
         const lines = input.lines.map((line, lineIndex) => ({ line, lineIndex }));
         const instant = now().getTime();
         let current = state.cartPriceWindows?.[key];
-        const before = priceView(current, catalog, lines, instant);
-        if (input.action === "start" && !current && lines.length) {
+        const before = priceView(current, catalog, lines, instant, concealed);
+        const firstPublicLine = lines.find(entry => !concealed(entry.line));
+        if (input.action === "start" && !current && firstPublicLine) {
           current = newPriceWindow(storeId, catalog, instant);
-          const first = lines[0];
+          const first = firstPublicLine;
           const observed = linePrices(catalog, first.line);
           if (!first.line.promotionActivationId && (!observed || input.expectedUnitCents !== undefined && observed.unitCents !== input.expectedUnitCents)) {
             rememberFirstOffer(current, first, input.expectedUnitCents ?? 0);
@@ -1790,10 +1856,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           } else priceReview();
         }
         if (current && input.action !== "read") (state.cartPriceWindows ??= {})[key] = current;
-        return { ...priceView(current, catalog, lines, instant), catalog: priceDisplay(state, storeId, current) };
+        return { ...priceView(current, catalog, lines, instant, concealed), catalog: priceDisplay(state, storeId, current, actor) };
       }, { kind: "pricing", operation: "cart-prices", storeId, actorId: actor?.id, actorEmail: actor?.email, requests: priceRequests(storeId, input.token) });
     },
-    async quote(cart, actor) { validCart(cart); const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals, requests: priceRequests(cart.storeId, cart.priceToken) }); },
+    async quote(cart, actor) { validCart(cart); const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart, undefined, undefined, actor?.id).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals, requests: priceRequests(cart.storeId, cart.priceToken) }); },
     checkout: (actor, input) => checkoutCanonical(actor, input),
     async orders(actor, storeId, customerStoreId) {
       const user = authenticated(actor);

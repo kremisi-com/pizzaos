@@ -25,11 +25,24 @@ export type SharedCartView = "share" | "menu" | "cart" | "checkout";
 const confirmedTerms = (value: GroupQuote) => JSON.stringify([value.quote.subtotalCents, value.quote.deliveryCents,
   value.quote.totalCents, value.quote.flexibleDiscountCents, value.quote.promotions, value.quote.lines,
   value.quote.slotId, value.quote.slotStartsAt, value.quote.slotEndsAt, value.prepaidCents ?? 0,
-  value.remainingCents ?? value.quote.totalCents]);
+  value.remainingCents ?? value.quote.totalCents, value.quote.cashAllowed]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const initialFulfillment: GroupFulfillment = { mode: "pickup", slotId: null, notes: "" };
 const terms = (store: IndividualStore) => JSON.stringify({ menu: store.menu, products: store.products, ingredients: store.ingredients,
   slots: store.slots, deliveryBands: store.deliveryBands, acceptingOrders: store.acceptingOrders });
+function publicGroupCatalog(store: IndividualStore): IndividualStore {
+  const hidden = new Set(store.products.filter(product => product.goldenOnly).map(product => product.id));
+  if (!hidden.size) return store;
+  return {
+    ...store,
+    products: store.products.filter(product => !hidden.has(product.id)).map(product => ({ ...product,
+      ...(product.pairingProductIds ? { pairingProductIds: product.pairingProductIds.filter(id => !hidden.has(id)) } : {})
+    })),
+    ...(store.menu ? { menu: { ...store.menu, sections: store.menu.sections.map(section => ({
+      ...section, productIds: section.productIds.filter(id => !hidden.has(id))
+    })).filter(section => section.productIds.length > 0) } } : {})
+  };
+}
 const lockedPayment = (payment?: GroupSharePayment) => Boolean(payment && ["processing", "requires_action", "paid", "refund_pending", "refund_failed"].includes(payment.status));
 const productCount = (lines: IndividualLine[]) => {
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -62,6 +75,7 @@ function errorText(value: unknown): string {
     outside_delivery_area: "L’indirizzo è fuori dalla zona di consegna. Puoi scegliere il ritiro.",
     minimum_not_met: "Il gruppo non raggiunge il minimo per la consegna in questa zona.",
     payment_unresolved: "Un pagamento deve essere verificato. Recupera il tentativo prima di continuare.",
+    online_payment_required: "Per questo ordine è richiesto il pagamento online.",
     unauthorized: "Accedi per pagare o confermare l’ordine di gruppo.",
     forbidden: "Non puoi effettuare questa operazione. Controlla il link o la tua partecipazione.",
     not_found: "Gruppo o invito non disponibile. Controlla il link ricevuto.",
@@ -181,14 +195,17 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [session, setSession] = useState<IndividualSession | null>(initialSession ?? null);
   const [sessionError, setSessionError] = useState("");
   const [sessionLoading, setSessionLoading] = useState(!initialSession);
-  const [liveStore, setStore] = useState<IndividualStore | null>(initialCatalog?.id === initialGroup?.storeId ? initialCatalog ?? null : null);
+  const [liveStore, setStore] = useState<IndividualStore | null>(() =>
+    initialCatalog && initialCatalog.id === initialGroup?.storeId ? publicGroupCatalog(initialCatalog) : null);
   const store = group?.prices?.catalog ?? liveStore;
   useStoreClientTheme(store);
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [quote, setQuote] = useState<GroupQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
-  const [method, setMethod] = useState<"cash" | "card">("cash");
+  const [preferredMethod, setMethod] = useState<"cash" | "card">("cash");
+  const cashAllowed = quote?.quote.cashAllowed !== false;
+  const method = cashAllowed ? preferredMethod : "card";
   const [busy, setBusy] = useState(false);
   const [refund, setRefund] = useState<{ groupId: string; revision: number; paymentId: string } | null>(null);
   const refundDialog = useRef<HTMLDialogElement>(null);
@@ -307,7 +324,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || !activeId || activeId !== activeIdRef.current) return;
     const request = ++refreshRequest.current;
     const knownStoreId = groupRef.current?.storeId;
-    const catalogRequest = knownStoreId ? individualApi.catalog(knownStoreId) : null;
+    const loadCatalog = individualApi.publicCatalog ?? individualApi.catalog;
+    const catalogRequest = knownStoreId ? loadCatalog(knownStoreId) : null;
     void catalogRequest?.catch(() => { /* Preserve early failures for the owning await below. */ });
     const next = await api.read(activeId, inviteToken);
     if (request !== refreshRequest.current || activeId !== activeIdRef.current) return;
@@ -317,7 +335,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     }
     if (previous && next.status === "cancelled" && previous.status !== "cancelled") onGroupEnded?.(next);
     applyGroup(next);
-    const catalog = await (knownStoreId === next.storeId && catalogRequest ? catalogRequest : individualApi.catalog(next.storeId));
+    const catalog = publicGroupCatalog(await (knownStoreId === next.storeId && catalogRequest ? catalogRequest : loadCatalog(next.storeId)));
     if (request !== refreshRequest.current || groupRef.current?.id !== next.id) return;
     if (storeRef.current && terms(storeRef.current) !== terms(catalog)) invalidateQuote();
     storeRef.current = catalog; setStore(catalog);
@@ -424,6 +442,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || current.id !== activeIdRef.current || request !== quoteRequest.current
       || details !== fulfillmentRef.current || next.revision !== groupRef.current?.revision) return;
     setQuote(next);
+    if (next.quote.cashAllowed === false) setMethod("card");
     if (confirmedTerms(next) !== confirmedTerms(quote)) {
       const amountChanged = next.quote.totalCents !== quote.quote.totalCents || (next.prepaidCents ?? 0) !== (quote.prepaidCents ?? 0)
         || (next.remainingCents ?? next.quote.totalCents) !== (quote.remainingCents ?? quote.quote.totalCents);
@@ -503,7 +522,10 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false);
     const timer = setTimeout(() => {
       void api.quote(quoteGroupId, { revision: quoteGroupRevision, fulfillment }).then(next => {
-        if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) setQuote(next);
+        if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) {
+          setQuote(next);
+          if (next.quote.cashAllowed === false) setMethod("card");
+        }
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
         setQuote(null);
@@ -529,7 +551,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const invitation = group && invitationToken ? `${typeof window === "undefined" ? "" : window.location.origin}/ordina/gruppo/${encodeURIComponent(group.id)}#invito=${encodeURIComponent(invitationToken)}` : "";
   const validQuote = quote && quote.revision === group?.revision && !pending && !pricesBlocked;
   const remaining = quote?.remainingCents ?? quote?.quote.totalCents ?? 0;
-  const canConfirm = host && session?.actor && validQuote && phone.trim() && (method === "cash" || remaining === 0 || remaining >= 50 && cardReady);
+  const canConfirm = host && session?.actor && validQuote && phone.trim()
+    && (method === "cash" && cashAllowed || remaining === 0 || remaining >= 50 && cardReady);
   const amountsFor = (id: string) => group?.prices?.lineAmounts?.filter(item => item.participantId === id);
   const amount = ownPayment && ownLocked ? ownPayment.amountCents : estimate(own?.lines ?? [], store, own && amountsFor(own.id));
   const displayedShareAmount = changedSharePayment?.payment.amountCents ?? amount;

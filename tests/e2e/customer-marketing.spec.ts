@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { CustomerAccountProfile, CustomerCampaign, CustomerMarketingAutomationConfiguration, CustomerPlan, PromotionConfiguration } from "@pizzaos/domain";
+import type { CustomerAccountProfile, CustomerCampaign, CustomerClassificationWorkspace, CustomerMarketingAutomationConfiguration, CustomerPlan, IndividualCart, PromotionConfiguration } from "@pizzaos/domain";
 
 const origin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:4052";
 const endpoint = (path: string) => `${origin}/api/pilot/v1/pilot${path}`;
@@ -20,9 +20,15 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
     expect(birthResponse.ok(), `${birthResponse.status()} ${await birthResponse.text()}`).toBe(true);
     const preferencesResponse = await customer.request.patch(endpoint("/stores/roma/customer-communications"), { headers: { origin }, data: { email: { expected: false, value: true } } });
     expect(preferencesResponse.ok(), `${preferencesResponse.status()} ${await preferencesResponse.text()}`).toBe(true);
+    const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [{ productId: "pizza", quantity: 1, notes: "", optionIds: [] }] };
+    const quote = await customer.request.post(endpoint("/quote"), { headers: { origin }, data: { cart } });
+    expect(quote.ok(), await quote.text()).toBe(true);
+    const order = await customer.request.post(endpoint("/checkouts"), { headers: { origin }, data: {
+      cart, fingerprint: (await quote.json()).fingerprint, method: "cash", phone: "3331111111", idempotencyKey: "customer-marketing-browser"
+    } });
+    expect(order.ok(), await order.text()).toBe(true);
 
     await page.goto(`${origin}/operazioni/marketing`);
-    await expect(page.getByRole("heading", { name: "Clienti della sede", exact: true })).toBeVisible();
     const reviews = page.getByRole("region", { name: "Richiesta recensione Google", exact: true });
     await expect(reviews.getByRole("heading", { name: "Richiesta recensione Google", exact: true })).toBeVisible();
     await expect(page.getByLabel("Richiesta recensione attiva", { exact: true })).not.toBeChecked();
@@ -94,7 +100,24 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
     await page.getByLabel("Promozione automatica dopo ordine attiva", { exact: true }).uncheck();
     await expect.poll(automations).toMatchObject({ inactivityEnabled: false, reviewCouponEnabled: false });
 
+    await page.getByRole("link", { name: "Clienti", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Clienti della sede", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Nuovo tag", exact: true }).click();
+    await page.getByLabel("Nome tag", { exact: true }).fill("Clienti abituali");
+    await page.getByRole("button", { name: "Salva tag", exact: true }).click();
+    const classification = () => page.request.get(endpoint("/stores/roma/customer-classification"))
+      .then(response => response.json() as Promise<CustomerClassificationWorkspace>);
+    await expect.poll(async () => (await classification()).tags[0]?.name).toBe("Clienti abituali");
+    await page.getByRole("button", { name: "Chiudi", exact: true }).click();
+    await page.getByLabel("Cerca cliente", { exact: true }).fill("alice@example.test");
     await page.getByRole("button", { name: "Gestisci Alice", exact: true }).click();
+    await page.getByLabel("Blacklist · richiedi pagamento online", { exact: true }).check();
+    await page.getByLabel("Goldenlist · consenti prodotti riservati", { exact: true }).check();
+    await page.getByLabel("Clienti abituali", { exact: true }).check();
+    await expect.poll(async () => {
+      const state = await classification();
+      return state.customers.alice;
+    }).toMatchObject({ blacklist: true, goldenlist: true, tagIds: [expect.any(String)] });
     await page.getByLabel("Data di nascita del cliente", { exact: true }).fill("1990-03-01");
     await page.getByRole("button", { name: "Conferma correzione", exact: true }).click();
     await expect.poll(async () => ((await (await customer.request.get(endpoint("/customer-profile"))).json()) as CustomerAccountProfile).birthDate).toBe("1990-03-01");
@@ -105,18 +128,22 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
       return coupons.some(value => value.personal);
     }).toBe(true);
 
+    await page.getByRole("link", { name: "Marketing", exact: true }).click();
     await page.getByRole("button", { name: "Nuova campagna", exact: true }).click();
     await page.getByLabel("Titolo campagna", { exact: true }).fill("Campagna del browser");
     await page.getByLabel("Messaggio", { exact: true }).fill("Messaggio configurato nel test browser.");
     await page.getByLabel("Titolo campagna", { exact: true }).focus();
+    await page.getByLabel("Destinatari", { exact: true }).selectOption("selected");
+    await page.getByLabel("Filtra destinatari", { exact: true }).selectOption({ label: "Clienti abituali" });
+    await page.getByRole("button", { name: "Seleziona i risultati", exact: true }).click();
     await expect(page.getByRole("button", { name: "Anteprima destinatari", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Anteprima destinatari", exact: true }).click();
     await expect(page.getByRole("table").filter({ has: page.getByText("Destinatari e canali", { exact: true }) })).toBeVisible();
     await page.getByRole("button", { name: "Conferma invio", exact: true }).click();
     await expect.poll(async () => {
       const campaigns = await (await page.request.get(endpoint("/stores/roma/campaigns"))).json() as CustomerCampaign[];
-      return campaigns.find(value => value.title === "Campagna del browser")?.status;
-    }).toBe("completed");
+      return campaigns.find(value => value.title === "Campagna del browser");
+    }).toMatchObject({ status: "completed", customerIds: ["alice"] });
     await page.getByRole("button", { name: "Verifica consegne", exact: true }).click();
     await expect(page.getByRole("cell", { name: "Inviato", exact: true })).toBeVisible();
 

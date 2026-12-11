@@ -27,7 +27,7 @@ import styles from "./admin-shell.module.css";
 
 const titles: Record<AdminTab, string> = {
   dashboard: "Dashboard", orders: "Ordini", catalog: "Menu", inventory: "Magazzino",
-  marketing: "Marketing", analytics: "Analytics & AI", delivery: "Consegne",
+  customers: "Clienti", marketing: "Marketing", analytics: "Analytics & AI", delivery: "Consegne",
   integrations: "Integrazioni", subscription: "Abbonamento", profile: "Profilo"
 };
 const emptyStore: IndividualStore = {
@@ -468,9 +468,9 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
           </div>
         </form>}
     </div>}
-    {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "integrations") &&
+    {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "customers" || tab === "integrations") &&
       <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} orders={orders}
-        refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0)} onChanged={refresh} riderHref={riderHref}
+        refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" || tab === "customers" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0) + (tab === "customers" ? topicVersions.orders ?? 0 : 0)} onChanged={refresh} riderHref={riderHref}
         stripePanel={requireSuperadminStore && <StoreStripePanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
           interrupted={parameters.get("stripe") === "interrotto"}
           onConnect={mode => restaurantOnboardingApi.connect(storeId, mode)} />} />}

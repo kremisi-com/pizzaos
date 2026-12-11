@@ -103,10 +103,16 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
       }
     }
     if (!only(product as unknown as Record<string, unknown>,
-      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "ingredientPreparation", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich"])) invalid("Prodotto del menu non valido.");
+      ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "ingredientPreparation", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich", "goldenOnly"])) invalid("Prodotto del menu non valido.");
+    if (product.goldenOnly !== undefined && typeof product.goldenOnly !== "boolean") invalid("Visibilità Goldenlist non valida.");
+    validateProductType(product, draft.products, invalid, publishing);
+    if (publishing && product.meal && !product.goldenOnly) {
+      const ids = new Set([...(product.meal.included ?? []).map(item => item.productId),
+        ...product.meal.steps.flatMap(step => step.alternatives.map(item => item.productId))]);
+      if (draft.products.some(item => item.goldenOnly && ids.has(item.id))) invalid(`«${product.name}»: rimuovi i prodotti Goldenlist dalle scelte oppure riserva la composizione alla Goldenlist.`);
+    }
     validateIngredientPreparation(product.ingredientPreparation, preparationIngredientIds(product), invalid);
     if (product.showRecipeInMenu !== undefined && typeof product.showRecipeInMenu !== "boolean") invalid("Visibilità ricetta non valida.");
-    validateProductType(product, draft.products, invalid, publishing);
     if (product.imageId !== undefined && !isId(product.imageId)) invalid("Foto prodotto non valida.");
     if (product.food !== undefined) validateMenuFood(product.food, invalid);
     if (product.options.length > (product.pizza || product.productType === "sandwich" ? 500 : 100)) invalid("Il prodotto ha troppe opzioni.");

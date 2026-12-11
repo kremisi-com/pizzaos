@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Directory Clienti, tag marketing, Blacklist e Goldenlist",
+      "reason": "Il pannello gestisce tag e regole per sede. Il catalogo pubblico del MCP cliente applica la visibilità pubblica. Il servizio applica le restrizioni di ordinazione nei contratti esistenti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/admin-frame.tsx",
+          "digest": "a8de01eb9a98f6e70bc0e90a6dd542a5f1c54769999f05bdc2e992e6699f4574"
+        },
+        {
+          "path": "apps/admin/src/composition/admin-navigation.ts",
+          "digest": "f4a888b5982b30eb3f4af1f8cdb93ac1839d144c002212d35b9f0f98b760ebf5"
+        },
+        {
+          "path": "apps/admin/src/composition/api/customer-marketing-api.ts",
+          "digest": "05528b092864ad72a945d070a8641580b68dad3857c8290b210cb9178f97617a"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "9f118e5b9c3555f1fc76060a2faf1c52663da50e42d98f8bb0567ef51bc73847"
+        },
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "c2d2b2a1036238222fd1b5f9550010f7cf94123fa9f8c863fe014a92c875a216"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-pizza-panels.tsx",
+          "digest": "1cb7d4fd275df996deb93702535e1fc548e463bd3b0bb902922c7c4dae525c19"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-product-form.tsx",
+          "digest": "01ec6674ff6a4b0619a439bb7b035b7c0b63e5e53f1653dec1a66079b2b0165d"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/campaign-editor.tsx",
+          "digest": "a6ef6d335fdc7ee8adcf89de5bdfa036992c1f7bd049a1983310147b40c5d3f2"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/classification-editor.tsx",
+          "digest": "348aa60f5fd35f12c3381e98c424e95de12a5cfffe5ec84468afd9167f816d32"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/customer-directory.tsx",
+          "digest": "d527b34f05ffaac140a54b5fa4e86cd213546d48688efebc081fff65bf01f4e5"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/customers-panel.tsx",
+          "digest": "cb94ae9c4e2e63600d2b9a6e54d74f76231c2dcbf6ff9ce9b2da0e7044ec5102"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/index.tsx",
+          "digest": "e3b0e2dc536f3f610068d9cadb16235bdc59fcd4ca129c5ff7fa206df7093693"
+        },
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "0554b9d44f11040288d7ba604a8fcd2732949afcf0825ee51a36b936739ec692"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-data/resources.ts",
+          "digest": "5105d4974136d793ccaef0a8545ea8bc3a4d79897d32c2b1e0a46374876f8039"
+        },
+        {
+          "path": "apps/client/src/composition/shared-cart-bootstrap.ts",
+          "digest": "49e3d2d444c91662dcb23c0b694d2747c6b602d43a590ab91d23aae64a2550f6"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "46ac860eaaf50cd32c8f917ee0f7887f5e9dd24c1197dab1ccc6e54daa2a236a"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "c04b884df39092dca0fe93763ae851c6dbf4a2b9964ee279193fb3706d24b673"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "477e0f7dfff46f95ca254f229b50337b2e869188ae7d9d740756ccfdf7ada626"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "dce8c6f6d6aa95106eab5bf217b8ba1fb8db37536546270f24866b0f59a44882"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-addition-payment.tsx",
+          "digest": "cea59b8cce94687adf1515cf0a66a14c0991be874f377eb09a0611fd8a00b394"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-modification-screen.tsx",
+          "digest": "aafb5ce0c32c8501348dd14993564e8fdf2fc8ef024a40dbc035ae5e7a4030d6"
+        },
+        {
+          "path": "packages/domain/src/customer-classification.ts",
+          "digest": "39b34dfffe8d9387197a0dae39c4cc7c66643877112020a4ffbe345b35d669d5"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "5b647739a5ed7166af318496d4926635c1bf951b3cddbfc4587c341d17538cc8"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "2015d9b26fc7ce30e6467e58468618c4fc28a6c760fb4e7c23c83a450df09eb2"
+        },
+        {
+          "path": "packages/domain/src/pizza-catalog.ts",
+          "digest": "42608a293914ec905b1d5cff84672ff6dd9fdc4de9f2d180a272c40e479edf2a"
+        },
+        {
+          "path": "packages/domain/src/pizza-types.ts",
+          "digest": "3a9bffb854b67cf21714c9c38beba5ffa003b4cdc020a4f3a2913c61b0f6c034"
+        },
+        {
+          "path": "services/checkout-api/src/cart-prices.ts",
+          "digest": "99942b9d0afd3ca345136702da1c0bac866aceaea8b6efc2651039174ac18a23"
+        },
+        {
+          "path": "services/checkout-api/src/customer-classification.ts",
+          "digest": "feb449fc7482307d877675707949bcac003c5b7c0eee237ed556f88bca4632e5"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/directory.ts",
+          "digest": "78aa473561fd7e0c6489db9ca495c018f6b468be626654d7e8cd466dd0ac718d"
+        },
+        {
+          "path": "services/checkout-api/src/diagnostics.ts",
+          "digest": "e688e486912f59774932a8c8fb99102570ab716e74e86d0866c981d97a22134e"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "f83ecd4427cb6036c3d98888f94ed6f83d552ede18a7be00992fb4032dc08109"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "e8bbc3b2b82eb64e2304b9f452eb99ae025fc8468fed2fb9d77dc5279afe1d44"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "01ad6bc547818efb9663057c42cb0e4a67095ffd4553d76a2fa77fde20640aff"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "e21d4a610581a2714179b9fcf30048ceafbd759179bd8b1e417ee386105b522e"
+        },
+        {
+          "path": "services/checkout-api/src/menu-catalog.ts",
+          "digest": "12215bd2b75dee522785751d49f69ff35d2dbc9aeb22045cb8a3bc8e77ff50f1"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "d4e27a889c4fbfad49fd6f62de52d65c1a872135d00dc2a576dc2d015f52175c"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "d4300ede8c170aa40add46a842f22ec9245d2bc6536384ef57a665899fb7b33d"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "b96dc65d7af38099acc2242163ff3889a10089580369d090b360569cb2b65307"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
+          "digest": "96822eb6755672b0111c68a4698fc4b9f1a7733f09e33a3390dbf2c205387b7b"
+        },
+        {
+          "path": "services/checkout-api/src/pizza-catalog.ts",
+          "digest": "d7662aebd76a78bc83a5f4df1e393cf3d5f3531b1cd3b05f5ad189705274fb89"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/entity-projection.ts",
+          "digest": "37ee883824f50b8fa94c738f4c080e7a0166d49f73dcfd61a4e9ccf4246b4d9d"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "500b894987155c86dac9ca8d2fd5cfcb633633fd775db46cc026eeacb8b78352"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/state.ts",
+          "digest": "120db5b71fdf1b79bc3a784d58f1b6a024a630680bb251e870f21f55dac4e3ac"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CustomerCampaign, CustomerCampaignInput, CustomerDirectoryEntry, CustomerMarketingApi, CustomerMarketingAutomationConfiguration, CustomerPlan, CustomerPlansAdminApi, PromotionsApi } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
-import { CustomerBirthdayEditor, CustomerCampaignEditor, CustomerMarketingPanel, CustomerPlanEditor } from "../features/customer-marketing";
+import { CustomerBirthdayEditor, CustomerCampaignEditor, CustomerMarketingPanel, CustomerPlanEditor, CustomersPanel } from "../features/customer-marketing";
 import { AdminToastProvider } from "../composition/admin-toast";
 import { UnsavedChangesProvider } from "../features/unsaved-changes";
 
@@ -188,10 +188,10 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
     const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "1990-02-28", communications: { email: true, push: false } };
     vi.mocked(f.api.customers).mockResolvedValue([customer]);
     vi.mocked(f.api.correctBirthDate).mockResolvedValue({ ...customer, birthDate: "1990-03-01" });
-    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => []), savePlan: vi.fn(), publish: vi.fn(), memberships: vi.fn(async () => []), refund: vi.fn() };
+    const classification = { classification: vi.fn(async () => ({ tags: [], customers: {} })), saveClassification: vi.fn(), saveTag: vi.fn() };
     const template = { id: "coupon-a", code: "PUBBLICO", active: true, kind: "fixed" as const, value: 100, startsAt: null, endsAt: null, minimumCents: 0, productIds: [], globalLimit: null, perCustomerLimit: null, revision: 1 };
     const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, coupons: [template, { ...template, id: "private-a", code: "PERSONALE", customerIds: ["alice"] }], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
-    renderDom(<AdminToastProvider><UnsavedChangesProvider><CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-a" products={[]} /></UnsavedChangesProvider></AdminToastProvider>);
+    renderDom(<AdminToastProvider><UnsavedChangesProvider><CustomersPanel api={f.api} classification={classification} promotionsApi={promotionsApi} storeId="store-a" refreshVersion={0} /></UnsavedChangesProvider></AdminToastProvider>);
     fireEvent.click(await screen.findByRole("button", { name: "Gestisci Alice" }));
     const birth = screen.getByLabelText("Data di nascita del cliente"); fireEvent.change(birth, { target: { value: "1990-03-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma correzione" }));

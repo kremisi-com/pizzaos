@@ -3,6 +3,7 @@ import type { IndividualActor, IndividualCart, IndividualLine, IndividualProduct
 import type { OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
 import { canonicalEntityDocument } from "../persistence";
+import { referencesGoldenProduct } from "../customer-classification";
 
 export interface OfferCollection { storeId: string; items: StorePromotion[]; homeOrder: string[]; requests: Record<string, { fingerprint: string; id: string }>; }
 export interface OfferActivationRecord {
@@ -66,13 +67,13 @@ export function validateOfferLines(state: OfferOrderingState, storeId: string, l
 /** Menu publication atomically suspends invalid references; existing activations remain durable. */
 export function suspendInvalidOffers(state: OfferOrderingState, storeId: string): void {
   const catalog = state.stores[storeId];
-  for (const item of state.storeOffers?.[storeId]?.items ?? []) if (item.published && !item.suspended && !catalog.products.some(product => product.id === item.published?.productId && product.available)) {
+  for (const item of state.storeOffers?.[storeId]?.items ?? []) if (item.published && !item.suspended && !catalog.products.some(product => product.id === item.published?.productId && product.available && !referencesGoldenProduct(product, catalog.products))) {
     item.suspended = true; item.revision++;
   }
 }
 
 export function offerPublicationImpact(state: OfferOrderingState, storeId: string, draftId: string, products: IndividualProduct[]) {
-  const affected = (state.storeOffers?.[storeId]?.items ?? []).filter(item => item.published && !item.suspended && !products.some(product => product.id === item.published?.productId && product.available));
+  const affected = (state.storeOffers?.[storeId]?.items ?? []).filter(item => item.published && !item.suspended && !products.some(product => product.id === item.published?.productId && product.available && !referencesGoldenProduct(product, products)));
   return { promotions: affected.map(item => ({ id: item.id, title: item.published!.title })),
     promotionRevision: offerHash([draftId, affected.map(item => [item.id, item.revision]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]) };
 }

@@ -1,6 +1,6 @@
 export const ADMIN_PATHS = {
   dashboard: "dashboard", orders: "ordini", catalog: "menu", inventory: "magazzino",
-  marketing: "marketing", analytics: "analytics", delivery: "consegne",
+  customers: "clienti", marketing: "marketing", analytics: "analytics", delivery: "consegne",
   integrations: "integrazioni", subscription: "abbonamento", profile: "profilo"
 } as const;
 

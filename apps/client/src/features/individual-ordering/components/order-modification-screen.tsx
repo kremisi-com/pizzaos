@@ -38,13 +38,16 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void Promise.all([api.session(), api.orders(), api.catalog(draft.cart.storeId)]).then(([session, orders, catalog]) => {
+    void Promise.all([api.session(), api.orders(), api.catalog(draft.cart.storeId)]).then(async ([session, orders, catalog]) => {
       if (!active) return;
       const current = orders.find(item => item.id === draft.orderId && item.customerId === draft.customerId && item.storeId === draft.cart.storeId);
       if (session.actor?.id !== draft.customerId || !current) {
         setValid(false); setOrder(null); setStore(null); setError("Accedi con lo stesso account per riprendere la modifica ordine."); return;
       }
-      setOrder(current); setStore(catalog); setValid(true); setLoadedContext(contextRevision); setError("");
+      const visible = current.settlement && api.publicCatalog ? await api.publicCatalog(catalog.id) : catalog;
+      if (!active) return;
+      setOrder(current); setStore(current.settlement ? { ...visible, cashAllowed: catalog.cashAllowed } : visible);
+      setValid(true); setLoadedContext(contextRevision); setError("");
     }).catch(failure => { if (active) setError(failure instanceof Error ? failure.message : "Non è stato possibile recuperare l'ordine."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -75,7 +78,9 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     else dialog.setAttribute("open", "");
     dialog.querySelector<HTMLButtonElement>("button")?.focus();
   }, [ended]);
-  const editable = valid && !loading && loadedContext === contextRevision && !error && !blocked && !recovering && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
+  const cashAdditionBlocked = order?.method === "cash" && store?.cashAllowed === false;
+  const editable = valid && !loading && loadedContext === contextRevision && !error && !blocked && !recovering && !cashAdditionBlocked
+    && Boolean(order && ["awaiting_acceptance", "awaiting_customer"].includes(order.status));
   function change(next: IndividualCart) {
     if (!editable || locked) return;
     try { writeOrderModification(localStorage, { ...draft, cart: next }); cartRef.current = next; setCart(next); generation.current++; }
@@ -93,6 +98,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     setValid(false); setError("La modifica ordine è cambiata. Riapri il carrello prima di continuare."); return false;
   }
   const context = <div className={styles.context}>
+    {cashAdditionBlocked && !recovering && <p role="status">Per questo ordine non è più possibile aggiungere prodotti.</p>}
     {view !== "cart" && view !== "all" && <strong>Modifica ordine</strong>}
     <p>I prodotti già inviati restano invariati. Puoi aggiungere prodotti prima dell&apos;accettazione; l&apos;eventuale pagamento aggiuntivo deve essere confermato.</p>
     <button type="button" disabled={exiting || paying} onClick={() => exit()}>Annulla modifica ordine</button>

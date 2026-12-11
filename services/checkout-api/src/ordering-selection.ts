@@ -32,6 +32,7 @@ interface SelectionIdentity {
   plan?: OrderingReservationPlan;
 }
 export type OrderingSelection = SelectionIdentity & (
+  | { kind: "classification"; operation: "read" | "write"; storeId: string; targetCustomerId?: string }
   | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
@@ -108,6 +109,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  readonly classificationCustomerLinked?: boolean;
   selection: OrderingSelection;
   restaurantAccess?: Readonly<Record<string, RestaurantOrderAccess>>;
   loadedOrderIds: ReadonlySet<string>;

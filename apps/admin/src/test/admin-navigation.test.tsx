@@ -24,7 +24,7 @@ describe("admin sidebar URLs", () => {
   for (const demo of [false, true]) {
     it(`restores every section from its URL, including remounts (demo=${demo})`, () => {
       for (const [tab, section] of Object.entries(ADMIN_PATHS)) {
-        if (demo && tab === "subscription") continue;
+        if (demo && (tab === "subscription" || tab === "customers")) continue;
         window.history.replaceState(null, "", `${demo ? "/poc" : "/operazioni"}/${section}`);
         const view = render(<Navigation demo={demo} />);
         expect(screen.getByTestId("section").textContent).toBe(tab);

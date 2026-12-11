@@ -107,6 +107,8 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
       <p className={styles.small}>Ogni ingrediente della pizza si seleziona una sola volta.</p>
       <label className={styles.check}><input type="checkbox" checked={taste.available}
         onChange={event => update({ available: event.target.checked })} />Disponibile per l’ordinazione</label>
+      {!published && <label className={styles.check}><input type="checkbox" checked={taste.goldenOnly === true}
+        onChange={event => update({ goldenOnly: event.target.checked || undefined })} />Riservato alla Goldenlist</label>}
       <MenuProductPhoto storeId={storeId} name={taste.name} imageId={taste.imageId}
         onUpload={onUpload} onRemove={() => update({ imageId: undefined })} imageGenerator={imageGenerator} />
       <MenuPairingSelect productId={taste.id} products={draft.products} selectedIds={taste.pairingProductIds}
@@ -217,6 +219,8 @@ export function PizzaCustomCard({ draft, ingredients, onChange, onAdd, onRemove,
       {selected && <>
         <label>Nome combinazione<input value={selected.name} required maxLength={200} onChange={event => update({ name: event.target.value })} /></label>
         <label>Descrizione<textarea value={selected.description} maxLength={2000} onChange={event => update({ description: event.target.value })} /></label>
+        <label className={styles.check}><input type="checkbox" checked={selected.goldenOnly === true}
+          onChange={event => update({ goldenOnly: event.target.checked || undefined })} />Riservato alla Goldenlist</label>
         <RecommendedDoughSelect catalog={catalog} entry={selected} onChange={recommendedDoughId => update({ recommendedDoughId })} />
         <div className={styles.threeFields}>
           <MenuPriceField label="Prezzo base in euro" cents={selected.priceCents} onChange={priceCents => update({ priceCents })} />

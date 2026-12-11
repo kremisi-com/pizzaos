@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult } from "@pizzaos/domain";
+import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualLine } from "@pizzaos/domain";
+import { restrictedLine } from "../customer-classification";
 import type { GroupCanonicalContext, OrderingPayments, OrderingRepository, OrderingService, OrderingState, ProviderPayment } from "../ordering-contract";
 import { GroupOrderingError, fail, fulfillment, identifier, invalid, lines, revision, shape, text } from "./group-validation";
 import type { Diagnostics } from "../diagnostics";
@@ -164,7 +165,9 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       person.lines.map((line, lineIndex) => ({ participantId: person.id, line, lineIndex })));
   }
   function pricesIn(state: GroupState, group: RecordGroup): CartPriceView {
-    return priceView(group.priceWindow, capability().priceCatalog(state, group.storeId), unpaidLines(group), now().getTime());
+    const store = state.stores[group.storeId];
+    return priceView(group.priceWindow, capability().priceCatalog(state, group.storeId), unpaidLines(group), now().getTime(),
+      line => Boolean(store && restrictedLine(store, line)));
   }
   function snapshot(state: GroupState, group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
     const result = publicSnapshot(group, access, invitation);
@@ -282,8 +285,15 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   function cart(group: RecordGroup, details: GroupFulfillment): IndividualCart {
     return { storeId: group.storeId, ...structuredClone(details), lines: group.participants.flatMap(person => person.lines.map(line => ({ ...structuredClone(line), notes: `Per ${person.name}${line.notes ? ` · ${line.notes}` : ""}` }))) };
   }
+  function assertPublicLines(state: GroupState, storeId: string, lines: IndividualLine[]) {
+    const store = state.stores[storeId];
+    if (store && lines.some(line => restrictedLine(store, line))) {
+      fail("product_unavailable", 409, "Un prodotto del carrello non è disponibile per gli ordini di gruppo.");
+    }
+  }
   function pricing(group: RecordGroup): GroupCanonicalContext {
     let index = 0; const context: GroupCanonicalContext = { groupId: group.id, reservationIds: [], lockedLines: [], prepaidCents: 0,
+      lineCustomerIds: group.participants.flatMap(person => person.lines.map(() => person.actorId ?? null)),
       ...(group.priceWindow ? { priceWindow: group.priceWindow, priceParticipants: group.participants.flatMap(person => person.lines.map(() => person.id)) } : {}) };
     for (const person of group.participants) {
       const paid = group.payments?.find(payment => payment.participantId === person.id && payment.kind === "share" && payment.status === "paid");
@@ -412,8 +422,10 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       if (!group.frozen) return undefined;
       const frozen = structuredClone(group.frozen);
       // Older pending checkouts recover the original paid shares, never the current merchant account.
-      const prepaidStripeAccounts = frozen.pricing.prepaidStripeAccounts ?? pricing(group).prepaidStripeAccounts;
+      const currentPricing = pricing(group);
+      const prepaidStripeAccounts = frozen.pricing.prepaidStripeAccounts ?? currentPricing.prepaidStripeAccounts;
       if (prepaidStripeAccounts) frozen.pricing.prepaidStripeAccounts = structuredClone(prepaidStripeAccounts);
+      frozen.pricing.lineCustomerIds ??= currentPricing.lineCustomerIds;
       return frozen;
     });
     if (!frozen) fail("not_found", 404, "Nessun checkout da recuperare.");
@@ -517,6 +529,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(state, previous, access); }
         requireRestaurantOrderAccess(state, input.storeId);
         ensureCurrent(state, access, input.storeId);
+        assertPublicLines(state, input.storeId, input.lines);
         limit(state, `create:${scope(access)}`, 5);
         if (access.networkKey) limit(state, `create-network:${access.networkKey}`, 100);
         const groupId = plannedGroupId; const inviteToken = token();
@@ -584,6 +597,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         limit(state, `join:${scope(access)}`, 100);
         if (access.networkKey) limit(state, `join-network:${access.networkKey}`, 500);
         if (group.participants.length >= 100 || group.participants.reduce((sum, person) => sum + person.lines.length, input.lines?.length ?? 0) > 100) invalid();
+        assertPublicLines(state, group.storeId, input.lines ?? []);
         validateTransferPrices(state, group, input, input.lines ?? []);
         const startsPricing = unpaidLines(group).length === 0;
         const participantId = id();
@@ -609,6 +623,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         if (!own.host && group.status !== "open") fail("group_closed", 409, "Il carrello è chiuso alle nuove scelte.");
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (!input.lines.length || group.participants.reduce((count, person) => count + person.lines.length, input.lines.length) > 100) invalid();
+        assertPublicLines(state, group.storeId, input.lines);
         validateTransferPrices(state, group, input, input.lines);
         const startsPricing = unpaidLines(group).length === 0;
         bindIdentity(state, group, access);
@@ -635,6 +650,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const target = group.participants.find(person => person.id === input.participantId); if (!target) fail("not_found", 404, "Partecipante non disponibile.");
         if (busyCharge(group, target.id)) fail("checkout_pending", 409, "Le scelte pagate o con pagamento in corso non si modificano.");
         if (group.participants.reduce((sum, person) => sum + (person === target ? input.lines.length : person.lines.length), 0) > 100) invalid();
+        assertPublicLines(state, group.storeId, input.lines);
         const startsPricing = unpaidLines(group).length === 0;
         if (startsPricing && !group.priceWindow) validateTransferPrices(state, group, input, input.lines);
         target.lines = structuredClone(input.lines);
