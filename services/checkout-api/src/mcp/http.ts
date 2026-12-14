@@ -5,7 +5,7 @@ import { isOrderingSubdomain, STORE_LOGO_IMAGE_TYPES, type IndividualActor, type
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ImageGenerationService } from "../image-generation/contract";
-import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-images";
+import { MENU_IMAGE_BODY_LIMIT, ownsMenuImages, validMenuImage, type MenuImages } from "../menu-images";
 import type { OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
 import { publishedMenuMutationSchema } from "../published-menu";
@@ -130,7 +130,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
     return { ...current, superadmin: false, storeIds: current.storeIds.includes(storeId) ? [storeId] : [] };
   };
   function register<S extends z.ZodObject, O extends z.ZodObject>(name: McpToolName, inputSchema: S, outputSchema: O,
-    handle: (args: z.output<S>) => Promise<object>, imageResult?: (args: z.output<S>) => Promise<ImageContent>) {
+    handle: (args: z.output<S>, permissions: Awaited<ReturnType<typeof session>>) => Promise<object>, imageResult?: (args: z.output<S>) => Promise<ImageContent>) {
     const definition = MCP_TOOLS[name];
     server.registerTool(name, { description: definition.description, inputSchema: inputSchema as z.ZodObject, outputSchema: outputSchema as z.ZodObject,
       annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "storefront_verify" || name === "storefront_sandbox_verify" || name === "store_sandbox_activate" || name === "sandbox_order_pay" || name === "store_address_search" || name === "image_generation_start" } },
@@ -153,7 +153,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
         if (definition.scope === "store" && !permissions.superadmin && (!storeId || !permissions.storeIds.includes(storeId))) forbidden();
         if (!supported(options, name)) unavailable();
         const run = async () => {
-          const output = await handle(input);
+          const output = await handle(input, permissions);
           traceStock("committed");
           const structuredContent = JSON.parse(JSON.stringify(output)) as Record<string, unknown>;
           const content = imageResult ? [await imageResult(input)] : [{ type: "text" as const, text: JSON.stringify(structuredContent) }];
@@ -174,8 +174,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
   }
 
   register("capabilities", z.strictObject({ storeId: id.optional() }), z.looseObject({ version: z.string(), tools: z.array(z.json()), panel: z.array(z.string()) }),
-    async input => {
-      const current = await session();
+    async (input, current) => {
       const allowed = Boolean(input.storeId && (current.superadmin || current.storeIds.includes(input.storeId)));
       if (input.storeId && !allowed) forbidden();
       const store = input.storeId && allowed ? await service.catalog(input.storeId, actor) : undefined;
@@ -211,8 +210,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
   register("analytics_forecast", analyticsQuery, analyticsOutput.forecast,
     input => analyticsReport(input, analyticsOutput.forecast, "forecast"));
   register("store_search", z.strictObject({ query: z.string().max(200).default("") }), z.strictObject({ stores: z.array(outputs.store) }),
-    async ({ query }) => {
-      const current = await session();
+    async ({ query }, current) => {
       const key = query.trim().toLocaleLowerCase("it-IT");
       const stores = (await service.stores(actor)).filter(item => current.superadmin || current.storeIds.includes(item.id))
         .filter(item => [item.id, item.name, item.orderingSubdomain].some(value => value?.toLocaleLowerCase("it-IT").includes(key)))
@@ -280,10 +278,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
   async function checkDraftImages(storeId: string, value: MenuDraft) {
     const { pizzaCatalog } = value;
     const ids = new Set([...value.products, ...pizzaCatalog?.tastes ?? [], ...pizzaCatalog?.formulas ?? []].flatMap(item => item.imageId ?? []));
-    for (const imageId of ids) {
-      const bucket = media();
-      if (!(bucket.owns ? await bucket.owns(storeId, imageId) : await bucket.get(storeId, imageId))) invalid("La foto non appartiene alla sede.");
-    }
+    if (ids.size && !await ownsMenuImages(media(), storeId, [...ids])) invalid("La foto non appartiene alla sede.");
   }
   register("menu_import_preview", menuImport, preview, async input => {
     const value = input as unknown as MenuImportInput;

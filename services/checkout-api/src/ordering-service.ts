@@ -1,3 +1,4 @@
+import { ownsMenuImages } from "./menu-images";
 import { createOperationalBoardService, operationalOrderView } from "./operational-board";
 import { isStoreClientPalette } from "./store-client-palette";
 import { activationIn, activatedProducts, activePublicOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
@@ -1697,7 +1698,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }, { kind: "store", operation: "update-suggestions", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       workspace(actor, storeId) {
-        return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
+        return read(state => { operator(state, actor, storeId); return copy(workspace(state, getStore(state, storeId))); }, { kind: "store", operation: "menu-read", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       updatePublished(actor, storeId, mutation) {
         return transact(async state => {
@@ -1714,10 +1715,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const previousCatalog = current.published.pizzaCatalog;
           const previousImages = new Set([...current.published.products, ...previousCatalog?.tastes ?? [], ...previousCatalog?.formulas ?? []].flatMap(product => product.imageId ?? []));
           const nextImages = new Set([...next.products, ...next.pizzaCatalog?.tastes ?? [], ...next.pizzaCatalog?.formulas ?? []].flatMap(product => product.imageId ?? []));
-          for (const imageId of nextImages) if (!previousImages.has(imageId)) {
-            const images = options.storeImages;
-            if (!(images?.owns ? await images.owns(storeId, imageId) : await images?.get(storeId, imageId))) invalid("La foto selezionata non appartiene a questa sede.");
-          }
+          const addedImages = [...nextImages].filter(imageId => !previousImages.has(imageId));
+          if (!await ownsMenuImages(options.storeImages, storeId, addedImages)) invalid("La foto selezionata non appartiene a questa sede.");
           const { products, ...published } = next;
           const impact = offerPublicationImpact(state, storeId, published.id, { menu: published, products });
           if (impact.promotions.length) invalid(`Correggi o sospendi le promozioni prima di salvare il menu: ${impact.promotions.map(item => item.title).join(", ")}.`);
@@ -1801,7 +1800,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (!member(state, actor, storeId)) fail("not_found", "Foto non trovata.");
           } else operator(state, actor, storeId);
           return "private";
-        }, { kind: "store", operation: "access", storeId, actorId: actor?.id, actorEmail: actor?.email });
+        }, { kind: "store", operation: imageId === undefined ? "image-upload" : "image", storeId, actorId: actor?.id, actorEmail: actor?.email });
       },
       preferences(actor) {
         const { id } = authenticated(actor);

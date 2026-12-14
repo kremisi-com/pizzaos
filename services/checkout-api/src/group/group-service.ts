@@ -235,6 +235,12 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     own.actorId = access.actor.id; own.name = access.actor.name;
     if (own.host) group.hostId = access.actor.id;
   }
+  function needsGroupWrite(group: RecordGroup, access: GroupAccess) {
+    const own = member(group, access);
+    return !group.name || !group.payments || Object.hasOwn(group, "deadline")
+      || group.participants.some(person => person.host && group.hostId && !person.actorId)
+      || Boolean(access.actor && own && !own.actorId) || Boolean(group.orderId || group.frozen);
+  }
   function contextIn(state: GroupState, access: GroupAccess, storeId: string): GroupContext {
     identifier(storeId); if (!Object.hasOwn(state.stores, storeId)) fail("not_found", 404, "Sede non disponibile.");
     const groups = memberships(state, access, storeId);
@@ -466,11 +472,21 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   options.ordering.group?.attach({ refundOrder: refundCancelled });
   const service: GroupOrderingService = {
     context: async (access, storeId) => {
-      const current = await repository.transact((state: GroupState) => {
+      const inspect = repository.read ?? repository.transact;
+      const current = await inspect((state: GroupState) => {
         identifier(storeId); if (!Object.hasOwn(state.stores, storeId)) fail("not_found", 404, "Sede non disponibile.");
-        return Object.values(records(state)).filter(group => group.storeId === storeId && operational(group) && member(group, access)).map(group => group.id);
+        const groups = memberships(state, access, storeId);
+        const key = pointer(access, storeId);
+        const guestKey = access.capability && hash([`guest:${hash(access.capability)}`, storeId]);
+        const copyGuest = guestKey && !Object.hasOwn(state.groupContexts ?? {}, key) && Object.hasOwn(state.groupContexts ?? {}, guestKey);
+        const updatePointer = groups.length === 1 && state.groupContexts?.[key] !== groups[0].id;
+        if (repository.read && !copyGuest && !updatePointer && !groups.some(group => needsGroupWrite(group, access))) {
+          return { ready: true, context: contextIn(state, access, storeId) } as const;
+        }
+        return { ready: false, ids: groups.map(group => group.id) } as const;
       }, selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
-      for (const groupId of current) await service.read(access, groupId);
+      if (current.ready) return current.context;
+      for (const groupId of current.ids) await service.read(access, groupId);
       return repository.transact((state: GroupState) => contextIn(state, access, storeId), selectionAt({ kind: "group-context", operation: "context", storeId, actorId: access.actor?.id, actorEmail: access.actor?.email, principals: principals(access) }, now));
     },
     assertIndividualCart: async (access, storeId) => repository.transact((state: GroupState) => {
@@ -557,12 +573,9 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
           identifier(groupId);
           // Legacy normalization and guest-to-actor binding remain atomic writes.
           const groups = state.groups ?? {};
-          const needsNormalization = (groups[groupId] ? [groups[groupId]] : []).some(group => !group.name || !group.payments || Object.hasOwn(group, "deadline")
-            || group.participants.some(person => person.host && group.hostId && !person.actorId));
-          if (needsNormalization) return null;
           if (!Object.hasOwn(groups, groupId)) fail("not_found", 404, "Gruppo non disponibile.");
-          const group = groups[groupId]; const own = member(group, access);
-          if ((access.actor && own && !own.actorId) || group.orderId || group.frozen) return null;
+          const group = groups[groupId];
+          if (needsGroupWrite(group, access)) return null;
           return { value: snapshot(state, group, access, inviteToken) };
         }, selectionAt(groupSelection(access, groupId, "read"), now));
         if (current) return current.value;

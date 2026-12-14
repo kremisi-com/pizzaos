@@ -41,15 +41,15 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
-  | { kind: "stores"; operation: "catalogs"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "invite" | "site-visibility"; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
+  | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
+  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility"; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
   | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
   | { kind: "operational-board"; operation: "read" | "setup" | "settings" | "work" | "depart" | "reschedule"; storeId: string; orderId?: string; slotId?: string }
   | { kind: "orders"; operation: "history"; storeId?: string; customerStoreId?: string }
   | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
-  | { kind: "group"; operation: "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile" | "prices"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
+  | { kind: "group"; operation: "tenant" | "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile" | "prices"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
   | { kind: "groups"; operation: "operations"; storeId: string }
   | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet" | "completions" | "automatic-coupon"; storeId: string; customerId?: string; couponId?: string; couponCode?: string; marketingChannel?: "email" | "push" }
   | { kind: "email"; operation: "claim" | "finalize" | "status"; orderId: string; recipientHash: string; messageId?: string }

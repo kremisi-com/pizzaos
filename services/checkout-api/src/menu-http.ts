@@ -3,7 +3,7 @@ import { STORE_LOGO_MAX_BYTES, type FoodPreferences, type IndividualActor, type 
 import type { OrderingService } from "./ordering-contract";
 import { OrderingError } from "./ordering-service";
 import { isMenuRecord } from "./menu-catalog";
-import { MENU_IMAGE_BODY_LIMIT, MENU_IMAGE_TYPES, validMenuImage, type MenuImages } from "./menu-images";
+import { MENU_IMAGE_BODY_LIMIT, MENU_IMAGE_TYPES, ownsMenuImages, validMenuImage, type MenuImages } from "./menu-images";
 import { publishedMenuMutationSchema } from "./published-menu";
 
 export function registerMenuRoutes(app: FastifyInstance, options: {
@@ -50,10 +50,7 @@ export function registerMenuRoutes(app: FastifyInstance, options: {
     const photoIds = [...new Set([...products, ...pizzaEntries].flatMap(product => typeof product?.imageId === "string" ? [product.imageId] : []))];
     if (photoIds.length) {
       await menu().imageAccess(actor, id);
-      for (const imageId of photoIds) {
-        const exists = menuImages?.owns ? await menuImages.owns(id, imageId) : Boolean(await menuImages?.get(id, imageId));
-        if (!exists) throw invalid("La foto selezionata non appartiene a questa sede.");
-      }
+      if (!await ownsMenuImages(menuImages, id, photoIds)) throw invalid("La foto selezionata non appartiene a questa sede.");
     }
     return menu().saveDraft(actor, id, input.revision, input.draft);
   });

@@ -132,7 +132,7 @@ export async function authorizeOrderingSiteRoute(
     return;
   }
   if (id && groupRoutes.has(route)) {
-    if (!await readOrdering(sites.repository, state => groupStoreId(state, id) === site.storeId, { kind: "group", operation: "read", groupId: id })) throw unavailable();
+    if (!await readOrdering(sites.repository, state => groupStoreId(state, id) === site.storeId, { kind: "group", operation: "tenant", groupId: id })) throw unavailable();
     return;
   }
   if (id && orderRoutes.has(route)) {

@@ -48,7 +48,7 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
       catch (error) { if (error !== null && typeof error === "object" && "code" in error && error.code === "42P01") throw orderingSelectionError(); throw error; }
       if (!active) throw orderingSelectionError();
       phase("begin");
-      const preliminary = await materializeOrdering(sql, selection, hooks);
+      const preliminary = await materializeOrdering(sql, selection, hooks, write ? "planning" : "read");
       phase("preflight");
       const resources = write ? orderingResources(preliminary) : [];
       phase("resourcePlanning");

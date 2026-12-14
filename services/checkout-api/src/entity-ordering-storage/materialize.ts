@@ -24,7 +24,7 @@ export interface MaterializedOrdering {
   context: OrderingContext;
   records: Map<string, StoredCanonicalRecord>;
 }
-export async function materializeOrdering(connection: OrderingSql, selection: OrderingSelection, hooks: OrderingRepositoryHooks = {}): Promise<MaterializedOrdering> {
+export async function materializeOrdering(connection: OrderingSql, selection: OrderingSelection, hooks: OrderingRepositoryHooks = {}, phase: "read" | "planning" | "locked" = "locked"): Promise<MaterializedOrdering> {
   const state: JsonDocument = { stores: {}, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0, customerPlans: {}, customerMemberships: {} };
   const records = new Map<string, StoredCanonicalRecord>();
   const injected = new Set<string>();
@@ -119,12 +119,29 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     observeBatch(hooks, "read", entityKind, found.length);
     return found.map(row => row.id);
   }
+  // Project only for repeatable-read callbacks. Never use partial documents for a write.
+  async function projectStores(fields: string[], filter = "TRUE", parameters: unknown[] = [], images = false) {
+    const products = images ? ` || jsonb_build_object('products', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('id',p->'id','imageId',p->'imageId','goldenOnly',p->'goldenOnly','meal',p->'meal'))
+      FROM jsonb_array_elements(document#>'{value,products}') p
+    ), '[]'::jsonb))` : "";
+    const result = await connection.query<{ source: string; value: JsonDocument }>(`
+      SELECT document#>>'{sourcePath,1}' AS source,
+        (SELECT jsonb_object_agg(k,v) FROM jsonb_each(document->'value') fields(k,v) WHERE k=ANY($1::text[]))${products} AS value
+      FROM ordering_entity_records WHERE namespace='ordering-stores' AND ${filter} ORDER BY id COLLATE "C"`, [fields, ...parameters]);
+    observeBatch(hooks, "read", "store-metadata", result.rows.length);
+    for (const row of result.rows) own(object(state.stores), row.source, row.value);
+  }
+  const reading = phase === "read";
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
   if (selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) {
     for (const id of await ids("SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status='completed'" + (selection.customerId ? " AND customer_id=$2" : ""), selection.customerId ? [selection.storeId, selection.customerId] : [selection.storeId], "marketing-completions")) orderIds.add(id);
   }
   if ("orderId" in selection && selection.orderId && selection.kind !== "email") orderIds.add(selection.orderId);
-  if ("groupId" in selection && selection.groupId) groupIds.add(selection.groupId);
+  if (reading && selection.kind === "group" && selection.operation === "tenant") {
+    const [storeId] = await ids("SELECT document#>>'{value,storeId}' AS id FROM ordering_entity_records WHERE namespace='ordering-groups' AND id=$1", [mapRef("groups", selection.groupId).id], "group-tenant");
+    if (storeId) own(state, "groups", { [selection.groupId]: { storeId } });
+  } else if ("groupId" in selection && selection.groupId) groupIds.add(selection.groupId);
   for (const request of selection.requests ?? []) {
     const receipt = await loadMap(request.collection, request.key);
     if (receipt) {
@@ -157,10 +174,19 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   }
   if (selection.kind === "preferences") await loadMap("foodPreferences", selection.customerId);
   else if (selection.kind === "identity") {
-    if (selection.superadmin) await loadRows("ordering-stores");
+    if (selection.superadmin && reading) await projectStores(["id", "siteVisibility"]);
+    else if (selection.superadmin) await loadRows("ordering-stores");
     else if (selection.actorEmail) await loadRows("ordering-memberships", "lower(document->'value'->>'email')=lower($2)", [selection.actorEmail]);
+  } else if (reading && selection.kind === "site") {
+    await projectStores(["id", "name", "orderingSubdomain", "siteVisibility", "headerImageId", "logoImageId", "clientPalette", "logoBackgroundColor", "logoCrop"],
+      "document->'value'->>'orderingSubdomain'=$2", [selection.subdomain]);
   } else if (selection.kind === "site") await loadRows("ordering-stores", "document->'value'->>'orderingSubdomain'=$2", [selection.subdomain]);
   else if (selection.kind === "stores") {
+    if (reading && selection.operation === "boundaries") {
+      if (!selection.storeIds) throw orderingSelectionError();
+      await projectStores(["id", "siteVisibility", "slots", "timeZone", "orderSchedule"], "id=ANY($2::text[])",
+        [selection.storeIds.map(id => mapRef("stores", id).id)]);
+    }
     if (selection.storeIds) for (const id of selection.storeIds) storeIds.add(id);
     else { for (const record of await loadRows("ordering-stores")) storeIds.add(sourcePath(record)[1]); }
   } else if (selection.kind === "operational-board") {
@@ -286,8 +312,39 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     if (typeof order.customerId === "string" && typeof order.storeId === "string") await loadRows("ordering-orderPush-subscriptions", "customer_id=$2 AND store_id=$3", [order.customerId, order.storeId]);
   }
   for (const providerId of "providerIds" in selection ? selection.providerIds ?? [] : []) await loadMap("providerCancellationConfirmations", providerId);
+  async function loadCalendar(storeId: string) {
+    const at = selection.at && Number.isFinite(Date.parse(selection.at)) ? Date.parse(selection.at) : Date.now();
+    const from = new Date(at - 2 * 86400000).toISOString().slice(0, 10); const through = new Date(at + 16 * 86400000).toISOString().slice(0, 10);
+    await loadRows("ordering-calendar", "store_id=$2 AND document->'sourcePath'->>2 >= $3 AND document->'sourcePath'->>2 <= $4", [storeId, from, through]);
+    return { at, from, through };
+  }
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
   for (const storeId of storeIds) {
+    // These lock plans depend on the explicit store/receipt keys and the actor's
+    // membership, never on products or draft contents. The locked pass stays complete.
+    if (phase === "planning" && selection.kind === "store" && ["save-draft", "access"].includes(selection.operation)) {
+      if (selection.actorId) await loadMap("customerMemberships", customerMembershipKey(selection.actorId, storeId));
+      continue;
+    }
+    if (reading && selection.kind === "group-context" && selection.operation === "context" && !groupIds.size) {
+      await projectStores(["id"], "id=$2", [mapRef("stores", storeId).id]);
+      continue;
+    }
+    const boundaries = reading && selection.kind === "stores" && selection.operation === "boundaries";
+    if (reading && selection.kind === "store" && ["image", "image-upload", "menu-read"].includes(selection.operation)) {
+      const fields = selection.operation === "menu-read" ? ["id", "products", "menu"]
+        : selection.operation === "image" ? ["id", "siteVisibility"] : ["id"];
+      await projectStores(fields, "id=$2", [mapRef("stores", storeId).id], selection.operation === "image");
+      await loadRows("ordering-memberships", "store_id=$2", [storeId]);
+      if (selection.operation === "image") await loadMap("storeClassification", storeId);
+      if (selection.operation === "menu-read") await loadMap("menuDrafts", storeId);
+      continue;
+    }
+    if (boundaries) {
+      await loadRows("ordering-coupon", "store_id=$2", [storeId]);
+      await loadCalendar(storeId);
+      continue;
+    }
     if (["classification", "store", "stores", "pricing", "checkout", "order", "group", "group-context"].includes(selection.kind)) {
       await loadMap("storeClassification", storeId);
     }
@@ -322,15 +379,15 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     if (selection.kind === "order" && ["notes", "read", "authorize"].includes(selection.operation)) continue;
     await loadMap("stores", storeId);
     const store = object(object(state.stores)[storeId]);
-    if (selection.kind === "store" || selection.kind === "stores" || selection.kind === "pricing" || selection.kind === "checkout" || selection.kind === "group" || selection.kind === "group-context" || selection.kind === "order") await loadMap("menuDrafts", storeId);
+    if (selection.kind === "store" || !reading && ["stores", "pricing", "checkout", "group", "group-context", "order"].includes(selection.kind)) {
+      await loadMap("menuDrafts", storeId);
+    }
     await loadRows("ordering-promotions-programs", "store_id=$2", [storeId]);
     await loadRows("ordering-coupon", "store_id=$2", [storeId]);
     const promotionState = object(state.promotions); const programs = object(promotionState.programs);
     if (!Object.hasOwn(programs, storeId)) own(programs, storeId, { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 0 });
     own(promotionState, "programs", programs); own(state, "promotions", promotionState);
-    const at = selection.at && Number.isFinite(Date.parse(selection.at)) ? Date.parse(selection.at) : Date.now();
-    const from = new Date(at - 2 * 86400000).toISOString().slice(0, 10); const through = new Date(at + 16 * 86400000).toISOString().slice(0, 10);
-    await loadRows("ordering-calendar", "store_id=$2 AND document->'sourcePath'->>2 >= $3 AND document->'sourcePath'->>2 <= $4", [storeId, from, through]);
+    const { at, from, through } = await loadCalendar(storeId);
     const ingredients = Array.isArray(store.ingredients) ? store.ingredients.map(ingredient => string(object(ingredient).id)).filter((id): id is string => id !== undefined) : [];
     const reservedRows = (await connection.query<{ ingredient_id: string; quantity: string }>("SELECT ingredient_id,quantity FROM ordering_entity_stock_totals WHERE store_id=$1 AND ingredient_id=ANY($2::text[])", [storeId, ingredients])).rows;
     observeBatch(hooks, "read", "stock-totals", reservedRows.length);

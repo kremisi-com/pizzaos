@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualOrder, IndividualStore } from '@pizzaos/domain';
 import { materializeSandwich } from '@pizzaos/domain';
-import { Pool } from 'pg';
+import { Pool, type Client } from 'pg';
+import Fastify from 'fastify';
+import { registerRealtimeRoutes } from './realtime/http';
+import { registerPizzaOsMcp } from './mcp/http';
+import { registerMenuRoutes } from './menu-http';
+import { createPostgresMenuImages } from './menu-images';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from './entity-ordering-repository';
 import { createOperationalEmailServices } from './operational-emails/index';
@@ -336,3 +341,125 @@ describe('writer commerciale canonico per entità', () => {
     expect((await b.groups.operations(operator, 'A')).find((value) => value.id === group.id)?.payments.find((value) => value.id === paid.payment.id)?.status).toBe('refunded');
   }, 15000);
 });
+
+it('traffico PostgreSQL di catalogo, gruppo, sessione, live e foto', async () => {
+  const stores = ['A', 'B'].map(id => {
+    const value = store(id);
+    if (id === 'B') value.acceptingOrders = false;
+    value.ingredients = Array.from({ length: 60 }, (_, i) => ({ id: 'ingredient-' + (i + 1), name: 'Ingrediente ' + i, stock: 20 }));
+    value.products = Array.from({ length: 100 }, (_, i) => ({
+      ...value.products[0]!, id: 'product-' + (i + 1), name: 'Prodotto ' + i, description: 'Descrizione '.repeat(8), imageId: 'image-' + i
+    }));
+    value.menu = { id: 'published', name: 'Menu', sections: [{ id: 'products', name: 'Prodotti', productIds: value.products.map(p => p.id) }] };
+    return value;
+  });
+  const { a, pools } = await setup(stores);
+  const pool = pools[0]!;
+  const images = createPostgresMenuImages(pool);
+  await pool.query("INSERT INTO ordering_menu_images(store_id,id,type,bytes) SELECT 'A','image-'||i,'image/png','x' FROM generate_series(0,99) i");
+  await pool.query("INSERT INTO ordering_menu_images(store_id,id,type,bytes) SELECT 'B','image-'||i,'image/png','x' FROM generate_series(0,100) i");
+  for (const value of stores) {
+    for (let i = 0; i < 2; i++) await a.service.menu!.saveDraft(operator, value.id, i,
+      { ...value.menu!, id: 'draft-' + i, name: 'Bozza ' + i, products: value.products });
+  }
+  const access = { actor: customer('alice') };
+  const group = await a.groups.create(access, { storeId: 'A', lines: [line()], idempotencyKey: 'group-create' });
+  const app = Fastify();
+  const origin = 'https://example.test';
+  const authenticate = async () => operator;
+  registerRealtimeRoutes(app, { pool, repository: a.repository, authenticate, origins: [origin], superadminEmails: [],
+    url: origin, database: 'pizzaos_individual_test', secret: 'nrt_live_1' + Buffer.alloc(32, 7).toString('base64url') });
+  registerPizzaOsMcp(app, { resource: origin + '/mcp', issuer: origin, service: a.service, images, verify: authenticate });
+  registerMenuRoutes(app, { service: a.service, authenticate, menuImages: images });
+  let bytes = 0, queries = 0;
+  const connection = await pool.connect();
+  const clients = new Set([connection]);
+  pool.on('acquire', client => clients.add(client));
+  const protocol = (connection as Client).connection;
+  connection.release();
+  protocol.stream.on('data', (chunk: Buffer) => { bytes += chunk.length; });
+  protocol.on('readyForQuery', () => { queries++; });
+  const limits = {
+    session: [2000, 6], stores: [140000, 28], catalog: [70000, 17], context: [120000, 32], group: [120000, 30],
+    workspace: [110000, 9], image: [12000, 9], live: [3000, 10], draft: [160000, 40], mcp: [250000, 50]
+  } as const;
+  async function measure<T>(name: keyof typeof limits, work: () => Promise<T>) {
+    bytes = queries = 0;
+    const result = await work();
+    expect(clients.size).toBe(1);
+    expect(bytes).toBeGreaterThan(0);
+    expect(queries).toBeGreaterThan(0);
+    if (process.env.PIZZAOS_REPORT_TRAFFIC) console.log(name, { bytes, queries });
+    expect(bytes, name).toBeLessThan(limits[name][0]);
+    expect(queries, name).toBeLessThanOrEqual(limits[name][1]);
+    return result;
+  }
+  try {
+    expect((await measure('session', () => a.service.session(operator))).storeIds).toEqual(['A', 'B']);
+    expect((await measure('stores', () => a.service.stores(null))).length).toBe(2);
+    expect((await measure('catalog', () => a.service.catalog('A', null))).products).toHaveLength(100);
+    expect((await measure('context', () => a.groups.context(access, 'A'))).activeId).toBe(group.id);
+    expect((await measure('group', () => a.groups.read(access, group.id))).id).toBe(group.id);
+    const workspace = await measure('workspace', () => a.service.menu!.workspace(operator, 'A'));
+    expect(workspace.drafts).toHaveLength(2);
+    expect(await measure('image', () => a.service.menu!.imageAccess(operator, 'A', 'image-0'))).toBe('published');
+    const live = await measure('live', async () => app.inject({ method: 'POST', url: '/v1/pilot/realtime/subscriptions',
+      headers: { origin, 'x-pizzaos-origin': origin }, payload: { scopes: [{ kind: 'public-store', id: 'A' }] } }));
+    expect(live.statusCode, live.body).toBe(200);
+    expect(live.json().nextBoundaryAt).toBeGreaterThan(0);
+    const draft = workspace.drafts[0]!;
+    draft.products.reverse();
+    const saved = await measure('draft', async () => app.inject({ method: 'PUT', url: '/v1/pilot/stores/A/menu-admin/drafts',
+      payload: { revision: workspace.revision, draft } }));
+    expect(saved.statusCode, saved.body).toBe(200);
+    const apply = await measure('mcp', async () => app.inject({ method: 'POST', url: '/mcp',
+      headers: { authorization: 'Bearer test', accept: 'application/json, text/event-stream' },
+      payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'menu_photo_apply',
+        arguments: { storeId: 'B', draftId: 'draft-0', revision: 2, productId: 'product-1', imageId: 'image-100' } } } }));
+    expect(apply.json().result?.structuredContent?.revision, apply.body.slice(0, 400)).toBe(3);
+    expect((await a.service.menu!.workspace(operator, 'B')).drafts[0]?.products[0]?.imageId).toBe('image-100');
+    expect(await images.ownsAll!('A', ['image-0', 'image-0'])).toBe(true);
+    expect(await images.ownsAll!('A', ['image-0', 'image-100'])).toBe(false);
+    await expect(a.service.menu!.imageAccess(null, 'A', 'image-100')).rejects.toMatchObject({ code: 'not_found' });
+    await expect(a.service.menu!.workspace(access.actor, 'B')).rejects.toMatchObject({ code: 'forbidden' });
+    expect((await a.groups.context(access, 'B')).groups).toEqual([]);
+    await expect(a.groups.context(access, 'missing')).rejects.toMatchObject({ code: 'not_found' });
+  } finally { await app.close(); }
+}, 30000);
+
+it('mantiene i vincoli di sede, visibilità e revisione con letture selettive', async () => {
+  const visible = store('A');
+  visible.orderingSubdomain = 'prima';
+  visible.products[1] = { ...visible.products[1]!, goldenOnly: true, imageId: 'private' };
+  const hidden: OrderingState['stores'][string] = {
+    ...store('B'), orderingSubdomain: 'seconda', siteVisibility: { hidden: true, revision: '1' }
+  };
+  const { a, b, pools } = await setup([visible, hidden]);
+  const actor = customer('alice');
+  const group = await a.groups.create({ actor }, { storeId: 'A', lines: [line()], idempotencyKey: 'group-origin' });
+  // This fixture has no realtime publication hook. Grant access independently of the tenant check.
+  await pools[0]!.query("INSERT INTO realtime_grants(subject_kind,subject_id,scope_kind,scope_id,topic) VALUES ('actor','id:alice','group',$1,'groups') ON CONFLICT DO NOTHING", [group.id]);
+  const app = Fastify();
+  registerRealtimeRoutes(app, { pool: pools[0]!, repository: a.repository, authenticate: async () => actor,
+    origins: ['https://example.test'], orderingDomain: 'example.test', superadminEmails: [],
+    url: 'https://example.test', database: 'pizzaos_individual_test', secret: 'nrt_live_1' + Buffer.alloc(32, 7).toString('base64url') });
+  const subscribe = (origin: string, kind: string, id: string) => app.inject({
+    method: 'POST', url: '/v1/pilot/realtime/subscriptions', headers: { origin, 'x-pizzaos-origin': origin },
+    payload: { scopes: [{ kind, id }, { kind, id }] }
+  });
+  try {
+    expect((await subscribe('https://prima.example.test', 'group', group.id)).statusCode).toBe(200);
+    expect((await subscribe('https://seconda.example.test', 'group', group.id)).statusCode).toBe(403);
+    expect((await subscribe('https://example.test', 'public-store', 'B')).statusCode).toBe(404);
+    await expect(a.service.menu!.imageAccess(actor, 'A', 'private')).rejects.toMatchObject({ code: 'not_found' });
+    expect(await a.service.menu!.imageAccess(operator, 'A', 'private')).toBe('private');
+    const before = await a.service.menu!.workspace(operator, 'A');
+    const draft = { ...before.published, id: 'draft' };
+    const results = await Promise.allSettled([a, b].map(({ service }, i) =>
+      service.menu!.saveDraft(operator, 'A', before.revision, { ...draft, name: 'Bozza ' + i })));
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: 'revision_conflict' } });
+    expect((await b.service.menu!.workspace(operator, 'A')).revision).toBe(before.revision + 1);
+    expect((await a.service.menu!.workspace(operator, 'B')).drafts).toEqual([]);
+  } finally { await app.close(); }
+}, 15000);

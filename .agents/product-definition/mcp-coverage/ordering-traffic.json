@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Letture selettive per menu, import e fotografie",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities",
+        "store_read",
+        "menu_read",
+        "menu_photo_apply",
+        "menu_import_preview",
+        "menu_import_apply",
+        "menu_update_published",
+        "image_generation_start"
+      ],
+      "reason": "Gli strumenti esistenti riusano i controlli di sede e revisione. Cambiano la quantità di dati trasferiti e la verifica delle immagini nella stessa sede, senza nuovi parametri o azioni.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "04783877f63c1a8ec129da0c5e254fb9f28b881539adaf8ac27a0159066fff37"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "ff7a8c1bbf6cc8aa9c49167f552cc370f2765fb6cc22d989ab09be59f5d42bfe"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "d6515cefc399abc6ac3e7ecdf77168a660c7cf2ad8bde044f044f40891da384f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "0e5591d501b4ed48d4635de4c233512917ff9d5bdb092a65e8824d6a3cd15d96"
+        },
+        {
+          "path": "services/checkout-api/src/menu-http.ts",
+          "digest": "8c5f32b8143871f1fcbfb01ab1a0a0dba6ab79ee3e56d5bdc1c3afbe461ea70b"
+        },
+        {
+          "path": "services/checkout-api/src/menu-images.ts",
+          "digest": "13c88493cb725fc55ec60673813c36bef5d629f22bd402f49e571e80f147edff"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "9d70f43cdc785740dd193c1e5c8e35812f75bcc1f0a73e51de7fda462fa0b9d1"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "8bcc287a08c014d02967fcf3ab3d0811103dd4ba2fb8ad457e3f7c1fac759e58"
+        }
+      ]
+    },
+    {
+      "feature": "Contesto del gruppo e sottoscrizioni per sede",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il carrello condiviso del cliente e il rinnovo degli aggiornamenti live restano nelle applicazioni. La selezione interna di sede, calendario e gruppo conserva i permessi esistenti.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "6c1b253b29262cf0186f4ab27c48f6863d103943ab7e170a936881df8fcd91d9"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "c953c72f41088761017d6fcf734d50de61f9e7485bf098697bd55805d10cdb70"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/http.ts",
+          "digest": "5e24b65382db95b6f7c330ccfe7c90110bf5fa2f7b71b8bf8764717b26cd6cc6"
+        }
+      ]
+    }
+  ]
+}

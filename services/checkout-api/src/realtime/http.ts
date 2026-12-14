@@ -53,13 +53,11 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
       if (!id || (riderRequest && kind !== "rider") || (tenant && (kind === "store" || (kind === "public-store" && id !== tenant)))) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       if (tenant && kind === "group") {
         const own = await readOrdering(options.repository, state => groupStoreId(state, id) === tenant,
-          { kind: "group", operation: "read", groupId: id });
+          { kind: "group", operation: "tenant", groupId: id });
         if (!own) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       }
       if (kind === "public-store") {
-        const found = await readOrdering(options.repository, state => Object.hasOwn(state.stores, id) && !state.stores[id].siteVisibility?.hidden,
-          { kind: "store", operation: "catalog", storeId: id });
-        if (!found) throw new OrderingError("not_found", "Sede non disponibile.");
+        // Check visibility in the same snapshot used for the next boundary.
       } else if (kind === "customer" && id === (actor?.id ?? guestId)) {
         // Self context is subscribable before the first order/group exists.
       } else if (kind === "rider" && actor && id === digest(["rider", actor.email.trim().toLowerCase()])) {
@@ -83,15 +81,17 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
           OR EXISTS(SELECT 1 FROM realtime_grants g WHERE g.scope_kind=r.scope_kind AND g.scope_id=r.scope_id AND g.topic=r.topic AND g.subject_kind='actor' AND g.subject_id IN ('id:'||$1,'email:'||$2))))
         OR EXISTS(SELECT 1 FROM realtime_grants g WHERE g.scope_kind=r.scope_kind AND g.scope_id=r.scope_id AND g.topic=r.topic AND g.subject_kind='guest' AND g.subject_id=$3)
       ) ORDER BY r.scope_kind,r.scope_id,r.topic`, params);
-    const storeIds = unique.filter(scope => scope.kind === "public-store" || scope.kind === "store").map(scope => scope.id);
+    const publicIds = new Set(unique.filter(scope => scope.kind === "public-store").map(scope => scope.id));
+    const storeIds = [...new Set(unique.filter(scope => scope.kind === "store" || scope.kind === "public-store").map(scope => scope.id))];
     const now = Date.now();
     let nextBoundaryAt: number | undefined;
     if (storeIds.length) {
       type CalendarReadState = OrderingState & { promotions?: { coupons?: Record<string, Pick<PromotionCoupon, "startsAt" | "endsAt">[]> } };
       const rows = await readOrdering(options.repository, (state: CalendarReadState) => storeIds.flatMap(id => {
-        const store = state.stores[id];
+        const store = Object.hasOwn(state.stores, id) ? state.stores[id] : undefined;
+        if (publicIds.has(id) && (!store || store.siteVisibility?.hidden)) throw new OrderingError("not_found", "Sede non disponibile.");
         return store ? [{ store, calendars: state.protectedOrderCalendars, coupons: state.promotions?.coupons?.[id] ?? [] }] : [];
-      }), { kind: "stores", operation: "catalogs", storeIds });
+      }), { kind: "stores", operation: "boundaries", storeIds });
       const boundaries = rows.flatMap(({store,calendars,coupons}) => [
         nextCalendarDay(store.timeZone ?? "Europe/Rome", now),
         ...upcomingOrderSlots({...emptyOrderingState(), protectedOrderCalendars: calendars},store,now).flatMap(slot => [Date.parse(slot.startsAt), slot.endsAt ? Date.parse(slot.endsAt) : NaN]),
