@@ -6,7 +6,8 @@ permissions:
 
 jobs:
   pilot:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 ships Chromium for Ubuntu 24.04. The 26.04 runner fails at install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: '1'
