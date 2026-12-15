@@ -49,7 +49,7 @@ Regressioni riprodotte e corrette localmente. Una prova test era leggibile in pr
 
 ### P0-2 · Pilota test
 
-Controllo in sola lettura su Neon, ramo test e database pizzaos_test. Migrazione meta-whatsapp-twilio-sms presente, nessuna configurazione salvata per le due integrazioni, zero richieste test al controllo. Il default di entrambe è disattivato. Progetto API non visibile al connettore Vercel durante il controllo. Variabili remote da verificare, nessun invio o costo autorizzato in questa sessione.
+Controllo in sola lettura su Neon, ramo test e database pizzaos_test. Migrazione meta-whatsapp-twilio-sms presente, nessuna configurazione salvata per le due integrazioni, zero richieste test al controllo. Il default di entrambe è disattivato. Progetto API non visibile al connettore Vercel durante il controllo. Variabili remote da verificare. Il controllo del database precede la prova diretta su Meta.
 
 1. Gestione centralizzata PizzaOS per gli OTP dell’account cliente. In [Meta Business Suite](https://business.facebook.com/) creare il portfolio e confermare l’email. In [Meta for Developers](https://developers.facebook.com/apps/) associare l’app WhatsApp e verificare mittente e destinatario di prova. Per un mittente dedicato verificare il numero e controllarne lo stato. In WhatsApp Manager richiedere un [template di autenticazione con Copia codice](https://www.postman.com/meta/whatsapp-business-platform/request/6vkv46u/create-authentication-template-w-otp-copy-code-button) in italiano. Verificare che il mittente possa usare il template approvato.
 2. Creare un [servizio Verify](https://www.twilio.com/docs/verify/api/service) per SMS, controllare le destinazioni consentite e verificare i destinatari in [modalità trial](https://www.twilio.com/docs/verify/quickstarts). Tenere risorse e credenziali test distinte dalla produzione.
@@ -57,4 +57,10 @@ Controllo in sola lettura su Neon, ramo test e database pizzaos_test. Migrazione
 4. Prima di abilitare il collaudo concordare numeri in lista, invii massimi, costo stimato e budget per canale. Configurare anche le protezioni del provider. Non usare destinatari generici. Verificare modalità collaudo, limiti e lista in /piattaforma/integrazioni.
 5. Con un account test verificare WhatsApp, controllare che il contatto resti invariato fino alla conferma, salvare e rileggere dopo ricarica. Con un altro account o candidato autorizzato aprire SMS, rispettare il cooldown e inviare esplicitamente. Ripetere conferma e rilettura. Verificare per ciascun canale l’accesso al checkout senza inoltrare ordini o pagamenti. Registrare versione, ambiente, ricezione effettiva, esito, conteggi e costi senza dati personali o codici. Fermarsi in caso di esito incerto e riconciliare prima di altri invii.
 
-Collaudo reale ancora aperto. Nessuna prova di consegna o di salvataggio online.
+### Evidenza diretta Meta
+
+App PizzaOS collegata al portfolio Kremisi, con accesso limitato al Test Messaging Account. Numero di prova assegnato e un destinatario verificato. Token temporaneo generato nel pannello Meta. Un solo invio autorizzato di «Ciao mondo» dalla console di prova. Il webhook ha riportato `sent` e `delivered` per lo stesso messaggio. Il pannello descrive la prova come gratuita. Gli eventi riportano `billable: true` e gli Insight sui prezzi non erano disponibili al controllo. Importo non accertato. Nessun servizio a pagamento attivato. Chiarire la tariffazione prima di ulteriori invii.
+
+Modello `pizzaos_verifica_telefono` inviato per il controllo in WhatsApp Manager, categoria Autenticazione, italiano, Copia codice, scadenza e validità di 10 minuti. Stato osservato «In fase di controllo». Verificare approvazione e utilizzabilità dal mittente prima del collaudo.
+
+Restano aperti gli invii OTP dal pilota PizzaOS per WhatsApp e SMS, il salvataggio del contatto e la verifica online del checkout.
