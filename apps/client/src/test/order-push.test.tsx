@@ -44,6 +44,7 @@ describe("invito notifiche ordine", () => {
     const service = api();
     let complete: () => void = () => undefined;
     service.subscribe.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve; }));
+    const previousOverflow = document.body.style.overflow;
     renderDom(<OrderPushPrompt {...props} api={service} />);
     expect(await screen.findByText(invitation)).toBeTruthy();
     // Text exists while the native dialog is still closed; wait for showModal's
@@ -58,8 +59,11 @@ describe("invito notifiche ordine", () => {
     await waitFor(() => expect(service.subscribe).toHaveBeenCalledWith(props.storeId, data));
     expect(document.body.textContent).not.toMatch(/notifiche attivate/i);
     complete();
-    await waitFor(() => expect(screen.queryByText(invitation)).toBeNull());
-    expect(document.body.style.overflow).not.toBe("hidden");
+    // React can remove the dialog before the effect cleanup restores page scrolling.
+    await waitFor(() => {
+      expect(screen.queryByText(invitation)).toBeNull();
+      expect(document.body.style.overflow).toBe(previousOverflow);
+    });
     expect(JSON.stringify(localStorage)).not.toContain(data.endpoint);
     for (let index = 0; index < localStorage.length; index++) {
       const value = localStorage.getItem(localStorage.key(index)!);
