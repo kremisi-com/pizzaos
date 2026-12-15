@@ -40,6 +40,17 @@ describe("checkout dettagliato: data e finestre", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-02T09:00:00Z")); });
   afterEach(() => { cleanupDom(); vi.useRealTimers(); });
 
+  it("mostra lo sconto di sede e seleziona la promessa flessibile proposta dal servizio",()=>{
+    const change=vi.fn();
+    const wide={...store.slots[0]!,id:"wide",startsAt:"2026-12-02T11:00:00Z",endsAt:"2026-12-02T12:00:00Z"};
+    renderDom(<OrderSlotSelect store={{...store,plannedWindows:{discount:7,flexible:[wide]}}}
+      detailed value="" flexibleSlotId="" advice={{available:["wide"],suggested:["wide"]}} onChange={change}/>);
+    expect(domScreen.getByRole("option",{name:"Orario flessibile - 7% sconto"})).toBeTruthy();
+    domFireEvent.click(domScreen.getByRole("radio",{name:/12:00.*13:00.*Consigliata/}));
+    expect(change).toHaveBeenCalledWith("wide","wide");
+    expect(domScreen.getByRole<HTMLOptionElement>("option", { name: "Appena possibile" }).disabled).toBe(true);
+  });
+
   it.each([
     { value: null, flexibleSlotId: undefined },
     { value: "", flexibleSlotId: undefined },

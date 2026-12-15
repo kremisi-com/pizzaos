@@ -28,6 +28,8 @@ interface ConfigurationDraft { store: IndividualStore; confirmation?: string; co
 interface ConfigurationChange { draft: IndividualStore; original: IndividualStore; confirmation?: string; recordedConfirmation?: string; }
 
 interface StoreConfigurationProps {
+  planningHref?: string;
+  onPlanning?: () => void;
   store: IndividualStore;
   isNew: boolean;
   section: StoreConfigurationSection;
@@ -50,7 +52,7 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
+function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
@@ -357,6 +359,8 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     </fieldset>}
 
     {(isNew || section === "profile") && <fieldset id="profile-schedule" tabIndex={-1} disabled={busy && !automatic}><legend>Fasce orarie e capacità</legend>
+      {onPlanning ? <button className={styles.secondary} type="button" onClick={onPlanning}>Pianificazione di cucina e consegne</button>
+        : planningHref && <a href={planningHref}>Pianificazione di cucina e consegne</a>}
       <WeeklyOrderCalendar schedule={draft.orderSchedule ?? createDefaultWeeklyOrderSchedule()}
         protectedDates={store.protectedOrderDates ?? []} timeZone={draft.timeZone ?? "Europe/Rome"}
         onChange={schedule => update("orderSchedule", schedule)} />

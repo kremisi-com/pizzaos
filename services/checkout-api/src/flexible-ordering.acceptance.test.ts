@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Independent acceptance tests derived from REQUIREMENTS.md and CONTRACT_DESIGN.md.
+import { defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
 import { describe, expect, it, vi } from "vitest";
 import type { IndividualActor, IndividualCart, IndividualStore } from "@pizzaos/domain";
 import type { OrderingPayments, OrderingRepository, OrderingState } from "./ordering-contract";
@@ -39,6 +40,56 @@ async function fixture(store = configuration()) {
   const input = async (value = cart(), key = "checkout") => ({ cart: value, fingerprint: (await service.quote(value)).fingerprint, method: "cash" as const, phone: "3331234567", idempotencyKey: key });
   return { service, payments, input };
 }
+
+describe("pianificazione della sede", () => {
+  async function planned() {
+    const f=await fixture();
+    const board=f.service.operationalBoard!;
+    const settings=(await board.setup(owner,"roma")).settings;
+    const planning={...defaultDeliveryPlanning(),enabled:true,discount:5,age:4,margin:0};
+    await board.saveSettings(owner,"roma",{
+      departments:{expected:[],value:[{id:"oven",name:"Forno",capacityGroup:"oven",minutes:5,batchSize:2}]},
+      defaultDepartmentId:{expected:null,value:"oven"},
+      planning:{expected:settings.planning!,value:planning}
+    });
+    const store=await f.service.catalog("roma");
+    const id=store.plannedWindows!.flexible[0]!.id;
+    return {...f,store,board,planning,value:cart({slotId:id,flexibleSlotId:id})};
+  }
+
+  it("preserva la finestra intera, rivalida il prezzo e non espone turni",async()=>{
+    const f=await planned();
+    expect(f.store).not.toHaveProperty("operationalSettings");
+    expect(f.store.slots.map(s=>s.startsAt)).toContain(new Date(at("11:15")).toISOString());
+    expect(f.store.plannedWindows?.flexible).toHaveLength(1);
+    const input=await f.input(f.value);
+    await expect(f.service.quote(f.value)).resolves.toMatchObject({subtotalCents:1520,slotStartsAt:new Date(at("11:00")).toISOString(),slotEndsAt:new Date(at("12:00")).toISOString()});
+    await expect(f.service.quote({...f.value,flexibleSlotId:f.store.slots[0]!.id})).rejects.toMatchObject({code:"slot_unavailable"});
+    await f.board.saveSettings(owner,"roma",{planning:{expected:f.planning,value:{...f.planning,discount:1}}});
+    await expect(f.service.checkout(customer,input)).rejects.toMatchObject({code:"price_changed"});
+  });
+  it("condivide il forno tra finestre diverse, anche durante due checkout concorrenti",async()=>{
+    const f=await planned();
+    const normal=cart({slotId:f.store.slots[0]!.id,flexibleSlotId:undefined});
+    const requests=await Promise.all([f.input(f.value,"a"),f.input(normal,"b")]);
+    const results=await Promise.allSettled(requests.map((request,i)=>f.service.checkout({...customer,id:"c"+i},request)));
+    expect(results.filter(result=>result.status==="fulfilled")).toHaveLength(1);
+    expect(results.find(result=>result.status==="rejected")).toMatchObject({reason:{code:"slot_unavailable"}});
+    const i=results.findIndex(result=>result.status==="fulfilled");
+    await expect(f.service.checkout({...customer,id:"c"+i},requests[i]!)).resolves.toEqual(results[i]!.status==="fulfilled"?results[i]!.value:null);
+  });
+  it("verifica carico, permessi, date e conflitto sulla stessa eccezione",async()=>{
+    const f=await planned();
+    await expect(f.service.quote({...f.value,lines:[{...f.value.lines[0]!,quantity:7}]})).rejects.toMatchObject({code:"slot_unavailable"});
+    await expect(f.service.quote({...f.value,mode:"delivery",address:{text:"Sede",latitude:41,longitude:12}})).rejects.toMatchObject({code:"slot_unavailable"});
+    const patch={exceptions:{expected:{},value:{"2026-12-02":{...emptyPlanningDay(),cooks:0}}}};
+    await expect(f.board.saveSettings(customer,"roma",patch)).rejects.toMatchObject({code:"forbidden"});
+    await f.board.saveSettings(owner,"roma",patch);
+    await expect(f.board.saveSettings(owner,"roma",patch)).rejects.toMatchObject({code:"revision_conflict"});
+    await expect(f.service.quote(f.value)).rejects.toMatchObject({code:"slot_unavailable"});
+    expect((await f.service.quote(cart({slotId:null,flexibleSlotId:undefined}))).slotStartsAt).toContain("2026-12-03");
+  });
+});
 
 describe("preventivo flessibile autorevole", () => {
   it("sconta solo i prodotti e conserva la finestra assegnata nell'ordine e nel retry", async () => {

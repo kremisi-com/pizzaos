@@ -7,7 +7,7 @@ import styles from "./manual-onboarding.module.css";
 
 type Step = "profile" | "rules";
 
-export function ManualOnboarding({ children, rules }: { children: ReactNode; rules: ReactNode }) {
+export function ManualOnboarding({ profile, rules }: { profile(onPlanning?: () => void): ReactNode; rules: ReactNode }) {
   const [step, setStep] = useState<Step | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -31,7 +31,7 @@ export function ManualOnboarding({ children, rules }: { children: ReactNode; rul
       {!step ? <div>
         <button ref={trigger} className={styles.trigger} type="button" onClick={() => navigate("profile")}>Onboarding</button>
       </div> : step === "profile" && <Guide step={step} heading={heading} navigate={navigate} />}
-      {children}
+      {profile(step === "profile" ? () => navigate("rules") : undefined)}
       {step === "profile" && <div className={styles.footer}><Next onClick={() => navigate("rules")} /></div>}
     </div>
     {step === "rules" && <EditorBoundary>{confirmDiscard => {

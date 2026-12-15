@@ -168,6 +168,8 @@ export interface IndividualStore {
   deliveryBands: { upToKm: number; feeCents: number; minimumCents: number }[];
   ingredients: IndividualIngredient[]; products: IndividualProduct[]; slots: IndividualSlot[];
   /** Operator-only settings. Omit when updating other settings. */
+  /** Read-only checkout projection. No staffing or other customer data. */
+  plannedWindows?: { flexible: IndividualSlot[]; discount: number };
   orderSchedule?: WeeklyOrderSchedule;
   /** Operator-only list of protected local dates, read-only. */
   protectedOrderDates?: string[];
@@ -223,8 +225,10 @@ export interface IndividualDraft { version: 1; updatedAt: string; cart: Individu
 export interface IndividualQuote {
   cashAllowed?: boolean;
   fingerprint: string; subtotalCents: number; deliveryCents: number; totalCents: number;
-  /** Server-calculated 3% benefit on unpaid products after coupons and rewards. */
+  planningAdvice?: { available: string[]; suggested: string[] };
+  /** Server-calculated benefit on unpaid products after coupons and rewards. */
   flexibleDiscountCents?: number;
+  flexiblePercent?: number;
   slotId: string; slotStartsAt: string; slotEndsAt?: string; slotTimeZone?: string;
   lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition; promotion?: { activationId: string; title: string; originalUnitCents: number; discountCents: number } }[];
   promotions?: PromotionBreakdown;

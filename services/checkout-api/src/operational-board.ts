@@ -1,7 +1,9 @@
+import { planner } from "./delivery-planning";
+import { localTime, serviceDay } from "./planning-time";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
+import { defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
 import { applyOperatorDispatch, type DeliveryOrderingState } from "./delivery/delivery-service";
 import type { OperationalBoardService, OrderingSelection, OrderingState, ProductionOrder } from "./ordering-contract";
 import { OrderingError } from "./ordering-error";
@@ -29,6 +31,18 @@ const department = z.strictObject({
   batchSize: z.number().int().min(1).max(1000).nullable()
 });
 
+const bounded = (min: number, max: number) => z.number().int().min(min).max(max);
+const planning = z.strictObject({
+  enabled: z.boolean(), normal: bounded(5, 180), flexible: bounded(10, 240), step: bounded(5, 60),
+  discount: bounded(0, 100), bag: bounded(1, 100), stop: bounded(1, 60), age: bounded(1, 180),
+  maxStops: bounded(1, 6), prep: bounded(0, 120), margin: bounded(0, 90)
+}).refine(value => value.flexible > value.normal && value.step <= value.normal);
+const planningDay = z.strictObject({
+  cooks: bounded(0, 40), delay: bounded(0, 240), unavailable: z.array(identifier).max(40),
+  shifts: z.array(z.strictObject({ riderId: identifier, from: bounded(0, 1439), until: bounded(1, 1440) })
+    .refine(value => value.until > value.from)).max(80),
+  external: z.array(z.strictObject({ at: bounded(0, 1439), quantity: bounded(1, 500) })).max(80)
+});
 const settings = z.strictObject({
   departments: z.array(department).max(40),
   defaultDepartmentId: identifier.nullable(),
@@ -40,6 +54,9 @@ const settings = z.strictObject({
 });
 const change = <T extends z.ZodType>(value: T) => z.strictObject({ expected: value, value }).optional();
 const patchSchema = z.strictObject({
+  planning: change(planning),
+  week: change(z.array(planningDay).length(7)),
+  exceptions: change(z.record(z.iso.date(), planningDay)),
   departments: change(settings.shape.departments),
   defaultDepartmentId: change(settings.shape.defaultDepartmentId),
   categories: change(settings.shape.categories),
@@ -79,7 +96,7 @@ function readRiders(state: OrderingState, storeId: string) {
 
 function setup(state: OrderingState, store: Store): OperationalSetup {
   return {
-    settings: readSettings(store),
+    settings: { planning: defaultDeliveryPlanning(), week: Array.from({ length: 7 }, emptyPlanningDay), exceptions: {}, ...readSettings(store) },
     categories: (store.menu?.sections ?? []).map(({ id, name }) => ({ id, name })),
     products: store.products.map(({ id, name }) => ({ id, name })),
     riders: readRiders(state, store.id).map(({ id, name }) => ({ id, name }))
@@ -93,6 +110,9 @@ function patched(current: OperationalSetup, patch: z.infer<typeof patchSchema>):
     if (!isDeepStrictEqual(next[key], edit.expected)) conflict("Le regole sono cambiate. Verifica le modifiche prima di salvarle di nuovo.");
     next[key] = edit.value;
   }
+  apply("planning", patch.planning);
+  apply("week", patch.week);
+  apply("exceptions", patch.exceptions);
   apply("departments", patch.departments);
   apply("defaultDepartmentId", patch.defaultDepartmentId);
   apply("categories", patch.categories);
@@ -109,6 +129,14 @@ function patched(current: OperationalSetup, patch: z.infer<typeof patchSchema>):
   if (patch.categories && Object.keys(next.categories).some(id => !current.categories.some(category => category.id === id))) invalid("Seleziona categorie del menu pubblicato.");
   if (patch.products && Object.keys(next.products).some(id => !current.products.some(product => product.id === id))) invalid("Seleziona prodotti del menu pubblicato.");
   if (patch.riders && next.riders.some(value => !current.riders.some(rider => rider.id === value.riderId))) invalid("Seleziona rider attivi della sede.");
+  if (next.planning?.enabled && !next.departments.length) invalid("Configura almeno un reparto per la pianificazione.");
+  for (const day of [...(next.week ?? []), ...Object.values(next.exceptions ?? {})]) {
+    if (day.unavailable.some(id => !departments.has(id))) invalid("Verifica i reparti non disponibili.");
+    if (day.shifts.some((shift, i) => !next.riders.some(r => r.riderId === shift.riderId) ||
+      day.shifts.slice(i + 1).some(other => other.riderId === shift.riderId && shift.from < other.until && shift.until > other.from))) {
+      invalid("Verifica i rider in servizio e i turni sovrapposti.");
+    }
+  }
   return next;
 }
 
@@ -164,7 +192,8 @@ function productionFor(order: ProductionOrder, store: Store): NonNullable<Produc
     const quantity = items.reduce((total, item) => total + item.quantity, 0);
     return [{
       id: value.id, departmentId: value.id, departmentName: value.name, capacityGroup: value.capacityGroup,
-      minutes: value.minutes * (value.batchSize === null ? 1 : Math.ceil(quantity / value.batchSize)),
+      minutes: (config.planning?.enabled ? Math.ceil(value.minutes * 100 / (100 - config.planning.margin)) : value.minutes)
+        * (value.batchSize === null ? 1 : Math.ceil(quantity / value.batchSize)),
       items, state: "pending", startedAt: null, readyAt: null, requestIds: []
     }];
   });
@@ -359,6 +388,13 @@ export function createOperationalBoardService(options: Options): OperationalBoar
           invalidTransition("Il rider ha ancora consegne in corso.");
         }
         const departedAt = options.now();
+        const config = readSettings(store);
+        if (config.planning?.enabled) {
+          const at = localTime(departedAt.getTime(),store.timeZone);
+          if (!serviceDay(config,at.date)?.shifts.some(s=>s.riderId===run.riderId&&s.from<=at.time&&at.time<s.until)) {
+            invalidTransition("Il rider è fuori turno.");
+          }
+        }
         for (const [position, order] of orders.entries()) {
           const assignment = delivery?.assignments?.[order.id];
           applyOperatorDispatch(state as DeliveryOrderingState, order, {
@@ -390,6 +426,12 @@ export function createOperationalBoardService(options: Options): OperationalBoar
           const instant = options.now().getTime();
           const slot = options.slots(state, store, instant).find(candidate => candidate.id === command.slotId);
           if (!slot || slot.capacity <= 0 || Date.parse(slot.startsAt) <= instant) throw new OrderingError("slot_unavailable", "La fascia selezionata non è disponibile.");
+          if (order.additions?.some(item=>!item.applied && ["requires_action","processing"].includes(item.payment))) {
+            throw new OrderingError("payment_unresolved", "Il pagamento di un’aggiunta è in verifica.");
+          }
+          if (store.operationalSettings?.planning?.enabled && planner(state,store,instant,order.id)(slot,order.cart,order.quote.lines)===undefined) {
+            throw new OrderingError("slot_unavailable","La fascia non ha capacità per questa comanda.");
+          }
           order.fulfillmentWindow = windowFor(slot, store.timeZone);
           const reservations = (state as OrderingState & { reservations?: Record<string, { slotId: string }> }).reservations;
           for (const reservationId of [order.id, ...(order.additions ?? []).map(addition => addition.id)]) {

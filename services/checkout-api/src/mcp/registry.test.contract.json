@@ -5,7 +5,7 @@
     "Abbonamenti, pagamenti, coupon, campagne e statistiche"
   ],
   "publicContracts": {
-    "packages/domain/src/individual-ordering.ts": "a03e99205080334b93ba345b9ef7fc9c1b624af3960b587fdc533e86438d2195",
+    "packages/domain/src/individual-ordering.ts": "daadbd89bb852a35008cd65fbf39383389e377abb61f5f5195ba07ba1d7b5b12",
     "packages/domain/src/inventory.ts": "472046d3b71598d151fbab07e6b9547d2ddc518c587f703832afadb74f47c1f1",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",

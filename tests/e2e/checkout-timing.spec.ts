@@ -35,6 +35,47 @@ test("il checkout ospite non segnala fasce assenti mentre carica il catalogo", a
   await expect(page.getByText(/Non ci sono fasce disponibili/)).toHaveCount(0);
 });
 
+test("la fascia flessibile della sede mantiene l'ora intera e la percentuale configurata",async({page,context,request})=>{
+  const settingsUrl="http://127.0.0.1:3964/v1/pilot/stores/roma/operational-board/settings";
+  const headers={"x-pizzaos-proxy-secret":"individual-e2e-proxy-secret-32-characters","x-pizzaos-origin":origin,origin,cookie:"pizzaos-e2e-actor=operator"};
+  const response=await request.get(settingsUrl,{headers});
+  expect(response.ok()).toBe(true);
+  const {settings}=await response.json() as import("@pizzaos/domain").OperationalSetup;
+  const patch=await request.patch(settingsUrl,{headers,data:{
+    departments:{expected:settings.departments,value:[{id:"oven",name:"Forno",capacityGroup:"oven",minutes:5,batchSize:6}]},
+    defaultDepartmentId:{expected:settings.defaultDepartmentId,value:"oven"},
+    planning:{expected:settings.planning,value:{...settings.planning,enabled:true,discount:7}}
+  }});
+  expect(patch.ok(),await patch.text()).toBe(true);
+  const updated=await patch.json() as import("@pizzaos/domain").OperationalSetup;
+  try {
+  await context.addCookies([{name:"pizzaos-e2e-actor",value:"alice",url:origin}]);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(origin+"/ordina");
+  await page.evaluate(value=>localStorage.setItem("pizzaos.individual-cart.v1",JSON.stringify({version:1,updatedAt:new Date().toISOString(),cart:value})),cart);
+  await page.goto(origin+"/ordina/checkout");
+  await page.getByRole("button",{name:"Conferma gli aggiornamenti",exact:true}).click();
+  const confirm=page.getByRole("button",{name:"Conferma e invia ordine",exact:true});
+  await page.getByRole("combobox",{name:"Quando?",exact:true}).selectOption({label:"Orario flessibile - 7% sconto"});
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("button",{name:"Cambia data",exact:true}).click();
+  await page.getByRole("button",{name:/^Domani,/}).click();
+  const quoted=page.waitForResponse(r=>r.url().endsWith("/quote")&&r.request().method()==="POST"&&Boolean((r.request().postDataJSON() as {cart:IndividualCart}).cart.flexibleSlotId));
+  await page.getByRole("radiogroup",{name:"Fasce orarie"}).getByRole("radio").first().check();
+  await expect(confirm).toBeEnabled();
+  const quote=await (await quoted).json() as import("@pizzaos/domain").IndividualQuote;
+  expect(quote.flexibleDiscountCents).toBe(112);
+  expect(Date.parse(quote.slotEndsAt!)-Date.parse(quote.slotStartsAt)).toBe(3600000);
+  } finally {
+    const restored=await request.patch(settingsUrl,{headers,data:{
+      departments:{expected:updated.settings.departments,value:settings.departments},
+      defaultDepartmentId:{expected:updated.settings.defaultDepartmentId,value:settings.defaultDepartmentId},
+      planning:{expected:updated.settings.planning,value:settings.planning}
+    }});
+    expect(restored.ok(),await restored.text()).toBe(true);
+  }
+});
+
 test("scelta data e slot, coppia flessibile e totale canonico sul checkout mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
   await page.setViewportSize({ width: 390, height: 844 });

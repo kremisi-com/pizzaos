@@ -1,9 +1,10 @@
 "use client";
 
-import type { DeliveryVehicle, OperationalDepartment, OperationalSettings, OperationalSettingsPatch, OperationalSetup } from "@pizzaos/domain";
+import type { DeliveryVehicle, OperationalDepartment, OperationalSettings, OperationalSettingsPatch, OperationalSetup, PlanningDay } from "@pizzaos/domain";
 import { useState } from "react";
 import { sameStoreValue } from "../../individual-ordering";
 import { useUnsavedChanges } from "../../unsaved-changes";
+import { PlanningFields } from "./planning-fields";
 import styles from "./operational-board.module.css";
 
 const vehicles: ReadonlyArray<{ id: DeliveryVehicle; name: string }> = [
@@ -52,7 +53,13 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
     edit("departments", allDepartments.map(department => department.id === id ? { ...department, ...change } : department));
   }
 
+  function adjustDays(transform:(day:PlanningDay)=>PlanningDay) {
+    if(draft.week) edit("week",draft.week.map(transform));
+    if(draft.exceptions) edit("exceptions",Object.fromEntries(Object.entries(draft.exceptions).map(([date,day])=>[date,transform(day)])));
+  }
+
   function removeDepartment(id: string) {
+    adjustDays(day=>({...day,unavailable:day.unavailable.filter(value=>value!==id)}));
     edit("departments", allDepartments.filter(department => department.id !== id));
     if (draft.defaultDepartmentId === id) edit("defaultDepartmentId", null);
     edit("categories", Object.fromEntries(Object.entries(draft.categories).filter(([, department]) => department !== id)));
@@ -166,6 +173,7 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
             <select value={draft.riders.find(shift => shift.riderId === rider.id)?.vehicle ?? ""}
               onChange={event => {
                 const vehicle = vehicles.find(option => option.id === event.target.value);
+                if(!vehicle) adjustDays(day=>({...day,shifts:day.shifts.filter(s=>s.riderId!==rider.id)}));
                 const shifts = draft.riders.filter(shift => shift.riderId !== rider.id);
                 edit("riders", vehicle ? [...shifts, { riderId: rider.id, vehicle: vehicle.id }] : shifts);
               }}>
@@ -180,6 +188,7 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
             onChange={event => edit("fallbackSpeedKmH", Number(event.target.value))} />
         </label>
       </section>
+      <PlanningFields draft={draft} setup={setup} edit={edit} />
       <footer className={styles.save}>
         {conflicted && <p role="alert">Le regole sono cambiate durante la modifica. Verifica la configurazione prima di riprovare.</p>}
         {dirty && <button className={styles.button} type="button" onClick={() => setChanges({})}>Annulla modifiche</button>}

@@ -16,7 +16,39 @@ export interface OperationalRiderShift {
   vehicle: DeliveryVehicle;
 }
 
+export interface PlanningShift { riderId: string; from: number; until: number }
+export interface PlanningDay {
+  cooks: number;
+  shifts: PlanningShift[];
+  unavailable: string[];
+  delay: number;
+  external: { at: number; quantity: number }[];
+}
+export interface DeliveryPlanning {
+  enabled: boolean;
+  normal: number;
+  flexible: number;
+  step: number;
+  discount: number;
+  bag: number;
+  stop: number;
+  age: number;
+  maxStops: number;
+  prep: number;
+  margin: number;
+}
+export function defaultDeliveryPlanning(): DeliveryPlanning {
+  return { enabled: false, normal: 30, flexible: 60, step: 15, discount: 3, bag: 8,
+    stop: 3, age: 25, maxStops: 2, prep: 5, margin: 10 };
+}
+export function emptyPlanningDay(): PlanningDay {
+  return { cooks: 1, shifts: [], unavailable: [], delay: 0, external: [] };
+}
 export interface OperationalSettings {
+  planning?: DeliveryPlanning;
+  /** Monday first, minutes on local civil day. */
+  week?: PlanningDay[];
+  exceptions?: Record<string, PlanningDay>;
   departments: OperationalDepartment[];
   defaultDepartmentId: string | null;
   categories: Record<string, string>;

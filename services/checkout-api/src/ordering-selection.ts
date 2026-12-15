@@ -69,6 +69,9 @@ export interface OrderingSlotOccupation {
   activeCount: number;
 }
 export interface OrderingAvailability {
+  planningOrders?: readonly import("@pizzaos/domain").IndividualOrder[];
+  planningAssignments?: Record<string,string>;
+  planningRiders?: readonly string[];
   storeId: string;
   ingredientIds: ReadonlySet<string>;
   slotIds: ReadonlySet<string>;

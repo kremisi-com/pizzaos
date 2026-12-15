@@ -111,6 +111,32 @@ test("Ordini apre la vista della sede, mostra otto comande e filtra reparti e av
   await expect(page).toHaveURL(`${admin}${orders}?sede=roma`);
 });
 
+test("imposta la pianificazione della sede, salva una serata e rilegge le regole",async({context,page})=>{
+  await context.addCookies([{name:"pizzaos-e2e-actor",value:"operator",url:admin}]);
+  await page.goto(`${admin}${boardUrl}/regole?sede=roma`);
+  const enabled=page.getByLabel("Pianificazione di cucina e consegne");
+  await expect(enabled).toBeVisible();
+  if (!await page.getByLabel("Minuti per lotto").count()) {
+    await page.getByRole("button",{name:"Aggiungi reparto"}).click();
+    await page.getByLabel("Reparto",{exact:true}).fill("Forno");
+    await page.getByLabel("Minuti per lotto").fill("5");
+    await page.getByLabel("Unità per lotto").fill("6");
+  }
+  await enabled.check();
+  await page.getByLabel("Sconto flessibile (%)").fill("7");
+  await page.getByLabel("Solo per la data").fill("2030-01-02");
+  await page.getByLabel("Pizzaioli").fill("3");
+  await page.getByRole("button",{name:"Salva regole"}).click();
+  await expect(page.getByText("Configurazione salvata.",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(enabled).toBeChecked();
+  await expect(page.getByLabel("Sconto flessibile (%)")).toHaveValue("7");
+  await page.getByRole("button",{name:"02/01/2030"}).click();
+  await expect(page.getByLabel("Pizzaioli")).toHaveValue("3");
+  await page.getByRole("button",{name:"Ripristina settimana tipo"}).click();
+  await expect(page.getByLabel("Pizzaioli")).toHaveValue("1");
+});
+
 test("dopo un esito incerto rilegge l'ordine prima di offrire il prossimo comando", async ({ context, page }) => {
   const pending = card(4, "Elisa");
   const started: OperationalBoardOrder = {
@@ -167,6 +193,8 @@ test("Onboarding parte dal Profilo solo al clic e usa le Regole della stessa sed
   await page.goto(`${admin}/operazioni/profilo?sede=roma&onboarding=1`);
   await expect(start).toBeVisible();
   await expect(guide).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pianificazione di cucina e consegne" }))
+    .toHaveAttribute("href", `${boardUrl}/regole?sede=roma#pianificazione`);
   await start.press("Enter");
   await expect(guide.getByRole("heading")).toBeFocused();
   for (const width of [390, 1024, 1440]) {
@@ -205,4 +233,63 @@ test("Onboarding parte dal Profilo solo al clic e usa le Regole della stessa sed
   await expect(start).toBeVisible();
   await expect(guide).toHaveCount(0);
   expect(requests.filter(method => method === "PATCH")).toHaveLength(1);
+});
+
+test("Onboarding salva fasce, sconto, limiti e calendario senza attivare il motore", async ({ context, page, request }) => {
+  const reset = await request.post("http://127.0.0.1:3864/_test/reset-menu-state", {
+    headers: {
+      "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters",
+      "x-pizzaos-fixture-reset": "menu-ordering-reset", "x-pizzaos-origin": admin, origin: admin,
+    }, data: {},
+  });
+  expect(reset.ok()).toBe(true);
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: admin }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`);
+  const guide = page.getByRole("region", { name: "Onboarding" });
+  const start = page.getByRole("button", { name: "Onboarding", exact: true });
+  const enterRules = async () => {
+    await start.click();
+    await page.getByRole("button", { name: "Pianificazione di cucina e consegne" }).click();
+    await expect(guide.getByRole("button", { name: "Profilo" })).toBeVisible();
+  };
+  await enterRules();
+  const planning = page.getByRole("checkbox", { name: "Pianificazione di cucina e consegne" });
+  await expect(planning).not.toBeChecked();
+  const values = {
+    "Fascia normale (min)": "35", "Fascia flessibile (min)": "70", "Intervallo tra proposte (min)": "10",
+    "Sconto flessibile (%)": "4", "Capacità borsa (pizze)": "7", "Consegne per giro": "3",
+    "Sosta per consegna (min)": "4", "Tempo massimo dalla sfornata (min)": "30",
+    "Preparazione (min)": "6", "Margine di sicurezza (%)": "12",
+  };
+  for (const [label, value] of Object.entries(values)) {
+    const field = page.getByLabel(label, { exact: true });
+    await field.fill(value);
+    const bounds = await field.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  }
+  const cooks = page.getByLabel("Pizzaioli", { exact: true });
+  const date = page.getByLabel("Solo per la data", { exact: true });
+  await page.getByRole("combobox", { name: "Settimana tipo", exact: true }).selectOption({ label: "Lunedì" });
+  await cooks.fill("2");
+  await date.fill("2030-01-07");
+  await expect(cooks).toHaveValue("2");
+  await cooks.fill("3");
+  const save = page.waitForRequest(request =>
+    request.url().endsWith("/stores/roma/operational-board/settings") && request.method() === "PATCH");
+  await page.getByRole("button", { name: "Salva regole" }).click();
+  const patch = (await save).postDataJSON();
+  expect(Object.keys(patch).sort()).toEqual(["exceptions", "planning", "week"]);
+  expect(patch.planning.value.enabled).toBe(false);
+  await expect(page.getByText("Configurazione salvata.", { exact: true })).toBeVisible();
+  await guide.getByRole("button", { name: "Chiudi" }).click();
+  await enterRules();
+  await expect(planning).not.toBeChecked();
+  for (const [label, value] of Object.entries(values)) await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
+  await expect(cooks).toHaveValue("2");
+  await date.fill("2030-01-07");
+  await expect(cooks).toHaveValue("3");
+  await page.getByRole("button", { name: "Torna alla settimana" }).click();
+  await expect(cooks).toHaveValue("2");
 });

@@ -9,7 +9,7 @@
       "changes": [
         {
           "path": "apps/admin/src/composition/individual-operations-shell.tsx",
-          "digest": "9914a2e39e30f50443fa019010469940413f040019aee129dbd67c9e7697004b"
+          "digest": "d7b183f06ef5e1c9709a16bd9c4c7ae764203bef5f934d1dc0c0969f8c6b9b17"
         },
         {
           "path": "apps/admin/src/composition/operational-board-shell.tsx",
@@ -17,7 +17,7 @@
         },
         {
           "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
-          "digest": "d7d0cc69ce3ca9532000b296eab634586aad46a36961fe139da1785ab64f8007"
+          "digest": "fbaec2dea6c5fb1f47cf16e622febed31b94f13b98fdcd9d4d0f5b4b7d5d3360"
         },
         {
           "path": "apps/admin/src/features/orders/components/operational-board.module.css",
@@ -25,7 +25,7 @@
         },
         {
           "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
-          "digest": "39e380ed6d96208fb5cec6c7b289996c512fe1616e5283ee6b27dc0ca66552c6"
+          "digest": "3a7ff9bc993ee2732263e6f71d12ae9fa01e5eef7f0ddaa3d78d97d2c1eefa3e"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.module.css",
@@ -33,7 +33,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.tsx",
-          "digest": "e36a8f3877cfe9a35d8e397b7d817206dc691633ec76cb24247a25c005d4a3e4"
+          "digest": "377b0bb355aaf7d88a7193b4d48a2cba474100a9251799104b8f8d272f12eb89"
         },
         {
           "path": "apps/admin/src/features/unsaved-changes/index.tsx",

@@ -407,8 +407,10 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   useEffect(() => { if (failure) showToast(failure, "error"); }, [failure, showToast]);
   useEffect(() => { if (notice) showToast(notice, "success"); }, [notice, showToast]);
 
-  const configuration = session?.actor && (tab === "inventory" || tab === "profile") && (creating || store) && <StoreConfiguration
+  const configuration = (onPlanning?: () => void) => session?.actor && (tab === "inventory" || tab === "profile") && (creating || store) && <StoreConfiguration
     key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
+    planningHref={!creating && storeId ? `${operationalBoardHref(storeId, true)}#pianificazione` : undefined}
+    onPlanning={onPlanning}
     store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
     orderingDomain={orderingDomain} canPublish={session.superadmin && (!isPlatformContext || creating || restaurantState.overview?.registrationId === null)}
     loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
@@ -475,11 +477,9 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
       {tab === "profile" && store && !creating
-        ? <ManualOnboarding key={storeId} rules={<OnboardingRules storeId={storeId}
-            refreshVersion={catalogUpdates + (topicVersions.access ?? 0) + (topicVersions.deliveries ?? 0)} />}>
-            {configuration}
-          </ManualOnboarding>
-        : configuration}
+        ? <ManualOnboarding key={storeId} profile={configuration} rules={<OnboardingRules storeId={storeId}
+            refreshVersion={catalogUpdates + (topicVersions.access ?? 0) + (topicVersions.deliveries ?? 0)} />} />
+        : configuration()}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
       {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => {
         if (!confirmNavigation()) return;

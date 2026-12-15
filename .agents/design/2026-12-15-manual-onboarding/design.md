@@ -33,3 +33,11 @@ I test della guida coprono anche l’uscita dalle Regole mentre il Profilo conse
 Prima dell’integrazione, `pnpm e2e:pilot` è riuscito con 7 scenari individuali e 2 scenari delle estensioni, senza esclusioni o retry. Due avvii non avevano trovato libere le porte della suite. Servizio locale e identità simulate. Nessuna prova su sedi reali o in ambiente online.
 
 Sul ramo della guida sono riusciti lint, typecheck, build e 638 test Admin, oltre al controllo di architettura. Nella verifica preliminare con i sorgenti di pianificazione del ramo parallelo sono passate 6 prove Chromium. A 390 pixel la modifica delle fasce, dei limiti e dei pizzaioli di un lunedì e di una singola data produce una sola patch esplicita, conserva i valori alla riapertura e lascia disattivata la pianificazione.
+
+## Integrazione della pianificazione
+
+Il commit `bdf80792` porta [le regole della sede](../../product-definition/flows/store-configuration.md#regole-di-pianificazione) nell’editor condiviso. Il collegamento dal calendario conserva la destinazione ordinaria a guida chiusa. A guida aperta presenta il secondo passo mantenendo la bozza del Profilo. Il riesame indipendente dell’integrazione non ha segnalato blocchi.
+
+La suite `playwright.operational-board.config.ts` ha superato i 6 scenari anche sulla versione integrata. La prova a 390 pixel parte da una sede locale ripristinata, attraversa il calendario e verifica i dieci parametri, la settimana e la singola data dopo la riapertura. Il test di componente dei turni modifica separatamente l’orario ricorrente e la serata, mantenendo l’abilitazione preesistente fuori dalla patch e la bozza disponibile dopo un rifiuto.
+
+Sulla versione integrata sono riusciti anche typecheck, lint e build Admin, i controlli di architettura e copertura MCP e i 9 scenari di `pnpm e2e:pilot`. Nella prima esecuzione parallela è fallito un test del catalogo sull’impasto consigliato. Senza modifiche al codice sono poi passati i 14 test del file isolato e tutti i 640 test Admin con tre processi, inclusi gli 8 della guida. Verifiche locali con dati simulati.

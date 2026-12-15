@@ -1,0 +1,33 @@
+import type { OperationalSettings, IndividualQuote } from "@pizzaos/domain";
+type Lines = IndividualQuote["lines"];
+const formatters = new Map<string, Intl.DateTimeFormat>();
+export function localTime(at: number, zone = "Europe/Rome") {
+  let formatter = formatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+    formatters.set(zone, formatter);
+  }
+  const text = formatter.format(at);
+  return { date: text.slice(0, 10), time: Number(text.slice(-5, -3)) * 60 + Number(text.slice(-2)) };
+}
+export function serviceDay(settings: OperationalSettings, date: string) {
+  return settings.exceptions?.[date] ?? settings.week?.[(new Date(date + "T12:00Z").getUTCDay() + 6) % 7];
+}
+export function units(lines: Lines) {
+  return lines.flatMap((line) =>
+    line.composition?.mealSteps?.length
+      ? line.composition.mealSteps.map((item) => ({ id: item.productId, n: line.quantity * (item.quantity ?? 1) }))
+      : [{ id: line.productId, n: line.quantity }]
+  );
+}
+export function loadSize(lines: Lines) {
+  return units(lines).reduce((sum, item) => sum + item.n, 0);
+}

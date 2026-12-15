@@ -1,3 +1,4 @@
+import { loadSize, localTime, serviceDay } from "./planning-time";
 import { createHash } from "node:crypto";
 import type {
   DeliveryVehicle, IndividualOrder, IndividualStore, OperationalBoardOrder, OperationalRun,
@@ -30,6 +31,8 @@ interface Travel {
 }
 
 interface RiderSchedule {
+  stop: number;
+  lastReturn(stops:DeliveryStop[], next:number):number;
   id: string;
   name: string;
   available: number;
@@ -39,6 +42,8 @@ interface RiderSchedule {
 }
 
 interface PlannedBatch {
+  returnAt: number;
+  handoff: number;
   usesRoadTimes: boolean;
   stops: DeliveryStop[];
   target: number;
@@ -88,7 +93,7 @@ function orderBatch(
     pickupNotBefore: forecasts.get(stop.order.id)
   }));
   const { suggested } = compareTimedRoutes({
-    origin: store, store, now: schedule.available, ...riderTimingDefaults, orders,
+    origin: store, store, now: schedule.available, ...riderTimingDefaults, deliveryMinutes:schedule.stop, orders,
     travelMinutes: (from, to) => schedule.travel(from, to).minutes
   });
   const byId = new Map(stops.map(stop => [stop.order.id, stop]));
@@ -97,11 +102,11 @@ function orderBatch(
 
 /** The food must be at the counter before loading starts. Work backward from every promised deadline. */
 function batchTarget(stops: DeliveryStop[], schedule: RiderSchedule, store: Coordinates, nextTarget: number): number {
-  let latest = nextTarget - schedule.travel(stops.at(-1)!.point, store).minutes;
+  let latest = Math.min(nextTarget,schedule.lastReturn(stops,nextTarget)) - schedule.travel(stops.at(-1)!.point, store).minutes;
   for (let index = stops.length - 1; index >= 0; index--) {
     const stop = stops[index]!;
     const previous = stops[index - 1]?.point ?? store;
-    latest = Math.min(latest, stop.ends) - schedule.travel(previous, stop.point).minutes - deliveryMinutes;
+    latest = Math.min(latest, stop.ends) - schedule.travel(previous, stop.point).minutes - schedule.stop;
   }
   return latest - pickupMinutes;
 }
@@ -132,7 +137,7 @@ function evaluateBatches(
     const late = new Map<string, number>();
     for (const stop of stops) {
       const travel = schedule.travel(previous, stop.point);
-      handoff = Math.max(stop.starts, handoff + travel.minutes + deliveryMinutes);
+      handoff = Math.max(stop.starts, handoff + travel.minutes + schedule.stop);
       const delay = handoff - stop.ends;
       if (delay > 1e-6) late.set(stop.order.id, delay);
       previous = stop.point;
@@ -142,7 +147,20 @@ function evaluateBatches(
     const returnTravel = schedule.travel(previous, store);
     available = handoff + returnTravel.minutes;
     approximate = estimated || returnTravel.estimated;
-    return { stops, target, departure, estimated, usesRoadTimes: usesRoadTimes || returnTravel.usesRoadTimes === true, late };
+    return { stops, target, departure, returnAt:available, handoff, estimated, usesRoadTimes: usesRoadTimes || returnTravel.usesRoadTimes === true, late };
+  });
+}
+
+function validSchedule(input: OperationalPlanningInput, schedule:RiderSchedule, forecasts:ReadonlyMap<string,number>) {
+  const policy=input.settings.planning;
+  if (!policy?.enabled) return true;
+  return evaluateBatches(schedule,input.store,forecasts).every(batch=>{
+    const from=localTime(batch.departure*millisecondsPerMinute,input.store.timeZone);
+    const day=serviceDay(input.settings,from.date);
+    const returnMinute=from.time+Math.ceil(batch.returnAt-Math.floor(batch.departure));
+    return batch.handoff-batch.departure<=policy.age &&
+      batch.stops.reduce((n,stop)=>n+loadSize(stop.order.quote.lines),0)<=policy.bag &&
+      day?.shifts.some(s=>s.riderId===schedule.id&&s.from<=from.time-pickupMinutes&&returnMinute<=s.until);
   });
 }
 
@@ -170,6 +188,8 @@ function buildSchedules(
 ): RiderSchedule[] {
   if (!validCoordinates(input.store)) return [];
   const { store, now, settings, roadTimes } = input;
+  const policy=settings.planning?.enabled?settings.planning:undefined;
+  const stopMinutes=policy?.stop??deliveryMinutes;
   const shifts = new Map(settings.riders.map(shift => [shift.riderId, shift.vehicle]));
   const byId = new Map(input.orders.map(({ order }) => [order.id, order]));
   const schedules: RiderSchedule[] = [];
@@ -198,7 +218,7 @@ function buildSchedules(
       }
       const opens = minute(orderWindow(order).slotStartsAt);
       const leg = travel(point, address);
-      clock = Math.max(clock + leg.minutes + deliveryMinutes, Number.isFinite(opens) ? opens : -Infinity);
+      clock = Math.max(clock + leg.minutes + stopMinutes, Number.isFinite(opens) ? opens : -Infinity);
       estimatedAvailability ||= leg.estimated;
       point = address;
     }
@@ -207,7 +227,25 @@ function buildSchedules(
     const returnLeg = travel(point, store);
     const returns = clock + returnLeg.minutes;
     schedules.push({
-      id: rider.id, name: rider.name, travel, batches: [], estimatedAvailability: estimatedAvailability || returnLeg.estimated,
+      id: rider.id, name: rider.name, travel, stop: stopMinutes, batches: [],
+      lastReturn(stops,next) {
+        if (!policy) return Infinity;
+        const stop=stops.at(-1)!;
+        const local=localTime(stop.starts*millisecondsPerMinute,store.timeZone);
+        const midnight=stop.starts-local.time;
+        const shifts=serviceDay(settings,local.date)?.shifts.filter(s=>s.riderId===rider.id)??[];
+        for (const shift of shifts.sort((a,b)=>b.until-a.until)) {
+          let point:Coordinates=store;
+          let time=Math.max(midnight+shift.from,returns)+pickupMinutes;
+          for (const item of stops) {
+            time=Math.max(item.starts,time+travel(point,item.point).minutes+stopMinutes);
+            if(time>item.ends) { time=Infinity; break; }
+            point=item.point;
+          }
+          if(time+travel(point,store).minutes<=Math.min(next,midnight+shift.until)) return midnight+shift.until;
+        }
+        return Infinity;
+      }, estimatedAvailability: estimatedAvailability || returnLeg.estimated,
       available: Number.isFinite(shiftAvailable) ? Math.max(shiftAvailable, returns) : returns
     });
   }
@@ -221,11 +259,12 @@ function buildSchedules(
       const last = schedule.batches.at(-1);
       const candidates = [[...schedule.batches, [stop]]];
       // A single pickup serves overlapping promised windows. Far-future orders can use a later wave.
-      if (last && last.length < maximumBatchStops
-        && Math.max(stop.starts, ...last.map(candidate => candidate.starts)) < Math.min(stop.ends, ...last.map(candidate => candidate.ends))) {
+      if (last && last.length < (policy?.maxStops??maximumBatchStops)
+        && (policy || Math.max(stop.starts, ...last.map(candidate => candidate.starts)) < Math.min(stop.ends, ...last.map(candidate => candidate.ends)))) {
         candidates.push([...schedule.batches.slice(0, -1), orderBatch([...last, stop], schedule, store, forecasts)]);
       }
       for (const batches of candidates) {
+        if (!validSchedule(input,{...schedule,batches},forecasts)) continue;
         const cost = scheduleCost({ ...schedule, batches }, store, forecasts);
         const delta = cost.map((value, indexOfCost) => value - baseCosts[index]![indexOfCost]!);
         if (!choice || compareCost(delta, choice.cost) < 0) choice = { index, batches, cost: delta };
@@ -356,9 +395,20 @@ function realizePlan(
     const forecast = minute(row.estimatedReadyAt);
     if (row.order.status !== "ready" && Number.isFinite(forecast)) forecasts.set(row.order.id, forecast);
   }
+  if(input.settings.planning?.enabled) {
+    for(const row of orders) {
+      const when=localTime(Date.parse(orderWindow(row.order).slotStartsAt),input.store.timeZone);
+      const day=serviceDay(input.settings,when.date);
+      if(!day?.cooks || row.work.some(work=>day.unavailable.includes(work.departmentId))) row.risk="late";
+    }
+  }
   const runs: OperationalRun[] = [];
   let deliveryDelay = 0;
   for (const schedule of schedules) {
+    if (!validSchedule(input,schedule,forecasts)) {
+      for (const stop of schedule.batches.flat()) byId.get(stop.order.id)!.risk="route_unavailable";
+      continue;
+    }
     for (const batch of evaluateBatches(schedule, input.store, forecasts)) {
       const orderIds = batch.stops.map(stop => stop.order.id);
       if (orderIds.some(orderId => awaitingCapacity(byId.get(orderId)!))) continue;

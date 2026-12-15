@@ -33,6 +33,7 @@ import { addressConfirmation, readAddressConfirmation, storeAddressLimit, storeL
 import {
   initialMenuWorkspace, normalizeFoodPreferences, validateDraftHeader, validateMenuDraft, validateMenuFood, validateMenuSelections
 } from "./menu-catalog";
+import { planner, windows } from "./delivery-planning";
 import { activateOrderCalendar, normalizeOrderSchedule, protectCalendarChanges, protectedOrderDates, upcomingOrderSlots } from "./order-calendar";
 import { storeConfigurationVersion } from "./store-configuration-version";
 import { validStoredLogo } from "./store-logo-image";
@@ -445,19 +446,27 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
   function remainingSlots(state: State, store: IndividualStore, instant: number) {
     const scoped = scopedAvailability(state, store.id);
+    function virtualLoad(slot:IndividualSlot, counts:Readonly<Record<string,number>>) {
+      const start=Date.parse(slot.startsAt), end=slot.endsAt?Date.parse(slot.endsAt):start+1;
+      return Object.entries(counts).reduce((sum,[id,n])=>{
+        const match=/^plan-[nf]-(\d+)-(\d+)$/.exec(id);
+        return sum+(match && Number(match[1])<end && Number(match[2])>start?n:0);
+      },0);
+    }
     if (scoped) return upcomingOrderSlots(state, store, instant).map(slot => {
       const range = scoped.coveredSlotRange;
       const covered = range && Date.parse(slot.startsAt) >= Date.parse(range.from) && Date.parse(slot.startsAt) <= Date.parse(range.through);
       if (!scoped.slotIds.has(slot.id) && !covered) throw orderingSelectionError();
-      return { ...slot, capacity: Math.max(0, slot.capacity - (scoped.slotOccupancy[slot.id] ?? 0)) };
+      return { ...slot, capacity: Math.max(0, slot.capacity - (scoped.slotOccupancy[slot.id] ?? 0) - virtualLoad(slot,scoped.slotOccupancy)) };
     });
     const occupied = new Map<string, number>();
     for (const order of occupiedOrders(state, store.id)) {
       const { slotId } = fulfillmentWindow(order);
       occupied.set(slotId, (occupied.get(slotId) ?? 0) + 1);
     }
+    const counts=Object.fromEntries(occupied);
     return upcomingOrderSlots(state, store, instant).map(slot => ({
-      ...slot, capacity: Math.max(0, slot.capacity - (occupied.get(slot.id) ?? 0))
+      ...slot, capacity: Math.max(0, slot.capacity - (occupied.get(slot.id) ?? 0) - virtualLoad(slot,counts))
     }));
   }
   function currentPriceCatalog(store: IndividualStore, goldenAllowed = false): PriceCatalog {
@@ -586,7 +595,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     return { lines, subtotalCents, recipe: trackedRecipe(recipe, store) };
   }
-  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string): { quote: IndividualQuote; recipe: Record<string, number> } {
+  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string, advise = false): { quote: IndividualQuote; recipe: Record<string, number> } {
     validCart(cart);
     const store = getStore(state, cart.storeId);
     const individualWindow = cart.priceToken ? state.cartPriceWindows?.[priceWindowKey(cart.storeId, cart.priceToken)] : undefined;
@@ -597,7 +606,32 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     ensureCalendar(state, store, instant);
     const slots = reservedSlot ? [] : remainingSlots(state, store, instant);
     let candidates = slots;
-    if (cart.flexibleSlotId !== undefined) {
+    let advice: IndividualQuote["planningAdvice"];
+    if (!reservedSlot && store.operationalSettings?.planning?.enabled) {
+      const options = windows(store, upcomingOrderSlots(state,store,instant),instant);
+      const flexible = cart.flexibleSlotId !== undefined;
+      if (flexible && cart.flexibleSlotId !== cart.slotId) fail("slot_unavailable","Verifica la fascia flessibile.");
+      const fit = planner(state,store,instant);
+      const offered = flexible ? options.flexible : options.normal;
+      if (advise) {
+        const available: string[] = [];
+        const best = new Map<string,{cost:number;id:string}>();
+        for (const choice of [...options.normal,...options.flexible]) {
+          const cost = fit(choice,cart,lines);
+          if (cost === undefined) continue;
+          available.push(choice.id);
+          const key = choice.id.slice(0,6)+new Date(choice.startsAt).toLocaleDateString("sv-SE",{timeZone:store.timeZone??"Europe/Rome"});
+          if (cost < (best.get(key)?.cost ?? Infinity)) best.set(key,{cost,id:choice.id});
+        }
+        advice = {available, suggested:cart.mode==="delivery"?[...best.values()].map(item=>item.id):[]};
+        const allowed = new Set(available);
+        candidates = offered.filter(item=>allowed.has(item.id));
+      } else {
+        const selected = offered.find(item=>(cart.slotId===null || item.id===cart.slotId) && fit(item,cart,lines)!==undefined);
+        candidates = selected?[selected]:[];
+      }
+      if (flexible) candidates = candidates.filter(item=>item.id===cart.slotId);
+    } else if (cart.flexibleSlotId !== undefined) {
       const first = slots.find(item => item.id === cart.slotId);
       const second = slots.find(item => item.id === cart.flexibleSlotId);
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: store.timeZone ?? "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -625,7 +659,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const details = { subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
       ...(slot.endsAt ? { slotEndsAt: slot.endsAt, ...(slot.timeZone !== undefined ? { slotTimeZone: slot.timeZone } : {}) } : {}), lines };
     const guarantee = individualWindow ?? context?.priceWindow;
-    return { quote: { ...details, ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
+    return { quote: { ...details, ...(advice ? { planningAdvice: advice } : {}), ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
       ...(guarantee ? { priceWindow: [guarantee.expiresAt, guarantee.extended, guarantee.reviewed] } : {}) }) }, recipe: trackedRecipe(recipe, store) };
   }
   function submitted(order: IndividualOrder) {
@@ -670,6 +704,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (!Number.isSafeInteger(totalCents) || !Number.isSafeInteger(subtotalCents)) fail("invalid_input", "Totale non valido.");
     const fingerprint = hash({ orderId: order.id, original: order.quote, delta });
     const quote: IndividualQuote = { ...copy(order.quote), fingerprint, subtotalCents, totalCents, lines: [...copy(order.quote.lines), ...delta.lines] };
+    const store = getStore(state,order.storeId);
+    if (store.operationalSettings?.planning?.enabled && planner(state,store,now().getTime(),order.id)(
+      {id:window.slotId,startsAt:window.slotStartsAt,endsAt:window.slotEndsAt,capacity:1},order.cart,quote.lines)===undefined) {
+      fail("slot_unavailable","La fascia non può accogliere altri prodotti.");
+    }
     if (quote.promotions) {
       quote.promotions.originalSubtotalCents += delta.subtotalCents;
       quote.promotions.netSubtotalCents = subtotalCents;
@@ -986,7 +1025,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (publicStore.menu) publicStore.menu.sections = publicStore.menu.sections.filter(section => section.hidden !== true)
       .map(section => ({ ...section, productIds: section.productIds.filter(id => !hiddenProductIds.has(id)) }))
       .filter(section => hiddenProductIds.size === 0 || section.productIds.length > 0);
-    publicStore.slots = remainingSlots(state, store, instant);
+    delete publicStore.plannedWindows;
+    if (store.operationalSettings?.planning?.enabled) {
+      const proposed = windows(store,upcomingOrderSlots(state,store,instant),instant);
+      publicStore.slots = proposed.normal;
+      publicStore.plannedWindows = { flexible: proposed.flexible, discount: store.operationalSettings.planning.discount };
+    } else publicStore.slots = remainingSlots(state, store, instant);
     return publicStore;
   }
   const sandboxOrderSecret = options.demoImportSecret ?? randomBytes(32);
@@ -1115,8 +1159,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return due > 0 && individualClassification(state, storeId, customerId).blacklist;
     });
   }
-  function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor) {
-    const result = quoteIn(state, cart, undefined, context);
+  function discountFor(state:State, cart:IndividualCart) {
+    const policy = getStore(state,cart.storeId).operationalSettings?.planning;
+    return policy?.enabled ? policy.discount : 3;
+  }
+  function groupQuoteIn(state: State, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor, advise = false) {
+    const result = quoteIn(state, cart, undefined, context, undefined, advise);
     if (!options.priceQuote && cart.flexibleSlotId === undefined) {
       if (!groupCashAllowed(state, cart.storeId, context, result.quote, actor)) result.quote.cashAllowed = false;
       return result;
@@ -1126,11 +1174,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const subtotalCents = unpaidLines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0);
     const unpaidCart = { ...cart, lines: unpaidIndexes.map(index => cart.lines[index]) };
     const unpaidQuote = { ...result.quote, lines: unpaidLines, subtotalCents, totalCents: subtotalCents + result.quote.deliveryCents };
-    const priced = flexiblePricing(unpaidCart, options.priceQuote ? options.priceQuote(state, unpaidCart, unpaidQuote, actor) : unpaidQuote);
+    const priced = flexiblePricing(unpaidCart, options.priceQuote ? options.priceQuote(state, unpaidCart, unpaidQuote, actor) : unpaidQuote, discountFor(state,cart));
     const prepaidSubtotal = result.quote.subtotalCents - subtotalCents;
     const promotions = priced.promotions ? { ...priced.promotions, originalSubtotalCents: priced.promotions.originalSubtotalCents + prepaidSubtotal, netSubtotalCents: priced.promotions.netSubtotalCents + prepaidSubtotal,
       lines: result.quote.lines.map((line, index) => { const unpaid = unpaidIndexes.indexOf(index); return unpaid >= 0 ? priced.promotions!.lines[unpaid] : { productId: line.productId, grossCents: line.unitCents * line.quantity, discountCents: 0, netCents: line.unitCents * line.quantity }; }) } : undefined;
-    const quote = { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(priced.flexibleDiscountCents !== undefined ? { flexibleDiscountCents: priced.flexibleDiscountCents } : {}), ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) };
+    const quote = { ...result.quote, subtotalCents: priced.subtotalCents + prepaidSubtotal, totalCents: priced.totalCents + prepaidSubtotal, ...(priced.flexibleDiscountCents !== undefined ? { flexibleDiscountCents: priced.flexibleDiscountCents, flexiblePercent: priced.flexiblePercent } : {}), ...(promotions ? { promotions } : {}), fingerprint: hash({ base: result.quote.fingerprint, priced: priced.fingerprint }) };
     if (!groupCashAllowed(state, cart.storeId, context, quote, actor)) quote.cashAllowed = false;
     return { ...result, quote };
   }
@@ -1163,7 +1211,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         : Object.values(state.orders).some(order => order.customerId === user.id && order.storeId === cart.storeId && order.status === "pending_payment");
       if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
       const canonical = context ? groupQuoteIn(state, cart, context, user) : quoteIn(state, cart, undefined, undefined, user.id);
-      const quote = context ? canonical.quote : flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, canonical.quote, user) : canonical.quote);
+      const quote = context ? canonical.quote : flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, canonical.quote, user) : canonical.quote, discountFor(state,cart));
       const priceProtected = Boolean(cart.priceToken || context?.priceWindow);
       return { configurationRevision: orderingCommercialRevision(getStore(state, cart.storeId), priceProtected), priceProtected, ingredientIds: Object.keys(canonical.recipe), slotIds: [quote.slotId],
         reservationOwnerIds: context?.reservationIds, couponIds: quote.promotions?.coupons.map(coupon => coupon.id),
@@ -1217,7 +1265,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (pending && !(options.priceQuote && selectedBenefits)) fail("payment_unresolved", "Un pagamento è ancora in verifica. Recupera il tentativo esistente.");
         const canonical = context ? groupQuoteIn(state, input.cart, context, user) : quoteIn(state, input.cart, undefined, undefined, user.id);
         const recipe = canonical.recipe;
-        const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote);
+        const quote = context ? canonical.quote : flexiblePricing(input.cart, options.priceQuote ? options.priceQuote(state, input.cart, canonical.quote, user) : canonical.quote, discountFor(state,input.cart));
         verifyReservationPlan(state, recipe, quote.slotId);
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
         const onlineRequired = canonical.quote.cashAllowed === false;
@@ -1260,7 +1308,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }),
     priceCatalog: (state, storeId) => currentPriceCatalog(getStore(state, storeId)),
     priceDisplay,
-    quote: (state, cart, context, actor) => groupQuoteIn(state, cart, context, actor),
+    quote: (state, cart, context, actor) => groupQuoteIn(state, cart, context, actor, true),
     checkout: (actor, input, context) => checkoutCanonical(actor, input, context),
     authorizeOperator: (state, actor, storeId) => operator(state, actor, storeId),
     async refundAdditions(actor, orderId, cashReturned, idempotencyKey) {
@@ -1448,6 +1496,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
         const saved: OrderingState["stores"][string] = copy(next);
         delete saved.siteVisibility;
+        delete saved.plannedWindows;
         delete saved.operationalSettings;
         if (existing?.operationalSettings) saved.operationalSettings = existing.operationalSettings;
         if (existing?.siteVisibility) saved.siteVisibility = existing.siteVisibility;
@@ -1466,7 +1515,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
 
   const service: RiderOrderingService = {
     operationalBoard: createOperationalBoardService({
-      read, transact, now, authorize: operator, slots: remainingSlots, roadTimes: options.operationalRoadTimes
+      read, transact, now, authorize: operator, slots: (state,store,instant)=>store.operationalSettings?.planning?.enabled
+        ? windows(store,upcomingOrderSlots(state,store,instant),instant).normal
+        : remainingSlots(state,store,instant), roadTimes: options.operationalRoadTimes
     }),
     customerClassification: {
       classification(actor, storeId) {
@@ -1880,7 +1931,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return { ...priceView(current, catalog, lines, instant, concealed), catalog: priceDisplay(state, storeId, current, actor) };
       }, { kind: "pricing", operation: "cart-prices", storeId, actorId: actor?.id, actorEmail: actor?.email, requests: priceRequests(storeId, input.token) });
     },
-    async quote(cart, actor) { validCart(cart); const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart, undefined, undefined, actor?.id).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote)); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals, requests: priceRequests(cart.storeId, cart.priceToken) }); },
+    async quote(cart, actor) { validCart(cart); const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart, undefined, undefined, actor?.id, true).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote, discountFor(state,cart))); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals, requests: priceRequests(cart.storeId, cart.priceToken) }); },
     async checkout(actor, input) {
       const result = await checkoutCanonical(actor, input);
       return { ...result, order: operationalOrderView(result.order) };

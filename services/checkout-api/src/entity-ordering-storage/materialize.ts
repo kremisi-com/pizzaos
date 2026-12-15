@@ -407,7 +407,26 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const ownReservations: Record<string, Record<string, number>> = {};
     for (const [ownerId, reservation] of Object.entries(object(state.reservations))) ownReservations[ownerId] = object(object(reservation).ingredients) as Record<string, number>;
     for (const [ownerId, reservation] of Object.entries(object(state.groupReservations))) ownReservations[ownerId] = object(object(reservation).recipe) as Record<string, number>;
-    availabilityByStore[storeId] = { storeId, ingredientIds: new Set(ingredients), slotIds: new Set([...requestedSlots, ...slots.map(row => row.slot_id)]), coveredSlotRange: { from: `${from}T00:00:00.000Z`, through: `${through}T23:59:59.999Z` }, reservedIngredients, ownReservations,
+    const optimized = object(object(store.operationalSettings).planning).enabled === true &&
+      ["pricing","checkout","group","order","operational-board"].includes(selection.kind);
+    const planningOrders: import("@pizzaos/domain").IndividualOrder[] = [];
+    let planningRiders: string[] = [];
+    const planningAssignments:Record<string,string> = {};
+    if (optimized) {
+      const current = await rows(`namespace='ordering-orders' AND store_id=$1 AND id IN (
+        SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status NOT IN ('completed','cancelled') AND payment <> 'failed'
+      )`,[storeId],"planning-orders");
+      for (const record of current) planningOrders.push(await hydrate(record) as unknown as import("@pizzaos/domain").IndividualOrder);
+      const underway = planningOrders.filter(o=>o.status==="out_for_delivery").map(o=>o.id);
+      if (underway.length) {
+        const assignments=await connection.query<{id:string;rider:string}>(`SELECT id,document->'value'->>'riderId' AS rider FROM ordering_entity_records
+          WHERE namespace='ordering-delivery-assignments' AND id=ANY($1::text[])`,[underway]);
+        for(const row of assignments.rows) planningAssignments[row.id]=row.rider;
+      }
+      planningRiders = await ids(`SELECT document->'value'->>'id' AS id FROM ordering_entity_records
+        WHERE namespace='ordering-delivery-riders' AND store_id=$1 AND document->'value'->>'active'='true'`, [storeId],"planning-riders");
+    }
+    availabilityByStore[storeId] = { ...(optimized ? {planningOrders, planningRiders, planningAssignments} : {}), storeId, ingredientIds: new Set(ingredients), slotIds: new Set([...requestedSlots, ...slots.map(row => row.slot_id)]), coveredSlotRange: { from: `${from}T00:00:00.000Z`, through: `${through}T23:59:59.999Z` }, reservedIngredients, ownReservations,
       slotOccupancy: Object.fromEntries(slots.map(row => [row.slot_id, row.occupied])), occupiedSlots: slots.map(row => ({ slotId: row.slot_id, startsAt: row.starts_at ?? "", count: row.occupied, activeCount: row.active })) };
     const customerId = selection.plan?.walletCustomerId ?? ("customerId" in selection ? selection.customerId : undefined) ?? selection.actorId ?? [...orderIds].map(id => string(object(object(state.orders)[id]).customerId)).find(Boolean);
     const membershipCustomers = new Set([customerId, ...[...orderIds].map(id => string(object(object(state.orders)[id]).customerId))].filter((value): value is string => Boolean(value)));

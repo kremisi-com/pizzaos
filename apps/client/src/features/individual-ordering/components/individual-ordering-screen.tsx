@@ -112,6 +112,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const ordersRef = useRef<IndividualOrder[]>([]);
   const [ordersReady, setOrdersReady] = useState(false);
   const ordersReadyRef = useRef(false);
+  const [preview, setPreview] = useState<{ input: typeof cart; advice: import("@pizzaos/domain").IndividualQuote["planningAdvice"]; key: string }>();
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
@@ -421,18 +422,23 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     }
     finally { setBusy(false); setVerifying(false); }
   }
+  const previewKey = JSON.stringify([store?.id,store?.plannedWindows?.discount]);
+  const previewOnly = Boolean(store?.plannedWindows && (cart.slotId === "" || cart.flexibleSlotId === ""));
   useEffect(() => {
     if (sending.current || !contextReady || pricesBlocked || !ordersReady || view !== "checkout" || !session?.actor || !loaded || !store?.acceptingOrders || !cart.lines.length || attemptRef.current ||
       orders.some(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)) ||
-      cart.slotId === "" || cart.flexibleSlotId === "" || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))) return;
+      (!previewOnly && (cart.slotId === "" || cart.flexibleSlotId === "")) || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))) return;
     const request = ++quoteRequest.current;
     let active = true;
     clearAvailability();
     setVerifying(true); setError(""); setCouponError(""); setOutsideDeliveryArea(false);
     const timer = setTimeout(() => {
       if (!currentCart()) { setVerifying(false); return; }
-      void api.quote(cart).then(next => {
-        if (active && request === quoteRequest.current) setQuote(next);
+      void api.quote(previewOnly ? {...cart,slotId:null,flexibleSlotId:undefined} : cart).then(next => {
+        if (active && request === quoteRequest.current) {
+          if(previewOnly) setPreview({key:previewKey,input:cart,advice:next.planningAdvice});
+          else setQuote(next);
+        }
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
         setQuote(null);
@@ -443,7 +449,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       }).finally(() => { if (active) setVerifying(false); });
     }, 250);
     return () => { active = false; clearTimeout(timer); setVerifying(false); };
-  }, [api, view, contextReady, pricesBlocked, priceView?.revision, ordersReady, session?.actor, loaded, store, cart, orders, quoteRetry, refreshVersion, clearAvailability, reportAvailability]);
+  }, [api, view, contextReady, pricesBlocked, priceView?.revision, ordersReady, session?.actor, loaded, store, cart, orders, quoteRetry, refreshVersion, clearAvailability, reportAvailability, previewOnly, previewKey]);
 
   function rememberAttempt(next: IndividualCheckoutAttempt) {
     if (!screenMounted.current) return;
@@ -650,7 +656,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {view === "all" && pricePanel}
       {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || priceBusy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion}
         pricing={pricePanel} priceTimer={cartTimer} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
-      {view === "checkout" && loaded && <OperationalCheckout api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
+      {view === "checkout" && loaded && <OperationalCheckout preview={previewOnly && preview?.input===cart && preview.key===previewKey ? preview.advice : undefined} api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
         pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}

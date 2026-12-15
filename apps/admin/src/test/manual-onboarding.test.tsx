@@ -1,5 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { IndividualStore, OperationalBoardApi, OperationalSetup, UpdateScope, UpdateSignal } from "@pizzaos/domain";
+import {
+  defaultDeliveryPlanning, emptyPlanningDay, type IndividualStore, type OperationalBoardApi,
+  type OperationalSetup, type UpdateScope, type UpdateSignal,
+} from "@pizzaos/domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IndividualOperationsShell } from "../composition/individual-operations-shell";
 import { AdminToastProvider } from "../composition/admin-toast";
@@ -178,5 +181,35 @@ describe("Onboarding manuale nel Profilo operativo", () => {
     expect(api.setup.mock.calls).toEqual([["roma"], ["napoli"]]);
     expect(screen.queryByText("Configurazione salvata.")).toBeNull();
     expect((await speed()).value).toBe("25");
+  });
+
+  it("distingue il turno settimanale dalla singola serata senza riscrivere il motore già attivo", async () => {
+    const api = open();
+    const initial = operationalSetup();
+    const week = Array.from({ length: 7 }, emptyPlanningDay);
+    const shift = { riderId: "r", from: 1080, until: 1320 };
+    week[0].shifts.push(shift);
+    initial.riders = [{ id: "r", name: "Rider A" }];
+    initial.settings = {
+      ...initial.settings, planning: { ...defaultDeliveryPlanning(), enabled: true }, week, exceptions: {},
+      departments: [{ id: "oven", name: "Forno", capacityGroup: "oven", minutes: 5, batchSize: 6 }],
+      defaultDepartmentId: "oven", riders: [{ riderId: "r", vehicle: "bike" }],
+    };
+    api.setup.mockResolvedValue(initial);
+    api.saveSettings.mockRejectedValueOnce(new IndividualApiError("invalid_input", "Verifica le regole.", 400));
+    await enter();
+    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Pianificazione di cucina e consegne" })).checked).toBe(true);
+    fireEvent.change(screen.getByLabelText("Inizio turno"), { target: { value: "18:30" } });
+    fireEvent.change(screen.getByLabelText("Solo per la data"), { target: { value: "2030-01-07" } });
+    fireEvent.change(screen.getByLabelText("Fine turno"), { target: { value: "21:30" } });
+    expect(api.saveSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva regole" }));
+    await screen.findByText("Verifica le regole.");
+    const monday = { ...emptyPlanningDay(), shifts: [{ ...shift, from: 1110 }] };
+    expect(api.saveSettings).toHaveBeenCalledWith("roma", {
+      week: { expected: week, value: [monday, ...week.slice(1)] },
+      exceptions: { expected: {}, value: { "2030-01-07": { ...monday, shifts: [{ ...shift, from: 1110, until: 1290 }] } } },
+    });
+    expect(screen.getByLabelText<HTMLInputElement>("Fine turno").value).toBe("21:30");
   });
 });

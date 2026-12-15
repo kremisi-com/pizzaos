@@ -200,6 +200,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const store = group?.prices?.catalog ?? liveStore;
   useStoreClientTheme(store);
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
+  const [preview, setPreview] = useState<{ input: typeof fulfillment; advice: import("@pizzaos/domain").IndividualQuote["planningAdvice"]; key: string }>();
   const [quote, setQuote] = useState<GroupQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
@@ -512,17 +513,20 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     && group.participants.some(person => person.lines.length > 0);
   const quoteAccountId = session?.actor?.id;
   const quoteStoreAcceptingOrders = store?.acceptingOrders;
+  const previewKey = JSON.stringify([quoteGroupId,quoteGroupRevision,store?.id,store?.plannedWindows?.discount]);
+  const previewOnly = Boolean(store?.plannedWindows && (fulfillment.slotId === "" || fulfillment.flexibleSlotId === ""));
   useEffect(() => {
     if (busyRef.current || !contextReady || pricesBlocked || view !== "checkout" || cartReadiness.pending || !quoteGroupId || quoteGroupRevision === undefined || !quoteGroupReady || !quoteAccountId || sessionLoading || sessionError ||
       !quoteStoreAcceptingOrders || localPending ||
-      fulfillment.slotId === "" || fulfillment.flexibleSlotId === "" ||
+      (!previewOnly && (fulfillment.slotId === "" || fulfillment.flexibleSlotId === "")) ||
       (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address))) return;
     const request = ++quoteRequest.current;
     let active = true;
     setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false);
     const timer = setTimeout(() => {
-      void api.quote(quoteGroupId, { revision: quoteGroupRevision, fulfillment }).then(next => {
+      void api.quote(quoteGroupId, { revision: quoteGroupRevision, fulfillment:previewOnly ? {...fulfillment,slotId:null,flexibleSlotId:undefined} : fulfillment }).then(next => {
         if (active && request === quoteRequest.current && next.revision === groupRef.current?.revision) {
+          if(previewOnly) { setPreview({key:previewKey,input:fulfillment,advice:next.quote.planningAdvice}); return; }
           setQuote(next);
           if (next.quote.cashAllowed === false) setMethod("card");
         }
@@ -534,7 +538,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       });
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [api, view, contextReady, pricesBlocked, cartReadiness.pending, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry]);
+  }, [api, view, contextReady, pricesBlocked, cartReadiness.pending, quoteGroupId, quoteGroupRevision, quoteGroupReady, quoteAccountId, sessionLoading, sessionError, quoteStoreAcceptingOrders, fulfillment, localPending, quoteRetry, previewOnly, previewKey]);
 
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);
@@ -739,7 +743,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </OrderActionDock>}
       </>}
       {view === "checkout" && host && cartReadiness.pending && checkoutAdmittedFor !== group.id && !pending && <PizzaLoading label="Caricamento del carrello…" />}
-      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout contextReady={contextReady} pricesBlocked={pricesBlocked}
+      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout preview={previewOnly && preview?.input===fulfillment && preview.key===previewKey ? preview.advice : undefined} contextReady={contextReady} pricesBlocked={pricesBlocked}
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
         phone={phone} method={method} busy={busy} pending={pending} error={errorRecovery === "cart" && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}: ${issue.reasons.join(". ")}`).join("; ") : error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
