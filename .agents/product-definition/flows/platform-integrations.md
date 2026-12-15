@@ -63,4 +63,8 @@ App PizzaOS collegata al portfolio Kremisi, con accesso limitato al Test Messagi
 
 Modello `pizzaos_verifica_telefono` inviato per il controllo in WhatsApp Manager, categoria Autenticazione, italiano, Copia codice, scadenza e validità di 10 minuti. Stato osservato «In fase di controllo». Verificare approvazione e utilizzabilità dal mittente prima del collaudo.
 
+### Evidenza diretta Twilio Verify
+
+Nella console Limited trial, un solo SMS di prova al destinatario verificato. Dopo l’inserimento del codice da parte del destinatario, Twilio ha confermato `channel: sms`, `status: approved` e `valid: true`. Verifiche gratuite residue al controllo 39 su 40. Nessun passaggio al piano a consumo. La console mostra un Service SID di prova. L’utilizzo dal backend PizzaOS resta da verificare.
+
 Restano aperti gli invii OTP dal pilota PizzaOS per WhatsApp e SMS, il salvataggio del contatto e la verifica online del checkout.
