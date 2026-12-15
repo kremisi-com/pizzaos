@@ -22,6 +22,8 @@ Il rimborso della singola quota richiede conferma in un modal con importo; Annul
 
 ## Visualizzazione Operativa
 
+L’[Onboarding manuale](../../../../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo) presenta lo stesso `OperationalRules` nel Profilo della sede. Senza `boardHref` l’editor mostra le indicazioni per la configurazione in una sola colonna. Restano invariati bozza, salvataggio esplicito, controlli di conflitto e contratto operativo.
+
 Da **Ordini** si apre la vista della sede, con la fascia di ritorno e i filtri di reparto. La composizione legge il piano canonico, riceve invalidazioni Neon e riconcilia gli esiti incerti prima di altre azioni. La vista conferma avanzamento, partenze e cambi di fascia tramite `OperationalBoardApi`. Regole usa un salvataggio esplicito, con valori attesi per campo e protezione della bozza su uscita.
 
 Comandi e dati autorevoli appartengono al servizio. Il dettaglio Ordini indirizza alla vista le lavorazioni gestite per reparto. [Flusso operativo](../../../../../.agents/product-definition/flows/operations-and-delivery.md) · [Contratto](../../../../../.agents/design/2026-12-11-visualizzazione-operativa/board/CONTRACT_DESIGN.md).

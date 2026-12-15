@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Onboarding manuale nel Profilo della sede",
+      "reason": "La guida coordina gli editor del pannello per una sede autorizzata. Non introduce operazioni di dominio o avanzamento persistente e richiede un avvio esplicito dal Profilo.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "9914a2e39e30f50443fa019010469940413f040019aee129dbd67c9e7697004b"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "2dfa01cb0a767f71c6991cd20aec939da0c86be8ea7069654d2d295b7b0050d5"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "d7d0cc69ce3ca9532000b296eab634586aad46a36961fe139da1785ab64f8007"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.module.css",
+          "digest": "93729ee7c8920e52fe8f4b97211bc119e2144d5c30533ffd99bf22e47e868763"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
+          "digest": "39e380ed6d96208fb5cec6c7b289996c512fe1616e5283ee6b27dc0ca66552c6"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.module.css",
+          "digest": "67afc10e1eecd8f74f5f12076373666975b2e31a7349bebd62735b8c6b2a3ea7"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.tsx",
+          "digest": "e36a8f3877cfe9a35d8e397b7d817206dc691633ec76cb24247a25c005d4a3e4"
+        },
+        {
+          "path": "apps/admin/src/features/unsaved-changes/index.tsx",
+          "digest": "0fb16a87073c5f7d69c4bf337564de8739602ed8fc1f841ecb6e67a39575e535"
+        }
+      ]
+    }
+  ]
+}

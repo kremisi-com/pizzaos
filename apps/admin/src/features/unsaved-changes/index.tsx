@@ -85,3 +85,17 @@ export function useConfirmNavigation() {
   const guard = useContext(GuardContext);
   return guard?.confirm ?? (() => true);
 }
+
+/** Discard just the editors in this subtree, keeping the page guard active for siblings. */
+export function EditorBoundary({ children }: { children: (confirmDiscard: () => boolean) => ReactNode }) {
+  const parent = useContext(GuardContext);
+  const pending = useRef(new Set<symbol>());
+  const scope = useMemo<NavigationGuard>(() => ({
+    register(key, dirty) {
+      if (dirty) pending.current.add(key); else pending.current.delete(key);
+      parent?.register(key, dirty);
+    },
+    confirm: () => !pending.current.size || window.confirm(warning)
+  }), [parent]);
+  return <GuardContext.Provider value={scope}>{children(scope.confirm)}</GuardContext.Provider>;
+}

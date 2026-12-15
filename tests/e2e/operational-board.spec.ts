@@ -154,3 +154,55 @@ test("la fascia del superadmin rimane sopra la visualizzazione operativa", async
   await expect(boardLink).toBeVisible();
   expect((await boardLink.boundingBox())!.y).toBeGreaterThanOrEqual((await banner.boundingBox())!.height);
 });
+
+test("Onboarding parte dal Profilo solo al clic e usa le Regole della stessa sede", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: admin }]);
+  const settings = "/v1/pilot/stores/roma/operational-board/settings";
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith(settings)) requests.push(request.method());
+  });
+  const guide = page.getByRole("region", { name: /Onboarding/ });
+  const start = page.getByRole("button", { name: "Onboarding", exact: true });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma&onboarding=1`);
+  await expect(start).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await start.press("Enter");
+  await expect(guide.getByRole("heading")).toBeFocused();
+  for (const width of [390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const bounds = await guide.getByRole("button", { name: "Regole della bacheca" }).boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+  }
+  const profileUrl = page.url();
+  await guide.getByRole("button", { name: "Zone di consegna" }).click();
+  await expect(page).toHaveURL(profileUrl);
+  await expect(page.getByRole("group", { name: "Zone di consegna" })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Zone di consegna" })).toBeInViewport();
+  expect(requests).toEqual([]);
+  await guide.getByRole("button", { name: "Regole della bacheca" }).click();
+  await expect(page.getByRole("heading", { name: "Reparti e capacità" })).toBeVisible();
+  const speed = page.getByLabel("Velocità di riserva (km/h)");
+  const initial = await speed.inputValue();
+  const next = initial === "28" ? "29" : "28";
+  await speed.fill(next);
+  expect(requests).toContain("GET");
+  expect(requests).not.toContain("PATCH");
+  page.once("dialog", dialog => dialog.dismiss());
+  await guide.getByRole("button", { name: "Chiudi" }).click();
+  await expect(speed).toHaveValue(next);
+  const saving = page.waitForRequest(request => request.url().endsWith(settings) && request.method() === "PATCH");
+  await page.getByRole("button", { name: "Salva regole" }).click();
+  expect((await saving).postDataJSON()).toEqual({ fallbackSpeedKmH: { expected: Number(initial), value: Number(next) } });
+  await expect(page.getByText("Configurazione salvata.", { exact: true })).toBeVisible();
+  await guide.getByRole("button", { name: "Chiudi" }).click();
+  await expect(start).toBeFocused();
+  await start.click();
+  await guide.getByRole("button", { name: "Regole della bacheca" }).click();
+  await expect(speed).toHaveValue(next);
+  await page.reload();
+  await expect(start).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  expect(requests.filter(method => method === "PATCH")).toHaveLength(1);
+});

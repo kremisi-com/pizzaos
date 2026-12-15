@@ -9,6 +9,7 @@ import { OperationalBoardView, OperationalRules } from "../features/orders";
 import { sameStoreValue } from "../features/individual-ordering";
 import { UnsavedChangesProvider } from "../features/unsaved-changes";
 import { adminHref, operationalBoardHref } from "./admin-navigation";
+import { useAdminToast } from "./admin-toast";
 import { createIndividualApi, IndividualApiError } from "./api/individual-api";
 import { createDeliveryDispatchOptionsApi } from "./api/rider-delivery-api";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -25,7 +26,13 @@ export function OperationalBoardShell(props: ShellProps) {
   return <UnsavedChangesProvider><OperationalBoardContent key={`${props.storeId}:${props.rules}`} {...props} /></UnsavedChangesProvider>;
 }
 
-function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
+export function OnboardingRules({ storeId, refreshVersion }: { storeId: string; refreshVersion: number }) {
+  return <OperationalBoardContent key={storeId} storeId={storeId} superadmin={false} rules embeddedVersion={refreshVersion} />;
+}
+
+function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }: ShellProps & { embeddedVersion?: number }) {
+  const embedded = embeddedVersion !== undefined;
+  const notify = useAdminToast();
   const api = useMemo(() => createIndividualApi(), []);
   const dispatchApi = useMemo(() => createDeliveryDispatchOptionsApi(), []);
   const [data, setData] = useState<Snapshot>({});
@@ -43,6 +50,12 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
   const latestMetadata = useRef(-1);
   const requests = useRef(new Map<string, string>());
 
+  function report(message: string, tone: "success" | "error") {
+    if (!live.current) return;
+    if (embedded) notify(message, tone);
+    else setFeedback(message);
+  }
+
   const refresh = useCallback(async ({ metadata = false, duringWrite = false } = {}): Promise<Snapshot | null> => {
     if (metadata) metadataVersion.current += 1;
     if (write.current && !duringWrite) {
@@ -51,13 +64,13 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
     }
     const currentGeneration = ++generation.current;
     const requestedMetadata = metadataVersion.current;
-    const needsMetadata = latestMetadata.current !== requestedMetadata || !aboard.current.setup || !aboard.current.catalog;
+    const needsMetadata = latestMetadata.current !== requestedMetadata || !aboard.current.setup || (!embedded && !aboard.current.catalog);
     const isCurrent = () => live.current && generation.current === currentGeneration;
     try {
       const [board, setup, catalog] = await Promise.all([
         rules ? undefined : api.board(storeId),
         rules || needsMetadata ? api.setup(storeId) : aboard.current.setup,
-        needsMetadata ? api.catalog(storeId) : aboard.current.catalog
+        needsMetadata && !embedded ? api.catalog(storeId) : aboard.current.catalog
       ]);
       if (!isCurrent()) return null;
       const snapshot = { board, setup, catalog };
@@ -78,13 +91,14 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [api, rules, storeId]);
+  }, [api, embedded, rules, storeId]);
 
   useEffect(() => {
     live.current = true;
-    void refresh();
     return () => { live.current = false; generation.current += 1; };
-  }, [refresh]);
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh, embeddedVersion]);
 
   useEffect(() => {
     const board = data.board;
@@ -99,7 +113,7 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
     return () => window.clearTimeout(timer);
   }, [data.board, refresh]);
 
-  usePilotUpdates([{ kind: "store", id: storeId }], signals => {
+  usePilotUpdates(embedded ? [] : [{ kind: "store", id: storeId }], signals => {
     const topics = new Set(signals.filter(signal => signal.scopeId === storeId).map(signal => signal.topic));
     const metadata = signals.length === 0 || topics.has("catalog") || topics.has("access") || topics.has("deliveries");
     if (metadata || topics.has("orders")) void refresh({ metadata });
@@ -134,7 +148,7 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
     setPending(false);
     if (afterWrite.current) void refresh();
     if (!current) {
-      setFeedback("Verifica l’esito prima di riprovare.");
+      report("Verifica l’esito prima di riprovare.", "error");
       return { confirmed: false, failure };
     }
     if (!failure) return { confirmed: true, value: result };
@@ -142,7 +156,7 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
       const observed = reconcile(current);
       if (observed !== undefined) return { confirmed: true, value: observed };
     }
-    setFeedback(messageOf(failure));
+    report(messageOf(failure), "error");
     return { confirmed: false, failure };
   }
 
@@ -197,9 +211,25 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
         sameStoreValue(setup.settings[field], patch[field]?.value)) ? setup : undefined;
     });
     if (!outcome.confirmed) return null;
-    setFeedback("Configurazione salvata.");
+    report("Configurazione salvata.", "success");
     return outcome.value ?? null;
   }
+
+  const content = <>
+    {loading && <p className={styles.feedback} role="status">Caricamento…</p>}
+    {problem && <div className={styles.feedback} role="alert">
+      <p>{problem}</p>
+      <button type="button" disabled={pending} onClick={() => void refresh({ metadata: true })}>{embedded ? "Riprova" : "Aggiorna ordini"}</button>
+    </div>}
+    {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
+    {rules && data.setup && <OperationalRules setup={data.setup} busy={pending} canWrite={!problem}
+      boardHref={embedded ? undefined : operationalBoardHref(storeId)} onSave={save} />}
+    {!rules && data.board && <OperationalBoardView board={data.board} departmentsFromBoard={data.setup?.settings.departments ?? []}
+      rulesHref={operationalBoardHref(storeId, true)} slots={data.catalog?.slots ?? []}
+      busy={pending} canWrite={!problem} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
+      onWork={onWork} onAction={onAction} onDeparture={onDeparture} onReschedule={onReschedule} message={problem || feedback} />}
+  </>;
+  if (embedded) return content;
 
   const ordersHref = adminHref("orders", false, storeId);
   return <>
@@ -211,19 +241,6 @@ function OperationalBoardContent({ storeId, superadmin, rules }: ShellProps) {
       <h1>Visualizzazione Operativa</h1>
       <a href={ordersHref}>Torna alla dashboard PizzaOS</a>
     </header>
-    <main>
-      {loading && <p className={styles.feedback} role="status">Caricamento…</p>}
-      {problem && <div className={styles.feedback} role="alert">
-        <p>{problem}</p>
-        <button type="button" disabled={pending} onClick={() => void refresh({ metadata: true })}>Aggiorna ordini</button>
-      </div>}
-      {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
-      {rules && data.setup && <OperationalRules setup={data.setup} busy={pending} canWrite={!problem}
-        boardHref={operationalBoardHref(storeId)} onSave={save} />}
-      {!rules && data.board && <OperationalBoardView board={data.board} departmentsFromBoard={data.setup?.settings.departments ?? []}
-        rulesHref={operationalBoardHref(storeId, true)} slots={data.catalog?.slots ?? []}
-        busy={pending} canWrite={!problem} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
-        onWork={onWork} onAction={onAction} onDeparture={onDeparture} onReschedule={onReschedule} message={problem || feedback} />}
-    </main>
+    <main>{content}</main>
   </>;
 }

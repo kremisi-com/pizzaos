@@ -48,6 +48,8 @@ La mappa seguente riguarda le feature della demo autenticata. Le superfici opera
 
 ## Onboarding pizzerie e amministrazione PizzaOS
 
+Da **Profilo → Onboarding** il gestore può avviare la [guida manuale alla configurazione della sede](../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo). Il percorso riusa Profilo e Regole della bacheca. L’accesso e la registrazione non lo avviano.
+
 Il link diretto `/registrazione` apre la verifica email e il salvataggio dei dati della pizzeria. Il titolare conferma Grow con rinnovo automatico in Stripe Checkout e riprende dalla schermata di preparazione quando il servizio conferma l’incasso. In «Integrazioni» trova stato e azioni di Stripe per gli ordini. Dalla scheda «Abbonamento» gestisce il rinnovo, la carta di rinnovo e i dati di fatturazione, consulta le fatture e salda quelle aperte e pagabili. Durante la tolleranza o la sospensione per rinnovo non riuscito, il titolare vede l’avviso e il collegamento al pagamento anche nelle altre schede operative. Il modulo carta usa `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` dello stesso account Stripe test di Checkout API.
 
 La sidebar della console super admin collega Dashboard (`/piattaforma`), Pizzerie (`/piattaforma/pizzerie`) e Canoni PizzaOS (`/piattaforma/canoni`). La dashboard mostra indicatori e anteprima delle sedi. Nell'elenco, ricerca e filtri restano utilizzabili con il dettaglio aperto. Il dettaglio riporta i requisiti mancanti per pubblicare la sede e offre le azioni disponibili. «Entra nella pizzeria» apre l’area operativa con la sede esplicita nell’URL e una fascia persistente per tornare alla dashboard PizzaOS. Le sedi pilota compaiono nell’elenco.

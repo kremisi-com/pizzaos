@@ -252,6 +252,11 @@
   padding: 14px 0 22px;
 }
 
+.guidedRules { min-width: 0; }
+.guidedRules .rulesFields { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.guidedRules .panel { padding: clamp(14px, 2vw, 22px); }
+.guidedRules .panel p { margin: 0; max-width: 88ch; line-height: 1.6; }
+
 .rulesFields {
   display: grid;
   grid-template-columns: 1.4fr 1fr;

@@ -14,7 +14,7 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
   setup: OperationalSetup;
   busy: boolean;
   canWrite: boolean;
-  boardHref: string;
+  boardHref?: string;
   onSave(patch: OperationalSettingsPatch): Promise<OperationalSetup | null>;
 }) {
   const [changes, setChanges] = useState<OperationalSettingsPatch>({});
@@ -81,11 +81,14 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
     ? setup.products.filter(product => product.name.toLocaleLowerCase("it-IT").includes(productQuery.trim().toLocaleLowerCase("it-IT")))
     : setup.products.filter(product => draft.products[product.id]);
 
-  return <form className={styles.rules} onSubmit={event => { event.preventDefault(); void save(); }}>
-    <div className={styles.rulesHeading}><h2>Regole della bacheca</h2><a className={styles.button} href={boardHref}>Torna alla bacheca</a></div>
+  const guided = !boardHref;
+  return <form className={guided ? styles.guidedRules : styles.rules} onSubmit={event => { event.preventDefault(); void save(); }}>
+    <div className={styles.rulesHeading}><h2>Regole della bacheca</h2>{boardHref && <a className={styles.button} href={boardHref}>Torna alla bacheca</a>}</div>
     <fieldset disabled={busy || !canWrite} className={styles.rulesFields}>
       <section className={styles.panel} aria-labelledby="operational-departments">
         <h3 id="operational-departments">Reparti e capacità</h3>
+        {guided && <p>Indica quanto tempo impiega ogni reparto e quante unità prepara insieme.
+          Se due reparti usano lo stesso forno, imposta la capacità condivisa.</p>}
         <div className={styles.departmentRows}>
           {allDepartments.map(department => {
             const otherGroups = new Map(allDepartments.filter(item => item.id !== department.id)
@@ -124,6 +127,7 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
 
       <section className={styles.panel} aria-labelledby="operational-mapping">
         <h3 id="operational-mapping">Smistamento per reparto</h3>
+        {guided && <p>Assegna le categorie ai reparti. Per i prodotti che seguono una preparazione diversa, usa le eccezioni.</p>}
         <div className={styles.mappingGrid}>
           {setup.categories.map(category => <label key={category.id} className={styles.field}>{category.name}
             <DepartmentSelect departments={allDepartments} value={draft.categories[category.id] ?? ""}
@@ -156,6 +160,7 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
 
       <section className={styles.panel} aria-labelledby="operational-riders">
         <h3 id="operational-riders">Rider in servizio</h3>
+        {guided && <p>Scegli il mezzo dei rider da inserire nei turni. Se manca un rider, puoi abilitarlo in Consegne.</p>}
         <div className={styles.mappingGrid}>
           {setup.riders.map(rider => <label key={rider.id} className={styles.field}>{rider.name}
             <select value={draft.riders.find(shift => shift.riderId === rider.id)?.vehicle ?? ""}

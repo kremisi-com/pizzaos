@@ -15,6 +15,8 @@ import { AdminFrame, type AdminTab } from "./admin-frame";
 import { createIndividualApi } from "./api/individual-api";
 import { createGroupOperationsApi } from "./api/group-operations-api";
 import { createDeliveryDispatchOptionsApi } from "./api/rider-delivery-api";
+import { ManualOnboarding } from "../features/restaurant-onboarding/manual-onboarding";
+import { OnboardingRules } from "./operational-board-shell";
 import { OperationalDashboard } from "./operational-dashboard";
 import { PilotOperationalPanels } from "./pilot-operational-panels";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -405,6 +407,26 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   useEffect(() => { if (failure) showToast(failure, "error"); }, [failure, showToast]);
   useEffect(() => { if (notice) showToast(notice, "success"); }, [notice, showToast]);
 
+  const configuration = session?.actor && (tab === "inventory" || tab === "profile") && (creating || store) && <StoreConfiguration
+    key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
+    store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
+    orderingDomain={orderingDomain} canPublish={session.superadmin && (!isPlatformContext || creating || restaurantState.overview?.registrationId === null)}
+    loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
+      sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
+    })}`}
+    onSearchAddress={api.searchStoreAddresses} onSave={save} onReconcile={reconcileSave}
+    onSaved={() => { if (mounted.current && activeEditor.current.key === editorKey) setNotice("Configurazione salvata."); }}
+    onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
+    ingredientRemovalApi={api} onIngredientRemoved={saved => {
+      catalogEpochs.current.set(saved.id, (catalogEpochs.current.get(saved.id) ?? 0) + 1);
+      if (!mounted.current || activeEditor.current !== renderedEditor) { invalidateCatalog(saved.id); return; }
+      setCatalog(saved);
+      setCatalogError("");
+      setStores(previous => previous.map(item => item.id === saved.id ? saved : item));
+      setNotice("Ingrediente eliminato.");
+      refresh();
+    }} />;
+
   return <AdminFrame activeTab={tab} onTabChange={navigate} showSubscription={showSubscription}
     scopedStoreId={scopedStoreId}
     topBar={isPlatformContext && <aside className={styles.platformContext} aria-label="Contesto super admin">
@@ -452,24 +474,12 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         outOfStockBehavior={store.outOfStockBehavior} refreshVersion={catalogUpdates}
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
-      {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
-        store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
-        orderingDomain={orderingDomain} canPublish={session.superadmin && (!isPlatformContext || creating || restaurantState.overview?.registrationId === null)}
-        loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
-          sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
-        })}`}
-        onSearchAddress={api.searchStoreAddresses} onSave={save} onReconcile={reconcileSave}
-        onSaved={() => { if (mounted.current && activeEditor.current.key === editorKey) setNotice("Configurazione salvata."); }}
-        onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
-        ingredientRemovalApi={api} onIngredientRemoved={saved => {
-          catalogEpochs.current.set(saved.id, (catalogEpochs.current.get(saved.id) ?? 0) + 1);
-          if (!mounted.current || activeEditor.current !== renderedEditor) { invalidateCatalog(saved.id); return; }
-          setCatalog(saved);
-          setCatalogError("");
-          setStores(previous => previous.map(item => item.id === saved.id ? saved : item));
-          setNotice("Ingrediente eliminato.");
-          refresh();
-        }} />}
+      {tab === "profile" && store && !creating
+        ? <ManualOnboarding key={storeId} rules={<OnboardingRules storeId={storeId}
+            refreshVersion={catalogUpdates + (topicVersions.access ?? 0) + (topicVersions.deliveries ?? 0)} />}>
+            {configuration}
+          </ManualOnboarding>
+        : configuration}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}
       {tab === "profile" && creating && <Button type="button" variant="secondary" disabled={busy} onClick={() => {
         if (!confirmNavigation()) return;

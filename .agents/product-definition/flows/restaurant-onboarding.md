@@ -9,6 +9,17 @@ F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Conne
 3. In **Integrazioni** il titolare avvia su Stripe un conto nuovo o autorizza un conto esistente compatibile. Le richieste di verifica e i dati bancari restano su Stripe. Il titolare può riprendere la verifica. Gli stati riflettono i dati confermati del conto. Il collegamento già associato alla sede può essere ripreso sullo stesso conto. Un conto assegnato a un'altra sede richiede un intervento di assistenza. Le email operative restano consultabili nella stessa pagina.
 4. Il super admin pubblica con un sottodominio disponibile dopo che Stripe ha abilitato carte e versamenti, il canone è attivo, l'indirizzo è confermato e il menu pubblicato contiene un prodotto disponibile in una categoria visibile. Configurazione e disponibilità continuano a determinare quando la sede accetta ordini.
 
+## Onboarding manuale nel Profilo
+
+Il gestore di una sede già assegnata apre **Profilo** e seleziona **Onboarding**. L’azione è disponibile anche per una sede già configurata. Registrazione, login, pagamento, link diretti e ricaricamento non avviano il percorso. La creazione sede e la demo restano separate.
+
+1. Nel [Profilo](store-configuration.md) verifica identità e contatti, conferma l’indirizzo, imposta aperture e zone di consegna. I collegamenti interni portano ai campi del form corrente. Restano attivi l’autosalvataggio e le conferme dei singoli campi.
+2. In [Regole della bacheca](operations-and-delivery.md#visualizzazione-operativa) configura reparti, capacità, smistamento, priorità e rider. La sezione di pianificazione dello stesso editor raccoglie fascia normale e flessibile, intervallo delle proposte, sconto, preparazione e margine, capienza della borsa, consegne per giro, soste e tempo massimo dalla sfornata. La settimana tipo definisce personale e turni. Le eccezioni valgono per la sola data scelta. Il gestore applica le modifiche con **Salva regole**. Attivare la pianificazione richiede una scelta esplicita.
+
+Apertura, passaggio tra le sezioni e chiusura non salvano configurazioni né abilitano gli ordini. La bozza del Profilo rimane montata mentre si consultano le Regole. Un errore di lettura consente un nuovo tentativo. Una modifica concorrente incompatibile blocca l’invio delle Regole e una risposta incerta richiede la rilettura. L’uscita dalle Regole chiede conferma per le relative modifiche pendenti. Annullando si conserva la bozza. Cambiare sezione o sede dopo la conferma chiude la guida. Il percorso si può riaprire dal primo passo e non persiste avanzamento.
+
+[Test del pannello](../../../apps/admin/src/test/manual-onboarding.test.tsx) · [Percorso Chromium con servizio isolato](../../../tests/e2e/operational-board.spec.ts) · [Requisiti e verifiche](../../design/2026-12-15-manual-onboarding/design.md)
+
 ## Abbonamento e controllo della piattaforma
 
 La sezione **Abbonamento** rilegge periodicamente il riepilogo mentre la pagina è visibile e quando torna visibile. Se il caricamento fallisce, mostra l’errore e il pulsante **Riprova**. Il pulsante scompare durante il nuovo tentativo e dopo una lettura riuscita. Il [test UI](../../../apps/admin/src/test/restaurant-onboarding-ui.contract.test.tsx) verifica la disponibilità del pulsante e l’avvio del nuovo tentativo.

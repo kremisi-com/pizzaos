@@ -4,6 +4,8 @@
 
 Le righe delle zone di consegna allineano «Rimuovi zona» agli input, con la stessa altezza e ritorno a capo quando necessario.
 
+Il [percorso manuale dal Profilo](../../../../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo) porta il focus ai gruppi del form `profile-identity`, `profile-schedule` e `profile-delivery`. Spostarsi tra questi campi lascia invariata la cronologia della pagina.
+
 **Rimuovi ingrediente** nel Magazzino apre un modal che risolve i riferimenti nel menu pubblicato e in tutte le bozze salvate. Ogni prodotto o componente comune richiede una scelta esplicita di rimozione/sostituzione; gli impasti collegati richiedono un sostituto. Il modal usa `IngredientRemovalApi`, separato dall'autosalvataggio: si apre a salvataggi conclusi e aggiorna la baseline canonica dopo la conferma. La composizione riceve la sede aggiornata; errori mantengono le scelte e i conflitti richiedono un nuovo piano. [Regole e copertura](../../../../../.agents/product-definition/flows/store-configuration.md#eliminazione-guidata-di-un-ingrediente).
 
 Profilo e Magazzino ricevono gli aggiornamenti remoti dalla composizione. Un form pulito si riallinea alla configurazione ricevuta; una modifica locale, un salvataggio pendente o un errore conservano la bozza e il confronto di concorrenza. Il controllo di uscita protegge modifiche non salvate su tab, sede, collegamenti, Indietro, chiusura e ricaricamento. Non vengono persistite bozze locali. Verifiche: `src/test/unsaved-navigation.test.tsx` e `tests/menu-ordering/autosave-navigation.spec.ts` dalla root.

@@ -20,6 +20,8 @@ Il salvataggio del Profilo confronta la bozza con la lettura corrente e conserva
 
 ## Navigazione e sede attiva
 
+**Profilo → Onboarding** avvia manualmente la [guida della sede](../../../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo). La composizione mantiene il Profilo montato e presenta le Regole della stessa sede soltanto al secondo passo. Le invalidazioni della shell alimentano l’editor incorporato. Non vengono caricati la bacheca o una seconda copia del catalogo. Il cambio di contesto smonta la guida. Copertura in `src/test/manual-onboarding.test.tsx`.
+
 La sidebar e le scorciatoie aggiornano il percorso `/operazioni/<sezione>` nel pilota e `/poc/<sezione>` nella demo. Le sezioni sono `dashboard`, `ordini`, `menu`, `magazzino`, `marketing`, `analytics`, `consegne`, `integrazioni` e `profilo`. `admin-navigation.ts` possiede la mappa; `use-admin-navigation.ts` sincronizza la vista con URL e cronologia. Le pagine dinamiche verificano la sezione e riusano gli ingressi con le protezioni esistenti. Percorsi sconosciuti restituiscono 404.
 
 `IndividualOperationsShell` fornisce ad `AdminFrame` la fascia di contesto del superadmin, che occupa la riga superiore per tutta la larghezza della finestra. Il piè di pagina della sidebar operativa contiene «Ricarica sedi» ed «Esci». La sidebar può scorrere su finestre basse per mantenere raggiungibili tutte le azioni.

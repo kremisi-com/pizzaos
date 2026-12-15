@@ -200,7 +200,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
         <span>Ordine di visualizzazione<br /> degli ingredienti extra</span>
       </button>}
     </div>
-    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Identità e contatti</legend>
+    {(isNew || section === "profile") && <fieldset id="profile-identity" tabIndex={-1} disabled={busy && !automatic}><legend>Identità e contatti</legend>
     {!isNew && onUploadLogo && <StoreLogoField storeId={store.id} name={draft.name} imageId={draft.logoImageId} onUpload={onUploadLogo}
       crop={draft.logoCrop} backgroundColor={draft.logoBackgroundColor}
       onBackgroundChange={(color, immediate) => update("logoBackgroundColor", color, immediate)} onCropChange={crop => update("logoCrop", crop)}
@@ -356,13 +356,13 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
       <button className={styles.secondary} type="button" onClick={() => update("products", [...draft.products, { id: crypto.randomUUID(), name: "", description: "", priceCents: 0, available: true, allergens: [], ingredients: {}, options: [] }])}>Aggiungi prodotto</button>
     </fieldset>}
 
-    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Fasce orarie e capacità</legend>
+    {(isNew || section === "profile") && <fieldset id="profile-schedule" tabIndex={-1} disabled={busy && !automatic}><legend>Fasce orarie e capacità</legend>
       <WeeklyOrderCalendar schedule={draft.orderSchedule ?? createDefaultWeeklyOrderSchedule()}
         protectedDates={store.protectedOrderDates ?? []} timeZone={draft.timeZone ?? "Europe/Rome"}
         onChange={schedule => update("orderSchedule", schedule)} />
     </fieldset>}
 
-    {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Zone di consegna</legend><p>Il raggio è calcolato dalla sede. Il minimo riguarda i prodotti, prima del costo di consegna.</p>
+    {(isNew || section === "profile") && <fieldset id="profile-delivery" tabIndex={-1} disabled={busy && !automatic}><legend>Zone di consegna</legend><p>Il raggio è calcolato dalla sede. Il minimo riguarda i prodotti, prima del costo di consegna.</p>
       {draft.deliveryBands.map((band, index) => <div className={`${styles.repeatRow} ${styles.deliveryBandRow}`} key={index}>
         <label>Raggio massimo fascia {index + 1} in km<input required type="number" min="0.1" step="0.1" value={band.upToKm} onChange={event => update("deliveryBands", draft.deliveryBands.map((item, i) => i === index ? { ...item, upToKm: Number(event.target.value) } : item))} /></label>
         <label>Costo consegna fascia {index + 1} in centesimi<input required type="number" min="0" step="1" value={band.feeCents} onChange={event => update("deliveryBands", draft.deliveryBands.map((item, i) => i === index ? { ...item, feeCents: Number(event.target.value) } : item))} /></label>
