@@ -35,7 +35,15 @@ Service tests run in Node; browser suites keep DOM setup. PostgreSQL/real Auth.j
 
 Use the nearest app, package, or service README for narrower commands while iterating.
 
-`pnpm exec playwright test --config playwright.pilot-extensions.config.ts` verifies the operator/rider flow using an isolated service harness: enablement, assignment, failed delivery, retry, canonical completion, cash, stock and analytics. It uses dedicated ports 3402/3404, an isolated Next build directory and artifacts under ignored `.codex/test-results/pilot-extensions`. Customer API setup runs with a separate identity through the same proxy; the individual suite separately verifies the client UI. Identity substitutions are confined to the test fixture; this is not an external OAuth, Stripe, DNS or deployed-host smoke test.
+## Verifica del pilota
+
+`pnpm e2e:pilot` esegue in sequenza le configurazioni Playwright `individual` e `pilot-extensions`. Installare Chromium con `pnpm exec playwright install chromium`. Usare un checkout libero da server sulle porte 3101/3102/3104 e 3401/3402/3404. Evitare modifiche simultanee alle configurazioni Next durante le prove. Il runner ripristina i file dei tipi, salva rapporti JSON in `.codex/evidence` e conserva le tracce degli errori in `.codex/test-results`. Un errore, una suite vuota, un test escluso, instabile o marcato `.only` blocca la verifica.
+
+Il primo gruppo copre il ritiro in contanti dal carrello alla chiusura in admin e il recupero del checkout. Il secondo usa tre sessioni browser separate. Il cliente sceglie una pizza, apre il carrello e passa al checkout tramite i collegamenti della pagina. Seleziona un indirizzo di prova con ricerca simulata e invia l'ordine. L'operatore accetta, prepara e assegna lo stesso ordine e il rider gestisce un problema e completa il secondo tentativo. Si controllano anche lo stato lato cliente, l'incasso, le scorte e le vendite dopo richieste duplicate. Per ripetere solo il secondo gruppo usare `pnpm exec playwright test --config playwright.pilot-extensions.config.ts`.
+
+I tag `@pilot-pickup` e `@pilot-delivery` identificano i due percorsi obbligatori nei rispettivi rapporti. Tutti gli scenari devono riuscire al primo tentativo. Un fallimento atteso con `test.fail()` blocca comunque il rilascio. Il validatore si prova con `node --test scripts/e2e-pilot.test.mjs`.
+
+La [verifica web](../../.github/workflows/pilot-web.yml) gira su pull request e prima della migrazione del pilota. Usa Node 24, genera i tipi Next, esegue lint e typecheck delle tre app, verifica i tipi delle fixture, esegue Vitest su app e pacchetti e avvia le due suite in Chromium. I test usano un servizio isolato con identità di prova. OAuth, OTP, Stripe, DNS, reti reali e dispositivi fisici richiedono evidenze separate. Per altre funzionalità selezionare anche le suite pertinenti. Il controllo completo rimane `pnpm verify:web`.
 
 ## Gate della candidata web
 

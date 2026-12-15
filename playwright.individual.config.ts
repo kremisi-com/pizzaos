@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: "./tests/e2e", testMatch: "individual-ordering.spec.ts", outputDir: "test-results/individual-ordering", workers: 1,
   timeout: 60_000, expect: { timeout: 15_000 },
   use: { trace: "retain-on-failure" },
+  forbidOnly: true,
   webServer: [
     { command: "pnpm --filter @pizzaos/checkout-api exec tsx ../../tests/fixtures/individual-service.ts", url: "http://127.0.0.1:3104/health", timeout: 60_000, reuseExistingServer: false },
     { command: "pnpm --filter @pizzaos/client exec next dev --hostname 127.0.0.1 --port 3101", url: "http://127.0.0.1:3101/ordina", env: { ...common, PIZZAOS_APP_ORIGIN: "http://127.0.0.1:3101" }, timeout: 120_000, reuseExistingServer: false },

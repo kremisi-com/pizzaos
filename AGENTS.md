@@ -70,14 +70,12 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 1. Identify the owning module.
 2. Read its nearest README and local instructions.
-3. Load only the context required by the task.
-4. Use the appropriate repository skill when the task requires it.
-5. Implement the smallest complete change.
-6. Add or update relevant tests.
-7. Run the relevant checks.
-8. Update documentation when public behavior, ownership, structure, or commands change.
-9. Review the final diff and repository status.
-10. Commit and push the completed change as described below.
+3. For every development change, automatically apply [spec-driven-development](.agents/skills/spec-driven-development/SKILL.md), including fixes, tests and workflows. Use other relevant skills alongside it. Read-only questions do not start development.
+4. Classify the highest risk (light, standard, critical) and define observable acceptance before coding. Reassess if scope expands. Keep critical acceptance independent of implementation.
+5. Iterate on the smallest complete change and tests together. Self-review the diff and run relevant deterministic checks.
+6. For standard and critical work, request a fresh independent reviewer. For critical work also request a specialist review and challenge the result with new failure cases. Review-only assignments report findings directly without delegating, editing or publishing.
+7. Resolve confirmed defects, rerun affected checks and verify affected user journeys. Follow [testing strategy](docs/testing/strategy.md), including `pnpm e2e:pilot` for the ordering, fulfillment and release paths.
+8. Align documentation, review the final diff and repository status, then commit and push as described below. Keep evidence of the checks and review outcomes. Distinguish the verified push from the CI and deployment results.
 
 ### Commit and push during development
 
@@ -112,7 +110,7 @@ For every added or changed product capability, record the [MCP coverage decision
 A change is complete when:
 
 - the implementation works;
-- relevant tests and checks pass;
+- relevant tests and checks pass, required reviews are complete and no blocking finding remains;
 - public behavior and documentation are consistent;
 - ownership boundaries remain respected;
 - only expected files changed.

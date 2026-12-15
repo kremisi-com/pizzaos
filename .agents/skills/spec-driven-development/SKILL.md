@@ -1,54 +1,42 @@
 ---
 name: spec-driven-development
-description: Plan complex changes with observable requirements, public contracts, internal design, and test-first implementation in the project's SDD workflow.
-metadata:
-    short-description: Spec-driven design and implementation workflow
+description: Use for PizzaOS development, bug fixes, refactoring, tests and delivery automation. Choose the risk tier, define observable acceptance, iterate on code and tests, and obtain independent review for standard and critical changes. Skip for read-only advice.
 ---
 
-# Spec-Driven Development
+# PizzaOS development
 
-Do not read specialized SDD references unless their trigger applies to the current task.
+## Choose the risk before editing
 
-When implementing a complex new feature or change, use a rigid TDD approach where the agent implementing the tests does not know the implementation details of the feature. The test agent should have access only to `REQUIREMENTS.md` and `CONTRACT_DESIGN.md`; the implementation agent may also use `INTERNAL_DESIGN.md`.
+Read the owning module's instructions and inspect the affected callers and existing tests. State the highest applicable tier, why it applies and what would demonstrate success. Escalate when scope changes.
 
-## Overall design document
+- **Light** — isolated presentation, copy or documentation with no behavioral or release impact. Keep acceptance in the task. Inspect the result, run proportionate checks and self-review. Request a second opinion only for specific uncertainty.
+- **Standard** — bounded behavior, a bug fix or a local refactor outside the critical paths. Specify examples and failure cases in the owning flow or task. Add relevant regression tests and obtain independent review.
+- **Critical** — checkout, money, identity, authorization, tenant isolation, concurrent writes, data migration, release controls or changes that can silently lose orders or data. Define public invariants and independent acceptance cases before implementation. Include failure recovery, a focused specialist review and a fresh attempt to break the candidate.
 
-Reason about the requested feature or change, exploring approaches and trade-offs and using sub-agents when useful. Then create a design document at `.agents/design/${date}-${feature-name}/design.md`.
+For an architectural refactor first read [architectural refactoring](references/architectural-refactoring.md). Preserve observable behavior unless the task changes it.
 
-## Subtasks
+## Specify the outcome
 
-When the overall design document is complete, break the work into subtasks that are neither too small nor too broad. If a task has nothing to test afterward, it is probably too small. If one task is enough because the design is difficult but implementation is simple, create one task.
+Reuse current flows, decisions and public contracts. Resolve product ambiguities with Andrea. Never infer approval from a mock. For writes follow the root AGENTS.md concurrency rules even on a small change.
 
-Create `TASKS.md` at `.agents/design/${date}-${feature-name}/` with one checkbox per subtask. Each task must use this format:
+For complex work keep a design under `.agents/design/<date>-<feature>/design.md`. Split distinct deliverables in `TASKS.md` with `- [ ] **<folder_name>**: <outcome>`. Reuse existing designs when extending a feature. For each substantial unit capture:
 
-```text
-- [ ] **<folder_name>**: <description>
-```
+- `REQUIREMENTS.md` — actors, observable examples, errors, edge cases and explicit exclusions.
+- `CONTRACT_DESIGN.md` — public inputs, outputs, permissions, preconditions, invariants, postconditions and recovery. Add interface stubs only when useful to consumers.
+- `INTERNAL_DESIGN.md` — implementation choices, trade-offs and verification of invariants. Revise this as experiments reveal a simpler solution.
 
-For each subtask, create a folder at `.agents/design/${date}-${feature-name}/${task-name}/`.
+For one cohesive change these can be sections of the same design. Avoid duplicate files for decisions already recorded at the source.
 
-## Requirements
+## Build and challenge
 
-For each subtask, create `REQUIREMENTS.md` containing observable behaviors with concrete input-to-output examples. Include all information needed to implement the subtask. Requirements must not contain implementation details.
+1. For critical behavior derive acceptance from requirements and public interfaces independently of the proposed solution. Use existing acceptance tests where they cover the contract. For missing high-risk cases ask a fresh agent for examples or tests with the contract, fixtures and public test helpers. Keep those expectations stable. Reproduce bugs before fixing them when feasible.
+2. Iterate in small increments. Write tests before, during or after coding as appropriate. Inspect internals to add integration, boundary and regression cases. Run focused checks after each change. Simplify the implementation. Never weaken a valid assertion, skip tests or hide failures to make a run pass. If an expectation conflicts with approved behavior, show the evidence and independently review the correction.
+3. Self-review the entire diff for ownership, duplicated logic, unnecessary abstractions, unrelated changes, errors, migration and recovery. Run the relevant deterministic checks in [testing strategy](../../../docs/testing/strategy.md).
+4. **Standard and critical** — request an independent review from a fresh subagent with no inherited conversation. Give the candidate path and base, original scope, approved requirements, public contracts, tests and access to surrounding code. Withhold the author's rationale initially. Ask for concrete findings with severity, location, reproduction and impact. Review only. No commits, pushes, external writes or recursive delegation.
+5. **Critical** — additionally request an independent specialist pass on the highest risks, e.g. atomicity and retries, permissions and isolation, release failure paths or mobile UX. Challenge the finished implementation with new counterexamples beyond the initial suite. Use generated inputs, mutation checks or fault injection where useful in an isolated environment. Check whether a plausible faulty implementation would fail. Preserve confirmed regressions as tests.
+6. Verify findings against the contract. Fix confirmed defects and rerun affected checks. Ask reviewers to reassess material fixes. Record why a disputed finding is dismissed. Stop and surface unresolved blockers or an unavailable required independent review. Self-review alone cannot satisfy that gate. An agent assigned only to review or test reports back directly.
+7. Exercise affected UI flows in the browser. For pilot paths and release gates run `pnpm e2e:pilot` and any additional affected suites. Update the owning docs and MCP coverage where applicable. Review final scope and follow root commit, push and Sheets instructions. Check the actual run for a published candidate and distinguish CI, deployment, online smoke and physical-device evidence.
 
-## Contract design
+## Keep evidence useful
 
-For each subtask, create `CONTRACT_DESIGN.md` with:
-
-1. Public interfaces only; internals are not part of the contract.
-2. Stub files containing public types and method signatures without bodies, plus docstrings describing expected input-to-output behavior.
-3. Preconditions, postconditions, invariants, errors or exceptions, and concrete examples.
-4. Behavioral names rather than mechanical names, such as `getResult` instead of `getCachedResult`.
-
-A useful test is: if the implementation were replaced with a different valid implementation, would this statement remain true? If yes, it belongs in the contract; otherwise it is an implementation detail.
-
-## Internal design
-
-For each subtask, create `INTERNAL_DESIGN.md` containing only implementation details:
-
-1. Algorithms, data structures, private methods, internal fields, control flow, and intermediate state.
-2. A final checklist covering every requirement that the internal design must satisfy.
-
-## Architectural refactoring
-
-When SDD is used for an architectural refactoring, first read [references/architectural-refactoring.md](references/architectural-refactoring.md) and follow the repository architecture/refactoring process before creating the overall design.
+In the handoff or existing review record, report tier, acceptance results, independent findings and resolutions, checks run, skips and remaining risks. For the next 10–20 comparable changes collect elapsed time, token use if available, confirmed and rejected findings, regressions after release, corrective iterations, flaky tests and verified flows. Use actual measurements only. Compare like risks before changing the workflow.

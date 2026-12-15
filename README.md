@@ -45,6 +45,7 @@ Per maturità, perimetro e prove partire dallo [stato corrente e punto zero](.ag
 - `pnpm test`: run Vitest suites
 - `pnpm test:workspaces`: run package and app test scripts through Turbo
 - `pnpm e2e`: run Playwright tests
+- `pnpm e2e:pilot`: verify pickup and delivery across client, admin and rider before pilot migration. See [testing strategy](docs/testing/strategy.md#verifica-del-pilota).
 
 `pnpm e2e` prepara un certificato HTTPS locale in `.codex/poc-tls` tramite OpenSSL (dal PATH o dal Git per Windows installato), compila in sequenza le tre app Next e le avvia in produzione dietro proxy TLS loopback, insieme al servizio di test. Esegue gli otto scenari POC con origini HTTPS coerenti con la policy degli host del prodotto. Ogni app usa `.next-poc-e2e`, separata dagli artefatti di `pnpm build`; le altre configurazioni Playwright mantengono le proprie directory. I retry restano disabilitati e il primo fallimento conserva la traccia in `test-results`, senza richiedere una riesecuzione per raccoglierla. Il certificato resta locale e ignorato da Git; il config POC lo accetta senza modificare il truststore. Le altre suite conservano le proprie origini HTTP. La POC verifica quindi il comportamento distribuito senza Fast Refresh o compilazione durante la navigazione, come raccomandato dalla [guida Next.js](https://nextjs.org/docs/app/guides/testing/playwright#running-your-playwright-tests).
 - `pnpm architecture:check`: check workspace import boundaries and circular dependencies

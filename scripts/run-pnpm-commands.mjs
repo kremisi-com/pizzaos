@@ -38,6 +38,24 @@ export async function runBrowserSuite(configuration) {
   if (!results.stats?.expected || results.stats.skipped || results.stats.unexpected || results.stats.flaky) {
     throw new Error(`Suite browser ${name} incompleta: richiede scenari eseguiti, zero skip e zero retry instabili.`);
   }
+  return results;
+}
+
+function collectSpecs(suite) {
+  return [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(collectSpecs)];
+}
+
+export function verifyPilotReport(report, tag) {
+  const specs = collectSpecs(report);
+  const tests = specs.flatMap(spec => spec.tests);
+  if (!specs.some(spec => spec.tags?.includes(tag) && spec.tests.length > 0)) {
+    throw new Error(`Scenario obbligatorio assente: @${tag}`);
+  }
+  if (tests.length !== report.stats?.expected || tests.some(test =>
+    test.expectedStatus !== "passed" || test.results.length !== 1 || test.results[0].status !== "passed"
+  )) {
+    throw new Error(`Il pilota richiede il successo effettivo al primo tentativo: @${tag}`);
+  }
 }
 
 export function reportFailure(error) {

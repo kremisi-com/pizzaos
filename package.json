@@ -17,6 +17,7 @@
     "architecture:check": "node scripts/check-architecture.mjs && node --test scripts/check-architecture.test.mjs",
     "e2e": "node scripts/e2e-poc.mjs",
     "e2e:operational": "node scripts/e2e-operational.mjs",
+    "e2e:pilot": "node scripts/e2e-pilot.mjs",
     "verify:web": "node scripts/verify-web.mjs"
   },
   "devDependencies": {

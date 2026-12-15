@@ -77,6 +77,8 @@ Si invia al massimo un punto ogni 5 secondi, dalla pagina visibile e online. Una
 
 ## Verifiche e confini
 
+Per F12 e F14 la [verifica del pilota](../../../docs/testing/strategy.md#verifica-del-pilota) include il ritiro e una consegna in contanti con tre sessioni browser. L'ordine inviato dal cliente passa per preparazione, assegnazione, problema, riassegnazione e completamento. Le richieste ripetute devono lasciare una sola vendita e un solo scarico. Identità e servizio sono di prova. Resta distinto il collaudo su dispositivi fisici.
+
 [Servizio ordini](../../../services/checkout-api/src/ordering-service.test.ts), [consegne](../../../services/checkout-api/src/delivery/delivery-service.test.ts), [integrazione](../../../services/checkout-api/src/pilot-extensions.test.ts), [UI rider](../../../apps/admin/src/test/rider-deliveries.test.tsx), [calcolo del percorso](../../../apps/admin/src/test/rider-path.contract.test.ts), [browser estensioni](../../../tests/e2e/pilot-extensions.spec.ts), [browser tester e host](../../../tests/e2e/operational-domains.spec.ts), [browser individuale](../../../tests/e2e/individual-ordering.spec.ts). Il percorso usa soltanto distanze in linea d'aria. Le evidenze sandbox datate sono nel [registro online](../../../services/checkout-api/online-deployment.md).
 
 ## Rider di prova tramite MCP

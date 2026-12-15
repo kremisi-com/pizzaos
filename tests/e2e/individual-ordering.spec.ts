@@ -8,7 +8,7 @@ import type { IndividualCart, IndividualCheckoutResult, IndividualDraft, Individ
 const clientOrigin = process.env.PIZZAOS_E2E_CLIENT_URL ?? "http://127.0.0.1:3001";
 const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3002";
 
-test("guest draft survives reload and sign-in, cash pickup reaches completed in operations", async ({ browser, page, context }) => {
+test("guest draft survives reload and sign-in, cash pickup reaches completed in operations", { tag: "@pilot-pickup" }, async ({ browser, page, context }) => {
   await page.goto(`${clientOrigin}/ordina`);
   await expect(page.getByRole("heading", { name: "La tua prossima pizza." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Consegna e pagamento", exact: true })).toHaveCount(0);
@@ -179,7 +179,7 @@ test("delivery reuses an older cart and recovers the original checkout request",
 
   await page.goto(`${clientOrigin}/ordina`);
   await page.goto(`${clientOrigin}/ordina/checkout`);
-  await expect(page.getByRole("region", { name: "Garanzia prezzi", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Verifica del carrello", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Conferma gli aggiornamenti", exact: true }).click();
   const address = page.getByLabel("Indirizzo completo", { exact: true });
   await expect(address).toHaveValue(savedAddress.text);
@@ -213,7 +213,7 @@ test("the live admin sidebar switches tools and restricts store management to su
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.goto(adminOrigin);
   const navigation = page.getByRole("navigation", { name: "Navigazione admin" });
-  const sections = ["Dashboard", "Ordini", "Menu", "Magazzino", "Marketing", "Analytics & AI", "Consegne", "Integrazioni", "Profilo"];
+  const sections = ["Dashboard", "Ordini", "Menu", "Magazzino", "Clienti", "Marketing", "Analytics & AI", "Consegne", "Integrazioni", "Profilo"];
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await expect(navigation.getByRole("link")).toHaveText(sections);
 
@@ -382,7 +382,7 @@ test("admin sidebar restores every section and the active store after reload", a
   await expect(selector).toHaveValue("roma");
   for (const [label, path] of [
     ["Ordini", "ordini"], ["Menu", "menu"], ["Magazzino", "magazzino"],
-    ["Marketing", "marketing"], ["Analytics & AI", "analytics"], ["Consegne", "consegne"],
+    ["Clienti", "clienti"], ["Marketing", "marketing"], ["Analytics & AI", "analytics"], ["Consegne", "consegne"],
     ["Integrazioni", "integrazioni"], ["Profilo", "profilo"], ["Dashboard", "dashboard"]
   ]) {
     await page.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: label, exact: true }).click();

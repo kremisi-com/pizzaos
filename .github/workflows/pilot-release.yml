@@ -18,6 +18,10 @@ env:
   PIZZAOS_EXPECTED_ENVIRONMENT: test
 
 jobs:
+  web:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/pilot-web.yml
+
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -73,7 +77,7 @@ jobs:
       - run: pnpm --filter @pizzaos/checkout-api build
 
   migrate:
-    needs: verify
+    needs: [verify, web]
     runs-on: ubuntu-latest
     environment: Production
     timeout-minutes: 10

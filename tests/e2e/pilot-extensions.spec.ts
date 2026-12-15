@@ -7,7 +7,7 @@ const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3102"
 const clientApi = `${clientOrigin}/api/pilot/v1/pilot`;
 const adminApi = `${adminOrigin}/api/pilot/v1/pilot`;
 
-test("operator enables a rider, resolves a delivery issue and completes one canonical cash sale", async ({ browser, context }) => {
+test("operator enables a rider, resolves a delivery issue and completes one canonical cash sale", { tag: "@pilot-delivery" }, async ({ browser, context, page }) => {
   test.setTimeout(120_000);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
   const operationsContext = await browser.newContext(); const riderContext = await browser.newContext();
@@ -23,27 +23,37 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     expect(initialAnalyticsResponse.ok()).toBe(true);
     const initialAnalytics = await initialAnalyticsResponse.json() as PilotAnalyticsReport;
 
-    // Prepare through public checkout/order endpoints; the extensions are exercised in the browser below.
-    const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: null, notes: "Citofono pilota",
-      address: { text: "Via del Pilota 7, Roma", latitude: 41.9, longitude: 12.5 },
-      lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }] };
-    const quotation = await context.request.post(`${clientApi}/quote`, { headers: { origin: clientOrigin }, data: { cart } });
-    expect(quotation.ok()).toBe(true);
-    const quote = await quotation.json() as IndividualQuote;
-    expect(quote.totalCents).toBe(1000);
-    const checkout = await context.request.post(`${clientApi}/checkouts`, { headers: { origin: clientOrigin },
-      data: { cart, fingerprint: quote.fingerprint, phone: "+39 3331234567", method: "cash", idempotencyKey: `rider-e2e-${Date.now()}` } });
+    const address = { text: "Via del Pilota 7, Roma", latitude: 41.9, longitude: 12.5 };
+    await page.route("**/v1/pilot/stores/roma/delivery-address-search", route =>
+      route.fulfill({ json: [{ kind: "address", ...address }] }));
+    await page.goto(`${clientOrigin}/ordina`);
+    await page.getByLabel("Scegli la sede").selectOption("roma");
+    await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await page.getByRole("link", { name: /^Carrello/ }).click();
+    await page.getByRole("link", { name: /Vai al checkout/ }).click();
+    await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
+    await page.getByLabel("Indirizzo completo", { exact: true }).fill("Via del Pilota 7");
+    await page.getByRole("option", { name: address.text, exact: true }).click();
+    await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
+    const submitted = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
+    const checkout = await submitted;
     expect(checkout.ok()).toBe(true);
     const { order } = await checkout.json() as IndividualCheckoutResult;
-    for (const action of ["accept", "prepare", "ready"]) {
-      const response = await operationsContext.request.post(`${adminApi}/orders/${order.id}/actions`, { headers: { origin: adminOrigin }, data: { action } });
-      expect(response.ok(), action).toBe(true);
-    }
+    expect(order.quote.totalCents).toBe(1000);
+    await page.getByRole("link", { name: "Segui l'ordine", exact: true }).click();
 
     const operations = await operationsContext.newPage();
     await operations.goto(`${adminOrigin}/operazioni`);
     await expect(operations.getByLabel("Negozio Attivo", { exact: true })).toHaveValue("roma");
     const navigation = operations.getByRole("navigation", { name: "Navigazione admin" });
+    await navigation.getByRole("link", { name: "Ordini", exact: true }).click();
+    await operations.getByRole("button", { name: `Apri ordine ${order.id} di Alice`, exact: true }).click();
+    const detail = operations.getByRole("article").filter({ hasText: order.id });
+    for (const name of ["Accetta ordine", "Inizia preparazione", "Segna pronto"]) {
+      await detail.getByRole("button", { name, exact: true }).click();
+    }
     await navigation.getByRole("link", { name: "Consegne", exact: true }).click();
     await operations.getByLabel("Email rider").fill("rider@example.test");
     await operations.getByLabel("Nome rider").fill("Rider Pilota");
@@ -65,7 +75,7 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     const riderList = await riderContext.request.get(`${adminApi}/rider/deliveries`);
     expect(riderList.ok()).toBe(true);
     const dto = (await riderList.json() as RiderDelivery[]).find(item => item.orderId === order.id);
-    expect(dto).toMatchObject({ cashDueCents: 1000, address: { text: cart.address?.text } });
+    expect(dto).toMatchObject({ cashDueCents: 1000, address: { text: address.text } });
     expect(await riderList.text()).not.toMatch(/customerId|providerIntentId|refundId|alice@example.test|fingerprint|"stock"/);
     const rawAction = await riderContext.request.post(`${adminApi}/orders/${order.id}/actions`, { headers: { origin: adminOrigin }, data: { action: "dispatch" } });
     expect(rawAction.status()).toBe(403);
@@ -95,6 +105,7 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     await expect(riderPage.getByRole("button", { name: /completa/i })).toBeVisible();
     await riderPage.getByRole("button", { name: /completa/i }).click();
     await expect(riderPage.getByText("Via del Pilota 7, Roma", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("article", { name: `Ordine ${order.id}`, exact: true }).getByText("Completato", { exact: true })).toBeVisible();
 
     const customerOrders = await context.request.get(`${clientApi}/orders`);
     expect(customerOrders.ok()).toBe(true);
