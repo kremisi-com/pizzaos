@@ -28,6 +28,26 @@
           "digest": "edd41f66b691692378f6817b7a29c4817438550f495ae3ba97278c85bceb7171"
         }
       ]
+    },
+    {
+      "feature": "P0-2 · Conferma del telefono verificato",
+      "reason": "Solo il cliente nella sessione del profilo o del completamento dopo login può confermare il recapito. La scadenza ripristina il modulo senza invii automatici. Nessuna nuova azione MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/customer-profile/account-panels.tsx",
+          "digest": "67acaa6953874fa62927d8eab5c7284812f72879576d915be827714ba6733b01"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/contact-completion-screen.tsx",
+          "digest": "378710b7cda8804d9b4b28a6dab48b2fa571c1872403eec9eea656b965f221e0"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/phone-verification-fields.tsx",
+          "digest": "41799ded367c56caf36ff1969ad1d664f3137cfbfc877021eaa7ef2efc827d1a"
+        }
+      ]
     }
   ]
 }
