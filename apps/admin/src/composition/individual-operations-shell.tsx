@@ -452,7 +452,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         outOfStockBehavior={store.outOfStockBehavior} refreshVersion={catalogUpdates}
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
-      {tab !== "catalog" && (creating || store) && <StoreConfiguration key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
+      {tab !== "catalog" && (creating || store) && <StoreConfiguration planningHref={!creating && storeId ? operationalBoardHref(storeId, true)+"#pianificazione" : undefined} key={creating ? "new" : `${storeId}:${tab}:${configurationVersion}`}
         store={creating ? emptyStore : store ?? emptyStore} isNew={creating} section={tab} busy={busy}
         orderingDomain={orderingDomain} canPublish={session.superadmin && (!isPlatformContext || creating || restaurantState.overview?.registrationId === null)}
         loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({

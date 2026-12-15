@@ -4,6 +4,14 @@ Il [laboratorio locale](../../../scripts/delivery-lab/README.md) confronta ipote
 
 Owner: checkout-api per ordine, riserve e avanzamento; modulo consegne per assegnazioni e problemi; admin/rider per le interazioni. Copre F12–F14 e D17/D18/D36/D49/D54/D57/D58. Esiste un solo ordine autorevole condiviso con cliente, [pagamenti](customer-ordering-and-payment.md), [promozioni](promotions-and-loyalty.md) ed [email](operational-emails.md).
 
+## Pianificazione della sede
+
+In Regole l'operatore configura reparti, minuti e dimensione del lotto, gruppi condivisi, velocità di riserva, margine, preparazione, limiti di carico, età massima, soste e tappe. Attivazione esplicita dopo aver impostato almeno un reparto. Settimana dal lunedì e sostituzioni per data nel fuso sede con pizzaioli, turni anche parziali, reparti indisponibili, ritardo e quantità esterne sul reparto predefinito. Il ripristino elimina solo la deroga selezionata. Turni dello stesso rider non sovrapposti, fine 00:00 a fine giornata. Nessun rider pianificato lascia il ritiro disponibile se c'è capacità in cucina.
+
+Il servizio stima l'inserimento in un giro ancora disponibile oppure una partenza separata, considerando tempo di carico e rientro. Per la prenotazione usa distanze in linea d'aria e velocità di riserva. La bacheca aggiorna la proposta con i tempi stradali disponibili e segnala i rischi. La quantità in borsa è stimata in unità di prodotto, inclusi i componenti dei Menu. Un ritardo non riscrive la promessa. L'operatore conserva l'ultima parola sullo spostamento e sulla partenza. Le aggiunte in pagamento impediscono lo spostamento. L'assenza di un piano euristico non dimostra l'impossibilità matematica.
+
+La bacheca usa lo stato corrente dei reparti e dei rider. Il controllo preventivo di capacità e la sequenza operativa restano stime distinte. I dati del laboratorio esterno non vengono caricati in servizio.
+
 ## Percorso principale
 
 Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile «Ordine di gruppo ancora in corso»: la pizzeria consulta scelte/riserve e rimborsa quote o intero gruppo, senza accettare o preparare. Solo la conferma finale autenticata del creatore avvia il percorso sotto. Dopo invio il rimborso per quota conserva la comanda e restituisce il denaro al finanziatore effettivo; l'annullamento completo restituisce tutti i pagamenti. I contanti dovuti escludono sempre gli anticipi carta. I gruppi aperti non scadono: la pizzeria può annullarli e liberare le riserve tramite rimborso.

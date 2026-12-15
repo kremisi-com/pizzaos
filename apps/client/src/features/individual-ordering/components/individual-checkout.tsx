@@ -20,6 +20,7 @@ interface IndividualCheckoutProps {
   cart: IndividualCart;
   store: IndividualStore | null;
   session: IndividualSession | null;
+  preview?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   quote: IndividualQuote | null;
   phone: string;
   method: "cash" | "card";
@@ -55,7 +56,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
+export function IndividualCheckout({ preview, api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange, readyForSubmission = true, contextReady = true,
   pricing, pricesBlocked = false, lineAmounts }: IndividualCheckoutProps) {
@@ -146,7 +147,7 @@ export function IndividualCheckout({ api, cart, store, session, quote, phone, me
             locate={api.locateDeliveryAddress} disabled={frozen} onChange={address => onChange({ ...cart, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
+          <OrderSlotSelect store={store} advice={preview ?? quote?.planningAdvice} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onChange({ ...cart, slotId, flexibleSlotId })} onFocus={onCatalogRefresh} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => onChange({ ...cart, notes: event.target.value })} /></label>
         </fieldset>

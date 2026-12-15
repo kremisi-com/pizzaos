@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, InjectOptions } from "fastify";
 import type {
@@ -25,7 +26,7 @@ import type { OrderingRepository } from "./ordering-contract";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { createOrderingService } from "./ordering-service";
 import { phoneVerificationSchemaSql } from "./phone-verification";
-import { cart, customer, fixture, operator, outsider, rider, root, store } from "./promotions/promotions.test-fixture";
+import { cart, customer, otherCustomer, fixture, operator, outsider, rider, root, store } from "./promotions/promotions.test-fixture";
 
 const actors = [root, operator, outsider, customer, rider];
 const baseUrl = "/v1/pilot/stores/store-a/operational-board";
@@ -283,6 +284,47 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     expect((await f.canonical(delivery.id)).status).toBe("accepted");
   });
 
+  it("consiglia il giro vicino successivo senza sostituire Appena possibile",async()=>{
+    const f=await setup([{id:"slot",startsAt:"2030-01-01T12:30:00Z",endsAt:"2030-01-01T15:00:00Z",capacity:1}]);
+    const assigned=await f.delivery.inviteRider(root,"store-a",rider.email,rider.name);
+    const {settings}=await f.readSettings();
+    const day={...emptyPlanningDay(),shifts:[{riderId:assigned.id,from:720,until:1020}]};
+    await f.configure({
+      riders:{expected:[],value:[{riderId:assigned.id,vehicle:"bike"}]},
+      planning:{expected:settings.planning!,value:{...defaultDeliveryPlanning(),enabled:true,age:40}},
+      week:{expected:settings.week!,value:Array.from({length:7},()=>day)}
+    });
+    const target=cart({mode:"delivery",address:{...address,latitude:45.005},slotId:null,lines:[line("a")]});
+    const catalog=await f.service.catalog("store-a");
+    const reserved=catalog.slots[4]!;
+    await f.accept({...target,slotId:reserved.id});
+    const quote=await f.service.quote(target,otherCustomer);
+    expect(quote.slotId).toBe(catalog.slots[0]!.id);
+    expect(quote.planningAdvice?.suggested).toContain(catalog.slots[5]!.id);
+    expect(quote.planningAdvice?.suggested).not.toContain(quote.slotId);
+  });
+
+  it("suggerisce la consegna nel turno parziale e anticipa il rientro rispetto alla fine fascia", async()=>{
+    const f=await setup([{id:"slot",startsAt:"2030-01-01T12:30:00Z",endsAt:"2030-01-01T13:30:00Z",capacity:1}]);
+    const assigned=await f.delivery.inviteRider(root,"store-a",rider.email,rider.name);
+    const {settings}=await f.readSettings();
+    const day={...emptyPlanningDay(),shifts:[{riderId:assigned.id,from:780,until:825},{riderId:assigned.id,from:839,until:855}]};
+    const policy={...defaultDeliveryPlanning(),enabled:true,bag:1};
+    await f.configure({
+      riders:{expected:[],value:[{riderId:assigned.id,vehicle:"bike"}]},
+      planning:{expected:settings.planning!,value:policy},
+      week:{expected:settings.week!,value:Array.from({length:7},()=>day)}
+    });
+    const target=cart({mode:"delivery",address:{...address,latitude:45},slotId:null,lines:[line("a")]});
+    const quote=await f.service.quote(target,customer);
+    expect(quote.planningAdvice?.suggested).toContain(quote.slotId);
+    await expect(f.service.quote({...target,lines:[{...line("a"),quantity:2}]},customer)).rejects.toMatchObject({code:"slot_unavailable"});
+    const order=await f.accept(target);
+    const plan=await f.board();
+    expect(plan.runs[0]?.orderIds).toContain(order.id);
+    expect(Date.parse(plan.runs[0]!.departureAt)).toBeLessThan(Date.parse("2030-01-01T12:45:00Z"));
+  });
+
   it("conferma la partenza di un giro pronto solo sul piano corrente e recupera la stessa richiesta", async () => {
     const f = await setup();
     const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
@@ -417,6 +459,33 @@ describe.skipIf(!database)("contratto HTTP operativo con persistenza per entità
     if (!admin) return;
     try { await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); }
     finally { await admin.end(); }
+  });
+
+  it("serializza finestre diverse sullo stesso forno e protegge le prenotazioni dopo la disattivazione", async()=>{
+    const api=writer.service;
+    const storeId="store-b";
+    const current=await api.catalog(storeId,root);
+    await api.saveStore(root,{...store(storeId),configurationRevision:current.configurationRevision,slots:[{...slot,capacity:1}]});
+    const board=api.operationalBoard!;
+    const settings=(await board.setup(root,storeId)).settings;
+    const planning={...defaultDeliveryPlanning(),enabled:true,normal:5,flexible:10,step:5,margin:0,age:4};
+    await board.saveSettings(root,storeId,{
+      departments:{expected:[],value:[{...fryer,minutes:5,batchSize:1}]},
+      defaultDepartmentId:{expected:null,value:fryer.id},planning:{expected:settings.planning!,value:planning}
+    });
+    const catalog=await api.catalog(storeId);
+    const id=catalog.plannedWindows!.flexible[0]!.id;
+    await pools[1].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')",[otherCustomer.id,"+393331234567"]);
+    const second=createOrderingService({...writer.options,repository:createOrderingRuntimeRepository(pools[1],{async admit(attemptId){return {runId:attemptId};}})});
+    const requests=await Promise.all([
+      writer.checkoutInput(cart({storeId,slotId:id,flexibleSlotId:id,lines:[line("cent")]})),
+      writer.checkoutInput(cart({storeId,slotId:catalog.slots[0]!.id,lines:[line("a")]}),"cash",otherCustomer)
+    ]);
+    const results=await Promise.allSettled([api.checkout(customer,requests[0]),second.checkout(otherCustomer,requests[1])]);
+    expect(results.filter(result=>result.status==="fulfilled")).toHaveLength(1);
+    expect(results.find(result=>result.status==="rejected")).toMatchObject({reason:{code:"slot_unavailable"}});
+    await board.saveSettings(root,storeId,{planning:{expected:planning,value:{...planning,enabled:false}}});
+    expect((await api.catalog(storeId)).slots[0]!.capacity).toBe(0);
   });
 
   it("conserva i campi indipendenti e impedisce due avvii sul gruppo condiviso anche da processi diversi", async () => {

@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Independent behavior from checkout-timing REQUIREMENTS.md and CONTRACT_DESIGN.md.
+import { defaultDeliveryPlanning } from "@pizzaos/domain";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { GroupFulfillment, IndividualCart } from "@pizzaos/domain";
@@ -88,6 +89,28 @@ describe("sconto flessibile dopo coupon e premi", () => {
 });
 
 describe("quote gruppo già pagate e sconto flessibile", () => {
+  it("pianifica tutto il gruppo e applica il prezzo della sede solo al residuo",async()=>{
+    const f=await flexibleFixture();
+    const group=await f.prepaidGroup();
+    const api=f.service.operationalBoard!;
+    const {settings}=await api.setup(operator,"store-a");
+    const dep={id:"oven",name:"Forno",capacityGroup:"oven",minutes:5,batchSize:1};
+    await api.saveSettings(operator,"store-a",{
+      departments:{expected:[],value:[dep]},defaultDepartmentId:{expected:null,value:"oven"},
+      planning:{expected:settings.planning!,value:{...defaultDeliveryPlanning(),enabled:true,discount:10,age:4,margin:0}}
+    });
+    const id=(await f.service.catalog("store-a")).plannedWindows!.flexible[0]!.id;
+    const selection={...fulfillment,slotId:id,flexibleSlotId:id};
+    const request={revision:group.revision,fulfillment:selection};
+    await expect(f.groups.quote(own,group.id,request)).rejects.toMatchObject({code:"slot_unavailable"});
+    await api.saveSettings(operator,"store-a",{departments:{expected:[dep],value:[{...dep,batchSize:2}]}});
+    const result=await f.groups.quote(own,group.id,request);
+    expect(result).toMatchObject({prepaidCents:800,remainingCents:720,quote:{flexibleDiscountCents:80}});
+    const submit={...request,fingerprint:result.quote.fingerprint,phone:"3331234567",method:"cash" as const,idempotencyKey:"planned"};
+    const {order}=await f.groups.checkout(own,group.id,submit);
+    expect(order.settlement?.remainingCents).toBe(720);
+    expect((await f.groups.checkout(own,group.id,submit)).order.id).toBe(order.id);
+  });
   it("lascia 800 prepagati e sconta soltanto gli 800 residui di 24 centesimi", async () => {
     const f = await flexibleFixture(); const group = await f.prepaidGroup();
     const quote = await f.groups.quote(own, group.id, { revision: group.revision, fulfillment });

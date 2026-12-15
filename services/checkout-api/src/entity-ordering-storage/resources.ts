@@ -66,6 +66,11 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
     const maintenanceEdit = selection.kind === "maintenance" && ["cleanup", "import"].includes(selection.operation);
     const edit = maintenanceEdit || (selection.kind === "operational-board" && selection.operation === "settings") || selection.kind === "store" && !["workspace", "access", "ingredient-preview"].includes(selection.operation);
     add(mapRef("stores", storeId), edit ? "exclusive" : "shared");
+    if (object(object(object(stores[storeId]).operationalSettings).planning).enabled === true &&
+        ["checkout","order","group","operational-board"].includes(selection.kind)) {
+      add({ namespace: "ordering-production", id: storeId });
+      add({ namespace: "ordering-rider-list", id: storeId }, "shared");
+    }
     const awarding = selection.kind === "customer-of-month" && selection.operation === "award";
     add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");

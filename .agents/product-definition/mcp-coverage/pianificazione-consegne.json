@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Pianificazione di cucina e consegne",
+      "reason": "Regole e turni sono gestiti dal pannello autorizzato della sede. Il checkout ricalcola disponibilità e suggerimenti attraverso il contratto ordini. Non vengono aggiunte operazioni MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "959beb5cf3d6eddb33a2616816c49816854e938d5859bcd036f90c7abf2fcee7"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "d413746d89f1a59f280cc73b454ab8b3cebe373a98c4cf9d081211bdb9f1a12d"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
+          "digest": "a9b273fee77fb7bfc2dfeda4f5a9d498883a6a402e5f02f31ec6cfef40e70a63"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/planning-fields.tsx",
+          "digest": "ea2b4fc9549269f147a4466364a7fad16251e1371274de21bd9e321abdfa87c6"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "4ea87b75d06d07a902da83eea87aa5c6afcf45c8fa2479a06e88e2b65b8af75b"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "516bc992e91bfcedead9513b96c9e918c7ea2da317bdb946a5c73103ae2b46d6"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "1dc39fe025bd571b559618849c488d454a6c676a8d5ce31bb83cd167095afc1d"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "3361373b0ff0c45d768d8fcd3029c34dd5eead37341dffb61a48971ea9586f93"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-slot-select.tsx",
+          "digest": "7496539b6fa3cf98c56969d5a78b2fb8aaff2dfc703f108bd214ed6bb4b80e98"
+        },
+        {
+          "path": "apps/client/src/features/promotions/index.tsx",
+          "digest": "c258eda8b3a34bed99de84ee07c86be4ad8aa633ba411f6b15bb966c182fcaca"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "daadbd89bb852a35008cd65fbf39383389e377abb61f5f5195ba07ba1d7b5b12"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "986ac40e77d119cf4c0b26779dcf1b564b0c87294ee7c10d4ae5fa5cb167b391"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-planning.ts",
+          "digest": "02145f759afb4e505463d60e60013c9c8e49ef1da56285e1fe99c392cc67d3ce"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "ebe6f75f41d2cf4026330570f5caab5ad9d1488033847ce0759ed22049549369"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "4d9a2105f40543f8751ff864853ff88b928cc3e480bad6820b6d670b1019e864"
+        },
+        {
+          "path": "services/checkout-api/src/flexible-pricing.ts",
+          "digest": "27d72db4e8e0b3a5f9d391f9b9279063879e55f3e670b3b6202f235f6d11bd58"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "7b8b0879cdcdb79dab9dd79ecc4d18d69128afd168ab40720e6289c718b58ecc"
+        },
+        {
+          "path": "services/checkout-api/src/operational-planning.ts",
+          "digest": "1081f27b933c77fb3f1ff90936bb4fb4923e7c0fdc7db9394ac2d3e66eff3738"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "5e6020285a51f8200c8e600c3eca39e2734679686bee9eb75ff75d3bc9ade10d"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "ed272015740dd7246de70761bd23c7f9d54614f403f70b278e4aaea8969616e2"
+        },
+        {
+          "path": "services/checkout-api/src/planning-time.ts",
+          "digest": "e17b447dde19be2b6154216765b9bfbfb2171e6a04d7730758fdc65378ca122c"
+        }
+      ]
+    }
+  ]
+}

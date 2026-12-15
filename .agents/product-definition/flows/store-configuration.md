@@ -1,5 +1,9 @@
 # Configurazione della sede e magazzino
 
+## Regole di pianificazione
+
+Profilo → Fasce orarie e capacità collega alle [regole operative della sede](operations-and-delivery.md#pianificazione-della-sede). Un solo editor e un solo comando di salvataggio per impostazioni, reparti, turni ed eccezioni. Il contratto OperationalSettingsPatch accetta modifiche intenzionali expected/value distinte per planning, week ed exceptions. L'omissione mantiene il campo, null non è valido. L'array settimanale e il calendario delle eccezioni sono ciascuno un'unità di conflitto. Rimozioni di rider o reparti eliminano contestualmente i riferimenti di pianificazione. La transazione verifica autorizzazione, aspettative e validità incrociata. Salvataggio esplicito, bozze intatte se il comando fallisce, rilettura in caso di esito incerto. Il salvataggio del Profilo non sostituisce le regole operative.
+
 ## Preparazione abituale degli ingredienti
 
 Andrea approva il 4 dicembre 2026 tre modalità per ingrediente: **In cottura** (default), **Post cottura**, **A parte**. I tre comandi sono accanto a Possibile extra e Visualizza Utilizzi, con stato selezionato accessibile. A parte indica la consegna in contenitore separato; non compare una didascalia aggiuntiva. La scelta salva subito con il normale lifecycle del Magazzino, senza cambiare scorta, allergeni o configurazione extra. Le ricette senza deroga ereditano il valore corrente; una deroga del singolo prodotto si gestisce nel Menu e resta indipendente.

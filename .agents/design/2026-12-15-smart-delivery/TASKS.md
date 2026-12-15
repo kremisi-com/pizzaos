@@ -1,0 +1,3 @@
+- [x] **admin**: configurazione con patch atomiche, turni, serate ed eccezioni.
+- [x] **checkout-api**: disponibilità, approvazione autorevole del carrello e piano operativo.
+- [x] **client**: presentazione delle promesse e delle proposte individuali e di gruppo.

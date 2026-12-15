@@ -111,6 +111,32 @@ test("Ordini apre la vista della sede, mostra otto comande e filtra reparti e av
   await expect(page).toHaveURL(`${admin}${orders}?sede=roma`);
 });
 
+test("imposta la pianificazione della sede, salva una serata e rilegge le regole",async({context,page})=>{
+  await context.addCookies([{name:"pizzaos-e2e-actor",value:"operator",url:admin}]);
+  await page.goto(`${admin}${boardUrl}/regole?sede=roma`);
+  const enabled=page.getByLabel("Pianificazione di cucina e consegne");
+  await expect(enabled).toBeVisible();
+  if (!await page.getByLabel("Minuti per lotto").count()) {
+    await page.getByRole("button",{name:"Aggiungi reparto"}).click();
+    await page.getByLabel("Reparto",{exact:true}).fill("Forno");
+    await page.getByLabel("Minuti per lotto").fill("5");
+    await page.getByLabel("Unità per lotto").fill("6");
+  }
+  await enabled.check();
+  await page.getByLabel("Sconto flessibile (%)").fill("7");
+  await page.getByLabel("Solo per la data").fill("2030-01-02");
+  await page.getByLabel("Pizzaioli").fill("3");
+  await page.getByRole("button",{name:"Salva regole"}).click();
+  await expect(page.getByText("Configurazione salvata.",{exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(enabled).toBeChecked();
+  await expect(page.getByLabel("Sconto flessibile (%)")).toHaveValue("7");
+  await page.getByRole("button",{name:"02/01/2030"}).click();
+  await expect(page.getByLabel("Pizzaioli")).toHaveValue("3");
+  await page.getByRole("button",{name:"Ripristina settimana tipo"}).click();
+  await expect(page.getByLabel("Pizzaioli")).toHaveValue("1");
+});
+
 test("dopo un esito incerto rilegge l'ordine prima di offrire il prossimo comando", async ({ context, page }) => {
   const pending = card(4, "Elisa");
   const started: OperationalBoardOrder = {

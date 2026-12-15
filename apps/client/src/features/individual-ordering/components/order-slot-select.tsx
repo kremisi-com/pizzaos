@@ -16,8 +16,9 @@ function UnavailableSlots() {
   </>;
 }
 
-export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocus, detailed = false }: {
+export function OrderSlotSelect({ store, advice, value, flexibleSlotId, onChange, onFocus, detailed = false }: {
   store: IndividualStore | null;
+  advice?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   value: string | null;
   flexibleSlotId?: string;
   onChange: (value: string | null, flexibleSlotId?: string) => void;
@@ -30,11 +31,15 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
   const [calendarOpen, setCalendarOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const slots = store?.slots ?? [];
+  const hints = advice;
+  const projected = store?.plannedWindows;
+  const source = projected && flexibleSlotId !== undefined ? projected.flexible : store?.slots ?? [];
+  const allowed = hints && new Set(hints.available);
+  const slots = allowed ? source.map(slot=>allowed.has(slot.id)?slot:{...slot,capacity:0}) : source;
   useEffect(() => {
     if (!store) return;
     const now = Date.now();
-    const nextClosing = Math.min(...store.slots.map(slot => Date.parse(slot.endsAt ?? slot.startsAt)).filter(end => end > now));
+    const nextClosing = Math.min(...store.slots.map(slot => Date.parse(store.plannedWindows ? slot.startsAt : slot.endsAt ?? slot.startsAt)).filter(end => end > now));
     if (!Number.isFinite(nextClosing)) return;
     // Browsers and Node clamp overflowing delays to 1ms; distant windows must not spin.
     const timer = setTimeout(() => setClock(Date.now()), Math.min(nextClosing - now + 1, 2_147_483_647));
@@ -55,7 +60,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
     };
   }, [calendarOpen]);
 
-  const upcoming = slots.filter(slot => Date.parse(slot.endsAt ?? slot.startsAt) > Math.max(clock, Date.now()));
+  const upcoming = slots.filter(slot => Date.parse(projected ? slot.startsAt : slot.endsAt ?? slot.startsAt) > Math.max(clock, Date.now()));
   const acceptingOrders = Boolean(store?.acceptingOrders);
   const firstAvailable = upcoming.filter(slot => slot.capacity > 0).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
   const option = (slot: (typeof upcoming)[number]) => <option key={slot.id} value={slot.id} disabled={!acceptingOrders || slot.capacity === 0}>
@@ -90,9 +95,15 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
     return full.charAt(0).toUpperCase() + full.slice(1);
   };
   const mode = flexibleSlotId !== undefined ? "flexible" : value === null ? "asap" : "scheduled";
+  const asapAvailable = projected && mode === "flexible"
+    ? store.slots.some(slot => slot.capacity > 0 && Date.parse(slot.startsAt) > Math.max(clock, Date.now())
+      && (!allowed || allowed.has(slot.id)))
+    : Boolean(firstAvailable);
   const daySlots = selectedDay ? groups.get(selectedDay) ?? [] : [];
   const choices: { first: (typeof upcoming)[number]; second?: (typeof upcoming)[number] }[] = [];
-  if (mode === "flexible") {
+  if (mode === "flexible" && projected) {
+    for (const first of daySlots) choices.push({ first, second: first });
+  } else if (mode === "flexible") {
     for (let index = 0; index < daySlots.length - 1; index++) {
       const first = daySlots[index]!;
       const second = daySlots[index + 1]!;
@@ -111,9 +122,9 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
         else if (event.target.value === "flexible") onChange("", "");
         else onChange("");
       }}>
-      <option value="asap" disabled={!acceptingOrders || !upcoming.some(slot => slot.capacity > 0)}>Appena possibile</option>
+      <option value="asap" disabled={!acceptingOrders || !asapAvailable}>Appena possibile</option>
       <option value="scheduled">Scegli orario</option>
-      <option value="flexible">Orario flessibile - 3% sconto</option>
+      <option value="flexible">Orario flessibile{(projected?.discount ?? 3) > 0 ? ` - ${projected?.discount ?? 3}% sconto` : ""}</option>
     </select></label>
     {store && (mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
     {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato prima dell&apos;invio dell&apos;ordine.</>
@@ -134,7 +145,7 @@ export function OrderSlotSelect({ store, value, flexibleSlotId, onChange, onFocu
             <input type="radio" name={`${id}-slot`} value={first.id} checked={checked} disabled={disabled} onFocus={onFocus}
               onChange={() => second ? onChange(first.id, second.id) : onChange(first.id)} />
             <span className={styles.check} aria-hidden="true">✓</span>
-            <span>{label}{full ? <small>Al completo</small> : null}</span>
+            <span>{label}{full ? <small>Al completo</small> : hints?.suggested.includes(first.id) ? <small>Consigliata</small> : null}</span>
           </label>;
         })}
       </div>

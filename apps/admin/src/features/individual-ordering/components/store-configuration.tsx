@@ -28,6 +28,7 @@ interface ConfigurationDraft { store: IndividualStore; confirmation?: string; co
 interface ConfigurationChange { draft: IndividualStore; original: IndividualStore; confirmation?: string; recordedConfirmation?: string; }
 
 interface StoreConfigurationProps {
+  planningHref?: string;
   store: IndividualStore;
   isNew: boolean;
   section: StoreConfigurationSection;
@@ -50,7 +51,7 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
+function StoreConfigurationForm({ planningHref, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
@@ -357,6 +358,7 @@ function StoreConfigurationForm({ store, isNew, section, busy, orderingDomain, c
     </fieldset>}
 
     {(isNew || section === "profile") && <fieldset disabled={busy && !automatic}><legend>Fasce orarie e capacità</legend>
+      {planningHref && <a href={planningHref}>Pianificazione di cucina e consegne</a>}
       <WeeklyOrderCalendar schedule={draft.orderSchedule ?? createDefaultWeeklyOrderSchedule()}
         protectedDates={store.protectedOrderDates ?? []} timeZone={draft.timeZone ?? "Europe/Rome"}
         onChange={schedule => update("orderSchedule", schedule)} />

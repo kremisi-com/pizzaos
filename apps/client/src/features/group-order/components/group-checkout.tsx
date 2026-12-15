@@ -20,6 +20,7 @@ interface GroupCheckoutProps {
   sessionLoading: boolean;
   sessionError: string;
   fulfillment: GroupFulfillment;
+  preview?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   quote: GroupQuote | null;
   estimate: number | null;
   prepaidCents: number;
@@ -46,7 +47,7 @@ interface GroupCheckoutProps {
 }
 
 /** Presentation only: the group owner retains authoritative revisions and payment transitions. */
-export function GroupCheckout({ group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
+export function GroupCheckout({ preview, group, store, session, sessionLoading, sessionError, fulfillment, quote, estimate, prepaidCents,
   phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true, pricesBlocked = false }: GroupCheckoutProps) {
   const id = useId();
@@ -96,7 +97,7 @@ export function GroupCheckout({ group, store, session, sessionLoading, sessionEr
             locate={individualApi.locateDeliveryAddress} disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
+          <OrderSlotSelect store={store} advice={preview ?? quote?.quote.planningAdvice} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onFulfillment({ ...fulfillment, slotId, flexibleSlotId })} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={fulfillment.notes}
             onChange={event => onFulfillment({ ...fulfillment, notes: event.target.value })} /></label>
