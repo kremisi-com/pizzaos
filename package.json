@@ -13,6 +13,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "vitest run",
+    "lab:delivery": "python -B scripts/delivery-lab/report.py",
+    "lab:delivery:test": "python -B -m unittest discover -s scripts/delivery-lab",
     "test:workspaces": "turbo run test",
     "architecture:check": "node scripts/check-architecture.mjs && node --test scripts/check-architecture.test.mjs",
     "e2e": "node scripts/e2e-poc.mjs",

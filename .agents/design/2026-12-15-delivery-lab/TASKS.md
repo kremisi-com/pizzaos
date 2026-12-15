@@ -1,0 +1,1 @@
+- [x] **delivery-lab**: importazione locale, simulazione, confronto, visualizzazione e verifica indipendente.

@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="it">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+  />
+  <title>PizzaOS · Simulazione</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f3ed;
+      color: #173b36;
+      font: 15px/1.5 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      width: min(1120px, 94%);
+      margin: 32px auto;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0 0 10px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 46px);
+      letter-spacing: -0.05em;
+    }
+    h2 {
+      font-size: 19px;
+    }
+    small,
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #49635b;
+    }
+    .bar,
+    .controls,
+    .grid,
+    .cards {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .bar {
+      justify-content: space-between;
+    }
+    .controls {
+      margin: 18px 0;
+    }
+    label {
+      flex: 1;
+    }
+    select,
+    button {
+      font: inherit;
+      padding: 10px;
+      border: 1px solid #ccd7cb;
+      border-radius: 10px;
+      background: white;
+      color: inherit;
+      cursor: pointer;
+    }
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      font-size: 15px;
+    }
+    button {
+      background: #176350;
+      color: white;
+      min-width: 106px;
+    }
+    section,
+    .cards > div {
+      background: white;
+      border: 1px solid #e1e4dc;
+      border-radius: 17px;
+      padding: 20px;
+      margin: 8px 0;
+    }
+    .grid {
+      align-items: stretch;
+    }
+    .grid section {
+      flex: 1;
+      min-width: 0;
+    }
+    .cards > div {
+      flex: 1;
+      padding: 13px;
+      min-width: 122px;
+    }
+    strong {
+      font-size: 27px;
+      display: block;
+      letter-spacing: -0.04em;
+    }
+    input {
+      flex: 1;
+      min-width: 100px;
+      accent-color: #e37440;
+    }
+    #clock {
+      font-size: 26px;
+      font-weight: 700;
+    }
+    #map {
+      display: block;
+      max-height: 335px;
+      width: 100%;
+      background: #102f2d;
+      border-radius: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      text-align: right;
+      padding: 9px;
+      border-bottom: 1px solid #e4e9e2;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    th {
+      font-size: 12px;
+    }
+    tr.selected {
+      background: #e2f2da;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    #list {
+      max-height: 255px;
+    }
+    .tag {
+      border-radius: 16px;
+      background: #fbe2cd;
+      color: #843c1a;
+      padding: 5px 12px;
+      font-size: 13px;
+    }
+    #capacity {
+      height: 13px;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #e8ede7;
+      margin: 8px 0 14px;
+    }
+    #fill {
+      height: 100%;
+      background: #ea7840;
+    }
+    @media (max-width: 730px) {
+      .grid {
+        display: block;
+      }
+      .controls label {
+        flex: 1 1 45%;
+      }
+      section {
+        padding: 14px;
+      }
+      .cards {
+        gap: 4px;
+      }
+      .cards > div {
+        margin: 2px;
+      }
+      .bar {
+        gap: 8px;
+      }
+    }
+  </style>
+  <main>
+    <div class="bar">
+      <b>PizzaOS &nbsp; / &nbsp; Laboratorio</b
+      ><span class="tag">Simulazione locale · Geografia sintetica</span>
+    </div>
+    <h1>Cucina e consegne</h1>
+    <p id="intro"></p>
+    <div class="controls">
+      <label>Giorno di servizio<select id="day"></select></label>
+      <label>Strategia<select id="mode"></select></label
+      ><label>Geografia simulata<select id="seed"></select></label>
+    </div>
+    <section>
+      <div class="bar">
+        <button id="play">Riproduci</button
+        ><input
+          id="time"
+          type="range"
+          aria-label="Minuto della giornata"
+        /><span id="clock"></span>
+      </div>
+      <small
+        >Un secondo equivale a cinque minuti. Il piano mostra solo gli ordini
+        ricevuti fino al minuto selezionato.</small
+      >
+    </section>
+    <div class="cards" id="cards"></div>
+    <div class="grid">
+      <section>
+        <h2>Giri dei rider</h2>
+        <svg
+          id="map"
+          viewBox="-175 -160 350 320"
+          role="img"
+          aria-label="Posizioni simulate rispetto al locale"
+        ></svg>
+        <small
+          >Centro bianco · locale. Linee tratteggiate · giri futuri. Punti
+          arancio · rider in viaggio. Le direzioni sono casuali.</small
+        >
+      </section>
+      <section>
+        <h2 id="busy"></h2>
+        <div id="capacity"><div id="fill"></div></div>
+        <p id="riders"></p>
+        <h2>Operazioni in corso e previste</h2>
+        <div class="scroll" id="list"></div>
+        <small id="missing"></small>
+      </section>
+    </div>
+    <section>
+      <h2>Confronto a fine giornata</h2>
+      <p>
+        Stessi arrivi e stessa geografia. L’ultima riga include anche i ritiri
+        senza orario.
+      </p>
+      <div class="scroll" id="daily"></div>
+    </section>
+    <section>
+      <h2>Intero campione · tutte le geografie</h2>
+      <p id="audit"></p>
+      <p>
+        Mediane separate per indicatore. Tra parentesi il minimo e il massimo
+        degli ordini pianificati.
+      </p>
+      <div class="scroll" id="weekly"></div>
+    </section>
+    <section>
+      <h2>Come leggere le prove</h2>
+      <p id="params"></p>
+      <p>
+        Gli orari confermati diventano l’inizio di finestre ipotetiche. I ritiri
+        devono essere pronti all’inizio. Singoli usa un giro per consegna.
+        Coppie e Flessibile consentono due tappe, anche ripianificando prima di
+        iniziare. Proposta confronta partenze della finestra a +0, +15 e +30
+        minuti e ipotizza che il cliente accetti la scelta. Ritiri +20 ipotizza
+        il ritiro 20 minuti dopo l’arrivo della richiesta.
+      </p>
+      <p>
+        Le distanze dal locale sono osservate. Le direzioni, le tratte fra
+        clienti e i tempi sono simulati. Gli ordini senza piano non sono rifiuti
+        storici. Non si può dedurre la puntualità reale, il risparmio o il
+        valore dello sconto.
+      </p>
+    </section>
+  </main>
+  <script>
+    const data = /*DATA*/ null;
+    const $ = (id) => document.getElementById(id),
+      runs = data.runs,
+      cfg = data.cfg;
+    const clock = (m) =>
+      String(Math.floor(m / 60)).padStart(2, "0") +
+      ":" +
+      String(m % 60).padStart(2, "0");
+    const fmt = (n) => n.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+    const fill = (id, items) =>
+      items.forEach(([key, label]) => $(id).add(new Option(label, key)));
+    const days = Object.keys(runs.at(-1).trials[0]);
+    fill(
+      "day",
+      days.map((d) => [d, d.split("-").reverse().join("/")]),
+    );
+    fill(
+      "mode",
+      runs.map((r, i) => [i, r.label]),
+    );
+    fill(
+      "seed",
+      runs[0].trials.map((_, i) => [i, "Scenario " + (i + 1)]),
+    );
+    $("mode").value = 1;
+    $("day").value = days.reduce((a, b) =>
+      (runs[1].trials[0][b]?.summary.n || 0) >
+      (runs[1].trials[0][a]?.summary.n || 0)
+        ? b
+        : a,
+    );
+    $("intro").textContent =
+      data.count +
+      " ordini · " +
+      data.pizzas +
+      " pizze · " +
+      data.missing +
+      " ritiri senza orario. Dati di domanda reali, esecuzione simulata.";
+    $("params").textContent =
+      "Forno da " +
+      cfg.oven +
+      " pizze ogni " +
+      cfg.cycle +
+      " minuti, preparazione " +
+      cfg.prep +
+      " min. " +
+      cfg.shifts.length +
+      " rider (" +
+      cfg.shifts.map((s) => s.map(clock).join("–")).join(", ") +
+      "), borsa da " +
+      cfg.bag +
+      ", " +
+      cfg.speed +
+      " km/h, sosta " +
+      cfg.stop +
+      " min. Età massima della prima pizza all’ultima tappa " +
+      cfg.age +
+      " min.";
+    const table = (heads, rows) =>
+      "<table><thead><tr>" +
+      heads.map((h) => "<th>" + h + "</th>").join("") +
+      "</tr></thead><tbody>" +
+      rows
+        .map(
+          ([ok, ...cells]) =>
+            '<tr class="' +
+            (ok ? "selected" : "") +
+            '">' +
+            cells.map((v) => "<td>" + v + "</td>").join("") +
+            "</tr>",
+        )
+        .join("") +
+      "</tbody></table>";
+    function comparison(week) {
+      return table(
+        [
+          "Strategia",
+          "Pianificati",
+          "Pizze",
+          "Consegne",
+          "Giri",
+          "Coppie",
+          "Km",
+          "Minuti rider",
+          "Fasce spostate",
+          "Età max · min",
+        ],
+        runs.map((r, i) => {
+          const values = (k) =>
+            (week ? r.trials : [r.trials[$("seed").value]])
+              .map((t) =>
+                (week ? Object.values(t) : [t[$("day").value]]).reduce(
+                  (a, d) =>
+                    k === "age"
+                      ? Math.max(a, d?.summary[k] || 0)
+                      : a + (d?.summary[k] || 0),
+                  0,
+                ),
+              )
+              .sort((a, b) => a - b);
+          const med = (k) => {
+            const a = values(k);
+            return fmt(
+              (a[Math.floor(a.length / 2)] +
+                a[Math.floor((a.length - 1) / 2)]) /
+                2,
+            );
+          };
+          const s = values("served");
+          return [
+            i === $("mode").selectedIndex,
+            r.label,
+            med("served") +
+              "/" +
+              med("n") +
+              (week ? " (" + s[0] + "–" + s.at(-1) + ")" : ""),
+            ...[
+              "pizzas",
+              "home",
+              "tours",
+              "pairs",
+              "km",
+              "minutes",
+              "changes",
+              "age",
+            ].map(med),
+          ];
+        }),
+      );
+    }
+    const origin = [0, 0];
+    function map(trips, now, scale) {
+      let svg = [40, 80, 120]
+        .map((r) => '<circle r="' + r + '" fill="none" stroke="#31514b"/>')
+        .join("");
+      const xy = (p) => p.map((x) => x * scale).join(",");
+      for (const t of trips.filter((t) => t.rider >= 0 && t.end > now)) {
+        const points = [origin, ...t.points, origin],
+          active = t.depart <= now;
+        svg +=
+          '<polyline points="' +
+          points.map(xy).join(" ") +
+          '" fill="none" stroke="' +
+          (active ? "#ffbf76" : "#84baa4") +
+          '" stroke-dasharray="' +
+          (active ? "none" : "4 4") +
+          '"/>';
+        for (const p of t.points)
+          svg +=
+            '<circle cx="' +
+            p[0] * scale +
+            '" cy="' +
+            p[1] * scale +
+            '" r="3" fill="#bbebd1"/>';
+        if (active) {
+          const stops = [t.depart, ...t.visits, t.end];
+          let i = 1;
+          while (stops[i] <= now) i++;
+          const start = stops[i - 1] + (i > 1 ? cfg.stop : 0);
+          const fraction = Math.max(
+            0,
+            (now - start) / Math.max(1, stops[i] - start),
+          );
+          const p = points[i].map(
+            (x, j) =>
+              scale * (points[i - 1][j] + (x - points[i - 1][j]) * fraction),
+          );
+          svg +=
+            '<circle cx="' +
+            p[0] +
+            '" cy="' +
+            p[1] +
+            '" r="6" fill="#ff803f"/><text fill="white" x="' +
+            (p[0] + 7) +
+            '" y="' +
+            p[1] +
+            '">R' +
+            (t.rider + 1) +
+            "</text>";
+        }
+      }
+      $("map").innerHTML = svg + '<circle r="5" fill="white"/>';
+    }
+    let day, timer;
+    function render() {
+      const now = +$("time").value;
+      $("clock").textContent = clock(now);
+      const frame = day.frames.filter((f) => f[0] <= now).at(-1);
+      const trips = (frame?.[2] || [])
+        .map((i) => day.plans[i])
+        .sort((a, b) => a.depart - b.depart);
+      const seen = day.orders.filter((o) => o[1] <= now),
+        missed = seen.filter((o) => day.missed.includes(o[0]));
+      const active = trips.filter(
+        (t) => t.rider >= 0 && t.depart <= now && now < t.end,
+      );
+      const busy = trips
+        .flatMap((t) => t.batches)
+        .reduce(
+          (n, [a, k]) => n + (a <= now && now < a + cfg.cycle ? k : 0),
+          0,
+        );
+      $("busy").textContent = "Forno · " + busy + " / " + cfg.oven + " pizze";
+      $("fill").style.width = (100 * busy) / cfg.oven + "%";
+      $("riders").textContent =
+        active.length +
+        " rider in giro su " +
+        cfg.shifts.filter(([a, b]) => a <= now && now < b).length +
+        " in turno";
+      $("cards").innerHTML = [
+        ["Ricevuti", seen.length],
+        ["Pizze richieste", seen.reduce((s, o) => s + o[3], 0)],
+        ["Senza piano", missed.length],
+        ["Giri doppi", trips.filter((t) => t.ids.length > 1).length],
+        ["Km pianificati", fmt(trips.reduce((a, t) => a + t.km, 0))],
+      ]
+        .map(
+          ([k, v]) =>
+            "<div><small>" + k + "</small><strong>" + v + "</strong></div>",
+        )
+        .join("");
+      $("list").innerHTML = table(
+        ["Servizio", "Pizze", "Uscita", "Tappe", "Rientro"],
+        trips
+          .filter((t) => t.end >= now)
+          .map((t) => [
+            t.start <= now,
+            t.rider < 0 ? "Ritiro" : "Rider " + (t.rider + 1),
+            t.load,
+            clock(t.depart),
+            t.visits.map(clock).join(" → "),
+            t.rider < 0 ? "–" : clock(t.end),
+          ]),
+      );
+      $("missing").textContent = missed.length
+        ? "Senza piano · " +
+          missed.map((o) => clock(o[2]) + " (" + o[3] + " pizze)").join(", ")
+        : "";
+      map(
+        trips,
+        now,
+        135 /
+          Math.max(
+            1,
+            ...day.orders.map((o) => (o[4] ? Math.hypot(...o[4]) : 0)),
+          ),
+      );
+    }
+    function pause() {
+      clearInterval(timer);
+      timer = null;
+      $("play").textContent = "Riproduci";
+    }
+    function change(reset) {
+      pause();
+      day = runs[$("mode").value].trials[$("seed").value][$("day").value] || {
+        orders: [],
+        frames: [],
+        plans: [],
+        missed: [],
+      };
+      const time = $("time"),
+        ref = runs.at(-1).trials[0][$("day").value].orders;
+      time.min = Math.max(0, Math.min(...ref.map((o) => o[1])) - 5);
+      time.max = 1440;
+      if (reset)
+        time.value = Math.max(
+          +time.min,
+          Math.floor(
+            ref.map((o) => o[2]).sort((a, b) => a - b)[
+              Math.floor(ref.length / 2)
+            ] - 10,
+          ),
+        );
+      const [n, a, m] = Object.values(runs[0].trials[$("seed").value]).reduce(
+        (acc, d) => acc.map((v, i) => v + d.audit[i]),
+        [0, 0, 0],
+      );
+      $("audit").textContent =
+        "Con una soglia ipotetica di " +
+        data.limit +
+        " ordini al quarto d’ora, " +
+        a +
+        " su " +
+        n +
+        " passerebbero il controllo. Fra questi, " +
+        m +
+        " resterebbero senza piano con giri singoli nella geografia selezionata.";
+      $("daily").innerHTML = comparison(false);
+      $("weekly").innerHTML = comparison(true);
+      render();
+    }
+    $("day").onchange = () => change(true);
+    $("mode").onchange = $("seed").onchange = () => change(false);
+    $("time").oninput = render;
+    $("play").onclick = () => {
+      if (timer) return pause();
+      const t = $("time");
+      if (+t.value >= 1440) t.value = t.min;
+      $("play").textContent = "Pausa";
+      timer = setInterval(() => {
+        t.value = +t.value + 1;
+        render();
+        if (+t.value >= 1440) pause();
+      }, 200);
+    };
+    change(true);
+  </script>
+</html>

@@ -1,5 +1,7 @@
 # Operazioni, preparazione e consegne
 
+Il [laboratorio locale](../../../scripts/delivery-lab/README.md) confronta ipotesi su forno, turni, suggerimenti e abbinamenti. Rimane esterno al servizio operativo. Non cambia disponibilità, promesse o partenze. I risultati simulati non attestano prestazioni online.
+
 Owner: checkout-api per ordine, riserve e avanzamento; modulo consegne per assegnazioni e problemi; admin/rider per le interazioni. Copre F12–F14 e D17/D18/D36/D49/D54/D57/D58. Esiste un solo ordine autorevole condiviso con cliente, [pagamenti](customer-ordering-and-payment.md), [promozioni](promotions-and-loyalty.md) ed [email](operational-emails.md).
 
 ## Percorso principale
