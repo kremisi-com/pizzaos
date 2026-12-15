@@ -1,3 +1,4 @@
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { ContactCompletionScreen } from "../features/identity/components/contact-completion-screen";
@@ -14,6 +15,33 @@ function fixture(phone = "") {
 }
 
 describe("telefono dopo l'accesso", () => {
+  it("propone solo il salvataggio fino alla scadenza della prova e non reinvia SMS", async () => {
+    const phone = "+393332222222";
+    const api = { session: async () => ({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] }) };
+    const contactApi = { get: async () => ({ phone: "", availableChannels: ["sms" as const] }), save: vi.fn() };
+    const pending = { id: "sms", phone, expectedPhone: "", channel: "sms", status: "pending",
+      expiresAt: new Date(Date.now() + 600_000).toISOString(), resendAt: new Date(Date.now() + 60_000).toISOString() } as const;
+    const verificationApi = { start: vi.fn().mockResolvedValue(pending), get: vi.fn(), check: vi.fn().mockResolvedValue({ ...pending, status: "approved" }) };
+    renderDom(<ContactCompletionScreen api={api} contactApi={contactApi} verificationApi={verificationApi} returnTo="/ordina/checkout" onContinue={vi.fn()} />);
+    fireEvent.change(await screen.findByRole("textbox", { name: /Telefono/ }), { target: { value: phone } });
+    fireEvent.click(screen.getByRole("button", { name: /Ricevi il codice via SMS/ }));
+    fireEvent.change(await screen.findByLabelText(/Codice di verifica/), { target: { value: "123456" } });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.useFakeTimers();
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Verifica codice" })); });
+      const save = screen.getByRole<HTMLButtonElement>("button", { name: "Salva telefono" });
+      expect(save.disabled).toBe(false);
+      expect(screen.queryByRole("button", { name: "Verifica di nuovo" })).toBeNull();
+      expect(screen.getByText(/Telefono verificato/)).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+      expect(save.disabled).toBe(true);
+      expect(screen.getByRole("button", { name: /Ricevi il codice via SMS/ })).toBeTruthy();
+      expect(verificationApi.start).toHaveBeenCalledTimes(1);
+      expect(contactApi.save).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+
   it("Google e magic link tornano al completamento con il percorso del checkout", () => {
     const markup = renderToStaticMarkup(<SignInScreen returnTo="/ordina/checkout" />);
     const page = new DOMParser().parseFromString(markup, "text/html");

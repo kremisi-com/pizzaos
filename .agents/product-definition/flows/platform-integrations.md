@@ -14,7 +14,7 @@ Il controllo comune di passaggio a operativo riepiloga modalità e requisiti sen
 
 ## Verifica del numero cliente
 
-Completamento dopo login e profilo propongono WhatsApp tramite Meta Cloud API come canale principale. «Non ho WhatsApp» o «Non ricevi il codice? Prova via SMS» aprono il canale SMS tramite Twilio Verify, senza invio automatico: serve un clic esplicito dopo il cooldown condiviso di 60 secondi. Solo SMS disponibile: flusso SMS diretto. Nessun canale disponibile: indisponibilità senza invii. La disponibilità deriva da requisiti e modalità server; destinatario e policy sono ricontrollati a ogni scrittura. La verifica restituisce una prova, senza salvare il contatto. Nel profilo nome, telefono e prima nascita mantengono la conferma unica. Il numero precedente resta valido fino al salvataggio. Il servizio normalizza il candidato internazionale; senza prefisso usa +39. La prova è privata e legata ad account, numero e telefono atteso originali.
+Completamento dopo login e profilo propongono WhatsApp tramite Meta Cloud API come canale principale. «Non ho WhatsApp» o «Non ricevi il codice? Prova via SMS» aprono il canale SMS tramite Twilio Verify, senza invio automatico: serve un clic esplicito dopo il cooldown condiviso di 60 secondi. Solo SMS disponibile: flusso SMS diretto. Nessun canale disponibile: indisponibilità senza invii. La disponibilità deriva da requisiti e modalità server; destinatario e policy sono ricontrollati a ogni scrittura. La verifica restituisce una prova, senza salvare il contatto. Finché la prova è valida per il numero mostrato, profilo e completamento dopo login mostrano la conferma senza proporre una seconda verifica. Alla scadenza prima del salvataggio ripresentano la richiesta del codice senza inviarlo automaticamente. Nel profilo nome, telefono e prima nascita mantengono la conferma unica. Il numero precedente resta valido fino al salvataggio. Il servizio normalizza il candidato internazionale; senza prefisso usa +39. La prova è privata e legata ad account, numero e telefono atteso originali.
 
 L’ambiente è quello del runtime. Anche se una prova di un altro ambiente fosse presente nello stesso archivio, lettura, replay, controllo e consumo rispondono con forbidden prima di riconciliare il provider o modificare il contatto. Un nuovo invio non sostituisce prove di un altro ambiente. I database restano separati.
 
@@ -65,6 +65,14 @@ Modello `pizzaos_verifica_telefono` inviato per il controllo in WhatsApp Manager
 
 ### Evidenza diretta Twilio Verify
 
-Nella console Limited trial, un solo SMS di prova al destinatario verificato. Dopo l’inserimento del codice da parte del destinatario, Twilio ha confermato `channel: sms`, `status: approved` e `valid: true`. Verifiche gratuite residue al controllo 39 su 40. Nessun passaggio al piano a consumo. La console mostra un Service SID di prova. L’utilizzo dal backend PizzaOS resta da verificare.
+Nella console Limited trial, un solo SMS di prova al destinatario verificato. Dopo l’inserimento del codice da parte del destinatario, Twilio ha confermato `channel: sms`, `status: approved` e `valid: true`. Verifiche gratuite residue al controllo 39 su 40. Nessun passaggio al piano a consumo. La console mostra un Service SID di prova.
 
-Restano aperti gli invii OTP dal pilota PizzaOS per WhatsApp e SMS, il salvataggio del contatto e la verifica online del checkout.
+### Evidenza dal pilota PizzaOS
+
+[Rilascio 8dff8add](https://github.com/kremisi-com/pizzaos/actions/runs/49591888945), ambiente applicativo test. Twilio SMS in collaudo con un solo destinatario autorizzato. Limite giornaliero 2, costo interno 1 centesimo USD e budget mensile 2 centesimi USD. Sono contatori interni. Spesa reale autorizzata zero, nessun upgrade.
+
+Dal profilo un solo SMS richiesto e ricevuto. Reinvio bloccato per 60 secondi e conferma disabilitata prima della verifica. Dopo il codice, conferma esplicita e risposta «Modifiche salvate». Profilo ricaricato senza nuova richiesta. Controllo aggregato sul database test con una sola verifica Twilio approvata al primo tentativo, prova consumata e numero corrispondente al contatto verificato.
+
+Con un solo articolo temporaneo, il checkout ha mostrato lo stesso telefono senza richiedere un altro codice. Stato «Riepilogo verificato. Puoi confermare l'ordine.» e comando di invio abilitato. Articolo rimosso e carrello tornato vuoto. Nessun ordine o pagamento. Resta aperto il percorso OTP WhatsApp dal pilota.
+
+La successiva rimozione dell'azione di nuova verifica durante la validità della prova è coperta localmente dai test del profilo e del completamento dopo login, inclusa la scadenza senza reinvio automatico. Il collaudo online sopra descritto precede questa modifica.

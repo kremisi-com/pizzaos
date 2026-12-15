@@ -1,8 +1,8 @@
 "use client";
 import { PizzaLoading } from "@/features/loading";
 import type { CustomerBilling, CustomerAccountProfile, CustomerProfileApi, PhoneVerification, PhoneVerificationApi } from "@pizzaos/domain";
-import { useCallback, useRef, useState } from "react";
-import { PhoneVerificationFields } from "../identity/components/phone-verification-fields";
+import { useCallback, useRef } from "react";
+import { PhoneVerificationFields, usePhoneProof } from "../identity/components/phone-verification-fields";
 import type { createFieldEditor, FieldEditorSnapshot, FieldMutation } from "./autosave";
 import { useFieldEditor } from "./use-field-editor";
 import styles from "./profile.module.css";
@@ -39,7 +39,7 @@ export function ProfilePersonal({ editor, state, verificationApi, registerPhoneV
   verificationApi?: PhoneVerificationApi;
   registerPhoneVerification?: (phone: string, expectedPhone: string, verification: PhoneVerification) => void;
 }) {
-  const [verified, setVerified] = useState<{ phone: string; expectedPhone: string } | null>(null);
+  const [verified, setVerified] = usePhoneProof();
   const value = state.value; const committed = editor.committed(); const birthConfirmed = Boolean(committed?.birthDate);
   if (!value) return null;
   const fields = ["name", "phone", ...(!birthConfirmed ? ["birthDate" as const] : [])] as const;
@@ -57,12 +57,12 @@ export function ProfilePersonal({ editor, state, verificationApi, registerPhoneV
     <label><span className={styles.fieldLabel}>Telefono per l&apos;ordine<FieldIcon /></span><input type="tel" autoComplete="tel" required maxLength={100} disabled={state.status === "saving"} value={value.phone}
       onChange={event => editor.edit("phone", event.target.value)} /></label>
     <p>Il telefono viene usato per i prossimi ordini.</p>
-    {needsVerification && phoneApproved && <p role="status">Telefono verificato. Conferma per salvare il numero. <button type="button" onClick={() => setVerified(null)}>Verifica di nuovo</button></p>}
+    {needsVerification && phoneApproved && <p role="status">Telefono verificato. Conferma per salvare il numero.</p>}
     {needsVerification && !phoneApproved && verificationApi && <PhoneVerificationFields api={verificationApi} phone={value.phone} expectedPhone={committed?.phone ?? ""}
       channels={value.phoneVerificationChannels} onVerified={verification => {
         registerPhoneVerification?.(verification.phone, committed?.phone ?? "", verification);
         editor.edit("phone", verification.phone);
-        setVerified({ phone: verification.phone, expectedPhone: committed?.phone ?? "" });
+        setVerified(verification);
       }} />}
     <label><span className={styles.fieldLabel}>Data di nascita<FieldIcon locked={birthConfirmed} /></span><input type="date" autoComplete="bday" max={new Date().toLocaleDateString("en-CA")} readOnly={birthConfirmed} disabled={!birthConfirmed && state.status === "saving"}
       value={value.birthDate ?? ""} onChange={event => editor.edit("birthDate", event.target.value || null)} /></label>

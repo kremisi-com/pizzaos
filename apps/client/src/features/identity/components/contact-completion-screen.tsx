@@ -4,7 +4,7 @@ import { PizzaLoading } from "@/features/loading";
 import type { CustomerContactApi, IndividualApi, PhoneVerificationApi, PhoneVerificationChannel } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import styles from "./sign-in.module.css";
-import { PhoneVerificationFields } from "./phone-verification-fields";
+import { PhoneVerificationFields, usePhoneProof } from "./phone-verification-fields";
 
 export function ContactCompletionScreen({ api, contactApi, verificationApi, returnTo, onContinue }: {
   api: Pick<IndividualApi, "session">;
@@ -19,7 +19,7 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const [channels, setChannels] = useState<PhoneVerificationChannel[] | undefined>();
-  const [proof, setProof] = useState<{ phone: string; expectedPhone: string; id: string } | null>(null);
+  const [proof, setProof] = usePhoneProof();
   const baseline = useRef(""); const uncertain = useRef<{ expected: string; value: string } | null>(null); const generation = useRef(0);
   useEffect(() => {
     const mountedGeneration = ++generation.current;
@@ -38,7 +38,7 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
       if (active) { setState("failed"); setError("Telefono salvato non disponibile. Riprova."); }
     });
     return () => { active = false; generation.current = mountedGeneration + 1; };
-  }, [api, contactApi, returnTo, onContinue, retry]);
+  }, [api, contactApi, returnTo, onContinue, retry, setProof]);
 
   async function save() {
     if (saving || !phone.trim()) return;
@@ -80,9 +80,9 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
       <form onSubmit={event => { event.preventDefault(); void save(); }}>
         <label>Telefono per l&apos;ordine<input type="tel" autoComplete="tel" required maxLength={100}
           disabled={saving} value={phone} onChange={event => setPhone(event.target.value)} /></label>
-        {proof?.phone === phone && proof.expectedPhone === baseline.current && <p role="status">Telefono verificato. Conferma per salvare il numero. <button type="button" onClick={() => setProof(null)}>Verifica di nuovo</button></p>}
+        {proof?.phone === phone && proof.expectedPhone === baseline.current && <p role="status">Telefono verificato. Conferma per salvare il numero.</p>}
         {verificationApi && channels !== undefined && !(proof?.phone === phone && proof.expectedPhone === baseline.current) && <PhoneVerificationFields api={verificationApi} phone={phone} expectedPhone={baseline.current} channels={channels}
-          onVerified={verification => { setPhone(verification.phone); setProof({ phone: verification.phone, expectedPhone: baseline.current, id: verification.id }); }} />}
+          onVerified={verification => { setPhone(verification.phone); setProof(verification); }} />}
         <button type="submit" disabled={saving || !phone.trim() || Boolean(verificationApi && channels !== undefined && (!proof || proof.phone !== phone || proof.expectedPhone !== baseline.current))}>{saving ? "Salvataggio…" : "Salva telefono"}</button>
       </form>
     </>}

@@ -4,6 +4,17 @@ import type { PhoneVerification, PhoneVerificationApi, PhoneVerificationChannel,
 import { useEffect, useRef, useState } from "react";
 import styles from "./phone-verification.module.css";
 
+export function usePhoneProof() {
+  const [proof, setProof] = useState<PhoneVerification | null>(null);
+  useEffect(() => {
+    if (!proof) return;
+    const timer = window.setTimeout(() => setProof(current => current === proof ? null : current),
+      Math.max(0, Date.parse(proof.expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [proof]);
+  return [proof, setProof] as const;
+}
+
 export interface PhoneVerificationFieldsProps {
   api: PhoneVerificationApi;
   phone: string;

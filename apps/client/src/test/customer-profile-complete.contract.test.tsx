@@ -124,6 +124,8 @@ describe("profilo mobile completo: contratto indipendente", () => {
     fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /^Verifica codice$/i }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Verifica codice$/i })).toBeNull());
+    expect(screen.getByText(/Telefono verificato/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Verifica di nuovo" })).toBeNull();
     expect(f.state.profile).toMatchObject({ name: "Alice", phone: "3331111111" });
     expect(f.writes).toHaveLength(0);
     expect(name.value).toBe("Alice aggiornata");
