@@ -34,7 +34,7 @@ function pausedRepository(base: EngagementRepository, shouldPause: (kind: string
   return { repository, entered, resume };
 }
 function engagement(repository: EngagementRepository, sender?: CustomerCampaignSender) {
-  return createCustomerEngagementService({ repository, profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0]), now }), directory: createCustomerDirectory(pools[0], commerce.service),
+  return createCustomerEngagementService({ repository, profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now }), directory: createCustomerDirectory(pools[0], commerce.service),
     sender: sender ?? { available: async () => true, send: async () => "sent", reconcile: async () => "uncertain" },
     admit: async () => {}, coupons: createCustomerCouponGateway({ repository: createEntityOrderingRepository(pools[0]), superadminEmails: [root.email], now }), now });
 }
@@ -63,15 +63,15 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
       await pools[0].query("INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at) VALUES($1,$2,$1,$3,$4,'sms','approved','test','fixture',0,now(),now()+interval '10 minutes',now())", [id, alice.id, phone, expected]);
       return id;
     }
-    const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0]), now });
-    const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1]), now });
+    const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now });
+    const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1], { environment: "test" }), now });
     const firstProof = await proof("+393332222222", "3331111111");
     await Promise.all([a.save(alice, { name: { expected: "Alice", value: "Alice aggiornata" } }), b.save(alice, { phone: { expected: "3331111111", value: "+393332222222" }, phoneVerificationId: firstProof })]);
     expect(await b.get(alice)).toMatchObject({ name: "Alice aggiornata", phone: "+393332222222" });
-    expect(await createPostgresCustomerContacts(pools[1]).get(alice.id)).toMatchObject({ phone: "+393332222222", verificationStatus: "verified" });
+    expect(await createPostgresCustomerContacts(pools[1], { environment: "test" }).get(alice.id)).toMatchObject({ phone: "+393332222222", verificationStatus: "verified" });
     expect((await pools[1].query<{ name: string }>("SELECT name FROM users WHERE id=101")).rows[0].name).toBe("Alice aggiornata");
     const secondProof = await proof("+393334444444", "+393332222222");
-    await Promise.all([a.save(alice, { name: { expected: "Alice aggiornata", value: "Nome con contatto legacy" } }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "+393334444444" }, "+393332222222", secondProof)]);
+    await Promise.all([a.save(alice, { name: { expected: "Alice aggiornata", value: "Nome con contatto legacy" } }), createPostgresCustomerContacts(pools[1], { environment: "test" }).save(alice.id, { phone: "+393334444444" }, "+393332222222", secondProof)]);
     expect(await b.get(alice)).toMatchObject({ name: "Nome con contatto legacy", phone: "+393334444444" });
     const results = await Promise.allSettled([a.save(alice, { name: { expected: "Nome con contatto legacy", value: "Prima" } }), b.save(alice, { name: { expected: "Nome con contatto legacy", value: "Seconda" } })]);
     expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
@@ -80,12 +80,12 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     expect((await pools[1].query("SELECT revision FROM realtime_revisions WHERE scope_kind='customer' AND scope_id='101' AND topic='access'")).rows[0]).toBeTruthy();
     const profileProof = await proof("+393335555555", "+393334444444");
     const contactProof = await proof("+393336666666", "+393334444444");
-    const phoneResults = await Promise.allSettled([a.save(alice, { phone: { expected: "+393334444444", value: "+393335555555" }, phoneVerificationId: profileProof }), createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: "+393336666666" }, "+393334444444", contactProof)]);
+    const phoneResults = await Promise.allSettled([a.save(alice, { phone: { expected: "+393334444444", value: "+393335555555" }, phoneVerificationId: profileProof }), createPostgresCustomerContacts(pools[1], { environment: "test" }).save(alice.id, { phone: "+393336666666" }, "+393334444444", contactProof)]);
     expect(phoneResults.filter(result => result.status === "fulfilled")).toHaveLength(1);
     const conflict = phoneResults.find(result => result.status === "rejected");
     expect(conflict?.status === "rejected" ? conflict.reason : null).toMatchObject({ code: "revision_conflict" });
     const actualPhone = (await b.get(alice)).phone;
-    expect(await createPostgresCustomerContacts(pools[1]).save(alice.id, { phone: actualPhone }, "+393334444444")).toMatchObject({ phone: actualPhone, verificationStatus: "verified" });
+    expect(await createPostgresCustomerContacts(pools[1], { environment: "test" }).save(alice.id, { phone: actualPhone }, "+393334444444")).toMatchObject({ phone: actualPhone, verificationStatus: "verified" });
   });
   it("persiste il coupon assegnato nuovo sotto lock configurazione e non lo rende spendibile da altri", async () => {
     const repository = createEntityOrderingRepository(pools[0]); const f = commerce;
@@ -116,7 +116,7 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     const directory = createCustomerDirectory(pools[0], commerce.service);
     const sender = { available: vi.fn(async () => true), send: vi.fn(async () => "uncertain" as const), reconcile: vi.fn(async () => "sent" as const) };
     const admit = vi.fn(async () => undefined);
-    const options = { profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0]), now }), directory, sender, admit, coupons: createCustomerCouponGateway({ repository: createEntityOrderingRepository(pools[0]), superadminEmails: [root.email], now }), now };
+    const options = { profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now }), directory, sender, admit, coupons: createCustomerCouponGateway({ repository: createEntityOrderingRepository(pools[0]), superadminEmails: [root.email], now }), now };
     const a = createCustomerEngagementService({ ...options, repository: createPostgresEngagementRepository(pools[0], { superadminEmails: [root.email] }) });
     const b = createCustomerEngagementService({ ...options, repository: createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] }) });
     await a.savePreferences(bob, "store-a", { email: { expected: false, value: true } });
@@ -139,22 +139,22 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     const outsider: IndividualActor = { id: "104", name: "Estraneo", email: "outsider-profile@example.test" };
     let enter = () => {}; let resume = () => {};
     const entered = new Promise<void>(resolve => { enter = resolve; }); const gate = new Promise<void>(resolve => { resume = resolve; });
-    const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { superadminEmails: [root.email] }), now, authorizeCorrection: async () => { enter(); await gate; } });
+    const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test", superadminEmails: [root.email] }), now, authorizeCorrection: async () => { enter(); await gate; } });
     const correction = a.correctBirthDate(operator, "store-a", "102", { expected: null, value: "1990-02-28" });
     await entered;
     await createPostgresEngagementRepository(pools[1]).transact("preferences", JSON.stringify(["store-a", "102"]), { storeId: "store-a", customerId: "102", preferences: { email: true, push: false } }, document => { document.preferences.email = false; });
     resume(); await expect(correction).rejects.toMatchObject({ code: "forbidden" });
-    expect((await createPostgresCustomerProfiles(pools[1]).read("102", { id: "102", name: "Bob", email: "bob@example.test" })).birthDate).toBeNull();
-    const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1], { superadminEmails: [root.email] }), now, authorizeCorrection: async () => {} });
+    expect((await createPostgresCustomerProfiles(pools[1], { environment: "test" }).read("102", { id: "102", name: "Bob", email: "bob@example.test" })).birthDate).toBeNull();
+    const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1], { environment: "test", superadminEmails: [root.email] }), now, authorizeCorrection: async () => {} });
     await expect(b.correctBirthDate(outsider, "store-a", "101", { expected: "1990-02-28", value: "1990-03-01" })).rejects.toMatchObject({ code: "forbidden" });
     await b.correctBirthDate(operator, "store-a", "101", { expected: "1990-02-28", value: "1990-03-01" });
-    expect((await createPostgresCustomerProfiles(pools[0]).read("101", { id: "101", name: "Alice", email: "alice@example.test" })).birthDate).toBe("1990-03-01");
+    expect((await createPostgresCustomerProfiles(pools[0], { environment: "test" }).read("101", { id: "101", name: "Alice", email: "alice@example.test" })).birthDate).toBe("1990-03-01");
     await pools[0].query("INSERT INTO users(id,name,email) VALUES(105,'Staff','profile-staff@example.test')");
     const staff: IndividualActor = { id: "105", name: "Staff", email: "profile-staff@example.test" };
     await commerce.service.invite(root, "store-a", staff.email);
     let roleEntered = () => {}; let roleResume = () => {};
     const observed = new Promise<void>(resolve => { roleEntered = resolve; }); const roleGate = new Promise<void>(resolve => { roleResume = resolve; });
-    const guarded = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0]), now, authorizeCorrection: async () => { roleEntered(); await roleGate; } });
+    const guarded = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now, authorizeCorrection: async () => { roleEntered(); await roleGate; } });
     const pending = guarded.correctBirthDate(staff, "store-a", "101", { expected: "1990-03-01", value: "1990-03-02" });
     await observed;
     await createEntityOrderingRepository(pools[1]).transact(state => { state.memberships = state.memberships.filter(item => item.storeId !== "store-a" || item.email !== staff.email); }, { kind: "store", operation: "invite", storeId: "store-a", actorId: root.id, actorEmail: root.email });

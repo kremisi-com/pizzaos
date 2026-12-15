@@ -93,7 +93,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
     const memberships = createCustomerMembershipService({ repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
     const directory = createCustomerDirectory(pool, service);
-    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails, phoneVerificationChannels }),
+    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails, phoneVerificationChannels }),
       onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId),
       authorizeCorrection: async (actor, storeId, customerId) => {
         await directory.authorize(actor, storeId);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./provider";
+import { createMetaVerificationSender, readMetaVerificationConfiguration, createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./provider";
 
 const configuration = readPhoneVerificationConfiguration({ TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`, TWILIO_AUTH_TOKEN: "test-server-token", TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}` });
 describe("Twilio Verify adapter", () => {
@@ -35,5 +35,41 @@ describe("Twilio Verify adapter", () => {
     const sms = createTwilioVerificationProvider({ ...configuration, channels: ["sms"] }, request);
     await expect(sms.start("+393331234567", "whatsapp")).rejects.toMatchObject({ code: "invalid_input" });
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("Meta Cloud API", () => {
+  const config = readMetaVerificationConfiguration({
+    META_WHATSAPP_ACCESS_TOKEN: "fixture", META_WHATSAPP_PHONE_NUMBER_ID: "12345",
+    META_WHATSAPP_AUTH_TEMPLATE: "fixture_otp", META_WHATSAPP_API_VERSION: "v23.0",
+    PHONE_VERIFICATION_OTP_SECRET: "x".repeat(32),
+  });
+
+  it("sends the same Italian authentication code in body and copy button", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messages: [{ id: "wamid.fixture" }] }));
+    const result = await createMetaVerificationSender(config, request).send("+393331234567", "012345");
+    expect(result).toEqual({ id: "wamid.fixture" });
+    const [url, options] = request.mock.calls[0]!;
+    expect(url).toBe("https://graph.facebook.com/v23.0/12345/messages");
+    expect(options).toMatchObject({ method: "POST", headers: { Authorization: "Bearer fixture" }, signal: expect.any(AbortSignal) });
+    const parameters = [{ type: "text", text: "012345" }];
+    expect(JSON.parse(String(options?.body))).toEqual({
+      messaging_product: "whatsapp", to: "393331234567", type: "template",
+      template: { name: "fixture_otp", language: { code: "it" }, components: [
+        { type: "body", parameters }, { type: "button", sub_type: "url", index: "0", parameters },
+      ] },
+    });
+  });
+
+  it("blocks missing configuration and sanitizes failed or incomplete receipts", async () => {
+    const request = vi.fn<typeof fetch>();
+    await expect(createMetaVerificationSender(readMetaVerificationConfiguration({}), request).send("+393331234567", "012345")).rejects.toMatchObject({ code: "service_unavailable" });
+    expect(request).not.toHaveBeenCalled();
+    for (const status of [200, 401, 429, 503]) {
+      request.mockResolvedValueOnce(Response.json({ error: "private-payload" }, { status }));
+      await expect(createMetaVerificationSender(config, request).send("+393331234567", "012345")).rejects.toMatchObject({
+        code: "service_unavailable", message: expect.not.stringContaining("private-payload"),
+      });
+    }
   });
 });

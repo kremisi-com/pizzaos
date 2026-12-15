@@ -18,4 +18,6 @@ WhatsApp incerto resta controllabile con il codice ricevuto; dopo scadenza la vi
 
 Consumo della prova nella stessa transazione account del salvataggio, con baseline e scadenza originali. Nuovi checkout validati da `ordering.ts`; legacy e recuperi già avviati preservati. Migrazione esplicita e ripetibile, senza ripetere il backfill legacy; applicare `pnpm migrate` prima del runtime. [Flusso](../../../../.agents/product-definition/flows/platform-integrations.md#verifica-del-numero-cliente).
 
-Le suite esistenti sono riallineate; nuovi scenari e collaudi reali sono rinviati su richiesta. [SDD e scenari residui](../../../../.agents/design/2026-12-11-meta-phone-verification/design.md).
+La lettura controlla l’ambiente prima di interrogare Twilio. Dopo il recupero remoto si ricontrollano scadenza, telefono atteso e tentativo sotto lock account. I repository contatto e profilo ricevono esplicitamente l’ambiente del runtime per il consumo.
+
+Da services/checkout-api, impostare PIZZAOS_TEST_DATABASE_URL sul PostgreSQL locale pizzaos_individual_test e CHECKOUT_ACCEPTANCE_DATABASE_URL sullo stesso database per includere anche le integrazioni. Eseguire `pnpm exec vitest run --config ../../vitest.config.ts src/phone-verification src/platform-integrations`. La suite di accettazione telefono usa la seconda variabile se presente, altrimenti la prima come in CI. [Evidenze e passi del collaudo P0-2](../../../../.agents/product-definition/flows/platform-integrations.md#prove-e-limiti).

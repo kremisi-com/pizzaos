@@ -8,7 +8,7 @@ import { createPostgresCustomerContacts } from "../customer-contact.js";
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "../customer-profile";
 import { databaseSchemaSql } from "../database-schema/schema.js";
 
-const databaseUrl = process.env.CHECKOUT_ACCEPTANCE_DATABASE_URL;
+const databaseUrl = process.env.CHECKOUT_ACCEPTANCE_DATABASE_URL ?? process.env.PIZZAOS_TEST_DATABASE_URL;
 const admin = { id: "acceptance-admin", name: "Amministratore", email: "admin@example.test" };
 const actor = { id: "acceptance-customer", name: "Cliente", email: "customer@example.test" };
 const other = { id: "acceptance-other", name: "Altro cliente", email: "other@example.test" };
@@ -25,6 +25,12 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   let integrations: ReturnType<typeof createPlatformIntegrations>;
   let service: ReturnType<typeof createPhoneVerificationService>;
   let whatsappCode: string;
+  const send = vi.fn(async (_phone: string, code: string): Promise<{ id: string }> => {
+    whatsappCode = code;
+    return { id: randomUUID() };
+  });
+  const network = "127.0.0.1";
+  const meta = () => input({ channel: "whatsapp" });
   let provider: { start: ReturnType<typeof vi.fn<(phone: string, channel: "sms" | "whatsapp") => Promise<{ id: string }>>>; check: ReturnType<typeof vi.fn<(id: string, code: string) => Promise<boolean>>> };
 
   const input = (overrides = {}) => ({ requestId: randomUUID(), phone: candidate, expectedPhone: baseline, channel: "sms" as const, ...overrides });
@@ -55,7 +61,9 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
       start: vi.fn<(phone: string, channel: "sms" | "whatsapp") => Promise<{ id: string }>>().mockImplementation(async () => ({ id: randomUUID() })),
       check: vi.fn(async (_id: string, code: string) => code === "123456"),
     };
-    service = createPhoneVerificationService({ pool, integrations, provider, whatsapp: { send: async (_phone, code) => { whatsappCode = code; return { id: randomUUID() }; } }, otpSecret: "local-test-secret-with-at-least-32-bytes", environment: "test", now: () => now });
+    whatsappCode = "";
+    send.mockClear();
+    service = createPhoneVerificationService({ pool, integrations, provider, whatsapp: { send }, otpSecret: "local-test-secret-with-at-least-32-bytes", environment: "test", now: () => now });
   });
 
   afterEach(async () => {
@@ -84,6 +92,128 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     await expect(service.check(actor, challenge.id, "000000")).rejects.toMatchObject({ code: "invalid_input" });
     expect(await service.get(actor, challenge.id)).toMatchObject({ status: "pending" });
     expect(await service.check(actor, challenge.id, "123456")).toMatchObject({ status: "approved" });
+  });
+
+  it("isolates replay, read and proof consumption by environment", async () => {
+    const request = meta();
+    const first = await service.start(actor, request, network);
+    await service.check(actor, first.id, whatsappCode);
+    const production = createPhoneVerificationService({ pool, provider, integrations, environment: "production", now: () => now });
+    await expect(production.get(actor, first.id)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(production.start(actor, request, network)).rejects.toMatchObject({ code: "forbidden" });
+    const contacts = createPostgresCustomerContacts(pool, { environment: "production", now: () => now });
+    await expect(contacts.save(actor.id, { phone: candidate }, baseline, first.id)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await contacts.get(actor.id)).toMatchObject({ phone: baseline });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])("enforces the last WhatsApp attempt, correct=%s", async correct => {
+    const first = await service.start(actor, meta(), network);
+    expect(whatsappCode).toMatch(/^\d{6}$/);
+    const wrong = whatsappCode === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 4; i++) await expect(service.check(actor, first.id, wrong)).rejects.toMatchObject({ code: "invalid_input" });
+    if (correct) {
+      expect(await service.check(actor, first.id, whatsappCode)).toMatchObject({ status: "approved" });
+    } else {
+      const results = await Promise.allSettled([wrong, wrong].map(code => service.check(actor, first.id, code)));
+      expect(results.map(r => r.status)).toEqual(["rejected", "rejected"]);
+      await expect(service.check(actor, first.id, whatsappCode)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    const row = await pool.query("SELECT otp_digest,check_attempts,status FROM phone_verifications WHERE id=$1", [first.id]);
+    expect(row.rows[0]).toEqual({ otp_digest: null, check_attempts: 5, status: correct ? "approved" : "failed" });
+  });
+
+  it.each(["pending", "uncertain", "approved"])("expires %s WhatsApp at exactly ten minutes", async status => {
+    if (status === "uncertain") send.mockRejectedValueOnce(new Error("timeout"));
+    const first = await service.start(actor, meta(), network);
+    if (status === "approved") await service.check(actor, first.id, whatsappCode);
+    advance(600_000);
+    expect(await service.get(actor, first.id)).toMatchObject({ status: "expired" });
+    await expect(service.check(actor, first.id, whatsappCode)).rejects.toMatchObject({ code: "invalid_input" });
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test", now: () => now });
+    await expect(contacts.save(actor.id, { phone: candidate }, baseline, first.id)).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("accepts a delivered OTP after lost Meta response, charges once and isolates budgets", async () => {
+    await integrations.save(admin, "meta_whatsapp", { monthlyBudgetCents: { expected: 100, value: 10 } });
+    send.mockImplementationOnce(async (_, code) => { whatsappCode = code; throw new Error("timeout"); });
+    const request = meta();
+    const [first, replay] = await Promise.all([service.start(actor, request, network), service.start(actor, request, network)]);
+    expect(replay).toEqual(first);
+    expect(first.status).toBe("uncertain");
+    expect(await service.check(actor, first.id, whatsappCode)).toMatchObject({ status: "approved" });
+    await expect(service.start(actor, { ...request, channel: "sms" }, network)).rejects.toMatchObject({ code: "revision_conflict" });
+    advance(59_999);
+    await expect(service.start(actor, input(), network)).rejects.toMatchObject({ code: "service_unavailable" });
+    advance(1);
+    await expect(service.start(actor, meta(), network)).rejects.toMatchObject({ code: "service_unavailable" });
+    expect(await service.get(actor, first.id)).toMatchObject({ status: "approved" });
+    const second = await service.start(actor, input({ phone: secondCandidate }), network);
+    expect(second.status).toBe("pending");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(provider.start).toHaveBeenCalledTimes(1);
+    expect(await service.get(actor, first.id)).toMatchObject({ status: "superseded" });
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test", now: () => now });
+    await expect(contacts.save(actor.id, { phone: candidate }, baseline, first.id)).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("serializes simultaneous sends from two sessions across channels", async () => {
+    const otherSession = createPhoneVerificationService({ pool, integrations, provider, environment: "test", now: () => now });
+    const result = await Promise.allSettled([service.start(actor, meta(), network), otherSession.start(actor, input({ phone: secondCandidate }), "127.0.0.2")]);
+    expect(result.filter(item => item.status === "fulfilled")).toHaveLength(1);
+    expect(send.mock.calls.length + provider.start.mock.calls.length).toBe(1);
+  });
+
+  it.each(["changed", "expired", "superseded"])("rechecks a %s challenge after late Twilio status recovery", async reason => {
+    let finish!: (value: "approved") => void;
+    const status = vi.fn(() => new Promise<"approved">(resolve => { finish = resolve; }));
+    const session = createPhoneVerificationService({ pool, provider: { ...provider, status }, integrations, environment: "test", now: () => now });
+    const first = await session.start(actor, input(), network);
+    provider.check.mockRejectedValueOnce(new Error("lost"));
+    await expect(session.check(actor, first.id, "123456")).rejects.toMatchObject({ code: "service_unavailable" });
+    const production = createPhoneVerificationService({ pool, provider: { ...provider, status }, integrations, environment: "production" });
+    await expect(production.get(actor, first.id)).rejects.toMatchObject({ code: "forbidden" });
+    expect(status).not.toHaveBeenCalled();
+    const recovery = session.get(actor, first.id);
+    await vi.waitFor(() => expect(status).toHaveBeenCalled());
+    if (reason === "changed") await pool.query("UPDATE customer_ordering_contacts SET phone=$1 WHERE customer_id=$2", [secondCandidate, actor.id]);
+    if (reason === "expired") advance(600_000);
+    if (reason === "superseded") {
+      advance(60_000);
+      await service.start(actor, meta(), network);
+    }
+    finish("approved");
+    const expected = reason === "changed" ? "failed" : reason;
+    expect(await recovery).toMatchObject({ status: expected });
+    expect((await pool.query("SELECT status FROM phone_verifications WHERE id=$1", [first.id])).rows[0]).toEqual({ status: expected });
+    expect(provider.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a late Twilio approval after switching to WhatsApp", async () => {
+    const first = await service.start(actor, input(), network);
+    let release!: (ok: boolean) => void;
+    provider.check.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const checking = service.check(actor, first.id, "123456");
+    await vi.waitFor(() => expect(provider.check).toHaveBeenCalled());
+    advance(60_000);
+    const second = await service.start(actor, meta(), network);
+    release(true);
+    expect(await checking).toMatchObject({ status: "superseded" });
+    expect(await service.get(actor, second.id)).toMatchObject({ status: "pending" });
+  });
+
+  it("never revives a late Meta send or its OTP after an SMS request", async () => {
+    let release!: (result: { id: string }) => void;
+    send.mockImplementationOnce(async (_, code) => { whatsappCode = code; return new Promise(resolve => { release = resolve; }); });
+    const sending = service.start(actor, meta(), network);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    advance(60_000);
+    await service.start(actor, input(), network);
+    release({ id: randomUUID() });
+    const first = await sending;
+    expect(first.status).toBe("superseded");
+    await expect(service.check(actor, first.id, whatsappCode)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(provider.check).not.toHaveBeenCalled();
   });
 
   it("preserves an explicit international country code", async () => {
@@ -129,6 +259,17 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     expect(provider.start).toHaveBeenCalledTimes(2);
   });
 
+  it("requires the Meta allowlist and rechecks suspension before OTP approval", async () => {
+    await expect(service.start(actor, input({ phone: "+393339999999", channel: "whatsapp" }), network)).rejects.toMatchObject({ code: "service_unavailable" });
+    expect(send).not.toHaveBeenCalled();
+    const first = await service.start(actor, meta(), network);
+    await integrations.save(admin, "meta_whatsapp", { mode: { expected: "testing", value: "disabled" } });
+    await expect(service.check(actor, first.id, whatsappCode)).rejects.toMatchObject({ code: "service_unavailable" });
+    expect(await service.get(actor, first.id)).toMatchObject({ status: "pending" });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(provider.start).not.toHaveBeenCalled();
+  });
+
   it("blocks disabled mode and recipients outside the testing allowlist before provider effects", async () => {
     await expect(service.start(actor, input({ phone: "+393339999999" }), "127.0.0.1")).rejects.toMatchObject({ code: "service_unavailable" });
     await integrations.save(admin, "twilio_sms", { mode: { expected: "testing", value: "disabled" } });
@@ -143,16 +284,17 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     expect(provider.check).not.toHaveBeenCalled();
   });
 
-  it.each(["account", "number", "ip"])("enforces the persistent daily %s limit after cooldown", async scope => {
-    await integrations.save(admin, "twilio_sms", { maxDailyAttempts: { expected: 10, value: 1 } });
-    await service.start(actor, input(), "127.0.0.1");
-    advance(60_001);
-    const nextActor = scope === "account" ? actor : other;
-    const nextPhone = scope === "number" ? candidate : secondCandidate;
-    const nextIp = scope === "ip" ? "127.0.0.1" : "127.0.0.2";
-    await expect(service.start(nextActor, input({ phone: nextPhone }), nextIp)).rejects.toMatchObject({ code: "service_unavailable" });
-    expect(provider.start).toHaveBeenCalledTimes(1);
-  });
+  it.each(["account", "number", "ip"].flatMap(scope => ["sms", "whatsapp"].map(channel => ({ scope, channel }))))(
+    "enforces the persistent daily $scope limit after $channel cooldown", async ({ scope, channel }) => {
+      await integrations.save(admin, "twilio_sms", { maxDailyAttempts: { expected: 10, value: 1 } });
+      await service.start(actor, input({ channel }), network);
+      advance(60_001);
+      const nextActor = scope === "account" ? actor : other;
+      const nextPhone = scope === "number" ? candidate : secondCandidate;
+      const nextIp = scope === "ip" ? "127.0.0.1" : "127.0.0.2";
+      await expect(service.start(nextActor, input({ phone: nextPhone }), nextIp)).rejects.toMatchObject({ code: "service_unavailable" });
+      expect(provider.start).toHaveBeenCalledTimes(channel === "sms" ? 1 : 0);
+    });
 
   it.each(["number", "ip"])("atomically shares the daily %s limit between accounts", async scope => {
     await integrations.save(admin, "twilio_sms", { maxDailyAttempts: { expected: 10, value: 1 } });
@@ -207,7 +349,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
   });
 
   it("keeps preexisting phones legacy and rejects new phones on the old save signature", async () => {
-    const contacts = createPostgresCustomerContacts(pool);
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
     expect(await contacts.get(actor.id)).toMatchObject({ phone: baseline, verificationStatus: "legacy" });
     await expect(contacts.save(actor.id, { phone: candidate })).rejects.toMatchObject({ code: "invalid_input" });
     expect(await contacts.get(actor.id)).toMatchObject({ phone: baseline, verificationStatus: "legacy" });
@@ -216,7 +358,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("saves an approved candidate as verified without imposing phone uniqueness", async () => {
     now = new Date();
-    const contacts = createPostgresCustomerContacts(pool);
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
     const first = await service.start(actor, input(), "127.0.0.1");
     await service.check(actor, first.id, "123456");
     expect(await contacts.save(actor.id, { phone: "333 222 2222" }, baseline, first.id)).toMatchObject({ phone: candidate, verificationStatus: "verified" });
@@ -229,7 +371,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("rejects transferred and mismatching proofs without consuming the rightful proof", async () => {
     now = new Date();
-    const contacts = createPostgresCustomerContacts(pool);
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
     const challenge = await service.start(actor, input(), "127.0.0.1");
     await service.check(actor, challenge.id, "123456");
     await expect(contacts.save(other.id, { phone: candidate }, baseline, challenge.id)).rejects.toBeDefined();
@@ -241,7 +383,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("does not consume an approved proof when its contact precondition conflicts", async () => {
     now = new Date();
-    const contacts = createPostgresCustomerContacts(pool);
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
     const challenge = await service.start(actor, input(), "127.0.0.1");
     await service.check(actor, challenge.id, "123456");
     await expect(contacts.save(actor.id, { phone: candidate }, secondCandidate, challenge.id)).rejects.toMatchObject({ code: "revision_conflict" });
@@ -251,7 +393,7 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
 
   it("atomically rejects one of two approved competing contact changes", async () => {
     now = new Date();
-    const contacts = createPostgresCustomerContacts(pool);
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
     const first = await service.start(actor, input(), "127.0.0.1");
     await service.check(actor, first.id, "123456");
     advance(60_001);
@@ -267,11 +409,26 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     expect(await contacts.get(actor.id)).toMatchObject({ phone: secondCandidate, verificationStatus: "verified" });
   });
 
+  it("rolls back the entire profile for a foreign proof and allows its rightful environment to commit", async () => {
+    await pool.query(await databaseSchemaSql());
+    const user = await pool.query<{ id: string }>("INSERT INTO users(name,email) VALUES ($1,$2) RETURNING id::text", [actor.name, actor.email]);
+    const customer = { ...actor, id: user.rows[0]!.id };
+    const profiles = (environment: "test" | "production") => createCustomerProfileService({
+      repository: createPostgresCustomerProfiles(pool, { environment, now: () => now }),
+    });
+    const proof = await service.start(customer, input({ expectedPhone: "", channel: "whatsapp" }), network);
+    await service.check(customer, proof.id, whatsappCode);
+    const patch = { name: { expected: actor.name, value: "Cliente aggiornato" }, phone: { expected: "", value: candidate }, phoneVerificationId: proof.id };
+    await expect(profiles("production").save(customer, patch)).rejects.toMatchObject({ code: "forbidden" });
+    expect(await profiles("test").get(customer)).toMatchObject({ name: actor.name, phone: "" });
+    expect(await profiles("test").save(customer, patch)).toMatchObject({ name: patch.name.value, phone: candidate, phoneVerificationStatus: "verified" });
+  });
+
   it("retains verification channels in the confirmed response to a non-phone profile edit", async () => {
     await pool.query(await databaseSchemaSql());
     const user = await pool.query<{ id: string }>("INSERT INTO users(name,email) VALUES ($1,$2) RETURNING id::text", [actor.name, actor.email]);
     const profileActor = { ...actor, id: user.rows[0]!.id };
-    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { phoneVerificationChannels: async () => ["sms", "whatsapp"] }) });
+    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: "test", phoneVerificationChannels: async () => ["sms", "whatsapp"] }) });
     expect(await profiles.get(profileActor)).toMatchObject({ phoneVerificationChannels: ["sms", "whatsapp"] });
     expect(await profiles.save(profileActor, { name: { expected: actor.name, value: "Cliente aggiornato" } })).toMatchObject({ name: "Cliente aggiornato", phoneVerificationChannels: ["sms", "whatsapp"] });
     expect(await profiles.get(profileActor)).toMatchObject({ name: "Cliente aggiornato", phoneVerificationChannels: ["sms", "whatsapp"] });

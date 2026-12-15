@@ -10,7 +10,7 @@ export interface CustomerContactRepository {
   save(customerId: string, contact: CustomerContact, expectedPhone?: string, verificationId?: string): Promise<CustomerContact>;
 }
 
-export function createPostgresCustomerContacts(pool: Pool, options: { availableChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date } = {}): CustomerContactRepository {
+export function createPostgresCustomerContacts(pool: Pool, options: { environment: "test" | "production"; availableChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date }): CustomerContactRepository {
   async function enrich(value: CustomerContact): Promise<CustomerContact> {
     return options.availableChannels ? { ...value, availableChannels: await options.availableChannels() } : value;
   }
@@ -30,7 +30,7 @@ export function createPostgresCustomerContacts(pool: Pool, options: { availableC
         if (expectedPhone !== undefined && current !== expectedPhone && current !== normalized) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Le tue modifiche sono conservate.");
         if (current === normalized) { await connection.query("COMMIT"); return enrich(saved ?? { phone: current, verificationStatus: "missing" }); }
         if (expectedPhone === undefined) throw new OrderingError("invalid_input", "Rileggi il contatto prima di verificare il nuovo numero.");
-        await consumePhoneVerification(connection, customerId, expectedPhone, normalized, verificationId, options.now?.());
+        await consumePhoneVerification(connection, customerId, expectedPhone, normalized, options.environment, verificationId, options.now?.());
         const result = await connection.query<CustomerContact>(`INSERT INTO customer_ordering_contacts (customer_id, phone, verification_status) VALUES ($1, $2, 'verified')
           ON CONFLICT (customer_id) DO UPDATE SET phone = EXCLUDED.phone, verification_status='verified' RETURNING phone,verification_status AS "verificationStatus"`, [customerId, normalized]);
         await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-contact') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-contact'", [customerId]);

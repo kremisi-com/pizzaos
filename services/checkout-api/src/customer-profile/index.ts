@@ -131,7 +131,7 @@ async function load(connection: Pick<PoolClient, "query">, id: string, fallback:
   const row = saved.rows[0]; if (!row) failure("not_found", "Account non disponibile.");
   return { name: row.name ?? fallback.name, email: row.email, phone: row.phone ?? "", phoneVerificationStatus: row.phoneVerificationStatus ?? "missing", birthDate: row.birthDate ?? null, billing: row.billing ?? null, accessMethods: [...row.accessMethods, ...(emailAccessEnabled ? ["email" as const] : [])] };
 }
-export function createPostgresCustomerProfiles(pool: Pool, options: { emailAccessEnabled?: boolean; superadminEmails?: string[]; phoneVerificationChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date } = {}): CustomerProfileRepository {
+export function createPostgresCustomerProfiles(pool: Pool, options: { environment: "test" | "production"; emailAccessEnabled?: boolean; superadminEmails?: string[]; phoneVerificationChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date }): CustomerProfileRepository {
   return {
     async read(id, fallback) {
       const profile = await load(pool, id, fallback, options.emailAccessEnabled === true);
@@ -151,7 +151,7 @@ export function createPostgresCustomerProfiles(pool: Pool, options: { emailAcces
         const before = stable(document.profile); const previousPhone = document.profile.phone;
         const result = await work(document);
         if (document.profile.phone !== previousPhone) {
-          await consumePhoneVerification(connection, id, document.phoneVerification?.expected ?? previousPhone, document.profile.phone, document.phoneVerification?.id, options.now?.());
+          await consumePhoneVerification(connection, id, document.phoneVerification?.expected ?? previousPhone, document.profile.phone, options.environment, document.phoneVerification?.id, options.now?.());
           document.profile.phoneVerificationStatus = "verified";
         }
         // A correction must retain its operator permission and customer relationship

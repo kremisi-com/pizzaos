@@ -99,7 +99,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     }
     const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
-      customerContacts: createPostgresCustomerContacts(pool, { availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+      customerContacts: createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,

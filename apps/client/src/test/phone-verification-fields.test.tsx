@@ -1,7 +1,7 @@
 import { act } from "react";
 import { cleanupDom as cleanup, domFireEvent as fireEvent, renderDom as render, domScreen as screen, domWaitFor as waitFor } from "@pizzaos/testing";
 import type { PhoneVerification, PhoneVerificationApi } from "@pizzaos/domain";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PhoneVerificationFields } from "../features/identity/components/phone-verification-fields";
 
 const phone = "+393332222222";
@@ -39,9 +39,74 @@ function check(code = "123456") {
   fireEvent.click(buttons[buttons.length - 1]!);
 }
 
-afterEach(cleanup);
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("phone verification fields public UI contract", () => {
+  it("requires an explicit SMS click and preserves the WhatsApp cooldown", async () => {
+    const { api, onVerified } = fixture();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+      render(<PhoneVerificationFields api={api} phone={phone} expectedPhone={expectedPhone} onVerified={onVerified} />);
+      const send = () => screen.getAllByRole("button")[0]!;
+      expect(send().textContent).toContain("WhatsApp");
+      await act(async () => { fireEvent.click(send()); });
+      fireEvent.click(screen.getAllByRole("button")[1]!);
+      expect(send().textContent).toContain("SMS");
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(send().hasAttribute("disabled")).toBe(true);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(send().hasAttribute("disabled")).toBe(false);
+      expect(api.start).toHaveBeenCalledTimes(1);
+      api.start.mockResolvedValueOnce({ ...pending, id: "two", channel: "sms" });
+      await act(async () => { fireEvent.click(send()); });
+      expect(api.start).toHaveBeenLastCalledWith(expect.objectContaining({ phone, expectedPhone, channel: "sms" }));
+      expect(api.start.mock.calls[0]![0].requestId).not.toBe(api.start.mock.calls[1]![0].requestId);
+      expect(onVerified).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("offers SMS without sending automatically and hides controls with no channel", async () => {
+    const props = { ...fixture(), phone, expectedPhone };
+    const { rerender } = render(<PhoneVerificationFields {...props} />);
+    fireEvent.click(screen.getAllByRole("button")[1]!);
+    expect(screen.getAllByRole("button")[0]!.textContent).toContain("SMS");
+    rerender(<PhoneVerificationFields {...props} channels={[]} />);
+    expect(document.querySelector("button")).toBeNull();
+    rerender(<PhoneVerificationFields {...props} channels={["sms"]} />);
+    expect(screen.getAllByRole("button")[0]!.textContent).toContain("SMS");
+    expect(props.api.start).not.toHaveBeenCalled();
+  });
+
+  it("reuses the lost send request and verifies a delivered uncertain Meta OTP", async () => {
+    const props = { ...fixture(), phone, expectedPhone };
+    props.api.start.mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce({ ...pending, status: "uncertain" });
+    render(<PhoneVerificationFields {...props} />);
+    await act(async () => { fireEvent.click(screen.getAllByRole("button")[0]!); });
+    expect(props.api.start).toHaveBeenCalledTimes(1);
+    await request();
+    expect(props.api.start.mock.calls[1]).toEqual(props.api.start.mock.calls[0]);
+    check();
+    await waitFor(() => expect(props.onVerified).toHaveBeenCalledWith(approved));
+    expect(props.api.get).not.toHaveBeenCalled();
+  });
+
+  it("ignores a late recovery read after unmount", async () => {
+    const props = { ...fixture(), phone, expectedPhone };
+    let finish!: (value: PhoneVerification) => void;
+    props.api.start.mockResolvedValueOnce({ ...pending, status: "uncertain" });
+    props.api.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<PhoneVerificationFields {...props} />);
+    await request();
+    fireEvent.click(screen.getAllByRole("button").at(-1)!);
+    expect(props.api.get).toHaveBeenCalledWith(pending.id);
+    cleanup();
+    await act(async () => { finish(approved); });
+    expect(props.onVerified).not.toHaveBeenCalled();
+    expect(props.api.check).not.toHaveBeenCalled();
+  });
+
   it("requests the chosen channel and reports only an approved challenge", async () => {
     const { api, onVerified } = fixture();
     api.start.mockResolvedValue({ ...pending, channel: "whatsapp" });

@@ -16,6 +16,8 @@ Il controllo comune di passaggio a operativo riepiloga modalità e requisiti sen
 
 Completamento dopo login e profilo propongono WhatsApp tramite Meta Cloud API come canale principale. «Non ho WhatsApp» o «Non ricevi il codice? Prova via SMS» aprono il canale SMS tramite Twilio Verify, senza invio automatico: serve un clic esplicito dopo il cooldown condiviso di 60 secondi. Solo SMS disponibile: flusso SMS diretto. Nessun canale disponibile: indisponibilità senza invii. La disponibilità deriva da requisiti e modalità server; destinatario e policy sono ricontrollati a ogni scrittura. La verifica restituisce una prova, senza salvare il contatto. Nel profilo nome, telefono e prima nascita mantengono la conferma unica. Il numero precedente resta valido fino al salvataggio. Il servizio normalizza il candidato internazionale; senza prefisso usa +39. La prova è privata e legata ad account, numero e telefono atteso originali.
 
+L’ambiente è quello del runtime. Anche se una prova di un altro ambiente fosse presente nello stesso archivio, lettura, replay, controllo e consumo rispondono con forbidden prima di riconciliare il provider o modificare il contatto. Un nuovo invio non sostituisce prove di un altro ambiente. I database restano separati.
+
 Il commit contatto/profilo verifica e consuma la prova nella stessa transazione account e aggiorna le revisioni. Un'altra sessione che cambia il telefono invalida la prova precedente. Anche le vecchie API richiedono la prova per un numero cambiato. Nessuna unicità globale telefono. Ordini storici immutati; nuovi checkout controllano il contatto autorevole senza bloccare recuperi già avviati.
 
 La migrazione qualifica una sola volta come legacy contatti preesistenti e numeri recuperabili dallo storico. Legacy significa utilizzabile, non verificato; i contatti nuovi non acquisiscono questa eccezione. La verifica vale tra sedi. Disabilitare invii non revoca numeri utilizzabili ma impedisce di salvare nuovi numeri senza prova.
@@ -24,10 +26,35 @@ RequestId stabile deduplica gli invii. Attesa minima 60 secondi, validità 10 mi
 
 WhatsApp usa codici a sei cifre generati e controllati dal backend; persistenza del solo digest HMAC con segreto server. Controllo, scadenza e tentativi sono atomici. Una consegna non prova il possesso. Invio WhatsApp incerto: un codice valido ricevuto può approvare la richiesta corrente. Ogni nuovo invio ammesso sostituisce atomicamente le prove precedenti non consumate dell’account (`superseded`), anche cambiando canale; risposta tardiva e vecchia prova non possono approvare o salvare il numero. Il PIN eventualmente riutilizzato da Twilio non rende valida la vecchia prova PizzaOS.
 
-Risposta persa dopo commit: rileggere contatto/verifica prima del retry. Esito incerto del provider: nessun invio automatico alternativo; leggere lo stato e consentire nuova richiesta soltanto esplicita dopo il cooldown. Twilio può eliminare una verifica conclusa: 404 non prova il successo e non diventa approvazione. Bozza e numero digitato conservati. Codici e credenziali mai nello storage browser o nei log applicativi.
+Risposta persa dopo commit: rileggere contatto/verifica prima del retry. Esito incerto del provider: nessun invio automatico alternativo; leggere lo stato e consentire nuova richiesta soltanto esplicita dopo il cooldown. Al rientro di una lettura Twilio, checkout-api acquisisce il lock account e ricontrolla la richiesta incerta originale. Una risposta tardiva non può approvare una prova scaduta, sostituita o con telefono di partenza cambiato. Se il provider non conferma alcuno stato, l’esito resta incerto. Twilio può eliminare una verifica conclusa: 404 non prova il successo e non diventa approvazione. Bozza e numero digitato conservati. Codici e credenziali mai nello storage browser o nei log applicativi.
 
 ## Prove e limiti
 
 Suite indipendenti di servizio in `platform-integrations/acceptance.test.ts` e `phone-verification/acceptance.test.ts`; test UI superadmin, widget telefono e contratto profilo. PostgreSQL con schemi isolati su database locale; provider simulati soltanto nei test. Evidenze nel riesame SDD. Nessuna consegna SMS/WhatsApp/email o transazione Stripe online attestata dalle prove locali.
 
-Incremento Meta diretto: [SDD](../../design/2026-12-11-meta-phone-verification/design.md). Suite esistenti riallineate; nuovi scenari di concorrenza/cambio canale e collaudo reale rinviati su richiesta di Andrea. Nessuna credenziale o attivazione esterna effettuata in questo incremento.
+### P0-2 · Risultati locali
+
+[Contratto di origine](../../design/2026-12-11-meta-phone-verification/phone-verification/CONTRACT_DESIGN.md). Test eseguiti con Node 24, PostgreSQL locale e provider simulati. La ricezione è simulata intercettando il codice presso il mittente di test.
+
+| Suite | Comportamento verificato |
+| --- | --- |
+| [Accettazione telefono](../../../services/checkout-api/src/phone-verification/acceptance.test.ts) | OTP Meta, quinto tentativo, scadenza, richieste simultanee, cambio canale e numero, quote condivise e budget distinti, invalidazione, replay e isolamento del profilo e del contatto |
+| [Provider](../../../services/checkout-api/src/phone-verification/provider.test.ts) e [recupero](../../../services/checkout-api/src/phone-verification/recovery.postgres.test.ts) | Template italiano e pulsante, SMS per verifica specifica, errori, esito incerto e risposta tardiva |
+| [Checkout](../../../services/checkout-api/src/phone-verification/ordering.postgres.test.ts) | Entrambi i canali, rifiuto prima del salvataggio, rilettura dopo risposta scartata, singola revisione e ammissione al controllo autorevole del nuovo ordine |
+| [Widget](../../../apps/client/src/test/phone-verification-fields.test.tsx) | Alternativa esplicita, cooldown, recupero con lo stesso identificativo e risposte dopo cambio numero o smontaggio |
+
+Esecuzione mirata finale del servizio con 76 test superati, di cui 61 sul telefono e 15 sulle integrazioni. Client con 801 test superati, inclusi gli 11 del widget. Lint, TypeScript, build di servizio e client, architettura e copertura MCP verificati.
+
+Regressioni riprodotte e corrette localmente. Una prova test era leggibile in produzione in una fixture condivisa. Una lettura Twilio tardiva poteva registrare approved dopo scadenza o cambio del telefono atteso. I test ora richiedono il rifiuto anche al consumo e verificano lo stato persistito dopo il recupero.
+
+### P0-2 · Pilota test
+
+Controllo in sola lettura su Neon, ramo test e database pizzaos_test. Migrazione meta-whatsapp-twilio-sms presente, nessuna configurazione salvata per le due integrazioni, zero richieste test al controllo. Il default di entrambe è disattivato. Progetto API non visibile al connettore Vercel durante il controllo. Variabili remote da verificare, nessun invio o costo autorizzato in questa sessione.
+
+1. Gestione centralizzata PizzaOS per gli OTP dell’account cliente. In [Meta Business Suite](https://business.facebook.com/) creare il portfolio e confermare l’email. In [Meta for Developers](https://developers.facebook.com/apps/) associare l’app WhatsApp e verificare mittente e destinatario di prova. Per un mittente dedicato verificare il numero e controllarne lo stato. In WhatsApp Manager richiedere un [template di autenticazione con Copia codice](https://www.postman.com/meta/whatsapp-business-platform/request/6vkv46u/create-authentication-template-w-otp-copy-code-button) in italiano. Verificare che il mittente possa usare il template approvato.
+2. Creare un [servizio Verify](https://www.twilio.com/docs/verify/api/service) per SMS, controllare le destinazioni consentite e verificare i destinatari in [modalità trial](https://www.twilio.com/docs/verify/quickstarts). Tenere risorse e credenziali test distinte dalla produzione.
+3. Verificare il progetto API del pilota e l’ambiente applicativo test prima di configurare le [variabili server](../../../services/checkout-api/src/phone-verification/README.md#configurazione-server) nel gestore dei segreti. Generare un segreto OTP casuale dedicato. Nessun valore in chat, Git, frontend o evidenze. Verificare il rilascio del ramo corretto e i requisiti nel pannello superadmin.
+4. Prima di abilitare il collaudo concordare numeri in lista, invii massimi, costo stimato e budget per canale. Configurare anche le protezioni del provider. Non usare destinatari generici. Verificare modalità collaudo, limiti e lista in /piattaforma/integrazioni.
+5. Con un account test verificare WhatsApp, controllare che il contatto resti invariato fino alla conferma, salvare e rileggere dopo ricarica. Con un altro account o candidato autorizzato aprire SMS, rispettare il cooldown e inviare esplicitamente. Ripetere conferma e rilettura. Verificare per ciascun canale l’accesso al checkout senza inoltrare ordini o pagamenti. Registrare versione, ambiente, ricezione effettiva, esito, conteggi e costi senza dati personali o codici. Fermarsi in caso di esito incerto e riconciliare prima di altri invii.
+
+Collaudo reale ancora aperto. Nessuna prova di consegna o di salvataggio online.

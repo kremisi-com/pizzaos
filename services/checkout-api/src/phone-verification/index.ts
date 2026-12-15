@@ -51,6 +51,9 @@ async function readRow(connection: Pick<PoolClient, "query">, customerId: string
   if (!row || row.customer_id !== customerId) throw new OrderingError("forbidden", "Verifica non disponibile per questo account.");
   return row;
 }
+function assertEnvironment(row: Row, environment: Row["environment"]) {
+  if (row.environment !== environment) throw new OrderingError("forbidden", "Verifica appartenente a un altro ambiente.");
+}
 export function createPhoneVerificationService(options: { pool: Pool; integrations: PhoneVerificationPolicy; provider: PhoneVerificationProvider; whatsapp?: WhatsAppVerificationSender; otpSecret?: string; environment: "test" | "production"; channels?: PhoneVerificationChannel[]; now?: () => Date }): PhoneVerificationService {
   const { pool, integrations, provider } = options;
   const now = options.now ?? (() => new Date());
@@ -62,16 +65,25 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
   }
   async function reconcile(customerId: string, id: string) {
     let row = await readRow(pool, customerId, id);
+    assertEnvironment(row, options.environment);
     if (row.checking_at && now().getTime() - row.checking_at.getTime() > 30_000 && row.status === "pending") {
       await pool.query("UPDATE phone_verifications SET status='uncertain' WHERE id=$1 AND status='pending' AND checking_at=$2", [row.id, row.checking_at]);
       row = await readRow(pool, customerId, id);
     }
     if (row.status === "uncertain" && row.provider_name === "twilio" && row.provider_id && provider.status) {
-      try {
-        const status = await provider.status(row.provider_id);
-        await pool.query("UPDATE phone_verifications SET status=$2,checking_at=NULL WHERE id=$1 AND status='uncertain' AND provider_id=$3 AND check_attempts=$4 AND checking_at IS NOT DISTINCT FROM $5", [row.id, status, row.provider_id, row.check_attempts, row.checking_at]);
-        row = await readRow(pool, customerId, id);
-      } catch { /* An uncertain result remains explicit until a provider read confirms it. */ }
+      // Keep the remote read outside the transaction. Only its original claim may settle.
+      const status = await provider.status(row.provider_id).catch(() => null);
+      if (!status) return readRow(pool, customerId, id);
+      return transaction(pool, async connection => {
+        await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customerId}`]);
+        const changed = status === "approved" && await contact(connection, customerId) !== row.expected_phone;
+        const outcome = row.expires_at <= now() ? "expired" : changed ? "failed" : status;
+        await connection.query(
+          "UPDATE phone_verifications SET status=$2,checking_at=NULL WHERE id=$1 AND status='uncertain' AND provider_id=$3 AND check_attempts=$4 AND checking_at IS NOT DISTINCT FROM $5",
+          [row.id, outcome, row.provider_id, row.check_attempts, row.checking_at]
+        );
+        return readRow(connection, customerId, id);
+      });
     }
     return row;
   }
@@ -91,6 +103,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended('phone-verification:quotas',0))");
         const previous = (await connection.query<Row>("SELECT * FROM phone_verifications WHERE customer_id=$1 AND request_id=$2", [customer.id, raw.requestId])).rows[0];
         if (previous) {
+          assertEnvironment(previous, options.environment);
           if (previous.phone !== phone || previous.expected_phone !== raw.expectedPhone || previous.channel !== raw.channel) throw new OrderingError("revision_conflict", "Questa richiesta riguarda già un altro numero o canale.");
           return { row: previous, send: false };
         }
@@ -107,11 +120,11 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         const spent = (await connection.query<{ cents: string }>("SELECT coalesce(sum(reserved_cents),0)::text AS cents FROM phone_verifications WHERE created_at>=$1 AND integration_id=$2", [month, policyId])).rows[0];
         if (Number(spent?.cents ?? 0) + settings.messageCostCents > settings.monthlyBudgetCents) unavailable("Budget delle verifiche esaurito. Contatta l’assistenza.");
         const otpDigest = code ? digest(requestId, code).toString("hex") : null;
-        await connection.query("UPDATE phone_verifications SET status='superseded',checking_at=NULL,otp_digest=NULL WHERE customer_id=$1 AND consumed_at IS NULL AND status<>'superseded'", [customer.id]);
+        await connection.query("UPDATE phone_verifications SET status='superseded',checking_at=NULL,otp_digest=NULL WHERE customer_id=$1 AND environment=$2 AND consumed_at IS NULL AND status<>'superseded'", [customer.id, options.environment]);
         const result = await connection.query<Row>(`INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at,provider_name,integration_id,otp_digest) VALUES($1,$2,$3,$4,$5,$6,'uncertain',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [requestId, customer.id, raw.requestId, phone, raw.expectedPhone, raw.channel, options.environment, ipHash, settings.messageCostCents, at, new Date(at.getTime() + 600_000), new Date(at.getTime() + 60_000), raw.channel === "whatsapp" ? "meta" : "twilio", policyId, otpDigest]);
         return { row: result.rows[0]!, send: true };
       });
-      if (!reserved.send) return view(await reconcile(customer.id, reserved.row.id), at);
+      if (!reserved.send) return view(await reconcile(customer.id, reserved.row.id), now());
       try {
         // Recheck revocation immediately before the external effect; no provider call holds a SQL lock.
         await integrations.assertEnabled(policyId, phone);
@@ -201,9 +214,10 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
 }
 
 /** Validate possession in the same transaction that writes the account contact. */
-export async function consumePhoneVerification(connection: PoolClient, customerId: string, expectedPhone: string, phone: string, verificationId?: string, at: Date = new Date()): Promise<void> {
+export async function consumePhoneVerification(connection: PoolClient, customerId: string, expectedPhone: string, phone: string, environment: Row["environment"], verificationId?: string, at: Date = new Date()): Promise<void> {
   if (!verificationId) throw new OrderingError("invalid_input", "Verifica il nuovo numero prima di salvarlo.");
   const row = await readRow(connection, customerId, verificationId);
+  assertEnvironment(row, environment);
   if (row.status !== "approved" || row.phone !== normalizePhone(phone) || row.expected_phone !== expectedPhone || row.expires_at <= at || row.consumed_at) throw new OrderingError("invalid_input", "Verifica il numero attuale prima di confermare.");
   await connection.query("UPDATE phone_verifications SET consumed_at=coalesce(consumed_at,now()) WHERE id=$1", [verificationId]);
 }

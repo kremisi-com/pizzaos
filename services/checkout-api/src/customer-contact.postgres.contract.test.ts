@@ -21,10 +21,10 @@ describe.skipIf(!safeDatabase)("contatti cliente: persistenza PostgreSQL indipen
       await first.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
       await first.query("INSERT INTO customer_ordering_contacts(customer_id,phone) VALUES('alice','3331111111'),('bob','3332222222')");
       await first.query(phoneVerificationSchemaSql);
-      const original = createPostgresCustomerContacts(first);
+      const original = createPostgresCustomerContacts(first, { environment: "test" });
       expect(await original.get("nobody")).toBeNull();
       expect(await original.save("alice", { phone: "3331111111" })).toEqual({ phone: "3331111111", verificationStatus: "legacy" });
-      const restarted = createPostgresCustomerContacts(second);
+      const restarted = createPostgresCustomerContacts(second, { environment: "test" });
       expect(await restarted.get("alice")).toEqual({ phone: "3331111111", verificationStatus: "legacy" });
       await expect(restarted.save("alice", { phone: "3339999999" }, "3331111111")).rejects.toMatchObject({ code: "invalid_input" });
       expect(await original.get("alice")).toEqual({ phone: "3331111111", verificationStatus: "legacy" });

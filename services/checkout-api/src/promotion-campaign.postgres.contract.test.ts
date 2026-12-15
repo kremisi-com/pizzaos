@@ -80,7 +80,7 @@ async function setup() {
   function engagement(pool: Pool, repository: EngagementRepository) {
     return createCustomerEngagementService({
       repository,
-      profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool), now: commerce.options.now }),
+      profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: "test" }), now: commerce.options.now }),
       directory: createCustomerDirectory(pool, commerce.service),
       coupons: createCustomerCouponGateway({ repository: createEntityOrderingRepository(pool), superadminEmails: [root.email], now: commerce.options.now }),
       sender,

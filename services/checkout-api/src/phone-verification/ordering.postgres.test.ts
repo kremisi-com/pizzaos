@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { IndividualOrder } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import { phoneVerificationSchemaSql } from "./schema";
+import { createPhoneVerificationService } from "./index";
+import { createPostgresCustomerContacts } from "../customer-contact";
 import { assertNewCheckoutContacts } from "./ordering";
 
 const database = process.env.PIZZAOS_TEST_DATABASE_URL;
@@ -29,6 +31,36 @@ describe.skipIf(!permitted)("phone ownership in the authoritative order commit",
     await pool.query(phoneVerificationSchemaSql);
   });
   afterEach(async () => { await pool?.end(); if (admin) { await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await admin.end(); } });
+
+  it.each(["sms", "whatsapp"] as const)("admits checkout only after saving the verified %s phone", async channel => {
+    await pool.query("CREATE TABLE realtime_revisions(scope_kind text,scope_id text,topic text,value_hash text,revision bigint DEFAULT 1,PRIMARY KEY(scope_kind,scope_id,topic))");
+    const actor = { id: "alice", name: "Alice", email: "alice@example.test" };
+    const phone = "+393332222222";
+    const expectedPhone = "+393331111111";
+    let received = "";
+    const service = createPhoneVerificationService({
+      pool, environment: "test", otpSecret: "x".repeat(32),
+      integrations: { assertEnabled: async () => ({ maxDailyAttempts: 2, monthlyBudgetCents: 20, messageCostCents: 10 }) },
+      whatsapp: { send: async (_, code) => { received = code; return { id: "meta" }; } },
+      provider: { start: async () => { received = "012345"; return { id: "sms" }; }, check: async (id, code) => id === "sms" && code === received },
+    });
+    const verification = await service.start(actor, { phone, expectedPhone, channel, requestId: randomUUID() }, "network");
+    const contacts = createPostgresCustomerContacts(pool, { environment: "test" });
+    const save = () => contacts.save(actor.id, { phone }, expectedPhone, verification.id);
+    await expect(save()).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await service.check(actor, verification.id, received)).toMatchObject({ status: "approved" });
+    const connection = await pool.connect();
+    const guard = () => assertNewCheckoutContacts(connection, { before: state(), after: { ...state(), orders: { order: order(phone) } }, now: new Date() });
+    try {
+      await expect(guard()).rejects.toMatchObject({ code: "invalid_input" });
+      await save(); // Discard response and recover from the authoritative contact.
+      expect(await contacts.get(actor.id)).toMatchObject({ phone, verificationStatus: "verified" });
+      await expect(save()).resolves.toMatchObject({ phone });
+      expect((await pool.query("SELECT revision FROM realtime_revisions")).rows).toEqual([{ revision: "1" }]);
+      await expect(guard()).resolves.toBeUndefined();
+      await expect(service.check(actor, verification.id, received)).rejects.toMatchObject({ code: "invalid_input" });
+    } finally { connection.release(); }
+  });
 
   it("allows a preexisting legacy account contact but rejects an arbitrary new checkout phone", async () => {
     const connection = await pool.connect();

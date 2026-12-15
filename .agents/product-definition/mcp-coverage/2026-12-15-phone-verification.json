@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "P0-2 · Isolamento e recupero della verifica telefono",
+      "reason": "La verifica e il consumo della prova richiedono la sessione del cliente. Configurazione nel pannello superadmin. Nessuna esposizione di codici o nuove azioni MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/customer-contact.ts",
+          "digest": "ea1bd9f6daa67475e75cea018cac537a0c85bbff381bb0d2e8e5948b45d5538a"
+        },
+        {
+          "path": "services/checkout-api/src/customer-profile/index.ts",
+          "digest": "8be269b452d1e3c450656eb344ed82c3b3bf8edd165ccfa167be687e71520963"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "276c1eb48a4f0272b31dc85301ae400152f73c0ac7d3d658b6b8e40e5e7573ed"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/index.ts",
+          "digest": "d1f02306bfd1242a3a4a107e1454142ff2fd5e8a472375622f9f07ef9cfcacf4"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "edd41f66b691692378f6817b7a29c4817438550f495ae3ba97278c85bceb7171"
+        }
+      ]
+    }
+  ]
+}
