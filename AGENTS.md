@@ -83,6 +83,14 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 During development, automatically commit and push every completed repository change, including code, tests, documentation, and configuration. Include only the changes made for the current task. Push to the working branch's remote counterpart unless the user specifies a different destination. Verify that the commit reached the remote before reporting completion.
 
+### Google Sheets requirements review
+
+After verifying a push to main, reconcile [confronto-requisiti-pizzaos](https://docs.google.com/spreadsheets/d/1jYOtw6ywF3Xp4fmT-CiRmYqEzl6IXJgb4cAMwsJbtoU/edit) with the changes now on origin/main. For other branches, defer until integration. Skip changes with no impact on the comparison, landing, sources or pilot roadmap. Never commit a sync marker to Git.
+
+Use the Google Sheets connector. Read the current tabs and the revision in Riepilogo. Compare the intervening commits with the owning flows, tests and deployment records. Match by ID and scope, never by row position alone. Update only supported evidence and task progress. Keep local tests, provider checks and online acceptance distinct. Preserve historical baselines, manual notes, formulas, priorities, decisions and conditions. Ask Andrea before adding labels or changing scope.
+
+Reread targets before writing. If the revision is missing or ambiguous, a concurrent edit conflicts, or access fails, report the gap without overwriting it. Verify changed cells and summary counts before advancing the reviewed revision in Riepilogo. Leave unresolved changes pending for the daily check. Do not rewrite unchanged cells.
+
 ### Mutations and concurrency
 
 For each new or changed write flow, define its owning module, atomic write unit, preconditions, permission checks, and cross-resource invariants in the requirements and public contract before implementation. A browser reread is not a concurrency guarantee: validate preconditions and apply related changes atomically in the authoritative service.
