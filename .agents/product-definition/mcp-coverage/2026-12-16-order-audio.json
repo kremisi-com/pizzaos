@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Avviso audio in Visualizzazione Operativa",
+      "reason": "La riproduzione e il silenzioso dipendono dal browser e dal dispositivo della sede. Il comando resta nel pannello.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "9789f953c7fd193a10f9c0ac1261ca5425f733813990a2cfc8390c3098657c76"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.tsx",
+          "digest": "38138cb22791dc0bf132b2de3ee093d9d8cdeeb3ae491e764322ba578d722213"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-audio.tsx",
+          "digest": "fcef21bc685a02bb27e40cc8f07ef78b0dfe9a9a7662e6b67569ec4fc1a158d7"
+        }
+      ]
+    }
+  ]
+}

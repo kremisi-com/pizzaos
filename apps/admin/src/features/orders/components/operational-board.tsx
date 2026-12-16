@@ -8,6 +8,7 @@ import type {
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { OperationalOrderDetails, statusLabels } from "./operational-order-details";
 import styles from "./operational-board.module.css";
+import { OrderAudio } from "./order-audio";
 
 type View = "active" | "acceptance" | "ready" | "later";
 type Selection =
@@ -24,6 +25,7 @@ const nextStart = (work: readonly OperationalWorkView[]) => Math.min(...work
   .map(task => Date.parse(task.startAt ?? "")));
 
 export interface OperationalBoardViewProps {
+  storeId: string;
   board: OperationalBoard;
   departmentsFromBoard: readonly { id: string; name: string }[];
   slots: IndividualSlot[];
@@ -41,7 +43,7 @@ export interface OperationalBoardViewProps {
 
 export function OperationalBoardView({
   board, departmentsFromBoard, slots, rulesHref, busy, canWrite, onWork, onAction, onDeparture, onReschedule, dispatchApi, dispatchVersion,
-  message
+  message, storeId
 }: OperationalBoardViewProps) {
   const [department, setDepartment] = useState("");
   const [view, setView] = useState<View>("active");
@@ -112,6 +114,7 @@ export function OperationalBoardView({
         <button type="button" aria-pressed={view === "ready"} onClick={() => toggle("ready")}><span>Da consegnare</span> <span>{toDeliver.length}</span></button>
         <button type="button" aria-pressed={view === "later"} onClick={() => toggle("later")}><span>Più Tardi</span> <span>{later.length}</span></button>
         <a href={rulesHref}>Regole</a>
+        <OrderAudio key={storeId} storeId={storeId} orders={board.orders} />
         <time className={styles.clock} dateTime={new Date(now).toISOString()}>{formatTime.format(now)}</time>
       </nav>
     </div>

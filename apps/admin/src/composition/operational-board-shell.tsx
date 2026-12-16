@@ -224,7 +224,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
     {rules && data.setup && <OperationalRules setup={data.setup} busy={pending} canWrite={!problem}
       boardHref={embedded ? undefined : operationalBoardHref(storeId)} onSave={save} />}
-    {!rules && data.board && <OperationalBoardView board={data.board} departmentsFromBoard={data.setup?.settings.departments ?? []}
+    {!rules && data.board && <OperationalBoardView storeId={storeId} board={data.board} departmentsFromBoard={data.setup?.settings.departments ?? []}
       rulesHref={operationalBoardHref(storeId, true)} slots={data.catalog?.slots ?? []}
       busy={pending} canWrite={!problem} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
       onWork={onWork} onAction={onAction} onDeparture={onDeparture} onReschedule={onReschedule} message={problem || feedback} />}

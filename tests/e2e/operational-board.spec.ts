@@ -111,6 +111,73 @@ test("Ordini apre la vista della sede, mostra otto comande e filtra reparti e av
   await expect(page).toHaveURL(`${admin}${orders}?sede=roma`);
 });
 
+test("audio della sede, nuovi ordini fuori filtro, riconnessione e silenzioso", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: admin }]);
+  await page.addInitScript(() => {
+    const starts: number[] = [];
+    let interacted = false;
+    window.addEventListener("click", () => { interacted = true; }, { capture: true, once: true });
+    window.AudioContext = new Proxy(AudioContext, {
+      construct(target, args) {
+        document.documentElement.dataset.audioAttempt = "true";
+        if (!interacted) throw new DOMException("Autoplay", "NotAllowedError");
+        return Reflect.construct(target, args);
+      },
+    });
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when = 0) {
+      start.call(this, when);
+      starts.push(when);
+      document.documentElement.dataset.starts = JSON.stringify(starts);
+    };
+  });
+  const board: OperationalBoard = {
+    serverTime, timeZone: "Europe/Rome", version: "1", runs: [], orders: [card(0, "Alessia")],
+  };
+  await page.route("**/v1/pilot/stores/roma/operational-board", route => route.fulfill({ json: board }));
+  let revision = 0;
+  const refresh = async () => {
+    const name = `Acqua ${++revision}`;
+    board.orders[0].work[1].items[0].name = name;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.getByText(`1 × ${name}`, { exact: true })).toBeVisible();
+  };
+  await page.goto(`${admin}${boardUrl}?sede=roma`);
+  const enable = page.getByRole("button", { name: "Attiva audio", exact: true });
+  const mute = page.getByRole("button", { name: "Disattiva audio", exact: true });
+  await expect(page.locator("html")).toHaveAttribute("data-audio-attempt", "true");
+  await expect(enable).toBeVisible();
+  await enable.click();
+  await expect(mute).toBeVisible();
+  await page.getByRole("button", { name: "Bibite", exact: true }).click();
+  const starts = () => page.evaluate(() => JSON.parse(document.documentElement.dataset.starts ?? "[]") as number[]);
+  expect(await starts()).toEqual([]);
+  board.orders = [card(0, "Alessia", shortTime, "preparing"), card(2, "Carlo", laterTime), card(4, "Elisa", laterTime)];
+  await refresh();
+  await expect.poll(starts).toHaveLength(2);
+  const [first, second] = await starts();
+  expect(second - first).toBeGreaterThan(0.32);
+  board.orders.pop();
+  await refresh();
+  board.orders.push(card(4, "Elisa", laterTime));
+  await refresh();
+  expect(await starts()).toHaveLength(2);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(mute).toBeInViewport({ ratio: 1 });
+  await mute.click();
+  await expect(enable).toBeVisible();
+  board.orders.push(card(6, "Giulia", laterTime));
+  await refresh();
+  expect(await starts()).toHaveLength(2);
+  await page.reload();
+  await expect(enable).toBeVisible();
+  await page.getByRole("button", { name: "Bibite", exact: true }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-audio-attempt", "true");
+  await enable.click();
+  await expect(mute).toBeVisible();
+  expect(await starts()).toEqual([]);
+});
+
 test("imposta la pianificazione della sede, salva una serata e rilegge le regole",async({context,page})=>{
   await context.addCookies([{name:"pizzaos-e2e-actor",value:"operator",url:admin}]);
   await page.goto(`${admin}${boardUrl}/regole?sede=roma`);

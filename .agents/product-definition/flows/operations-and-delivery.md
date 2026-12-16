@@ -27,6 +27,10 @@ Il completamento effettivo, da operatore per ritiro o da rider per consegna, pro
 
 ## Visualizzazione Operativa
 
+Il primo caricamento registra in silenzio gli ID delle comande della sede. Finché la vista resta aperta, ogni nuovo ID ricevuto nel piano produce un avviso breve a due toni, anche fuori reparto o in **Più Tardi**. Gli avvisi simultanei suonano in sequenza. Aggiornamenti, cambi di stato e riconnessioni non ripetono gli ID già visti. Alla riconnessione si rilevano solo le nuove comande ancora presenti nel piano.
+
+L'audio si attiva automaticamente quando il browser lo consente. Accanto all'orologio, **Disattiva audio** interrompe anche gli avvisi in coda. **Attiva audio** riabilita le notifiche successive se il browser le ha bloccate o l'operatore le ha silenziate. La scelta vale per sede e browser, solo per la vista corrente se la memoria locale è indisponibile. L'uscita interrompe i suoni. Il browser può sospendere l'audio in background.
+
 Da **Ordini** l'operatore apre **Visualizzazione Operativa** per la sede corrente. La fascia blu riporta a Ordini della stessa sede. Il superadmin mantiene sopra la fascia con il collegamento alla console. La vista usa tutto lo spazio per le comande e il filtro per reparto. Nel filtro **Più Tardi** rientrano le comande il cui prossimo avvio stimato è oltre 15 minuti. I controlli **Regole** e orologio seguono il filtro. Accettazione, attesa cliente, ritiro e partenza manuale riusano il flusso canonico.
 
 Le regole assegnano articoli a reparti per categoria o eccezione prodotto, con un reparto predefinito. Ogni reparto dichiara durata e, se serve, dimensione del lotto. Reparti coperti dalla stessa capacità si lavorano in sequenza. Il primo avvio congela reparto, righe e stime e mette l'ordine in preparazione. Aggiunte confermate prima di quel punto rientrano nella comanda. Un pagamento aggiuntivo in verifica blocca l'avvio. Prodotti scelti dentro Menu e Box mantengono quantità e istruzioni nel reparto destinato. L'ultima conferma di reparto porta l'ordine a pronto. Ordini avviati con il flusso precedente possono completarlo dal dettaglio.

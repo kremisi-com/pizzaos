@@ -22,6 +22,8 @@ Il rimborso della singola quota richiede conferma in un modal con importo; Annul
 
 ## Visualizzazione Operativa
 
+`OrderAudio` osserva le comande del piano prima dei filtri e usa Web Audio per avvisare una volta per nuovo ID. Il controllo accanto all'orologio conserva il silenzioso per sede nel browser. Il primo piano è silenzioso anche al rientro nella vista.
+
 L’[Onboarding manuale](../../../../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo) presenta lo stesso `OperationalRules` nel Profilo della sede. Senza `boardHref` l’editor mostra le indicazioni per la configurazione in una sola colonna. Restano invariati bozza, salvataggio esplicito, controlli di conflitto e contratto operativo.
 
 Da **Ordini** si apre la vista della sede, con la fascia di ritorno e i filtri di reparto. La composizione legge il piano canonico, riceve invalidazioni Neon e riconcilia gli esiti incerti prima di altre azioni. La vista conferma avanzamento, partenze e cambi di fascia tramite `OperationalBoardApi`. Regole usa un salvataggio esplicito, con valori attesi per campo e protezione della bozza su uscita.
