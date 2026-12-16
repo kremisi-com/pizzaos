@@ -95,3 +95,9 @@ jobs:
           DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
           PIZZAOS_ENVIRONMENT: test
+      - if: always() && hashFiles('.codex/release.jsonl') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .codex/release.jsonl
+          retention-days: 30

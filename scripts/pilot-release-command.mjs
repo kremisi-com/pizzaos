@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { monitoredPublish } from "./pilot-online.mjs";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { pilotProjects, pilotTeam, stageRelease, publishRelease } from "./pilot-release.mjs";
@@ -45,6 +46,18 @@ async function bindProject(project) {
   if (binding.id !== project.id || binding.accountId !== pilotTeam || binding.rootDirectory !== project.directory) throw new Error("Progetto collegato errato.");
 }
 const ports = {
+  async get(pathname) {
+    const response = await fetch(`https://api.vercel.com${pathname}?teamId=${pilotTeam}`, {
+      headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` }, signal: AbortSignal.timeout(15000), redirect: "error"
+    });
+    if (!response.ok) throw new Error("Binding Vercel non disponibile.");
+    return response.json();
+  },
+  async record(phase, values) {
+    const row = JSON.stringify({ phase, values });
+    await appendFile(path.join(root, ".codex/release.jsonl"), row + "\n");
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, "    " + row + "\n\n");
+  },
   async currentSha() {
     return run("gh", ["api", "repos/kremisi-com/pizzaos/git/ref/heads/main", "--jq", ".object.sha"]);
   },
@@ -65,7 +78,7 @@ const ports = {
     ] : [];
     // Secret variables are intentionally non-exportable. Build remotely with
     // Vercel's real runtime credentials; the API build verifies its own schema.
-    const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id,
+    const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
       "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
       "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
@@ -97,7 +110,7 @@ try {
   } else if (phase === "publish") {
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     if (manifest.sha !== process.env.GITHUB_SHA) throw new Error("Manifest errato.");
-    await publishRelease(manifest, ports);
+    await monitoredPublish(manifest, ports, publishRelease);
   } else throw new Error("Fase non valida.");
   process.stdout.write("Fase di rilascio completata.\n");
 } catch {
