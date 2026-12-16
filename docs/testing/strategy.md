@@ -63,3 +63,9 @@ Una lista di test (`--list`), una build riuscita o l'avvio dei server non equiva
 Il gate usa solo i tipi route canonici in `.next`; le directory `.next-*` delle prove isolate non partecipano al typecheck generale. `runBrowserSuite` conserva e ripristina `tsconfig.json` e `next-env.d.ts` delle tre app anche quando il comando browser fallisce, evitando di accumulare percorsi temporanei nel checkout. I due scenari del runner si verificano con `node --test scripts/next-type-state.test.mjs`, incluso in `pnpm verify:web`. Non modificare la configurazione delle app durante il gate.
 
 La suite individuale usa `.next-individual-e2e`, separata dalla build canonica, e un proprio output anche nel comando diretto. Nel gate ogni esecuzione browser riceve un output distinto in `.codex/test-results/<suite>-<istante>`; una suite successiva non elimina le tracce di quella precedente. I riepiloghi JSON restano in `.codex/evidence`.
+
+## Integrazione e coda
+
+Il workflow [Contratto MCP](../../.github/workflows/mcp-contract.yml) verifica le PR verso main e le candidate merge_group. Il controllo integration richiede il successo dei workflow riutilizzabili web (inclusa la build delle tre app) e [API](../../.github/workflows/pilot-api.yml) con PostgreSQL isolato. La base MCP è quella dell'evento. Nessun segreto di rilascio passa a questi job. Una nuova revisione annulla solo le verifiche obsolete della stessa PR. In caso di errore web conserviamo per sette giorni SHA e conteggi numerici disponibili. Le tracce complete restano locali perché possono contenere dati di sessione.
+
+Dopo il primo squash abilitare la coda su main con controlli obbligatori di GitHub Actions, zero approvazioni umane e nessun bypass. Prima di chiudere una task verificare PR, gruppo, SHA risultante e run di rilascio. Il rilascio ripete le verifiche sullo squash prima di accedere all'ambiente Production del pilota test.

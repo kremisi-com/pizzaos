@@ -68,7 +68,7 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 ## Workflow
 
-1. Identify the owning module.
+1. Before editing, fetch origin/main and create a dedicated codex/* branch and linked worktree from it for this task. Attach the checkout to the chat. Reuse it for subsequent iterations. Never develop on main or share a working tree between concurrent tasks. Identify the owning module.
 2. Read its nearest README and local instructions.
 3. For every development change, automatically apply [spec-driven-development](.agents/skills/spec-driven-development/SKILL.md), including fixes, tests and workflows. Use other relevant skills alongside it. Read-only questions do not start development.
 4. Classify the highest risk (light, standard, critical) and define observable acceptance before coding. Reassess if scope expands. Keep critical acceptance independent of implementation.
@@ -79,7 +79,9 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 ### Commit and push during development
 
-During development, automatically commit and push every completed repository change, including code, tests, documentation, and configuration. Include only the changes made for the current task. Push to the working branch's remote counterpart unless the user specifies a different destination. Verify that the commit reached the remote before reporting completion.
+Commit only the task changes, push to the matching remote task branch and verify its SHA. Open a draft PR to main. After SDD reviews and checks, inspect the current diff and head again. Mark the PR ready. Wait for successful required checks on the reviewed head, then immediately enqueue only this authorized task with GitHub enqueuePullRequest (expectedHeadOid set to that SHA). Verify the enqueued head and monitor it through automatic integration. Never arm deferred auto-merge on an unchecked branch. The queue squashes. Never bypass checks or use admin merge. If the head changes, re-review it. Resolve conflicts in the task worktree and repeat verification. Do not automatically merge unrelated, external or bot PRs.
+
+Monitor PR, merge group, actual squash on origin/main, pilot release and online checks separately. If superseded, verify inclusion in the newer successful release. Apply the Sheets rule below to the integrated SHA. After handoff, from outside the checkout remove only this task's clean, unused worktree with git worktree remove, without force, after verifying the merged head and checking for local files worth retaining. Preserve dirty or active checkouts.
 
 ### Google Sheets requirements review
 

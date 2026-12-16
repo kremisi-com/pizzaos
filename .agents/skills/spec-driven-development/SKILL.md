@@ -40,3 +40,7 @@ For one cohesive change these can be sections of the same design. Avoid duplicat
 ## Keep evidence useful
 
 In the handoff or existing review record, report tier, acceptance results, independent findings and resolutions, checks run, skips and remaining risks. For the next 10–20 comparable changes collect elapsed time, token use if available, confirmed and rejected findings, regressions after release, corrective iterations, flaky tests and verified flows. Use actual measurements only. Compare like risks before changing the workflow.
+
+## Integration
+
+Use the root AGENTS.md isolated worktree and PR workflow from the start. Bind review to the task head. Verify the merge group and resulting squash separately from pilot publication. Never push to main.

@@ -23,7 +23,7 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node --test scripts/next-type-state.test.mjs scripts/e2e-pilot.test.mjs
+      - run: node --test scripts/next-type-state.test.mjs scripts/e2e-pilot.test.mjs scripts/pilot-diagnostics.test.mjs
       - run: pnpm --filter "./apps/*" exec next typegen
       - run: pnpm --filter "./apps/*" lint
       - run: pnpm --filter "./apps/*" typecheck
@@ -31,3 +31,31 @@ jobs:
       - run: pnpm exec vitest run apps/ packages/ --maxWorkers=2 --minWorkers=1 --testTimeout=15000
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e:pilot
+      - if: failure()
+        run: |
+          node scripts/pilot-diagnostics.mjs > diagnostic.txt
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-diagnostics
+          path: diagnostic.txt
+          retention-days: 7
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./apps/*" --workspace-concurrency=1 run build
