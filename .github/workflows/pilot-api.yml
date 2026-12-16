@@ -50,7 +50,7 @@ jobs:
           if [[ "$base" =~ ^0+$ ]]; then base=HEAD^; fi
           node scripts/check-mcp-coverage.mjs "$base"
       - run: pnpm --filter @pizzaos/checkout-api schema:contract:check
-      - run: node --test scripts/pilot-release.test.mjs
+      - run: node --test scripts/pilot-release.test.mjs scripts/pilot-online.test.mjs scripts/pilot-frontend-build-dry-run.test.mjs
       - name: Installa lo schema della fixture PostgreSQL vuota
         run: pnpm --filter @pizzaos/checkout-api migrate
         env:

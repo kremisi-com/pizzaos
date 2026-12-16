@@ -43,6 +43,11 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Riconcilia lo stato del pilota prima di migrare
+        run: node scripts/pilot-release-command.mjs preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       - name: Verifica che la candidata sia ancora main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,3 +100,11 @@ jobs:
           DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
           PIZZAOS_ENVIRONMENT: test
+      - if: always() && hashFiles('.codex/release.jsonl') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .codex/release.jsonl
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
