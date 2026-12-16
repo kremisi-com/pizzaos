@@ -11,6 +11,8 @@ export interface PhoneVerification {
   resendAt: string;
 }
 export interface PhoneVerificationStart {
+  /** Checkout store. Omit for global profile verification. */
+  storeId?: string;
   requestId: string;
   phone: string;
   expectedPhone: string;

@@ -14,6 +14,7 @@ describe("phone verification network identity", () => {
     app.addHook("preHandler", request => authorizeOrderingSiteRoute(request, { storeId: "store", name: "Sede", hidden: true }, { domain: "pizzaos.test", origins: [], repository }, async () => "alice"));
     registerPhoneVerificationRoutes(app, { authenticate: async () => ({ id: "alice", name: "Alice", email: "alice@example.test" }), verifications: { start: async () => challenge, get: async () => challenge, check: async () => challenge } });
     try {
+      expect((await app.inject({ method: "POST", url: "/v1/pilot/phone-verifications", payload: { storeId: "other-store", requestId: "x", phone: challenge.phone, expectedPhone: "", channel: "sms" } })).statusCode).toBe(404);
       expect((await app.inject({ method: "POST", url: "/v1/pilot/phone-verifications", payload: { requestId: "request", phone: challenge.phone, expectedPhone: "", channel: "sms" } })).statusCode).toBe(200);
       expect((await app.inject({ method: "GET", url: "/v1/pilot/phone-verifications/challenge" })).statusCode).toBe(200);
       expect((await app.inject({ method: "POST", url: "/v1/pilot/phone-verifications/challenge/check", payload: { code: "123456" } })).statusCode).toBe(200);

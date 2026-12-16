@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS phone_verifications(
   created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, resend_at timestamptz NOT NULL,
   consumed_at timestamptz, UNIQUE(customer_id,request_id)
 );
+ALTER TABLE phone_verifications ADD COLUMN IF NOT EXISTS sandbox_provider boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS phone_verifications_quota ON phone_verifications(created_at);
 CREATE INDEX IF NOT EXISTS phone_verifications_customer ON phone_verifications(customer_id,created_at);
 CREATE INDEX IF NOT EXISTS phone_verifications_phone ON phone_verifications(phone,created_at);

@@ -5,7 +5,7 @@ export class PhoneVerificationError extends Error {
 }
 
 /** Same-origin adapter: credentials and provider selection remain in checkout-api. */
-export function createPhoneVerificationApi(): PhoneVerificationApi {
+export function createPhoneVerificationApi(storeId?: string): PhoneVerificationApi {
   async function request(path: string, body?: unknown): Promise<PhoneVerification> {
     let response: Response;
     try {
@@ -24,7 +24,12 @@ export function createPhoneVerificationApi(): PhoneVerificationApi {
     catch { throw new PhoneVerificationError("invalid_response", "Risposta non disponibile. Verifica l’esito prima di riprovare.", body !== undefined); }
   }
   return {
-    start: input => request("", input),
+    start: async input => {
+      if (storeId !== undefined && input.storeId !== undefined && input.storeId !== storeId) {
+        throw new PhoneVerificationError("invalid_input", "Sede di verifica non valida.", false);
+      }
+      return request("", storeId === undefined ? input : { ...input, storeId });
+    },
     get: id => request(`/${encodeURIComponent(id)}`),
     check: (id, code) => request(`/${encodeURIComponent(id)}/check`, { code })
   };

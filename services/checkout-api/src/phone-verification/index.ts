@@ -4,18 +4,19 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { OrderingError } from "../ordering-error";
 import type { PhoneVerificationProvider, WhatsAppVerificationSender } from "./provider";
+import { phonePolicyId } from "../platform-integrations";
 import { normalizePhone } from "./phone";
 export { phoneVerificationSchemaSql } from "./schema";
 export { normalizePhone } from "./phone";
 export { createTwilioVerificationProvider, readPhoneVerificationConfiguration, readMetaVerificationConfiguration, createMetaVerificationSender } from "./provider";
 export type { PhoneVerificationProvider } from "./provider";
 
-interface Settings { maxDailyAttempts: number; monthlyBudgetCents: number; messageCostCents: number; }
+interface Settings { mode?: "disabled" | "testing" | "live"; maxDailyAttempts: number; monthlyBudgetCents: number; messageCostCents: number; }
 export interface PhoneVerificationPolicy { assertEnabled(id: string, recipient?: string, connection?: PoolClient): Promise<Settings>; }
 interface Row {
   id: string; customer_id: string; request_id: string; phone: string; expected_phone: string; channel: PhoneVerificationChannel;
   status: PhoneVerification["status"]; provider_id: string | null; environment: "test" | "production";
-  provider_name: string; integration_id: string; otp_digest: string | null;
+  sandbox_provider: boolean; provider_name: string; integration_id: string; otp_digest: string | null;
   created_at: Date; expires_at: Date; resend_at: Date; check_attempts: number; checking_at: Date | null;
   consumed_at: Date | null;
 }
@@ -54,12 +55,23 @@ async function readRow(connection: Pick<PoolClient, "query">, customerId: string
 function assertEnvironment(row: Row, environment: Row["environment"]) {
   if (row.environment !== environment) throw new OrderingError("forbidden", "Verifica appartenente a un altro ambiente.");
 }
-export function createPhoneVerificationService(options: { pool: Pool; integrations: PhoneVerificationPolicy; provider: PhoneVerificationProvider; whatsapp?: WhatsAppVerificationSender; otpSecret?: string; environment: "test" | "production"; channels?: PhoneVerificationChannel[]; now?: () => Date }): PhoneVerificationService {
-  const { pool, integrations, provider } = options;
+interface Providers { provider: PhoneVerificationProvider; whatsapp?: WhatsAppVerificationSender; otpSecret?: string }
+export function createPhoneVerificationService(options: { pool: Pool; integrations: PhoneVerificationPolicy; sandbox?: Providers; environment: "test" | "production"; channels?: PhoneVerificationChannel[]; now?: () => Date } & Providers): PhoneVerificationService {
+  const { pool, integrations } = options;
+  function providers(sandbox: boolean): Providers {
+    return sandbox ? options.sandbox ?? unavailable("Sandbox non configurata.") : options;
+  }
+  function isSandbox(settings: Settings) {
+    return options.environment === "production" && settings.mode === "testing";
+  }
+  async function recheck(row: Row, connection?: PoolClient) {
+    const settings = await integrations.assertEnabled(row.integration_id, row.phone, connection);
+    if (isSandbox(settings) !== row.sandbox_provider) unavailable("Modalità cambiata. Richiedi un nuovo codice.");
+  }
   const now = options.now ?? (() => new Date());
-  const integrationId = (channel: PhoneVerificationChannel) => channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms";
-  function digest(id: string, code: string) {
-    const secret = options.otpSecret;
+  const integrationId = (channel: PhoneVerificationChannel): "meta_whatsapp" | "twilio_sms" => channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms";
+  function digest(id: string, code: string, sandbox: boolean) {
+    const secret = providers(sandbox).otpSecret;
     if (!secret || Buffer.byteLength(secret) < 32) throw new OrderingError("service_unavailable", "Verifica WhatsApp non configurata.");
     return createHmac("sha256", secret).update(JSON.stringify([id, code])).digest();
   }
@@ -70,6 +82,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
       await pool.query("UPDATE phone_verifications SET status='uncertain' WHERE id=$1 AND status='pending' AND checking_at=$2", [row.id, row.checking_at]);
       row = await readRow(pool, customerId, id);
     }
+    const { provider } = providers(row.sandbox_provider);
     if (row.status === "uncertain" && row.provider_name === "twilio" && row.provider_id && provider.status) {
       // Keep the remote read outside the transaction. Only its original claim may settle.
       const status = await provider.status(row.provider_id).catch(() => null);
@@ -90,13 +103,13 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
   return {
     async start(actor, raw, ip) {
       const customer = identity(actor);
-      if (!raw || typeof raw !== "object" || Object.keys(raw).some(key => !["requestId", "phone", "expectedPhone", "channel"].includes(key))) throw new OrderingError("invalid_input", "Richiesta di verifica non valida.");
+      if (!raw || typeof raw !== "object" || Object.keys(raw).some(key => !["requestId", "phone", "expectedPhone", "channel", "storeId"].includes(key))) throw new OrderingError("invalid_input", "Richiesta di verifica non valida.");
       validId(raw.requestId);
       if (typeof raw.expectedPhone !== "string" || raw.expectedPhone.length > 100 || !["sms", "whatsapp"].includes(raw.channel) || options.channels && !options.channels.includes(raw.channel)) throw new OrderingError("invalid_input", "Canale o numero di verifica non valido.");
       const phone = normalizePhone(raw.phone); const at = now();
       const requestId = randomUUID();
       const code = raw.channel === "whatsapp" ? String(randomInt(0, 1_000_000)).padStart(6, "0") : null;
-      const policyId = integrationId(raw.channel);
+      const policyId = phonePolicyId(integrationId(raw.channel), raw.storeId);
       const ipHash = createHash("sha256").update(ip).digest("hex");
       const reserved = await transaction(pool, async connection => {
         // A global budget lock also serializes all account/number/network limits.
@@ -104,11 +117,12 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         const previous = (await connection.query<Row>("SELECT * FROM phone_verifications WHERE customer_id=$1 AND request_id=$2", [customer.id, raw.requestId])).rows[0];
         if (previous) {
           assertEnvironment(previous, options.environment);
-          if (previous.phone !== phone || previous.expected_phone !== raw.expectedPhone || previous.channel !== raw.channel) throw new OrderingError("revision_conflict", "Questa richiesta riguarda già un altro numero o canale.");
+          if (previous.phone !== phone || previous.expected_phone !== raw.expectedPhone || previous.channel !== raw.channel || previous.integration_id !== policyId) throw new OrderingError("revision_conflict", "Questa richiesta riguarda già un altro numero o canale.");
           return { row: previous, send: false };
         }
         const settings = await integrations.assertEnabled(policyId, phone, connection);
-        if (raw.channel === "whatsapp" && !options.whatsapp) unavailable("Verifica WhatsApp non configurata.");
+        const sandbox = isSandbox(settings);
+        if (raw.channel === "whatsapp" && !providers(sandbox).whatsapp) unavailable("Verifica WhatsApp non configurata.");
         if (settings.messageCostCents <= 0 || settings.monthlyBudgetCents <= 0 || settings.maxDailyAttempts <= 0) unavailable("Configura budget e limiti prima di inviare codici.");
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
         if (await contact(connection, customer.id) !== raw.expectedPhone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Rileggi il contatto salvato.");
@@ -119,16 +133,17 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         const month = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
         const spent = (await connection.query<{ cents: string }>("SELECT coalesce(sum(reserved_cents),0)::text AS cents FROM phone_verifications WHERE created_at>=$1 AND integration_id=$2", [month, policyId])).rows[0];
         if (Number(spent?.cents ?? 0) + settings.messageCostCents > settings.monthlyBudgetCents) unavailable("Budget delle verifiche esaurito. Contatta l’assistenza.");
-        const otpDigest = code ? digest(requestId, code).toString("hex") : null;
+        const otpDigest = code ? digest(requestId, code, sandbox).toString("hex") : null;
         await connection.query("UPDATE phone_verifications SET status='superseded',checking_at=NULL,otp_digest=NULL WHERE customer_id=$1 AND environment=$2 AND consumed_at IS NULL AND status<>'superseded'", [customer.id, options.environment]);
-        const result = await connection.query<Row>(`INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at,provider_name,integration_id,otp_digest) VALUES($1,$2,$3,$4,$5,$6,'uncertain',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [requestId, customer.id, raw.requestId, phone, raw.expectedPhone, raw.channel, options.environment, ipHash, settings.messageCostCents, at, new Date(at.getTime() + 600_000), new Date(at.getTime() + 60_000), raw.channel === "whatsapp" ? "meta" : "twilio", policyId, otpDigest]);
+        const result = await connection.query<Row>(`INSERT INTO phone_verifications(id,customer_id,request_id,phone,expected_phone,channel,status,environment,ip_hash,reserved_cents,created_at,expires_at,resend_at,provider_name,integration_id,otp_digest,sandbox_provider) VALUES($1,$2,$3,$4,$5,$6,'uncertain',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`, [requestId, customer.id, raw.requestId, phone, raw.expectedPhone, raw.channel, options.environment, ipHash, settings.messageCostCents, at, new Date(at.getTime() + 600_000), new Date(at.getTime() + 60_000), raw.channel === "whatsapp" ? "meta" : "twilio", policyId, otpDigest, sandbox]);
         return { row: result.rows[0]!, send: true };
       });
       if (!reserved.send) return view(await reconcile(customer.id, reserved.row.id), now());
       try {
         // Recheck revocation immediately before the external effect; no provider call holds a SQL lock.
-        await integrations.assertEnabled(policyId, phone);
-        const started = code ? await options.whatsapp!.send(phone, code) : await provider.start(phone, "sms");
+        await recheck(reserved.row);
+        const { provider, whatsapp } = providers(reserved.row.sandbox_provider);
+        const started = code ? await whatsapp!.send(phone, code) : await provider.start(phone, "sms");
         await pool.query("UPDATE phone_verifications SET provider_id=$2,status='pending' WHERE id=$1 AND status='uncertain' AND provider_id IS NULL", [reserved.row.id, started.id]);
       } catch (error) {
         if (error instanceof OrderingError && error.code === "invalid_input") await pool.query("UPDATE phone_verifications SET status='failed' WHERE id=$1 AND status='uncertain' AND provider_id IS NULL", [reserved.row.id]);
@@ -153,7 +168,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
       });
       if (reconciled.provider_name === "meta") {
         return transaction(pool, async connection => {
-          await integrations.assertEnabled(reconciled.integration_id, reconciled.phone, connection);
+          await recheck(reconciled, connection);
           await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
           const current = await readRow(connection, customer.id, id);
           if (current.environment !== options.environment) unavailable("Verifica appartenente a un altro ambiente.");
@@ -163,7 +178,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
           if (current.check_attempts >= 5) unavailable("Troppi tentativi. Richiedi un nuovo codice.");
           if (await contact(connection, customer.id) !== current.expected_phone) throw new OrderingError("revision_conflict", "Il telefono è cambiato altrove. Rileggi il contatto salvato.");
           const expected = Buffer.from(current.otp_digest, "hex");
-          const candidate = digest(current.id, code);
+          const candidate = digest(current.id, code, current.sandbox_provider);
           const approved = expected.length === candidate.length && timingSafeEqual(expected, candidate);
           const attempts = current.check_attempts + 1;
           const result = (await connection.query<Row>("UPDATE phone_verifications SET check_attempts=$2,status=$3,otp_digest=CASE WHEN $4 THEN NULL ELSE otp_digest END WHERE id=$1 RETURNING *", [id, attempts, approved ? "approved" : attempts >= 5 ? "failed" : current.status, approved || attempts >= 5])).rows[0]!;
@@ -175,7 +190,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         });
       }
       const row = await transaction(pool, async connection => {
-        await integrations.assertEnabled(reconciled.integration_id, reconciled.phone, connection);
+        await recheck(reconciled, connection);
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-profile:${customer.id}`]);
         const current = await readRow(connection, customer.id, id);
         if (current.environment !== options.environment) unavailable("Verifica appartenente a un altro ambiente.");
@@ -188,7 +203,7 @@ export function createPhoneVerificationService(options: { pool: Pool; integratio
         return { ...current, check_attempts: current.check_attempts + 1, checking_at: checkingAt };
       });
       let approved = false;
-      try { await integrations.assertEnabled(row.integration_id, row.phone); approved = await provider.check(row.provider_id!, code); }
+      try { await recheck(row); approved = await providers(row.sandbox_provider).provider.check(row.provider_id!, code); }
       catch {
         await pool.query("UPDATE phone_verifications SET status='uncertain' WHERE id=$1 AND status='pending' AND check_attempts=$2 AND checking_at=$3", [id, row.check_attempts, row.checking_at]);
         unavailable("Esito del controllo da verificare. Rileggi prima di riprovare.");

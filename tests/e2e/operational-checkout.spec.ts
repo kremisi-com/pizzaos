@@ -152,7 +152,7 @@ test("l'ospite vede solo accesso e conserva le scelte di consegna", async ({ pag
   const dock = page.getByTestId("checkout-dock");
   const login = dock.getByRole("link", { name: "Accedi per completare l'ordine", exact: true });
   await expect(login).toBeVisible();
-  await expect(login).toHaveAttribute("href", "/accesso?ritorno=%2Fordina%2Fcheckout");
+  await expect(login).toHaveAttribute("href", "/accesso?ritorno=%2Fordina%2Fcheckout%3Fsede%3Droma");
   await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
   await expect(page.getByRole("combobox", { name: "Indirizzo completo", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Verifica disponibilità e totale", exact: true })).toHaveCount(0);

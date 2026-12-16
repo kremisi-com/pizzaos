@@ -15,5 +15,5 @@ async function request(path = "", patch?: IntegrationSettingsPatch): Promise<Pla
   return response.json() as Promise<PlatformIntegrations>;
 }
 export const platformIntegrationsApi: PlatformIntegrationsApi = {
-  get: () => request(), save: (id, patch) => request(`/${encodeURIComponent(id)}`, patch)
+  get: () => request(), save: (id, patch) => request(`?id=${encodeURIComponent(id)}`, patch)
 };

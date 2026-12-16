@@ -1,8 +1,9 @@
 // @vitest-environment node
+import Fastify from "fastify";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPlatformIntegrations, platformIntegrationSchemaSql } from "../platform-integrations/index.js";
+import { createPlatformIntegrations, platformIntegrationSchemaSql, registerPlatformIntegrationRoutes } from "../platform-integrations/index.js";
 import { createPhoneVerificationService, phoneVerificationSchemaSql } from "./index.js";
 import { createPostgresCustomerContacts } from "../customer-contact.js";
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "../customer-profile";
@@ -64,6 +65,90 @@ describe.skipIf(!databaseUrl)("phone verification public contract (isolated Post
     whatsappCode = "";
     send.mockClear();
     service = createPhoneVerificationService({ pool, integrations, provider, whatsapp: { send }, otpSecret: "local-test-secret-with-at-least-32-bytes", environment: "test", now: () => now });
+  });
+
+  async function storeFixture(environment: "production" | "test" = "production") {
+    await pool.query(`CREATE TABLE ordering_entity_records(namespace text, id text PRIMARY KEY, document jsonb);
+      INSERT INTO ordering_entity_records SELECT 'ordering-stores', id, jsonb_build_object('value',jsonb_build_object('name',id))
+      FROM (VALUES ('a'),('b')) stores(id)`);
+    const registry = createPlatformIntegrations({ pool, environment, storePolicies: true, superadminEmails: [admin.email],
+      definitions: ["twilio_sms", "meta_whatsapp"].map(id => ({ id, label: id, requirements: [], sandboxRequirements: [], defaults })) });
+    const cards = (await registry.get(admin)).integrations;
+    const key = (store: string, channel = "twilio_sms") => cards.find(item => item.store?.id === store && item.phoneProvider === channel)!.id;
+    const enable = (id: string, mode: "testing" | "live") => registry.save(admin, id, {
+      mode: { expected: "disabled", value: mode }, testRecipients: { expected: [], value: id === key("a", "meta_whatsapp") ? [candidate, secondCandidate] : [candidate] },
+      monthlyBudgetCents: { expected: 0, value: 10 }, messageCostCents: { expected: 0, value: 10 },
+      maxDailyAttempts: { expected: 0, value: 10 }
+    });
+    const sandbox = { start: vi.fn(async () => ({ id: randomUUID() })), check: vi.fn(async () => true) };
+    const sandboxSend = vi.fn(async () => ({ id: randomUUID() }));
+    service = createPhoneVerificationService({ pool, environment, integrations: registry, provider, whatsapp: { send },
+      otpSecret: "production-secret-with-at-least-32-bytes", now: () => now,
+      sandbox: { provider: sandbox, whatsapp: { send: sandboxSend }, otpSecret: "sandbox-secret-with-at-least-32-bytes" } });
+    return { registry, key, enable, sandbox, sandboxSend };
+  }
+
+  it("supports long store IDs through the public HTTP contract", async () => {
+    const { registry } = await storeFixture();
+    const storeId = "a".repeat(90);
+    await pool.query("UPDATE ordering_entity_records SET id=$1 WHERE id='a'", [storeId]);
+    const app = Fastify();
+    registerPlatformIntegrationRoutes(app, { integrations: registry, authenticate: async () => admin });
+    try {
+      const id = (await registry.get(admin)).integrations.find(item => item.store?.id === storeId)!.id;
+      const response = await app.inject({ method: "PATCH", url: "/v1/pilot/platform/integrations?id=" + encodeURIComponent(id),
+        payload: { messageCostCents: { expected: 0, value: 2 } } });
+      expect(response.statusCode).toBe(200);
+      expect((await registry.getSettings(id)).messageCostCents).toBe(2);
+    } finally { await app.close(); }
+  });
+
+  it("isolates store credentials, recipients, retries and budgets from the profile", async () => {
+    const { registry, key, enable, sandbox } = await storeFixture();
+    await expect(enable(key("a"), "live")).resolves.toBeDefined();
+    await expect(service.start(actor, input({ storeId: "b" }), network)).rejects.toMatchObject({ code: "service_unavailable" });
+    await enable(key("b"), "testing");
+    await expect(service.start(actor, input({ storeId: "b", phone: secondCandidate }), network)).rejects.toMatchObject({ code: "service_unavailable" });
+    const command = input({ storeId: "a" });
+    const challenge = await service.start(actor, command, network);
+    expect(await service.start(actor, command, network)).toEqual(challenge);
+    await expect(service.start(actor, { ...command, storeId: "b" }, network)).rejects.toMatchObject({ code: "revision_conflict" });
+    advance(61_000);
+    await expect(service.start(actor, input({ storeId: "a" }), network)).rejects.toThrow(/Budget/);
+    const trial = await service.start(actor, input({ storeId: "b" }), network);
+    await registry.save(admin, key("b"), { mode: { expected: "testing", value: "live" } });
+    await expect(service.check(actor, trial.id, "123456")).rejects.toThrow(/Modalità/);
+    expect(provider.check).not.toHaveBeenCalled();
+    expect(provider.start).toHaveBeenCalledTimes(1);
+    expect(sandbox.start).toHaveBeenCalledTimes(1);
+    advance(61_000);
+    await service.start(actor, input(), network);
+    expect(sandbox.start).toHaveBeenCalledTimes(2);
+    expect((await registry.getSettings("twilio_sms")).mode).toBe("testing");
+  });
+
+  it("uses only the sandbox WhatsApp sender and reserves the final credit atomically", async () => {
+    const { key, enable, sandboxSend } = await storeFixture();
+    await enable(key("a", "meta_whatsapp"), "testing");
+    const results = await Promise.allSettled([actor, other].map((customer, i) => service.start(customer,
+      input({ storeId: "a", channel: "whatsapp", phone: i ? secondCandidate : candidate }), "127.0.0." + (i + 1))));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(result => result.status === "rejected")?.reason.message).toMatch(/Budget/);
+    expect(sandboxSend).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("rejects live in test, unknown stores, unauthorized and stale writes", async () => {
+    const { registry, key, enable } = await storeFixture("test");
+    await expect(enable(key("a"), "live")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(service.start(actor, input({ storeId: "absent" }), network)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(registry.save(actor, key("a"), {})).rejects.toMatchObject({ code: "forbidden" });
+    await enable(key("a"), "testing");
+    const change = (value: number) => registry.save(admin, key("a"), { messageCostCents: { expected: 10, value } });
+    const results = await Promise.allSettled([change(2), change(3)]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect((await registry.getSettings(key("b"))).mode).toBe("disabled");
+    expect(provider.start).not.toHaveBeenCalled();
   });
 
   afterEach(async () => {

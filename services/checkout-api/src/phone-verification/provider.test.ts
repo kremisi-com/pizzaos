@@ -1,8 +1,21 @@
 // @vitest-environment node
+import { runtimeIntegrationDefinitions } from "../platform-integrations/configuration";
 import { describe, expect, it, vi } from "vitest";
 import { createMetaVerificationSender, readMetaVerificationConfiguration, createTwilioVerificationProvider, readPhoneVerificationConfiguration } from "./provider";
 
 const configuration = readPhoneVerificationConfiguration({ TWILIO_ACCOUNT_SID: `AC${"a".repeat(32)}`, TWILIO_AUTH_TOKEN: "test-server-token", TWILIO_VERIFY_SERVICE_SID: `VA${"b".repeat(32)}` });
+it("keeps live service IDs and credentials out of production sandbox", () => {
+  const live = { TWILIO_ACCOUNT_SID: configuration.accountSid, TWILIO_AUTH_TOKEN: configuration.authToken,
+    TWILIO_VERIFY_SERVICE_SID: configuration.serviceSid, META_WHATSAPP_PHONE_NUMBER_ID: "123",
+    META_WHATSAPP_ACCESS_TOKEN: "server-token", PHONE_VERIFICATION_OTP_SECRET: "x".repeat(32),
+    META_WHATSAPP_AUTH_TEMPLATE: "otp", META_WHATSAPP_API_VERSION: "v26.0" };
+  const duplicate = Object.fromEntries(Object.entries(live).map(([key, value]) => ["SANDBOX_" + key, " " + value + " "]));
+  const definitions = runtimeIntegrationDefinitions({ ...live, ...duplicate }, { environment: "production" });
+  expect(definitions.find(item => item.id === "twilio_sms")).toMatchObject({ requirements: [],
+    sandboxRequirements: expect.arrayContaining(["SANDBOX_TWILIO_VERIFY_SERVICE_SID", "SANDBOX_TWILIO_AUTH_TOKEN"]) });
+  expect(definitions.find(item => item.id === "meta_whatsapp")).toMatchObject({ requirements: [],
+    sandboxRequirements: expect.arrayContaining(["SANDBOX_META_WHATSAPP_PHONE_NUMBER_ID", "SANDBOX_META_WHATSAPP_ACCESS_TOKEN"]) });
+});
 describe("Twilio Verify adapter", () => {
   it("sends Italian OTP via SMS and checks the exact provider verification", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ sid: `VE${"c".repeat(32)}` })).mockResolvedValueOnce(Response.json({ status: "approved" }));

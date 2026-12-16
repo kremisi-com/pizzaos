@@ -157,7 +157,7 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
         <h2 id={`${id}-contact`}>Ordine di {session.actor.name}</h2>
         <p className={styles.muted}>{session.actor.email}</p>
         {phone.trim() ? <p className={styles.muted}>{phone} · <a href="/ordina/profilo">Telefono per l&apos;ordine</a></p>
-          : <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}
+          : <a href={`/accesso/telefono?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`}>Telefono per l&apos;ordine</a>}
       </section>}
 
       {promotionsApi && session?.actor && <div className={styles.promotions}>
@@ -204,7 +204,7 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
         ? <button type="button" className={styles.primary} disabled={busy} aria-describedby={helpId} onClick={onRecoverAttempt}>Recupera tentativo ordine</button>
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
-          : !session?.actor ? <a className={styles.primary} href="/accesso?ritorno=%2Fordina%2Fcheckout" aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
+          : !session?.actor ? <a className={styles.primary} href={`/accesso?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`} aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
             : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
                 {busy ? "Verifica in corso…" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}

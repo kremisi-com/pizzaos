@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/platform-integrations-api.ts",
+          "digest": "0692d6a02e12e6d2c98826fb1a2a5ccb3d8764033ae27091f484a463ee23fd64"
+        },
+        {
+          "path": "apps/admin/src/features/platform-integrations/index.tsx",
+          "digest": "d67032572f848e61efec600d0275ce0ae9de46dbd910a9198f749611fb698c02"
+        },
+        {
+          "path": "apps/client/src/composition/api/customer-contact-api.ts",
+          "digest": "4081812de0ec9a59a5de13be26acaf5ea39762b59d282c77c2c041b1dc6a41b2"
+        },
+        {
+          "path": "apps/client/src/composition/api/phone-verification-api.ts",
+          "digest": "5ae1fc2c0398c50fcc65c6ebfa18bf1a63a85adf83252caa5b53c2d26eef3910"
+        },
+        {
+          "path": "apps/client/src/composition/contact-completion-shell.tsx",
+          "digest": "9626a7a35eb65a01389507ac416c27a22e9053189de385d9f4465ca9197c1d30"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "0378d79d814b636faafcd1c7a9832b01dd8e0cc14f03ef6fb93a2c87eb01ff6a"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "b103952b2854c13b96d44936b7349493fbc604e8bb612af293c2f0121bb89e9e"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "849ce88a67d87be04c1e324a00df48d4b0e48813fefbfef4c4dc9285c12e1d3f"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "9de5617ff330f8cfed52a92aed7b666e6e9aa2905d8a3221ee2b64e674b09e40"
+        },
+        {
+          "path": "packages/domain/src/phone-verification.ts",
+          "digest": "03619582abc2b26eaf3f4e034a9234be9a70b15672859349e2ef9716f8c2d40b"
+        },
+        {
+          "path": "packages/domain/src/platform-integrations.ts",
+          "digest": "e76803797d7372d768950807ec5a1e86253398c0f26d32a1091261ea5b8ed904"
+        },
+        {
+          "path": "services/checkout-api/src/customer-contact.ts",
+          "digest": "0a709dd61fdb65c46fd80a747d848beff6d461bfc00a40ca61f2895010e051f2"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "79089873f0f60d93a248a1a9dae19b42a62ba6f0714b627aaacfc42ea0f7fe3a"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "389f97ae18425e127097cf6bf382f09e9f679b005e8d64fdfb5900ab1ef03f33"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "1dd7ee41c073fb9663c9815231b694711e2b5ee03c2f528e938d4335f29df585"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/index.ts",
+          "digest": "47d937866ac35b7c917ba05cbf5f628db941d6b1c3074b35dcd8aba38aaf8c9f"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/schema.ts",
+          "digest": "121cc63d8df69111cd889b98d64e3f4ad461551b61612f82e4de1d445dc43865"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/configuration.ts",
+          "digest": "41baf72acec28fb1e9a4bd175aab4636b764c300a91f51cb687318edf186fbd6"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/index.ts",
+          "digest": "b10cd64aad028f2075ec5003b76aa3d9c6884b0f68ee004bfbead92de64b2b39"
+        }
+      ],
+      "reason": "Solo il superadmin può scegliere modalità e budget dal pannello. Verifica e conferma del codice restano interazioni private del cliente.",
+      "feature": "Verifica del telefono per sede",
+      "coverage": "panel",
+      "tools": []
+    }
+  ]
+}

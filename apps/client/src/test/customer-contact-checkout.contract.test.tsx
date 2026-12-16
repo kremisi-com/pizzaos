@@ -88,7 +88,7 @@ describe("telefono account nel checkout", () => {
     vi.mocked(f.contactApi.get).mockResolvedValue({ phone: "" });
     await open(f);
     expect((await screen.findByRole("link", { name: "Telefono per l'ordine" })).getAttribute("href"))
-      .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout");
+      .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout%3Fsede%3Dcontact-store");
     expect((await verify()).disabled).toBe(true);
     expect(f.checkout).not.toHaveBeenCalled();
     expect(f.contactApi.save).not.toHaveBeenCalled();

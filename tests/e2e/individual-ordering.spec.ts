@@ -401,3 +401,34 @@ test("admin sidebar restores every section and the active store after reload", a
   const missing = await page.goto(`${adminOrigin}/operazioni/inesistente`);
   expect(missing?.status()).toBe(404);
 });
+
+test("il superadmin salva la modalità telefono della sola sede selezionata", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const integrations = ["roma", "torino"].map(id => ({
+    id: "twilio_sms_" + id, store: { id, name: id }, label: "Twilio SMS", phoneProvider: "twilio_sms",
+    settings: { mode: "disabled", testRecipients: ["+393331234567"], monthlyBudgetCents: 20, messageCostCents: 2, maxDailyAttempts: 2 },
+    requirements: [], ready: true, credentialRequirements: { testing: [], live: [] }
+  }));
+  const writes: string[] = [];
+  await page.route("**/v1/pilot/platform/integrations*", async route => {
+    const request = route.request();
+    if (request.method() === "PATCH") {
+      const id = new URL(request.url()).searchParams.get("id");
+      expect(request.postDataJSON()).toEqual({ mode: { expected: "disabled", value: "testing" } });
+      expect(id).toBe("twilio_sms_roma");
+      writes.push(id!);
+      integrations[0].settings.mode = "testing";
+    }
+    await route.fulfill({ json: { environment: "production", integrations } });
+  });
+  await page.goto(adminOrigin + "/piattaforma/integrazioni");
+  const picker = page.getByRole("combobox", { name: "Pizzeria", exact: true });
+  await picker.selectOption("roma");
+  const mode = page.getByRole("combobox", { name: "Modalità" });
+  await mode.selectOption("testing");
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(page.getByText("Configurazione salvata.", { exact: true })).toBeVisible();
+  await picker.selectOption("torino");
+  await expect(mode).toHaveValue("disabled");
+  expect(writes).toEqual(["twilio_sms_roma"]);
+});

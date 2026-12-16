@@ -6,18 +6,18 @@ import { OrderingError } from "./ordering-service";
 import { consumePhoneVerification, normalizePhone } from "./phone-verification";
 
 export interface CustomerContactRepository {
-  get(customerId: string): Promise<CustomerContact | null>;
+  get(customerId: string, storeId?: string): Promise<CustomerContact | null>;
   save(customerId: string, contact: CustomerContact, expectedPhone?: string, verificationId?: string): Promise<CustomerContact>;
 }
 
-export function createPostgresCustomerContacts(pool: Pool, options: { environment: "test" | "production"; availableChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date }): CustomerContactRepository {
-  async function enrich(value: CustomerContact): Promise<CustomerContact> {
-    return options.availableChannels ? { ...value, availableChannels: await options.availableChannels() } : value;
+export function createPostgresCustomerContacts(pool: Pool, options: { environment: "test" | "production"; availableChannels?: (storeId?: string) => Promise<PhoneVerificationChannel[]>; now?: () => Date }): CustomerContactRepository {
+  async function enrich(value: CustomerContact, storeId?: string): Promise<CustomerContact> {
+    return options.availableChannels ? { ...value, availableChannels: await options.availableChannels(storeId) } : value;
   }
   return {
-    async get(customerId) {
+    async get(customerId, storeId) {
       const result = await pool.query<CustomerContact>('SELECT phone,verification_status AS "verificationStatus" FROM customer_ordering_contacts WHERE customer_id = $1', [customerId]);
-      return result.rows[0] ? enrich(result.rows[0]) : options.availableChannels ? enrich({ phone: "", verificationStatus: "missing" }) : null;
+      return result.rows[0] ? enrich(result.rows[0], storeId) : options.availableChannels ? enrich({ phone: "", verificationStatus: "missing" }, storeId) : null;
     },
     async save(customerId, contact, expectedPhone, verificationId) {
       const connection = await pool.connect();
@@ -52,10 +52,10 @@ export function registerCustomerContactRoutes(app: FastifyInstance, options: {
     if (!options.customerContacts) throw new OrderingError("service_unavailable", "Profilo temporaneamente non disponibile.");
     return { actor, contacts: options.customerContacts };
   }
-  app.get(path, async (request, reply) => {
+  app.get<{ Querystring: { storeId?: string } }>(path, async (request, reply) => {
     reply.header("cache-control", "no-store");
     const { actor, contacts } = await access(request);
-    const saved = await contacts.get(actor.id);
+    const saved = request.query.storeId === undefined ? await contacts.get(actor.id) : await contacts.get(actor.id, request.query.storeId);
     if (saved) return saved;
     const orders = await options.service.orders(actor);
     const latest = orders.filter(order => order.customerId === actor.id && order.contact.phone.trim())

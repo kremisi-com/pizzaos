@@ -900,7 +900,7 @@ describe("carrello condiviso persistente", () => {
     fireEvent.click(confirm);
     expect(api.checkout).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Telefono per l'ordine" }).getAttribute("href"))
-      .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout");
+      .toBe("/accesso/telefono?ritorno=%2Fordina%2Fcheckout%3Fsede%3Dstore");
     expect(screen.queryByRole("textbox", { name: /Telefono/ })).toBeNull();
   });
 

@@ -41,3 +41,5 @@ Le shell individuale, gruppo e Ordini iniettano `OrderPushApi` tramite `api/orde
 ## Palette della sede
 
 `ClientThemeProvider` applica al body il tema derivato da `IndividualStore.clientPalette`, includendo navbar e portali dei dettagli. Il layout risolve la palette storefront anche sul server; le pagine senza catalogo proprio (storico e profilo inclusi) consumano il catalogo coordinato della sede selezionata, riletto quando invalidato e riusato sul solo cambio route. Menu individuale, gruppo e informazioni pubblicano il catalogo effettivamente aperto tramite il contratto della feature identity. Un cambio sede rimuove i precedenti colori; una rilettura fallita mantiene il tema della stessa sede. Demo e accesso generico conservano PizzaOS. Il tema non cambia i colori degli stati semantici o il supporto del logo. Copertura: `src/test/client-palette.test.tsx`.
+
+La pagina di completamento del telefono conserva la sede del checkout nel parametro sede del percorso di ritorno, anche attraverso l’accesso. ContactCompletionShell applica la stessa sede alla lettura dei canali e alla richiesta OTP. La modifica dal profilo conserva la policy globale.

@@ -114,7 +114,7 @@ describe("checkout operativo con verifica implicita", () => {
     const fake = checkoutFixture(true);
     await openCheckout(fake);
     const login = domScreen.getByRole("link", { name: "Accedi per completare l'ordine" });
-    expect(login.getAttribute("href")).toBe("/accesso?ritorno=%2Fordina%2Fcheckout");
+    expect(login.getAttribute("href")).toBe("/accesso?ritorno=%2Fordina%2Fcheckout%3Fsede%3Dcheckout-store");
     expect(domScreen.queryByRole("button", { name: /Verifica disponibilità|Verifica totale/ })).toBeNull();
     expect(domScreen.queryByRole("button", { name: /Conferma e/ })).toBeNull();
     expect(JSON.parse(window.localStorage.getItem("pizzaos.individual-cart.v1") ?? "{}").cart).toEqual(cart);

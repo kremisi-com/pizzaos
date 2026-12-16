@@ -7,3 +7,5 @@ Il controllo «Passaggio a operativo» rilegge l'intero registro e presenta i re
 La composizione riusa `UnsavedChangesProvider`: bozze, scritture pendenti ed esiti da riconciliare richiedono conferma prima di lasciare la console. Le risposte di una scheda aggiornano soltanto quella scheda; una rilettura comune iniziata prima di una conferma non ripristina dati superati.
 
 Le schede «Meta WhatsApp» e «Twilio SMS» sono indipendenti e mostrano budget, costo stimato, allowlist e soglia giornaliera. Il conteggio antiabuso resta condiviso tra i canali; credenziali e template Meta si configurano soltanto sul server.
+
+Il selettore Pizzeria distingue configurazione globale del profilo e OTP del checkout per singola sede. Le schede mantengono bozze e conferme separate. Sandbox richiede destinatari autorizzati, Produzione è selezionabile solo sul deployment operativo. Il registro restituisce requisiti per modalità e ID opachi per PATCH con query id.

@@ -30,8 +30,8 @@ import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider } from "./delivery-tips/stripe";
 import { createRestaurantTipAccountResolver } from "./delivery-tips/restaurant-account";
 import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
-import { createPlatformIntegrations } from "./platform-integrations";
-import { runtimeIntegrationDefinitions } from "./platform-integrations/configuration";
+import { createPlatformIntegrations, phonePolicyId } from "./platform-integrations";
+import { runtimeIntegrationDefinitions, sandboxPhoneEnvironment } from "./platform-integrations/configuration";
 import { guardMembershipProvider, guardOrderingPayments, guardTipProvider } from "./platform-integrations/providers";
 import { createPhoneVerificationService, createTwilioVerificationProvider, readPhoneVerificationConfiguration, readMetaVerificationConfiguration, createMetaVerificationSender } from "./phone-verification";
 
@@ -52,16 +52,21 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
       && await isOrderingTestDatabase(pool);
     const stripe = new Stripe(config.stripeSecretKey);
-    const integrations = createPlatformIntegrations({ pool: integrationPool, environment: config.environment,
+    const integrations = createPlatformIntegrations({ pool: integrationPool, storePolicies: true, environment: config.environment,
       superadminEmails: config.superadminEmails, definitions: runtimeIntegrationDefinitions(env, config) });
     const phoneConfiguration = readPhoneVerificationConfiguration(env);
     const metaConfiguration = readMetaVerificationConfiguration(env);
-    const verifications = createPhoneVerificationService({ pool, integrations, provider: createTwilioVerificationProvider(phoneConfiguration),
+    const sandboxEnv = sandboxPhoneEnvironment(env);
+    const sandboxMeta = readMetaVerificationConfiguration(sandboxEnv);
+    const verifications = createPhoneVerificationService({ pool, integrations,
+      sandbox: { provider: createTwilioVerificationProvider(readPhoneVerificationConfiguration(sandboxEnv)),
+        whatsapp: createMetaVerificationSender(sandboxMeta), otpSecret: sandboxMeta.otpSecret },
+      provider: createTwilioVerificationProvider(phoneConfiguration),
       whatsapp: createMetaVerificationSender(metaConfiguration), otpSecret: metaConfiguration.otpSecret,
       environment: config.environment, channels: ["whatsapp", "sms"] });
-    const phoneVerificationChannels = async () => {
+    const phoneVerificationChannels = async (storeId?: string) => {
       const channels = ["whatsapp", "sms"] as const;
-      const availability = await Promise.all(channels.map(channel => integrations.available(channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms")));
+      const availability = await Promise.all(channels.map(channel => integrations.available(phonePolicyId(channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms", storeId))));
       return channels.filter((_, index) => availability[index]);
     };
     const payments = guardOrderingPayments(createStripeOrderingPayments(stripe, reporting), integrations);

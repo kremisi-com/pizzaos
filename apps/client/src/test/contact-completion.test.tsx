@@ -1,3 +1,5 @@
+import { createPhoneVerificationApi } from "../composition/api/phone-verification-api";
+import { createCustomerContactApi } from "../composition/api/customer-contact-api";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
@@ -40,6 +42,24 @@ describe("telefono dopo l'accesso", () => {
       expect(verificationApi.start).toHaveBeenCalledTimes(1);
       expect(contactApi.save).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+
+  it("mantiene la sede tra lettura e invio, lasciando globale il profilo", async () => {
+    const request = vi.fn<(url: string, options: RequestInit) => Promise<Response>>().mockImplementation(async () => Response.json({}));
+    vi.stubGlobal("fetch", request);
+    const input = { phone: "+393331234567", expectedPhone: "", channel: "sms" as const, requestId: "test" };
+    try {
+      await createCustomerContactApi("sede-a").get();
+      expect(request.mock.calls[0][0]).toContain("customer-contact?storeId=sede-a");
+      await createPhoneVerificationApi("sede-a").start(input);
+      await createPhoneVerificationApi().start(input);
+      await createPhoneVerificationApi().start({ ...input, storeId: "sede-b" });
+      expect(request.mock.calls.slice(1).map(call => JSON.parse(String(call[1].body)))).toEqual([
+        { ...input, storeId: "sede-a" }, input, { ...input, storeId: "sede-b" }
+      ]);
+      await expect(createPhoneVerificationApi("sede-a").start({ ...input, storeId: "sede-b" })).rejects.toThrow(/Sede/);
+      expect(request).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("Google e magic link tornano al completamento con il percorso del checkout", () => {

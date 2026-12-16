@@ -32,6 +32,34 @@ function recipientsInput() {
 afterEach(cleanupDom);
 
 describe("platform integrations administration public UI", () => {
+  it.each(["test", "production"] as const)("keeps drafts and saves only the selected store in %s", async environment => {
+    const api = fixture();
+    const integrations = ["a", "b"].map(id => ({
+      ...snapshot.integrations[0], id: "sms_" + id, store: { id, name: "Sede " + id },
+      phoneProvider: "twilio_sms" as const, label: "Twilio SMS"
+    }));
+    api.get.mockResolvedValue({ environment, integrations: [...snapshot.integrations, ...integrations] });
+    render(<PlatformIntegrationsScreen api={api} />);
+    const picker = await screen.findByRole("combobox", { name: "Pizzeria" });
+    const select = (value: string) => fireEvent.change(picker, { target: { value } });
+    const mode = () => screen.getByRole("combobox", { name: "Modalità" }) as HTMLSelectElement;
+    select("a");
+    expect(screen.getByRole("option", { name: "Produzione" })).toHaveProperty("disabled", environment === "test");
+    expect(screen.getByRole("option", { name: "Sandbox" })).toHaveProperty("disabled", false);
+    fireEvent.change(mode(), { target: { value: "testing" } });
+    select("b");
+    expect(mode().value).toBe("disabled");
+    select("a");
+    expect(mode().value).toBe("testing");
+    api.save.mockResolvedValue({ environment, integrations: integrations.map(item => item.id === "sms_a"
+      ? { ...item, settings: { ...item.settings, mode: "testing" } } : item) });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    select("b");
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("sms_a", { mode: { expected: "disabled", value: "testing" } }));
+    expect(mode().value).toBe("disabled");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("loads environment and requires explicit saving of changed fields only", async () => {
     const api = fixture();
     await open(api);

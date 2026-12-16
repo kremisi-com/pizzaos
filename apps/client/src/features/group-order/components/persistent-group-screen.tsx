@@ -591,7 +591,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
     applyGroup(next); onGroupEnded?.(next);
   });
-  const signIn = `/accesso?ritorno=${encodeURIComponent(view === "checkout" ? "/ordina/checkout" : "/ordina/carrello")}`;
+  const signIn = `/accesso?ritorno=${encodeURIComponent(view === "checkout" && group ? "/ordina/checkout?sede=" + encodeURIComponent(group.storeId) : "/ordina/carrello")}`;
   const beginSharePayment = () => {
     setShowSharePayment(true);
     requestAnimationFrame(() => { sharePaymentRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" }); sharePaymentRef.current?.focus({ preventScroll: true }); });

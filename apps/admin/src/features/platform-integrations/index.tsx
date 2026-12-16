@@ -108,20 +108,31 @@ function IntegrationEditor({ integration, environment, api, onRead }: {
   }
   const dirty = Object.keys(changed(baseline.current, draft)).length > 0;
   useUnsavedChanges(dirty || busy || needsRecovery);
+  const phone = Boolean(integration.phoneProvider);
+  const credentials = integration.credentialRequirements;
+  const missing = phone ? [
+    ...(draft.mode !== "disabled" ? credentials?.[draft.mode] ?? [] : []),
+    ...(draft.mode === "testing" && !draft.testRecipients.length ? ["Destinatari autorizzati al collaudo"] : []),
+    ...(!draft.monthlyBudgetCents ? ["Budget mensile stimato"] : []),
+    ...(!draft.messageCostCents ? ["Costo prudenziale per invio"] : []),
+    ...(!draft.maxDailyAttempts ? ["Limite giornaliero per account, numero e IP"] : [])
+  ] : integration.requirements;
   return <section className={styles.card} aria-label={integration.label}>
     <h2>{integration.label}</h2>
-    <p>{integration.ready ? "Configurazione disponibile; la consegna reale richiede un collaudo." : "Configurazione da completare."}</p>
-    {integration.requirements.length > 0 && <ul className={styles.requirements}>{integration.requirements.map(item => <li key={item}>{item}</li>)}</ul>}
+    {credentials && <p>Credenziali Sandbox · {credentials.testing.length ? "Configurazione da completare" : "Configurazione disponibile"}
+      {environment === "production" && <> · Credenziali Produzione · {credentials.live.length ? "Configurazione da completare" : "Configurazione disponibile"}</>}</p>}
+    {!phone && <p>{integration.ready ? "Configurazione disponibile; la consegna reale richiede un collaudo." : "Configurazione da completare."}</p>}
+    {missing.length > 0 && (!phone || draft.mode !== "disabled") && <ul className={styles.requirements}>{missing.map(item => <li key={item}>{item}</li>)}</ul>}
     <form onSubmit={event => { event.preventDefault(); void save(false); }}>
       <fieldset disabled={busy || needsRecovery}>
         <label>Modalità<select value={draft.mode} onChange={event => edit("mode", event.target.value as IntegrationSettings["mode"])}>
           <option value="disabled">Disattivato</option>
-          <option value="testing" disabled={environment !== "test"}>Collaudo</option>
-          <option value="live" disabled={environment !== "production"}>Operativo</option>
+          <option value="testing" disabled={!phone && environment !== "test"}>{phone ? "Sandbox" : "Collaudo"}</option>
+          <option value="live" disabled={environment !== "production"}>{phone ? "Produzione" : "Operativo"}</option>
         </select></label>
         {integration.id !== "stripe" && <label>Destinatari autorizzati al collaudo<textarea value={recipientsText}
           onChange={event => { setRecipientsText(event.target.value); edit("testRecipients", event.target.value.split(/[\n,]/).map(value => value.trim()).filter(Boolean)); }} /></label>}
-        {["phone", "meta_whatsapp", "twilio_sms"].includes(integration.id) && <>
+        {(phone || ["phone", "meta_whatsapp", "twilio_sms"].includes(integration.id)) && <>
           <p className={styles.hint}>Numeri internazionali con prefisso +, senza spazi. Il budget usa una stima prudenziale per invio, comprensiva della verifica; non rappresenta una fattura del provider. I tentativi giornalieri conteggiano entrambi i canali.</p>
           <label>Budget mensile stimato (centesimi USD)<input type="number" min="0" step="1" value={draft.monthlyBudgetCents} onChange={event => edit("monthlyBudgetCents", Number(event.target.value))} /></label>
           <label>Costo prudenziale per invio (centesimi USD)<input type="number" min="0" step="1" value={draft.messageCostCents} onChange={event => edit("messageCostCents", Number(event.target.value))} /></label>
@@ -144,12 +155,13 @@ export function PlatformIntegrationsScreen({ api }: { api: PlatformIntegrationsA
   const [view, setView] = useState<PlatformIntegrations | null>(null);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
+  const [storeId, setStoreId] = useState("");
   const [preparation, setPreparation] = useState(false);
   const generation = useRef(0);
   const readVersion = useRef(0);
   useEffect(() => {
     const token = ++generation.current;
-    setView(null); setPreparation(false); setChecking(false); setError("");
+    setStoreId(""); setView(null); setPreparation(false); setChecking(false); setError("");
     void api.get().then(result => { if (token === generation.current) { setView(result); setError(""); } })
       .catch(failure => { if (token === generation.current) setError(message(failure)); });
     return () => { generation.current = token + 1; };
@@ -171,19 +183,27 @@ export function PlatformIntegrationsScreen({ api }: { api: PlatformIntegrationsA
     setView(current => current ? { ...current, integrations: current.integrations.map(item =>
       item.id === id ? result.integrations.find(updated => updated.id === id) ?? item : item) } : result);
   }
+  const stores = new Map(view?.integrations.flatMap(item => item.store ? [[item.store.id, item.store.name] as const] : []));
   return <div className={styles.screen}>
     <div className={styles.toolbar}>
       <p>Ambiente: <strong>{view?.environment ?? "Caricamento…"}</strong></p>
       <Button variant="secondary" type="button" disabled={checking || !view} onClick={() => void read(true)}>Passaggio a operativo</Button>
     </div>
     <p className={styles.hint}>Test e produzione hanno dati e credenziali separati. Le email di accesso restano indipendenti dalla sospensione delle comunicazioni.</p>
+    {stores.size > 0 && <div className={styles.card}>
+      <label>Pizzeria<select value={storeId} onChange={event => setStoreId(event.target.value)}>
+        <option value="">Configurazione globale</option>
+        {[...stores].map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}
+      </select></label>
+      <p>{storeId ? "Il checkout usa le impostazioni di questa sede." : "La verifica del telefono dal profilo usa la configurazione globale."} In Sandbox gli invii ai numeri autorizzati possono avere un costo.</p>
+    </div>}
     {error && <div role="alert"><p className={styles.error}>{error}</p><Button type="button" disabled={checking} onClick={() => void read(false)}>Riprova</Button></div>}
     {preparation && view && <section className={styles.card} aria-label="Passaggio a operativo">
       <h2>Passaggio a operativo</h2>
       <p>{view.environment === "test" ? "Questo è l’ambiente di test. Prepara e verifica separatamente l’ambiente di produzione." : "Controlla ogni integrazione e conferma separatamente le attivazioni desiderate."}</p>
-      <ul>{view.integrations.map(item => <li key={item.id}>{item.label}: {item.requirements.length ? "requisiti mancanti" : item.settings.mode === "disabled" ? "disattivato" : "configurazione disponibile"}</li>)}</ul>
+      <ul>{view.integrations.map(item => <li key={item.id}>{item.store && item.store.name + " · "}{item.label}: {item.requirements.length ? "requisiti mancanti" : item.settings.mode === "disabled" ? "disattivato" : "configurazione disponibile"}</li>)}</ul>
       <p>Nessuna modalità è stata modificata. La configurazione disponibile non attesta un collaudo reale.</p>
     </section>}
-    {view && <div className={styles.grid}>{view.integrations.map(item => <IntegrationEditor key={item.id} integration={item} environment={view.environment} api={api} onRead={result => acceptRead(item.id, result)} />)}</div>}
+    {view && <div className={styles.grid}>{view.integrations.map(item => <div key={item.id} hidden={(item.store?.id ?? "") !== storeId}><IntegrationEditor integration={item} environment={view.environment} api={api} onRead={result => acceptRead(item.id, result)} /></div>)}</div>}
   </div>;
 }

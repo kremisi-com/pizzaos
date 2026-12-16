@@ -92,6 +92,11 @@ export async function authorizeOrderingSiteRoute(
     if (value?.storeId !== site.storeId) throw unavailable();
     return;
   }
+  if (route === `GET ${pilot}/customer-contact` || route === `POST ${pilot}/phone-verifications`) {
+    const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
+    if (value?.storeId !== undefined && value.storeId !== site.storeId) throw unavailable();
+    if (request.method === "GET") return;
+  }
   if (customerRoutes.has(route)) {
     const query = request.query as { storeId?: unknown };
     if (query.storeId !== undefined) throw unavailable();

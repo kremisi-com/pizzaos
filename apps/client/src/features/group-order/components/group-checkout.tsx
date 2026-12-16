@@ -108,7 +108,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
           <h2 id={`${id}-contact`}>Ordine di {session.actor.name}</h2>
           <p className={styles.muted}>{session.actor.email}</p>
         {phone.trim() ? <p className={styles.muted}>{phone} · <a href="/ordina/profilo">Telefono per l&apos;ordine</a></p>
-          : <a href="/accesso/telefono?ritorno=%2Fordina%2Fcheckout">Telefono per l&apos;ordine</a>}
+          : <a href={`/accesso/telefono?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(group.storeId))}`}>Telefono per l&apos;ordine</a>}
         </section>
         {promotionsApi && <div className={styles.promotions}>
           <PromotionSelectionPanel api={promotionsApi} storeId={group.storeId} selection={fulfillment.benefits} disabled={frozen} refreshVersion={refreshVersion}
