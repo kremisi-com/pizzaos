@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pilotProjects, pilotTeam, publishRelease } from "./pilot-release.mjs";
+import { pilotProjects, pilotTeam } from "./pilot-release.mjs";
 import { monitoredPublish, smoke } from "./pilot-online.mjs";
 
 const sha = "a".repeat(40);
@@ -43,7 +43,7 @@ function fixture() {
     },
     async promote(d) { calls.push(d.id); ids[Number(d.id.at(-1))] = d.id; }
   };
-  return { calls, ports, records, run: () => monitoredPublish(manifest, ports, publishRelease) };
+  return { calls, ports, records, run: () => monitoredPublish(manifest, ports) };
 }
 
 test("quattro target, cinque domini e schema confermati", async () => {

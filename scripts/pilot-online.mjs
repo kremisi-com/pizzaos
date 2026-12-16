@@ -1,4 +1,4 @@
-import { pilotProjects, pilotTeam } from "./pilot-release.mjs";
+import { pilotProjects, pilotTeam, publishRelease } from "./pilot-release.mjs";
 
 const sites = [
   ["pizzaos-api", "api.pizzaos.app", "/health"],
@@ -54,7 +54,7 @@ function matches(state, expected) {
   return bindings.every(([key, project]) => state[key] && state[key] === expected[project.name]);
 }
 
-export async function monitoredPublish(manifest, ports, publish) {
+export async function monitoredPublish(manifest, ports) {
   const candidate = Object.fromEntries(pilotProjects.map(project =>
     [project.name, manifest.deployments.find(d => d.projectId === project.id)?.id]));
   const before = await snapshot(ports.get);
@@ -68,7 +68,7 @@ export async function monitoredPublish(manifest, ports, publish) {
     d.ready && d.target === "production" && d.sha === previous)) throw new Error("Versione precedente incoerente.");
   await ports.record("precedente", { sha: previous });
   try {
-    await publish(manifest, ports);
+    await publishRelease(manifest, ports);
     await ports.verifySchema();
     const failures = await smoke(ports.request);
     await ports.record("dominiNonDisponibili", failures);

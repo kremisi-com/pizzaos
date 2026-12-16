@@ -3,7 +3,7 @@ import { monitoredPublish } from "./pilot-online.mjs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { pilotProjects, pilotTeam, stageRelease, publishRelease } from "./pilot-release.mjs";
+import { pilotProjects, pilotTeam, stageRelease } from "./pilot-release.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifestPath = path.join(root, ".codex/pilot-release.json");
@@ -110,7 +110,7 @@ try {
   } else if (phase === "publish") {
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     if (manifest.sha !== process.env.GITHUB_SHA) throw new Error("Manifest errato.");
-    await monitoredPublish(manifest, ports, publishRelease);
+    await monitoredPublish(manifest, ports);
   } else throw new Error("Fase non valida.");
   process.stdout.write("Fase di rilascio completata.\n");
 } catch {
