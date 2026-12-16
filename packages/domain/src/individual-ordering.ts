@@ -100,10 +100,10 @@ export interface MenuAdminApi {
   uploadImage(storeId: string, image: File): Promise<{ id: string }>;
 }
 
-export interface IndividualSlot { id: string; startsAt: string; capacity: number; endsAt?: string; timeZone?: string; }
+export interface IndividualSlot { id: string; startsAt: string; capacity: number; endsAt?: string; timeZone?: string; service?: "pickup" | "delivery"; }
 export interface WeeklyOrderWindow { startMinute: number; endMinute: number; capacity: number; }
 export interface WeeklyOrderDay { weekday: number; windows: WeeklyOrderWindow[]; }
-export interface WeeklyOrderSchedule { revision: number; days: WeeklyOrderDay[]; }
+export interface WeeklyOrderSchedule { revision: number; days: WeeklyOrderDay[]; services?: import("./service-calendar").ServiceCalendar; }
 
 export function createDefaultWeeklyOrderSchedule(): WeeklyOrderSchedule {
   const startHours = [11, 12, 13, 14, 18, 19, 20, 21];
@@ -223,6 +223,8 @@ export interface IndividualCart {
 export interface IndividualDraft { version: 1; updatedAt: string; cart: IndividualCart; }
 /** Card availability and connected account for the authoritative store. */
 export interface IndividualQuote {
+  /** Immutable load at publication time, independent of subsequent menu edits. */
+  ovenUnits?: number;
   cashAllowed?: boolean;
   fingerprint: string; subtotalCents: number; deliveryCents: number; totalCents: number;
   planningAdvice?: { available: string[]; suggested: string[] };
@@ -230,11 +232,19 @@ export interface IndividualQuote {
   flexibleDiscountCents?: number;
   flexiblePercent?: number;
   slotId: string; slotStartsAt: string; slotEndsAt?: string; slotTimeZone?: string;
-  lines: { productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition; promotion?: { activationId: string; title: string; originalUnitCents: number; discountCents: number } }[];
+  lines: { ovenProductIds?:string[]; productId: string; name: string; quantity: number; unitCents: number; optionIds: string[]; notes: string; composition?: MenuComposition; promotion?: { activationId: string; title: string; originalUnitCents: number; discountCents: number } }[];
   promotions?: PromotionBreakdown;
 }
 export type IndividualOrderStatus = "pending_payment" | "awaiting_acceptance" | "awaiting_customer" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
 export type IndividualPaymentStatus = "requires_action" | "processing" | "failed" | "paid" | "cash_due" | "cash_paid" | "refund_pending" | "refunded" | "refund_failed";
+export function planningFailure(error:unknown):IndividualQuote["planningAdvice"] {
+  if(!error||typeof error!=="object"||!("code" in error)||error.code!=="slot_unavailable"||!("planningAdvice" in error))return;
+  const advice=error.planningAdvice;
+  if(!advice||typeof advice!=="object"||!("available" in advice)||!("suggested" in advice))return;
+  const strings=(list:unknown):list is string[]=>Array.isArray(list)&&list.every(item=>typeof item==="string");
+  if(strings(advice.available)&&strings(advice.suggested))return {available:advice.available,suggested:advice.suggested};
+}
+
 export interface IndividualAdditionQuote { fingerprint: string; deltaCents: number; quote: IndividualQuote; }
 export interface IndividualAdditionRequest { lines: IndividualLine[]; fingerprint: string; idempotencyKey: string; }
 /** Every increase is separately settled; no provider secrets are persisted. */

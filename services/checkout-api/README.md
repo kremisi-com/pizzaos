@@ -1,5 +1,13 @@
 # @pizzaos/checkout-api
 
+## Orari, produzione e tempi di consegna
+
+Le sedi configurano **Orari di servizio** e **Capacità della cucina** prima di riaprire gli ordini. Non convertire il vecchio limite in posti forno. Il contratto `orderSchedule.services` è revisionato per sede. Il server convalida intervalli, risorse e deroghe, ricalcola le proiezioni settimanali e autorizza la conferma in transazione.
+
+Il checkout automatico usa `GOOGLE_ROUTES_API_KEY` se presente. `CHECKOUT_ROUTES_DAILY_ELEMENTS` vale 500 per impostazione iniziale, condivisi tra processi e sedi nel giorno di Roma. Zero disattiva le richieste del checkout. Ogni tentativo andata e ritorno costa due elementi di quota anche in caso di timeout. Nessuna quota aggiuntiva per la bacheca. OSRM è confinato al laboratorio.
+
+Eseguire la migrazione prima della pubblicazione. Il reset del pilota conserva la quota e scarta i conteggi della domanda. La sessione opzionale `x-pizzaos-checkout-session` è un UUID v4 non autenticante. Il workflow `demandExpiryWorkflow` scade a 24 ore. Verifica gli esiti con HMAC e aggrega nella stessa scrittura che rimuove il dettaglio. Le scadenze arretrate sono incluse nel giro successivo. I dati non modificano mai i turni né le decisioni di vendita.
+
 ## Integrazioni piattaforma e verifica telefono
 
 Il [registro delle integrazioni](src/platform-integrations/README.md) consente al superadmin controlli separati su Meta WhatsApp, Twilio SMS, Stripe ed email, con ambienti test/produzione distinti. La [verifica account SMS/WhatsApp](src/phone-verification/README.md) protegge numeri nuovi e modificati; migrazione legacy una sola volta, prove consumate atomicamente nel profilo/contatto. Applicare `pnpm migrate` prima del runtime. Configurazione e collaudo reale seguono il [flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).

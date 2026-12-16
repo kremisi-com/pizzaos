@@ -116,6 +116,13 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
   }
   function queueSave(next: IndividualStore, confirmation = confirmedAddress?.confirmation, confirmedSubdomain?: string) {
     const current = controller.getSnapshot();
+    const services = next.orderSchedule?.services;
+    if (services && (services.interval < 5 || services.age < 1 ||
+        services.ovens.some(oven => !oven.size || !oven.cycle) ||
+        [...services.week, ...Object.values(services.exceptions)].some(day =>
+          day.changes?.some(c=>c.ovens.some(oven=>!oven.size||!oven.cycle)) || [day.kitchen, day.pickup, day.delivery,day.changes??[]].some(ranges =>
+            ranges.some((range, i) => range.from < 0 || range.until <= range.from ||
+              ranges.some((other, j) => i !== j && range.from < other.until && other.from < range.until)))))) return;
     const pendingSubdomain = ["pending", "saving"].includes(current.state) ? current.draft.confirmedSubdomain : undefined;
     controller.enqueue({ store: next, confirmation, confirmedSubdomain: confirmedSubdomain ?? pendingSubdomain });
   }
@@ -358,7 +365,7 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
       <button className={styles.secondary} type="button" onClick={() => update("products", [...draft.products, { id: crypto.randomUUID(), name: "", description: "", priceCents: 0, available: true, allergens: [], ingredients: {}, options: [] }])}>Aggiungi prodotto</button>
     </fieldset>}
 
-    {(isNew || section === "profile") && <fieldset id="profile-schedule" tabIndex={-1} disabled={busy && !automatic}><legend>Fasce orarie e capacità</legend>
+    {(isNew || section === "profile") && <fieldset id="profile-schedule" tabIndex={-1} disabled={busy && !automatic}><legend>Orari di servizio</legend>
       {onPlanning ? <button className={styles.secondary} type="button" onClick={onPlanning}>Pianificazione di cucina e consegne</button>
         : planningHref && <a href={planningHref}>Pianificazione di cucina e consegne</a>}
       <WeeklyOrderCalendar schedule={draft.orderSchedule ?? createDefaultWeeklyOrderSchedule()}

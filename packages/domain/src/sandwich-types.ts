@@ -4,9 +4,14 @@ export interface SandwichBread {
 }
 /** Menu-owned source configuration. Inactive dedicated entries are retained. */
 export interface SandwichBreadCatalog {
+  /** Omitted follows the bread mode. An explicit choice survives mode changes. */
+  usesOven?: boolean;
   mode: "none" | "dedicated" | "pizza";
   breads: SandwichBread[];
   standardBreadId?: string;
+}
+export function sandwichUsesOven(catalog?: SandwichBreadCatalog): boolean {
+  return catalog?.usesOven ?? catalog?.mode === "pizza";
 }
 /** Public sandwich identity, independent of pizza identity and private recipe quantities. */
 export interface SandwichProductIdentity {

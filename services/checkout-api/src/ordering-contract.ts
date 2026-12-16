@@ -16,6 +16,7 @@ export type { OrderingContext, OrderingSelection, OrderingReservationPlan } from
 export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId: string; revision: number; }
 
 export interface ProductionOrder extends IndividualOrder {
+  riderMinutes?: {out:number;back:number};
   production?: { routingToken: string; work: OperationalWork[] };
   operationalSequence?: { departureId: string; position: number };
 }
@@ -95,10 +96,11 @@ export interface GroupCanonicalContext {
 }
 export interface GroupLinePrice { lines: IndividualQuote["lines"]; subtotalCents: number; recipe: Record<string, number>; }
 export interface GroupOrderingCapability {
+  prepareRoads?: import("./checkout-roads").PrepareRoads;
   price(state: OrderingState, storeId: string, lines: IndividualLine[], reservationIds?: string[], priceWindow?: PriceWindow, participantId?: string): GroupLinePrice;
   priceCatalog(state: OrderingState, storeId: string): PriceCatalog;
   priceDisplay(state: OrderingState, storeId: string, window?: PriceWindow): IndividualStore;
-  quote(state: OrderingState, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor): { quote: IndividualQuote; recipe: Record<string, number> };
+  quote(state: OrderingState, cart: IndividualCart, context: GroupCanonicalContext, actor: IndividualActor, roads?: OperationalRoadTime): { quote: IndividualQuote; recipe: Record<string, number> };
   checkout(actor: IndividualActor, input: IndividualCheckout, context: GroupCanonicalContext): Promise<IndividualCheckoutResult>;
   authorizeOperator(state: OrderingState, actor: IndividualActor | null, storeId: string): void;
   refundAdditions(actor: IndividualActor, orderId: string, cashReturned: boolean, idempotencyKey: string): Promise<void>;
@@ -191,6 +193,9 @@ export interface OrderingServiceOptions {
   storeGeocoding?: StoreAddressGeocoder;
   /** Activates the weekly calendar for existing stores when serving operational traffic. */
   activateOrderCalendar?: boolean;
+  requireServiceCalendar?: boolean;
+  demand?: import("./checkout-demand").Demand;
+  checkoutRoads?: import("./checkout-roads").CheckoutRoads;
   /** Economic extension, evaluated within the canonical quote/checkout transaction. */
   priceQuote?: (state: OrderingState, cart: IndividualCart, quote: IndividualQuote, actor?: IndividualActor | null) => IndividualQuote;
   /** Evaluated under the canonical order write lock; absent means deny. */

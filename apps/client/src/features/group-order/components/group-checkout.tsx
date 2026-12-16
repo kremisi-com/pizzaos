@@ -97,7 +97,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
             locate={individualApi.locateDeliveryAddress} disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} advice={preview ?? quote?.quote.planningAdvice} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
+          <OrderSlotSelect service={fulfillment.mode} store={store} advice={preview ?? quote?.quote.planningAdvice} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onFulfillment({ ...fulfillment, slotId, flexibleSlotId })} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={fulfillment.notes}
             onChange={event => onFulfillment({ ...fulfillment, notes: event.target.value })} /></label>

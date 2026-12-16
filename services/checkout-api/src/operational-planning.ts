@@ -202,7 +202,7 @@ function buildSchedules(
       const duration = roadTimes?.(from, to, vehicle);
       return duration !== undefined && Number.isFinite(duration) && duration >= 0
         ? { minutes: duration, estimated: false, usesRoadTimes: true }
-        : { minutes: distance * 60 / settings.fallbackSpeedKmH, estimated: true };
+        : { minutes: distance * 60 / settings.fallbackSpeedKmH * (store.orderSchedule?.services ? 1.25 : 1), estimated: true };
     };
 
     let point = validCoordinates(rider.origin) ? rider.origin! : store;

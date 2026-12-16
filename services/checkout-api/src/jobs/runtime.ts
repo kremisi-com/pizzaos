@@ -7,6 +7,7 @@ import type { JobOutcome, RuntimeJobKind, RuntimeJobSpec } from "./contract";
 import { createExecutionRuntime } from "../execution-runtime";
 
 interface JobContext {
+  config?:{authSecret:string};
   pool: Pool;
   service: OrderingService;
   groups: GroupOrderingService;

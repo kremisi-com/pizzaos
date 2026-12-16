@@ -26,7 +26,7 @@ const store: IndividualStore = {
   id: "roma", name: "Roma", latitude: 41.9, longitude: 12.5, acceptingOrders: true,
   contactEmail: "ristorante@example.test", contactPhone: "+390612345678",
   ingredients: [{ id: "dough", name: "Impasto", stock: 1000 }],
-  products: [{ id: "pizza", name: "Pizza", description: "Pizza del pilota", priceCents: 800, available: true, allergens: ["Glutine"], ingredients: { dough: 1 }, options: [] }],
+  products: [{ id: "pizza", ...(process.env.PIZZAOS_E2E_ORDER_CALENDAR === "1" ? {productType:"pizza" as const,pizza:{kind:"formula" as const,sourceId:"pizza",defaultSelections:[]}} : {}), name: "Pizza", description: "Pizza del pilota", priceCents: 800, available: true, allergens: ["Glutine"], ingredients: { dough: 1 }, options: [] }],
   slots: [{ id: "evening", startsAt: new Date(Date.now() + 20 * 60_000).toISOString(), capacity: 100 }], deliveryBands: [{ upToKm: 5, feeCents: 200, minimumCents: 500 }]
 };
 if (process.env.PIZZAOS_E2E_PROMOTION_BANNERS === "1") {

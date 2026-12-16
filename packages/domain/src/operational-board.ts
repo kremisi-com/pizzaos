@@ -4,6 +4,8 @@ import type { DeliveryVehicle } from "./delivery-tracking";
 export type OperationalMode = "pickup" | "delivery";
 
 export interface OperationalDepartment {
+  /** Production department backed by the ovens configured in the store profile. */
+  oven?: boolean;
   id: string;
   name: string;
   capacityGroup: string;
@@ -25,6 +27,8 @@ export interface PlanningDay {
   external: { at: number; quantity: number }[];
 }
 export interface DeliveryPlanning {
+  /** Preferred lead for pickups. Fall back to the promised time if necessary. */
+  pickupLead?: number;
   enabled: boolean;
   normal: number;
   flexible: number;
@@ -38,7 +42,7 @@ export interface DeliveryPlanning {
   margin: number;
 }
 export function defaultDeliveryPlanning(): DeliveryPlanning {
-  return { enabled: false, normal: 30, flexible: 60, step: 15, discount: 3, bag: 8,
+  return { enabled: false, pickupLead: 5, normal: 30, flexible: 60, step: 15, discount: 3, bag: 8,
     stop: 3, age: 25, maxStops: 2, prep: 5, margin: 10 };
 }
 export function emptyPlanningDay(): PlanningDay {
@@ -121,9 +125,10 @@ export interface OperationalBoard {
 }
 
 export interface OperationalSetup {
+  demand?: {weekday:number;hour:number;service:string;requests:number;converted:number;alternatives:number;offers:number;excluded:number;failed:number;pending:number;expected:number|null}[];
   settings: OperationalSettings;
   categories: { id: string; name: string }[];
-  products: { id: string; name: string }[];
+  products: { id: string; name: string; sandwichOven?:boolean; categoryIds?:string[] }[];
   riders: { id: string; name: string }[];
 }
 

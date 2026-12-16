@@ -1,237 +1,371 @@
 "use client";
-
-import type { WeeklyOrderDay, WeeklyOrderSchedule, WeeklyOrderWindow } from "@pizzaos/domain";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useAdminToast } from "../../notifications";
+import { Fragment, useState } from "react";
+import {
+  emptyServiceDay,
+  serviceHours,
+  type OvenChange,
+  type ServiceDay,
+  type ServiceCalendar,
+  type WeeklyOrderSchedule,
+} from "@pizzaos/domain";
 import styles from "./weekly-order-calendar.module.css";
 
-const dayNames = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
-const maximumCapacity = 10000;
-
+const days = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+const channels = [
+  ["kitchen", "Cucina"],
+  ["pickup", "Ritiro"],
+  ["delivery", "Consegna"],
+] as const;
 function time(minute: number) {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  return minute < 0 ? "" : [Math.floor(minute / 60), minute % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
-
-function minuteFromTime(value: string) {
-  const trimmed = value.trim();
-  if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$|^24:00$/.test(trimmed)) return NaN;
-  const [hours, minutes] = trimmed.split(":").map(Number);
-  return hours! * 60 + minutes!;
+function minutes(value: string) {
+  return value ? Number(value.slice(0, 2)) * 60 + Number(value.slice(-2)) : -1;
 }
-
-type Edit = { weekday: number } & (
-  { kind: "boundary"; minute: number } |
-  { kind: "split"; index: number } |
-  { kind: "add" }
-);
-
-function sortWindows(windows: WeeklyOrderWindow[]) {
-  return [...windows].sort((a, b) => a.startMinute - b.startMinute);
+function blank(): ServiceCalendar {
+  return {
+    week: days.map(emptyServiceDay),
+    exceptions: {},
+    ovens: [],
+    interval: 0,
+    deliveryLead: 0,
+    reserve: 0,
+    age: 0,
+  };
 }
-
-function firstGap(windows: WeeklyOrderWindow[]) {
-  const preferredStart = windows.at(-1)?.endMinute ?? 660;
-  if (preferredStart < 1440) return preferredStart;
-  let end = 0;
-  for (const window of windows) {
-    if (window.startMinute > end) return end;
-    end = window.endMinute;
-  }
-  return 1440;
-}
-
-function CalendarEdit({ edit, day, onUpdate, onClose }: {
-  edit: Edit;
-  day: WeeklyOrderDay;
-  onUpdate: (windows: WeeklyOrderWindow[]) => void;
-  onClose: () => void;
-}) {
-  const windows = day.windows;
-  const left = edit.kind === "boundary" ? windows.find(window => window.endMinute === edit.minute) : undefined;
-  const right = edit.kind === "boundary" ? windows.find(window => window.startMinute === edit.minute) : undefined;
-  const split = edit.kind === "split" ? windows[edit.index] : undefined;
-  const gap = firstGap(windows);
-  const nextStart = windows.find(window => window.startMinute >= gap)?.startMinute ?? 1440;
-  const initial = edit.kind === "boundary" ? edit.minute : split ? Math.ceil((split.startMinute + split.endMinute) / 2) : gap;
-  const [start, setStart] = useState(time(initial));
-  const [end, setEnd] = useState(time(Math.min(gap + 60, nextStart)));
-  const showToast = useAdminToast();
-  const firstInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { firstInput.current?.focus(); }, []);
-
-  function save() {
-    const startMinute = minuteFromTime(start);
-    const endMinute = minuteFromTime(end);
-    let changed: WeeklyOrderWindow[];
-    if (edit.kind === "add") {
-      if (!(startMinute < endMinute)) { showToast("Inserisci inizio e fine nel formato HH:MM.", "error"); return; }
-      changed = [...windows, { startMinute, endMinute, capacity: 5 }];
-    } else if (split) {
-      if (!(startMinute > split.startMinute && startMinute < split.endMinute)) {
-        showToast("Il separatore deve essere all’interno della fascia.", "error"); return;
-      }
-      const firstCapacity = Math.ceil(split.capacity * (startMinute - split.startMinute) / (split.endMinute - split.startMinute));
-      changed = windows.flatMap(window => window === split ? [
-        { ...split, endMinute: startMinute, capacity: firstCapacity },
-        { ...split, startMinute, capacity: split.capacity - firstCapacity }
-      ] : [window]);
-    } else {
-      if (!Number.isFinite(startMinute)) { showToast("Inserisci un orario nel formato HH:MM.", "error"); return; }
-      changed = windows.map(window => window === left ? { ...window, endMinute: startMinute }
-        : window === right ? { ...window, startMinute } : window);
-    }
-    const sorted = sortWindows(changed);
-    if (sorted.some((window, index) => window.endMinute <= window.startMinute ||
-      window.startMinute < (sorted[index - 1]?.endMinute ?? 0))) {
-      showToast("Le fasce devono avere una durata positiva e non possono sovrapporsi.", "error"); return;
-    }
-    onUpdate(sorted);
-  }
-
-  function merge() {
-    if (!left || !right) return;
-    if (left.capacity + right.capacity > maximumCapacity) {
-      showToast("Una fascia può accettare al massimo 10.000 ordini.", "error"); return;
-    }
-    onUpdate(windows.flatMap(window => window === left
-      ? [{ ...left, endMinute: right.endMinute, capacity: left.capacity + right.capacity }]
-      : window === right ? [] : [window]));
-  }
-
-  const heading = edit.kind === "add" ? "Aggiungi fascia" : edit.kind === "split" ? "Dividi fascia" : "Modifica separatore";
-  return <section className={styles.editor} aria-label={`${heading}, ${dayNames[day.weekday - 1]}`}>
-    <strong>{heading} · {dayNames[day.weekday - 1]}</strong>
-    <div className={styles.editorFields}>
-      <label>{edit.kind === "add" ? "Inizio" : "Orario del separatore"}
-        <input ref={firstInput} type="text" placeholder="HH:MM" value={start} onChange={event => setStart(event.target.value)}
-          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); save(); } }} />
-      </label>
-      {edit.kind === "add" && <label>Fine<input type="text" placeholder="HH:MM" value={end} onChange={event => setEnd(event.target.value)}
-        onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); save(); } }} /></label>}
-    </div>
-    <div className={styles.controls}>
-      <button type="button" onClick={save}>Applica</button>
-      {left && right && <button type="button" onClick={merge}>Elimina separatore e unisci</button>}
-      <button type="button" onClick={onClose}>Annulla</button>
-    </div>
-  </section>;
-}
-
-function calendarBoundaries(days: WeeklyOrderDay[]) {
-  const boundaries = [...new Set(days.flatMap(day => day.windows.flatMap(window => [window.startMinute, window.endMinute])))];
-  const firstHour = Math.floor(Math.min(660, ...boundaries) / 60) * 60;
-  const lastHour = Math.ceil(Math.max(1320, ...boundaries) / 60) * 60;
-  for (let hour = firstHour; hour <= lastHour; hour += 60) boundaries.push(hour);
-  return [...new Set(boundaries)].sort((a, b) => a - b);
-}
-
-export function WeeklyOrderCalendar({ schedule, protectedDates, timeZone, onChange }: {
+export function WeeklyOrderCalendar({
+  schedule,
+  onChange,
+  timeZone,
+  protectedDates,
+}: {
   schedule: WeeklyOrderSchedule;
-  protectedDates: string[];
-  timeZone: string;
   onChange: (schedule: WeeklyOrderSchedule) => void;
+  timeZone: string;
+  protectedDates: string[];
 }) {
-  const showToast = useAdminToast();
-  const [edit, setEdit] = useState<Edit | null>(null);
-  const [source, setSource] = useState(1);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const addButtons = useRef(new Map<number, HTMLButtonElement>());
-  const activeDay = schedule.days.find(day => day.weekday === edit?.weekday);
-  const boundaries = useMemo(() => calendarBoundaries(schedule.days), [schedule.days]);
-  const rows = new Map(boundaries.map((minute, index) => [minute, index + 2]));
-  const occupiedMinutes = new Uint8Array(1440);
-  for (const day of schedule.days) {
-    for (const window of day.windows) occupiedMinutes.fill(1, window.startMinute, window.endMinute);
-  }
-  const tracks = boundaries.slice(1).map((minute, index) => {
-    const start = boundaries[index]!;
-    return `minmax(${occupiedMinutes[start] ? Math.max(46, (minute - start) * 0.8) : 24}px, auto)`;
-  });
-
-  function setWindows(weekday: number, windows: WeeklyOrderWindow[]) {
-    onChange({ ...schedule, days: schedule.days.map(day => day.weekday === weekday ? { weekday, windows } : day) });
-  }
-
-  function open(nextEdit: Edit, button: HTMLButtonElement) {
-    opener.current = button;
-    setEdit(nextEdit);
-  }
-
-  function close() {
-    const weekday = edit?.weekday;
-    const button = opener.current;
-    setEdit(null);
-    requestAnimationFrame(() => {
-      if (button?.isConnected) button.focus();
-      else if (weekday) addButtons.current.get(weekday)?.focus();
+  const [date, setDate] = useState("");
+  const cal = schedule.services ?? blank();
+  function change(patch: Partial<ServiceCalendar>) {
+    const services = { ...cal, ...patch };
+    if (patch.ovens) {
+      const ids = new Set(patch.ovens.map((o) => o.id));
+      const prune = (day: ServiceDay) =>
+        day.changes
+          ? { ...day, changes: day.changes.map((c) => ({ ...c, ovens: c.ovens.filter((o) => ids.has(o.id)) })) }
+          : day;
+      services.week = services.week.map(prune);
+      services.exceptions = Object.fromEntries(Object.entries(services.exceptions).map(([k, v]) => [k, prune(v)]));
+    }
+    onChange({
+      revision: schedule.revision,
+      services,
+      days: services.week.map((day, i) => ({ weekday: i + 1, windows: serviceHours(day) })),
     });
   }
-
-  function copyWeek() {
-    const windows = schedule.days.find(day => day.weekday === source)?.windows ?? [];
-    onChange({ ...schedule, days: schedule.days.map(day => ({ weekday: day.weekday, windows: windows.map(window => ({ ...window })) })) });
-    setEdit(null);
-    showToast(`Orari di ${dayNames[source - 1]} copiati su tutta la settimana.`, "info");
-  }
-
-  return <>
-    <p>Settimana tipo · {timeZone}. Ogni ordine occupa un posto.</p>
-    {protectedDates.length > 0 && <span className={styles.visuallyHidden}>
-      Orari precedenti mantenuti per le date già prenotate: {protectedDates.map(date =>
-        new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeZone: "UTC" }).format(new Date(date))).join(", ")}.
-    </span>}
-    <div className={styles.controls}>
-      <label>Copia orari di <select value={source} onChange={event => setSource(Number(event.target.value))}>
-        {dayNames.map((day, index) => <option key={day} value={index + 1}>{day}</option>)}
-      </select></label>
-      <button type="button" onClick={copyWeek}>Applica a tutta la settimana</button>
-    </div>
-    {edit && activeDay && <CalendarEdit key={JSON.stringify(edit)} edit={edit} day={activeDay}
-      onUpdate={windows => { setWindows(activeDay.weekday, windows); close(); }} onClose={close} />}
-    <div className={styles.scroll} role="region" aria-label="Griglia della settimana tipo" tabIndex={0}>
-      <div className={styles.grid} style={{ gridTemplateRows: `auto ${tracks.join(" ")} 1rem` }}>
-        <span className={styles.heading}>Ora</span>
-        {boundaries.filter(minute => minute % 60 === 0).map(minute => <span key={minute} className={styles.hour}
-          style={{ gridColumn: 1, gridRow: rows.get(minute) }}>{time(minute)}</span>)}
-        {schedule.days.map(day => {
-          const name = dayNames[day.weekday - 1];
-          const column = day.weekday + 1;
-          const separators = [...new Set(day.windows.flatMap(window => [window.startMinute, window.endMinute]))];
-          return <div className={styles.day} key={day.weekday}>
-            <div className={styles.heading} style={{ gridColumn: column, gridRow: 1 }}>
-              <strong>{name}</strong>
-              <button type="button" aria-label={`Aggiungi fascia, ${name}`} ref={button => {
-                if (button) addButtons.current.set(day.weekday, button);
-                else addButtons.current.delete(day.weekday);
-              }} onClick={event =>
-                open({ kind: "add", weekday: day.weekday }, event.currentTarget)}>Aggiungi fascia</button>
-            </div>
-            {day.windows.map((window, index) => {
-              const range = `${time(window.startMinute)}–${time(window.endMinute)}`;
-              return <div className={styles.window} key={window.startMinute} style={{
-                gridColumn: column, gridRow: `${rows.get(window.startMinute)} / ${rows.get(window.endMinute)}`
-              }}>
-                <label><span>{range}</span>
-                  <input type="number" min={0} max={maximumCapacity} step={1} required value={window.capacity}
-                    aria-label={`Massimo ordini, ${name} ${range}`}
-                    onChange={event => setWindows(day.weekday, day.windows.map(item =>
-                      item === window ? { ...item, capacity: Number(event.target.value) } : item))} />
-                </label>
-                <div className={styles.windowActions}>
-                  <button type="button" aria-label={`Dividi fascia, ${name} ${range}`} title="Dividi fascia" disabled={window.endMinute - window.startMinute < 2}
-                    onClick={event => open({ kind: "split", weekday: day.weekday, index }, event.currentTarget)}>÷</button>
-                  <button type="button" aria-label={`Rimuovi fascia, ${name} ${range}`} title="Rimuovi fascia"
-                    onClick={() => { setEdit(null); setWindows(day.weekday, day.windows.filter(item => item !== window)); }}>×</button>
+  function row(title: string, day: ServiceDay, update: (d: ServiceDay) => void, actions?: React.ReactNode) {
+    const changes = day.changes ?? [];
+    function setChanges(rows: OvenChange[]) {
+      update({ ...day, changes: rows });
+    }
+    return (
+      <Fragment key={title}>
+        <tr>
+          <th scope="row">
+            {title}
+            {actions}
+            {!!cal.ovens.length && (
+              <button type="button" onClick={() => setChanges([...changes, { from: -1, until: -1, ovens: [] }])}>
+                Aggiungi eccezione forno
+              </button>
+            )}
+          </th>
+          {channels.map(([key, label]) => {
+            const ranges = day[key];
+            return (
+              <td key={key} data-service={label}>
+                {!ranges.length && <small>Chiuso</small>}
+                {ranges.map((range, i) => {
+                  const name = title + " " + label + " " + (i + 1);
+                  const invalid =
+                    range.from >= 0 &&
+                    range.until >= 0 &&
+                    (range.from >= range.until ||
+                      ranges.some((other, j) => i !== j && range.from < other.until && other.from < range.until));
+                  return (
+                    <div key={i}>
+                      <div className={styles.range}>
+                        {(["from", "until"] as const).map((field) => (
+                          <input
+                            key={field}
+                            aria-label={name + (field === "from" ? " dalle" : " alle")}
+                            type="time"
+                            required
+                            value={time(range[field] === 1440 ? 0 : range[field])}
+                            aria-invalid={invalid}
+                            ref={(input) => {
+                              input?.setCustomValidity(invalid ? "Verifica la durata e le sovrapposizioni." : "");
+                            }}
+                            onChange={(event) => {
+                              const v = minutes(event.target.value);
+                              update({
+                                ...day,
+                                [key]: ranges.map((r, j) =>
+                                  i === j ? { ...r, [field]: field === "until" && v === 0 ? 1440 : v } : r,
+                                ),
+                              });
+                            }}
+                          />
+                        ))}
+                        <button
+                          type="button"
+                          aria-label={"Rimuovi " + name}
+                          onClick={() => update({ ...day, [key]: ranges.filter((_, j) => i !== j) })}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      {invalid && <small role="alert">Verifica durata e sovrapposizioni.</small>}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-label={"Aggiungi orario " + label + " " + title}
+                  onClick={() => update({ ...day, [key]: [...ranges, { from: -1, until: -1 }] })}
+                >
+                  + Orario
+                </button>
+              </td>
+            );
+          })}
+        </tr>
+        {changes.map((entry, i) => {
+          const edit = (patch: Partial<OvenChange>) =>
+            setChanges(changes.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+          const invalid =
+            entry.from >= 0 &&
+            entry.until >= 0 &&
+            (entry.until <= entry.from ||
+              changes.some((other, j) => i !== j && entry.from < other.until && other.from < entry.until));
+          return (
+            <tr key={i}>
+              <td colSpan={4}>
+                <div className={styles.fields}>
+                  <strong>{title} · Capacità della cucina</strong>
+                  {(["from", "until"] as const).map((field) => (
+                    <label key={field}>
+                      {field === "from" ? "Dalle" : "Alle"}
+                      <input
+                        type="time"
+                        required
+                        value={time(entry[field] === 1440 ? 0 : entry[field])}
+                        ref={(input) => {
+                          input?.setCustomValidity(invalid ? "Verifica la durata e le sovrapposizioni." : "");
+                        }}
+                        onChange={(event) => {
+                          const v = minutes(event.target.value);
+                          edit({ [field]: field === "until" && v === 0 ? 1440 : v });
+                        }}
+                      />
+                    </label>
+                  ))}
+                  <label>
+                    Riserva per ordini esterni (%)
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      placeholder={String(cal.reserve)}
+                      value={entry.reserve ?? ""}
+                      onChange={(event) =>
+                        edit({ reserve: event.target.value === "" ? undefined : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <button type="button" onClick={() => setChanges(changes.filter((_, j) => i !== j))}>
+                    Rimuovi eccezione forno
+                  </button>
                 </div>
-              </div>;
-            })}
-            {separators.map(minute => <button type="button" key={minute} className={styles.separator}
-              aria-label={`Modifica separatore, ${name} ${time(minute)}`} title={`Modifica separatore delle ${time(minute)}`}
-              style={{ gridColumn: column, gridRow: rows.get(minute) }}
-              onClick={event => open({ kind: "boundary", weekday: day.weekday, minute }, event.currentTarget)} />)}
-          </div>;
+                {invalid && <small role="alert">Verifica durata e sovrapposizioni.</small>}
+                {cal.ovens.map((oven, n) => {
+                  const local = entry.ovens.find((o) => o.id === oven.id);
+                  const others = entry.ovens.filter((o) => o.id !== oven.id);
+                  return (
+                    <div key={oven.id} className={styles.fields}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!!local}
+                          onChange={(e) =>
+                            edit({ ovens: e.target.checked ? [...others, { ...oven, active: true }] : others })
+                          }
+                        />{" "}
+                        Modifica forno {n + 1}
+                      </label>
+                      {local && (
+                        <>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={local.active}
+                              onChange={(e) => edit({ ovens: [...others, { ...local, active: e.target.checked }] })}
+                            />{" "}
+                            Disponibile
+                          </label>
+                          {(["size", "cycle"] as const).map((field) => (
+                            <label key={field}>
+                              {field === "size" ? "Pizze per infornata" : "Durata infornata (min)"}
+                              <input
+                                type="number"
+                                required
+                                min={1}
+                                max={field === "size" ? 1000 : 240}
+                                value={local[field] || ""}
+                                onChange={(e) =>
+                                  edit({ ovens: [...others, { ...local, [field]: Number(e.target.value) }] })
+                                }
+                              />
+                            </label>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </td>
+            </tr>
+          );
         })}
+      </Fragment>
+    );
+  }
+  return (
+    <div className={styles.calendar}>
+      <p>Fuso orario {timeZone}. La cucina può aprire prima del servizio. Per terminare a mezzanotte indica 00:00.</p>
+      {!schedule.services && <p>Completa orari e forni per ricevere nuovi ordini.</p>}
+      {!!protectedDates.length && <p>Gli ordini già confermati mantengono gli orari concordati.</p>}
+      <div className={styles.scroll}>
+        <table>
+          <thead>
+            <tr>
+              <th>Giorno</th>
+              {channels.map(([key, label]) => (
+                <th key={key}>{label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cal.week.map((day, i) =>
+              row(
+                days[i]!,
+                day,
+                (next) => change({ week: cal.week.map((d, j) => (i === j ? next : d)) }),
+                <button type="button" onClick={() => change({ week: days.map(() => structuredClone(day)) })}>
+                  Applica a tutta la settimana
+                </button>,
+              ),
+            )}
+            {Object.entries(cal.exceptions)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, day]) =>
+                row(
+                  key,
+                  day,
+                  (next) => change({ exceptions: { ...cal.exceptions, [key]: next } }),
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const exceptions = { ...cal.exceptions };
+                      delete exceptions[key];
+                      change({ exceptions });
+                    }}
+                  >
+                    Rimuovi eccezione
+                  </button>,
+                ),
+              )}
+          </tbody>
+        </table>
       </div>
+      <div className={styles.fields}>
+        <label>
+          Eccezione per data
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <button
+          type="button"
+          disabled={!date || !!cal.exceptions[date]}
+          onClick={() =>
+            change({
+              exceptions: {
+                ...cal.exceptions,
+                [date]: structuredClone(cal.week[(new Date(date + "T12:00Z").getUTCDay() + 6) % 7]!),
+              },
+            })
+          }
+        >
+          Aggiungi eccezione
+        </button>
+      </div>
+      <h3>Capacità della cucina</h3>
+      <p>
+        Ogni pizza occupa un posto. Per i panini vale la scelta pubblicata nel menu. Ritiro e consegna condividono i
+        forni.
+      </p>
+      <div className={styles.fields}>
+        {(
+          [
+            ["interval", "Durata fascia manuale (min)", 5, 180],
+            ["deliveryLead", "Anticipo consegna (min)", 0, 180],
+            ["reserve", "Riserva per ordini esterni (%)", 0, 100],
+            ["age", "Tempo massimo dalla sfornata (min)", 1, 180],
+          ] as const
+        ).map(([key, label, min, max]) => (
+          <label key={key}>
+            {label}
+            <input
+              type="number"
+              min={min}
+              max={max}
+              required={!!schedule.services}
+              value={cal[key] || (min ? "" : 0)}
+              onChange={(e) => change({ [key]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+      {cal.ovens.map((oven, i) => (
+        <div className={styles.fields} key={oven.id}>
+          <b>Forno {i + 1}</b>
+          {(["size", "cycle"] as const).map((field) => (
+            <label key={field}>
+              {field === "size" ? "Pizze per infornata" : "Durata infornata (min)"}
+              <input
+                type="number"
+                min={1}
+                required
+                max={field === "size" ? 1000 : 240}
+                value={oven[field] || ""}
+                onChange={(e) =>
+                  change({
+                    ovens: cal.ovens.map((o) => (o.id === oven.id ? { ...o, [field]: Number(e.target.value) } : o)),
+                  })
+                }
+              />
+            </label>
+          ))}
+          <button type="button" onClick={() => change({ ovens: cal.ovens.filter((o) => o.id !== oven.id) })}>
+            Rimuovi forno
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => change({ ovens: [...cal.ovens, { id: crypto.randomUUID(), size: 0, cycle: 0 }] })}
+      >
+        + Aggiungi forno
+      </button>
     </div>
-  </>;
+  );
 }

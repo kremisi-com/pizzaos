@@ -16,8 +16,9 @@ function UnavailableSlots() {
   </>;
 }
 
-export function OrderSlotSelect({ store, advice, value, flexibleSlotId, onChange, onFocus, detailed = false }: {
+export function OrderSlotSelect({ service,store, advice, value, flexibleSlotId, onChange, onFocus, detailed = false }: {
   store: IndividualStore | null;
+  service?: "pickup" | "delivery";
   advice?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   value: string | null;
   flexibleSlotId?: string;
@@ -33,7 +34,7 @@ export function OrderSlotSelect({ store, advice, value, flexibleSlotId, onChange
   const triggerRef = useRef<HTMLButtonElement>(null);
   const hints = advice;
   const projected = store?.plannedWindows;
-  const source = projected && flexibleSlotId !== undefined ? projected.flexible : store?.slots ?? [];
+  const source = (projected && flexibleSlotId !== undefined ? projected.flexible : store?.slots ?? []).filter(slot=>!slot.service || slot.service===service);
   const allowed = hints && new Set(hints.available);
   const slots = allowed ? source.map(slot=>allowed.has(slot.id)?slot:{...slot,capacity:0}) : source;
   useEffect(() => {
@@ -124,7 +125,7 @@ export function OrderSlotSelect({ store, advice, value, flexibleSlotId, onChange
       }}>
       <option value="asap" disabled={!acceptingOrders || !asapAvailable}>Appena possibile</option>
       <option value="scheduled">Scegli orario</option>
-      <option value="flexible">Orario flessibile{(projected?.discount ?? 3) > 0 ? ` - ${projected?.discount ?? 3}% sconto` : ""}</option>
+      {(!projected || projected.flexible.length>0) && <option value="flexible">Orario flessibile{(projected?.discount ?? 3) > 0 ? ` - ${projected?.discount ?? 3}% sconto` : ""}</option>}
     </select></label>
     {store && (mode === "asap" ? <p id={`${id}-preview`} className={acceptingOrders && firstAvailable ? styles.preview : `${styles.preview} ${styles.error}`}>
     {acceptingOrders && firstAvailable ? <>Prima fascia disponibile: {formatOrderWindow(firstAvailable.startsAt, firstAvailable.endsAt, firstAvailable.timeZone ?? store?.timeZone ?? "Europe/Rome")}. L&apos;orario sarà confermato prima dell&apos;invio dell&apos;ordine.</>

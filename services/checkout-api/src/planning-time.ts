@@ -24,8 +24,8 @@ export function serviceDay(settings: OperationalSettings, date: string) {
 export function units(lines: Lines) {
   return lines.flatMap((line) =>
     line.composition?.mealSteps?.length
-      ? line.composition.mealSteps.map((item) => ({ id: item.productId, n: line.quantity * (item.quantity ?? 1) }))
-      : [{ id: line.productId, n: line.quantity }]
+      ? line.composition.mealSteps.map((item) => ({ oven:line.ovenProductIds?.includes(item.productId), id: item.productId, n: line.quantity * (item.quantity ?? 1) }))
+      : [{ oven:line.ovenProductIds?.includes(line.productId),id: line.productId, n: line.quantity }]
   );
 }
 export function loadSize(lines: Lines) {

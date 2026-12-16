@@ -12,7 +12,7 @@ export function validateStoreProfileInput(value: unknown, invalid: Reject): asse
   for (const band of value.deliveryBands) fields(band, ["upToKm", "feeCents", "minimumCents"], invalid);
   for (const slot of value.slots) fields(slot, ["id", "startsAt", "capacity"], invalid);
   if (value.orderSchedule !== undefined) {
-    fields(value.orderSchedule, ["revision", "days"], invalid);
+    fields(value.orderSchedule, ["revision", "days", "services"], invalid);
     if (!Array.isArray(value.orderSchedule.days)) invalid("Calendario non valido.");
     for (const day of value.orderSchedule.days) {
       fields(day, ["weekday", "windows"], invalid);

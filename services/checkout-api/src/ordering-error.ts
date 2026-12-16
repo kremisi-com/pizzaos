@@ -2,6 +2,7 @@ import type { IndividualAvailability, IndividualErrorCode } from "@pizzaos/domai
 
 export class OrderingError extends Error {
   readonly statusCode: number;
+  planningAdvice?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   availability?: IndividualAvailability;
   constructor(readonly code: IndividualErrorCode, message: string, options?: ErrorOptions) {
     super(message, options);

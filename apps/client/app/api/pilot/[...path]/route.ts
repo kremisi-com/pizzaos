@@ -28,6 +28,9 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const platformIp = !menuTelemetry && process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
   if (platformIp && isIP(platformIp)) headers.set("x-pizzaos-client-network", createHmac("sha256", secret).update(`group-network:${platformIp}`).digest("hex"));
   for (const name of menuTelemetry ? ["content-type"] : ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
+  const session=request.headers.get("x-pizzaos-checkout-session");
+  if(session && /^[a-f0-9-]{36}$/.test(session) && /^\/v1\/pilot\/(quote|checkouts|groups\/[^/]+\/(quote|checkout))$/.test(targetPath))
+    headers.set("x-pizzaos-checkout-session",session);
   if (suppliedOrigin) headers.set("origin", suppliedOrigin);
   try {
     const response = await fetch(target, { method: request.method, headers, body: request.method === "GET" ? undefined : await request.arrayBuffer(), redirect: "manual", cache: "no-store", signal: request.signal });

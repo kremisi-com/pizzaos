@@ -1,9 +1,11 @@
 import { planner } from "./delivery-planning";
+import { manualFit, ovenUnits, ovenCycles } from "./oven-capacity";
+import { departmentFor } from "./production-routing";
 import { localTime, serviceDay } from "./planning-time";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
+import { productType, sandwichUsesOven, ovensAt, defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
 import { applyOperatorDispatch, type DeliveryOrderingState } from "./delivery/delivery-service";
 import type { OperationalBoardService, OrderingSelection, OrderingState, ProductionOrder } from "./ordering-contract";
 import { OrderingError } from "./ordering-error";
@@ -14,6 +16,7 @@ type PlanningSnapshot = OperationalPlanningInput & { version: string };
 type Read = <T>(work: (state: OrderingState) => T, selection: OrderingSelection) => Promise<T>;
 
 interface Options {
+  demand?: import("./checkout-demand").Demand;
   read: Read;
   transact: Read;
   now: () => Date;
@@ -24,6 +27,7 @@ interface Options {
 
 const identifier = z.string().min(1).max(200).refine(value => !["__proto__", "prototype", "constructor"].includes(value));
 const department = z.strictObject({
+  oven: z.boolean().optional(),
   id: identifier,
   name: z.string().trim().min(1).max(80),
   capacityGroup: identifier,
@@ -33,6 +37,7 @@ const department = z.strictObject({
 
 const bounded = (min: number, max: number) => z.number().int().min(min).max(max);
 const planning = z.strictObject({
+  pickupLead: bounded(0, 180).optional(),
   enabled: z.boolean(), normal: bounded(5, 180), flexible: bounded(10, 240), step: bounded(5, 60),
   discount: bounded(0, 100), bag: bounded(1, 100), stop: bounded(1, 60), age: bounded(1, 180),
   maxStops: bounded(1, 6), prep: bounded(0, 120), margin: bounded(0, 90)
@@ -98,7 +103,10 @@ function setup(state: OrderingState, store: Store): OperationalSetup {
   return {
     settings: { planning: defaultDeliveryPlanning(), week: Array.from({ length: 7 }, emptyPlanningDay), exceptions: {}, ...readSettings(store) },
     categories: (store.menu?.sections ?? []).map(({ id, name }) => ({ id, name })),
-    products: store.products.map(({ id, name }) => ({ id, name })),
+    products: store.products.map(product => ({id:product.id,name:product.name,
+      ...(productType(product)==="sandwich"?{sandwichOven:sandwichUsesOven(store.menu?.sandwichBreadCatalog),
+        categoryIds:store.menu?.sections.filter(s=>s.productIds.includes(product.id)).map(s=>s.id)??[]}: {})
+    })),
     riders: readRiders(state, store.id).map(({ id, name }) => ({ id, name }))
   };
 }
@@ -121,6 +129,7 @@ function patched(current: OperationalSetup, patch: z.infer<typeof patchSchema>):
   apply("riders", patch.riders);
   apply("fallbackSpeedKmH", patch.fallbackSpeedKmH);
   const departments = new Set(next.departments.map(value => value.id));
+  if(next.departments.filter(item=>item.oven).length>1)invalid("Seleziona un solo reparto per i forni del Profilo.");
   const names = new Set(next.departments.map(value => value.name.toLocaleLowerCase("it-IT")));
   if (departments.size !== next.departments.length || names.size !== departments.size || new Set(next.precedence).size !== 2
     || new Set(next.riders.map(value => value.riderId)).size !== next.riders.length) invalid("Reparti, rider e precedenze devono essere univoci.");
@@ -148,14 +157,25 @@ function digest(value: unknown): string {
   return createHash("sha256").update(payload).digest("hex");
 }
 
+export function ovenWorkMinutes(ovens: {cycle:number;size:number}[], quantity:number) {
+  // Earliest instant at which the independent ovens have completed enough full cycles.
+  let low=0, high=Math.min(...ovens.map(o=>o.cycle*Math.ceil(quantity/o.size)));
+  while(low<high){
+    const mid=Math.floor((high+low)/2);
+    if(ovens.reduce((sum,o)=>sum+Math.floor(mid/o.cycle)*o.size,0)>=quantity)high=mid;
+    else low=mid+1;
+  }
+  return low;
+}
+
 function productionFor(order: ProductionOrder, store: Store): NonNullable<ProductionOrder["production"]> {
   if (order.production) return order.production;
   const config = readSettings(store);
   const grouped = new Map<string, OperationalItem[]>();
   function add(item: OperationalItem) {
-    const categories = store.menu?.sections.filter(section => section.productIds.includes(item.productId)) ?? [];
-    const matches = [...new Set(categories.flatMap(category => config.categories[category.id] ?? []))];
-    const target = config.products[item.productId] ?? (matches.length === 1 ? matches[0] : config.defaultDepartmentId);
+    const index=Number(item.id.slice(order.id.length+1).split(":")[0]);
+    const frozen=order.quote.lines[index]?.ovenProductIds;
+    const target = departmentFor(store,config,item.productId,frozen?.includes(item.productId));
     if (!target) return;
     const items = grouped.get(target) ?? [];
     items.push(item);
@@ -189,10 +209,15 @@ function productionFor(order: ProductionOrder, store: Store): NonNullable<Produc
   const work: OperationalWork[] = config.departments.flatMap(value => {
     const items = grouped.get(value.id);
     if (!items?.length) return [];
+    const promise=localTime(Date.parse(fulfillmentWindow(order).slotStartsAt),store.timeZone);
+    const ovens=value.oven&&store.orderSchedule?.services?ovensAt(store.orderSchedule.services,promise.date,
+      Math.max(0,promise.time-1-(order.cart.mode==="delivery"?store.orderSchedule.services.deliveryLead:0))):[];
     const quantity = items.reduce((total, item) => total + item.quantity, 0);
     return [{
       id: value.id, departmentId: value.id, departmentName: value.name, capacityGroup: value.capacityGroup,
-      minutes: (config.planning?.enabled ? Math.ceil(value.minutes * 100 / (100 - config.planning.margin)) : value.minutes)
+      minutes: ovens.length
+        ? ovenWorkMinutes(ovens,quantity)
+        : (config.planning?.enabled ? Math.ceil(value.minutes * 100 / (100 - config.planning.margin)) : value.minutes)
         * (value.batchSize === null ? 1 : Math.ceil(quantity / value.batchSize)),
       items, state: "pending", startedAt: null, readyAt: null, requestIds: []
     }];
@@ -201,7 +226,8 @@ function productionFor(order: ProductionOrder, store: Store): NonNullable<Produc
 }
 
 export function operationalOrderView(order: ProductionOrder): IndividualOrder {
-  const { production, operationalSequence, ...visible } = order;
+  const { production, operationalSequence, riderMinutes, ...visible } = order;
+  void riderMinutes;
   void operationalSequence;
   return production ? { ...visible, operationalWorkManaged: true } : visible;
 }
@@ -227,7 +253,7 @@ function snapshot(state: OrderingState, store: Store, now: Date): PlanningSnapsh
     return { id: rider.id, name: rider.name, activeOrderIds: assigned.map(order => order.id) };
   });
   const version = digest([
-    store.id, store.latitude, store.longitude, config,
+    store.id, store.latitude, store.longitude, store.orderSchedule?.revision, config,
     orders.map(({ order, routingToken }) => [order.id, order.revision, routingToken, delivery?.assignments?.[order.id] ?? null]),
     riders
   ]);
@@ -250,7 +276,7 @@ function addAlternatives(source: PlanningSnapshot, rows: ReturnType<typeof planO
   for (const row of rows) {
     if (row.risk !== "late") continue;
     const committed = fulfillmentWindow(row.order);
-    const candidates = available.filter(slot => slot.startsAt > committed.slotStartsAt && slot.id !== committed.slotId
+    const candidates = available.filter(slot => (!slot.service || slot.service===row.order.cart.mode) && slot.startsAt > committed.slotStartsAt && slot.id !== committed.slotId
       && (row.order.cart.mode === "delivery" || !row.estimatedReadyAt || slot.startsAt >= row.estimatedReadyAt));
     for (const slot of candidates.slice(0, 5)) {
       if (remaining <= 0) return;
@@ -300,13 +326,18 @@ export function createOperationalBoardService(options: Options): OperationalBoar
   }
   return {
     async setup(actor, storeId) {
-      return options.read(state => setup(state, storeFor(state, actor, storeId)), select(actor, storeId, "setup"));
+      const result=await options.read(state => setup(state, storeFor(state, actor, storeId)), select(actor, storeId, "setup"));
+      if(options.demand)result.demand=await options.demand.report(storeId).catch(()=>undefined);
+      return result;
     },
     async saveSettings(actor, storeId, input) {
       const patch = parse(patchSchema, input);
       return options.transact(state => {
         const store = storeFor(state, actor, storeId);
         store.operationalSettings = patched(setup(state, store), patch);
+          if(store.orderSchedule?.services && store.operationalSettings.planning?.enabled &&
+              !store.operationalSettings.departments.some(dep=>dep.oven))
+            invalid("Seleziona il reparto che usa i forni del Profilo.");
         return setup(state, store);
       }, select(actor, storeId, "settings"));
     },
@@ -341,6 +372,17 @@ export function createOperationalBoardService(options: Options): OperationalBoar
           }
           work.state = "started";
           work.startedAt = options.now().toISOString();
+          const calendar=store.orderSchedule?.services;
+          if(calendar && store.operationalSettings?.departments.some(d=>d.id===work.departmentId && d.oven)){
+            const start=localTime(Date.parse(work.startedAt),store.timeZone);
+            const cycles=ovenCycles(calendar,start.date).filter(c=>c.start>=start.time).reverse();
+            let remaining=work.items.reduce((sum,item)=>sum+item.quantity,0);
+            work.minutes=1440-start.time;
+            for(const cycle of cycles){
+              remaining-=cycle.size;
+              if(remaining<=0){work.minutes=cycle.end-start.time;break;}
+            }
+          }
           order.status = "preparing";
           order.acceptanceDeadline = null;
         } else {
@@ -432,6 +474,9 @@ export function createOperationalBoardService(options: Options): OperationalBoar
           if (store.operationalSettings?.planning?.enabled && planner(state,store,instant,order.id)(slot,order.cart,order.quote.lines)===undefined) {
             throw new OrderingError("slot_unavailable","La fascia non ha capacità per questa comanda.");
           }
+          if(store.orderSchedule?.services && !store.operationalSettings?.planning?.enabled &&
+            !manualFit(state,store,instant,order.id)(slot,order.cart.mode,order.quote.ovenUnits??ovenUnits(store,order.quote.lines)))
+            throw new OrderingError("slot_unavailable","La fascia non ha capacità per questa comanda.");
           order.fulfillmentWindow = windowFor(slot, store.timeZone);
           const reservations = (state as OrderingState & { reservations?: Record<string, { slotId: string }> }).reservations;
           for (const reservationId of [order.id, ...(order.additions ?? []).map(addition => addition.id)]) {

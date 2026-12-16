@@ -27,6 +27,19 @@ function open() { fireEvent.click(screen.getByRole("button", { name: /^Pane e im
 afterEach(cleanup);
 
 describe("Pane e impasti comuni nell’admin", () => {
+  it("suggerisce il forno per gli impasti pizza e conserva una deroga esplicita al cambio pane",()=>{
+    render(<Harness />); open();
+    const mode=screen.getByRole("combobox",{name:"Scelta del pane per tutti i panini"});
+    const oven=screen.getByRole("checkbox",{name:"I panini occupano un posto nel forno"});
+    expect(oven).not.toBeChecked();
+    fireEvent.change(mode,{target:{value:"pizza"}});
+    expect(oven).toBeChecked();
+    fireEvent.click(oven);
+    fireEvent.change(mode,{target:{value:"none"}});
+    fireEvent.change(mode,{target:{value:"pizza"}});
+    expect(oven).not.toBeChecked();
+    expect(current().sandwichBreadCatalog?.usesOven).toBe(false);
+  });
   it("configura una sola modalità per tutti i panini e conserva i pani inattivi", () => {
     render(<Harness />); open();
     const mode = screen.getByRole("combobox", { name: "Scelta del pane per tutti i panini" });

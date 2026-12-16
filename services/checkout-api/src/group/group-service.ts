@@ -1,3 +1,4 @@
+import {snapshotOven} from "../oven-capacity";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualLine } from "@pizzaos/domain";
 import { restrictedLine } from "../customer-classification";
@@ -709,14 +710,20 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       }, groupSelection(access, groupId, "prices"));
     },
     quote: async (access, groupId, input) => {
-      validateGroupInput("quote", input); return work(groupId, (group, state) => {
+      validateGroupInput("quote", input);
+      const prepare=capability().prepareRoads;
+      const roads=prepare && input.fulfillment.mode==="delivery" ? await prepare(await work(groupId,group=>{
+        requireHost(group,access);if(!access.actor)fail("unauthorized",401,"Accedi per confermare l'ordine.");editable(group);expected(group,input.revision);
+        return cart(group,input.fulfillment);
+      },groupSelection(access,groupId,"quote"))) : undefined;
+      return work(groupId, (group, state) => {
         requireHost(group, access); if (!access.actor) fail("unauthorized", 401, "Accedi per confermare l'ordine."); editable(group); expected(group, input.revision);
         ensureCurrent(state, access, group.storeId, group.id);
         bindIdentity(state, group, access);
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi o recupera i pagamenti in verifica.");
         if (!group.priceWindow && unpaidLines(group).length) pricesChanged();
-        const context = pricing(group); const result = capability().quote(state, cart(group, input.fulfillment), context, access.actor);
+        const context = pricing(group); const result = capability().quote(state, cart(group, input.fulfillment), context, access.actor,roads);
         group.fulfillment = structuredClone(input.fulfillment); group.confirmed = { revision: group.revision, fingerprint: result.quote.fingerprint, fulfillmentHash: hash(input.fulfillment) };
         return { revision: group.revision, quote: result.quote, prepaidCents: context.prepaidCents, remainingCents: result.quote.totalCents - context.prepaidCents };
       }, groupSelection(access, groupId, "quote"));
@@ -766,7 +773,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const priced = capability().price(state, group.storeId, own.lines, undefined, group.priceWindow, own.id); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
         const stripeAccount = requireRestaurantOrderAccess(state, group.storeId, "card");
-        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), reservedAt: now().toISOString(), recipe: priced.recipe, quotedLines: priced.lines, expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
+        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), reservedAt: now().toISOString(), recipe: priced.recipe, quotedLines: snapshotOven(state.stores[group.storeId]!,priced.lines), expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);

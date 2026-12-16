@@ -28,42 +28,25 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     const operations = await admin.newPage();
     await operations.goto(`${adminOrigin}/operazioni`);
     await operations.getByRole("navigation", { name: "Navigazione admin" }).getByRole("link", { name: "Profilo", exact: true }).click();
-    const calendar = operations.getByRole("group", { name: "Fasce orarie e capacità" });
-    await expect(calendar.getByRole("spinbutton")).toHaveCount(56);
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 11:00–12:00" })).toHaveValue("5");
-    const separator = calendar.getByRole("button", { name: "Modifica separatore, Lunedì 12:00" });
-    await separator.focus();
-    await separator.press("Enter");
-    await expect(calendar.getByLabel("Orario del separatore")).toBeFocused();
-    await calendar.getByRole("button", { name: "Elimina separatore e unisci" }).click();
-    const merged = calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 11:00–13:00" });
-    await expect(merged).toHaveValue("10");
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Martedì 11:00–12:00" })).toHaveValue("5");
-    await calendar.getByRole("button", { name: "Rimuovi fascia, Martedì 11:00–12:00" }).click();
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Martedì 11:00–12:00" })).toHaveCount(0);
-    await calendar.getByRole("button", { name: "Dividi fascia, Lunedì 19:00–20:00" }).click();
-    await expect(calendar.getByLabel("Orario del separatore")).toHaveValue("19:30");
-    await calendar.getByRole("button", { name: "Applica", exact: true }).click();
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 19:00–19:30" })).toHaveValue("3");
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 19:30–20:00" })).toHaveValue("2");
-    await calendar.getByRole("button", { name: "Modifica separatore, Lunedì 20:00" }).click();
-    await calendar.getByLabel("Orario del separatore").fill("20:15");
-    await calendar.getByRole("button", { name: "Applica", exact: true }).click();
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 19:30–20:15" })).toHaveValue("2");
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 20:15–21:00" })).toHaveValue("5");
-    await calendar.getByRole("button", { name: "Aggiungi fascia, Lunedì" }).click();
-    await calendar.getByLabel("Inizio", { exact: true }).fill("22:00");
-    await calendar.getByLabel("Fine", { exact: true }).fill("22:30");
-    await calendar.getByRole("button", { name: "Applica", exact: true }).click();
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 22:00–22:30" })).toHaveValue("5");
-    await merged.fill("1");
+    const calendar = operations.getByRole("group", { name: "Orari di servizio" });
+    await expect(calendar.locator('input[type="time"]')).toHaveCount(0);
+    await calendar.getByLabel("Durata fascia manuale").fill("15");
+    await calendar.getByLabel("Tempo massimo dalla sfornata").fill("30");
+    await calendar.getByRole("button", { name: /Aggiungi forno/ }).click();
+    await calendar.getByLabel("Pizze per infornata").fill("1");
+    await calendar.getByLabel("Durata infornata").fill("15");
+    for (const [service, start] of [["Cucina","10:00"],["Ritiro","11:00"],["Consegna","12:00"]] as const) {
+      await calendar.getByLabel(`Aggiungi orario ${service} Lunedì`).click();
+      await calendar.getByLabel(`Lunedì ${service} 1 dalle`).fill(start);
+      await calendar.getByLabel(`Lunedì ${service} 1 alle`).fill("14:00");
+    }
     const saved = operations.waitForResponse(response => {
       if (!response.url().endsWith(`${storeApi}/profile`) || response.request().method() !== "PUT") return false;
       const submitted = response.request().postDataJSON() as IndividualStore;
-      return submitted.orderSchedule?.days.every(day => day.windows[0]?.capacity === 1) === true;
+      return submitted.orderSchedule?.services?.week.every(day => day.delivery[0]?.from === 720) === true;
     });
-    await calendar.getByRole("button", { name: "Applica a tutta la settimana" }).click();
-    await expect(calendar.getByRole("spinbutton", { name: "Massimo ordini, Domenica 11:00–13:00" })).toHaveValue("1");
+    await calendar.getByRole("button", { name: "Applica a tutta la settimana" }).first().click();
+    await expect(calendar.getByLabel("Domenica Ritiro 1 dalle")).toHaveValue("11:00");
     expect((await saved).ok()).toBe(true);
     const screenshot = testInfo.outputPath("settimana-tipo.png");
     await calendar.screenshot({ path: screenshot });
@@ -72,14 +55,14 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     const catalog = await page.request.get(`${clientOrigin}${storeApi}`);
     expect(catalog.ok()).toBe(true);
     const store = await catalog.json() as IndividualStore;
-    const exclusive = store.slots.find(slot => slot.capacity === 1 && Date.parse(slot.startsAt) > Date.now() + 3_600_000);
-    const other = store.slots.find(slot => slot.capacity > 1 && Date.parse(slot.startsAt) > Date.parse(exclusive?.startsAt ?? ""));
+    const exclusive = store.slots.find(slot => slot.service === "pickup" && Date.parse(slot.startsAt) > Date.now() + 3_600_000);
+    const other = store.slots.find(slot => slot.service === "pickup" && Date.parse(slot.startsAt) > Date.parse(exclusive?.startsAt ?? ""));
     expect(exclusive).toBeDefined();
     expect(other).toBeDefined();
 
     await page.goto(`${clientOrigin}/ordina`);
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await page.getByRole("button", { name: /Aggiungi al carrello$/ }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     await (await scheduledSlot(page, store, exclusive!)).check();
@@ -91,7 +74,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(page.getByRole("heading", { name: "Ordine inviato", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await page.getByRole("button", { name: /Aggiungi al carrello$/ }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const fullIndividualSlot = await scheduledSlot(page, store, exclusive!);
@@ -105,7 +88,7 @@ test("la settimana tipo del Profilo governa entrambi i checkout", async ({ brows
     await expect(page.getByLabel("Link invito", { exact: true })).toHaveValue(/#invito=/);
     await page.getByRole("link", { name: "Sfoglia il menu →", exact: true }).click();
     await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await page.getByRole("button", { name: /Aggiungi al carrello$/ }).click();
     await page.getByRole("link", { name: /^Carrello/ }).click();
     await page.getByRole("link", { name: /Vai al checkout/ }).click();
     const fullGroupSlot = await scheduledSlot(page, store, exclusive!);
@@ -139,8 +122,8 @@ test("il Profilo conserva la bozza se una modifica arriva fra rilettura e salvat
       injectChange = false;
       const response = await route.fetch();
       const current = await response.json() as IndividualStore;
-      const remote = await operator.request.put(`${adminOrigin}${storeApi}`, {
-        headers: { origin: adminOrigin }, data: { ...current, contactPhone: "0612345678" }
+      const remote = await operator.request.put(`${adminOrigin}${storeApi}/profile`, {
+        headers: { origin: adminOrigin }, data: { ...current, products:undefined, ingredients:undefined, menu:undefined, slots:[], contactPhone: "0612345678" }
       });
       expect(remote.ok()).toBe(true);
       await route.fulfill({ response });

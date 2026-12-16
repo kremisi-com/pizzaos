@@ -2,7 +2,7 @@
 
 ## Regole di pianificazione
 
-Profilo → Fasce orarie e capacità collega alle [regole operative della sede](operations-and-delivery.md#pianificazione-della-sede). Un solo editor e un solo comando di salvataggio per impostazioni, reparti, turni ed eccezioni. Il contratto OperationalSettingsPatch accetta modifiche intenzionali expected/value distinte per planning, week ed exceptions. L'omissione mantiene il campo, null non è valido. L'array settimanale e il calendario delle eccezioni sono ciascuno un'unità di conflitto. Rimozioni di rider o reparti eliminano contestualmente i riferimenti di pianificazione. La transazione verifica autorizzazione, aspettative e validità incrociata. Salvataggio esplicito, bozze intatte se il comando fallisce, rilettura in caso di esito incerto. Il salvataggio del Profilo non sostituisce le regole operative.
+Profilo → Orari di servizio collega alle [regole operative della sede](operations-and-delivery.md#pianificazione-della-sede). Un solo editor e un solo comando di salvataggio per impostazioni, reparti, turni ed eccezioni. Il contratto OperationalSettingsPatch accetta modifiche intenzionali expected/value distinte per planning, week ed exceptions. L'omissione mantiene il campo, null non è valido. L'array settimanale e il calendario delle eccezioni sono ciascuno un'unità di conflitto. Rimozioni di rider o reparti eliminano contestualmente i riferimenti di pianificazione. La transazione verifica autorizzazione, aspettative e validità incrociata. Salvataggio esplicito, bozze intatte se il comando fallisce, rilettura in caso di esito incerto. Il salvataggio del Profilo non sostituisce le regole operative.
 
 ## Preparazione abituale degli ingredienti
 
@@ -55,7 +55,7 @@ L'indirizzo si cerca tramite Geoapify nel servizio e si salva solo dopo la scelt
 
 Il superadmin assegna una sola etichetta pubblica univoca e immutabile per sede; i nomi riservati e le collisioni vengono rifiutati. Host e regole cliente sono in [ordinazione](customer-ordering-and-payment.md#sottodomini-delle-sedi). Fasce settimanali e date protette sono nel [calendario](customer-ordering-and-payment.md#calendario-e-capacità).
 
-Nel calendario, selettore del giorno da copiare e pulsante sono allineati alla base e separati dalla griglia; se lo spazio non basta, il pulsante va a capo. La cella «Ora» occupa la prima colonna dell’intestazione; orario e capacità sono disposti su due righe nella fascia per contenere i controlli nella colonna. Verifica locale del CSS in browser con struttura rappresentativa del form a 1536, 1238 e 390 px; nessuna nuova verifica online.
+Il Profilo parte senza orari e senza forni precompilati. Il calendario separa cucina, ritiro e consegna, consente la copia di un giorno e le deroghe per data. La cucina può aprire prima del primo servizio. La sezione **Capacità della cucina** raccoglie forni indipendenti, riserva, anticipo consegna, freschezza e durata della fascia manuale. Per un intervallo settimanale o datato si può variare disponibilità, posti e durata per singolo forno e la riserva comune. La modifica di un forno non interrompe i cicli degli altri. La riserva è applicata all'avvio del ciclo, con resto cumulativo per forno. Un intervallo incompleto resta in bozza. Sono escluse le sovrapposizioni nello stesso servizio. Gli orari salvati governano i nuovi preventivi, gli ordini confermati conservano la promessa.
 
 
 ### Logo della sede tramite MCP

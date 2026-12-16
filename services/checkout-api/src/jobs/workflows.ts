@@ -1,8 +1,21 @@
+import {expireDemand} from "../checkout-demand";
 import { sleep, RetryableError } from "workflow";
 import { start } from "workflow/api";
 import { HookConflictError } from "workflow/errors";
 import { executeRuntimeJob, runtimeJobContext, type StoredJobRow } from "./runtime";
 import type { JobOutcome } from "./contract";
+
+export async function demandExpiryWorkflow(time:string){
+  "use workflow";
+  await sleep(new Date(time));
+  await aggregateExpired();
+}
+async function aggregateExpired(){
+  "use step";
+  const {pool,config}=await runtimeJobContext();
+  if(!config)throw new Error("Configurazione mancante.");
+  await expireDemand(pool,config.authSecret);
+}
 
 /** A dispatcher is admitted before COMMIT; aborted transactions leave harmless orphans. */
 export async function transactionDispatchWorkflow(attemptId: string, visibilityDeadline: string, epoch = 0): Promise<void> {

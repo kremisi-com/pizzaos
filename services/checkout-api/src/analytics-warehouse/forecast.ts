@@ -1,5 +1,6 @@
 import type { IndividualSlot, WeeklyOrderSchedule } from "@pizzaos/domain";
 import type { Pool } from "pg";
+import {forecastOrders} from "../seasonal-demand";
 import { upcomingOrderSlots } from "../order-calendar";
 
 const modelVersion = "seasonal-median.v1";
@@ -14,16 +15,7 @@ interface StoreDue { store_id: string; value: StoreSchedule; target_date: string
 interface ObservedSlot { local_date: string; starts_at: Date; ends_at: Date; submitted_orders: string }
 interface ForecastPublication { epoch: string; source_observed_at: Date; oldest_pending_at: Date | null }
 
-export function forecastOrders(samples: readonly number[]) {
-  if (samples.length < 4) return { expected: null, lower: null, upper: null };
-  const sorted = [...samples].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return {
-    expected: sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2),
-    lower: sorted[Math.max(0, Math.ceil(sorted.length * 0.1) - 1)],
-    upper: sorted[Math.ceil(sorted.length * 0.9) - 1]
-  };
-}
+export {forecastOrders};
 
 export function comparableSlot(date: string, start: number, end: number, timeZone: string) {
   const format = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

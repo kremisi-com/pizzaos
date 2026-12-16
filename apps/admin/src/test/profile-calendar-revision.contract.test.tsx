@@ -15,6 +15,7 @@ function store(): Store {
     configurationRevision: "config-5",
     orderSchedule: {
       revision: 5,
+      services:{week:Array.from({length:7},()=>({kitchen:[{from:600,until:720}],pickup:[{from:660,until:720}],delivery:[]})),exceptions:{},interval:15,deliveryLead:0,reserve:0,age:30,ovens:[{id:"oven",size:5,cycle:5}]},
       days: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, windows: [{ startMinute: 660, endMinute: 720, capacity: 5 }] })),
     },
   };
@@ -31,7 +32,7 @@ function renderProfile(onSave: Save) {
 }
 
 function capacity() {
-  const control = screen.getByRole("spinbutton", { name: "Massimo ordini, Lunedì 11:00–12:00" });
+  const control = screen.getByRole("spinbutton", { name: "Pizze per infornata" });
   if (!(control instanceof HTMLInputElement)) throw new Error("Calendar capacity must be an input");
   return control;
 }
@@ -63,7 +64,7 @@ describe("profile calendar autosave revision public contract", () => {
     const second = onSave.mock.calls[1];
     expect(second?.[0]).toMatchObject({ configurationRevision: "config-6", orderSchedule: { revision: 6 } });
     expect(second?.[1]).toMatchObject({ configurationRevision: "config-6", orderSchedule: { revision: 6 } });
-    expect(second?.[0].orderSchedule?.days.find((day) => day.weekday === 1)?.windows[0]?.capacity).toBe(7);
+    expect(second?.[0].orderSchedule?.services?.ovens[0]?.size).toBe(7);
     expect(capacity().value).toBe("7");
     expect(screen.queryByRole("button", { name: "Riprova salvataggio" })).toBeNull();
   });
@@ -104,7 +105,8 @@ describe("profile calendar autosave revision public contract", () => {
     await waitFor(() => expect(onSave.mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(onSave.mock.calls[1]?.[0].orderSchedule?.revision).toBe(6);
     expect(onSave.mock.calls[1]?.[1].configurationRevision).toBe("config-6");
-    await waitFor(() => expect(persisted?.orderSchedule?.days.every((day) => day.windows[0]?.capacity === 7)).toBe(true));
+    await waitFor(() => expect(persisted?.orderSchedule?.services?.ovens[0]?.size).toBe(7));
+    expect(persisted?.orderSchedule?.services?.week.every(day=>day.pickup[0]?.from===660)).toBe(true);
     expect(rejected).toEqual([]);
     expect(screen.queryByRole("button", { name: "Riprova salvataggio" })).toBeNull();
   });

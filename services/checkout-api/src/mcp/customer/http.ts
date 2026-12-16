@@ -74,7 +74,7 @@ export function makeCustomerMcpServer(options: CustomerMcpOptions, actor: Indivi
     z.strictObject({ stores: z.array(store) }), async ({ query }) => ({ stores: await options.ordering.search(query) }));
   register("get_menu", z.strictObject({ storeId: id }), z.strictObject({
     store, products: z.array(z.object({ id, name: z.string(), priceCents: z.int() }).passthrough()),
-    slots: z.array(z.strictObject({ id, startsAt: z.string(), endsAt: z.string().optional(), timeZone: z.string().optional() })),
+    slots: z.array(z.strictObject({ id, service:z.enum(["pickup","delivery"]).optional(), startsAt: z.string(), endsAt: z.string().optional(), timeZone: z.string().optional() })),
     deliveryAvailable: z.boolean(), allergenNotice: z.string().optional(),
   }), ({ storeId }) => options.ordering.menu(storeId));
   register("prepare_cart", prepare, receipt, input => {

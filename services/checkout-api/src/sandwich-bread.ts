@@ -16,7 +16,8 @@ export function prepareSandwichMenu(draft: MenuDraft, inventory: readonly Indivi
   }
   const value = draft.sandwichBreadCatalog;
   if (value !== undefined) {
-    if (!isMenuRecord(value) || !only(value, ["mode", "breads", "standardBreadId"])
+    if (!isMenuRecord(value) || !only(value, ["mode", "breads", "standardBreadId", "usesOven"])
+      || value.usesOven !== undefined && typeof value.usesOven !== "boolean"
       || !["none", "dedicated", "pizza"].includes(value.mode) || !Array.isArray(value.breads) || value.breads.length > 100
       || value.standardBreadId !== undefined && value.standardBreadId !== "" && !id(value.standardBreadId)) invalid("Configurazione pane dei panini non valida.");
     const catalog: SandwichBreadCatalog = value;

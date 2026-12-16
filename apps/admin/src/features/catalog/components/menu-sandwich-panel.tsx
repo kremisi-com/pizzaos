@@ -1,5 +1,6 @@
 import type { IndividualIngredient, MenuDraft, SandwichBread, SandwichBreadCatalog } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
+import { sandwichUsesOven } from "@pizzaos/domain";
 import { InventoryComponentSelect } from "./inventory-component-select";
 import styles from "./operational-catalog.module.css";
 
@@ -24,6 +25,10 @@ export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }:
       const mode = event.target.value;
       if (mode === "none" || mode === "dedicated" || mode === "pizza") update({ ...catalog, mode });
     }}>{Object.entries(sandwichBreadModes).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+    <label className={styles.check}><input type="checkbox" checked={sandwichUsesOven(catalog)}
+      onChange={event => update({ ...catalog, usesOven: event.target.checked })} />
+      I panini occupano un posto nel forno</label>
+    <p className={styles.small}>La scelta vale per tutti i panini dalla pubblicazione del menu. In automatico prevale il reparto assegnato nelle Regole.</p>
     {catalog.mode === "none" && <p className={styles.small}>Il cliente mantiene il pane previsto nella ricetta di ciascun panino, senza una scelta aggiuntiva.</p>}
     {catalog.mode === "pizza" && <p className={styles.small}>I panini usano gli impasti e lo standard di Impasti e formati. Il consumo segue il formato pizza standard, senza mostrare il formato al cliente.</p>}
     {catalog.mode === "dedicated" && <section className={styles.dimension} aria-label="Tipi di pane dedicati">

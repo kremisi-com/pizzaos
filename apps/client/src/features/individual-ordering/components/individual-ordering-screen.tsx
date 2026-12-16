@@ -1,5 +1,6 @@
 "use client";
 
+import {planningFailure} from "@pizzaos/domain";
 import { fulfillmentWindow } from "@pizzaos/domain";
 
 import { PizzaLoading } from "@/features/loading";
@@ -442,6 +443,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
         setQuote(null);
+        const alternatives=planningFailure(failure);
+        if(alternatives)setPreview({key:previewKey,input:cart,advice:alternatives});
         reportAvailability(failure);
         const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
         setError(["service_unavailable", "internal_error", ""].includes(code) ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure)); setOutsideDeliveryArea(code === "outside_delivery_area");
@@ -656,7 +659,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {view === "all" && pricePanel}
       {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || priceBusy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion}
         pricing={pricePanel} priceTimer={cartTimer} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
-      {view === "checkout" && loaded && <OperationalCheckout preview={previewOnly && preview?.input===cart && preview.key===previewKey ? preview.advice : undefined} api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
+      {view === "checkout" && loaded && <OperationalCheckout preview={(!quote || previewOnly) && preview?.input===cart && preview.key===previewKey ? preview.advice : undefined} api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
         pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}

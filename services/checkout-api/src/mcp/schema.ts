@@ -14,7 +14,9 @@ export const deliveryBands = z.array(z.strictObject({
   upToKm: z.number().nonnegative().max(1000), feeCents: z.int().nonnegative().max(100_000_000),
   minimumCents: z.int().nonnegative().max(100_000_000)
 })).max(100);
+import {servicesSchema} from "../service-hours";
 export const orderSchedule = z.strictObject({
+  services:servicesSchema.optional(),
   revision,
   days: z.array(z.strictObject({
     weekday: z.int().min(1).max(7),

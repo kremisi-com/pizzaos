@@ -1,4 +1,20 @@
 -- Durable pilot state. Existing POC tables retained for migration safety.
+CREATE TABLE IF NOT EXISTS checkout_demand (
+  store_id text NOT NULL, session_id uuid NOT NULL, expires_at timestamptz NOT NULL,
+  day date NOT NULL, hour integer NOT NULL, service text NOT NULL, preference text,
+  reason text NOT NULL, offered boolean NOT NULL, selection text, converted boolean NOT NULL, order_ref text,
+  PRIMARY KEY(store_id,session_id)
+);
+CREATE INDEX IF NOT EXISTS checkout_demand_expiry ON checkout_demand(expires_at);
+CREATE TABLE IF NOT EXISTS checkout_demand_daily (
+  store_id text NOT NULL, day date NOT NULL, hour integer NOT NULL, service text NOT NULL,
+  reason text NOT NULL, attempts integer NOT NULL, offers integer NOT NULL,
+  conversions integer NOT NULL, alternatives integer NOT NULL, failed integer NOT NULL, pending integer NOT NULL,
+  PRIMARY KEY(store_id,day,hour,service,reason)
+);
+CREATE TABLE IF NOT EXISTS checkout_route_usage (
+  day date PRIMARY KEY, elements integer NOT NULL CHECK(elements>=0)
+);
 create table if not exists individual_ordering_state (
   id integer primary key check (id = 1), snapshot jsonb not null,
   updated_at timestamptz not null default now()

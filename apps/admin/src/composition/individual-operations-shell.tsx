@@ -477,7 +477,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         loadIngredients={async id => (await api.catalog(id)).ingredients}
         ingredients={store.ingredients} onPublished={refresh} onInventory={() => navigate("inventory")} />}
       {tab === "profile" && store && !creating
-        ? <ManualOnboarding key={storeId} profile={configuration} rules={<OnboardingRules storeId={storeId}
+        ? <ManualOnboarding key={storeId} onMenu={() => navigate("catalog")} profile={configuration} rules={<OnboardingRules storeId={storeId}
             refreshVersion={catalogUpdates + (topicVersions.access ?? 0) + (topicVersions.deliveries ?? 0)} />} />
         : configuration()}
       {storeId && !store && !creating && !catalogError && <p role="status">Caricamento configurazione…</p>}

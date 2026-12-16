@@ -1,4 +1,7 @@
 import { createOperationalRoadTimes } from "./operational-road-times";
+import { checkoutDemand } from "./checkout-demand";
+import { scheduleDemandExpiry } from "./jobs/workflow-admission";
+import { checkoutRoads } from "./checkout-roads";
 import { createOrderPushService } from "./order-push";
 import { createWebPushSender, readOrderPushConfiguration } from "./order-push/sender";
 import { Pool } from "pg";
@@ -75,6 +78,8 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
       operationalRoadTimes: routesApiKey ? createOperationalRoadTimes(routesApiKey) : undefined,
+      requireServiceCalendar: true, demand:checkoutDemand(pool,scheduleDemandExpiry,config.authSecret),
+      checkoutRoads: routesApiKey ? checkoutRoads(pool,routesApiKey,Number(env.CHECKOUT_ROUTES_DAILY_ELEMENTS ?? 500)) : undefined,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
     const menu = service.menu;

@@ -122,6 +122,10 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
                     batchSize: event.target.value ? Number(event.target.value) : null
                   })} />
               </label>
+              <label><input type="checkbox" checked={!!department.oven} onChange={event=>{
+                const checked=event.target.checked;
+                edit("departments",allDepartments.map(item=>({...item,oven:checked && item.id===department.id})));
+              }}/>Usa i forni del Profilo</label>
               <button type="button" className={styles.button} onClick={() => removeDepartment(department.id)}>Rimuovi</button>
             </div>;
           })}
@@ -142,6 +146,15 @@ export function OperationalRules({ setup, busy, canWrite, boardHref, onSave }: {
           </label>)}
           {!setup.categories.length && <p>Nessuna categoria disponibile.</p>}
         </div>
+        {draft.planning?.enabled&&setup.products.map(product=>{
+          if(product.sandwichOven===undefined)return null;
+          const categories=new Set(product.categoryIds?.flatMap(id=>draft.categories[id]??[]));
+          const target=draft.products[product.id]??(categories.size===1?[...categories][0]:undefined);
+          const department=draft.departments.find(d=>d.id===target);
+          if(!department||!!department.oven===product.sandwichOven)return null;
+          return <p key={product.id}>{product.name} in manuale {product.sandwichOven?"occupa":"non occupa"} un posto nel forno.
+            In automatico segue il reparto {department.name} e {department.oven?"occupa":"non occupa"} un posto nel forno.</p>;
+        })}
         <details>
           <summary>Eccezioni per prodotto</summary>
           <label className={styles.field}>Cerca un prodotto

@@ -12,6 +12,7 @@ import { OrderingError } from "./ordering-service";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { registerOperationalBoardRoutes } from "./operational-board-http";
 import { registerMenuRoutes } from "./menu-http";
+import {demandContext,finishDemand} from "./checkout-demand";
 import { registerCustomerClassificationRoutes } from "./customer-classification";
 import { registerCustomerContactRoutes, type CustomerContactRepository } from "./customer-contact";
 import { registerIngredientRemovalRoutes } from "./ingredient-removal-http";
@@ -85,6 +86,7 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   address: { type: "string", minLength: 1, maxLength: storeAddressLimit },
   addressConfirmation: { type: "string", minLength: 1, maxLength: 4044 },
   orderSchedule: { type: "object", additionalProperties: false, required: ["revision", "days"], properties: {
+    services: { type: "object" },
     revision: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
     days: { type: "array", minItems: 7, maxItems: 7, items: { type: "object", additionalProperties: false, required: ["weekday", "windows"], properties: {
       weekday: { type: "integer", minimum: 1, maximum: 7 },
@@ -138,9 +140,10 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (request.routeOptions.url === deliveryAddressSearch || request.routeOptions.url === deliveryAddressLocation) {
       reply.header("cache-control", "no-store");
     }
-    diagnostics.run({ operation: "http_request", requestId: request.id, method: request.method, route: request.routeOptions.url ?? "/unknown" }, done);
+    diagnostics.run({ operation: "http_request", requestId: request.id, method: request.method, route: request.routeOptions.url ?? "/unknown" }, () => demandContext(request.headers["x-pizzaos-checkout-session"],request.routeOptions.url??"",done));
   });
   app.addHook("onResponse", async (request, reply) => {
+    await finishDemand(reply.statusCode);
     diagnostics.record("http_completed", { operation: "http_request", requestId: request.id, method: request.method,
       route: request.routeOptions.url ?? "/unknown", statusCode: reply.statusCode, durationMs: Math.max(0, performance.now() - (starts.get(request) ?? performance.now())) });
   });
@@ -157,6 +160,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const availability = error instanceof OrderingError && ["inventory_changed", "product_unavailable"].includes(error.code)
       ? error.availability : undefined;
     return reply.code(failure.statusCode).send({ code: failure.code, message: failure.message, requestId: request.id,
+      ...(error instanceof OrderingError && error.planningAdvice ? {planningAdvice:error.planningAdvice}:{}),
       ...(availability ? { availability } : {}) });
   });
   app.addHook("onRequest", async (request, reply) => {

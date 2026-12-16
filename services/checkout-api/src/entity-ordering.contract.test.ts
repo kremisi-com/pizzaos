@@ -2,7 +2,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualOrder, IndividualStore } from '@pizzaos/domain';
-import { materializeSandwich } from '@pizzaos/domain';
+import { checkoutDemand,expireDemand } from "./checkout-demand";
+import { checkoutRoads } from "./checkout-roads";
+import { createDefaultWeeklyOrderSchedule,materializeSandwich } from '@pizzaos/domain';
 import { Pool, type Client } from 'pg';
 import Fastify from 'fastify';
 import { registerRealtimeRoutes } from './realtime/http';
@@ -314,6 +316,63 @@ describe('writer commerciale canonico per entità', () => {
       expect((await b.service.orders(operator, sameStore ? 'A' : 'B')).find((order) => order.id === second.order.id)?.notes).toBe('Nota indipendente');
     }, 15000);
   }
+
+  it('un solo posto fra gruppo e singolo su pool distinti, senza addebiti',async()=>{
+    const value=store();
+    value.products[0]!.pizza={kind:"formula",sourceId:"p",defaultSelections:[]};
+    value.orderSchedule={...createDefaultWeeklyOrderSchedule(),services:{
+      week:Array.from({length:7},()=>({kitchen:[{from:690,until:780}],pickup:[{from:720,until:780}],delivery:[]})),
+      exceptions:{},ovens:[{id:"f",size:1,cycle:15}],interval:15,deliveryLead:0,age:30,reserve:0
+    }};
+    const {a,b,payment}=await setup([value]);
+    const access={actor:customer("group")},bob=customer("individual");
+    const group=await a.groups.create(access,{storeId:"A",lines:[line()],idempotencyKey:"start-group"});
+    const closed=await a.groups.close(access,group.id,{revision:group.revision});
+    const slotId=(await b.service.catalog("A")).slots[0]!.id;
+    const fulfillment={mode:"pickup" as const,slotId,notes:""};
+    const quote=await a.groups.quote(access,group.id,{revision:closed.revision,fulfillment});
+    const input=await request(b.service,bob,cart("A","product-1",slotId));
+    const results=await Promise.allSettled([
+      a.groups.checkout(access,group.id,{revision:quote.revision,fingerprint:quote.quote.fingerprint,
+        fulfillment,phone:"+390000000000",method:"cash",idempotencyKey:"group-order"}),
+      b.service.checkout(bob,input)
+    ]);
+    expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+    expect(results.find(r=>r.status==="rejected")).toMatchObject({reason:{code:"slot_unavailable"}});
+    expect(payment.createEffects.size).toBe(0);
+    expect(await a.service.orders(operator,"A")).toHaveLength(1);
+  },15000);
+
+  it('deduplica sessioni, scadenze concorrenti e quota stradale tra processi',async()=>{
+    const {pools}=await setup();
+    const [a,b]=[pools[0]!,pools[1]!];
+    const sample={store:"A",day:"2026-12-02",hour:19,mode:"pickup",preference:"19:00",reason:"oven",offered:true,selected:null};
+    const session=randomUUID();
+    const service=checkoutDemand(a,async()=>{},"test");
+    await service.save(session,sample,false);
+    await service.save(session,{...sample,preference:"19:15",selected:"19:15",reason:"available"},true);
+    await service.save(session,sample,false);
+    for (const [id,status,payment] of [["card","accepted","paid"],["rejected","cancelled","failed"],["pending","pending_payment","processing"]] as const){
+      await service.save(randomUUID(),{...sample,orderRef:service.ref("A",id),selected:"19:00"},true);
+      await a.query(`INSERT INTO ordering_entity_order_index(id,store_id,customer_id,status,payment,created_at,submitted_at)
+        VALUES($1,'A','x',$2,$3,$4,$5)`,[id,status,payment,new Date().toISOString(),payment==="paid"?new Date().toISOString():null]);
+    }
+    const old=new Date(Date.now()-60000).toISOString();
+    await a.query("INSERT INTO ordering_entity_order_index(id,store_id,customer_id,status,payment,created_at,submitted_at) VALUES('earlier','B','x','accepted','paid',$1,$1)",[old]);
+    const late=randomUUID();
+    await service.save(late,{...sample,store:"B"},false);
+    await service.save(late,{...sample,store:"B",orderRef:service.ref("B","earlier"),createdAt:old},true);
+    const expiry=await a.query("SELECT expires_at FROM checkout_demand WHERE store_id='B'");
+    expect(expiry.rows[0].expires_at.getTime()).toBe(Date.parse(old)+86400000);
+    await a.query("UPDATE checkout_demand SET expires_at=date_trunc('milliseconds',now())");
+    await Promise.all([expireDemand(a,"test"),expireDemand(b,"test")]);
+    expect((await a.query("SELECT * FROM checkout_demand")).rowCount).toBe(0);
+    expect((await b.query("SELECT * FROM checkout_demand_daily WHERE store_id='A'")).rows).toMatchObject([{attempts:4,offers:4,conversions:2,alternatives:1,failed:1,pending:1}]);
+    expect((await b.query("SELECT conversions FROM checkout_demand_daily WHERE store_id='B'")).rows).toEqual([{conversions:1}]);
+    const fetcher=vi.fn(async()=>Response.json([]));
+    await Promise.all([a,b].map(pool=>checkoutRoads(pool,"key",2,fetcher)({latitude:41,longitude:12},{latitude:41.1,longitude:12})));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },15000);
 
   it('quota rimborsata dopo completed conserva comanda e rimborsa una volta il finanziatore', async () => {
     const { a, b, payment } = await setup(); const alice = customer('alice'); const access = { actor: alice };

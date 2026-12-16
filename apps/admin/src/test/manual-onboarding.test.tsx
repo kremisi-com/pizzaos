@@ -75,11 +75,15 @@ describe("Onboarding manuale nel Profilo operativo", () => {
     expect(screen.queryByRole("region", { name: /Onboarding/ })).toBeNull();
     fireEvent.click(start);
     expect(document.activeElement).toBe(guide().getByRole("heading"));
-    for (const name of ["Identità e contatti", "Fasce orarie e capacità", "Zone di consegna"]) {
+    for (const name of ["Identità e contatti", "Orari di servizio", "Zone di consegna"]) {
       go(name);
       expect(document.activeElement).toBe(screen.getByRole("group", { name }));
     }
     expect(api.setup).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button",{name:"Apri Menu"})).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox",{name:"Vendi panini?"}));
+    expect(screen.getByRole("button",{name:"Apri Menu"})).toBeTruthy();
+    expect(screen.queryByRole("checkbox",{name:"I panini occupano un posto nel forno"})).toBeNull();
     go("Chiudi");
     expect(document.activeElement).toBe(await trigger());
     await enter();

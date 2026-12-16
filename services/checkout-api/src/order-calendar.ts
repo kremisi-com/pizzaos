@@ -1,4 +1,5 @@
-import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, serviceHours } from "@pizzaos/domain";
+import { intervalsFor, servicesSchema, readyCalendar } from "./service-hours";
 import type { IndividualSlot, IndividualStore, WeeklyOrderSchedule } from "@pizzaos/domain";
 import type { OrderingState } from "./ordering-contract";
 
@@ -65,11 +66,16 @@ export function normalizeOrderSchedule(value: WeeklyOrderSchedule): WeeklyOrderS
     }
     normalized.push({ weekday: day.weekday, windows: windows.map(({ startMinute, endMinute, capacity }) => ({ startMinute, endMinute, capacity })) });
   }
+  if(value.services!==undefined){
+    const parsed=servicesSchema.safeParse(value.services);
+    if(!parsed.success)return;
+    return {revision:value.revision,services:parsed.data,days:parsed.data.week.map((day,i)=>({weekday:i+1,windows:serviceHours(day)}))};
+  }
   return { revision: value.revision, days: normalized };
 }
 
 function daySlots(schedule: WeeklyOrderSchedule, day: number, formatter: Intl.DateTimeFormat): IndividualSlot[] {
-  const windows = schedule.days[weekday(day) - 1]?.windows ?? [];
+  const windows = schedule.services ? intervalsFor(schedule,dateKey(day)) : schedule.days[weekday(day) - 1]?.windows ?? [];
   if (windows.length === 0) return [];
   // Candidate offsets span both sides of a local clock change, even outside Europe.
   const offsets = [...new Set([day - dayMs, day, day + dayMs, day + 2 * dayMs]
@@ -90,7 +96,8 @@ function daySlots(schedule: WeeklyOrderSchedule, day: number, formatter: Intl.Da
     const startsAt = resolve(window.startMinute);
     const endsAt = resolve(window.endMinute);
     if (!startsAt || !endsAt || endsAt <= startsAt) return [];
-    return [{ id: `weekly-${startsAt}-${endsAt}`, startsAt, endsAt, timeZone, capacity: window.capacity }];
+    const service: IndividualSlot["service"] = "service" in window && (window.service==="pickup"||window.service==="delivery") ? window.service : undefined;
+    return [{ id: `weekly-${service ?? ""}${startsAt}-${endsAt}`, startsAt, endsAt, timeZone, capacity: window.capacity, ...(service?{service}:{}) }];
   });
 }
 
@@ -136,6 +143,7 @@ export function protectedOrderDates(state: OrderingState, store: IndividualStore
 export function upcomingOrderSlots(state: Pick<OrderingState, "protectedOrderCalendars">,
   store: Pick<IndividualStore, "id" | "slots" | "orderSchedule" | "timeZone">, instant: number): IndividualSlot[] {
   const schedule = store.orderSchedule;
+  if(schedule?.services && !readyCalendar(schedule.services))return [];
   let slots = store.slots;
   if (schedule) {
     const formatter = orderDateFormatter(store.timeZone ?? "Europe/Rome");
@@ -143,7 +151,7 @@ export function upcomingOrderSlots(state: Pick<OrderingState, "protectedOrderCal
     const protectedDates = state.protectedOrderCalendars?.[store.id];
     slots = Array.from({ length: 14 }, (_, index) => {
       const day = today + index * dayMs;
-      return protectedDates?.[dateKey(day)] ?? daySlots(schedule, day, formatter);
+      return (!schedule.services && protectedDates?.[dateKey(day)]) || daySlots(schedule, day, formatter);
     }).flat();
   }
   return slots.filter(slot => Date.parse(slot.endsAt ?? slot.startsAt) > instant)

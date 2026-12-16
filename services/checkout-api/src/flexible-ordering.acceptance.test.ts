@@ -1,10 +1,11 @@
 // @vitest-environment node
 // Independent acceptance tests derived from REQUIREMENTS.md and CONTRACT_DESIGN.md.
-import { defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
 import { describe, expect, it, vi } from "vitest";
 import type { IndividualActor, IndividualCart, IndividualStore } from "@pizzaos/domain";
 import type { OrderingPayments, OrderingRepository, OrderingState } from "./ordering-contract";
-import { createOrderingService } from "./ordering-service";
+import {ovenUnits,snapshotOven} from "./oven-capacity";
+import {createOrderingService} from "./ordering-service";
 
 const owner: IndividualActor = { id: "owner", name: "Responsabile", email: "owner@example.it" };
 const customer: IndividualActor = { id: "buyer", name: "Cliente", email: "buyer@example.it" };
@@ -23,6 +24,26 @@ const configuration = (): IndividualStore => ({
 function cart(overrides: Partial<IndividualCart> = {}): IndividualCart {
   return { storeId: "roma", mode: "pickup", slotId: "first", flexibleSlotId: "second", notes: "", lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }], ...overrides };
 }
+it("condivide l'ultimo posto tra consegna anticipata e ritiro e ammette le bibite a forno pieno", async () => {
+  const store=configuration();
+  store.products.push({...store.products[0]!,id:"acqua",name:"Acqua"});
+  store.products[0]!.pizza={kind:"formula",sourceId:"pizza",defaultSelections:[]};
+  store.orderSchedule={...createDefaultWeeklyOrderSchedule(),services:{
+    week:Array.from({length:7},()=>({kitchen:[{from:645,until:720}],pickup:[{from:660,until:690}],delivery:[{from:675,until:695}]})),
+    exceptions:{},ovens:[{id:"f",size:2,cycle:15}],interval:15,deliveryLead:15,age:30,reserve:0
+  }};
+  const f=await fixture(store);
+  const slots=(await f.service.catalog("roma")).slots;
+  const pickup=cart({slotId:slots.find(s=>s.service==="pickup")!.id,flexibleSlotId:undefined});
+  const delivery=cart({slotId:slots.find(s=>s.service==="delivery")!.id,mode:"delivery",address:{text:"Sede",latitude:41,longitude:12},flexibleSlotId:undefined});
+  await expect(f.service.quote({...pickup,slotId:delivery.slotId})).rejects.toMatchObject({code:"slot_unavailable"});
+  const inputs=await Promise.all([f.input(pickup,"pickup"),f.input(delivery,"delivery")]);
+  const results=await Promise.allSettled(inputs.map((input,i)=>f.service.checkout({...customer,id:"c"+i},input)));
+  expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+  expect(results.find(r=>r.status==="rejected")).toMatchObject({reason:{code:"slot_unavailable"}});
+  await expect(f.service.quote({...pickup,lines:[{...pickup.lines[0]!,productId:"acqua"}]})).resolves.toMatchObject({ovenUnits:0});
+});
+
 async function fixture(store = configuration()) {
   let state: OrderingState = { stores: {}, memberships: [], orders: {}, idempotency: {}, events: [], cursor: 0 };
   let tail = Promise.resolve();
@@ -41,6 +62,40 @@ async function fixture(store = configuration()) {
   return { service, payments, input };
 }
 
+it("mantiene il carico della quota già pagata dopo una pubblicazione",()=>{
+  const store=configuration();
+  store.products[0]!.pizza={kind:"formula",sourceId:"pizza",defaultSelections:[]};
+  const frozen=snapshotOven(store,[{...cart().lines[0]!,name:"Pizza",unitCents:800}]);
+  store.products=[];
+  expect(ovenUnits(store,frozen)).toBe(2);
+});
+
+it("in automatico il ritiro usa solo i reparti richiesti anche se il forno diventa indisponibile",async()=>{
+  const store=configuration();
+  store.products.push({...store.products[0]!,id:"acqua",name:"Acqua"});
+  store.products[0]!.pizza={kind:"formula",sourceId:"p",defaultSelections:[]};
+  store.orderSchedule={...createDefaultWeeklyOrderSchedule(),services:{
+    week:Array.from({length:7},()=>({kitchen:[{from:645,until:720}],pickup:[{from:660,until:690}],delivery:[{from:660,until:690}]})),
+    exceptions:{},ovens:[{id:"f",size:2,cycle:15}],interval:15,deliveryLead:0,age:30,reserve:0
+  }};
+  const {service,input}=await fixture(store);
+  const board=service.operationalBoard!;
+  const settings=(await board.setup(owner,"roma")).settings;
+  const planning={...defaultDeliveryPlanning(),enabled:true,prep:0,margin:0};
+  await board.saveSettings(owner,"roma",{
+    departments:{expected:[],value:[{id:"oven",name:"Forno",oven:true,capacityGroup:"oven",minutes:1,batchSize:null},
+      {id:"bar",name:"Bar",capacityGroup:"bar",minutes:1,batchSize:null}]},
+    defaultDepartmentId:{expected:null,value:"bar"},planning:{expected:settings.planning!,value:planning}
+  });
+  const slots=(await service.catalog("roma")).slots;
+  const selected=cart({slotId:slots.find(s=>s.service==="pickup")!.id,flexibleSlotId:undefined});
+  await service.checkout(customer,await input(selected));
+  await board.saveSettings(owner,"roma",{exceptions:{expected:{},value:{"2026-12-02":{...emptyPlanningDay(),unavailable:["oven"]}}}});
+  await expect(service.quote(selected)).rejects.toMatchObject({code:"slot_unavailable",planningAdvice:{available:expect.any(Array)}});
+  await expect(service.quote({...selected,lines:[{...selected.lines[0]!,productId:"acqua"}]})).resolves.toMatchObject({ovenUnits:0});
+  await expect(service.quote({...selected,slotId:slots.find(s=>s.service==="delivery")!.id,mode:"delivery",address:{text:"Sede",latitude:41,longitude:12}})).rejects.toMatchObject({code:"slot_unavailable"});
+});
+
 describe("pianificazione della sede", () => {
   async function planned() {
     const f=await fixture();
@@ -56,6 +111,16 @@ describe("pianificazione della sede", () => {
     const id=store.plannedWindows!.flexible[0]!.id;
     return {...f,store,board,planning,value:cart({slotId:id,flexibleSlotId:id})};
   }
+
+  it("un ciclo da due accetta due ritiri singoli e rifiuta il terzo anche se l'anticipo supera la freschezza",async()=>{
+    const f = await planned();
+    const single = cart({slotId:f.store.slots[0]!.id,flexibleSlotId:undefined,
+      lines:[{productId:"pizza",quantity:1,optionIds:[],notes:""}]});
+    for (const id of ["uno","due"]) {
+      await f.service.checkout({...customer,id},await f.input(single,id));
+    }
+    await expect(f.service.quote(single)).rejects.toMatchObject({code:"slot_unavailable"});
+  });
 
   it("preserva la finestra intera, rivalida il prezzo e non espone turni",async()=>{
     const f=await planned();

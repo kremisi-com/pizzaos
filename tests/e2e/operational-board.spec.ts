@@ -263,7 +263,7 @@ test("Onboarding salva fasce, sconto, limiti e calendario senza attivare il moto
     "Preparazione (min)": "6", "Margine di sicurezza (%)": "12",
   };
   for (const [label, value] of Object.entries(values)) {
-    const field = page.getByLabel(label, { exact: true });
+    const field = page.getByRole("spinbutton", { name:label, exact:true });
     await field.fill(value);
     const bounds = await field.boundingBox();
     expect(bounds).not.toBeNull();
@@ -286,7 +286,7 @@ test("Onboarding salva fasce, sconto, limiti e calendario senza attivare il moto
   await guide.getByRole("button", { name: "Chiudi" }).click();
   await enterRules();
   await expect(planning).not.toBeChecked();
-  for (const [label, value] of Object.entries(values)) await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
+  for (const [label, value] of Object.entries(values)) await expect(page.getByRole("spinbutton", { name:label, exact:true })).toHaveValue(value);
   await expect(cooks).toHaveValue("2");
   await date.fill("2030-01-07");
   await expect(cooks).toHaveValue("3");

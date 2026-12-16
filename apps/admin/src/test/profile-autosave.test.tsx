@@ -10,7 +10,9 @@ afterEach(cleanup);
 function setup(isNew = false, options: Partial<React.ComponentProps<typeof StoreConfiguration>> = {}) {
   const store: IndividualStore = {
     id: "roma", name: "Roma", address: "Via Roma 1", latitude: 41.9, longitude: 12.5,
-    acceptingOrders: true, ingredients: [], products: [], slots: [], deliveryBands: []
+    acceptingOrders: true, ingredients: [], products: [], slots: [], deliveryBands: [],
+    orderSchedule:{revision:0,days:Array.from({length:7},(_,i)=>({weekday:i+1,windows:[]})),
+      services:{week:Array.from({length:7},()=>({kitchen:[{from:600,until:720}],pickup:[{from:660,until:720}],delivery:[]})),exceptions:{},interval:15,deliveryLead:0,reserve:0,age:30,ovens:[{id:"oven",size:5,cycle:5}]}}
   };
   const onSave = vi.fn<(draft: IndividualStore, original: IndividualStore, confirmation?: string) => Promise<boolean | IndividualStore>>().mockResolvedValue(true);
   const onSearchAddress = vi.fn(async () => [{ address: "Via Roma 2", confirmation: "confirmed" }]);
@@ -57,7 +59,7 @@ it("usa la revisione del calendario salvato conservando le modifiche in coda e i
   const { onSave } = setup();
   let finish!: (value: IndividualStore) => void;
   onSave.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-  const capacity = screen.getAllByRole("spinbutton", { name: /^Massimo ordini/ })[0];
+  const capacity = screen.getByRole("spinbutton", { name: "Pizze per infornata" });
   fireEvent.change(capacity, { target: { value: "12" } });
   fireEvent.blur(capacity);
   const submitted = onSave.mock.calls[0][0];
@@ -89,12 +91,12 @@ it("salva l'indirizzo dopo la conferma e non riusa il token nei salvataggi succe
 
 it("salva capacità, rimozioni del calendario e zone di consegna", async () => {
   const { onSave } = setup();
-  const capacity = screen.getAllByRole("spinbutton", { name: /^Massimo ordini/ })[0];
+  const capacity = screen.getByRole("spinbutton", { name: "Pizze per infornata" });
   fireEvent.change(capacity, { target: { value: "12" } });
   fireEvent.blur(capacity);
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
   await act(async () => {});
-  fireEvent.click(screen.getAllByRole("button", { name: /^Rimuovi fascia/ })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Rimuovi Lunedì Ritiro 1" }));
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
   await act(async () => {});
   fireEvent.click(screen.getByRole("button", { name: "Aggiungi zona di consegna" }));

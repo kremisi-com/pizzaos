@@ -56,7 +56,7 @@ export function createAssistedOrdering({ service, repository, domain, storeIds }
       const { store, site } = await catalog(storeId);
       return {
         store: site, products: publishedProducts(store),
-        slots: store.slots.filter(slot => slot.capacity > 0).map(({ id, startsAt, endsAt, timeZone }) => ({ id, startsAt, endsAt, timeZone })),
+        slots: store.slots.filter(slot => slot.capacity > 0).map(({ id, startsAt, endsAt, timeZone,service }) => ({ id, startsAt, endsAt, timeZone,...(service?{service}:{}) })),
         deliveryAvailable: store.deliveryBands.length > 0, allergenNotice: store.publicInformation?.allergenNotice,
       };
     },

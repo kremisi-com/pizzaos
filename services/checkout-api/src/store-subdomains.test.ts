@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupContext, GroupSnapshot, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
@@ -43,6 +44,10 @@ const base = "/v1/pilot";
 const roma: IndividualStore = {
   id: "roma", name: "La Pizza Speciale", latitude: 41.9, longitude: 12.5, acceptingOrders: true,
   deliveryBands: [], ingredients: [],
+  orderSchedule:{...createDefaultWeeklyOrderSchedule(),services:{
+    week:Array.from({length:7},()=>({kitchen:[{from:600,until:840}],pickup:[{from:660,until:840}],delivery:[]})),
+    exceptions:{},ovens:[{id:"oven",size:5,cycle:5}],interval:15,deliveryLead:0,reserve:0,age:30
+  }},
   products: [{ id: "margherita", name: "Margherita", description: "", priceCents: 800, available: true, allergens: [], ingredients: {}, options: [] }], slots: []
 };
 const napoli = { ...roma, id: "napoli", name: "Napoli" };

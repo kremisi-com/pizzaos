@@ -1,5 +1,7 @@
 # Menu, composizione e preferenze alimentari
 
+**Pane e impasti dei panini** gestisce anche **I panini occupano un posto nel forno**. Il valore suggerito è attivo con impasto pizza, disattivo negli altri casi. Una scelta esplicita, anche negativa, resta nella bozza al cambio di pane. Vale per tutti i panini dalla pubblicazione. Nella pianificazione automatica prevalgono le assegnazioni di reparto al prodotto e poi alla categoria univoca.
+
 Il [flusso demo via MCP](mcp-commercial-demo.md) importa una bozza revisionata e le nuove voci di Magazzino in un’unica transazione, con anteprima e ricevuta recuperabile. Foto e pubblicazione seguono i flussi di verifica esistenti.
 
 L'anteprima dell'impatto di pubblicazione simula gli extra correnti anche quando la firma della bozza è precedente, senza scritture. Permessi, revisione e validità del catalogo restano verificati. L'operatore vede le differenze nel confronto esistente; Annulla non salva, mentre la conferma riallinea esplicitamente la bozza prima della pubblicazione. La pubblicazione diretta su firma superata resta rifiutata. Correzione separata approvata da Andrea il 5 dicembre 2026; [contratti e verifiche](../../design/2026-12-05-menu-publication-preview/design.md).

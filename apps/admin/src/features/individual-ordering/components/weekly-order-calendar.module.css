@@ -1,173 +1,102 @@
-.scroll {
-  max-height: 40rem;
-  overflow: auto;
-  border: 1px solid var(--pizzaos-color-border);
-  border-radius: 0.75rem;
-  background: var(--pizzaos-color-info-soft);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 4rem repeat(7, minmax(9rem, 1fr));
-  min-width: 67rem;
-  column-gap: 0.25rem;
-}
-
-.day {
-  display: contents;
-}
-
-.heading {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: grid;
-  align-content: center;
-  gap: 0.25rem;
-  padding: 0.5rem;
-  background: var(--pizzaos-color-info-soft);
-}
-
-.grid > .heading {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.grid .heading button,
-.controls button,
-.grid .windowActions button {
-  cursor: pointer;
-  border: 1px solid var(--pizzaos-color-border);
-  color: var(--pizzaos-color-info-foreground);
-  background: var(--pizzaos-color-background-accent);
-  border-radius: 0.4rem;
-}
-
-.grid .heading button,
-.controls button {
-  padding: 0.35rem 0.65rem;
-}
-
-.hour {
-  padding: 0.1rem 0.35rem;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--pizzaos-color-info-foreground);
-}
-
-.window {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.3rem;
-  margin: 1px 0;
-  padding: 0.25rem 0.4rem;
-  background: var(--pizzaos-color-info-soft);
-  border-inline: 1px solid var(--pizzaos-color-border);
-  color: var(--pizzaos-color-info-foreground);
-}
-
-.grid .window label {
-  display: grid;
+.calendar {
   min-width: 0;
-  align-items: center;
-  gap: 0.25rem;
-  margin: 0;
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.grid .window input {
-  width: 3rem;
-  padding: 0.2rem;
-}
-
-.windowActions {
   display: grid;
-  gap: 0.15rem;
+  gap: 12px;
 }
-
-.grid .windowActions button {
-  width: 1.25rem;
-  height: 1.2rem;
-  min-height: 0;
-  padding: 0;
-  line-height: 1;
-}
-
-.grid .separator {
-  position: relative;
-  z-index: 2;
-  align-self: start;
-  height: 10px;
-  min-height: 0;
-  padding: 0;
-  transform: translateY(-50%);
-  cursor: pointer;
-  border: 0;
-  background: linear-gradient(to bottom, transparent 4px, var(--pizzaos-brand-navy) 4px, var(--pizzaos-brand-navy) 6px, transparent 6px);
-}
-
-.grid .separator:hover,
-.grid .separator:focus-visible {
-  background: var(--pizzaos-brand-navy);
-}
-
-.separator:focus-visible,
-.controls button:focus-visible,
-.windowActions button:focus-visible {
-  outline: 2px solid var(--pizzaos-color-focus);
-  outline-offset: 2px;
-}
-
-.controls,
-.editorFields {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.controls {
-  margin-bottom: 1rem;
-}
-
-.controls > label:first-child,
-.editor .editorFields label {
-  margin: 0;
-}
-
-.controls select {
-  margin: 0;
-  min-height: 42px;
-}
-
-.controls button {
-  min-height: 42px;
+.scroll {
+  overflow: auto;
   max-width: 100%;
 }
-
-.editor {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--pizzaos-color-border);
-  border-radius: 0.5rem;
+.calendar table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
 }
-
-.editor label {
-  display: grid;
-  gap: 0.2rem;
+.calendar td,
+.calendar th {
+  padding: 10px 6px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  vertical-align: top;
 }
-
-.error {
-  color: var(--pizzaos-color-critical-foreground);
+.calendar button {
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 9px;
+  margin: 3px;
 }
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.calendar table button {
+  min-height: 32px;
+  padding: 4px 6px;
+  margin: 0;
+  border-color: transparent;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+}
+.calendar th button {
+  display: block;
+}
+.calendar .range button {
+  min-width: 32px;
+  text-align: center;
+  font-size: 1.125rem;
+}
+.calendar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.calendar button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.range,
+.fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fields {
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+.fields label {
+  flex: 1 1 152px;
+}
+.range input {
+  min-width: 0;
+  width: 100px;
+  max-width: 43%;
+}
+@media (max-width: 960px) {
+  .calendar table, .calendar tbody, .calendar tr, .calendar td, .calendar th {
+    display: block;
+    min-width: 0;
+  }
+  .calendar thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .calendar td[data-service]::before {
+    content: attr(data-service);
+    font-weight: 600;
+    display: block;
+  }
+  .calendar th {
+    background: color-mix(in srgb, currentColor 5%, transparent);
+  }
+  .calendar th button {
+    display: inline-block;
+  }
+  .calendar td {
+    padding-block: 6px;
+  }
+}
+.calendar [role="alert"] {
+  color: #b93420;
+}
+.calendar small {
+  display: block;
 }

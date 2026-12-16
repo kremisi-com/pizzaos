@@ -13,6 +13,8 @@ F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Conne
 
 Il gestore di una sede già assegnata apre **Profilo** e seleziona **Onboarding**. L’azione è disponibile anche per una sede già configurata. Registrazione, login, pagamento, link diretti e ricaricamento non avviano il percorso. La creazione sede e la demo restano separate.
 
+La guida mostra **Vendi panini?**. Solo una risposta positiva mostra il collegamento al Menu. Pane, impasti e uso del forno si configurano interamente nel Menu. Il collegamento non sceglie, modifica o pubblica bozze.
+
 1. Nel [Profilo](store-configuration.md) verifica identità e contatti, conferma l’indirizzo, imposta aperture e zone di consegna. I collegamenti interni portano ai campi del form corrente. Restano attivi l’autosalvataggio e le conferme dei singoli campi. Con la guida aperta anche **Pianificazione di cucina e consegne** nel calendario porta al secondo passo. Fuori dalla guida rimane il collegamento ordinario alle Regole.
 2. In [Regole della bacheca](operations-and-delivery.md#visualizzazione-operativa) configura reparti, capacità, smistamento, priorità e rider. La sezione di pianificazione dello stesso editor raccoglie fascia normale e flessibile, intervallo delle proposte, sconto, preparazione e margine, capienza della borsa, consegne per giro, soste e tempo massimo dalla sfornata. La settimana tipo definisce personale e turni. Le eccezioni valgono per la sola data scelta. Il gestore applica le modifiche con **Salva regole**. Attivare la pianificazione richiede una scelta esplicita.
 

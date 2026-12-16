@@ -7,7 +7,8 @@ import styles from "./manual-onboarding.module.css";
 
 type Step = "profile" | "rules";
 
-export function ManualOnboarding({ profile, rules }: { profile(onPlanning?: () => void): ReactNode; rules: ReactNode }) {
+export function ManualOnboarding({ profile, rules, onMenu }: { profile(onPlanning?: () => void): ReactNode; rules: ReactNode; onMenu():void }) {
+  const [sandwiches,setSandwiches]=useState(false);
   const [step, setStep] = useState<Step | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -32,6 +33,11 @@ export function ManualOnboarding({ profile, rules }: { profile(onPlanning?: () =
         <button ref={trigger} className={styles.trigger} type="button" onClick={() => navigate("profile")}>Onboarding</button>
       </div> : step === "profile" && <Guide step={step} heading={heading} navigate={navigate} />}
       {profile(step === "profile" ? () => navigate("rules") : undefined)}
+      {step==="profile" && <div className={styles.guide}>
+        <label><input type="checkbox" checked={sandwiches} onChange={event=>setSandwiches(event.target.checked)}/> Vendi panini?</label>
+        {sandwiches && <p>Configura il pane e l’uso del forno in «Pane e impasti dei panini». Le modifiche entrano in vigore alla pubblicazione.
+          <Button type="button" onClick={onMenu}>Apri Menu</Button></p>}
+      </div>}
       {step === "profile" && <div className={styles.footer}><Next onClick={() => navigate("rules")} /></div>}
     </div>
     {step === "rules" && <EditorBoundary>{confirmDiscard => {
@@ -74,7 +80,7 @@ function Guide({ step, heading, navigate }: {
         Il Profilo salva le modifiche automaticamente. Poi passa alle regole di cucina e consegna.</p>
       <div className={styles.links}>
         <button type="button" onClick={() => focusSection("profile-identity")}>Identità e contatti</button>
-        <button type="button" onClick={() => focusSection("profile-schedule")}>Fasce orarie e capacità</button>
+        <button type="button" onClick={() => focusSection("profile-schedule")}>Orari di servizio</button>
         <button type="button" onClick={() => focusSection("profile-delivery")}>Zone di consegna</button>
       </div>
     </> : <>

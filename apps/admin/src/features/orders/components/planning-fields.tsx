@@ -20,6 +20,7 @@ const fields: [Exclude<keyof DeliveryPlanning, "enabled">, string, number, numbe
   ["stop", "Sosta per consegna (min)", 1, 60],
   ["age", "Tempo massimo dalla sfornata (min)", 1, 180],
   ["prep", "Preparazione (min)", 0, 120],
+  ["pickupLead", "Anticipo ritiro (min)", 0, 180],
   ["margin", "Margine di sicurezza (%)", 0, 90]
 ];
 function time(value: number) {
@@ -45,6 +46,7 @@ export function PlanningFields({
   const index = date ? (new Date(date + "T12:00Z").getUTCDay() + 6) % 7 : weekday;
   const day = exceptions[date] ?? week[index] ?? emptyPlanningDay();
   const planning = draft.planning ?? defaultDeliveryPlanning();
+  const observations=setup.demand?.filter(row=>row.weekday===index+1)??[];
   function update(patch: Partial<PlanningDay>) {
     const next = { ...day, ...patch };
     if (date) edit("exceptions", { ...exceptions, [date]: next });
@@ -78,7 +80,7 @@ export function PlanningFields({
               min={min}
               max={max}
               required
-              value={planning[key]}
+              value={planning[key] ?? 5}
               onChange={(event) => edit("planning", { ...planning, [key]: Number(event.target.value) })}
             />
           </label>
@@ -107,6 +109,19 @@ export function PlanningFields({
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
       </div>
+      <h4>Suggerimenti per i turni</h4>
+      {!observations.length && <p>Non ci sono ancora dati per questo giorno della settimana.</p>}
+      {observations.length>0&&<p>Ultime otto settimane, solo sessioni concluse da almeno 24 ore. La previsione usa la mediana delle giornate con richieste, con almeno quattro osservazioni. I turni restano da confermare.</p>}
+      {observations.map(row=>{
+        const covered=day.shifts.some(s=>s.from<=row.hour*60&&s.until>=(row.hour+1)*60);
+        return <p key={row.service+row.hour}>
+          <strong>{row.service==="delivery"?"Consegna":"Ritiro"} dalle {row.hour}:00</strong>
+          {" · "}{row.requests} richieste, {row.excluded} prime scelte escluse, {row.offers} alternative disponibili, {row.alternatives} alternative scelte, {row.requests-row.converted-row.failed-row.pending} senza invio, {row.failed} pagamenti non riusciti, {row.pending} in attesa.
+          {row.expected!==null && <> Richieste previste nell’ora circa {row.expected}.
+            {row.service==="delivery"&&!covered&&" Verifica la copertura dei rider."}
+            {!day.cooks&&" Verifica la presenza in cucina."}</>}
+        </p>;
+      })}
       {date && (
         <p>
           Modifiche valide solo per il {date.split("-").reverse().join("/")}.{" "}

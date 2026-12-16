@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Orari del menu cliente",
+      "reason": "Il catalogo cliente indica il servizio della finestra. La verifica del carrello e la conferma restano sul sito.",
+      "tools": [
+        "get_menu"
+      ],
+      "coverage": "exposed",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/customer/http.ts",
+          "digest": "612d2343415d1314fcec3e2df5725bad4fb08a1fafbfaba83485553431523f8c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/ordering.ts",
+          "digest": "b0bc7ccb0e46ae398d5f1a14e3744d45c68918d5f699556228f3c08597ea68d0"
+        }
+      ]
+    },
+    {
+      "feature": "Orari di servizio e forni",
+      "reason": "Il Profilo usa la revisione della sede e condivide il calendario con il pannello. Il servizio valida anche eccezioni e riferimenti ai forni.",
+      "tools": [
+        "store_read",
+        "store_profile_save",
+        "store_create"
+      ],
+      "coverage": "exposed",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "5d16c7c2bfbe4782ed61912efc4f85eba7a9838e7089d6dbc8e582c0f8ad834d"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/weekly-order-calendar.module.css",
+          "digest": "32ecba9cef4c70f187a42c5425dd7138d2f5715837b6cc52538b7eed102a1ceb"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/weekly-order-calendar.tsx",
+          "digest": "4a5150cc2201ef249ea4657615381c9e8c516353d89afa864fb62d5af8562aa3"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/store-draft.ts",
+          "digest": "9141afe59d8f760e36b8f43d22cc8dee3bcdf9de1f6ceba03c7f3888a33f2c26"
+        },
+        {
+          "path": "packages/domain/src/service-calendar.ts",
+          "digest": "d7f86c807aa777551e861a510f3190a94ac1d1b60527fa947aaadd6f8f3d5ede"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "0103fc4b9e6be9965e108ded52e311a230b2a84bdb44d1c9cb15203e259a0823"
+        },
+        {
+          "path": "services/checkout-api/src/order-calendar.ts",
+          "digest": "8d048a3968c50902b706faa764bcf4bb0e735a33dced978258a312399654336e"
+        },
+        {
+          "path": "services/checkout-api/src/service-hours.ts",
+          "digest": "c4b44c42eac3d881d615720144955c68c237b662e57a25abb45bfa86968e9988"
+        },
+        {
+          "path": "services/checkout-api/src/store-profile.ts",
+          "digest": "9adb269d28d6b83bd45ca4f7eaa24b64833cbe3bf2da9578181d988d3d015360"
+        }
+      ]
+    },
+    {
+      "feature": "Pane e impasti dei panini",
+      "reason": "Il Menu gestisce la scelta comune di cottura nella bozza. La pubblicazione richiede la conferma esplicita tramite il flusso esistente.",
+      "tools": [
+        "menu_read",
+        "menu_import_preview",
+        "menu_import_apply",
+        "menu_publish"
+      ],
+      "coverage": "exposed",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-sandwich-panel.tsx",
+          "digest": "ef0163755fbce641315caaf2597c69d12b7cb6f244db5ef7a4ba55aab7d45abf"
+        },
+        {
+          "path": "packages/domain/src/sandwich-types.ts",
+          "digest": "aea4c0b5a9739fa0af4d9763ec3c838e2686ef13597eaaba4b7eac244f4c60be"
+        },
+        {
+          "path": "services/checkout-api/src/sandwich-bread.ts",
+          "digest": "b7083aec912f4036b7d5a05b6d7c2f7e4dc7543f85efe91a435d918f2269dc36"
+        }
+      ]
+    },
+    {
+      "feature": "Domanda e percorsi",
+      "reason": "La gestione operativa dei turni è riservata al pannello. Misurazioni temporanee, riferimenti HMAC, quota condivisa e job di scadenza restano interni.",
+      "tools": [],
+      "coverage": "panel",
+      "changes": [
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "f8a884f333483ac2a32236438f3bd74e5a077e11ea73f4d8604f993d378a446a"
+        },
+        {
+          "path": "apps/client/src/composition/api/checkout-session.ts",
+          "digest": "c88de6663e53adb3db2f374965aa657a2ee2a679df05b172761c21fd7777e8f5"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "46afad19704c7102bfb5ee3a3a34b47d875c9aab03bd759670258d10cb8fd1cb"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "d91b79dc00f410e7ac5663225a14b180420e69fda42b8fd071aeb636f801e1fe"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "34b34da52c5862371a1ad92dff23f03c4d2d9871fedacf442300440063e926b5"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/runtime.ts",
+          "digest": "c1d71837753d5c0f60860f89da7b9e9bf4d8b792d023ce12383ed3cddb084bf5"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/workflow-admission.ts",
+          "digest": "111dbf7b5681b835e49eab0775eb8da25c96e1f80f5b3a1e676ff654e8ea2a27"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/workflows.ts",
+          "digest": "566544a1c1399fdca0a2a08b18155e0ec1e13b7f1fa48bd201fee9361ffdc5b3"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "628c71c3db8235d275827bca0415b7eaa4eaf4c3197d0440617346bac8a9e76a"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast.ts",
+          "digest": "3be2529b0b9a111ff59d49a30b1bbc9102441355cf7b384624eeaff81edac65b"
+        },
+        {
+          "path": "services/checkout-api/src/checkout-demand.ts",
+          "digest": "a3f98d9477532c6abc13c5394a39023148212e04056d1c3d97153ff6f41187e1"
+        },
+        {
+          "path": "services/checkout-api/src/seasonal-demand.ts",
+          "digest": "c88e56363df4f44d371db23531c252ad79621233133dd4d81ad9c60fec3dc0cb"
+        }
+      ]
+    },
+    {
+      "feature": "Capacità della cucina e pianificazione",
+      "reason": "La bacheca, il percorso guidato e le decisioni operative restano nel pannello. Cliente e gruppo verificano disponibilità, pagamento e scelta di eventuali alternative nei checkout autenticati.",
+      "tools": [],
+      "coverage": "panel",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "afef7108ed890c57e8a11641147603313fdd86683b8a11a11a011d7626d2703f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
+          "digest": "8eeb8bd008c1c2ddbde6e3702dd7573a2aa7cbafc730aad4b6d3765dc3aad403"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/planning-fields.tsx",
+          "digest": "fcf117e7635a877e92e1d2e5ade4cd2e1bb75d5378ae3ad453c154c3a13e4e43"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.tsx",
+          "digest": "2bc533aa4414f08c77213b0b4eae56bc2806d88dc83ee4782d73ea39018327b3"
+        },
+        {
+          "path": "apps/client/src/composition/api/group-ordering-api.ts",
+          "digest": "4b7ce30c9c50d50ebfacab23b2e7b0e99ef56f88cad161897faf2d32e167bc84"
+        },
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "4e490c93d4506ae3588f3cac561366b6bc49d804798b276c0ad874e84d659ad4"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "8c6db98ecc2d2e8913eb396202e299bc6fecc29190965be905bb38276ac0086c"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "8443f59e9aec46ff5ad0282b0c09bc33ca014c7f446196da5c931d391db8dfad"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "d01e5864b5dd74ba81181338aa6a8c52814778d8fed9b6dfa751c85ae9fd701b"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "216d024774f5320d88bc6ea7bfc88a200b83edec1f3bbc8a8c13a71d7ecacbde"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-slot-select.tsx",
+          "digest": "e79a7909ff4cec673dc195e3618505e6eea78d3812205624b62d9573ab3201e7"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "8d788636dc1f041c7fd31a192b1e50e0af5733d70f5499eb70b8a79e68e4ec33"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "595b2327b02bddd2d8260ecd8c3c3fadbb129f1aa359ddaff1d5a2bb73c3b6e5"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "a229c6c1e7bf1d4b6235adbd68e817b55e03abcbbb25daf5139f5ae999d762a3"
+        },
+        {
+          "path": "services/checkout-api/src/checkout-roads.ts",
+          "digest": "489f67b3f79559dac534af117287ac14bd95c9d149a7aa808ac41ca75c410fca"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-planning.ts",
+          "digest": "11b77bb6b3f6b6c411a257cf586a2f6dd90343d517187774114457acffc9bf97"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "8e5cd73b4ae7f9212bead6e0cc6ebeafefc28c82d4208f22019c2134c443defc"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "03e6190599180904eb104cc85646e9e67d6749110dcb0504c3d4969999d4adb9"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "81a9c423707b29276e0fc9a8cd406048d4000452ca314feab0a89b1bfb75e076"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "5a2b9b1f7c43fd51a430ca51c00f8e755094ca7318fec05cacee9d2071832734"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "f8ef8c2d2d1df83707f57c645c82e98309ca2a8cbb07e5ff146fe66f261c30d3"
+        },
+        {
+          "path": "services/checkout-api/src/operational-planning.ts",
+          "digest": "c3024c34a4b22d444c82377698cfb11dc42344c830d040b1923d78cd30642f55"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "cf67b5d71750f79543669710d6dac7f0f3f6752a9fcd316248182bbbbdb41038"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-error.ts",
+          "digest": "f1085a162f3c23f7b44f76b19fc1304ea3e612dd99f8f8fb8ffef2b21c18c690"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "221c6585ebb457e29fae5b13e3210b1026fc2897b3d5b8f27070b7dba3a319af"
+        },
+        {
+          "path": "services/checkout-api/src/oven-capacity.ts",
+          "digest": "39cbf38fdbc431433a98c8877a12705eee2e6e3ca23ea4ce49d0355ae0abe6dc"
+        },
+        {
+          "path": "services/checkout-api/src/planning-time.ts",
+          "digest": "8b7771bfd2f0666f93f7a8a9b9502d4f927a13ee35b02651448db3fe98397f23"
+        },
+        {
+          "path": "services/checkout-api/src/production-routing.ts",
+          "digest": "100949af698948cbd48ee4629f300ff719f699628cb4d02038fc68db0b01ed9c"
+        }
+      ]
+    }
+  ]
+}

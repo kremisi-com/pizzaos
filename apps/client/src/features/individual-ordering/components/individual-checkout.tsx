@@ -147,7 +147,7 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
             locate={api.locateDeliveryAddress} disabled={frozen} onChange={address => onChange({ ...cart, address })} />
         </div>}
         <fieldset className={styles.fields} disabled={frozen}>
-          <OrderSlotSelect store={store} advice={preview ?? quote?.planningAdvice} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
+          <OrderSlotSelect service={cart.mode} store={store} advice={preview ?? quote?.planningAdvice} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onChange({ ...cart, slotId, flexibleSlotId })} onFocus={onCatalogRefresh} />
           <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => onChange({ ...cart, notes: event.target.value })} /></label>
         </fieldset>

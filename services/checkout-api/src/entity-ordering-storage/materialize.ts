@@ -407,15 +407,16 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const ownReservations: Record<string, Record<string, number>> = {};
     for (const [ownerId, reservation] of Object.entries(object(state.reservations))) ownReservations[ownerId] = object(object(reservation).ingredients) as Record<string, number>;
     for (const [ownerId, reservation] of Object.entries(object(state.groupReservations))) ownReservations[ownerId] = object(object(reservation).recipe) as Record<string, number>;
-    const optimized = object(object(store.operationalSettings).planning).enabled === true &&
+    const optimized = (object(object(store.operationalSettings).planning).enabled === true || !!currentStore.orderSchedule?.services) &&
       ["pricing","checkout","group","order","operational-board"].includes(selection.kind);
     const planningOrders: import("@pizzaos/domain").IndividualOrder[] = [];
     let planningRiders: string[] = [];
     const planningAssignments:Record<string,string> = {};
     if (optimized) {
       const current = await rows(`namespace='ordering-orders' AND store_id=$1 AND id IN (
-        SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status NOT IN ('completed','cancelled') AND payment <> 'failed'
-      )`,[storeId],"planning-orders");
+        SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status <> 'cancelled' AND payment <> 'failed'
+          AND (status <> 'completed' OR slot_starts_at >= $2)
+      )`,[storeId,new Date(at-2*86400000).toISOString()],"planning-orders");
       for (const record of current) planningOrders.push(await hydrate(record) as unknown as import("@pizzaos/domain").IndividualOrder);
       const underway = planningOrders.filter(o=>o.status==="out_for_delivery").map(o=>o.id);
       if (underway.length) {

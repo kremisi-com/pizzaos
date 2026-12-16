@@ -1,5 +1,6 @@
 "use client";
 
+import {planningFailure} from "@pizzaos/domain";
 import { PizzaLoading } from "@/features/loading";
 import Link from "next/link";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
@@ -533,6 +534,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       }).catch(failure => {
         if (!active || request !== quoteRequest.current) return;
         setQuote(null);
+        const alternatives=planningFailure(failure);
+        if(alternatives)setPreview({key:previewKey,input:fulfillment,advice:alternatives});
         setError(errorText(failure)); setErrorRecovery(checkoutRecovery(failure));
         setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
       });
@@ -743,7 +746,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </OrderActionDock>}
       </>}
       {view === "checkout" && host && cartReadiness.pending && checkoutAdmittedFor !== group.id && !pending && <PizzaLoading label="Caricamento del carrello…" />}
-      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout preview={previewOnly && preview?.input===fulfillment && preview.key===previewKey ? preview.advice : undefined} contextReady={contextReady} pricesBlocked={pricesBlocked}
+      {view === "checkout" && host && (!cartReadiness.pending || checkoutAdmittedFor === group.id || pending) && !["submitted", "cancelled"].includes(group.status) && <GroupCheckout preview={(!quote || previewOnly) && preview?.input===fulfillment && preview.key===previewKey ? preview.advice : undefined} contextReady={contextReady} pricesBlocked={pricesBlocked}
         group={group} store={store} session={session} sessionLoading={sessionLoading} sessionError={sessionError}
         fulfillment={fulfillment} quote={validQuote ? quote : null} estimate={groupEstimate} prepaidCents={prepaidCents}
         phone={phone} method={method} busy={busy} pending={pending} error={errorRecovery === "cart" && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}: ${issue.reasons.join(". ")}`).join("; ") : error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}

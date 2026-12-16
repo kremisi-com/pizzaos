@@ -12,7 +12,7 @@ function metadata(key: keyof IndividualStore, store: IndividualStore): boolean {
 }
 
 function field(store: IndividualStore, key: keyof IndividualStore): unknown {
-  return key === "orderSchedule" ? store.orderSchedule?.days : store[key];
+  return key === "orderSchedule" ? store.orderSchedule?.services ?? store.orderSchedule?.days : store[key];
 }
 
 export function rebaseSavedStore(local: IndividualStore, submitted: IndividualStore, saved: IndividualStore): IndividualStore {

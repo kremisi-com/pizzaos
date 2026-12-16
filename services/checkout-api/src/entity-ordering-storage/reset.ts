@@ -17,11 +17,11 @@ export interface ResetDevelopmentDataReport {
   before: Record<string, number>; after: Record<string, number>;
 }
 
-const preservedTables = ["pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
+const preservedTables = ["checkout_route_usage", "pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
 const warehouseTables = ["analytics_price_proposals", "analytics_store_brands", "warehouse_export_outbox", "warehouse_source_state"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
-  "accounts", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
+  "accounts", "checkout_route_usage", "checkout_demand", "checkout_demand_daily", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
   "ordering_entity_coupon_totals", "ordering_entity_coupon_uses", "ordering_entity_email_index", "ordering_entity_email_store_sequence",
   "ordering_entity_group_creations", "ordering_entity_group_index", "ordering_entity_group_members", "ordering_entity_group_orders",
   "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
@@ -133,7 +133,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     if (options.apply) {
       if (options.expectedFingerprint !== fingerprint) fail("reset_preview_changed");
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
-      for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "payment_attempts", "checkout_idempotency", "checkout_orders",
+      for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "checkout_demand", "checkout_demand_daily", "payment_attempts", "checkout_idempotency", "checkout_orders",
         "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "sessions", "verification_token", "pizzaos_assisted_carts", "pizzaos_mcp_oauth_records",
         "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
