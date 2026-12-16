@@ -2,10 +2,6 @@
   "schemaVersion": 1,
   "decisions": [
     {
-      "feature": "Bonifica delle dipendenze, accesso demo e quote HTTP",
-      "tools": [],
-      "coverage": "deferred",
-      "reason": "Controlli interni applicati anche alle richieste MCP, senza nuove operazioni o variazioni dei permessi dei tool.",
       "changes": [
         {
           "path": "apps/admin/app/api/pilot/[...path]/route.ts",
@@ -141,7 +137,7 @@
         },
         {
           "path": "services/checkout-api/src/request-limits.ts",
-          "digest": "4fb2ff8ea3a03c7c9d02181977640a3d22f1f7aa1d28d760a946034c02f8bebf"
+          "digest": "804eff460adf770199f5fcada9522aca7746a0eb114ffe608bb547e8e51af1f3"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/configuration.ts",
@@ -151,7 +147,11 @@
           "path": "services/checkout-api/src/runtime.ts",
           "digest": "20cfd770e4affdfe69d259ef1430869f93b615f02d38f6fa4408280e75f81e21"
         }
-      ]
+      ],
+      "feature": "Bonifica delle dipendenze, accesso demo e quote HTTP",
+      "reason": "Controlli interni applicati anche alle richieste MCP, senza nuove operazioni o variazioni dei permessi dei tool.",
+      "coverage": "deferred",
+      "tools": []
     }
   ]
 }

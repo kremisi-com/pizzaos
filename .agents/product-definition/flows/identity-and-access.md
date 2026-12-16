@@ -62,4 +62,4 @@ Verifiche locali della modifica del 3 dicembre 2026: lint, typecheck, build clie
 
 ## Frequenza delle richieste
 
-L'API distingue traffico ordinario, accessi, integrazioni e webhook. Le [quote configurabili](../../../services/checkout-api/README.md#limiti-http) precedono la gestione dell'operazione. Al superamento della soglia il servizio restituisce 429 e Retry-After. Dopo l'attesa, in caso di esito precedente incerto rileggere lo stato e conservare la chiave di idempotenza e le precondizioni iniziali. Nessuna quota sostituisce le verifiche di identità, firma o appartenenza alla sede.
+L'API distingue traffico ordinario, accessi, integrazioni e webhook. La consultazione della modalità, della sessione e dello stato OTP rientra nel traffico ordinario. Le [quote configurabili](../../../services/checkout-api/README.md#limiti-http) precedono la gestione dell'operazione. Al superamento della soglia il servizio restituisce 429 e Retry-After. Dopo l'attesa, in caso di esito precedente incerto rileggere lo stato e conservare la chiave di idempotenza e le precondizioni iniziali. Nessuna quota sostituisce le verifiche di identità, firma o appartenenza alla sede.

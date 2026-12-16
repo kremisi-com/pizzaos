@@ -20,6 +20,11 @@ export function requestLimits(env: Record<string, string | undefined>) {
 function categoryOf(request: FastifyRequest, integrations?: ReadonlySet<string>): Category {
   const route = request.routeOptions.url ?? "";
   if (route === "/v1/stripe/webhook" || route === "/v1/stripe/connect-webhook") return "webhook";
+  // Session probes run on navigation, rendering and polling. They are not login attempts.
+  if (request.method === "GET" && (route === "/v1/pilot/phone-verifications/:id"
+    || (route === "/api/pilot/auth/*" && ["/api/pilot/auth/mode", "/api/pilot/auth/session"].includes(request.url.split("?")[0])))) {
+    return "ordinary";
+  }
   if (route.startsWith("/api/pilot/auth/") || route.startsWith("/oauth/")
     || route.startsWith("/v1/pilot/phone-verifications")) return "access";
   if (integrations?.has(route) || route.startsWith("/v1/pilot/platform/integrations")) return "integration";

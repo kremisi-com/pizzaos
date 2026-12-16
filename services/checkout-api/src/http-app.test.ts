@@ -154,13 +154,26 @@ describe("quote del confine HTTP", () => {
       expect((await app.inject("/mcp")).statusCode).toBe(200);
       expect((await app.inject("/mcp")).statusCode).toBe(429);
       expect((await app.inject("/api/pilot/auth/demo")).statusCode).toBe(200);
-      expect((await app.inject("/api/pilot/auth/mode")).statusCode).toBe(429);
+      expect((await app.inject("/api/pilot/auth/demo")).statusCode).toBe(429);
       const hook = () => app.inject({ method: "POST", url: "/v1/stripe/webhook" });
       expect((await hook()).statusCode).toBe(400);
       expect((await hook()).statusCode).toBe(429);
       clock.mockReturnValue(now + 60_000);
       expect((await app.inject("/health")).statusCode).toBe(200);
     } finally { clock.mockRestore(); }
+  });
+
+  it("le letture della sessione non consumano i tentativi di accesso", async () => {
+    const app = buildOrderingApp({ service: fakeService(), authenticate: async () => null,
+      authHandler: async () => new Response("ok"),
+      requestLimits: requestLimits({ PIZZAOS_RATE_LIMIT_ACCESS: "1", PIZZAOS_RATE_LIMIT_ORDINARY: "2" }) });
+    openApps.push(app);
+    expect((await app.inject("/api/pilot/auth/mode")).statusCode).toBe(200);
+    expect((await app.inject("/api/pilot/auth/session?check=1")).statusCode).toBe(200);
+    expect((await app.inject("/api/pilot/auth/mode")).statusCode).toBe(429);
+    const login = () => app.inject({ method: "POST", url: "/api/pilot/auth/demo" });
+    expect((await login()).statusCode).toBe(200);
+    expect((await login()).statusCode).toBe(429);
   });
 
   it("ignora le reti dichiarate dai chiamanti non autorizzati", async () => {
