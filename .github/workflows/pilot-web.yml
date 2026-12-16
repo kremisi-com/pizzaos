@@ -33,8 +33,19 @@ jobs:
       - run: pnpm e2e:pilot
       - if: failure()
         run: |
-          echo "Controlli web falliti su $GITHUB_SHA" > diagnostic.txt
-          find .codex/evidence -name '*.json' -type f -printf '%s bytes\n' >> diagnostic.txt 2>/dev/null || true
+          node --input-type=module > diagnostic.txt <<'JS'
+          import fs from "node:fs";
+          console.log(process.env.GITHUB_SHA);
+          for (const suite of ["individual", "pilot-extensions"]) {
+            const dir = ".codex/evidence";
+            const file = fs.existsSync(dir) && fs.readdirSync(dir).filter(f => f.startsWith("browser-" + suite + "-") && f.endsWith(".json")).sort().at(-1);
+            if (!file) continue;
+            const { stats } = JSON.parse(fs.readFileSync(dir + "/" + file));
+            for (const key of ["expected", "unexpected", "skipped", "flaky", "duration"]) {
+              if (Number.isFinite(stats?.[key])) console.log(suite, key, stats[key]);
+            }
+          }
+          JS
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

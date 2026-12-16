@@ -1,3 +1,3 @@
-- [ ] **integration**: worktree, verifiche comuni, protezione main e coda squash
+- [x] **integration**: worktree, verifiche comuni, protezione main e coda squash
 - [ ] **release**: verifica online, riconciliazione e recupero
 - [ ] **security**: protezioni GitHub, dipendenze, cache e misurazione
