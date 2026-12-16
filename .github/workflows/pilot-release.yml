@@ -43,6 +43,11 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Riconcilia lo stato del pilota prima di migrare
+        run: node scripts/pilot-release-command.mjs preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       - name: Verifica che la candidata sia ancora main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,4 +105,6 @@ jobs:
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
           path: .codex/release.jsonl
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 30

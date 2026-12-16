@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
-import { monitoredPublish } from "./pilot-online.mjs";
+import { monitoredPublish, verifyBaseline, smoke } from "./pilot-online.mjs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { pilotProjects, pilotTeam, stageRelease } from "./pilot-release.mjs";
 
+const release = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifestPath = path.join(root, ".codex/pilot-release.json");
 function run(command, args, { cwd = root, env = process.env } = {}) {
@@ -30,7 +31,7 @@ async function inspect(id) {
   if (!response.ok) throw new Error("Deployment non verificabile.");
   const data = await response.json();
   return { id: data.id, url: typeof data.url === "string" ? `https://${data.url}` : null,
-    projectId: data.projectId, teamId: data.teamId ?? data.ownerId, sha: data.meta?.githubCommitSha,
+    projectId: data.projectId, teamId: data.teamId ?? data.ownerId, sha: data.meta?.githubCommitSha, release: data.meta?.pizzaosRelease,
     target: data.target, ready: data.readyState === "READY" };
 }
 async function bindProject(project) {
@@ -79,11 +80,13 @@ const ports = {
     // Secret variables are intentionally non-exportable. Build remotely with
     // Vercel's real runtime credentials; the API build verifies its own schema.
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
-      "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
+      "--meta", `pizzaosRelease=${release}`, "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
       "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");
-    return inspect(new URL(url).hostname);
+    const staged = await inspect(new URL(url).hostname);
+    if (staged.release !== release) throw new Error("Identificativo di rilascio errato.");
+    return staged;
   },
   inspect,
   async verifySchema() { await run("pnpm", ["--filter", "@pizzaos/checkout-api", "schema:verify"]); },
@@ -103,7 +106,13 @@ try {
   if (!process.env.VERCEL_TOKEN || !process.env.GH_TOKEN || !process.env.GITHUB_SHA
     || process.env.GITHUB_REF !== "refs/heads/main") throw new Error("Configurazione CI mancante.");
   const phase = process.argv[2];
-  if (phase === "stage") {
+  if (phase === "preflight") {
+    await mkdir(path.dirname(manifestPath), { recursive: true });
+    await verifyBaseline(ports);
+    const failures = await smoke();
+    await ports.record("dominiNonDisponibili", failures);
+    if (failures.length) throw new Error("Verificare il pilota prima di migrare.");
+  } else if (phase === "stage") {
     if (await run("git", ["rev-parse", "HEAD"]) !== process.env.GITHUB_SHA) throw new Error("Checkout errato.");
     const manifest = await stageRelease(process.env.GITHUB_SHA, ports);
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));

@@ -13,7 +13,7 @@ const pages = {
   admin: "<title>PizzaOS Admin</title>Accesso <!-- -->ristorante",
   rider: "<title>PizzaOS Rider</title>Accesso rider",
   client: "<title>PizzaOS Client</title>Carrello",
-  www: "<title>PizzaOS | home</title>Apri la demo"
+  www: "<body>Apri la demo<title>PizzaOS | home</title></body>"
 };
 function request(url, options) {
   assert.equal(options.redirect, "error");
@@ -110,4 +110,27 @@ test("errore 200, redirect, accesso errato e timeout", async () => {
     return request(url, opts);
   });
   assert.deepEqual(failures, ["admin", "api", "client", "www"].map(h => h + ".pizzaos.app"));
+});
+
+test("stesso SHA ma tentativi misti bloccano la pubblicazione", async () => {
+  const f = fixture();
+  const inspect = f.ports.inspect;
+  f.ports.inspect = async id => ({ ...await inspect(id), release: id.endsWith("1") ? "1-1" : "1-2" });
+  await assert.rejects(f.run);
+  assert.deepEqual(f.calls, []);
+});
+
+test("main superato dopo la prima promozione non riceve la conferma", async () => {
+  const f = fixture();
+  f.ports.currentSha = async () => f.calls.length ? "b".repeat(40) : sha;
+  await assert.rejects(f.run);
+  assert.equal(f.calls.length, 4);
+  assert.equal(f.records.verificata, undefined);
+});
+
+test("contenuto inerte e commenti non convalidano la pagina di errore", async () => {
+  const failures = await smoke((url, opts) => url.includes("admin.")
+    ? new Response("<title>PizzaOS Admin</title><body>Errore<!--Accesso ristorante--><script>Accesso ristorante</script><div hidden>Accesso ristorante</div></body>",
+      { headers: { "content-type": "text/html" } }) : request(url, opts));
+  assert.deepEqual(failures, ["admin.pizzaos.app"]);
 });

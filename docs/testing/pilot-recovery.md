@@ -4,6 +4,8 @@ Il responsabile del rilascio usa il run GitHub Actions su main e i progetti del 
 
 ## Evidenze
 
+Prima della migrazione il workflow richiede target e alias coerenti, stessa revisione e stesso identificativo di tentativo sui quattro progetti, oltre agli smoke. I deployment precedenti all'introduzione dell'identificativo sono ammessi solo se il campo manca su tutti e quattro. La pubblicazione ricontrolla la coerenza prima delle promozioni. Se main avanza durante le promozioni, si completa la sequenza già iniziata e si nega la conferma della revisione superata.
+
 La fase di pubblicazione registra gli ID candidati, i quattro target e i cinque alias letti prima e dopo, lo SHA precedente se coerente e lo SHA verificato solo dopo schema, smoke e confronto degli ID. Il riepilogo del job e l'artefatto release del run (30 giorni) contengono esclusivamente identificativi, domini e risultati. Identificare l'ultima versione funzionante dall'ultimo run riuscito con fase verificata e lettura finale completa. Prima del primo run con queste prove verificare manualmente target, alias, versione e smoke. Il semplice stato precedente non certifica la salute.
 
 ## Interruzione o risposta incerta
