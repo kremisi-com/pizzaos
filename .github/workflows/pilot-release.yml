@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pizzaos-pilot-release
-  cancel-in-progress: false
+  group: ${{ github.ref == 'refs/heads/main' && 'pizzaos-pilot-release' || github.run_id }}
+  queue: max
 
 env:
   PIZZAOS_EXPECTED_DATABASE_HOST: ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech
