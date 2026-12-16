@@ -86,7 +86,7 @@ function Guide({ step, heading, navigate }: {
     </> : <>
       <p>Configura i reparti della cucina e i rider. Scegli la durata delle fasce normali e flessibili e lo sconto
         per chi accetta la fascia più ampia. Verifica il margine di sicurezza e i limiti di ogni giro.</p>
-      <p>Imposta i turni nella settimana tipo. Per cambiare una sola serata, seleziona la data prima di modificarla.
+      <p>Imposta i pizzaioli e i rider previsti a pranzo e a cena. Personalizza la settimana tipo o seleziona una data. I nominativi sono facoltativi.
         Usa «Salva regole» per applicare le modifiche. La pianificazione si attiva solo se la selezioni e salvi.</p>
     </>}
     <progress aria-labelledby="manual-onboarding" max={2} value={step === "profile" ? 1 : 2} />

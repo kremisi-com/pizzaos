@@ -1,6 +1,8 @@
+import { MealDefaults } from "./meal-defaults";
+import { MealWeek, weekdays as days } from "./meal-week";
 import { useState } from "react";
 import {
-  defaultDeliveryPlanning,
+  defaultDeliveryPlanning, effectivePlanningDay, staffingFor, mealAt,
   emptyPlanningDay,
   type DeliveryPlanning,
   type OperationalSettings,
@@ -9,8 +11,8 @@ import {
 } from "@pizzaos/domain";
 import styles from "./operational-board.module.css";
 
-const days = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
-const fields: [Exclude<keyof DeliveryPlanning, "enabled">, string, number, number][] = [
+
+const fields: [Exclude<keyof DeliveryPlanning, "enabled" | "staffing">, string, number, number][] = [
   ["normal", "Fascia normale (min)", 5, 180],
   ["flexible", "Fascia flessibile (min)", 10, 240],
   ["step", "Intervallo tra proposte (min)", 5, 60],
@@ -44,12 +46,17 @@ export function PlanningFields({
   const week = draft.week ?? Array.from({ length: 7 }, emptyPlanningDay);
   const exceptions = draft.exceptions ?? {};
   const index = date ? (new Date(date + "T12:00Z").getUTCDay() + 6) % 7 : weekday;
-  const day = exceptions[date] ?? week[index] ?? emptyPlanningDay();
+  const day = effectivePlanningDay(week[index] ?? emptyPlanningDay(), exceptions[date]);
   const planning = draft.planning ?? defaultDeliveryPlanning();
   const observations=setup.demand?.filter(row=>row.weekday===index+1)??[];
   function update(patch: Partial<PlanningDay>) {
     const next = { ...day, ...patch };
-    if (date) edit("exceptions", { ...exceptions, [date]: next });
+    if (date) {
+      delete next.inheritWeek;
+      if (exceptions[date]?.meals) next.meals = exceptions[date].meals;
+      else delete next.meals;
+      edit("exceptions", { ...exceptions, [date]: next });
+    }
     else
       edit(
         "week",
@@ -69,8 +76,10 @@ export function PlanningFields({
       </label>
       <p>
         Con la pianificazione attiva, il calendario definisce le aperture. La disponibilità dipende da reparti, turni e
-        carrello. Senza rider in turno resta solo il ritiro.
+        carrello. Con zero rider previsti resta solo il ritiro.
       </p>
+      {setup.orderSchedule && <MealDefaults planning={planning} schedule={setup.orderSchedule}
+        change={value => edit("planning",value)} week={week} changeWeek={value => edit("week",value)} />}
       <div className={styles.mappingGrid}>
         {fields.map(([key, label, min, max]) => (
           <label key={key} className={styles.field}>
@@ -86,7 +95,7 @@ export function PlanningFields({
           </label>
         ))}
       </div>
-      <h3>Turni e singola serata</h3>
+      <h3>Turni e singola data</h3>
       <div className={styles.mappingGrid}>
         <label className={styles.field}>
           Settimana tipo
@@ -109,17 +118,29 @@ export function PlanningFields({
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
       </div>
+      {date && planning.staffing && setup.orderSchedule && <MealWeek schedule={setup.orderSchedule}
+        defaults={planning.staffing} split={planning.staffing.split} week={week} exception={exceptions[date]}
+        date={date} update={(_,next) => {
+          const values = { ...exceptions, [date]:next };
+          if (next.inheritWeek && !next.meals) delete values[date];
+          edit("exceptions",values);
+        }} />}
       <h4>Suggerimenti per i turni</h4>
       {!observations.length && <p>Non ci sono ancora dati per questo giorno della settimana.</p>}
       {observations.length>0&&<p>Ultime otto settimane, solo sessioni concluse da almeno 24 ore. La previsione usa la mediana delle giornate con richieste, con almeno quattro osservazioni. I turni restano da confermare.</p>}
       {observations.map(row=>{
-        const covered=day.shifts.some(s=>s.from<=row.hour*60&&s.until>=(row.hour+1)*60);
+        const defaults = planning.staffing;
+        const counts = defaults && Array.from({length:60},(_,offset) => {
+          const at = row.hour*60 + offset;
+          return staffingFor(defaults,day,mealAt(at,defaults.split),at);
+        });
+        const covered=counts ? counts.every(v => v.riders > 0) : day.shifts.some(s=>s.from<=row.hour*60&&s.until>=(row.hour+1)*60);
         return <p key={row.service+row.hour}>
           <strong>{row.service==="delivery"?"Consegna":"Ritiro"} dalle {row.hour}:00</strong>
           {" · "}{row.requests} richieste, {row.excluded} prime scelte escluse, {row.offers} alternative disponibili, {row.alternatives} alternative scelte, {row.requests-row.converted-row.failed-row.pending} senza invio, {row.failed} pagamenti non riusciti, {row.pending} in attesa.
           {row.expected!==null && <> Richieste previste nell’ora circa {row.expected}.
             {row.service==="delivery"&&!covered&&" Verifica la copertura dei rider."}
-            {!day.cooks&&" Verifica la presenza in cucina."}</>}
+            {(counts ? counts.some(v => !v.cooks) : !day.cooks)&&" Verifica la presenza in cucina."}</>}
         </p>;
       })}
       {date && (
@@ -151,7 +172,7 @@ export function PlanningFields({
         </button>
       )}
       <div className={styles.mappingGrid}>
-        <label className={styles.field}>
+        {!planning.staffing && <label className={styles.field}>
           Pizzaioli
           <input
             type="number"
@@ -161,7 +182,7 @@ export function PlanningFields({
             value={day.cooks}
             onChange={(e) => update({ cooks: Number(e.target.value) })}
           />
-        </label>
+        </label>}
         <label className={styles.field}>
           Ritardo cucina (min)
           <input

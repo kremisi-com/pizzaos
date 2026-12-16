@@ -19,14 +19,34 @@ export interface OperationalRiderShift {
 }
 
 export interface PlanningShift { riderId: string; from: number; until: number }
+export type Meal = "lunch" | "dinner";
+export interface Staffing {
+  cooks: number;
+  riders: number;
+}
+export interface MealOverride extends Partial<Staffing> {
+  bands?: (Staffing & { from: number; until: number })[];
+}
+
 export interface PlanningDay {
+  /** Date with only meal adjustments, all other fields follow the weekly day. */
+  inheritWeek?: true;
+  /** Missing fields inherit the corresponding service default. */
+  meals?: Partial<Record<Meal, MealOverride>>;
   cooks: number;
   shifts: PlanningShift[];
   unavailable: string[];
   delay: number;
   external: { at: number; quantity: number }[];
 }
+export type MealStaffing = Record<Meal, Staffing> & {
+  /** Local minute at which dinner begins. */
+  split: number;
+  vehicle: DeliveryVehicle;
+};
 export interface DeliveryPlanning {
+  /** Optional until explicitly configured. Anonymous capacity never identifies a rider. */
+  staffing?: MealStaffing;
   /** Preferred lead for pickups. Fall back to the promised time if necessary. */
   pickupLead?: number;
   enabled: boolean;
@@ -125,6 +145,8 @@ export interface OperationalBoard {
 }
 
 export interface OperationalSetup {
+  /** Read-only opening hours, owned by the store profile. */
+  orderSchedule?: import("./individual-ordering").WeeklyOrderSchedule;
   demand?: {weekday:number;hour:number;service:string;requests:number;converted:number;alternatives:number;offers:number;excluded:number;failed:number;pending:number;expected:number|null}[];
   settings: OperationalSettings;
   categories: { id: string; name: string }[];

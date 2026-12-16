@@ -146,6 +146,18 @@ describe("Onboarding manuale nel Profilo operativo", () => {
     expect(await trigger()).toBe(document.activeElement);
   });
 
+  it("mantiene la bozza se un secondo operatore modifica le regole fra conferma e rilettura", async () => {
+    const api = open();
+    await enter();
+    fireEvent.change(await speed(), { target: { value: "30" } });
+    api.saveSettings.mockResolvedValueOnce(operationalSetup(30));
+    api.setup.mockResolvedValue(operationalSetup(28));
+    fireEvent.click(screen.getByRole("button", { name: "Salva regole" }));
+    await within(screen.getByLabelText("Notifiche")).findByText(/Le regole sono cambiate/);
+    expect(screen.queryByText("Configurazione salvata.")).toBeNull();
+    expect((await speed()).value).toBe("30");
+  });
+
   it("una nuova lettura delle regole non sovrascrive una modifica in conflitto", async () => {
     const api = open();
     await enter();

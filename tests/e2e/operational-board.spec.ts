@@ -360,3 +360,41 @@ test("Onboarding salva fasce, sconto, limiti e calendario senza attivare il moto
   await page.getByRole("button", { name: "Torna alla settimana" }).click();
   await expect(cooks).toHaveValue("2");
 });
+
+test("Onboarding distingue pranzo e cena e conserva le personalizzazioni del sabato", async ({ context, page, request }) => {
+  const reset = await request.post("http://127.0.0.1:3864/_test/reset-menu-state", {
+    headers: {
+      "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters",
+      "x-fixture-week": "open", "x-pizzaos-fixture-reset": "menu-ordering-reset", "x-pizzaos-origin": admin, origin: admin,
+    }, data: {},
+  });
+  expect(reset.ok()).toBe(true);
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: admin }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${admin}/operazioni/profilo?sede=roma`);
+  const guide = page.getByRole("region", { name: "Onboarding" });
+  const start = page.getByRole("button", { name: "Onboarding", exact: true });
+  const enterRules = async () => {
+    await start.click();
+    await page.getByRole("button", { name: "Pianificazione di cucina e consegne" }).click();
+    await expect(guide.getByRole("button", { name: "Profilo" })).toBeVisible();
+  };
+  await enterRules();
+  await page.getByLabel("Pranzo e cena", { exact:true }).check();
+  await expect(page.getByLabel("Inizio cena")).toHaveValue("16:00");
+  await page.getByLabel("Rider · Cena", {exact:true}).fill("2");
+  await page.getByText("Personalizza la settimana", {exact:true}).click();
+  const saturday = page.getByLabel("Rider · Sabato · Cena", {exact:true});
+  await expect(saturday).toHaveValue("2");
+  await page.getByLabel("+ Rider · Sabato · Cena", {exact:true}).click();
+  await expect(saturday).toHaveValue("3");
+  expect(await saturday.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Salva regole" }).click();
+  await expect(page.getByText("Configurazione salvata.", { exact: true })).toBeVisible();
+  await guide.getByRole("button", { name: "Chiudi" }).click();
+  await enterRules();
+  await page.getByText("Personalizza la settimana", {exact:true}).click();
+  await expect(saturday).toHaveValue("3");
+  await expect(page.getByLabel("Rider · Venerdì · Cena", {exact:true})).toHaveValue("2");
+  await expect(page.getByLabel("Rider · Sabato · Pranzo", {exact:true})).toHaveValue("0");
+});

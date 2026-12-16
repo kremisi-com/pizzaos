@@ -11,7 +11,8 @@ import { localTime, serviceDay, units, loadSize } from "./planning-time";
 import { scopedAvailability } from "./ordering-scope";
 import type { DeliveryOrderingState } from "./delivery/delivery-service";
 import type { OperationalRoadTime } from "./operational-planning";
-import { calendarDay, type ServiceInterval } from "@pizzaos/domain";
+import { shiftsForDate } from "./staffing-shifts";
+import { calendarDay, mealAt, staffingFor, type ServiceInterval } from "@pizzaos/domain";
 import { departmentFor } from "./production-routing";
 import { allocate, ovenCycles, type Cycle } from "./oven-capacity";
 
@@ -102,10 +103,12 @@ function reserveKitchen(
         if (!id || day.unavailable.includes(id)) return false;
         needs.set(id, (needs.get(id) ?? 0) + item.n);
       }
+  const defaults = policy.staffing;
+  const cooks = (at: number) => defaults ? staffingFor(defaults, day, mealAt(at, defaults.split), at).cooks : day.cooks;
   const earliest = Math.max(now + day.delay, 0);
   for (const [id, n] of needs) {
     const dep = settings.departments.find((d) => d.id === id);
-    if (!dep || !day.cooks) return false;
+    if (!dep || !cooks(jobs[0]!.start)) return false;
     if (dep.oven && plan.ovens) {
       let left = n;
       for (const cycle of plan.ovens) {
@@ -114,6 +117,7 @@ function reserveKitchen(
           !cycle.free ||
           cycle.end > target ||
           prepStart < earliest ||
+          !cooks(prepStart) ||
           last - cycle.end > Math.min(policy.age, store.orderSchedule!.services!.age) ||
           !plan.kitchen?.some((p) => p.from <= prepStart && p.until >= cycle.end)
         )
@@ -123,7 +127,7 @@ function reserveKitchen(
         for (let m = cycle.start; m < cycle.end; m++)
           if (plan.work.has("busy:" + dep.capacityGroup + ":" + m)) free = false;
         if (!plan.work.has(key)) {
-          for (let m = prepStart; m < cycle.start; m++) if ((plan.cooks.get(m) ?? 0) >= day.cooks) free = false;
+          for (let m = prepStart; m < cycle.start; m++) if ((plan.cooks.get(m) ?? 0) >= cooks(m)) free = false;
           if (!free) continue;
           for (let m = prepStart; m < cycle.start; m++) plan.cooks.set(m, (plan.cooks.get(m) ?? 0) + 1);
           plan.work.set(key, 1);
@@ -150,8 +154,9 @@ function reserveKitchen(
       // Busy minutes also guard against overlaps with a different cycle or started work.
       const key = JSON.stringify([dep.capacityGroup, id, cycle, end]);
       if (
-        plan.kitchen &&
-        !plan.kitchen.some((period) => period.from <= end - cycle - policy.prep && end <= period.until)
+        !cooks(end - cycle - policy.prep) ||
+        (plan.kitchen &&
+        !plan.kitchen.some((period) => period.from <= end - cycle - policy.prep && end <= period.until))
       )
         continue;
       const occupied = plan.work.get(key);
@@ -173,7 +178,7 @@ function reserveKitchen(
         )
           free = false;
       for (let m = end - cycle - policy.prep; m < end - cycle; m++)
-        if ((plan.cooks.get(m) ?? 0) >= day.cooks) free = false;
+        if ((plan.cooks.get(m) ?? 0) >= cooks(m)) free = false;
       if (!free) continue;
       freshUntil = Math.min(freshUntil, end + policy.age);
       for (let m = end - cycle; m < end; m++) plan.work.set("busy:" + dep.capacityGroup + ":" + m, 1);
@@ -193,7 +198,7 @@ function route(store: Store, jobs: Job[], from: number, plan: Plan, riderId?: st
     clock = from,
     km = 0,
     last = from;
-  const bike = settings.riders.some((s) => riderId === s.riderId && s.vehicle === "bike");
+  const bike = (settings.riders.find(s => s.riderId === riderId)?.vehicle ?? policy.staffing?.vehicle) === "bike";
   let earliestReturn=from;
   function travel(to: Coordinates) {
     const distance = distanceKm(point, to);
@@ -237,6 +242,7 @@ function insert(store: Store, day: PlanningDay, base: Plan, job: Job, now: numbe
     return;
   }
   const loading = riderTimingDefaults.pickupMinutes;
+  if (policy.staffing && !staffingFor(policy.staffing,day,mealAt(job.start,policy.staffing.split),job.start).riders) return;
   if (!day.shifts.length || !validCoordinates(store) || !validCoordinates(job.point)) return;
   let best: { plan: Plan; cost: number } | undefined;
   const count = loadSize(job.lines);
@@ -356,6 +362,7 @@ export function planner(
         (s) => riders.includes(s.riderId) && settings.riders.some((r) => r.riderId === s.riderId),
       ),
     };
+    const defaults = settings.planning?.staffing;
     const calendar = store.orderSchedule?.services;
     if (calendar && !settings.departments.some((dep) => dep.oven)) return null;
     let plan: Plan = {
@@ -374,7 +381,8 @@ export function planner(
       }
     }
     const jobs: Job[] = [];
-    const returning = new Map<string, number>();
+    let unknownRun = false;
+    const returning = new Map<string | number, number>();
     for (const order of orders) {
       if (
         order.id === except ||
@@ -388,10 +396,12 @@ export function planner(
       const slot = localTime(Date.parse(w.slotStartsAt), store.timeZone);
       if (order.status === "out_for_delivery") {
         if (date !== today.date) continue;
-        const id =
+        let id: string | number | undefined =
           scoped?.planningAssignments?.[order.id] ??
           (state as DeliveryOrderingState).delivery?.assignments?.[order.id]?.riderId;
-        if (!id || !order.cart.address) {
+        if (id === undefined && defaults) id = returning.size;
+        if (id === undefined || !order.cart.address) {
+          unknownRun = true;
           day.shifts = [];
           continue;
         }
@@ -444,7 +454,9 @@ export function planner(
             },
           ],
         });
-    day.shifts = day.shifts.map((s) => ({ ...s, from: Math.max(s.from, returning.get(s.riderId) ?? 0) }));
+    if (defaults && store.orderSchedule && !unknownRun) {
+      day.shifts = shiftsForDate(store.orderSchedule,date,day,defaults,returning);
+    } else day.shifts = day.shifts.map((s) => ({ ...s, from: Math.max(s.from, returning.get(s.riderId) ?? 0) }));
     for (const job of jobs) {
       let next = insert(store, day, plan, job, now);
       // A late commitment consumes the earliest remaining capacity, never changes its promise.

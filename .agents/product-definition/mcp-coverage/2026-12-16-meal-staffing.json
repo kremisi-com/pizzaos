@@ -1,0 +1,73 @@
+{
+  "decisions": [
+    {
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "4852feba94532a0299d213e790bf5146a3aca406f4ad1e448ff36e9f18e16235"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/meal-defaults.tsx",
+          "digest": "9a9fa5ef235299cc1aafd2a5cfa7fe1bca95822e4d75674f713c3ab4417cd79a"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/meal-staffing.module.css",
+          "digest": "f538e55f4631408054fa6b84f78d4855ff4861cdb228d735e20dfbdbd9ebed1d"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/meal-week.tsx",
+          "digest": "18bf165798bca3dcc270249f858ef94b99343d5be153b4b7e4fd284ee7a141cc"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/planning-fields.tsx",
+          "digest": "a2381d82c1bc7af03a4725b6e295552ace1e619e3b95a982e3dc8d3c1d35db3e"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/staffing-counts.tsx",
+          "digest": "a896b5b8037c0423e1c74ad1867191f73f86c31b7459f1f28be6377ecff57c74"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.tsx",
+          "digest": "d75dfe28ec9d067f6678c7d0b663b79dd0419302aed098f3b604e46c8603c984"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "f198336e88a217e3046cb69f1d5261ef554f14e8cc23f583a0782ea46470a63c"
+        },
+        {
+          "path": "packages/domain/src/meal-staffing.ts",
+          "digest": "4f8371b0ede039a998f77f23c02c4fb40c0b293ad6a6941d408a5fd7ad19fb46"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "f3e5cfee701517391a2d973431c7cb80826c5e8cd498ee498fbfcb64486e91db"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-planning.ts",
+          "digest": "50c109b3073b487eaed1cf24f4d006c52f24c35642f7e4dbd90a7e96d36fa071"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "59c943886e6cd5af33493c5ab4aa0c874ecb00f0b99670b30fcfba2537b79823"
+        },
+        {
+          "path": "services/checkout-api/src/operational-planning.ts",
+          "digest": "91b277c42c52e4fa42b80a89f321ec6bbeedd818aa97a9156c67bf352dcf058a"
+        },
+        {
+          "path": "services/checkout-api/src/planning-time.ts",
+          "digest": "5a2173358b4ec4bb57f1ceb33b043d97cce7b8ad50121e166b24515af8c649e1"
+        },
+        {
+          "path": "services/checkout-api/src/staffing-shifts.ts",
+          "digest": "cf50c8fbff171340e35143fa8fa7311db386f1e4edb86c3e1731b59ab93590e1"
+        }
+      ],
+      "reason": "Il gestore configura i posti nell’editor Regole della sede con precondizioni e salvataggio esplicito. Il checkout applica la disponibilità anche agli ordini avviati via MCP senza esporre turni o nominativi.",
+      "coverage": "panel",
+      "feature": "Personale a pranzo e a cena",
+      "tools": []
+    }
+  ],
+  "schemaVersion": 1
+}

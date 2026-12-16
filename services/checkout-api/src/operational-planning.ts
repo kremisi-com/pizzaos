@@ -1,3 +1,4 @@
+import { mealAt, staffingFor } from "@pizzaos/domain";
 import { loadSize, localTime, serviceDay } from "./planning-time";
 import { createHash } from "node:crypto";
 import type {
@@ -399,7 +400,9 @@ function realizePlan(
     for(const row of orders) {
       const when=localTime(Date.parse(orderWindow(row.order).slotStartsAt),input.store.timeZone);
       const day=serviceDay(input.settings,when.date);
-      if(!day?.cooks || row.work.some(work=>day.unavailable.includes(work.departmentId))) row.risk="late";
+      const defaults = input.settings.planning.staffing;
+      const cooks = day && defaults ? staffingFor(defaults,day,mealAt(when.time,defaults.split),when.time).cooks : day?.cooks;
+      if(!day || !cooks || row.work.some(work=>day.unavailable.includes(work.departmentId))) row.risk="late";
     }
   }
   const runs: OperationalRun[] = [];

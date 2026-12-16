@@ -1,4 +1,4 @@
-import type { OperationalSettings, IndividualQuote } from "@pizzaos/domain";
+import { effectivePlanningDay, type OperationalSettings, type IndividualQuote } from "@pizzaos/domain";
 type Lines = IndividualQuote["lines"];
 const formatters = new Map<string, Intl.DateTimeFormat>();
 export function localTime(at: number, zone = "Europe/Rome") {
@@ -19,7 +19,8 @@ export function localTime(at: number, zone = "Europe/Rome") {
   return { date: text.slice(0, 10), time: Number(text.slice(-5, -3)) * 60 + Number(text.slice(-2)) };
 }
 export function serviceDay(settings: OperationalSettings, date: string) {
-  return settings.exceptions?.[date] ?? settings.week?.[(new Date(date + "T12:00Z").getUTCDay() + 6) % 7];
+  const weekly = settings.week?.[(new Date(date + "T12:00Z").getUTCDay() + 6) % 7];
+  return weekly ? effectivePlanningDay(weekly, settings.exceptions?.[date]) : settings.exceptions?.[date];
 }
 export function units(lines: Lines) {
   return lines.flatMap((line) =>

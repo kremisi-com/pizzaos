@@ -665,3 +665,7 @@ Andrea ha approvato la vista per sede e il consolidato delle sedi autorizzate de
 ## Visualizzazione Operativa e pianificazione
 
 Andrea approva l'accesso da **Ordini**, la rimozione della navigazione laterale dalla vista operativa e il ritorno alla stessa coda dalla fascia blu. Il superadmin mantiene separato il ritorno alla console. Approva l'ora limite di avvio come criterio primario e la precedenza Ritiro/Consegna solo a parità di orario. La configurazione copre reparti e capacità condivise, rider in servizio e tempi su strada con ripiego stimato. Per il ritiro il riferimento è l'inizio della fascia. L'operatore conferma partenza e nuovo orario del cliente. [Flusso](flows/operations-and-delivery.md#visualizzazione-operativa) · [Disegno](../design/2026-12-11-visualizzazione-operativa/design.md)
+
+## Personale a pranzo e a cena
+
+Andrea approva quattro valori per sede, con personalizzazioni per giorno, servizio, fascia e data. Il confine iniziale è alle 16:00 e il mezzo iniziale è l’auto, entrambi configurabili. I posti senza nominativo restano utilizzabili durante il servizio e i turni nominativi occupano i posti previsti. [Pianificazione](flows/operations-and-delivery.md#personale-a-pranzo-e-a-cena)

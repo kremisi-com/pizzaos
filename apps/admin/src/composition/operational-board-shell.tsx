@@ -205,12 +205,17 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
   }
 
   async function save(patch: OperationalSettingsPatch) {
-    const outcome = await mutate(() => api.saveSettings(storeId, patch), current => {
+    const observed = (current: Snapshot) => {
       const setup = current.setup;
       return setup && (Object.keys(patch) as (keyof OperationalSettings)[]).every(field =>
         sameStoreValue(setup.settings[field], patch[field]?.value)) ? setup : undefined;
-    });
+    };
+    const outcome = await mutate(() => api.saveSettings(storeId, patch), observed);
     if (!outcome.confirmed) return null;
+    if (!observed(aboard.current)) {
+      report("Le regole sono cambiate. Verifica le modifiche prima di salvarle di nuovo.", "error");
+      return null;
+    }
     report("Configurazione salvata.", "success");
     return outcome.value ?? null;
   }

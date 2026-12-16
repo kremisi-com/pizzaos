@@ -208,3 +208,48 @@ describe("preventivo flessibile autorevole", () => {
     expect(await f.service.orders(customer)).toEqual([]);
   });
 });
+
+it("prenota senza nominativi, separa pranzo e cena e rivaluta una deroga prima della conferma", async () => {
+  const store = configuration();
+  const hours = [{ from: 660, until: 840 }, { from: 1080, until: 1320 }];
+  store.orderSchedule = { ...createDefaultWeeklyOrderSchedule(), services: {
+    week: Array.from({length:7}, () => ({ kitchen: hours, pickup: hours, delivery: hours })),
+    exceptions:{}, ovens:[{id:"oven",size:5,cycle:5}], interval:15,deliveryLead:0,age:30,reserve:0
+  }};
+  const {service,input} = await fixture(store);
+  const api = service.operationalBoard!;
+  const setup = await api.setup(owner,"roma");
+  expect(setup.orderSchedule?.services?.week[2]?.delivery).toEqual(hours);
+  const defaults = {lunch:{cooks:1,riders:0},dinner:{cooks:2,riders:1},split:960,vehicle:"car" as const};
+  const planning = {...defaultDeliveryPlanning(),enabled:true,staffing:defaults};
+  await api.saveSettings(owner,"roma",{
+    departments:{expected:[],value:[{id:"oven",name:"Forno",oven:true,capacityGroup:"oven",minutes:1,batchSize:null}]},
+    defaultDepartmentId:{expected:null,value:"oven"},planning:{expected:setup.settings.planning!,value:planning}
+  });
+  const slots = (await service.catalog("roma")).slots;
+  const order = (mode:"delivery"|"pickup", hour:string) => cart({
+    slotId: slots.find(s=>s.service===mode && s.startsAt===new Date(at(hour)).toISOString())!.id,
+    flexibleSlotId:undefined, mode, ...(mode==="delivery"?{address:{text:"Sede",latitude:41,longitude:12}}:{})
+  });
+  await expect(service.quote(order("delivery","11:00"))).rejects.toMatchObject({code:"slot_unavailable"});
+  await expect(service.quote(order("pickup","11:00"))).resolves.toMatchObject({subtotalCents:1600});
+  const dinner = order("delivery","18:00");
+  const quoted = await input(dinner);
+  const exception = {"2026-12-02":{...emptyPlanningDay(),meals:{dinner:{riders:0}}}};
+  await api.saveSettings(owner,"roma",{exceptions:{expected:{},value:exception}});
+  await expect(service.checkout(customer,quoted)).rejects.toMatchObject({code:"slot_unavailable"});
+  await api.saveSettings(owner,"roma",{exceptions:{expected:exception,value:{}}});
+  const constrained = {...planning,prep:0,maxStops:1,stop:19};
+  await api.saveSettings(owner,"roma",{planning:{expected:planning,value:constrained}});
+  const before = {"2026-12-02":{...emptyPlanningDay(),meals:{dinner:{bands:[
+    {from:1080,until:1140,cooks:0,riders:0}
+  ]}}}};
+  await api.saveSettings(owner,"roma",{exceptions:{expected:{},value:before}});
+  await expect(service.quote(order("pickup","18:00"))).rejects.toMatchObject({code:"slot_unavailable"});
+  const inputs = await Promise.all([input(dinner,"one"),input(dinner,"two")]);
+  const attempts = await Promise.allSettled(inputs.map((data,i) => service.checkout({...customer,id:"c"+i},data)));
+  expect(attempts.filter(result => result.status==="fulfilled")).toHaveLength(1);
+  expect(attempts.find(result => result.status==="rejected")).toMatchObject({reason:{code:"slot_unavailable"}});
+  expect((await api.board(owner,"roma")).runs).toEqual([]);
+  expect((await api.setup(owner,"roma")).settings.riders).toEqual([]);
+});

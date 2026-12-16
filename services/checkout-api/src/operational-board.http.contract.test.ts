@@ -136,6 +136,22 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     expect((await f.row(order.id)).work[0].state).toBe("pending");
   });
 
+  it("protegge i default e le variazioni della settimana con una sola scrittura condizionale",async()=>{
+    const f=await setup();
+    const {settings}=await f.configure();
+    const staffing={lunch:{cooks:1,riders:0},dinner:{cooks:2,riders:2},vehicle:"car" as const,split:960};
+    const planning={expected:settings.planning!,value:{...settings.planning!,staffing}};
+    const week={expected:settings.week!,value:settings.week!.map((d,i)=>i===5?{...d,meals:{dinner:{riders:4}}}:d)};
+    expect((await f.request("PATCH",settingsUrl,{planning},outsider)).statusCode).toBe(403);
+    await f.saveSettings({planning});
+    expect((await f.request("PATCH",settingsUrl,{planning,week})).statusCode).toBe(409);
+    expect((await f.readSettings()).settings.week).toEqual(week.expected);
+    await f.saveSettings({week});
+    const invalid={...week.value[5],meals:{lunch:{bands:[{from:950,until:990,riders:1,cooks:2}]}}};
+    expect((await f.request("PATCH",settingsUrl,{exceptions:{expected:{},value:{"2030-01-05":invalid}}})).statusCode).toBe(400);
+    expect((await f.readSettings()).settings).toMatchObject({planning:planning.value,week:week.value,exceptions:{}});
+  });
+
   it("applica solo i campi previsti, confronta le mappe per contenuto e rifiuta il patch intero in conflitto", async () => {
     const f = await setup();
     const initial = await f.configure();

@@ -36,13 +36,25 @@ const department = z.strictObject({
 });
 
 const bounded = (min: number, max: number) => z.number().int().min(min).max(max);
+const staffing = z.strictObject({ cooks: bounded(0, 40), riders: bounded(0, 40) });
+const band = staffing.extend({ from: bounded(0, 1439), until: bounded(1, 1440) })
+  .refine(value => value.from < value.until);
+const mealOverride = staffing.partial().extend({
+  bands: z.array(band).max(80).refine(rows => rows.every((row, i) =>
+    rows.slice(i + 1).every(other => row.until <= other.from || other.until <= row.from))).optional()
+});
 const planning = z.strictObject({
+  staffing: z.strictObject({
+    lunch: staffing, dinner: staffing, split: bounded(1, 1439), vehicle: z.enum(DELIVERY_VEHICLES)
+  }).optional(),
   pickupLead: bounded(0, 180).optional(),
   enabled: z.boolean(), normal: bounded(5, 180), flexible: bounded(10, 240), step: bounded(5, 60),
   discount: bounded(0, 100), bag: bounded(1, 100), stop: bounded(1, 60), age: bounded(1, 180),
   maxStops: bounded(1, 6), prep: bounded(0, 120), margin: bounded(0, 90)
 }).refine(value => value.flexible > value.normal && value.step <= value.normal);
 const planningDay = z.strictObject({
+  inheritWeek: z.literal(true).optional(),
+  meals: z.strictObject({ lunch: mealOverride.optional(), dinner: mealOverride.optional() }).optional(),
   cooks: bounded(0, 40), delay: bounded(0, 240), unavailable: z.array(identifier).max(40),
   shifts: z.array(z.strictObject({ riderId: identifier, from: bounded(0, 1439), until: bounded(1, 1440) })
     .refine(value => value.until > value.from)).max(80),
@@ -101,6 +113,7 @@ function readRiders(state: OrderingState, storeId: string) {
 
 function setup(state: OrderingState, store: Store): OperationalSetup {
   return {
+    ...(store.orderSchedule ? { orderSchedule: store.orderSchedule } : {}),
     settings: { planning: defaultDeliveryPlanning(), week: Array.from({ length: 7 }, emptyPlanningDay), exceptions: {}, ...readSettings(store) },
     categories: (store.menu?.sections ?? []).map(({ id, name }) => ({ id, name })),
     products: store.products.map(product => ({id:product.id,name:product.name,
@@ -139,7 +152,13 @@ function patched(current: OperationalSetup, patch: z.infer<typeof patchSchema>):
   if (patch.products && Object.keys(next.products).some(id => !current.products.some(product => product.id === id))) invalid("Seleziona prodotti del menu pubblicato.");
   if (patch.riders && next.riders.some(value => !current.riders.some(rider => rider.id === value.riderId))) invalid("Seleziona rider attivi della sede.");
   if (next.planning?.enabled && !next.departments.length) invalid("Configura almeno un reparto per la pianificazione.");
+  if (next.week?.some(day => day.inheritWeek)) invalid();
   for (const day of [...(next.week ?? []), ...Object.values(next.exceptions ?? {})]) {
+    const defaults = next.planning?.staffing;
+    if (defaults && (day.meals?.lunch?.bands?.some(b => b.until > defaults.split) ||
+        day.meals?.dinner?.bands?.some(b => b.from < defaults.split))) {
+      invalid("Verifica le fasce orarie di pranzo e cena.");
+    }
     if (day.unavailable.some(id => !departments.has(id))) invalid("Verifica i reparti non disponibili.");
     if (day.shifts.some((shift, i) => !next.riders.some(r => r.riderId === shift.riderId) ||
       day.shifts.slice(i + 1).some(other => other.riderId === shift.riderId && shift.from < other.until && shift.until > other.from))) {

@@ -1,6 +1,6 @@
 /** Isolated browser-test server. Never imported by the production entry point. */
 import { randomUUID } from "node:crypto";
-import { storePromotionLinkPath, type IndividualActor, type IndividualStore, type RestaurantStoreOverview } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, storePromotionLinkPath, type IndividualActor, type IndividualStore, type RestaurantStoreOverview } from "@pizzaos/domain";
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
@@ -247,6 +247,7 @@ app.post("/_test/reset-menu-state", async (request, reply) => {
   await repository.transact(value => {
     for (const key of Reflect.ownKeys(value)) Reflect.deleteProperty(value, key);
     Object.assign(value, structuredClone(initialState));
+    if (request.headers["x-fixture-week"] === "open") value.stores.roma!.orderSchedule = createDefaultWeeklyOrderSchedule();
   });
   intents.clear(); media.clear(); emailFailures.clear(); customerPhones.clear();
   return { reset: true };
