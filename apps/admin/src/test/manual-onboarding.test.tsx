@@ -137,12 +137,14 @@ describe("Onboarding manuale nel Profilo operativo", () => {
     expect(api.saveSettings).not.toHaveBeenCalled();
     api.saveSettings.mockRejectedValueOnce(new IndividualApiError("transport", "Connessione interrotta", 0, true));
     api.setup.mockResolvedValue(operationalSetup(30));
-    fireEvent.click(screen.getByRole("button", { name: "Salva regole" }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Salva regole" })); });
     expect(await screen.findByText("Configurazione salvata.")).toBeTruthy();
     expect(api.saveSettings).toHaveBeenCalledOnce();
     expect(api.saveSettings).toHaveBeenCalledWith("roma", { fallbackSpeedKmH: { expected: 25, value: 30 } });
     expect(api.setup).toHaveBeenCalledTimes(3);
     go("Chiudi");
+    expect(confirm).not.toHaveBeenCalled();
     expect(await trigger()).toBe(document.activeElement);
   });
 

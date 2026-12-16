@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { requestLimits } from "./request-limits";
 // Independent HTTP acceptance tests: public factory/options and wire contract only.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
@@ -127,5 +128,84 @@ describe("individual ordering HTTP boundary", () => {
     const response = await app.inject({ method: "POST", url: "/v1/stripe/webhook", headers: { "content-type": "application/json", "stripe-signature": "bad" }, payload: "{}" });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ code: "invalid_input", message: expect.any(String) });
+  });
+});
+
+describe("quote del confine HTTP", () => {
+  it("separa accesso, letture, MCP e webhook prima dei gestori", async () => {
+    const app = buildOrderingApp({
+      service: fakeService(), authenticate: async () => null,
+      requestLimits: requestLimits({ PIZZAOS_RATE_LIMIT_ACCESS: "1", PIZZAOS_RATE_LIMIT_ORDINARY: "1",
+        PIZZAOS_RATE_LIMIT_INTEGRATION: "1", PIZZAOS_RATE_LIMIT_WEBHOOK: "1" }),
+      mcpPublicRoutes: new Set(["/mcp"]), authHandler: async () => new Response("ok")
+    });
+    openApps.push(app);
+    app.get("/mcp", async () => "ok");
+    await app.ready();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      const concurrent = await Promise.all([app.inject("/health"), app.inject("/health")]);
+      expect(concurrent.map(r => r.statusCode).sort()).toEqual([200, 429]);
+      const rejected = concurrent.find(r => r.statusCode === 429)!;
+      expect(rejected.headers["retry-after"]).toBe("60");
+      expect(rejected.headers["x-request-id"]).toBeTruthy();
+      expect(rejected.json()).toMatchObject({ code: "rate_limited", requestId: rejected.headers["x-request-id"] });
+      expect((await app.inject("/mcp")).statusCode).toBe(200);
+      expect((await app.inject("/mcp")).statusCode).toBe(429);
+      expect((await app.inject("/api/pilot/auth/demo")).statusCode).toBe(200);
+      expect((await app.inject("/api/pilot/auth/demo")).statusCode).toBe(429);
+      const hook = () => app.inject({ method: "POST", url: "/v1/stripe/webhook" });
+      expect((await hook()).statusCode).toBe(400);
+      expect((await hook()).statusCode).toBe(429);
+      clock.mockReturnValue(now + 60_000);
+      expect((await app.inject("/health")).statusCode).toBe(200);
+    } finally { clock.mockRestore(); }
+  });
+
+  it("le letture della sessione non consumano i tentativi di accesso", async () => {
+    const app = buildOrderingApp({ service: fakeService(), authenticate: async () => null,
+      authHandler: async () => new Response("ok"),
+      requestLimits: requestLimits({ PIZZAOS_RATE_LIMIT_ACCESS: "1", PIZZAOS_RATE_LIMIT_ORDINARY: "2" }) });
+    openApps.push(app);
+    expect((await app.inject("/api/pilot/auth/mode")).statusCode).toBe(200);
+    expect((await app.inject("/api/pilot/auth/session?check=1")).statusCode).toBe(200);
+    expect((await app.inject("/api/pilot/auth/mode")).statusCode).toBe(429);
+    const login = () => app.inject({ method: "POST", url: "/api/pilot/auth/demo" });
+    expect((await login()).statusCode).toBe(200);
+    expect((await login()).statusCode).toBe(429);
+  });
+
+  it("ignora le reti dichiarate dai chiamanti non autorizzati", async () => {
+    const app = buildOrderingApp({ service: fakeService(), authenticate: async () => null,
+      authorizeProxy: req => req.headers["x-pizzaos-proxy-secret"] === "test",
+      requestLimits: requestLimits({ PIZZAOS_RATE_LIMIT_ORDINARY: "1" }) });
+    openApps.push(app);
+    const get = (key: string, secret = "") => app.inject({ url: "/health", headers: {
+      "x-forwarded-for": key, "x-pizzaos-client-network": key.repeat(64), "x-pizzaos-proxy-secret": secret
+    } });
+    expect((await get("a")).statusCode).toBe(200);
+    expect((await get("b")).statusCode).toBe(429);
+    expect((await get("a", "test")).statusCode).toBe(200);
+    expect((await get("b", "test")).statusCode).toBe(200);
+    expect((await get("a", "test")).statusCode).toBe(429);
+  });
+
+  it("rifiuta quote non intere o disabilitate", () => {
+    for (const value of ["", "0", "1.5", "-1", "Infinity"]) {
+      expect(() => requestLimits({ PIZZAOS_RATE_LIMIT_ACCESS: value })).toThrow("PIZZAOS_RATE_LIMIT_ACCESS");
+    }
+  });
+
+  it("distingue gli indirizzi della piattaforma soltanto su Vercel", async () => {
+    for (const vercel of ["0", "1"]) {
+      const app = buildOrderingApp({ service: fakeService(), authenticate: async () => null,
+        requestLimits: requestLimits({ VERCEL: vercel, PIZZAOS_RATE_LIMIT_ORDINARY: "1" }) });
+      openApps.push(app);
+      const get = (ip: string) => app.inject({ url: "/health", headers: { "x-vercel-forwarded-for": ip } });
+      expect((await get("192.0.2.1")).statusCode).toBe(200);
+      expect((await get("192.0.2.2")).statusCode).toBe(vercel === "1" ? 200 : 429);
+      expect((await get("192.0.2.1")).statusCode).toBe(429);
+    }
   });
 });

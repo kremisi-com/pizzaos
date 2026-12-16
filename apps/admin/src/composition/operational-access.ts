@@ -1,3 +1,5 @@
+import { proxyNetwork } from "@pizzaos/proxy-network";
+import { headers } from "next/headers";
 import type { OperationalSurface } from "./operational-host";
 import { resolveOperationalHost } from "./operational-host";
 
@@ -18,7 +20,7 @@ export async function getOperationalIdentity(surface: OperationalSurface, cookie
   if (!endpoint || !secret || !host || host.origin !== origin || (host.separateHosts && host.surface !== surface)) return { access: "unavailable" };
   try {
     const response = await fetch(new URL(surface === "rider" ? "/v1/pilot/rider/session" : "/v1/pilot/session", endpoint), {
-      headers: { cookie: cookieHeader, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
+      headers: { ...(process.env.VERCEL === "1" ? await proxyNetwork(secret, await headers()) : {}), cookie: cookieHeader, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return { access: "unavailable" };

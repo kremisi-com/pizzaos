@@ -13,6 +13,7 @@ Consumers use public package entry points only; deep imports into another packag
 - [`domain`](domain/README.md) — shared domain types, status constants, and transport-neutral contracts.
 - [`realtime`](realtime/README.md) — browser subscription lifecycle and short-lived authorization renewal; service and apps retain domain rules.
 - [`routing`](routing/README.md) — pure geographic and time-window route planning.
+- [`proxy-network`](proxy-network/README.md) — shared network identifier for trusted server requests from admin and client.
 - [`mock-data`](mock-data/README.md) — deterministic seeds, simulation helpers, and demo persistence helpers.
 - [`testing`](testing/README.md) — deterministic shared test helpers.
 - [`eslint-config`](eslint-config/README.md) — shared ESLint presets.

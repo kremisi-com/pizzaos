@@ -13,7 +13,7 @@ export async function middleware(request: NextRequest) {
   if (host.separateHosts && ((host.surface === "rider" && (operations || onboarding || tester)) || (host.surface === "admin" && rider))) {
     return NextResponse.redirect(new URL("/", host.origin));
   }
-  if ((operations || onboarding || tester || rider) && await getExperienceMode(request.headers.get("cookie") ?? "", host.origin) === "demo") {
+  if ((operations || onboarding || tester || rider) && await getExperienceMode(request.headers, request.headers.get("cookie") ?? "", host.origin) === "demo") {
     return NextResponse.redirect(new URL("/", host.origin));
   }
   return NextResponse.next();

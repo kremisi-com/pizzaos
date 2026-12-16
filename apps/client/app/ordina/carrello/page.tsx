@@ -3,5 +3,5 @@ import { isStorefrontHost } from "@/composition/ordering-host";
 import { headers } from "next/headers";
 
 export default async function OrderingPage() {
-  return <IndividualOrderingShell view="cart" storefront={await isStorefrontHost((await headers()).get("host"))} />;
+  return <IndividualOrderingShell view="cart" storefront={await isStorefrontHost(await headers())} />;
 }

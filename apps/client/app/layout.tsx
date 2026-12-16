@@ -30,12 +30,12 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
 {
   const surface = "client";
   const requestHeaders = await headers();
-  const host = await resolveClientHost(requestHeaders.get("host"));
-  const site = host?.storefront ? host.site ?? await checkOrderingSite(host.origin)
+  const host = await resolveClientHost(requestHeaders);
+  const site = host?.storefront ? host.site ?? await checkOrderingSite(host.origin, requestHeaders)
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
-  const demo = site === "ready" && !host?.storefront && await getExperienceMode((await cookies()).toString()) === "demo";
+  const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, (await cookies()).toString()) === "demo";
 
-  const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin) : undefined;
+  const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin, requestHeaders) : undefined;
   const privateOrderPage = site === "hidden" && requestHeaders.get("x-pizzaos-private-order-page") === "1";
 
   return (

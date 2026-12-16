@@ -14,13 +14,14 @@
     "@pizzaos/realtime": "workspace:*",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
+    "@pizzaos/proxy-network": "workspace:*",
     "@pizzaos/routing": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",
     "@pizzaos/ui": "workspace:*",
     "@stripe/react-stripe-js": "^3.7.0",
     "@stripe/stripe-js": "^7.4.0",
     "leaflet": "1.9.4",
-    "next": "^15.2.4",
+    "next": "^15.5.31",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -32,6 +33,6 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/leaflet": "1.9.23",
-    "vitest": "^2.1.9"
+    "vitest": "^4.1.12"
   }
 }

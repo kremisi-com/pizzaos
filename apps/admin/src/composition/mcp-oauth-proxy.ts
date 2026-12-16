@@ -1,3 +1,4 @@
+import { proxyNetwork } from "@pizzaos/proxy-network";
 import { resolveOperationalHost } from "./operational-host";
 
 export const mcpInteractionId = /^[A-Za-z0-9_-]{20,128}$/;
@@ -11,7 +12,7 @@ export async function forwardMcpOAuth(request: Request, path: string, browser: b
   if (!endpoint || !secret) return new Response(null, { status: 503, headers: protectedHeaders });
   const target = new URL(path, endpoint);
   target.search = new URL(request.url).search;
-  const headers = new Headers({ "x-pizzaos-origin": host.origin, "x-pizzaos-proxy-secret": secret });
+  const headers = new Headers({ ...await proxyNetwork(secret, request.headers), "x-pizzaos-origin": host.origin, "x-pizzaos-proxy-secret": secret });
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   if (browser) {
@@ -28,7 +29,7 @@ export async function forwardMcpOAuth(request: Request, path: string, browser: b
     if (body && body.byteLength > 16_384) return new Response(null, { status: 413, headers: protectedHeaders });
     const response = await fetch(target, { method: request.method, headers, body, redirect: "manual", cache: "no-store", signal: request.signal });
     const output = new Headers(protectedHeaders);
-    for (const name of ["location", "content-type", "content-security-policy", "referrer-policy", "x-content-type-options", "www-authenticate"]) {
+    for (const name of ["location", "content-type", "content-security-policy", "referrer-policy", "x-content-type-options", "www-authenticate", "retry-after", "x-request-id"]) {
       const value = response.headers.get(name);
       if (value) output.set(name, value);
     }

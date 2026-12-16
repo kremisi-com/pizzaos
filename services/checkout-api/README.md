@@ -321,7 +321,7 @@ Abilitare esplicitamente `ORDER_PUSH_ENABLED=true` e configurare `ORDER_PUSH_VAP
 
 Prima del rilascio applicare `pnpm --filter @pizzaos/checkout-api migrate`: la migrazione estende in modo additivo il vincolo dei tipi di job per includere `push`, senza eliminare code esistenti. Nessuna tabella aggiuntiva per iscrizioni o messaggi. Usare chiavi e origini dell’ambiente corretto e provare una push reale su dispositivi consentiti. L’implementazione e i test locali non attestano pubblicazione o consegna remota.
 
-Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-push.contract.test.ts services/checkout-api/src/order-push.http.test.ts services/checkout-api/src/order-push.auth.test.ts services/checkout-api/src/order-push.sender.test.ts --maxWorkers=2 --minWorkers=1`; provider e sessioni sono iniettati, senza invii remoti.
+Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-push.contract.test.ts services/checkout-api/src/order-push.http.test.ts services/checkout-api/src/order-push.auth.test.ts services/checkout-api/src/order-push.sender.test.ts --maxWorkers=2`; provider e sessioni sono iniettati, senza invii remoti.
 
 ## Immagine header delle sedi
 
@@ -367,3 +367,9 @@ Le aggiunte del cliente sono ammesse fino a `accepted` incluso. Quote e invio ve
 `/v1/pilot/stores/:storeId/operational-board` restituisce il piano operatore. I suffissi `/settings`, `/orders/:orderId/work`, `/depart` e `/orders/:orderId/reschedule` gestiscono le transazioni di sede. Configurazione e lavorazioni sono conservate nelle entità canoniche esistenti. Il cambio di fascia aggiorna proiezioni di occupazione, orario cliente e outbox nella stessa transazione. [Flusso](../../.agents/product-definition/flows/operations-and-delivery.md#visualizzazione-operativa).
 
 `GOOGLE_ROUTES_API_KEY` configura una chiave server per Compute Route Matrix. In assenza della chiave o di una tratta valida il servizio applica la velocità di riserva della sede e contrassegna la stima. [Documentazione del provider](https://developers.google.com/maps/documentation/routes/compute_route_matrix).
+
+## Limiti HTTP
+
+Il servizio Fastify applica prima dei gestori una finestra di 60 secondi per rete, classe e istanza. Impostare solo interi positivi. I valori iniziali sono 600 per `PIZZAOS_RATE_LIMIT_ORDINARY`, 60 per `PIZZAOS_RATE_LIMIT_ACCESS` (Auth.js, demo, OAuth e verifiche telefono), 300 per `PIZZAOS_RATE_LIMIT_INTEGRATION` (MCP e integrazioni di piattaforma) e 600 per `PIZZAOS_RATE_LIMIT_WEBHOOK` (Stripe e Connect). Le sole letture GET di mode, session e dello stato di una verifica telefono consumano la quota ordinaria, così il polling non esaurisce i tentativi di accesso. Una configurazione invalida impedisce l'avvio. Ripristinare il valore precedente o ometterlo per usare il default.
+
+La chiave di rete del proxy viene accettata solo dopo la verifica del proxy. Altrimenti si usa l'indirizzo della piattaforma Vercel o quello della connessione diretta. Il limite è locale a una cache di 10.000 chiavi per processo. Evizione, riavvio e più istanze possono aumentare la quota effettiva. Restano separati i controlli persistenti per telefono e gruppi. Le richieste oltre soglia ricevono HTTP 429 con Retry-After in secondi, senza eseguire il gestore. Le firme dei webhook restano obbligatorie. I proxy client e admin inoltrano Retry-After. Verifiche in `src/http-app.test.ts`.

@@ -1,3 +1,5 @@
+import { proxyNetwork } from "@pizzaos/proxy-network";
+import { headers } from "next/headers";
 import type { RestaurantRegistrationView } from "@pizzaos/domain";
 
 export async function hasRestaurantRegistration(cookie: string, origin: string): Promise<boolean> {
@@ -6,7 +8,7 @@ export async function hasRestaurantRegistration(cookie: string, origin: string):
   if (!endpoint || !secret) return false;
   try {
     const response = await fetch(new URL("/v1/pilot/restaurant-onboarding/registration", endpoint), {
-      headers: { cookie, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
+      headers: { ...(process.env.VERCEL === "1" ? await proxyNetwork(secret, await headers()) : {}), cookie, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return false;
