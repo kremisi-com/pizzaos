@@ -2,7 +2,8 @@
 // Independent acceptance tests derived only from the demo requirements and public contract.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
-import type { FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
+import rateLimit from "@fastify/rate-limit";
 import type { OrderingService } from "./ordering-contract";
 import { createOrderingAuth } from "./auth-runtime";
 import { buildOrderingApp } from "./http-app";
@@ -245,11 +246,18 @@ describe("demo session public authentication boundary", () => {
 
   it("never resolves a demo session as a real actor", async () => {
     const { app, auth } = fixture();
-    app.get("/acceptance/actor", async (request) => auth.authenticate(request));
     const { cookies } = await login(app);
-    const response = await app.inject({ method: "GET", url: "/acceptance/actor", headers: { ...trusted(), cookie: cookies.header } });
-    expect(response.statusCode).toBe(403);
-    expect(response.json()).toMatchObject({ code: "demo_session" });
+    // Exercise authenticate directly, independently of the ordering app's demo guard.
+    const actor = Fastify();
+    try {
+      await actor.register(rateLimit, { max: 1 });
+      actor.get("/acceptance/actor", async request => auth.authenticate(request));
+      const headers = { ...trusted(), cookie: cookies.header };
+      const response = await actor.inject({ method: "GET", url: "/acceptance/actor", headers });
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({ code: "demo_session" });
+      expect((await actor.inject({ method: "GET", url: "/acceptance/actor", headers })).statusCode).toBe(429);
+    } finally { await actor.close(); }
   });
 
   it("rejects every persistent pilot operation before invoking any service", async () => {

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
+import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,21 +39,27 @@ describe("push Auth.js session binding", () => {
   it.each(["__Secure-authjs.session-token=; Path=/; Max-Age=0; Secure; HttpOnly", "__Secure-authjs.session-token.0=; Path=/; Max-Age=0; Secure; HttpOnly"])("invalidates push session when Auth.js clears its cookie: %s", async clearCookie => {
     const { auth, onSessionEnded } = fixture();
     stub.response = new Response(null, { status: 302, headers: { location: secure, "set-cookie": clearCookie } });
-    const app = Fastify(); app.post("/api/pilot/auth/signout", async request => { await auth.authHandler(request); return { ok: true }; });
+    const app = Fastify();
+    await app.register(rateLimit, { max: 1 });
+    app.post("/api/pilot/auth/signout", async request => { await auth.authHandler(request); return { ok: true }; });
     try {
       const result = await app.inject({ method: "POST", url: "/api/pilot/auth/signout", headers: { "x-pizzaos-origin": secure, origin: secure, cookie: "__Secure-authjs.session-token=secret-session" }, payload: { csrfToken: "csrf-test" } });
+      expect((await app.inject({ method: "POST", url: "/api/pilot/auth/signout" })).statusCode).toBe(429);
       expect(result.statusCode).toBe(200); expect(onSessionEnded).toHaveBeenCalledTimes(1); expect(onSessionEnded).toHaveBeenCalledWith(hash("secret-session"));
     } finally { await app.close(); }
   });
   it("does not invalidate push binding for rejected signout or an unrelated authentication response", async () => {
     const { auth, onSessionEnded } = fixture();
-    const app = Fastify(); app.post("/api/pilot/auth/*", async request => { await auth.authHandler(request); return { ok: true }; });
+    const app = Fastify();
+    await app.register(rateLimit, { max: 2 });
+    app.post("/api/pilot/auth/*", async request => { await auth.authHandler(request); return { ok: true }; });
     try {
       stub.response = new Response(null, { status: 403 });
       const headers = { "x-pizzaos-origin": secure, origin: secure, cookie: "__Secure-authjs.session-token=secret-session" };
-      await app.inject({ method: "POST", url: "/api/pilot/auth/signout", headers, payload: {} });
+      expect((await app.inject({ method: "POST", url: "/api/pilot/auth/signout", headers, payload: {} })).statusCode).toBe(200);
       stub.response = new Response(null, { status: 200, headers: { "set-cookie": "__Secure-authjs.session-token=; Path=/; Max-Age=0" } });
-      await app.inject({ method: "POST", url: "/api/pilot/auth/callback/google", headers, payload: {} });
+      expect((await app.inject({ method: "POST", url: "/api/pilot/auth/callback/google", headers, payload: {} })).statusCode).toBe(200);
+      expect((await app.inject({ method: "POST", url: "/api/pilot/auth/signout", headers, payload: {} })).statusCode).toBe(429);
       expect(onSessionEnded).not.toHaveBeenCalled();
     } finally { await app.close(); }
   });
