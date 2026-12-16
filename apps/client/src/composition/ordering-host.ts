@@ -1,3 +1,4 @@
+import { proxyNetwork } from "@pizzaos/proxy-network";
 import { orderingSubdomainForHost } from "@pizzaos/domain";
 import { cache } from "react";
 import type { IndividualStore } from "@pizzaos/domain";
@@ -7,11 +8,14 @@ interface ResolvedOrderingSite extends Pick<IndividualStore, "headerImageId" | "
 type OrderingSiteStatus = "ready" | "hidden" | "unassigned" | "unavailable";
 interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteStatus }
 
-export async function isStorefrontHost(authority: string | null): Promise<boolean> {
-  return (await resolveClientHost(authority))?.storefront ?? false;
+type RequestHeaders = Pick<Headers, "get">;
+
+export async function isStorefrontHost(source: RequestHeaders): Promise<boolean> {
+  return (await resolveClientHost(source))?.storefront ?? false;
 }
 
-export async function resolveClientHost(authority: string | null, fallbackOrigin?: string): Promise<ClientHost | null> {
+export async function resolveClientHost(source: RequestHeaders, fallbackOrigin?: string): Promise<ClientHost | null> {
+  const authority = source.get("host");
   const canonical = process.env.PIZZAOS_APP_ORIGIN ?? (process.env.NODE_ENV === "development" ? fallbackOrigin : undefined);
   const domain = process.env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase();
   if (!canonical) return null;
@@ -24,7 +28,7 @@ export async function resolveClientHost(authority: string | null, fallbackOrigin
     const legacy = process.env.PIZZAOS_CLIENT_LEGACY_HOSTS?.split(",").some(host => host.trim().toLowerCase() === url.hostname);
     if (!orderingSubdomainForHost(url.hostname, domain)) return legacy ? { origin: canonical, storefront: false } : null;
     if (legacy) {
-      const site = await checkOrderingSite(url.origin);
+      const site = await checkOrderingSite(url.origin, source);
       return site === "unassigned" ? { origin: canonical, storefront: false } : { origin: url.origin, storefront: true, site };
     }
     return { origin: url.origin, storefront: true };
@@ -33,22 +37,22 @@ export async function resolveClientHost(authority: string | null, fallbackOrigin
   }
 }
 
-export async function checkOrderingSite(origin: string): Promise<OrderingSiteStatus> {
-  return (await readOrderingSite(origin)).status;
+export async function checkOrderingSite(origin: string, source: RequestHeaders): Promise<OrderingSiteStatus> {
+  return (await readOrderingSite(origin, source)).status;
 }
 
-export async function getOrderingSiteIdentity(origin: string): Promise<Pick<IndividualStore, "id" | "name" | "headerImageId" | "logoImageId" | "logoBackgroundColor" | "logoCrop" | "clientPalette"> | undefined> {
-  const { site } = await readOrderingSite(origin);
+export async function getOrderingSiteIdentity(origin: string, source: RequestHeaders): Promise<Pick<IndividualStore, "id" | "name" | "headerImageId" | "logoImageId" | "logoBackgroundColor" | "logoCrop" | "clientPalette"> | undefined> {
+  const { site } = await readOrderingSite(origin, source);
   return site ? { id: site.storeId, name: site.name, headerImageId: site.headerImageId, logoImageId: site.logoImageId, logoBackgroundColor: site.logoBackgroundColor, logoCrop: site.logoCrop, clientPalette: site.clientPalette } : undefined;
 }
 
-const readOrderingSite = cache(async (origin: string): Promise<{ status: OrderingSiteStatus; site?: ResolvedOrderingSite }> => {
+const readOrderingSite = cache(async (origin: string, source: RequestHeaders): Promise<{ status: OrderingSiteStatus; site?: ResolvedOrderingSite }> => {
   const endpoint = process.env.PIZZAOS_SERVICE_URL;
   const secret = process.env.PIZZAOS_PROXY_SECRET;
   if (!endpoint || !secret) return { status: "unavailable" };
   try {
     const response = await fetch(new URL("/v1/pilot/ordering-site", endpoint), {
-      headers: { "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
+      headers: { ...await proxyNetwork(secret, source), "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return { status: response.status === 404 ? "unassigned" : "unavailable" };

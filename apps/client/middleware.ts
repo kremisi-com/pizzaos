@@ -11,10 +11,10 @@ export async function middleware(request: NextRequest) {
   }
   const next = () => NextResponse.next({ request: { headers: routedHeaders } });
   if (pathname === "/" || pathname === "/accesso" || pathname === "/accesso/telefono") return next();
-  const host = await resolveClientHost(request.headers.get("host"), request.nextUrl.origin);
+  const host = await resolveClientHost(request.headers, request.nextUrl.origin);
   const isDemoRoute = request.nextUrl.pathname === "/poc" || request.nextUrl.pathname.startsWith("/poc/");
   if (isDemoRoute && !host?.storefront) return next();
-  const mode = host?.storefront ? "live" : await getExperienceMode(request.headers.get("cookie") ?? "");
+  const mode = host?.storefront ? "live" : await getExperienceMode(request.headers, request.headers.get("cookie") ?? "");
   const isLiveRoute = request.nextUrl.pathname === "/ordina" || request.nextUrl.pathname.startsWith("/ordina/");
   if ((mode === "demo" && isLiveRoute) || (mode === "live" && !isLiveRoute)) {
     if (!host && process.env.PIZZAOS_ORDERING_DOMAIN) return next();

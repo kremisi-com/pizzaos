@@ -1,5 +1,6 @@
+import { proxyNetwork } from "@pizzaos/proxy-network";
 /** The service, never a browser flag, decides whether this request can use the POC. */
-export async function getExperienceMode(cookieHeader: string, requestOrigin?: string): Promise<"live" | "demo"> {
+export async function getExperienceMode(source: Pick<Headers, "get">, cookieHeader: string, requestOrigin?: string): Promise<"live" | "demo"> {
   if (!/(?:^|;\s*)(?:__Host-)?pizzaos\.demo-session=/.test(cookieHeader)) return "live";
   const endpoint = process.env.PIZZAOS_SERVICE_URL;
   const secret = process.env.PIZZAOS_PROXY_SECRET;
@@ -7,7 +8,7 @@ export async function getExperienceMode(cookieHeader: string, requestOrigin?: st
   if (!endpoint || !secret || !origin) return "live";
   try {
     const response = await fetch(new URL("/api/pilot/auth/mode", endpoint), {
-      headers: { cookie: cookieHeader, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
+      headers: { ...await proxyNetwork(secret, source), cookie: cookieHeader, "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": origin },
       cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000)
     });
     if (!response.ok) return "live";

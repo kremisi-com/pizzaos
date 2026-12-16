@@ -28,7 +28,7 @@ jobs:
       - run: pnpm --filter "./apps/*" lint
       - run: pnpm --filter "./apps/*" typecheck
       - run: pnpm exec tsc --project tests/fixtures/tsconfig.json --noEmit
-      - run: pnpm exec vitest run apps/ packages/ --maxWorkers=2 --testTimeout=15000
+      - run: pnpm exec vitest run apps/ packages/ tests/ --maxWorkers=2 --testTimeout=15000
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e:pilot
       - if: failure()

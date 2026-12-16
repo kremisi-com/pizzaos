@@ -9,6 +9,6 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, ref
 export default async function AssistedCartPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
-    || !await isStorefrontHost((await headers()).get("host"))) notFound();
+    || !await isStorefrontHost(await headers())) notFound();
   return <AssistedCartScreen key={id} id={id} />;
 }

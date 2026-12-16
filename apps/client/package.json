@@ -14,6 +14,7 @@
     "@googlemaps/js-api-loader": "^2.1.3",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
+    "@pizzaos/proxy-network": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",
     "@pizzaos/realtime": "workspace:*",
     "@pizzaos/ui": "workspace:*",

@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
-import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
+import { proxyNetwork } from "@pizzaos/proxy-network";
 import { resolveClientHost } from "@/composition/ordering-host";
 
 export const runtime = "nodejs";
@@ -11,7 +10,7 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const endpoint = process.env.PIZZAOS_SERVICE_URL;
   const secret = process.env.PIZZAOS_PROXY_SECRET;
   if (!endpoint || !secret) return Response.json({ code: "service_unavailable", message: "Servizio ordini non configurato." }, { status: 503 });
-  const host = await resolveClientHost(request.headers.get("host"), request.nextUrl.origin);
+  const host = await resolveClientHost(request.headers, request.nextUrl.origin);
   if (!host) return Response.json({ code: "not_found", message: "Sito ordini non configurato." }, { status: 404 });
   const publicOrigin = host.origin;
   const suppliedOrigin = request.headers.get("origin");
@@ -23,10 +22,7 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const targetPath = (path[0] === "auth" ? "/api/pilot/" : "/") + path.map(encodeURIComponent).join("/");
   const target = new URL(targetPath, endpoint);
   if (!menuTelemetry) target.search = new URL(request.url).search;
-  const headers = new Headers({ "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
-  // Vercel overwrites this platform header. Never trust browser-supplied forwarding/network headers.
-  const platformIp = !menuTelemetry && process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
-  if (platformIp && isIP(platformIp)) headers.set("x-pizzaos-client-network", createHmac("sha256", secret).update(`group-network:${platformIp}`).digest("hex"));
+  const headers = new Headers({ ...(!menuTelemetry ? await proxyNetwork(secret, request.headers) : {}), "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
   for (const name of menuTelemetry ? ["content-type"] : ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   const session=request.headers.get("x-pizzaos-checkout-session");
   if(session && /^[a-f0-9-]{36}$/.test(session) && /^\/v1\/pilot\/(quote|checkouts|groups\/[^/]+\/(quote|checkout))$/.test(targetPath))

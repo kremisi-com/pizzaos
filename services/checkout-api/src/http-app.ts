@@ -124,8 +124,6 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   const diagnostics = options.diagnostics ?? createDiagnostics();
   const app = Fastify({ loggerInstance: diagnostics.logger as FastifyBaseLogger, logController: new LogController({ disableRequestLogging: true }), requestIdHeader: false, genReqId: () => randomUUID(), bodyLimit: 1024 * 1024 });
   const service = options.service;
-  registerRequestLimits(app, options);
-  registerCustomerContactRoutes(app, options);
   const starts = new WeakMap<FastifyRequest, number>();
   const sites = options.orderingSites;
   const requestSites = new WeakMap<FastifyRequest, OrderingSite>();
@@ -145,6 +143,8 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     }
     diagnostics.run({ operation: "http_request", requestId: request.id, method: request.method, route: request.routeOptions.url ?? "/unknown" }, () => demandContext(request.headers["x-pizzaos-checkout-session"],request.routeOptions.url??"",done));
   });
+  registerRequestLimits(app, options);
+  registerCustomerContactRoutes(app, options);
   app.addHook("onResponse", async (request, reply) => {
     await finishDemand(reply.statusCode);
     diagnostics.record("http_completed", { operation: "http_request", requestId: request.id, method: request.method,

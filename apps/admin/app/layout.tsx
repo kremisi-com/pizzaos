@@ -4,7 +4,7 @@ import type { CSSProperties, ReactElement, ReactNode } from "react";
 import "./globals.css";
 import { GoogleTag } from "./google-tag";
 import { MicrosoftClarity } from "./microsoft-clarity";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getExperienceMode } from "@/composition/session-mode";
 import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
@@ -27,7 +27,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
 {
   const surface = "admin";
   const host = await getRequestOperationalHost();
-  const demo = host?.surface === "admin" && await getExperienceMode((await cookies()).toString(), host.origin) === "demo";
+  const demo = host?.surface === "admin" && await getExperienceMode(await headers(), (await cookies()).toString(), host.origin) === "demo";
 
   return (
     <html lang="it">

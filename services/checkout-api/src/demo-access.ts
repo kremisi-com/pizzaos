@@ -45,7 +45,8 @@ function validHandoff(pass: string, origin: string, secret: string): boolean {
 /** Separate, origin-bound demo identity. It never creates a production actor or queries persistence. */
 export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string } }) {
   const salt = createHmac("sha256", options.secret).update("pizzaos/demo/session").digest();
-  const key = options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
+  const verifier = options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
+  const key = createHmac("sha256", options.secret).update("pizzaos/demo/signature").update(verifier).digest();
   const enabled = Boolean(options.password);
   const name = (purpose: Purpose, origin: string) => `${origin.startsWith("https:") ? "__Host-" : ""}pizzaos.demo-${purpose}`;
   const signature = (payload: string) => createHmac("sha256", key).update(payload).digest("base64url");
@@ -121,7 +122,7 @@ export function createDemoAccess(options: { secret: string; password?: string; h
       return redirect("/accesso");
     }
     if (!enabled || (form.get("email") ?? "").trim().toLowerCase() !== DEMO_EMAIL ||
-      !timingSafeEqual(await deriveKey(form.get("password") ?? "", salt), key)) {
+      !timingSafeEqual(await deriveKey(form.get("password") ?? "", salt), verifier)) {
       return redirect(signInError);
     }
     return startSession(pocEntry ? "/poc" : "/");

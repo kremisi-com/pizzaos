@@ -3,6 +3,6 @@ import { checkOrderingSite, resolveClientHost } from "@/composition/ordering-hos
 import { headers } from "next/headers";
 
 export default async function CustomerOrdersPage() {
-  const host = await resolveClientHost((await headers()).get("host"));
-  return <CustomerOrdersShell followOnly={host?.storefront && (host.site ?? await checkOrderingSite(host.origin)) === "hidden"} />;
+  const host = await resolveClientHost(await headers());
+  return <CustomerOrdersShell followOnly={host?.storefront && (host.site ?? await checkOrderingSite(host.origin, await headers())) === "hidden"} />;
 }

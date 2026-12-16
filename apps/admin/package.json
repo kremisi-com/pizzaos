@@ -14,6 +14,7 @@
     "@pizzaos/realtime": "workspace:*",
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
+    "@pizzaos/proxy-network": "workspace:*",
     "@pizzaos/routing": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",
     "@pizzaos/ui": "workspace:*",

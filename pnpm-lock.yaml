@@ -89,6 +89,9 @@ importers:
       '@pizzaos/mock-data':
         specifier: workspace:*
         version: link:../../packages/mock-data
+      '@pizzaos/proxy-network':
+        specifier: workspace:*
+        version: link:../../packages/proxy-network
       '@pizzaos/realtime':
         specifier: workspace:*
         version: link:../../packages/realtime
@@ -156,6 +159,9 @@ importers:
       '@pizzaos/mock-data':
         specifier: workspace:*
         version: link:../../packages/mock-data
+      '@pizzaos/proxy-network':
+        specifier: workspace:*
+        version: link:../../packages/proxy-network
       '@pizzaos/realtime':
         specifier: workspace:*
         version: link:../../packages/realtime
@@ -254,6 +260,19 @@ importers:
       '@pizzaos/domain':
         specifier: workspace:*
         version: link:../domain
+    devDependencies:
+      '@pizzaos/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@pizzaos/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+
+  packages/proxy-network:
+    dependencies:
+      ipaddr.js:
+        specifier: 2.5.0
+        version: 2.5.0
     devDependencies:
       '@pizzaos/eslint-config':
         specifier: workspace:*

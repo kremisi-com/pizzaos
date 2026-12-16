@@ -321,7 +321,7 @@ Abilitare esplicitamente `ORDER_PUSH_ENABLED=true` e configurare `ORDER_PUSH_VAP
 
 Prima del rilascio applicare `pnpm --filter @pizzaos/checkout-api migrate`: la migrazione estende in modo additivo il vincolo dei tipi di job per includere `push`, senza eliminare code esistenti. Nessuna tabella aggiuntiva per iscrizioni o messaggi. Usare chiavi e origini dell’ambiente corretto e provare una push reale su dispositivi consentiti. L’implementazione e i test locali non attestano pubblicazione o consegna remota.
 
-Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-push.contract.test.ts services/checkout-api/src/order-push.http.test.ts services/checkout-api/src/order-push.auth.test.ts services/checkout-api/src/order-push.sender.test.ts --maxWorkers=2 --minWorkers=1`; provider e sessioni sono iniettati, senza invii remoti.
+Verifica locale dedicata: `pnpm exec vitest run services/checkout-api/src/order-push.contract.test.ts services/checkout-api/src/order-push.http.test.ts services/checkout-api/src/order-push.auth.test.ts services/checkout-api/src/order-push.sender.test.ts --maxWorkers=2`; provider e sessioni sono iniettati, senza invii remoti.
 
 ## Immagine header delle sedi
 

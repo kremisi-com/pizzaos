@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
-import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
+import { proxyNetwork } from "@pizzaos/proxy-network";
 import { resolveOperationalHost } from "../../../../src/composition/operational-host";
 
 export const runtime = "nodejs";
@@ -24,10 +23,7 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const targetPath = (path[0] === "auth" ? "/api/pilot/" : "/") + path.map(encodeURIComponent).join("/");
   const target = new URL(targetPath, endpoint);
   target.search = new URL(request.url).search;
-  const headers = new Headers({ "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
-  // Vercel overwrites this platform header. Never trust browser-supplied forwarding/network headers.
-  const platformIp = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
-  if (platformIp && isIP(platformIp)) headers.set("x-pizzaos-client-network", createHmac("sha256", secret).update(`group-network:${platformIp}`).digest("hex"));
+  const headers = new Headers({ ...await proxyNetwork(secret, request.headers), "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
   for (const name of ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   if (suppliedOrigin) headers.set("origin", suppliedOrigin);
   try {

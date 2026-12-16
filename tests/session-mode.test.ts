@@ -20,7 +20,7 @@ describe.each([{ name: "client", getExperienceMode: clientMode }, { name: "admin
   it.each(["", "authjs.session-token=real-session", "unrelated=1", "pizzaos.demo-session-spoof=fake"])("returns live without a demo cookie: %s", async (cookie) => {
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     vi.stubEnv("PIZZAOS_MODE", "demo");
-    expect(await getExperienceMode(cookie)).toBe("live");
+    expect(await getExperienceMode(new Headers(), cookie)).toBe("live");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -31,7 +31,7 @@ describe.each([{ name: "client", getExperienceMode: clientMode }, { name: "admin
       forwarded = new Request(input, init); options = init;
       return new Response(JSON.stringify({ mode: "demo" }), { status: 200, headers: { "content-type": "application/json" } });
     }));
-    expect(await getExperienceMode(cookie)).toBe("demo");
+    expect(await getExperienceMode(new Headers(), cookie)).toBe("demo");
     expect(forwarded?.url).toBe(`${serviceOrigin}/api/pilot/auth/mode`);
     expect(forwarded?.headers.get("cookie")).toBe(cookie);
     expect(forwarded?.headers.get("x-pizzaos-origin")).toBe(appOrigin);
@@ -42,12 +42,12 @@ describe.each([{ name: "client", getExperienceMode: clientMode }, { name: "admin
 
   it.each([{ mode: "live" }, {}, { mode: "DEMO" }, { mode: true }, { active: true }, null])("fails closed for unverified mode payload %j", async (body) => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })));
-    expect(await getExperienceMode(demoCookie)).toBe("live");
+    expect(await getExperienceMode(new Headers(), demoCookie)).toBe("live");
   });
 
   it.each([401, 403, 500, 503])("fails closed on upstream status %s even with a demo body", async (status) => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"mode":"demo"}', { status })));
-    expect(await getExperienceMode(demoCookie)).toBe("live");
+    expect(await getExperienceMode(new Headers(), demoCookie)).toBe("live");
   });
 
   it("fails closed on upstream redirect, malformed JSON and network error", async () => {
@@ -56,13 +56,13 @@ describe.each([{ name: "client", getExperienceMode: clientMode }, { name: "admin
       .mockResolvedValueOnce(new Response("not JSON", { status: 200 }))
       .mockRejectedValueOnce(new Error("Service unavailable"));
     vi.stubGlobal("fetch", fetch);
-    for (let attempt = 0; attempt < 3; attempt++) expect(await getExperienceMode(demoCookie)).toBe("live");
+    for (let attempt = 0; attempt < 3; attempt++) expect(await getExperienceMode(new Headers(), demoCookie)).toBe("live");
   });
 
   it.each(["PIZZAOS_SERVICE_URL", "PIZZAOS_PROXY_SECRET", "PIZZAOS_APP_ORIGIN"])("fails closed before fetching when %s is absent", async (name) => {
     vi.stubEnv(name, "");
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
-    expect(await getExperienceMode(demoCookie)).toBe("live");
+    expect(await getExperienceMode(new Headers(), demoCookie)).toBe("live");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

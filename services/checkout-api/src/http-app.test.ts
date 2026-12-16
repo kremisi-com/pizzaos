@@ -149,7 +149,8 @@ describe("quote del confine HTTP", () => {
       expect(concurrent.map(r => r.statusCode).sort()).toEqual([200, 429]);
       const rejected = concurrent.find(r => r.statusCode === 429)!;
       expect(rejected.headers["retry-after"]).toBe("60");
-      expect(rejected.json()).toMatchObject({ code: "rate_limited" });
+      expect(rejected.headers["x-request-id"]).toBeTruthy();
+      expect(rejected.json()).toMatchObject({ code: "rate_limited", requestId: rejected.headers["x-request-id"] });
       expect((await app.inject("/mcp")).statusCode).toBe(200);
       expect((await app.inject("/mcp")).statusCode).toBe(429);
       expect((await app.inject("/api/pilot/auth/demo")).statusCode).toBe(200);

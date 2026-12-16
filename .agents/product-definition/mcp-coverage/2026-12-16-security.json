@@ -2,25 +2,110 @@
   "schemaVersion": 1,
   "decisions": [
     {
-      "tools": [],
       "feature": "Bonifica delle dipendenze, accesso demo e quote HTTP",
+      "tools": [],
       "coverage": "deferred",
+      "reason": "Controlli interni applicati anche alle richieste MCP, senza nuove operazioni o variazioni dei permessi dei tool.",
       "changes": [
         {
           "path": "apps/admin/app/api/pilot/[...path]/route.ts",
-          "digest": "0f5aa48924e75c9c0d7afa6e88aa4d2e2ba8b16a1087c3e47775b8038a8d6c35"
+          "digest": "f85639b4bd911d0b5fade1e4d624b5e6888fa8395f2540b36289e49aac6464fc"
+        },
+        {
+          "path": "apps/admin/app/layout.tsx",
+          "digest": "24faf9d230f4c18537fb71e4312b049fe2afaf1bc4dd77b35ee320ea5b2047a2"
+        },
+        {
+          "path": "apps/admin/app/page.tsx",
+          "digest": "6e7d11fbe2b018033c393e71bc473e10b2461edc1a0023af89171f2dbbf41491"
+        },
+        {
+          "path": "apps/admin/app/poc/page.tsx",
+          "digest": "406c6f44368380d7e6285b573293e57ef9c709ab8c49d462362d992ad8259a6a"
         },
         {
           "path": "apps/admin/package.json",
-          "digest": "f7fd62ebbc8f5890389ec6f011926ceb2dd54ac9198903dd35a4687d67d7a1e2"
+          "digest": "c9a76765c95b7f34ca6b8a4c35b412668f408c0f984cb3c3efdeb55d3cf21e27"
+        },
+        {
+          "path": "apps/admin/src/composition/mcp-oauth-proxy.ts",
+          "digest": "b6334800c121b08280f35cda6717d2eea24376a9e732cefc2b4ad03dd4ab249d"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-access.ts",
+          "digest": "f88fc57c2236cd90ae14ff9e47055f1a9ee90adcb486e522ba4ace46b6372beb"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-registration-access.ts",
+          "digest": "00a7ea5e1f8e635599c2d70419e285623aa254a7034af4dd9bf2226645897488"
+        },
+        {
+          "path": "apps/admin/src/composition/session-mode.ts",
+          "digest": "464392eb76dc559dd3f1f0505d9239363d764d19d895b77d20901beaad6900fd"
+        },
+        {
+          "path": "apps/client/app/accesso/page.tsx",
+          "digest": "8e9acc3dbf560902aa8eed8da1365649ea06a2827f958ca50b5b0f47b92d603d"
         },
         {
           "path": "apps/client/app/api/pilot/[...path]/route.ts",
-          "digest": "0f44d2a276cd16b150c98b8d747ed79a6e1741236ff4e89238ff10317887720f"
+          "digest": "1da86fefd81076e2dc57b65bca54d3ee270cee0dc7e2ae5f664c0b7d946f45c1"
+        },
+        {
+          "path": "apps/client/app/layout.tsx",
+          "digest": "e7938a679fb71e8ed48bd850fd7d3a3ca78c4a6d67d7bcfc65e074b4aaa6d993"
+        },
+        {
+          "path": "apps/client/app/ordina/carrello/assistito/[id]/page.tsx",
+          "digest": "7be361c102753c5af472f4727d24fb28ed6ac9d2cd862e7a8a23bc452b8d34d1"
+        },
+        {
+          "path": "apps/client/app/ordina/carrello/page.tsx",
+          "digest": "593a3f8e22f0be0896dfb72b933491a7afd36e89bdca20d06634719424cdc69c"
+        },
+        {
+          "path": "apps/client/app/ordina/checkout/page.tsx",
+          "digest": "2ffcd5b7846c3a78a5d49096b20b7c22b86230f990b8f6a6aa20a10f72e1476c"
+        },
+        {
+          "path": "apps/client/app/ordina/gruppo/[id]/page.tsx",
+          "digest": "8f91e7dc42f7ad8c5120d25af10ac0e91d9b7c9fc033ddfcba9d1ff17047aa77"
+        },
+        {
+          "path": "apps/client/app/ordina/gruppo/page.tsx",
+          "digest": "728ca5c1299b533a73a55d45f096b2b980242db53d1519950223ee98ff14c6ca"
+        },
+        {
+          "path": "apps/client/app/ordina/ordini/page.tsx",
+          "digest": "fde3f2613f7f0042e5a09764ab3cb92c5d515c306e64c73d9bce456b9a72ec23"
+        },
+        {
+          "path": "apps/client/app/ordina/page.tsx",
+          "digest": "833ed50ffc1548e225334842c5ea0b8a06d69d6346e55d54206de963a8fb3afd"
+        },
+        {
+          "path": "apps/client/app/page.tsx",
+          "digest": "c0e4b179a50551747da9a1a6fcf8d36f026f43d570b507a5b61f52ebed49cb6e"
+        },
+        {
+          "path": "apps/client/app/poc/page.tsx",
+          "digest": "18f4b209900f0a6752ecb2922d4cf092eb40ad755a59615d9f6097a22b3456c5"
         },
         {
           "path": "apps/client/package.json",
-          "digest": "823b2bfbe4d4a696d07d0dab3513c28faab229efadcdc1322810db7ac08ee1e4"
+          "digest": "3dee83acd64bc3876f63cc0a5efc91c058a2beaf28ac5a6c6ec00e40ae5ee2c8"
+        },
+        {
+          "path": "apps/client/src/composition/customer-oauth-proxy.ts",
+          "digest": "23808aa620143e3773ab2b5c5a55ae00093a1a0fedab74760c06e2cdc7f5bba9"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-host.ts",
+          "digest": "e3894d62fcf376b3923c5788d50e4adcf89a457f517efde890912dc7baa567b1"
+        },
+        {
+          "path": "apps/client/src/composition/session-mode.ts",
+          "digest": "d23c81f5c404d4e2b42bffff37e8d0a9d7e63b78ceb6f1989f9b2581b22ab62c"
         },
         {
           "path": "apps/landing/package.json",
@@ -31,12 +116,20 @@
           "digest": "96947881b7b7429734635fac967b049059c54dfd00091a7a29f765dc1d92b432"
         },
         {
+          "path": "packages/proxy-network/package.json",
+          "digest": "26ee7f5e1a7e71e1d610903ed09689f5137a57920c3ac5a85cc8bfb86562f72c"
+        },
+        {
+          "path": "packages/proxy-network/src/index.ts",
+          "digest": "2847e0e7584508591450f6c4f9ef602ca7a990884a03870b1ff30a9bc78a7a3f"
+        },
+        {
           "path": "services/checkout-api/package.json",
           "digest": "80714504817820afe226568ae4539734b306d997f08123885ef5ce0065fe15f2"
         },
         {
           "path": "services/checkout-api/src/demo-access.ts",
-          "digest": "b0a8835174f81a7e70fedb12f250a7bd9c4be6be6c3c7081ba0bb0b623da3834"
+          "digest": "bbef3d19ee862acdb4645fa3f6f2f50127e15fc1786f3384f229c03607b4e127"
         },
         {
           "path": "services/checkout-api/src/group/group-service.ts",
@@ -44,7 +137,7 @@
         },
         {
           "path": "services/checkout-api/src/http-app.ts",
-          "digest": "07f13bbd0fb04c74fdc72facc41c59f5c377861bde8c36b18162a96b201bad59"
+          "digest": "7738813124ca134bf6152c563f3dc7a34d0b47e4c3beafcdd86dd33c5d84617e"
         },
         {
           "path": "services/checkout-api/src/request-limits.ts",
@@ -58,8 +151,7 @@
           "path": "services/checkout-api/src/runtime.ts",
           "digest": "20cfd770e4affdfe69d259ef1430869f93b615f02d38f6fa4408280e75f81e21"
         }
-      ],
-      "reason": "Controlli interni applicati anche alle richieste MCP, senza nuove operazioni o variazioni dei permessi dei tool."
+      ]
     }
   ]
 }

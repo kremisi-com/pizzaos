@@ -17,4 +17,6 @@ Restare su Next 15 e usare Vitest 4 con Vite compatibile, rimuovendo il vecchio 
 
 ## Contratto di ammissione HTTP
 
+Client e admin calcolano lo stesso identificativo opaco dalla rete di piattaforma per proxy, OAuth e letture di sessione server. La telemetria del menu conserva il vincolo di minimizzazione. I proxy inoltrano Retry-After e x-request-id. La chiave di firma demo usa un contesto separato dal verificatore della password.
+
 L'API Fastify possiede quattro contatori separati per rete e istanza, validi 60 secondi dal primo consumo. Configurazione positiva intera, altrimenti avvio negato. Un incremento sincrono per richiesta, anche rifiutata, prima dei gestori. Due concorrenti sull'ultimo posto ammettono una sola richiesta. Un esito incerto consuma comunque il posto, nessun retry automatico e nessun cambio delle precondizioni applicative. Rispondere 429 con Retry-After e senza mutazioni di dominio. Nessun aggiornamento dal browser. Chiavi dai soli proxy autorizzati o dal trasporto e, su Vercel, dal relativo header di piattaforma. Nessuna fiducia negli inoltri generici. Cache limitata, scadenza o nuova istanza azzerano lo stato, nessuna garanzia di quota globale. Non sostituisce le quote persistenti e le firme dei webhook. Verificare anche la separazione fra le quattro classi e il recupero a scadenza.
