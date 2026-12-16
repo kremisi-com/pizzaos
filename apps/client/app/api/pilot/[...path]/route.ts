@@ -35,7 +35,7 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   try {
     const response = await fetch(target, { method: request.method, headers, body: request.method === "GET" ? undefined : await request.arrayBuffer(), redirect: "manual", cache: "no-store", signal: request.signal });
     const output = new Headers();
-    for (const name of ["content-type", "location", "x-accel-buffering", "x-request-id", "x-content-type-options"]) { const value = response.headers.get(name); if (value) output.set(name, value); }
+    for (const name of ["content-type", "location", "x-accel-buffering", "retry-after", "x-request-id", "x-content-type-options"]) { const value = response.headers.get(name); if (value) output.set(name, value); }
     if (!menuTelemetry) for (const cookie of response.headers.getSetCookie()) output.append("set-cookie", cookie);
     const menuImage = request.method === "GET" && response.ok && ["menu-images", "logo-images", "header-images"].includes(path[4]) && path.length === 6;
     output.set("cache-control", menuImage ? response.headers.get("cache-control") ?? "no-store" : "no-store");

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readRuntimeConfiguration } from "./runtime-config.js";
+import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
 import { createReconciliationWorker } from "./reconciliation-worker.js";
 
 // Every credential below is a deliberately fake fixture, never an account secret.
@@ -20,6 +21,15 @@ function validEnvironment(): Record<string, string | undefined> {
     STRIPE_WEBHOOK_SECRET: "whsec_explicitly_fake_runtime_fixture",
   };
 }
+
+it("richiede una corrispondenza esatta dell'origine di onboarding", () => {
+  const config = readRuntimeConfiguration(validEnvironment());
+  const origin = "https://admin.example.org";
+  expect(restaurantStripeConfiguration({ PIZZAOS_ONBOARDING_ORIGIN: origin }, config).adminOrigin).toBe(origin);
+  for (const value of [origin + ".invalid", origin + ":444", origin + "/path"]) {
+    expect(() => restaurantStripeConfiguration({ PIZZAOS_ONBOARDING_ORIGIN: value }, config)).toThrow("Origine");
+  }
+});
 
 const requiredFields = [
   "DATABASE_URL", "AUTH_SECRET", "PIZZAOS_PROXY_SECRET",

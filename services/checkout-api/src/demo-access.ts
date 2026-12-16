@@ -1,4 +1,10 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+
+function deriveKey(password: string, salt: Buffer) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, 32, (error, key) => error ? reject(error) : resolve(key));
+  });
+}
 
 const SESSION_SECONDS = 8 * 60 * 60;
 const HANDOFF_MILLISECONDS = 10 * 60 * 1000;
@@ -7,7 +13,9 @@ type Purpose = "session" | "csrf";
 interface Token { purpose: Purpose; origin: string; expires: number; nonce: string; }
 
 function equal(actual: string, expected: string): boolean {
-  return timingSafeEqual(createHash("sha256").update(actual).digest(), createHash("sha256").update(expected).digest());
+  const left = Buffer.from(actual);
+  const right = Buffer.from(expected);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 function cookieValues(header: string): Map<string, string> {
   return new Map(header.split(";").map(part => {
@@ -36,7 +44,8 @@ function validHandoff(pass: string, origin: string, secret: string): boolean {
 
 /** Separate, origin-bound demo identity. It never creates a production actor or queries persistence. */
 export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string } }) {
-  const key = createHash("sha256").update(`${options.secret}\0demo\0${options.password ?? ""}`).digest();
+  const salt = createHmac("sha256", options.secret).update("pizzaos/demo/session").digest();
+  const key = options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
   const enabled = Boolean(options.password);
   const name = (purpose: Purpose, origin: string) => `${origin.startsWith("https:") ? "__Host-" : ""}pizzaos.demo-${purpose}`;
   const signature = (payload: string) => createHmac("sha256", key).update(payload).digest("base64url");
@@ -111,7 +120,8 @@ export function createDemoAccess(options: { secret: string; password?: string; h
       for (const value of clearRealSessions(header, origin)) headers.append("set-cookie", value);
       return redirect("/accesso");
     }
-    if (!enabled || (form.get("email") ?? "").trim().toLowerCase() !== DEMO_EMAIL || !equal(form.get("password") ?? "", options.password ?? "")) {
+    if (!enabled || (form.get("email") ?? "").trim().toLowerCase() !== DEMO_EMAIL ||
+      !timingSafeEqual(await deriveKey(form.get("password") ?? "", salt), key)) {
       return redirect(signInError);
     }
     return startSession(pocEntry ? "/poc" : "/");

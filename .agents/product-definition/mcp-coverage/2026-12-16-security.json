@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "tools": [],
+      "feature": "Bonifica delle dipendenze, accesso demo e quote HTTP",
+      "coverage": "deferred",
+      "changes": [
+        {
+          "path": "apps/admin/app/api/pilot/[...path]/route.ts",
+          "digest": "0f5aa48924e75c9c0d7afa6e88aa4d2e2ba8b16a1087c3e47775b8038a8d6c35"
+        },
+        {
+          "path": "apps/admin/package.json",
+          "digest": "f7fd62ebbc8f5890389ec6f011926ceb2dd54ac9198903dd35a4687d67d7a1e2"
+        },
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "0f44d2a276cd16b150c98b8d747ed79a6e1741236ff4e89238ff10317887720f"
+        },
+        {
+          "path": "apps/client/package.json",
+          "digest": "823b2bfbe4d4a696d07d0dab3513c28faab229efadcdc1322810db7ac08ee1e4"
+        },
+        {
+          "path": "apps/landing/package.json",
+          "digest": "047b69e4e5e22a21d8adc676f263c4a000220b8b5cc9cfba9a4500cf9825847a"
+        },
+        {
+          "path": "packages/mock-data/src/ingredients.ts",
+          "digest": "96947881b7b7429734635fac967b049059c54dfd00091a7a29f765dc1d92b432"
+        },
+        {
+          "path": "services/checkout-api/package.json",
+          "digest": "80714504817820afe226568ae4539734b306d997f08123885ef5ce0065fe15f2"
+        },
+        {
+          "path": "services/checkout-api/src/demo-access.ts",
+          "digest": "b0a8835174f81a7e70fedb12f250a7bd9c4be6be6c3c7081ba0bb0b623da3834"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "9db0f2ac4b18688ac7242e6bd537f643808d1ccbdbb1764e89cce47680323137"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "07f13bbd0fb04c74fdc72facc41c59f5c377861bde8c36b18162a96b201bad59"
+        },
+        {
+          "path": "services/checkout-api/src/request-limits.ts",
+          "digest": "4fb2ff8ea3a03c7c9d02181977640a3d22f1f7aa1d28d760a946034c02f8bebf"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/configuration.ts",
+          "digest": "7585e157a9d15ff3cffa6c50a41f8f7dc40bc93f2086f24353667a1d0429eb2a"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "20cfd770e4affdfe69d259ef1430869f93b615f02d38f6fa4408280e75f81e21"
+        }
+      ],
+      "reason": "Controlli interni applicati anche alle richieste MCP, senza nuove operazioni o variazioni dei permessi dei tool."
+    }
+  ]
+}

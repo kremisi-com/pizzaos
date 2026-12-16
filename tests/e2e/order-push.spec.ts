@@ -37,7 +37,7 @@ async function prepareBrowser(page: Page) {
     registrations++;
     const body = route.request().postDataJSON() as { storeId: string; subscription: { endpoint: string } };
     expect(body.storeId).toBe("roma");
-    expect(body.subscription.endpoint).toContain("fcm.googleapis.com");
+    expect(new URL(body.subscription.endpoint).origin).toBe("https://fcm.googleapis.com");
     subscribed = true;
     await route.fulfill({ status: 204 });
   });
@@ -97,7 +97,7 @@ test("l'invio individuale propone le notifiche e solo Ok richiede il consenso", 
     await expect.poll(() => probe.registrations()).toBe(1);
     await expect(page.locator("html")).toHaveAttribute("data-native-requests", "1");
     await expect(page.getByText(banner, { exact: true })).toHaveCount(0);
-    expect(await page.evaluate(() => Object.values(localStorage).some(value => value.includes("fcm.googleapis.com")))).toBe(false);
+    expect(await page.evaluate(() => Object.values(localStorage).some(value => /fcm[.]googleapis[.]com/i.test(value)))).toBe(false);
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/"))?.active?.state)).toBe("activated");
     await expect.poll(() => registrations.get(`${origin}/`)).toBeTruthy();
     const orderHref = await page.getByRole("link", { name: "Segui l'ordine", exact: true }).getAttribute("href");

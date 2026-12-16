@@ -1,3 +1,4 @@
+import { requestLimits } from "./request-limits";
 import { registerOrderPushRoutes } from "./order-push/http";
 import { registerStorePromotionRoutes } from "./store-promotions/http";
 import Stripe from "stripe";
@@ -97,7 +98,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       publicMcpRoutes.add(customerMcpPath);
       publicMcpRoutes.add(customerMcpMetadataPath);
     }
-    const app = buildOrderingApp({ service, ...auth, mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
+    const app = buildOrderingApp({ service, ...auth, requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
       customerContacts: createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,

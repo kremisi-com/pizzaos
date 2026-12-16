@@ -1,3 +1,4 @@
+import { registerRequestLimits, type requestLimits } from "./request-limits";
 import { isStoreClientPalette } from "./store-client-palette";
 import { attachOfferPrincipals, offerPrincipals } from "./store-promotions/state";
 import { offerGuestCapability } from "./store-promotions/http";
@@ -25,6 +26,7 @@ import { storeAddressLimit } from "./store-address";
 import { authorizeOrderingSiteRoute, findOrderingSite, orderingSubdomainForOrigin, type OrderingSite, type OrderingSites } from "./ordering-sites";
 
 export interface OrderingHttpOptions {
+  requestLimits?: ReturnType<typeof requestLimits>;
   service: OrderingService;
   authenticate: (request: FastifyRequest) => Promise<IndividualActor | null>;
   authorizeProxy?: (request: FastifyRequest) => boolean;
@@ -122,6 +124,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   const diagnostics = options.diagnostics ?? createDiagnostics();
   const app = Fastify({ loggerInstance: diagnostics.logger as FastifyBaseLogger, logController: new LogController({ disableRequestLogging: true }), requestIdHeader: false, genReqId: () => randomUUID(), bodyLimit: 1024 * 1024 });
   const service = options.service;
+  registerRequestLimits(app, options);
   registerCustomerContactRoutes(app, options);
   const starts = new WeakMap<FastifyRequest, number>();
   const sites = options.orderingSites;

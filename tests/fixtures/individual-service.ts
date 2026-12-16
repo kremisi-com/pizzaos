@@ -233,7 +233,7 @@ if (orderingDomain) app.patch<{ Params: { id: string }; Body: { expectedRevision
     if (!actor || !(await service.session(actor)).superadmin) return reply.code(403).send({ code: "forbidden" });
     const { expectedRevision, hidden } = request.body;
     return repository.transact(value => {
-      const current = value.stores[request.params.id];
+      const current = Object.hasOwn(value.stores, request.params.id) ? value.stores[request.params.id] : undefined;
       if (!current) throw new OrderingError("not_found", "Sede non trovata.");
       if ((current.siteVisibility?.revision ?? "0") !== expectedRevision) throw new OrderingError("revision_conflict", "La visibilità è cambiata.");
       const visibility = { hidden, revision: randomUUID() };

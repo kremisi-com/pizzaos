@@ -4,6 +4,8 @@ La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata se
 
 ## Accesso alla demo
 
+La chiave di sessione demo è derivata con scrypt dalla password e da un sale legato al segreto server. Una rotazione invalida i cookie demo precedenti. Il pass della landing ha una firma distinta. La prima pubblicazione della nuova derivazione richiede un nuovo accesso alle demo già aperte.
+
 Dopo il successo del form demo o prova gratuita, la landing presenta due pulsanti che aprono il rispettivo POC senza chiedere la password. Il servizio verifica origine e pass destinato all'host. Il pass è valido dieci minuti e viaggia nel corpo del POST. Le richieste di contatto mantengono il loro flusso.
 
 Cliente e operatore possono anche aprire direttamente `/poc` sul rispettivo dominio. Senza una sessione demo valida vedono la password dedicata e il collegamento all'area ordinaria. Dopo l'accesso vedono la demo esistente, con dati fittizi, reset e carta simulata. La sessione vale soltanto sull'host su cui è stata aperta. L'uscita revoca la sessione nel browser e apre l'accesso ordinario. Il rider usa il suo dominio operativo.

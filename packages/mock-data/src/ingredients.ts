@@ -35,7 +35,7 @@ export function createIngredientFromName(name: string): Ingredient
     };
   }
 
-  const fallbackId = `ingredient-${trimmedName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+  const fallbackId = `ingredient-${(trimmedName.toLowerCase().match(/[a-z0-9]+/g) ?? []).join("-")}`;
 
   return {
     id: fallbackId,

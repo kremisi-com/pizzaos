@@ -1,5 +1,5 @@
 import {snapshotOven} from "../oven-capacity";
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualLine } from "@pizzaos/domain";
 import { restrictedLine } from "../customer-classification";
 import type { GroupCanonicalContext, OrderingPayments, OrderingRepository, OrderingService, OrderingState, ProviderPayment } from "../ordering-contract";
@@ -202,9 +202,11 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   function nickname(group?: RecordGroup): string {
     const foods = ["Basilico", "Pomodoro", "Carciofo", "Peperone", "Rosmarino", "Oliva", "Rucola", "Mozzarella"];
     const moods = ["Allegro", "Felice", "Gentile", "Vivace", "Gioioso", "Solare", "Sorridente", "Curioso"];
-    const used = new Set(group?.participants.map(person => person.name)); const offset = randomBytes(2).readUInt16BE();
-    for (let i = 0; i < 64; i++) { const n = (offset + i) % 64; const name = `${foods[n % 8]} ${moods[Math.floor(n / 8)]}`; if (!used.has(name)) return name; }
-    return `${foods[offset % 8]} ${moods[Math.floor(offset / 8) % 8]}`;
+    const used = new Set(group?.participants.map(person => person.name));
+    const names = foods.flatMap(food => moods.map(mood => `${food} ${mood}`));
+    const available = names.filter(name => !used.has(name));
+    const choices = available.length ? available : names;
+    return choices[randomInt(choices.length)]!;
   }
   function records(state: GroupState) {
     return state.groups ??= {};

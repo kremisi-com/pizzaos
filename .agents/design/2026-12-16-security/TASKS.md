@@ -1,0 +1,2 @@
+- [x] **dependencies**: risoluzioni fuori dagli intervalli segnalati
+- [x] **codeql**: verifiche applicative, fixture e protezione HTTP

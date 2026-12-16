@@ -90,6 +90,12 @@ async function mode(app: FastifyInstance, cookie = "", appOrigin = origin) {
 }
 
 describe("demo session public authentication boundary", () => {
+  it("binds a demo session to the configured password across instances", async () => {
+    const { cookies } = await login(fixture().app);
+    expect(await mode(fixture().app, cookies.header)).toEqual({ mode: "demo" });
+    expect(await mode(fixture(password + "-rotated").app, cookies.header)).toEqual({ mode: "live" });
+  });
+
   it("returns to the dedicated POC entry only when requested explicitly", async () => {
     const { app } = fixture();
     expect((await login(app, { callbackUrl: "/poc" })).response.headers.location).toBe("/poc");
