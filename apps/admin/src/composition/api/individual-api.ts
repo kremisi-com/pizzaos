@@ -75,6 +75,7 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     additionQuote: (orderId, lines) => request(`/orders/${id(orderId)}/additions/quote`, "POST", { lines }),
     additions: (orderId, input) => request(`/orders/${id(orderId)}/additions`, "POST", input),
     searchStoreAddresses: (storeId, query) => request(`/stores/${id(storeId)}/address-search`, "POST", { query }),
+    suggestAllergens: (storeId, ingredientIds) => request(`/stores/${id(storeId)}/inventory/allergen-suggestions`, "POST", { ingredientIds }),
     saveInventory: (storeId, mutation) => request(`/stores/${id(storeId)}/inventory`, "PUT", mutation),
     saveProfile: (store, addressConfirmation) => request(`/stores/${id(store.id)}/profile`, "PUT", {
       ...store, addressConfirmation, protectedOrderDates: undefined, slots: store.orderSchedule ? [] : store.slots

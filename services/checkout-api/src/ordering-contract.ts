@@ -155,6 +155,7 @@ export interface OrderingService {
     status(actor: IndividualActor, storeId: string, requestId: string): Promise<InventoryReceipt | null>;
   };
   inventory?: {
+    names(actor: IndividualActor | null, storeId: string, ids: string[]): Promise<string[]>;
     save(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").InventoryMutation): Promise<IndividualStore>;
   };
   profile?: {

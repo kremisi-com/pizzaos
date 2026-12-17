@@ -1962,6 +1962,17 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
     },
     inventory: {
+      async names(actor, storeId, ids) {
+        const user = authenticated(actor);
+        identifier(storeId);
+        if (!Array.isArray(ids) || !ids.length || ids.length > 20 || new Set(ids).size !== ids.length) invalid("Selezione non valida.");
+        for (const id of ids) identifier(id);
+        return read(state => {
+          operator(state, user, storeId);
+          const store = getStore(state, storeId);
+          return ids.map(id => store.ingredients.find(item => item.id === id)?.name ?? fail("not_found", "Ingrediente non trovato."));
+        }, { kind: "stores", operation: "catalogs", storeIds: [storeId] });
+      },
       async save(actor, storeId, mutation) {
         const user = authenticated(actor);
         identifier(storeId);

@@ -42,6 +42,7 @@ export interface OrderingHttpOptions {
   deliveryAddressLocation?: DeliveryAddressLocation;
   beforeIndividualCart?: (request: FastifyRequest, cart: IndividualCart, actor: IndividualActor | null) => Promise<void>;
   menuImages?: MenuImages;
+  suggestAllergens?: import("./allergen-suggestions").SuggestAllergens;
   customerContacts?: CustomerContactRepository;
   assistedCarts?: { read(customerId: string, storeId: string, id: string): Promise<AssistedCartPreview | null> };
 }
@@ -426,6 +427,15 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   }
   if (service.inventory) {
     const inventory = service.inventory;
+    app.post<{ Params: { id: string }; Body: { ingredientIds: string[] } }>("/v1/pilot/stores/:id/inventory/allergen-suggestions", async (request, reply) => {
+      reply.header("cache-control", "no-store");
+      const actor = await authenticateOperator(request);
+      const ids = request.body?.ingredientIds;
+      const names = await inventory.names(actor, request.params.id, ids);
+      const foods = await options.suggestAllergens?.(request.params.id, names);
+      if (!foods) return reply.code(503).send({ code: "unavailable", message: "Generazione AI non disponibile." });
+      return ids.map((ingredientId, index) => ({ ingredientId, name: names[index], food: foods[index] ?? null }));
+    });
     app.put<{ Params: { id: string }; Body: import("@pizzaos/domain").InventoryMutation }>("/v1/pilot/stores/:id/inventory", async (request, reply) => {
       reply.header("cache-control", "no-store");
       return inventory.save(await options.authenticate(request), request.params.id, request.body);

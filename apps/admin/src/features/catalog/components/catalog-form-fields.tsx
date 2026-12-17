@@ -122,13 +122,15 @@ function AllergenSelect({ title, allergens, selected, onChange }: {
   </div>;
 }
 
-export function MenuFoodFields({ food, onChange }: {
+export function MenuFoodFields({ food, onChange, additional = [] }: {
+  additional?: string[];
   food?: MenuFoodInformation;
   onChange: (food: MenuFoodInformation) => void;
 }) {
   const declaration = food ?? { contains: [], mayContain: [] };
   const allergens = Array.from(new Map([
     ...MENU_ALLERGENS,
+    ...additional,
     ...declaration.contains,
     ...declaration.mayContain
   ].map(value => [menuAllergenKey(value), value])).values());

@@ -96,6 +96,16 @@ Una risposta di un editor dismesso non modifica selezione, catalogo o toast dell
 
 Copertura: `autosave-controller.contract.test.ts`, `autosave-hook.contract.test.tsx`, `store-configuration-concurrency.test.tsx`, `inventory-api-uncertainty.contract.test.ts` nell’admin. Le regole per aggiungere nuove scritture sono nel workflow AGENTS.md; il modulo generico non possiede regole commerciali o persistenza.
 
+### Allergeni AI
+
+In Magazzino, accanto all'ordine degli extra, **Allergeni AI** apre l'inventario completo della sede quando l'editor è pulito. Le righe mostrano nome e numero di dichiarazioni. Espandendole si vedono le due liste e, per gli omonimi, l'identificativo. La spunta a destra seleziona per ID. **Seleziona tutti** include anche gli ingredienti fuori filtro.
+
+**Genera Tramite AI** invia gruppi di massimo 20 ID. Il servizio autorizza l'operatore e recupera i nomi della sede. Solo i nomi indicizzati vengono inviati al modello. Il gestore confronta le dichiarazioni attuali con la sostituzione per Contiene e Può contenere, incluse le rimozioni. Verifica le informazioni con il fornitore e può correggerle. Una modifica revoca la verifica. Risposte incerte, vuote, incoerenti o mancanti richiedono verifica manuale e non cancellano dati.
+
+**Conferma e salva** invia un unico aggiornamento atomico delle righe modificate e verificate. Nome o dichiarazione cambiati invalidano la proposta. Una riga verificata invalidata blocca l'intero lotto. Chiudere prima della conferma non modifica il catalogo. Il salvataggio aggiorna il menu cliente come la modifica manuale. Un esito incerto richiede rilettura prima di ulteriori scritture. Il cambio sede isola le risposte tardive.
+
+Prove locali in inventory-ai.test.tsx, store-configuration-concurrency.test.tsx, inventory-writes.contract.test.ts, allergen-suggestions.test.ts e inventory-ai.spec.ts. La prova browser usa proposte simulate. Funzione riservata al pannello perché la revisione richiede confronto esplicito per ingrediente.
+
 ### Scritture mirate del Magazzino
 
 Il Magazzino invia un solo batch con i campi modificati, i rispettivi valori attesi, gli ingredienti nuovi e le eventuali posizioni degli extra. Non rilegge tutta la sede prima di scrivere e non risalva i campi del Profilo o il menu. Il servizio verifica permessi, precondizioni, validità e riserve nella stessa transazione dei writer degli ordini: un solo conflitto annulla tutto il batch.

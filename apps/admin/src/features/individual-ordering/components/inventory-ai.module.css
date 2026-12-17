@@ -1,0 +1,48 @@
+button.ai.ai {
+  gap: 8px;
+  background: linear-gradient(115deg, #7833d3, #4338ca);
+  color: white;
+  box-shadow: 0 3px 9px #4338ca2b;
+}
+.ai:hover:enabled { filter: brightness(1.09); }
+.tools { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; max-width: 100%; }
+.modal {
+  width: min(760px, 94vw);
+  max-height: 90dvh;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 26px);
+  color: var(--pizzaos-color-foreground);
+  background: var(--pizzaos-color-background-accent);
+  box-shadow: 0 20px 70px #17102e40;
+}
+.modal[open] { display: flex; flex-direction: column; gap: 12px; }
+.modal::backdrop { background: #19152d80; }
+.modal header, .modal footer, .modal .all, .modal .verify, .line {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
+}
+.modal h2, .modal p { margin: 0; }
+.modal p { font-size: .9rem; line-height: 1.5; }
+.modal h3 { margin: 0 0 6px; font-size: .92rem; }
+.modal footer { flex-wrap: wrap; }
+.modal input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #5934c5; cursor: pointer; }
+.list { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 4px; }
+.line { border-top: 1px solid var(--pizzaos-color-border); padding: 12px 0; }
+.line details { flex: 1; min-width: 0; }
+.line summary { cursor: pointer; font-weight: 600; }
+.line summary span { float: right; padding: 2px 10px; border-radius: 20px; background: #eeeaff; color: #482999; font-size: .84rem; }
+.line details[open] summary { margin-bottom: 10px; }
+.review { border: 1px solid var(--pizzaos-color-border); padding: 14px; border-radius: 12px; margin: 0 0 16px; min-width: 0; }
+.review legend { font-weight: 700; max-width: 100%; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-bottom: 10px; }
+.compare, .line details > div { font-size: .86rem; line-height: 1.9; }
+.tag { display: inline-block; margin-right: 5px; }
+.tag del, .tag ins { padding: 3px 6px; border-radius: 5px; }
+.tag del { background: #fee9e6; color: #942816; }
+.tag ins { background: #dbf8e6; color: #115836; text-decoration: none; }
+.modal .verify { justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 560px) {
+  .tools button { width: 100%; }
+  .modal[open] { max-height: 95dvh; }
+}

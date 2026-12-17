@@ -16,12 +16,20 @@ export interface IngredientChanges {
 
 export interface InventoryMutation {
   expectedRevision?: string;
-  updates: readonly { ingredientId: string; expectedUnit?: import("./measure").MeasureUnit; changes: IngredientChanges }[];
+  updates: readonly { ingredientId: string; expectedName?: string; expectedUnit?: import("./measure").MeasureUnit; changes: IngredientChanges }[];
   creations: readonly IndividualIngredient[];
   extraOrder?: readonly { ingredientId: string; expected: number | null; value: number }[];
 }
 
+export interface AllergenSuggestion {
+  ingredientId: string;
+  name: string;
+  /** Null requires manual investigation and must never clear a declaration. */
+  food: MenuFoodInformation | null;
+}
+
 export interface InventoryApi {
+  suggestAllergens(storeId: string, ingredientIds: string[]): Promise<AllergenSuggestion[]>;
   saveInventory(storeId: string, mutation: InventoryMutation): Promise<IndividualStore>;
 }
 

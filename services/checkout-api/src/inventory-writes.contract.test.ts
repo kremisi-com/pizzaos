@@ -27,8 +27,8 @@ function initial(): IndividualStore {
     products: [{ id: 'pizza', name: 'Pizza', description: '', priceCents: 800, available: true, allergens: [], ingredients: { farina: 1 }, options: [] }],
     slots: [{ id: 'slot', startsAt: '2030-01-01T19:00:00Z', capacity: 30 }], deliveryBands: [] };
 }
-function serviceFor(repository: OrderingRepository) {
-  return createOrderingService({ repository, superadminEmails: [owner.email], now: () => new Date('2030-01-01T12:00:00Z'),
+function serviceFor(repository: OrderingRepository, activateOrderCalendar = false) {
+  return createOrderingService({ repository, activateOrderCalendar, superadminEmails: [owner.email], now: () => new Date('2030-01-01T12:00:00Z'),
     payments: { create: async () => ({ id: 'intent', status: 'paid' }), read: async id => ({ id, status: 'paid' }), cancel: async id => ({ id, status: 'cancelled' }), refund: async () => ({ id: 'refund', status: 'succeeded' }), readRefund: async id => ({ id, status: 'succeeded' }) } });
 }
 async function setup(repository?: OrderingRepository) {
@@ -170,6 +170,43 @@ const invalid: [string, unknown][] = [
   ['ordine duplicato', { updates: [], creations: [], extraOrder: [{ ingredientId: 'farina', expected: null, value: 0 }, { ingredientId: 'farina', expected: null, value: 1 }] }],
 ];
 describe('Magazzino e Profilo: HTTP rigoroso', () => {
+  it('limita la generazione alla sede operatore e non modifica il catalogo', async () => {
+    const f = await setup();
+    const before = await f.snapshot();
+    let actor = customer;
+    const calls: string[][] = [];
+    const app = buildOrderingApp({ service: serviceFor(f.repo, true), authenticate: async () => actor,
+      suggestAllergens: async (_, names) => { calls.push(names); return [{ contains: ['Glutine'], mayContain: [] }, null]; } });
+    const post = (ingredientIds: string[]) => app.inject({ method: 'POST', url: '/v1/pilot/stores/roma/inventory/allergen-suggestions', payload: { ingredientIds } });
+    try {
+      expect((await post(['farina'])).statusCode).toBe(403);
+      actor = operator;
+      for (const ids of [[], ['farina', 'farina'], ['estraneo'], Array.from({ length: 21 }, (_, i) => String(i))]) {
+        expect((await post(ids)).statusCode).toBeGreaterThanOrEqual(400);
+      }
+      expect(calls).toEqual([]);
+      const response = await post(['farina', 'sale']);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual([{ ingredientId: 'farina', name: 'Farina', food: { contains: ['Glutine'], mayContain: [] } },
+        { ingredientId: 'sale', name: 'Sale', food: null }]);
+      expect(calls).toEqual([['Farina', 'Sale']]);
+      expect(await f.snapshot()).toEqual(before);
+    } finally { await app.close(); }
+  });
+
+  it('rifiuta il batch intero dopo una rinomina e preserva le scorte concorrenti', async () => {
+    const f = await setup();
+    const food = { expected: emptyFood, value: { contains: ['Glutine'], mayContain: [] } };
+    const first = { ingredientId: 'farina', expectedName: 'Farina', changes: { food } };
+    await f.save(command('sale', { name: { expected: 'Sale', value: 'Pepe' } }));
+    await expect(f.save({ updates: [first, { ingredientId: 'sale', expectedName: 'Sale', changes: { food } }], creations: [] }))
+      .rejects.toMatchObject({ code: 'revision_conflict' });
+    expect((await f.read()).ingredients[0].food).toBeUndefined();
+    await f.save(stock(20, 17));
+    const saved = await f.save({ updates: [first], creations: [] });
+    expect(saved.ingredients[0]).toMatchObject({ stock: 17, food: food.value });
+    await expect(f.save({ updates: [first], creations: [] })).rejects.toMatchObject({ code: 'revision_conflict' });
+  });
   it.each(invalid)('servizio rifiuta %s senza scritture', async (_label, payload) => {
     const f = await setup(); const before = await f.snapshot(); await expect(f.save(payload as Mutation)).rejects.toMatchObject({ code: 'invalid_input' }); expect(await f.snapshot()).toEqual(before);
   });
