@@ -100,6 +100,8 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
   const actionableOrders = orders.filter((order) =>
     order.storeId === storeId && order.cart.mode === "delivery" && (order.status === "ready" || order.status === "out_for_delivery")
   );
+  const underway = new Set(actionableOrders.filter(order => order.status === "out_for_delivery")
+    .map(order => assignments.find(item => item.orderId === order.id)?.riderId));
   const disabled = busy || loading;
 
   return <section className={styles.panel} aria-labelledby={`${id}-title`}>
@@ -128,8 +130,8 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
         {riders.map((rider) => <li className={styles.rider} key={rider.id}>
           <div><strong>{rider.name}</strong><p>{rider.email}</p><span>{rider.active ? "Attivo" : "Disattivato"}</span></div>
           {rider.active && api.availability && <div>
-            <p>{rider.unavailable ? "Indisponibile" : rider.returningFrom ? "In rientro" : "Disponibile"}</p>
-            {([rider.unavailable ? "available" : "unavailable", ...(rider.returningFrom ? ["return" as const] : [])] as const)
+            <p>{rider.unavailable ? "Indisponibile" : underway.has(rider.id) ? "In consegna" : rider.returningFrom ? "In rientro" : "Disponibile"}</p>
+            {([rider.unavailable ? "available" : "unavailable", ...(rider.returningFrom && !underway.has(rider.id) ? ["return" as const] : [])] as const)
               .map(change => <button key={change} type="button" disabled={disabled}
                 onClick={() => void mutate(() => api.availability!(storeId, { riderId: rider.id, change,
                   expectedVersion: rider.availabilityVersion ?? null, expectedTrip: rider.returningFrom ?? null }))}>

@@ -194,7 +194,7 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
         return <section className={styles.card} key={load.riderId}>
           {current.loads.length > 1 && <h2>{load.storeName}</h2>}
           <div className={styles.actions}>
-            <span className={styles.status}>{load.unavailable ? "Indisponibile" : load.returningFrom ? "In rientro" : "Disponibile"}</span>
+            <span className={styles.status}>{load.unavailable ? "Indisponibile" : load.underway ? "In consegna" : load.returningFrom ? "In rientro" : "Disponibile"}</span>
             <button type="button" className={styles.button} disabled={busy !== null}
               onClick={() => void change(load.unavailable ? "available" : "unavailable")}>{load.unavailable ? "Disponibile" : "Indisponibile"}</button>
             {load.returningFrom && !load.underway && <button className={styles.button} type="button" disabled={busy !== null}

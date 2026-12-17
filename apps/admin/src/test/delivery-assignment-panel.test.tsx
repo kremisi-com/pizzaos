@@ -30,6 +30,16 @@ function deferred<T>() {
 afterEach(cleanup);
 
 describe("DeliveryAssignmentsPanel public operator contract", () => {
+  it("shows return confirmation only after the last delivery", async () => {
+    const api = port([{ ...mario, returningFrom: "trip" }], [{ orderId: "o1", riderId: mario.id, issue: null }]);
+    api.availability = vi.fn();
+    const view = render(<DeliveryAssignmentsPanel storeId="roma" orders={[order("o1", { status: "out_for_delivery" })]} api={api} riderHref="/rider" />);
+    await screen.findByText("In consegna");
+    expect(screen.queryByRole("button", { name: "Conferma rientro" })).toBeNull();
+    view.rerender(<DeliveryAssignmentsPanel storeId="roma" orders={[]} api={api} riderHref="/rider" />);
+    await screen.findByRole("button", { name: "Conferma rientro" });
+  });
+
   it("links the rider area to the dedicated entry supplied by the application", async () => {
     render(<DeliveryAssignmentsPanel storeId="roma" orders={[]} api={port()} riderHref="https://rider.pizzaos.app" />);
     expect((await screen.findByRole("link", { name: "Area rider" })).getAttribute("href")).toBe("https://rider.pizzaos.app");

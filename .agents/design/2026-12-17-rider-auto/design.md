@@ -33,4 +33,6 @@ Le prove locali verificano la presa in carico nei due ingressi, la concorrenza P
 
 La revisione indipendente ha individuato lacune nel cambio turno naturale, nella riassegnazione in viaggio, nella stima al termine del giro, nel consiglio di attesa, nella riconnessione audio e nel blocco durante la rilettura. La revisione specialistica ha rilevato la vecchia partenza HTTP, la sovrascrittura manuale concorrente, la selezione incompleta dello stato persistente e il cambio di sessione push. I riesami delle correzioni non hanno segnalato ulteriori blocchi. Il percorso di riconnessione è stato verificato staticamente e il comportamento audio nel test del componente.
 
+Nel browser locale `pnpm e2e:pilot` ha superato otto scenari ordini e due scenari estesi. Il primo conferma il rientro prima di riutilizzare il rider. I due scenari di `playwright.delivery-tracking.config.ts` verificano anche il carico dal dispositivo e la risposta persa della partenza senza rider. La conferma del rientro resta nascosta al gestore durante il giro, come verificato dal test del pannello. Sono state riallineate le impronte dei due contratti pubblici senza aggiungere strumenti MCP.
+
 Queste verifiche non attestano un rilascio, l’invio reale del provider Web Push o la ricezione su un dispositivo fisico.

@@ -28,10 +28,6 @@
           "digest": "f2240d0d9e0694ba46c1626ecc8489e50f908c4a3048d1e0667f6674425bca71"
         },
         {
-          "path": "apps/admin/src/features/delivery-assignment-panel/index.tsx",
-          "digest": "ccdd5698140b055da2033b136c3545ea02a916abf6c1b0726ffb2c9c752149f2"
-        },
-        {
           "path": "apps/admin/src/features/orders/components/delivery-dispatch-dialog.tsx",
           "digest": "098a2e2a346a8837a106b166f21c936d04462797aef2c464dc6c818e59210c3d"
         },
@@ -42,10 +38,6 @@
         {
           "path": "apps/admin/src/features/rider-deliveries/rider-alerts.tsx",
           "digest": "82a27f245ee92de61896f3bfcf08fbcdaa6bb29406cfc9e6d8900b5e60c5c3d2"
-        },
-        {
-          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
-          "digest": "b3851f0f6d5918ddcac3bc30e621addc2592efdb309619c8a9ab4e711337bdd5"
         },
         {
           "path": "apps/admin/src/features/rider-deliveries/rider-deliveries.module.css",
@@ -118,6 +110,14 @@
         {
           "path": "services/checkout-api/src/planning-time.ts",
           "digest": "c8fa8dd8876bc8613ddd1ffb9cae4cbc8d734f7be6a7fe5fc16ffa3864ee675a"
+        },
+        {
+          "path": "apps/admin/src/features/delivery-assignment-panel/index.tsx",
+          "digest": "64773775e9d060a84e73bd42570166c4c0b572f42a7785985d36e8efc859580d"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
+          "digest": "31d2005b0ad5258e1e6d9e5be6bdd16a24b7e7d65c30b4630758001e2867b973"
         }
       ]
     }
