@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { materializePizzaMenu } from "@pizzaos/domain";
+import { ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
+import { changeInventoryUnit } from "./inventory-unit";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { IndividualCheckoutResult, IndividualQuote, IndividualStore, MenuDraft, MenuWorkspace, PizzaCatalog, PizzaComponent } from "@pizzaos/domain";
@@ -25,6 +28,28 @@ function catalog(): PizzaCatalog {
 }
 
 describe("validazione autorevole impasti e formati", () => {
+  it("converte una sola volta dosi, impasti e personalizzazioni anche dopo una nuova proiezione", () => {
+    const source = catalog();
+    source.formats[0].doughQuantities = { panetto: 250 };
+    source.tastes[0].customizations = { options: [{ id: "salsa", name: "Salsa", priceCents: 0, ingredients: { pomodoro: 100 } }] };
+    const draft = materializePizzaMenu({ id: "menu", name: "Menu", products: [], sections: [], pizzaCatalog: source });
+    for (const id of ["panetto", "pomodoro"]) {
+      changeInventoryUnit({ id, name: id, stock: 1000 }, "g", "kg", [draft], invalid);
+    }
+    const projected = materializePizzaMenu(draft);
+    expect(projected.pizzaCatalog?.formats[0].doughQuantities?.panetto).toBe(0.25);
+    expect(projected.pizzaCatalog?.tastes[0].customizations?.options[0].ingredients.pomodoro).toBe(0.1);
+    expect(projected.products[0].options.find(item => item.pizza?.kind === "format")?.pizza?.doughQuantities?.panetto).toBe(0.25);
+  });
+  it("mantiene la dose ignota quando sostituisce un impasto con dose comune", () => {
+    const source = catalog();
+    source.formats[0].doughQuantities = { panetto: null };
+    const published = materializePizzaMenu({ id: "menu", name: "Menu", products: [], sections: [], pizzaCatalog: source });
+    const { menus, targets } = ingredientRemovalSources({ published, drafts: [], revision: 1 }, "panetto");
+    targets.forEach(target => target.apply("nuovo"));
+    removeIngredientOffers(menus[0], "panetto");
+    expect(menus[0].pizzaCatalog?.formats[0].doughQuantities).toEqual({ nuovo: null });
+  });
   it("pubblica il catalogo nuovo senza richiedere basi", () => {
     expect(() => validatePizzaCatalog(catalog(), ingredientIds, invalid, true)).not.toThrow();
   });
@@ -35,7 +60,7 @@ describe("validazione autorevole impasti e formati", () => {
     expect(() => validatePizzaCatalog(source, ingredientIds, invalid)).not.toThrow();
     expect(() => validatePizzaCatalog(source, ingredientIds, invalid, true)).toThrow();
   });
-  it.each([0, -1, 1.5, Infinity, NaN])("rifiuta quantità impasto non valida %s anche in bozza", quantity => {
+  it.each([0, -1, 1.0001, Infinity, NaN])("rifiuta quantità impasto non valida %s anche in bozza", quantity => {
     const source = catalog();
     source.formats[0].doughQuantity = quantity;
     expect(() => validatePizzaCatalog(source, ingredientIds, invalid)).toThrow();

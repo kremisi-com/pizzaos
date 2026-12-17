@@ -1,3 +1,4 @@
+import { unit, importInput, importPreview, inventoryList, quantity, receiptSchema } from "../inventory-import";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult, ImageContent } from "@modelcontextprotocol/sdk/types.js";
@@ -48,8 +49,8 @@ const photo = storeInput.extend({ imageId: id });
 const promo = storeInput.extend({ promotionId: id });
 const receipt = outputs.importReceipt.nullable();
 const status = z.strictObject({ receipt });
-const stockQuantity = z.int().min(0).max(100_000_000);
-const stockInput = storeInput.extend({ ingredientId: id, expected: stockQuantity.nullable(), value: stockQuantity });
+const stockQuantity = quantity;
+const stockInput = storeInput.extend({ ingredientId: id, expectedUnit: unit.optional(), expected: stockQuantity.nullable(), value: stockQuantity });
 const stockOutput = storeInput.extend({ ingredientId: id, stock: stockQuantity, requestId: z.string().optional() });
 const generationStatus = z.strictObject({ generation: outputs.generation.nullable() });
 const preview = z.strictObject({ fingerprint, ingredients: menuImport.shape.ingredients, draft });
@@ -74,6 +75,7 @@ function supported(options: PizzaOsMcpOptions, name: McpToolName) {
   if (name === "sandbox_rider_enable" && !options.sandboxOrders?.rider) return false;
   if (name.startsWith("menu_import_") && !options.service.demo) return false;
   if (name === "menu_update_published" && !options.service.menu?.updatePublished) return false;
+  if (name.startsWith("inventory_import_") && !options.service.inventoryImport) return false;
   if (name === "inventory_set_stock" && !options.service.inventory) return false;
   if (name === "store_logo_upload" && (!options.service.demo || !options.images?.saveOriginal)) return false;
   if (name === "image_upload" && !options.images?.saveOriginal) return false;
@@ -182,7 +184,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
         tools: MCP_TOOL_NAMES.map(name => ({
           name, permission: MCP_TOOLS[name].permission,
           available: supported(options, name) && (current.superadmin || MCP_TOOLS[name].permission === "operator")
-            && !(store?.acceptingOrders && !name.startsWith("sandbox_") && name !== "menu_update_published" && name !== "inventory_set_stock"
+            && !(store?.acceptingOrders && !name.startsWith("sandbox_") && name !== "menu_update_published" && !name.startsWith("inventory_")
               && MCP_TOOLS[name].scope === "store" && MCP_TOOLS[name].mutates)
         })), panel: MCP_PANEL_CAPABILITIES };
     });
@@ -262,9 +264,21 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
   });
   register("store_operator_grant", storeInput.extend({ email: z.email().max(254), confirm: confirmation }), outputs.status,
     async ({ storeId, email }) => { await service.invite(actor, storeId, email); return ok; });
-  register("inventory_set_stock", stockInput, stockOutput, async ({ storeId, ingredientId, expected, value }) => {
+  register("inventory_read", storeInput, inventoryList, async ({ storeId }) => {
+    const store = await service.catalog(storeId, actor);
+    return { ingredients: store.ingredients.map(({ id, name, stock, unit }) => ({ id, name, stock, unit: unit ?? "pz" })) };
+  });
+  register("inventory_import_preview", importInput, importPreview, input => defined(service.inventoryImport).preview(actor, input));
+  register("inventory_import_apply", importInput.extend({ fingerprint, confirm: confirmation }), receiptSchema,
+    async ({ fingerprint, confirm, ...input }) => {
+      if (!confirm) invalid("Conferma richiesta.");
+      return defined(service.inventoryImport).apply(actor, input, fingerprint);
+    });
+  register("inventory_import_status", storeInput.extend({ requestId: id }), z.object({ receipt: receiptSchema.nullable() }),
+    async ({ storeId, requestId }) => ({ receipt: await defined(service.inventoryImport).status(actor, storeId, requestId) }));
+  register("inventory_set_stock", stockInput, stockOutput, async ({ storeId, ingredientId, expectedUnit, expected, value }) => {
     const saved = await defined(service.inventory).save(actor, storeId, {
-      updates: [{ ingredientId, changes: { stock: { expected, value } } }],
+      updates: [{ ingredientId, expectedUnit, changes: { stock: { expected, value } } }],
       creations: [],
     });
     const stock = saved.ingredients.find(ingredient => ingredient.id === ingredientId)?.stock;

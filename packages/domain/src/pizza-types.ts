@@ -7,6 +7,7 @@ export interface PizzaComponent {
   inventoryIngredientId?: string;
   /** Units deducted from the selected dough's warehouse item, per pizza. */
   doughQuantity?: number | null;
+  doughQuantities?: Record<string, number | null>;
 }
 export interface PizzaTopping extends PizzaComponent { category: string; inventoryIngredientId?: string; }
 export interface PizzaPreviewImage { doughId: string; baseId: string; imagePath: string; }
@@ -47,6 +48,7 @@ export interface PizzaOptionIdentity {
   sourceId: string; category?: string; imagePath?: string;
   /** Server/operator recipe metadata; omitted from the public customer catalog. */
   doughQuantity?: number | null;
+  doughQuantities?: Record<string, number | null>;
 }
 export interface PizzaProductIdentity {
   /** Public recipe model; quantities and stock remain server-side. */

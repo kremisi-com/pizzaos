@@ -1,3 +1,4 @@
+import { addQuantity } from "@pizzaos/domain";
 import type { IndividualAvailabilityIssue, IndividualLine, IndividualStore } from "@pizzaos/domain";
 import { bypassStock } from "./stock-availability";
 
@@ -5,6 +6,8 @@ export interface PricedAvailabilityLine {
   name: string;
   recipe: Record<string, number | null>;
   unavailable?: boolean;
+  /** Locked group payments carry an aggregate, not a per-piece recipe. */
+  aggregate?: boolean;
 }
 
 /** Limits are conditional on keeping every other line, never an allocation between customers/products. */
@@ -13,7 +16,7 @@ export function cartAvailabilityIssues(store: IndividualStore, lines: Individual
   const totals = new Map<string, number>();
   priced.forEach((item, index) => {
     for (const [id, units] of Object.entries(item.recipe)) {
-      if (units !== null) totals.set(id, (totals.get(id) ?? 0) + units * lines[index]!.quantity);
+      if (units !== null) totals.set(id, addQuantity(totals.get(id) ?? 0, units, item.aggregate ? 1 : lines[index]!.quantity));
     }
   });
   return priced.flatMap((item, lineIndex) => {
@@ -27,11 +30,11 @@ export function cartAvailabilityIssues(store: IndividualStore, lines: Individual
         continue;
       }
       if (bypassStock(ingredient, store) || units === null || units === 0) continue;
-      const others = (totals.get(id) ?? 0) - units * line.quantity;
-      const remaining = (ingredient.stock ?? 0) - (reserved[id] ?? 0);
+      const others = addQuantity(totals.get(id) ?? 0, -units, item.aggregate ? 1 : line.quantity);
+      const remaining = addQuantity(ingredient.stock ?? 0, -(reserved[id] ?? 0));
       if ((totals.get(id) ?? 0) > remaining) {
         shared ||= priced.some((other, index) => index !== lineIndex && (other.recipe[id] ?? 0) > 0);
-        availableQuantity = Math.min(availableQuantity, Math.max(0, Math.floor((remaining - others) / units)));
+        availableQuantity = item.aggregate ? 0 : Math.min(availableQuantity, Math.max(0, Math.floor((Math.round(remaining * 1000) - Math.round(others * 1000)) / Math.round(units * 1000))));
       }
     }
     return availableQuantity < line.quantity ? [{ lineIndex, productId: line.productId, name: item.name,

@@ -26,9 +26,9 @@ Nella home operativa il cliente autenticato apre `/ordina/profilo` dall’icona 
 
 ## Alternative ed errori
 
-Nel pilota test, superadmin e operatori già abilitati collegano Codex con il proprio account e il consenso su Admin. I tool applicano i ruoli e le assegnazioni correnti. La concessione dell’accesso resta un’azione esplicita del superadmin separata dal contatto pubblico. [Demo commerciale via MCP](mcp-commercial-demo.md)
+Nel pilota test, superadmin e operatori già abilitati collegano Codex o Claude con il proprio account e il consenso su Admin. I tool applicano i ruoli e le assegnazioni correnti. La concessione dell’accesso resta un’azione esplicita del superadmin separata dal contatto pubblico. [Demo commerciale via MCP](mcp-commercial-demo.md)
 
-Per Codex e ChatGPT, la sessione temporanea del consenso OAuth scade dopo dieci minuti. Dopo la scadenza del token di accesso, il client può rinnovarlo senza ripetere il consenso finché la concessione e il token di rinnovo sono validi e la sessione Admin usata al collegamento è attiva. Il rinnovo ruota il token di rinnovo. Logout, revoca e perdita dei permessi impediscono di continuare a usare il collegamento.
+Per Codex, Claude e ChatGPT, la sessione temporanea del consenso OAuth scade dopo dieci minuti. Dopo la scadenza del token di accesso, il client può rinnovarlo senza ripetere il consenso finché la concessione e il token di rinnovo sono validi e la sessione Admin usata al collegamento è attiva. Il rinnovo ruota il token di rinnovo. Logout, revoca e perdita dei permessi impediscono di continuare a usare il collegamento.
 
 Su Chrome il consenso Codex consente il ritorno solo allo specifico callback su `127.0.0.1` validato per quella richiesta OAuth. I controlli sull'origine del form e il callback registrato di ChatGPT restano quelli del contratto OAuth. La prova del contratto controlla la destinazione autorizzata nella risposta della pagina di consenso.
 

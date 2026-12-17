@@ -1,3 +1,4 @@
+import { DoseField } from "../../dose-field";
 import { InventoryComponentSelect } from "./inventory-component-select";
 import { MenuPairingSelect } from "./menu-pairing-select";
 import { IngredientPreparationChip } from "./ingredient-preparation";
@@ -28,7 +29,7 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
     onChange(materializePizzaMenu({ ...draft, pizzaCatalog: { ...nextCatalog,
       tastes: nextCatalog.tastes.map(item => item.id === taste.id ? { ...item, ...change } : item) } }));
   }
-  const included = catalog.toppings.filter(item => taste.includedToppingIds.includes(item.id)).map(item => {
+  const included = taste.includedToppingIds.flatMap(id => catalog.toppings.find(item => item.id === id) ?? []).map(item => {
     const ids = Object.keys(item.ingredients);
     const ingredient = ids.length === 1 ? ingredients.find(value => value.id === ids[0]) : undefined;
     return ingredient ? { ...item, name: ingredient.name } : item;
@@ -90,6 +91,21 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
           onChange={value => update({ ingredientPreparation: { ...taste.ingredientPreparation, [id]: value } })}
           removeLabel={`Rimuovi ${name} dagli ingredienti`} onRemove={() => removeIngredient(id)} />;
       }))}</div>}
+      {included.flatMap((item, position) => Object.entries(item.ingredients).map(([id, value]) => {
+        const ingredient = ingredients.find(entry => entry.id === id);
+        return <div key={taste.id + ":" + position + ":" + id} className={styles.row}>
+          <DoseField label={`Unità di ${ingredient?.name ?? item.name}`} unit={ingredient?.unit} value={value}
+            onChange={dose => {
+              const shared = item.inventoryIngredientId || catalog.formulas.some(entry => entry.includedToppingIds?.includes(item.id)) || catalog.tastes.some(other => other.id !== taste.id && other.includedToppingIds.includes(item.id))
+                || [...catalog.tastes, ...catalog.formulas].some(entry => entry.toppingIds.includes(item.id));
+              const nextId = shared ? "recipe:" + crypto.randomUUID() : item.id;
+              const next = { ...item, id: nextId, ingredients: { ...item.ingredients, [id]: dose } };
+              if (shared) delete next.inventoryIngredientId;
+              update({ includedToppingIds: taste.includedToppingIds.map(key => key === item.id ? nextId : key) },
+                { ...catalog, toppings: shared ? [...catalog.toppings, next] : catalog.toppings.map(entry => entry.id === item.id ? next : entry) });
+            }} />
+        </div>;
+      }))}
       {open && <div className={styles.ingredientOptions}>
         <label><span className={styles.screenReaderOnly}>Cerca ingrediente</span><input type="search" placeholder="Cerca ingrediente…" value={search} onChange={event => setSearch(event.target.value)} /></label>
         {ingredients.filter(item => item.name.toLocaleLowerCase("it-IT").includes(search.toLocaleLowerCase("it-IT"))).map(ingredient => {
@@ -179,9 +195,19 @@ export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, 
           </div>
           {dimension.key === "doughs" ? <InventoryComponentSelect name={component.name} value={component.inventoryIngredientId} ingredients={ingredients}
             onChange={inventoryIngredientId => changeComponent("doughs", component.id, { inventoryIngredientId, ingredients: {} })} />
-            : <label>Quantità impasto {component.name}<input type="number" min={1} step={1} inputMode="numeric" required
-              value={component.doughQuantity ?? ""} placeholder="Da verificare"
-              onChange={event => changeComponent("formats", component.id, { doughQuantity: event.target.value === "" ? null : Number(event.target.value) })} /></label>}
+            : (() => {
+              const ids = [...new Set(catalog.doughs.flatMap(dough => dough.inventoryIngredientId ?? []))];
+              const split = component.doughQuantities || new Set(ids.map(id => ingredients.find(item => item.id === id)?.unit ?? "pz")).size > 1;
+              return (split ? ids : [ids[0]]).map(id => {
+                const ingredient = ingredients.find(item => item.id === id);
+                return <DoseField key={id ?? "default"} label={`Quantità impasto ${component.name}${split ? " · " + ingredient?.name : ""}`}
+                  unit={ingredient?.unit}
+                  value={component.doughQuantities && Object.hasOwn(component.doughQuantities, id) ? component.doughQuantities[id] : component.doughQuantity ?? null}
+                  onChange={value => changeComponent("formats", component.id, split ? {
+                    doughQuantities: { ...component.doughQuantities, [id]: value }
+                  } : { doughQuantity: value })} />;
+              });
+            })()}
           <label className={styles.check}><input type="checkbox" checked={component.available}
             onChange={event => changeComponent(dimension.key, component.id, { available: event.target.checked })} />Disponibile</label>
         </div>)}

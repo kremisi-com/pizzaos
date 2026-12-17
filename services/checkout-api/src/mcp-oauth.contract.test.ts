@@ -184,6 +184,32 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     }
   });
 
+  it("autorizza Claude solo sul callback registrato e verifica i permessi correnti", async () => {
+    const client = { client_id: "pizzaos-claude", redirect_uri: "https://claude.ai/api/mcp/auth_callback" };
+    const login = browser(await seedSession());
+    for (const uri of [redirectUri, chatGptRedirectUri, client.redirect_uri + "/", "https://claude.ai.example.org/api/mcp/auth_callback"]) {
+      const response = await startAuthorization(login, { ...client, redirect_uri: uri });
+      expect(response.status).toBe(400);
+      expect(response.headers.get("location")).toBeNull();
+    }
+    const consent = await authorize(login, client);
+    const preview = await login(consent);
+    expect(preview.headers.get("content-security-policy")).toContain("form-action 'self' " + client.redirect_uri);
+    expect(await preview.text()).toContain("Collega Claude a PizzaOS");
+    const allowed = await login(consent, { method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" }) });
+    const callback = new URL(dest(await login(dest(allowed))));
+    expect(callback.origin + callback.pathname).toBe(client.redirect_uri);
+    const grant = { ...client, resource, grant_type: "authorization_code", code: callback.searchParams.get("code") ?? "", code_verifier: verifier };
+    const exchange = (input: Record<string, string>) => browser()("/oauth/mcp/token", { method: "POST", body: new URLSearchParams(input) });
+    expect((await exchange({ ...grant, client_id: clientId })).status).toBe(400);
+    const tokens = await exchange(grant).then(response => response.json());
+    expect(tokens).toMatchObject({ token_type: "Bearer", scope: "pizzaos:mcp", access_token: expect.any(String) });
+    expect(await verify(tokens.access_token)).toMatchObject({ id: actorId });
+    operator = false;
+    expect(await verify(tokens.access_token)).toBeNull();
+    operator = true;
+  });
+
   it("nega il consenso cross-origin e riusa l'identità autorevole fino a revoca o logout", async () => {
     const sessionToken = await seedSession();
     const login = browser(sessionToken);

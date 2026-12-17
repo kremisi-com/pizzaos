@@ -1,3 +1,4 @@
+import { addQuantity } from "./measure";
 import type { IndividualIngredient, IndividualOption, IndividualProduct, MenuDraft } from "./individual-ordering";
 import { PIZZA_EXTRA_OFFERS, type MenuFoodInformation, type MenuOptionGroup, type MenuSelection } from "./menu-ordering";
 
@@ -108,7 +109,7 @@ function projectPizza(catalog: PizzaCatalog, entry: PizzaTaste | PizzaFormula, k
         ...(component.food ? { food: copyFood(component.food) } : {}), available: component.available
           && !(catalog.inventoryMode === "dough-format" && dimension.kind === "dough" && !component.inventoryIngredientId),
         pizza: { kind: dimension.kind, sourceId: component.id, ...(component.imagePath ? { imagePath: component.imagePath } : {}),
-          ...(catalog.inventoryMode === "dough-format" && dimension.kind === "format" ? { doughQuantity: component.doughQuantity ?? null } : {}) } });
+          ...(catalog.inventoryMode === "dough-format" && dimension.kind === "format" ? { doughQuantity: component.doughQuantity ?? null, ...(component.doughQuantities ? { doughQuantities: { ...component.doughQuantities } } : {}) } : {}) } });
       if (component.id === dimension.standard) defaultSelections.push({ optionId: id, quantity: 1 });
     }
     groups.push({ id: dimension.kind, name: dimension.name, kind: dimension.kind, min: 1, max: 1, optionIds });
@@ -117,7 +118,7 @@ function projectPizza(catalog: PizzaCatalog, entry: PizzaTaste | PizzaFormula, k
   for (const topping of catalog.toppings.filter(item => included.includes(item.id))) {
     for (const [id, quantity] of Object.entries(topping.ingredients)) {
       const previous = ingredients[id];
-      ingredients[id] = quantity === null || previous === null ? null : (previous ?? 0) + quantity;
+      ingredients[id] = quantity === null || previous === null ? null : addQuantity(previous ?? 0, quantity);
     }
     options.push({ id: makeId("remove", topping.id), name: `Senza ${topping.name}`, priceCents: 0, ingredients: {},
       removesIngredientIds: Object.keys(topping.ingredients), pizza: { kind: "removal", sourceId: topping.id, category: topping.category } });
