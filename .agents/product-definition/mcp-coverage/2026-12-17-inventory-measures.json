@@ -174,6 +174,28 @@
           "digest": "64e040c54f562258bb629cac06f31a7666597c0257d57bd34d36cdbc7a7fbb8a"
         }
       ]
+    },
+    {
+      "feature": "Accesso operatore da Claude",
+      "coverage": "exposed",
+      "tools": [
+        "capabilities",
+        "inventory_read",
+        "inventory_import_preview",
+        "inventory_import_apply",
+        "inventory_import_status"
+      ],
+      "reason": "Consenso OAuth per il client remoto preregistrato. La sessione conserva i permessi correnti senza esporre nuove capacità cliente.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "bc3d63f985dfe9a59ec43424d59453ba31de32cfcc1ab310c6cdf67a2458b28f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "d8863a5c9def53e8b438c2b886b2e75aac783c9778b9688c09cd76b371fc63fe"
+        }
+      ]
     }
   ]
 }

@@ -11,6 +11,10 @@ codex mcp list
 
 Il collegamento si apre nell’Admin PizzaOS. Accedi con il tuo account operatore e conferma l’accesso. Il client pubblico preregistrato usa il callback loopback locale scelto da Codex e PKCE. La pagina del consenso autorizza il ritorno allo specifico callback validato per la richiesta corrente. L’account resta soggetto ai permessi e alle assegnazioni del pannello. Dopo il collegamento, chiedi a Codex di invocare `capabilities`. La risposta identifica la versione del protocollo applicativo, le capacità attive e le operazioni disponibili nel pannello. Per un problema di accesso, controlla prima che il tuo account possa aprire la sede in Admin, poi ripeti `codex mcp login pizzaos`.
 
+## Collega Claude
+
+Nelle impostazioni dei connettori aggiungi il server remoto `https://api.pizzaos.app/mcp`. Scegli OAuth e **Your own OAuth client**, inserisci `pizzaos-claude` senza segreto. Il callback registrato è `https://claude.ai/api/mcp/auth_callback`. Conferma il consenso in Admin e verifica `capabilities` e `inventory_read`. L’accesso segue la sessione operatore come Codex. Il connettore cliente resta separato. [Istruzioni del fornitore](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
 ## Collega ChatGPT e prova Dot
 
 Su ChatGPT web, apri **Plugin → + → Aggiungi server MCP personalizzato** e usa `https://api.pizzaos.app/mcp`. Seleziona OAuth e il documento di metadati del client (CIMD). L’Admin accetta il client `https://chatgpt.com/oauth/client.json`, con ritorno a `https://chatgpt.com/connector_platform_oauth_redirect`. Completa il login e autorizza ChatGPT nell’Admin con il tuo account operatore.
