@@ -22,6 +22,7 @@ export interface IndividualAvailability {
 }
 /** null means stock is not tracked; zero means explicitly exhausted. */
 export interface IndividualIngredient {
+  unit?: import("./measure").MeasureUnit;
   id: string; name: string; stock: number | null; food?: MenuFoodInformation;
   preparation?: import("./ingredient-preparation").IngredientPreparation;
   /** Current warehouse extra configuration, projected into the public menu without publication.

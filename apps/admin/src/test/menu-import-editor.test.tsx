@@ -30,7 +30,7 @@ describe("Ingredienti importati nell’editor", () => {
 
   it("seleziona dal magazzino ingredienti distinti anche con scorta sconosciuta", () => {
     render(<RecipeEditor />);
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "gialli" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Aggiungi ingrediente a Ricetta importata" }), { target: { value: "gialli" } });
     expect(screen.getByRole("spinbutton", { name: "Unità di Datterini gialli" })).toHaveValue(null);
     expect(screen.getByRole("option", { name: "Datterini rossi" })).toBeVisible();
     expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('"gialli":null');

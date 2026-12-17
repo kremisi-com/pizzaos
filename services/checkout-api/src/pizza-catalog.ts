@@ -1,3 +1,4 @@
+import { isQuantity } from "@pizzaos/domain";
 import { materializePizzaMenu, syncPizzaInventory, PIZZA_EXTRA_OFFERS, type IndividualIngredient, type MenuDraft, type PizzaCatalog } from "@pizzaos/domain";
 import { isMenuRecord, validateMenuFood } from "./menu-catalog";
 import { validateIngredientPreparation } from "./ingredient-preparation";
@@ -35,7 +36,7 @@ export function validatePizzaCatalog(value: unknown, ingredientIds: Set<string>,
   for (const collection of [catalog.doughs, catalog.bases, catalog.formats, catalog.toppings]) {
     const seen = new Set<string>();
     for (const item of collection) {
-      if (!isMenuRecord(item) || !only(item, ["id", "name", "description", "priceCents", "available", "ingredients", "food", "imagePath", "category", "inventoryIngredientId", "doughQuantity"]) ||
+      if (!isMenuRecord(item) || !only(item, ["id", "name", "description", "priceCents", "available", "ingredients", "food", "imagePath", "category", "inventoryIngredientId", "doughQuantity", "doughQuantities"]) ||
         !safeId(item.id) || seen.has(item.id) || !label(item.name) || typeof item.description !== "string" || item.description.length > 2000 ||
         !cents(item.priceCents) || typeof item.available !== "boolean" || !isMenuRecord(item.ingredients)) invalid("Controlla nome, prezzo e ricetta dei componenti pizza.");
       seen.add(item.id);
@@ -43,7 +44,7 @@ export function validatePizzaCatalog(value: unknown, ingredientIds: Set<string>,
       if (item.imagePath !== undefined && !asset(item.imagePath)) invalid("Immagine del componente pizza non valida.");
       if (Object.keys(item.ingredients).length > 1000) invalid("Ricetta del componente pizza troppo grande.");
       for (const [id, dose] of Object.entries(item.ingredients)) {
-        if (!ingredientIds.has(id) || (dose !== null && (typeof dose !== "number" || !Number.isSafeInteger(dose) || dose < 1))) invalid("Ricetta del componente pizza non valida.");
+        if (!ingredientIds.has(id) || (dose !== null && (typeof dose !== "number" || !isQuantity(dose) || dose <= 0))) invalid("Ricetta del componente pizza non valida.");
       }
     }
   }
@@ -55,7 +56,9 @@ export function validatePizzaCatalog(value: unknown, ingredientIds: Set<string>,
     }
     for (const format of catalog.formats) {
       if (Object.keys(format.ingredients).length || format.inventoryIngredientId !== undefined) invalid("Il formato indica soltanto la quantità di impasto.");
-      if (format.doughQuantity != null && (!Number.isSafeInteger(format.doughQuantity) || format.doughQuantity < 1)) invalid("Indica una quantità intera positiva di impasto per il formato.");
+      if (format.doughQuantities !== undefined && (!isMenuRecord(format.doughQuantities) ||
+        Object.entries(format.doughQuantities).some(([id, value]) => !ingredientIds.has(id) || value !== null && (!isQuantity(value) || value <= 0)))) invalid("Dose impasto non valida.");
+      if (format.doughQuantity != null && (!isQuantity(format.doughQuantity) || format.doughQuantity <= 0)) invalid("Indica una quantità positiva di impasto per il formato.");
     }
   }
   const inventoryReferences = new Set<string>();

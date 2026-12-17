@@ -70,7 +70,7 @@ describe("Catalogo pizza nel pannello", () => {
     function Panel() {
       const [draft, setDraft] = useState(materializePizzaMenu(candidate));
       return <><PizzaTastePanel storeId="sede" draft={draft} taste={draft.pizzaCatalog!.tastes[0]}
-        ingredients={[{ id: "olive", name: "Olive", stock: 30 }]} onChange={setDraft}
+        ingredients={[{ id: "olive", name: "Olive", stock: 30, unit: "kg" }]} onChange={setDraft}
         onUpload={onUpload} onRemove={onRemove} onClose={onClose} />
         <output aria-label="Bozza corrente">{JSON.stringify(draft)}</output></>;
     }
@@ -85,7 +85,15 @@ describe("Catalogo pizza nel pannello", () => {
     for (const name of ["Impasti", "Basi", "Formati", "Topping consentiti e ingredienti inclusi"]) {
       expect(editor.queryByRole("group", { name })).toBeNull();
     }
-    expect(editor.queryByLabelText("Unità di Olive")).toBeNull();
+    const dose = editor.getByLabelText("Unità di Olive");
+    expect(dose).toHaveValue(1);
+    fireEvent.change(editor.getByLabelText("Unità della dose · Unità di Olive"), { target: { value: "g" } });
+    fireEvent.change(dose, { target: { value: "100" } });
+    expect(editor.getByLabelText("Unità di Olive")).toBe(dose);
+    expect(dose).toHaveValue(100);
+    const changed = current().pizzaCatalog!;
+    expect(changed.tastes[0].includedToppingIds).not.toContain("olive");
+    expect(changed.toppings.find(item => item.id === changed.tastes[0].includedToppingIds[0])?.ingredients).toEqual({ olive: 0.1 });
     fireEvent.click(editor.getByLabelText("Disponibile per l’ordinazione"));
     fireEvent.click(editor.getByRole("button", { name: "Seleziona abbinamenti consigliati" }));
     fireEvent.click(within(editor.getByRole("group", { name: "Abbinamenti consigliati" })).getByLabelText("Simple"));
@@ -97,7 +105,7 @@ describe("Catalogo pizza nel pannello", () => {
     const taste = current().pizzaCatalog!.tastes[0];
     expect(taste).toMatchObject({ available: false, pairingProductIds: ["simple"],
       doughIds: entry.doughIds, baseIds: entry.baseIds, formatIds: entry.formatIds, toppingIds: entry.toppingIds,
-      includedToppingIds: ["olive"], previewImages: candidate.pizzaCatalog!.tastes[0].previewImages });
+      includedToppingIds: changed.tastes[0].includedToppingIds, previewImages: candidate.pizzaCatalog!.tastes[0].previewImages });
     fireEvent.change(editor.getByLabelText("Impasto consigliato"), { target: { value: "classico" } });
     expect(current().pizzaCatalog!.tastes[0].recommendedDoughId).toBe("classico");
     expect(taste.imageId).toBeUndefined();

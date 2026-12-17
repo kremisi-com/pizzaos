@@ -1,3 +1,4 @@
+import { isQuantity } from "@pizzaos/domain";
 import { materializeSandwich, productType, type IndividualIngredient, type MenuDraft, type SandwichBreadCatalog } from "@pizzaos/domain";
 import { isMenuRecord } from "./menu-catalog";
 
@@ -23,10 +24,11 @@ export function prepareSandwichMenu(draft: MenuDraft, inventory: readonly Indivi
     const catalog: SandwichBreadCatalog = value;
     const seen = new Set<string>();
     for (const bread of catalog.breads) {
-      if (!isMenuRecord(bread) || !only(bread, ["id", "name", "description", "priceCents", "available", "inventoryIngredientId"])
+      if (!isMenuRecord(bread) || !only(bread, ["id", "name", "description", "priceCents", "available", "inventoryIngredientId", "dose"])
         || !id(bread.id) || seen.has(bread.id) || typeof bread.name !== "string" || bread.name.length > 200
         || typeof bread.description !== "string" || bread.description.length > 1000
         || !Number.isSafeInteger(bread.priceCents) || bread.priceCents < 0 || typeof bread.available !== "boolean"
+        || bread.dose != null && (!isQuantity(bread.dose) || bread.dose <= 0)
         || typeof bread.inventoryIngredientId !== "string"
         || bread.inventoryIngredientId !== "" && !inventory.some(item => item.id === bread.inventoryIngredientId)) invalid("Controlla nome, prezzo e collegamento al Magazzino dei pani.");
       seen.add(bread.id);

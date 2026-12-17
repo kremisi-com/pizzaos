@@ -1,3 +1,4 @@
+import type { InventoryInput, InventoryReceipt } from "./inventory-import";
 import type { IndividualActor, IndividualApi, IndividualCart, IndividualCheckout, IndividualCheckoutResult, IndividualOrder, IndividualSlot, IndividualStore, IndividualSession, IndividualAction, IndividualQuote, IndividualAdditionQuote, IndividualAdditionRequest, IndividualLine, StoreAddressCandidate } from "@pizzaos/domain";
 import type { OperationalBoardApi, OperationalSettings, OperationalWork } from "@pizzaos/domain";
 import type { OperationalPlanningInput, OperationalRoadTime } from "./operational-planning";
@@ -47,6 +48,7 @@ export interface OrderingState {
   events: LegacyOrderingEvent[];
   cursor: number;
   menuDrafts?: Record<string, { revision: number; drafts: MenuDraft[] }>;
+  inventoryReceipts?: Record<string, import("./inventory-import").InventoryReceiptRecord>;
   demoMenuReceipts?: Record<string, { storeId: string; fingerprint: string; receipt: MenuImportReceipt }>;
   foodPreferences?: Record<string, FoodPreferences>;
   groupReservations?: Record<string, { storeId: string; recipe: Record<string, number> }>;
@@ -146,6 +148,11 @@ export interface OrderingService {
     apply(actor: IndividualActor, input: MenuImportInput, fingerprint: string): Promise<MenuImportReceipt>;
     status(actor: IndividualActor, storeId: string, requestId: string): Promise<MenuImportReceipt | null>;
     withStore<T>(actor: IndividualActor, storeId: string, action: () => Promise<T>): Promise<T>;
+  };
+  inventoryImport?: {
+    preview(actor: IndividualActor, input: InventoryInput): Promise<InventoryReceipt & { fingerprint: string }>;
+    apply(actor: IndividualActor, input: InventoryInput, signature: string): Promise<InventoryReceipt>;
+    status(actor: IndividualActor, storeId: string, requestId: string): Promise<InventoryReceipt | null>;
   };
   inventory?: {
     save(actor: IndividualActor | null, storeId: string, mutation: import("@pizzaos/domain").InventoryMutation): Promise<IndividualStore>;

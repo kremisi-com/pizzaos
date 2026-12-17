@@ -1,3 +1,4 @@
+import { isQuantity } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { IndividualProduct, MenuDraft } from "@pizzaos/domain";
 import type { OrderingState } from "./ordering-contract";
@@ -47,7 +48,7 @@ export function validateMenuImportSource(value: unknown): asserts value is MenuI
       recipe.description.length > 1000 || !Array.isArray(recipe.ingredients) || recipe.ingredients.length > 1000) throw new Error("Ricetta della fonte non valida.");
     for (const ingredient of recipe.ingredients) {
       if (!ingredient || !text(ingredient.name) || !aliasesValid(ingredient.aliases) ||
-        (ingredient.quantity !== null && (!Number.isSafeInteger(ingredient.quantity) || ingredient.quantity < 1))) {
+        (ingredient.quantity !== null && (!isQuantity(ingredient.quantity) || ingredient.quantity <= 0))) {
         throw new Error("Ingrediente o dose della fonte non validi.");
       }
     }

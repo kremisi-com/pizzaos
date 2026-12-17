@@ -6,6 +6,7 @@ export type { ExpectedChange } from "./expected-change";
 export type InventoryExtraDetails = Omit<NonNullable<IndividualIngredient["extra"]>, "order">;
 
 export interface IngredientChanges {
+  unit?: ExpectedChange<import("./measure").MeasureUnit>;
   preparation?: ExpectedChange<import("./ingredient-preparation").IngredientPreparation>;
   name?: ExpectedChange<string>;
   stock?: ExpectedChange<number | null>;
@@ -14,7 +15,8 @@ export interface IngredientChanges {
 }
 
 export interface InventoryMutation {
-  updates: readonly { ingredientId: string; changes: IngredientChanges }[];
+  expectedRevision?: string;
+  updates: readonly { ingredientId: string; expectedUnit?: import("./measure").MeasureUnit; changes: IngredientChanges }[];
   creations: readonly IndividualIngredient[];
   extraOrder?: readonly { ingredientId: string; expected: number | null; value: number }[];
 }

@@ -1,3 +1,4 @@
+import { isQuantity } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { JsonDocument, JsonValue } from "../persistence";
 import type { OrderingSql } from "./sql";
@@ -15,7 +16,7 @@ export async function importOrderingProjections(connection: OrderingSql, snapsho
   const emails: JsonDocument[] = []; const pushes: JsonDocument[] = []; const subscriptions: JsonDocument[] = [];
   const queues = new Map<string, JsonDocument>(); const storeSequences = new Map<string, number>();
   function recipe(ownerId: string, ownerKind: string, storeId: string, value: JsonDocument, orderId: string | null, groupId: string | null) {
-    for (const [ingredientId, quantity] of Object.entries(value)) if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0) stock.push({ owner_id: ownerId, owner_kind: ownerKind, store_id: storeId, ingredient_id: ingredientId, quantity, order_id: orderId, group_id: groupId });
+    for (const [ingredientId, quantity] of Object.entries(value)) if (typeof quantity === "number" && isQuantity(quantity) && quantity > 0) stock.push({ owner_id: ownerId, owner_kind: ownerKind, store_id: storeId, ingredient_id: ingredientId, quantity, order_id: orderId, group_id: groupId });
   }
   for (const [id, input] of Object.entries(object(snapshot.orders))) {
     const order = object(input); const quote = object(order.quote); const additions = array(order.additions);
@@ -95,7 +96,7 @@ export async function importOrderingProjections(connection: OrderingSql, snapsho
   await insert(`INSERT INTO ordering_entity_group_members SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(group_id text,store_id text,principal text) ON CONFLICT DO NOTHING`, members);
   await insert(`INSERT INTO ordering_entity_group_creations SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(group_id text,store_id text,principal text,request_key text) ON CONFLICT DO NOTHING`, creations);
   await insert(`INSERT INTO ordering_entity_provider_targets SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(provider_id text,kind text,entity_id text,related_id text) ON CONFLICT DO NOTHING`, targets);
-  await insert(`INSERT INTO ordering_entity_stock_reservations SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(owner_id text,owner_kind text,store_id text,ingredient_id text,quantity bigint,order_id text,group_id text)`, stock);
+  await insert(`INSERT INTO ordering_entity_stock_reservations SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(owner_id text,owner_kind text,store_id text,ingredient_id text,quantity numeric,order_id text,group_id text)`, stock);
   await connection.query("INSERT INTO ordering_entity_stock_totals SELECT store_id,ingredient_id,sum(quantity) FROM ordering_entity_stock_reservations GROUP BY store_id,ingredient_id");
   await insert(`INSERT INTO ordering_entity_slot_occupations SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(order_id text,store_id text,slot_id text,starts_at text,active boolean)`, slots);
   await connection.query("INSERT INTO ordering_entity_slot_totals SELECT store_id,slot_id,max(starts_at),count(*),sum(active::integer) FROM ordering_entity_slot_occupations GROUP BY store_id,slot_id");

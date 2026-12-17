@@ -1,5 +1,7 @@
 "use client";
 
+import { DoseField } from "../../dose-field";
+import { compatibleUnits, isMeasureUnit, measureUnits } from "@pizzaos/domain";
 import { createDefaultWeeklyOrderSchedule, isOrderingSubdomain } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -306,7 +308,20 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
         hidden={!visibleIngredientIds.has(ingredient.id)} style={!visibleIngredientIds.has(ingredient.id) ? { display: "none" } : undefined}>
         <div className={`${styles.repeatRow} ${styles.ingredientRow}`}>
           <label>Nome ingrediente {index + 1}<input required value={ingredient.name} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
-          <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="1" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
+          <label>Unità di misura<select aria-label={`Unità di misura ${ingredient.name || index + 1}`} value={ingredient.unit ?? "pz"}
+            disabled={automatic && (unsaved || queued) && store.ingredients.some(item => item.id === ingredient.id)}
+            onChange={event => {
+              const unit = event.target.value;
+              if (!isMeasureUnit(unit)) return;
+              const from = ingredient.unit ?? "pz";
+              if (!compatibleUnits(from, unit) && store.ingredients.some(item => item.id === ingredient.id)) {
+                const doses = draft.products.flatMap(product => [product.ingredients, ...product.options.map(option => option.ingredients)]
+                  .filter(recipe => Object.hasOwn(recipe, ingredient.id)).map(recipe => product.name + " " + (recipe[ingredient.id] ?? "—")));
+                if (!window.confirm([`${ingredient.name} · ${from} → ${unit}`, "Giacenza e dosi, incluse bozze ed extra, manterranno gli stessi numeri.", ...doses].join("\n"))) return;
+              }
+              update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item, unit } : item), true);
+            }}>{measureUnits.map(unit => <option key={unit}>{unit}</option>)}</select></label>
+          <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="0.001" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
           <button className={styles.secondary} type="button" disabled={automatic && Boolean(ingredientRemovalApi) && (unsaved || queued)}
             onClick={() => {
               if (automatic && ingredientRemovalApi) setRemovingIngredientId(ingredient.id);
@@ -333,10 +348,10 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
             onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
               extra: { ...item.extra, enabled: true, dose: item.extra?.dose ?? null, priceCents: event.target.value === "" ? null : Math.round(Number(event.target.value) * 100) }
             } : item))} /></label>
-          <label>Dose per aggiunta {ingredient.name || index + 1}<input type="number" min="1" step="1" placeholder="Da verificare"
-            value={ingredient.extra.dose ?? ""} onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
-              extra: { ...item.extra, enabled: true, priceCents: item.extra?.priceCents ?? null, dose: event.target.value === "" ? null : Number(event.target.value) }
-            } : item))} /></label>
+          <DoseField label={`Dose per aggiunta ${ingredient.name || index + 1}`} unit={ingredient.unit} value={ingredient.extra.dose}
+            onChange={dose => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
+              extra: { ...item.extra, enabled: true, priceCents: item.extra?.priceCents ?? null, dose }
+            } : item))} />
         </div>}
         <MenuFoodFields food={ingredient.food} onChange={food => update("ingredients", draft.ingredients.map(item =>
           item.id === ingredient.id ? { ...item, food } : item))} />

@@ -160,7 +160,7 @@ describe("catalogo pizza autorevole via HTTP", () => {
     { enabled: true, priceCents: -1, dose: 1 },
     { enabled: true, priceCents: 100.5, dose: 1 },
     { enabled: true, priceCents: 100, dose: 0 },
-    { enabled: true, priceCents: 100, dose: 1.5 },
+    { enabled: true, priceCents: 100, dose: 1.5555 },
   ])("rifiuta prezzo/dose extra non validi $priceCents/$dose senza modificare il Magazzino", async extra => {
     const f = fixture();
     const before = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();

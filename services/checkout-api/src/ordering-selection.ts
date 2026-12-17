@@ -3,7 +3,7 @@ import type { MonthlyEvaluation, MonthlyOrderingContext, MonthlyPeriod } from ".
 
 /** Server-only selection of entities; absence never means "load the whole system". */
 export interface OrderingRequestSelection {
-  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests" | "demoMenuReceipts" | "cartPriceWindows";
+  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests" | "demoMenuReceipts" | "inventoryReceipts" | "cartPriceWindows";
   key: string;
 }
 export interface OrderingCreatedEntity {

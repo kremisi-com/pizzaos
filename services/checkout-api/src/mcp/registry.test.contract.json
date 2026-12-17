@@ -5,8 +5,8 @@
     "Abbonamenti, pagamenti, coupon, campagne e statistiche"
   ],
   "publicContracts": {
-    "packages/domain/src/individual-ordering.ts": "2f4f991a224d41afa0511da0e0b66d0bb6d6b6f4800ee0bd1b4cdd497cc30bc1",
-    "packages/domain/src/inventory.ts": "472046d3b71598d151fbab07e6b9547d2ddc518c587f703832afadb74f47c1f1",
+    "packages/domain/src/individual-ordering.ts": "c0a7c21e0cfb699d76f6a4291973c5592d4791e488017d100f413cf429c5dcb3",
+    "packages/domain/src/inventory.ts": "b843fd87bab21279ce6fba060ccb9e66109fe28b16ce282cd904b2c0e644f0d4",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
@@ -14,7 +14,7 @@
     "packages/domain/src/store-promotions.ts": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8",
     "services/checkout-api/src/delivery/delivery-service.ts": "8b166bd30fcb2c1d17bfcc7525cc933a3cd39848d3f536366bdd38844d2febed",
     "services/checkout-api/src/menu-http.ts": "8c5f32b8143871f1fcbfb01ab1a0a0dba6ab79ee3e56d5bdc1c3afbe461ea70b",
-    "services/checkout-api/src/ordering-contract.ts": "91a1d88af827c1aa3bc8cff21403b692540a4a5dde12892f88f489f0b5e1dbea"
+    "services/checkout-api/src/ordering-contract.ts": "9170ad5a2bad048ae6561ad3890d92f40968fb217955a89528a122e3213542b6"
   },
   "tools": {
     "analytics_forecast": "01c867a1610f177ccf628d43cbefe54871efc69a52bdf1c62a4fc10a8c055fdc",
@@ -27,9 +27,13 @@
     "image_generation_start": "3a242fa74e64e003522af9b6cbb43a233e1e5799469fc7890cf3ecb579939457",
     "image_read": "7221ec558ffa33d4bd5b1c7af28be4faeb7d6c791629b70f5a6b6c4f46fc0101",
     "image_upload": "9bc44cab9528054a1c2d265986216d42377c88481ff640ef650f2d6e935715e7",
-    "inventory_set_stock": "5a25f438dce1e12995ee3c0dd6f9ee13b21fd55e03b82a55679b5225d1b475e5",
-    "menu_import_apply": "8a0705fb187b64635cd4c306101b4a219c5237b396fa924e5634413194ee6037",
-    "menu_import_preview": "bab50e23cd0e10b61f36dca41871966b47cc4f730aaeaf529c23360eba1283aa",
+    "inventory_import_apply": "213ac6f83e457713b85820a9173a1219cc4d94c9ee52fd7ea25ad7001400a196",
+    "inventory_import_preview": "22fe779986b8fd28328111e4ef59dec39fcb67cbc42995225fa09319bda89f66",
+    "inventory_import_status": "949934e723c82867db50ce8a4b21979152fa00953d839a98aa32da8f1249a6a9",
+    "inventory_read": "2e06ebe93e4659f88b99304fcac33cfc4ae16d725a1156ec3692d7b0aeb8e585",
+    "inventory_set_stock": "d0f68db9113a87a962b6a1537a42e48d3ea408c54cff71338fa0b0748cabb1fb",
+    "menu_import_apply": "8a31ad5cebae820a0ebfbbd1db20f1a216eb4884f14b147cd48ebf75a04b0ff1",
+    "menu_import_preview": "551941ddc2aff6cf1aeb02dcd02022c8ec1e37774edf4578c688c863c11572b8",
     "menu_import_status": "6ec10d6003c4cbb19f105d6d4822e8ca7b2bec7a3b1279facbd679beeebce0b5",
     "menu_photo_apply": "f043b89c684892d817ef62a660e297da1dbad8d0cb85469bdaee6d6ced98a26e",
     "menu_publication_preview": "218599009ace6cbb9d1f7110bc7dd4655f17c0157fd5fca27a0280d8d30dd98f",

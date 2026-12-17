@@ -8,12 +8,7 @@ interface Target {
   apply(replacementId: string | null): void;
 }
 
-function replaceRecipe(recipe: Recipe, ingredientId: string, replacementId: string | null) {
-  if (!Object.hasOwn(recipe, ingredientId)) return;
-  const quantity = recipe[ingredientId];
-  delete recipe[ingredientId];
-  if (replacementId !== null && !Object.hasOwn(recipe, replacementId)) recipe[replacementId] = quantity;
-}
+type ConvertDose = (value: number, replacement: string) => number;
 
 function replaceIds(ids: string[] | undefined, ingredientId: string, replacementId: string | null) {
   return ids && [...new Set(ids.flatMap(id => id !== ingredientId ? [id] : replacementId === null ? [] : [replacementId]))];
@@ -28,7 +23,14 @@ function replacePreparation(target: { ingredientPreparation?: Record<string, Ing
 }
 
 /** Enumerate source records, never generated pizza projections twice. Mutations affect only the supplied detached menus. */
-function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string): Target[] {
+function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string, convert: ConvertDose): Target[] {
+  function replaceRecipe(recipe: Recipe, ingredientId: string, replacementId: string | null) {
+    if (!Object.hasOwn(recipe, ingredientId)) return;
+    const quantity = recipe[ingredientId];
+    delete recipe[ingredientId];
+    if (replacementId !== null && !Object.hasOwn(recipe, replacementId)) recipe[replacementId] = quantity === null ? null : convert(quantity, replacementId);
+  }
+
   const targets: Target[] = [];
   function add(kind: string, id: string, name: string, productNames: string[], replacementOnly: boolean, apply: Target["apply"]) {
     targets.push({ view: { id: createHash("sha256").update(JSON.stringify([published, menu.id, kind, id])).digest("hex"), menuId: menu.id, menuName: menu.name,
@@ -56,7 +58,10 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
   for (const bread of menu.sandwichBreadCatalog?.breads ?? []) {
     if (bread.inventoryIngredientId !== ingredientId) continue;
     add("sandwich-bread", bread.id, bread.name, menu.products.filter(product => product.productType === "sandwich").map(product => product.name), true,
-      replacementId => { if (replacementId !== null) bread.inventoryIngredientId = replacementId; });
+      replacementId => { if (replacementId !== null) {
+        bread.inventoryIngredientId = replacementId;
+        if (bread.dose !== null) bread.dose = convert(bread.dose ?? 1, replacementId);
+      } });
   }
   if (!catalog) return targets;
   const entries = [...catalog.tastes, ...catalog.formulas];
@@ -75,7 +80,17 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
           for (const entry of users) replacePreparation(entry, ingredientId, replacementId);
           replaceRecipe(component.ingredients, ingredientId, replacementId);
           if (component.inventoryIngredientId === ingredientId) {
-            if (kind === "dough" && replacementId !== null) component.inventoryIngredientId = replacementId;
+            if (kind === "dough" && replacementId !== null) {
+              component.inventoryIngredientId = replacementId;
+              for (const format of catalog.formats) {
+                const doses = format.doughQuantities ?? {};
+                const dose = Object.hasOwn(doses, ingredientId) ? doses[ingredientId] : format.doughQuantity;
+                if (dose !== undefined && !Object.hasOwn(doses, replacementId)) {
+                  const converted = dose === null ? null : convert(dose, replacementId);
+                  if (converted !== format.doughQuantity) format.doughQuantities = { ...doses, [replacementId]: converted };
+                }
+              }
+            }
             // Included recipes retain their commercial identity; offered extras are rebuilt from remaining stock.
             else {
               delete component.inventoryIngredientId;
@@ -120,9 +135,9 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string):
   return targets;
 }
 
-export function ingredientRemovalSources(workspace: MenuWorkspace, ingredientId: string) {
+export function ingredientRemovalSources(workspace: MenuWorkspace, ingredientId: string, convert: ConvertDose = value => value) {
   const menus = structuredClone([workspace.published, ...workspace.drafts]);
-  const targets = menus.flatMap((menu, index) => menuTargets(menu, index === 0, ingredientId));
+  const targets = menus.flatMap((menu, index) => menuTargets(menu, index === 0, ingredientId, convert));
   return { menus, targets };
 }
 
@@ -132,6 +147,7 @@ export function removeIngredientOffers(menu: MenuDraft, ingredientId: string): v
   const catalog = menu.pizzaCatalog;
   if (!catalog) return;
   const entries = [...catalog.tastes, ...catalog.formulas];
+  for (const format of catalog.formats) if (format.doughQuantities) delete format.doughQuantities[ingredientId];
   for (const entry of entries) if (entry.ingredientPreparation) delete entry.ingredientPreparation[ingredientId];
   const included = new Set(entries.flatMap(entry => entry.includedToppingIds ?? []));
   const removed = new Set(catalog.toppings.filter(item => item.inventoryIngredientId === ingredientId && !included.has(item.id)).map(item => item.id));

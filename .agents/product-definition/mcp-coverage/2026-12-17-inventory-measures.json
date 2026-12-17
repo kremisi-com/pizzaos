@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Unità di misura e dosi nel pannello",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il cambio di unità con conferma delle dosi e la selezione delle unità di inserimento appartengono agli editor della sede.",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/catalog-form-fields.tsx",
+          "digest": "e7dfacb334786f6e30fa9c75190d28be5fb2cd24ecfb9c7a8f6133a2dcc142b6"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-pizza-panels.tsx",
+          "digest": "c64c3f4eff82c8e1a77a1b1617cd73d49fff205fee4a00cd14a4e597ad059bfe"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-sandwich-panel.tsx",
+          "digest": "e70a7f723cf9980e769d710a75d171bd77ea41d62ba872fabe1015c409ee906d"
+        },
+        {
+          "path": "apps/admin/src/features/dose-field.tsx",
+          "digest": "ea6b9fc41cdc08ef51dd284bee9f990eb664a34264fc14a35ae521dbe82bd412"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "42da8e32ef662a39f4fb7b43287e80aaa17aa72531452304bf8ccf2786dfeadb"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/inventory-changes.ts",
+          "digest": "417d49f2e6ab44edcb1d4231e0b5086b2fa622e3f2472a787162e967e2a173ed"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/store-draft.ts",
+          "digest": "8695c03d5155d31fc26df7c21be505fc3ec2c1ad0bd7a34770415220f2ae7686"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-unit.ts",
+          "digest": "41c4520330fdd5683e2af1295a5950d545a8498ad3621064b0146e4970841627"
+        }
+      ]
+    },
+    {
+      "feature": "Giacenze decimali e importazioni da client MCP",
+      "coverage": "exposed",
+      "tools": [
+        "inventory_read",
+        "inventory_set_stock",
+        "inventory_import_preview",
+        "inventory_import_apply",
+        "inventory_import_status"
+      ],
+      "reason": "I client estraggono dati strutturati dalle fonti supportate. Il servizio applica le stesse unità, riserve e regole di consumo per checkout e importazioni confermate.",
+      "changes": [
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "48242ae78999cad5fa61a9d2d46519dff0b956d7e44706d263d0ac693268ebca"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "c0a7c21e0cfb699d76f6a4291973c5592d4791e488017d100f413cf429c5dcb3"
+        },
+        {
+          "path": "packages/domain/src/inventory.ts",
+          "digest": "b843fd87bab21279ce6fba060ccb9e66109fe28b16ce282cd904b2c0e644f0d4"
+        },
+        {
+          "path": "packages/domain/src/measure.ts",
+          "digest": "636920eae6179f024b282b585f03fcdff95f80cf69842c45bf3cbc5282b81700"
+        },
+        {
+          "path": "packages/domain/src/menu-composition.ts",
+          "digest": "3bf8c729fae19a9322c70197c0d0896cf2de08533695978b8a11b94edcb6801f"
+        },
+        {
+          "path": "packages/domain/src/pizza-catalog.ts",
+          "digest": "61c6f3ece930724d1c8971df1f0718180849c4ee1b8a5fe4225242a141016c6c"
+        },
+        {
+          "path": "packages/domain/src/pizza-inventory.ts",
+          "digest": "913c378beb012f4c9c3ec6cf1b5d5ea6bdd104c5f02d16c3eee844ebc4280188"
+        },
+        {
+          "path": "packages/domain/src/pizza-types.ts",
+          "digest": "99de0957706f43cb83f5b8f9e18a7aabb65575c24f162f17c4a00c9943904204"
+        },
+        {
+          "path": "packages/domain/src/product-types.ts",
+          "digest": "fa2a6a2428aa579519d1dad1955cf7564ac22c4ebf45f8005756ec87e793539b"
+        },
+        {
+          "path": "packages/domain/src/sandwich-types.ts",
+          "digest": "03036a1597b562a02ea71cd32a1f4d60c2d01a6b57a4ce30f5663e4d42a3c0e3"
+        },
+        {
+          "path": "services/checkout-api/src/cart-availability.ts",
+          "digest": "0081a4120a1d46a274278eee682b4fd548afb540ed4d1b9e16a2cea109a57297"
+        },
+        {
+          "path": "services/checkout-api/src/cart-prices.ts",
+          "digest": "4a894481c5022e76595438e0cc29a495e9fbc7c9ff36939776aaa90fc4c0c9e5"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "4f13f3a6eaac011d1b58ddf578272c2ac36f6b61886af92f57c000c5498f87a6"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/import-projections.ts",
+          "digest": "cb102903ca29b9f0df03625a194e9f23118e01980523d69b281c722d036d128b"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/projections.ts",
+          "digest": "5cb8f581f443d9adcfab49f3118da8e4b0d7f7ce2484c83326f99ff6696a8041"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/schema.ts",
+          "digest": "271fb77851e0d19aa470668fb9761d5399488aea46cabd6863d932946313320d"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "d639cb2617f8887138ed2f9d412fff072ba731db9123b5b4c9eb0185f07921a2"
+        },
+        {
+          "path": "services/checkout-api/src/ingredient-removal.ts",
+          "digest": "91e58b49e4d6ff0cf26fc0aec21d91b74428fd3e2eef1ecc3abab356e7ad7a13"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-import.ts",
+          "digest": "67e82259be879df3de865456a57af19e019cadd6304f0c416d70b46d6e01b1c4"
+        },
+        {
+          "path": "services/checkout-api/src/inventory.ts",
+          "digest": "37fe7744197ec25cdad6bfde42039bf26d5d6a14c720c1ae684b36f8c23fdcac"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "692f2e7d930cea3f0b27d66c39191e45015fec938537772d98f7ea8217e64507"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "bed64804b0363938b53843179779c0ee0409dcbb33536fc616638e802b308167"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "51d82871a6878ca26bb7c5c987f34ebb3b27bae1c5c62453a52d01b4828cb293"
+        },
+        {
+          "path": "services/checkout-api/src/menu-import.ts",
+          "digest": "86cb43fa16946e822ec252f4c9fe996714972d90fd5c557b604e8de3b899dc02"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "9170ad5a2bad048ae6561ad3890d92f40968fb217955a89528a122e3213542b6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "1a657d83fcedcbd251528385572c79c2704f11668a5d330efb244b8baff5f7ab"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "3577d5d1e263e9f617a53fc09455fda41b8f7f6c848ada6d110db38e85773c92"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
+          "digest": "4cf6810994f90bd3e0121b13be085d6b7e1de08735f19c8aac51c72b770a2889"
+        },
+        {
+          "path": "services/checkout-api/src/pizza-catalog.ts",
+          "digest": "79c743b2ca6d013f3a2d68fb2e5be44f8a45ef60344fcdbe5b9e4fe4fa9a7d66"
+        },
+        {
+          "path": "services/checkout-api/src/sandwich-bread.ts",
+          "digest": "40dd60391f7bd5e2db784ae32c436b02900fe751401b6b6779944a178845ea9e"
+        }
+      ]
+    }
+  ]
+}

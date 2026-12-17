@@ -1,3 +1,4 @@
+import { addQuantity, isQuantity } from "./measure";
 import type { IndividualIngredient, MenuDraft } from "./individual-ordering";
 import type { PizzaCatalog, PizzaComponent, PizzaEntry, PizzaTopping } from "./pizza-types";
 import { materializePizzaMenu } from "./pizza-catalog";
@@ -39,10 +40,10 @@ export function simplifyPizzaInventory(draft: MenuDraft, inventory: readonly Ind
       const [id, dose] = entries[0];
       if (dose === null || Object.keys(format.ingredients).some(key => key !== id)) return null;
       const delta = format.ingredients[id];
-      return delta === null ? null : dose + (delta ?? 0);
+      return delta === null ? null : addQuantity(dose, delta ?? 0);
     });
     const first = quantities[0];
-    return first !== undefined && first !== null && Number.isSafeInteger(first) && first > 0
+    return first !== undefined && first !== null && isQuantity(first) && first > 0
       && quantities.every(value => value === first) ? first : null;
   }
   const withoutBase = <T extends PizzaEntry>(entry: T): T => ({ ...entry, standardBaseId: "", baseIds: [],

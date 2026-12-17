@@ -1,3 +1,4 @@
+import { DoseField } from "../../dose-field";
 import type { IndividualIngredient, MenuDraft, SandwichBread, SandwichBreadCatalog } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { sandwichUsesOven } from "@pizzaos/domain";
@@ -52,6 +53,8 @@ export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }:
           onChange={event => changeBread(bread.id, { description: event.target.value })} /></label>
         <InventoryComponentSelect name={bread.name} value={bread.inventoryIngredientId} ingredients={ingredients}
           onChange={inventoryIngredientId => changeBread(bread.id, { inventoryIngredientId: inventoryIngredientId ?? "" })} />
+        {bread.inventoryIngredientId && <DoseField label={`Unità di ${bread.name}`} unit={ingredients.find(item => item.id === bread.inventoryIngredientId)?.unit}
+          value={bread.dose === undefined ? 1 : bread.dose} onChange={dose => changeBread(bread.id, { dose })} />}
         <label className={styles.check}><input type="checkbox" checked={bread.available}
           onChange={event => changeBread(bread.id, { available: event.target.checked })} />Disponibile</label>
         <Button type="button" variant="ghost" aria-label={`Rimuovi pane ${bread.name}`} onClick={() => update({ ...catalog,

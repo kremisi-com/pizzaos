@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { z } from "zod";
 // Independent acceptance tests for the commercial-demo requirements and tool contract.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -204,6 +205,34 @@ async function preview(client: Client, input: Awaited<ReturnType<typeof setup>>[
 }
 
 describe("MCP Magazzino", () => {
+  it("importa una consegna e un conteggio tra sessioni senza duplicati o replay", async () => {
+    const f = await setup();
+    const a = await f.connect();
+    const other = await f.connect();
+    const storeId = "store-a";
+    const input = { storeId, requestId: "delivery-a", mode: "delivery", lines: [
+      { ingredientId: "dough", quantity: 0.125, unit: "pz" },
+      { name: "Farina nuova", quantity: 1.25, unit: "kg" }
+    ] };
+    const plan = success(await call(a, "inventory_import_preview", input));
+    const apply = { ...input, fingerprint: plan.fingerprint, confirm: true };
+    const read = async () => success(await call(other, "inventory_read", { storeId })).ingredients;
+    expect(await read()).not.toContainEqual(expect.objectContaining({ name: "Farina nuova" }));
+    error(await call(other, "inventory_import_apply", { ...apply, storeId: "store-b" }), "forbidden");
+    const result = success(await call(a, "inventory_import_apply", apply));
+    expect(success(await call(other, "inventory_import_status", { storeId, requestId: input.requestId })).receipt).toEqual(result);
+    expect(success(await call(other, "inventory_import_apply", apply))).toEqual(result);
+    expect(await read()).toContainEqual(expect.objectContaining({ id: "dough", stock: 1000.125 }));
+    const rows = z.array(z.object({ ingredientId: z.string() })).parse(result.rows);
+    const count = { storeId, requestId: "count-a", mode: "count", lines: [{ ingredientId: rows[1]!.ingredientId, quantity: 750, unit: "g" }] };
+    const preview = success(await call(other, "inventory_import_preview", count));
+    const stale = success(await call(other, "inventory_import_preview", { ...count, requestId: "stale" }));
+    success(await call(a, "inventory_import_apply", { ...count, fingerprint: preview.fingerprint, confirm: true }));
+    error(await call(other, "inventory_import_apply", { ...count, requestId: "stale", fingerprint: stale.fingerprint, confirm: true }), "revision_conflict");
+    expect(await read()).toContainEqual(expect.objectContaining({ name: "Farina nuova", stock: 0.75 }));
+    error(await call(a, "inventory_import_preview", { ...input, lines: [{ name: " farina NUOVA ", quantity: 1, unit: "kg" }] }), "invalid_input");
+  });
+
   const updateStock = {
     storeId: "store-a", ingredientId: "dough", expected: 1000, value: 100,
   };
@@ -264,7 +293,7 @@ describe("MCP Magazzino", () => {
       operation: "inventory_set_stock", code: "inventory_changed", actorId: operator.id,
     }));
     error(await call(client, "inventory_set_stock", { ...updateStock, ingredientId: "assente" }), "not_found");
-    for (const invalid of [{ value: -1 }, { value: 1.5 }, { value: "100" }, { value: null }, { value: 100000001 }, { name: "Altro" }]) {
+    for (const invalid of [{ value: -1 }, { value: 1.5555 }, { value: "100" }, { value: null }, { value: 100000001 }, { name: "Altro" }]) {
       const rejected = await call(client, "inventory_set_stock", { ...updateStock, ...invalid });
       expect(rejected.isError).toBe(true);
       expect(data(rejected)).toMatch(/-32602: Input validation error/);

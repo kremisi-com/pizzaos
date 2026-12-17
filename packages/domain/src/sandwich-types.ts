@@ -1,6 +1,6 @@
 /** A dedicated bread consumes one unit of its warehouse ingredient. */
 export interface SandwichBread {
-  id: string; name: string; description: string; priceCents: number; available: boolean; inventoryIngredientId: string;
+  id: string; name: string; description: string; priceCents: number; available: boolean; inventoryIngredientId: string; dose?: number | null;
 }
 /** Menu-owned source configuration. Inactive dedicated entries are retained. */
 export interface SandwichBreadCatalog {

@@ -151,7 +151,7 @@ const invalid: [string, unknown][] = [
   ['ingrediente duplicato', { updates: [...stock(20, 21).updates, ...stock(20, 22).updates], creations: [] }],
   ['creazione duplicata', { updates: [], creations: [{ id: 'x', name: 'X', stock: 1 }, { id: 'x', name: 'X', stock: 2 }] }],
   ['creazione senza nome', { updates: [], creations: [{ id: 'x', stock: 1 }] }],
-  ['creazione con campo ignoto', { updates: [], creations: [{ id: 'x', name: 'X', stock: 1, unit: 'kg' }] }],
+  ['creazione con campo ignoto', { updates: [], creations: [{ id: 'x', name: 'X', stock: 1, unknownUnit: 'kg' }] }],
   ['creazione e aggiornamento sovrapposti', { updates: stock(20, 21).updates, creations: [{ id: 'farina', name: 'Farina', stock: 1 }] }],
   ['scorta stringa', command('farina', { stock: { expected: 20, value: '21' as unknown as number } })],
   ['atteso stringa', command('farina', { stock: { expected: '20' as unknown as number, value: 21 } })],
@@ -159,7 +159,7 @@ const invalid: [string, unknown][] = [
   ['scorta negativa', stock(20, -1)],
   ['nome numero', command('farina', { name: { expected: 'Farina', value: 22 as unknown as string } })],
   ['nome vuoto', command('farina', { name: { expected: 'Farina', value: '' } })],
-  ['campo ingrediente sconosciuto', { updates: [{ ingredientId: 'farina', changes: { unit: { expected: 'kg', value: 'g' } } }], creations: [] }],
+  ['campo ingrediente sconosciuto', { updates: [{ ingredientId: 'farina', changes: { unknownUnit: { expected: 'kg', value: 'g' } } }], creations: [] }],
   ['campo precondizione sconosciuto', { updates: [{ ingredientId: 'farina', changes: { stock: { expected: 20, value: 21, force: true } } }], creations: [] }],
   ['food null', command('farina', { food: { expected: emptyFood, value: null as unknown as MenuFoodInformation } })],
   ['allergene non testuale', command('farina', { food: { expected: emptyFood, value: { contains: [42 as unknown as string], mayContain: [] } } })],
@@ -229,6 +229,18 @@ describe.skipIf(!database)('Magazzino: PostgreSQL reale con due pool indipendent
       const outcomes = await Promise.allSettled([f.save(stock(19, 25)), other.inventory.save(operator, 'roma', stock(19, 26))]);
       expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1); expect(outcomes.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: 'revision_conflict' } });
       const before = await f.read(); await expect(other.inventory.save(operator, 'roma', { updates: [...command('pomodoro', { stock: { expected: 29, value: 28 } }).updates, ...stock(19, 30).updates], creations: [{ id: 'nuovo', name: 'Nuovo', stock: 1 }] })).rejects.toMatchObject({ code: 'revision_conflict' }); expect(await f.read()).toEqual(before);
+      const one = serviceFor(createEntityOrderingRepository(first)).inventoryImport!;
+      const two = serviceFor(createEntityOrderingRepository(second)).inventoryImport!;
+      const input = { storeId: 'roma', requestId: 'receipt-one', mode: 'delivery' as const,
+        lines: [{ ingredientId: 'pomodoro', unit: 'pz' as const, quantity: 0.125 }] };
+      const preview = await one.preview(operator, input);
+      const competing = { ...input, requestId: 'receipt-two' };
+      const stale = await two.preview(operator, competing);
+      const receipt = await one.apply(operator, input, preview.fingerprint);
+      expect(await two.status(operator, 'roma', input.requestId)).toEqual(receipt);
+      expect(await two.apply(operator, input, preview.fingerprint)).toEqual(receipt);
+      await expect(two.apply(operator, competing, stale.fingerprint)).rejects.toMatchObject({ code: 'revision_conflict' });
+      expect((await f.read()).ingredients[1].stock).toBe(29.125);
     } finally { await Promise.all([first.end(), second.end()]); await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await admin.end(); }
   });
 });
