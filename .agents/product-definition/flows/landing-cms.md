@@ -5,6 +5,7 @@ F21 collega la [landing](../../../apps/landing/src/features/showcase/README.md),
 ## Percorso
 
 - Il visitatore legge l’ultima pubblicazione. Nel catalogo può cercare per disponibilità e piano. Le simulazioni usano dati locali, senza ordini reali. La demo apre le due esperienze [POC isolate](poc-and-interface.md).
+- La hero corrente occupa con la testata almeno una schermata e cresce se il contenuto richiede spazio. Senza immagine CMS mostra la dashboard, il telefono e la scheda di consegna originali al posto della simulazione. Titolo, testo e pulsanti restano quelli della variante pubblicata.
 - Una nuova sede può iniziare con Essential o Grow. Complete espone prezzo e lista d’attesa. Il simulatore stima un risparmio al variare dei costi della sede. La stima non rappresenta una garanzia.
 - Il super admin prepara le modifiche, verifica l’anteprima e pubblica con entrambe le revisioni attese. Lo storico ripristina in bozza anche prezzi e varianti. Le condizioni già assegnate alla sede restano fissate. Il selettore della grafica precedente della sezione prevale sulla variante per Hero, prima/dopo, operazioni, statistiche e catalogo.
 - Le richieste di contatto, dimostrazione, catene e lista d’attesa includono la provenienza e le varianti quando disponibili. Il ricontatto è manuale e l’esportazione CSV è riservata al super admin. Un clic esterno senza modulo non identifica un contatto.
