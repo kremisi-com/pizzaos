@@ -19,6 +19,8 @@ Verifica locale della rimozione: lint, typecheck e 207 test client superati. Bui
 
 Le avvertenze generali del menu (`kitchenNotice`) non sono visualizzate nel client, anche se presenti nel catalogo pubblicato: menu, dettagli e configuratori, carrello e checkout le omettono. I dati salvati restano conservati dal servizio; ingredienti, allergeni, tracce e avvisi legati alle preferenze continuano a seguire la composizione. Copertura: `src/test/menu-kitchen-notice.test.tsx`, `src/test/individual-cart.test.tsx` e `tests/menu-ordering/menu-kitchen-notice.spec.ts`.
 
+Il menu operativo e la telemetria usano `customerMenuSections` del dominio per mostrare le combinazioni visibili una sola volta nella prima categoria **Pizza custom**, senza cambiare le assegnazioni del catalogo.
+
 Quando è visibile una sola sezione, il suo titolo è nascosto per evitare un'intestazione ridondante sotto «Il menu». Con più sezioni visibili restano i titoli delle categorie e la relativa navigazione; le descrizioni delle sezioni restano visibili anche con una sola sezione.
 
 L'ordine individuale e di gruppo ricevono lo stesso catalogo pubblico della sede. Il menu mostra sezioni, disponibilità e foto statiche, apre il dettaglio dei prodotti semplici e il configuratore per le scelte richieste. Il configuratore e il carrello presentano importo e informazioni alimentari della composizione. Il preventivo del servizio rimane autorevole.

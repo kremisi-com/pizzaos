@@ -54,10 +54,6 @@
       "reason": "I client estraggono dati strutturati dalle fonti supportate. Il servizio applica le stesse unità, riserve e regole di consumo per checkout e importazioni confermate.",
       "changes": [
         {
-          "path": "packages/domain/src/index.ts",
-          "digest": "48242ae78999cad5fa61a9d2d46519dff0b956d7e44706d263d0ac693268ebca"
-        },
-        {
           "path": "packages/domain/src/individual-ordering.ts",
           "digest": "c0a7c21e0cfb699d76f6a4291973c5592d4791e488017d100f413cf429c5dcb3"
         },
@@ -172,6 +168,10 @@
         {
           "path": "services/checkout-api/src/sandwich-bread.ts",
           "digest": "40dd60391f7bd5e2db784ae32c436b02900fe751401b6b6779944a178845ea9e"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "64e040c54f562258bb629cac06f31a7666597c0257d57bd34d36cdbc7a7fbb8a"
         }
       ]
     }

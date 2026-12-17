@@ -259,7 +259,7 @@
 
 .rulesFields {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 10px;
   min-width: 0;
@@ -295,20 +295,44 @@
   color: inherit;
 }
 
-.departmentRows {
-  display: grid;
-  gap: 8px;
+.overview h3 { margin: 0; font-size: 1.05rem; }
+.overview > label { max-width: 420px; margin: 16px 0; }
+.overview > p { font-size: .9rem; }
+.ruleBar > label { display: flex; align-items: center; gap: 8px; }
+.ruleBar input[type=checkbox] {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #617683;
+  cursor: pointer;
 }
-
-.departmentRow {
-  display: grid;
-  grid-template-columns: minmax(95px, 1.2fr) minmax(115px, 1.2fr) minmax(65px, 1fr) minmax(65px, 1fr) auto;
-  align-items: end;
-  gap: 6px;
+.ruleBar input:checked { background: #21795b; }
+.ruleBar input::before {
+  display: block;
+  content: "";
+  background: white;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
 }
-
-.departmentRow button {
-  margin-bottom: 6px;
+.ruleBar input:checked::before { transform: translateX(14px); }
+.emblem {
+  display: grid;
+  place-items: center;
+  background: var(--pizzaos-color-primary-soft);
+  color: var(--pizzaos-color-primary);
+  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+}
+.emblem + div { flex: 1; min-width: 120px; }
+.ruleTabs button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 620px) {
+  .ruleTabs button { flex-direction: column; gap: 4px; }
+  .emblem { display: none; }
 }
 
 .mappingGrid {
@@ -334,8 +358,7 @@
 }
 
 @media (max-width: 680px) {
-  .grid,
-  .departmentRow {
+  .grid {
     grid-template-columns: 1fr;
   }
 }
@@ -359,4 +382,87 @@
 
 .completed ul {
   margin-bottom: 0;
+}
+
+.rulesFields > div { min-width: 0; }
+.rulesFields > div[hidden] { display: none; }
+.rulesFields .mappingGrid, .slotGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.ruleBar, .ruleCard, .ruleTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ruleBar { margin-block: 10px; scroll-margin-top: 85px; font-size: .88rem; }
+
+.ruleTabs { border-bottom: 1px solid var(--pizzaos-color-border); gap: 0; }
+.ruleTabs button, .week button {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  padding: 12px 3px;
+  flex: 1;
+  cursor: pointer;
+}
+.ruleTabs button:hover, .ruleTabs button[aria-pressed=true] {
+  color: var(--pizzaos-color-primary);
+  border-color: currentColor;
+}
+.ruleCard, .fold {
+  padding: 16px;
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-background-accent);
+  border: 1px solid var(--pizzaos-color-border);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.ruleCard { margin-block: 8px; }
+.ruleCard h3 { margin: 0 0 6px; font-size: 1rem; }
+.ruleCard small { display: block; margin-top: 4px; }
+.slotGrid strong { font-size: 1.4rem; }
+.fold { margin-top: 12px; }
+.fold summary { cursor: pointer; font-weight: 600; }
+.fold[open] summary { margin-bottom: 14px; }
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(100vw, 430px);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 24px;
+  border: none;
+  background: var(--pizzaos-color-background-accent);
+  color: var(--pizzaos-color-foreground);
+}
+.drawer[open] { display: flex; flex-direction: column; gap: 16px; }
+.drawer::backdrop { background: rgb(11 55 76 / 36%); }
+.rulesFields .save {
+  position: sticky;
+  bottom: 0;
+  background: var(--pizzaos-color-background-accent);
+  border-top: 1px solid var(--pizzaos-color-border);
+  padding: 12px 4px;
+  z-index: 1;
+}
+.week { border-collapse: collapse; width: 100%; text-align: center; font-size: .85rem; }
+.week tr { border-bottom: 1px solid var(--pizzaos-color-border); }
+.week th:first-child { text-align: left; }
+.week tr[aria-current=true] { background: var(--pizzaos-color-primary-soft); color: var(--pizzaos-color-primary); }
+.week button { width: 100%; text-align: left; padding: 7px; }
+@media (max-width: 620px) {
+  .ruleTabs button { font-size: .75rem; min-height: 54px; }
+  .rulesHeading { flex-wrap: wrap; }
+  .rulesFields .panel { padding: 10px; }
+  .week { font-size: .76rem; }
 }

@@ -1,6 +1,7 @@
 import { MealDefaults } from "./meal-defaults";
 import { MealWeek, weekdays as days } from "./meal-week";
-import { useState } from "react";
+import { RulePanel, type PanelActions } from "./rule-panel";
+import { useState, type ReactNode } from "react";
 import {
   defaultDeliveryPlanning, effectivePlanningDay, staffingFor, mealAt,
   emptyPlanningDay,
@@ -30,6 +31,63 @@ function time(value: number) {
 }
 function minutes(value: string) {
   return Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+}
+
+export function SlotFields({ planning, change, actions, delivery, children }: {
+  planning: DeliveryPlanning;
+  change(value: DeliveryPlanning): void;
+  actions: PanelActions;
+  delivery: boolean;
+  children?: ReactNode;
+}) {
+  function inputs(keys: (keyof DeliveryPlanning)[]) {
+    return (
+      <div className={styles.mappingGrid}>
+        {fields.filter(([key]) => keys.includes(key)).map(([key, label, min, max]) => (
+          <label key={key} className={styles.field}>
+            {label}
+            <input
+              type="number"
+              min={min}
+              max={max}
+              required
+              value={planning[key] ?? 5}
+              onChange={(event) => change({ ...planning, [key]: Number(event.target.value) })}
+            />
+          </label>
+        ))}
+      </div>
+    );
+  }
+  const slots = ["normal", "flexible"] as const;
+  return <>
+    {delivery ? <article className={styles.ruleCard}>
+      <div><h3>Capacità borsa</h3>{planning.bag} pizze · {planning.maxStops} consegne per giro</div>
+      <button type="button" className={styles.button} onClick={() => actions.open("bag")}>Modifica</button>
+      {actions.current === "bag" && <RulePanel title="Consegne" actions={actions}>{inputs(["bag","maxStops"])}</RulePanel>}
+    </article> : <div className={styles.slotGrid}>
+      {slots.map(key => {
+        const normal = key === "normal";
+        const title = normal ? "Fascia normale" : "Fascia flessibile";
+        return <article className={styles.ruleCard} key={key}>
+          <div>
+            <h3>{title}</h3>
+            <strong>{planning[key]} minuti</strong>
+            <small>20:00 – {time((1200 + planning[key]) % 1440)} · {normal ? "Prezzo pieno" : "Sconto del " + planning.discount + "%"}</small>
+          </div>
+          <button type="button" className={styles.button} aria-label={"Modifica " + title} onClick={() => actions.open(key)}>Modifica</button>
+          {actions.current === key && <RulePanel title={title} actions={actions}>
+            {inputs(normal ? [key] : [key, "discount"])}
+          </RulePanel>}
+        </article>;
+      })}
+    </div>}
+    <details className={styles.fold}>
+      <summary>Impostazioni avanzate</summary>
+      {children}
+      {inputs(delivery ? ["stop","age"] : ["step","prep","pickupLead","margin"])}
+    </details>
+  </>;
 }
 
 export function PlanningFields({
@@ -64,38 +122,21 @@ export function PlanningFields({
       );
   }
   return (
-    <section className={styles.panel} id="pianificazione">
-      <h3>Fasce orarie e capacità</h3>
-      <label>
-        <input
-          type="checkbox"
-          checked={planning.enabled}
-          onChange={(event) => edit("planning", { ...planning, enabled: event.target.checked })}
-        />{" "}
-        Pianificazione di cucina e consegne
-      </label>
+    <section className={styles.panel}>
+      <h3>Turni e singola data</h3>
       <p>
         Con la pianificazione attiva, il calendario definisce le aperture. La disponibilità dipende da reparti, turni e
         carrello. Con zero rider previsti resta solo il ritiro.
       </p>
       {setup.orderSchedule && <MealDefaults planning={planning} schedule={setup.orderSchedule}
         change={value => edit("planning",value)} week={week} changeWeek={value => edit("week",value)} />}
-      <div className={styles.mappingGrid}>
-        {fields.map(([key, label, min, max]) => (
-          <label key={key} className={styles.field}>
-            {label}
-            <input
-              type="number"
-              min={min}
-              max={max}
-              required
-              value={planning[key] ?? 5}
-              onChange={(event) => edit("planning", { ...planning, [key]: Number(event.target.value) })}
-            />
-          </label>
-        ))}
-      </div>
-      <h3>Turni e singola data</h3>
+      {!planning.staffing && !date && <table className={styles.week}>
+        <thead><tr><th>Settimana tipo</th><th>Pizzaioli</th><th>Rider</th></tr></thead>
+        <tbody>{week.map((entry,i) => <tr key={days[i]} aria-current={i === index}>
+          <th><button type="button" aria-pressed={i === index} onClick={() => setWeekday(i)}>{days[i]}</button></th>
+          <td>{entry.cooks}</td><td>{new Set(entry.shifts.map(shift => shift.riderId).filter(Boolean)).size}</td>
+        </tr>)}</tbody>
+      </table>}
       <div className={styles.mappingGrid}>
         <label className={styles.field}>
           Settimana tipo
@@ -125,7 +166,7 @@ export function PlanningFields({
           if (next.inheritWeek && !next.meals) delete values[date];
           edit("exceptions",values);
         }} />}
-      <h4>Suggerimenti per i turni</h4>
+      <details className={styles.fold}><summary>Suggerimenti per i turni</summary>
       {!observations.length && <p>Non ci sono ancora dati per questo giorno della settimana.</p>}
       {observations.length>0&&<p>Ultime otto settimane, solo sessioni concluse da almeno 24 ore. La previsione usa la mediana delle giornate con richieste, con almeno quattro osservazioni. I turni restano da confermare.</p>}
       {observations.map(row=>{
@@ -143,6 +184,7 @@ export function PlanningFields({
             {(counts ? counts.some(v => !v.cooks) : !day.cooks)&&" Verifica la presenza in cucina."}</>}
         </p>;
       })}
+      </details>
       {date && (
         <p>
           Modifiche valide solo per il {date.split("-").reverse().join("/")}.{" "}
