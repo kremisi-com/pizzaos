@@ -746,3 +746,35 @@ test("the route tester keeps the onboard route and logs an incompatible return",
   await expect(onboard.getByLabel("Stato").locator("option:checked")).toHaveText("Consegnata");
   await expect(pending.getByLabel("Stato").locator("option:checked")).toHaveText("Da ritirare");
 });
+
+test("restaurant registration fits mobile and desktop and keeps the selected plan", async ({ context, page }) => {
+  await context.addCookies([{ name: "host-test-role", value: "customer", url: admin }]);
+  const view: RestaurantRegistrationView = {
+    registration: null,
+    plan: { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" },
+    offer: { revision: 1, months: 2, plans: [
+      { id: "essential", name: "Essential", cents: 4900 }, { id: "grow", name: "Grow", cents: 9900 }
+    ] }
+  };
+  await context.route(`${admin}${onboardingApi}/registration`, route => route.fulfill({ json: view }));
+  await page.goto(`${admin}/registrazione`);
+  const essential = page.getByRole("radio", { name: /Essential.*49,00/ });
+  const grow = page.getByRole("radio", { name: /Grow.*99,00/ });
+  await expect(essential).toBeChecked();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 860, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(essential).toBeChecked();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const first = await page.getByLabel("Nome", { exact: true }).boundingBox();
+    const last = await page.getByLabel("Cognome").boundingBox();
+    if (!first || !last) throw new Error("Missing registration fields");
+    expect(width <= 540 ? first.y + first.height < last.y : first.x + first.width < last.x).toBe(true);
+  }
+  await essential.press("ArrowRight");
+  await expect(grow).toBeChecked();
+  await page.getByText("Essential", { exact: true }).click();
+  await expect(essential).toBeChecked();
+  await page.getByRole("button", { name: "Inizia la prova gratuita" }).click();
+  await expect(page.getByLabel("Nome", { exact: true })).toBeFocused();
+});

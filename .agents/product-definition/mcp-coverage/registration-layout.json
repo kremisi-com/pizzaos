@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Registrazione della pizzeria su desktop e mobile",
+      "reason": "La modifica riguarda solo la presentazione del modulo nel pannello admin. La scelta del piano e le operazioni di registrazione restano invariate.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration.module.css",
+          "digest": "f888212897c82240381494aaaff99f93d1881b62b974d8ed8db55109e0278e81"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration.tsx",
+          "digest": "936eb665ee0a2aee73b32017119d68eea70baa014f4cdaf0e2cbc00686759ab2"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/restaurant-onboarding.module.css",
+          "digest": "c603f9bacd9d4834f3fff33ca2099c81da0126f97ce032b32770da8a1c71f5e3"
+        }
+      ]
+    }
+  ]
+}
