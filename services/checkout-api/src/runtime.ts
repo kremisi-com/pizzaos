@@ -3,6 +3,7 @@ import { registerOrderPushRoutes } from "./order-push/http";
 import { registerStorePromotionRoutes } from "./store-promotions/http";
 import Stripe from "stripe";
 import { Pool } from "pg";
+import { createAllergenSuggestions } from "./allergen-suggestions";
 import { buildOrderingApp } from "./http-app";
 import { registerPilotExtensionRoutes } from "./pilot-extensions";
 import { registerDeliveryTrackingRoutes } from "./delivery/tracking-http";
@@ -99,7 +100,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       publicMcpRoutes.add(customerMcpPath);
       publicMcpRoutes.add(customerMcpMetadataPath);
     }
-    const app = buildOrderingApp({ service, ...auth, requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
+    const app = buildOrderingApp({ service, ...auth,
+      suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
       customerContacts: createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,

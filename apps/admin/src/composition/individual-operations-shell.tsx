@@ -1,6 +1,6 @@
 "use client";
 
-import type { GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualSession, IndividualStore, UpdateTopic } from "@pizzaos/domain";
+import type { InventoryMutation, GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualSession, IndividualStore, UpdateTopic } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAdminNavigation, useAdminSearch } from "./use-admin-navigation";
@@ -12,6 +12,7 @@ import { StoreConfiguration, sameStoreValue, inventoryChanges, reconcileStoreCha
 import { OperationalOrders } from "../features/orders";
 import { StoreSwitcher } from "../features/store-switch/components/store-switcher";
 import { AdminFrame, type AdminTab } from "./admin-frame";
+import { createReviewedSave } from "./api/reviewed-save";
 import { createIndividualApi } from "./api/individual-api";
 import { createGroupOperationsApi } from "./api/group-operations-api";
 import { createDeliveryDispatchOptionsApi } from "./api/rider-delivery-api";
@@ -69,6 +70,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const confirmNavigation = useConfirmNavigation();
   const showToast = useAdminToast();
   const api = useMemo(() => createIndividualApi(), []);
+  const saveReviewed = useMemo(() => createReviewedSave(api), [api]);
   const groupsApi = useMemo(() => createGroupOperationsApi(), []);
   const dispatchApi = useMemo(() => createDeliveryDispatchOptionsApi(), []);
   const refundBusy = useRef(false);
@@ -315,10 +317,13 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     finally { refundBusy.current = false; setBusy(false); refresh(); }
   }
 
-  async function save(draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) {
+  async function save(draft: IndividualStore, original: IndividualStore, addressConfirmation?: string, reviewed?: InventoryMutation) {
     const editor = activeEditor.current;
-    if (!mounted.current || editor.key !== editorKey) return original;
-    const mutation = !creating && tab === "inventory" ? inventoryChanges(original, draft) : null;
+    if (!mounted.current || editor.key !== editorKey) {
+      if (reviewed) throw new Error("Sede cambiata.");
+      return original;
+    }
+    const mutation = !creating && tab === "inventory" ? reviewed ?? inventoryChanges(original, draft) : null;
     if (mutation && !mutation.updates.length && !mutation.creations.length && !mutation.extraOrder?.length) return original;
     const id = draft.id;
     savesByStore.current.set(id, (savesByStore.current.get(id) ?? 0) + 1);
@@ -330,7 +335,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     try {
       let saved: IndividualStore;
       if (creating) saved = await api.saveStore(draft, addressConfirmation);
-      else if (mutation) saved = await api.saveInventory(original.id, mutation);
+      else if (mutation) saved = await saveReviewed(original.id, mutation, Boolean(reviewed));
       else {
         const current = await api.catalog(original.id);
         if (!currentEditor()) return current;
@@ -339,7 +344,10 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         for (const field of ["ingredients", "products", "menu"]) Reflect.deleteProperty(profile, field);
         saved = await api.saveProfile(profile, addressConfirmation);
       }
-      if (!currentEditor()) return saved;
+      if (!currentEditor()) {
+        if (reviewed) { invalidateCatalog(id); throw new Error("Sede cambiata."); }
+        return saved;
+      }
       if (storeId !== saved.id) { setStoreId(saved.id); setQueue(null); setGroupQueue(null); }
       setCreating(false);
       setCatalog(saved); setCatalogError("");
@@ -352,6 +360,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
       if (tab !== "inventory") refresh();
       return saved;
     } catch (failure) {
+      if (reviewed) invalidateCatalog(id);
       if (currentEditor()) setError(errorText(failure));
       if (creating) return false;
       throw failure;
@@ -416,8 +425,9 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
       sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
     })}`}
+    generateAllergens={api.suggestAllergens}
     onSearchAddress={api.searchStoreAddresses} onSave={save} onReconcile={reconcileSave}
-    onSaved={() => { if (mounted.current && activeEditor.current.key === editorKey) setNotice("Configurazione salvata."); }}
+    onSaved={() => { if (mounted.current && activeEditor.current === renderedEditor) setNotice("Configurazione salvata."); }}
     onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}
     ingredientRemovalApi={api} onIngredientRemoved={saved => {
       catalogEpochs.current.set(saved.id, (catalogEpochs.current.get(saved.id) ?? 0) + 1);

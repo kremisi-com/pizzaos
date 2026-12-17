@@ -41,7 +41,8 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
   if (!Array.isArray(value.updates) || value.updates.length > 1000 || !Array.isArray(value.creations) || value.creations.length > 1000) invalid("Modifiche del Magazzino non valide.");
   const updated = new Set<string>(); const created = new Set<string>();
   for (const update of value.updates) {
-    fields(update, ["ingredientId", "changes"], ["ingredientId", "changes"], invalid);
+    fields(update, ["ingredientId", "changes", "expectedName"], ["ingredientId", "changes"], invalid);
+    if (Object.hasOwn(update, "expectedName")) name(update.expectedName, invalid);
     id(update.ingredientId, invalid);
     if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
     updated.add(update.ingredientId);
@@ -87,6 +88,7 @@ export function applyInventoryMutation(current: IndividualIngredient[], mutation
   const get = (ingredientId: string) => result.find(item => item.id === ingredientId) ?? missing("Ingrediente non trovato.");
   for (const update of mutation.updates) {
     const item = get(update.ingredientId);
+    if (update.expectedName !== undefined && item.name !== update.expectedName) conflict("Il nome dell'ingrediente è cambiato.");
     const changes = update.changes;
     if (changes.preparation) {
       if ((item.preparation ?? "in_cooking") !== changes.preparation.expected) conflict("La preparazione abituale è cambiata.");

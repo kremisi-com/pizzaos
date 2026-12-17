@@ -1,0 +1,154 @@
+import type { IndividualIngredient, InventoryApi, InventoryMutation, MenuFoodInformation } from "@pizzaos/domain";
+import { menuAllergenKey } from "@pizzaos/domain";
+import { useEffect, useRef, useState } from "react";
+import { MenuFoodFields } from "../../catalog";
+import { duplicateIngredientIds } from "../inventory-filters";
+import { sameStoreValue } from "../store-comparison";
+import styles from "./inventory-ai.module.css";
+import page from "./individual-operations.module.css";
+
+type Food = MenuFoodInformation;
+const empty: Food = { contains: [], mayContain: [] };
+type Row = { item: IndividualIngredient; proposal: Food | null; verified: boolean };
+const groups = [["contains", "Contiene"], ["mayContain", "Può contenere"]] as const;
+
+function Declaration({ food, compare, removed }: { food: Food; compare?: Food; removed?: boolean }) {
+  return <div>{groups.map(([key, title]) => <div key={key}>
+    <strong>{title}</strong>{" "}
+    {food[key].length ? food[key].map(value => {
+      const changed = compare && !compare[key].some(other => menuAllergenKey(other) === menuAllergenKey(value));
+      return <span key={value} className={styles.tag}>{changed
+        ? removed ? <del>− {value}</del> : <ins>+ {value}</ins>
+        : value}</span>;
+    }) : "—"}
+  </div>)}</div>;
+}
+
+interface Props {
+  ingredients: IndividualIngredient[];
+  storeId: string;
+  generate: InventoryApi["suggestAllergens"];
+  onConfirm: (updates: InventoryMutation["updates"]) => Promise<void>;
+  onClose: () => void;
+}
+
+export function InventoryAiDialog({ ingredients, storeId, generate, onConfirm, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const mounted = useRef(false);
+  const [inventory] = useState(ingredients);
+  const [invalidated, setInvalidated] = useState<Set<string>>(() => new Set());
+  const duplicates = duplicateIngredientIds(inventory);
+  const label = (item: IndividualIngredient) => duplicates.has(item.id) ? `${item.name} (${item.id})` : item.name;
+  const [selected, setSelected] = useState<string[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const loading = progress !== null;
+  useEffect(() => {
+    const modal = dialog.current;
+    const opener = document.activeElement;
+    mounted.current = true;
+    if (modal?.showModal) modal.showModal();
+    else modal?.setAttribute("open", "");
+    return () => {
+      mounted.current = false;
+      modal?.close?.();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  async function start() {
+    setProgress(0);
+    setError("");
+    const items = inventory.filter(item => selected.includes(item.id));
+    const review: Row[] = [];
+    let failures = 0;
+    for (let i = 0; i < items.length; i += 20) {
+      const batch = items.slice(i, i + 20);
+      const results = await generate(storeId, batch.map(item => item.id)).catch(() => {
+        failures += batch.length;
+        return [];
+      });
+      if (!mounted.current) return;
+      for (const item of batch) {
+        const matches = results.filter(result => result.ingredientId === item.id && result.name === item.name);
+        review.push({ item, proposal: matches.length === 1 ? matches[0].food : null, verified: false });
+      }
+      setProgress(review.length);
+    }
+    if (failures) setError("Generazione AI non disponibile per alcuni ingredienti. Riprova più tardi.");
+    if (failures < items.length) setRows(review);
+    setProgress(null);
+  }
+
+  function change(row: Row, patch: Partial<Row>) {
+    setRows(current => current.map(entry => entry === row ? { ...entry, ...patch } : entry));
+  }
+  const latest = new Map(ingredients.map(item => [item.id, item]));
+  function stale(item: IndividualIngredient) {
+    const current = latest.get(item.id);
+    return !current || current.name !== item.name || !sameStoreValue(current.food ?? empty, item.food ?? empty);
+  }
+  const newlyStale = rows.filter(row => !invalidated.has(row.item.id) && stale(row.item));
+  if (newlyStale.length) setInvalidated(new Set([...invalidated, ...newlyStale.map(row => row.item.id)]));
+  const blocked = rows.some(row => row.verified && invalidated.has(row.item.id));
+  const updates = rows.flatMap(({ item, proposal, verified }) => proposal && verified && !sameStoreValue(item.food ?? empty, proposal)
+    ? [{ ingredientId: item.id, expectedName: item.name, changes: { food: { expected: item.food ?? empty, value: proposal } } }] : []);
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await onConfirm(updates);
+      if (mounted.current) onClose();
+    } catch {
+      if (mounted.current) setError("Salvataggio non confermato. Controlla se gli ingredienti sono cambiati prima di riprovare.");
+    } finally { if (mounted.current) setSaving(false); }
+  }
+  return <dialog ref={dialog} className={`${page.page} ${styles.modal}`} aria-label="Allergeni AI"
+    onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
+    <header><h2>Allergeni AI</h2>
+      <button type="button" className={page.secondary} disabled={saving} aria-label="Chiudi" onClick={onClose}>×</button>
+    </header>
+    {rows.length ? <p>Verifica ogni proposta sulle etichette e sulle schede dei fornitori. Il nome da solo non conferma le tracce. Le voci barrate verranno rimosse.</p>
+      : <label className={styles.all}>Seleziona tutti<input type="checkbox" disabled={loading || !inventory.length}
+        checked={inventory.length > 0 && selected.length === inventory.length}
+        onChange={event => setSelected(event.target.checked ? inventory.map(item => item.id) : [])} /></label>}
+    <div className={styles.list}>
+      {!rows.length ? inventory.map(item => {
+        const food = item.food ?? empty;
+        return <div className={styles.line} key={item.id}>
+          <details><summary>{item.name}<span>{food.contains.length + food.mayContain.length}</span></summary>
+            {duplicates.has(item.id) && <small>{item.id}</small>}
+            <Declaration food={food} />
+          </details>
+          <input type="checkbox" aria-label={label(item)} checked={selected.includes(item.id)} disabled={loading}
+            onChange={event => setSelected(event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
+        </div>;
+      }) : rows.map(row => {
+        const { item, proposal, verified } = row;
+        const before = item.food ?? empty;
+        const changed = invalidated.has(item.id);
+        return <fieldset key={item.id} disabled={saving || changed} className={styles.review}>
+          <legend>{label(item)}</legend>
+          {changed && <p role="alert">Ingrediente modificato. Riapri Allergeni AI per aggiornarlo.</p>}
+          <div className={styles.compare}>
+            <div><h3>Attuali</h3><Declaration food={before} compare={proposal ?? undefined} removed /></div>
+            <div><h3>Proposta AI</h3>{proposal ? <Declaration food={proposal} compare={before} /> : "Da verificare manualmente"}</div>
+          </div>
+          {proposal && <MenuFoodFields food={proposal} additional={[...before.contains, ...before.mayContain]}
+            onChange={food => change(row, { proposal: food, verified: false })} />}
+          {!changed && proposal && !sameStoreValue(before, proposal) && <label className={styles.verify}>Verificato
+            <input type="checkbox" aria-label={`Verificato ${label(item)}`} checked={verified}
+              onChange={event => change(row, { verified: event.target.checked })} /></label>}
+        </fieldset>;
+      })}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <footer><span role="status">{rows.length ? `${updates.length} / ${rows.length}` :
+      loading ? `Generazione… ${progress} / ${selected.length}` : `${selected.length} / ${inventory.length}`}</span>
+      {rows.length ? <button type="button" disabled={!updates.length || saving || blocked} onClick={() => void save()}>Conferma e salva</button>
+        : <button className={styles.ai} type="button" disabled={!selected.length || loading} onClick={() => void start()}>Genera Tramite AI</button>}
+    </footer>
+  </dialog>;
+}

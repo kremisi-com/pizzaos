@@ -1,13 +1,15 @@
 "use client";
 
 import { createDefaultWeeklyOrderSchedule, isOrderingSubdomain } from "@pizzaos/domain";
-import type { IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
+import type { InventoryApi, InventoryMutation, IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { duplicateIngredientIds, initialInventoryFilters, inventoryUsage, matchesInventoryFilters } from "../inventory-filters";
 import { InventoryFilterToolbar } from "./inventory-filter-toolbar";
 import { IngredientUsage } from "./ingredient-usage";
 import type { MenuAdminApi } from "@pizzaos/domain";
 import { IngredientRemovalDialog } from "./ingredient-removal-dialog";
+import { InventoryAiDialog } from "./inventory-ai-dialog";
+import ai from "./inventory-ai.module.css";
 import { InventoryExtraOrderDialog } from "./inventory-extra-order-dialog";
 import { MenuFoodFields, MenuRecipeFields } from "../../catalog";
 import { StoreAddressField } from "./store-address-field";
@@ -45,15 +47,17 @@ interface StoreConfigurationProps {
   onIngredientRemoved?: (store: IndividualStore) => void;
   onReconcile?: (draft: IndividualStore, original: IndividualStore) => Promise<Reconciliation<IndividualStore>>;
   onSaved?: () => void;
-  onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string) => Promise<IndividualStore | boolean | void>;
+  generateAllergens?: InventoryApi["suggestAllergens"];
+  onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string, reviewed?: InventoryMutation) => Promise<IndividualStore | boolean | void>;
 }
 
 export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
+function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
+  const [aiOpen, setAiOpen] = useState(false);
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
   const [subdomain, setSubdomain] = useState("");
@@ -162,7 +166,7 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
   const subdomainPending = Boolean(snapshot.draft.confirmedSubdomain) && !failed;
   const canRetryProfile = failed && (assignedSubdomain || !snapshot.draft.confirmedSubdomain
     || !sameStoreValue(draft, baseline) || snapshot.draft.confirmation !== snapshot.baseline.confirmation);
-  useUnsavedChanges(unsaved || removingIngredientId !== null || (!assignedSubdomain && Boolean(subdomain)));
+  useUnsavedChanges(aiOpen || unsaved || removingIngredientId !== null || (!assignedSubdomain && Boolean(subdomain)));
   useEffect(() => {
     if (isNew || busy || unsaved || observedStore.current === store || editingText.current) return;
     if (addressRef.current.trim() !== (controller.getSnapshot().baseline.store.address ?? "").trim()) return;
@@ -205,9 +209,12 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
   }}>
     <div className={!isNew && section === "inventory" ? styles.configurationHeader : undefined}>
       <div><h2>{isNew ? "Crea una sede" : section === "inventory" ? "Magazzino ingredienti" : "Configurazione della sede"}</h2><p>{!automatic && "Le modifiche vengono applicate quando salvi. "}Le risorse già impegnate dagli ordini devono restare disponibili.</p></div>
-      {!isNew && section === "inventory" && <button className={`${styles.secondary} ${styles.extraOrderButton}`} type="button" onClick={() => setOrderingExtras(true)}>
+      {!isNew && section === "inventory" && <section className={ai.tools}><button className={`${styles.secondary} ${styles.extraOrderButton}`} type="button" onClick={() => setOrderingExtras(true)}>
         <span>Ordine di visualizzazione<br /> degli ingredienti extra</span>
-      </button>}
+      </button>
+      {generateAllergens && <button className={ai.ai} type="button" disabled={unsaved || Boolean(queued) || !draft.ingredients.length}
+        onClick={() => setAiOpen(true)}><span aria-hidden="true">✦</span> Allergeni AI</button>}
+      </section>}
     </div>
     {(isNew || section === "profile") && <fieldset id="profile-identity" tabIndex={-1} disabled={busy && !automatic}><legend>Identità e contatti</legend>
     {!isNew && onUploadLogo && <StoreLogoField storeId={store.id} name={draft.name} imageId={draft.logoImageId} onUpload={onUploadLogo}
@@ -384,6 +391,17 @@ function StoreConfigurationForm({ planningHref, onPlanning, store, isNew, sectio
     {automatic ? canRetryProfile && <button type="button" onClick={() => queueSave(draft)}>Riprova salvataggio</button>
       : <button type="submit" disabled={busy || needsConfirmation}>{busy ? "Salvataggio…" : isNew ? "Crea sede" : "Salva configurazione"}</button>}
   </form>
+    {aiOpen && generateAllergens && <InventoryAiDialog storeId={store.id} ingredients={draft.ingredients} generate={generateAllergens}
+      onClose={() => setAiOpen(false)} onConfirm={async updates => {
+        if (controller.getSnapshot().hasUnsavedChanges) throw new Error();
+        const saved = await onSave(draft, baseline, undefined, { updates, creations: [] });
+        if (!saved || typeof saved !== "object" || controller.getSnapshot().hasUnsavedChanges) throw new Error();
+        observedStore.current = store;
+        draftRef.current = withIngredientFood(saved);
+        setAddress(saved.address ?? "");
+        controller.reset({ store: saved, confirmation: controller.getSnapshot().baseline.confirmation });
+        onSaved?.();
+      }} />}
     {removingIngredientId && ingredientRemovalApi && <IngredientRemovalDialog api={ingredientRemovalApi} storeId={draft.id} ingredientId={removingIngredientId}
       onClose={() => setRemovingIngredientId(null)} onRemoved={saved => {
         const next = withIngredientFood(saved);

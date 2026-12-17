@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Allergeni AI in Magazzino",
+      "reason": "Il gestore confronta le dichiarazioni dei fornitori e verifica esplicitamente le sostituzioni per ingrediente nel pannello. Il tool per le scorte non modifica gli allergeni.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "b66d1e4cdd9b782c421398740a4f5c8edd8f2dcfde0a56460bfb357e323c2cbe"
+        },
+        {
+          "path": "apps/admin/src/composition/api/reviewed-save.ts",
+          "digest": "5e805af1234221015f1d1697d2f155895a6ecd5d9536e3a41ba90a8cbb360dd7"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "7974254a8f65deee9a95ea1fcaa215b8fcc252cff5b49ec6ec47a753fbb66460"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/catalog-form-fields.tsx",
+          "digest": "1d87e1abe0cd42ee65183f47c5e33e76f50b6793e6a76c9d3cec60c280df3c7a"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-ai-dialog.tsx",
+          "digest": "a6bb0a62b32459819c41bcf045107c87caa8157f01d13e59c357645862810959"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-ai.module.css",
+          "digest": "94f0efc43fb54abe17b43eb1f55f60ae89c2ea6717023f293b667f52de4d7a8b"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "77274c2950084b8bc705f81e040f8404861e85fdf12d4839d08e2eadfdf3d7d1"
+        },
+        {
+          "path": "packages/domain/src/inventory.ts",
+          "digest": "b926b0b6504659337589512a5ffd6cf7659a430f952c43c0147163040469d7c2"
+        },
+        {
+          "path": "services/checkout-api/src/allergen-suggestions.ts",
+          "digest": "aed5b465ec37784467b11c8e7f6f97fdc2e2882f05a236f7ba5b243c5f26d10b"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "157d0ffae104c53f4d23a6b0016b2fe431b59a2b7def6277de5d27391e2172dc"
+        },
+        {
+          "path": "services/checkout-api/src/inventory.ts",
+          "digest": "0ec30eb77a2f9282b3c3ea57635a70d7235f96c6d7087d96a4054661d90625eb"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "e8c3513eeef4200b9a05eab37416f8f91b27fab7ea1244f3cc4e10f0bcf9c6f8"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "cea60cb6a0836c827214714a206539bd540ca3f81f81db1284c9fb9fb9f8bb57"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "5c06172964406efefb8f70eb3f8843629702b0b7745b3ecbda00bd6f86eac985"
+        }
+      ]
+    }
+  ]
+}

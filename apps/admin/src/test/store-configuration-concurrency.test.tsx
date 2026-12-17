@@ -83,7 +83,7 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
   });
   const api: IndividualApi & InventoryApi & StoreProfileApi = {
     session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma", ...otherStores.map(store => store.id)] }),
-    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile,
+    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile, suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);
@@ -108,7 +108,42 @@ function stockMutation(expected: number | null, value: number | null): Inventory
   return { updates: [{ ingredientId: "farina", changes: { stock: { expected, value } } }], creations: [] };
 }
 
+async function confirmAi() {
+  domFireEvent.click(await domScreen.findByRole("button", { name: "Allergeni AI" }));
+  domFireEvent.click(domScreen.getByRole("checkbox", { name: "Farina" }));
+  domFireEvent.click(domScreen.getByRole("button", { name: "Genera Tramite AI" }));
+  domFireEvent.click(await domScreen.findByRole("checkbox", { name: "Verificato Farina" }));
+  domFireEvent.click(domScreen.getByRole("button", { name: "Conferma e salva" }));
+}
+
 describe("salvataggio configurazione dalla bozza operatore", () => {
+  it("riconcilia la conferma AI persa e riallinea l’indirizzo remoto senza duplicare il PUT", async () => {
+    const f = fixture({}, () => { throw new TypeError("Connessione interrotta"); });
+    await domScreen.findByLabelText("Scorta Farina");
+    f.change({ address: "Via Nuova 2" });
+    await confirmAi();
+    await domScreen.findByText("Configurazione salvata.");
+    expect(f.saveInventory).toHaveBeenCalledTimes(1);
+    expect(f.saveInventory.mock.calls[0][1].updates[0]).toMatchObject({ expectedName: "Farina", changes: { food: { value: { contains: ["Glutine"] } } } });
+    expect(domScreen.getByRole<HTMLButtonElement>("button", { name: "Allergeni AI" }).disabled).toBe(false);
+  });
+
+  it("ignora la conferma AI tardiva dopo il cambio di sede", async () => {
+    const milano = { id: "milano", name: "Milano", latitude: 45, longitude: 9, acceptingOrders: true,
+      ingredients: [{ id: "sale", name: "Sale", stock: 30 }], products: [], slots: [], deliveryBands: [] };
+    const f = fixture({}, store => store, [milano]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    let finish!: (store: IndividualStore) => void;
+    f.saveInventory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await confirmAi();
+    await domWaitFor(() => expect(f.saveInventory).toHaveBeenCalledTimes(1));
+    domFireEvent.change(domScreen.getByLabelText("Negozio Attivo"), { target: { value: "milano" } });
+    await domScreen.findByLabelText("Scorta Sale");
+    finish(f.snapshot());
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
+    expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Sale").value).toBe("30");
+  });
   it("conserva il successo già mostrato quando un campo invariato perde di nuovo il focus", async () => {
     const f = fixture({}, reorderObjectKeys);
     const stock = await changeStock("12");
