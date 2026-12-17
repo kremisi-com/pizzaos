@@ -8,16 +8,9 @@ const currency = new Intl.NumberFormat("it-IT", {
 });
 export const money = (price: number) => currency.format(price);
 
-function Food({
-  name = "Margherita",
-  priority = false,
-}: {
-  name?: string;
-  priority?: boolean;
-}) {
+function Food({ name = "Margherita" }: { name?: string }) {
   return (
     <Image
-      priority={priority}
       className="food"
       alt={name}
       width={480}
@@ -60,48 +53,6 @@ function Chart({ values }: { values: number[] }) {
     </div>
   );
 }
-
-export const Hero: Scene = ({ step }: { step: number }) => {
-  const [picked, pick] = useState<number>();
-  const phase = picked ?? step;
-  const labels = [
-    "Conferma ordine",
-    "In preparazione",
-    "In consegna",
-    "Consegnato",
-  ];
-  return (
-    <div className="devices">
-      <article className="board panel">
-        <b>
-          <Image
-            src="/brand/icon-color.svg"
-            width={28}
-            height={28}
-            alt="PizzaOS"
-          />{" "}
-          Ordini di oggi
-        </b>
-        <strong>{phase ? 42 : 41}</strong>
-        <Chart values={[23, 30, 39, 56, 48, 66, 79, 63, phase ? 98 : 31]} />
-        <div className="ticket" key={phase}>
-          <small>{phase ? "#42 · 20:15" : "In attesa di ordini"}</small>
-          <b>{phase ? "1 × Margherita" : "Online"}</b>
-          <span>{phase ? labels[phase] : "Forno disponibile"}</span>
-        </div>
-      </article>
-      <article className="phone panel">
-        <small>Il tuo ordine</small>
-        <Food priority />
-        <b>Margherita</b>
-        <span>{money(7)} · 20:15</span>
-        <button type="button" onClick={() => pick((phase + 1) % 4)}>
-          {labels[phase]}
-        </button>
-      </article>
-    </div>
-  );
-};
 
 export const Conversations: Scene = ({ step }: { step: number }) => (
   <div className="duo">
@@ -552,7 +503,6 @@ export const Fiscal: Scene = ({ step }: { step: number }) => {
 };
 
 export const scenes = {
-  hero: Hero,
   ai: Conversations,
   before: Before,
   capacity: Capacity,

@@ -9,7 +9,7 @@
       "changes": [
         {
           "path": "apps/landing/src/features/showcase/showcase.css",
-          "digest": "877c5dd53db2b37f31f6a3749449140952c2f750261041049ca1fa74518f1a33"
+          "digest": "36773136fc631b38299ec2b9fcced6ee2cf818fa1a5bace513f2d8fe325a5c18"
         },
         {
           "path": "apps/landing/src/features/showcase/player.tsx",
@@ -17,7 +17,7 @@
         },
         {
           "path": "apps/landing/src/features/showcase/showcase.tsx",
-          "digest": "3989e3c4a1fce76b5b1681ad3f76c3d2c1161aa5741bd55186ab9f6259cfdf5f"
+          "digest": "e7a27973172c3ba0c7a9deab87fed4fa82817fa9ffe035514832ad7521510281"
         }
       ]
     }
