@@ -127,6 +127,7 @@ describe("landing contact form", () => {
 
     expect(fetchSpy).toHaveBeenCalledWith("/api/demo-request", {
       method: "POST",
+      signal: expect.anything(),
       body: expect.any(URLSearchParams),
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -141,6 +142,7 @@ describe("landing contact form", () => {
       ["emailOrPhone", "+39 333 123 4567"],
       ["name", "Mario Rossi"],
       ["message", "Vorrei maggiori informazioni."],
+      ["requestId",expect.any(String)],
     ]);
     expect(document.body.textContent).toContain(
       "Messaggio inviato. Ti ricontatteremo al piu presto.",

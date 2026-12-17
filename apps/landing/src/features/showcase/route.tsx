@@ -16,30 +16,33 @@ import { readLandingAttribution } from "../home/acquisition-analytics";
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-export function metadata(catalog: boolean) {
+export function metadata(catalog: boolean, comparison = false) {
   return async ({ searchParams }: Props) =>
     (await searchParams).preview === "1"
       ? { robots: { index: false, follow: false } }
-      : siteMetadata(catalog);
+      : siteMetadata(catalog, comparison);
 }
-export function page(catalog: boolean) {
+export function page(catalog: boolean, comparison = false) {
   return async function Page({ searchParams }: Props) {
     const params = await searchParams;
     const preview = params.preview === "1";
     const { content, revision } = await readSite();
     if (
-      catalog &&
+      (catalog || comparison) &&
       !preview &&
-      !content.sections.some((s) => s.visible && s.id === "catalog")
+      !content.sections.some(
+        (s) => s.visible && s.id === (comparison ? "pricing" : "catalog"),
+      )
     )
       notFound();
     const jar = await cookies();
     const saved = jar.get("pizzaos-variant")?.value;
     const seed =
       saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
-    const site = preview
-      ? { content, assignments: [] }
-      : personalize(content, seed, catalog);
+    const site =
+      preview || comparison
+        ? { content, assignments: [] }
+        : personalize(content, seed, catalog);
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(params))
       if (typeof value === "string" && key.startsWith("utm_"))
@@ -67,6 +70,7 @@ export function page(catalog: boolean) {
             sections: site.content.sections.filter((s) => s.visible),
           }}
           catalog={catalog}
+          comparison={comparison}
           preview={preview}
           origins={getOrigins()}
           seed={seed}

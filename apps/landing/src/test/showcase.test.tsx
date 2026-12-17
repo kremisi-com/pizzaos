@@ -5,7 +5,7 @@ import { defaultSiteContent } from "@pizzaos/domain";
 import { personalize } from "../features/showcase/attribution";
 import { savings } from "../features/showcase/commercial";
 import { Showcase } from "../features/showcase/showcase";
-import { POST } from "../../app/api/demo-access/route";
+import {POLICY_LINKS} from "../features/home/policy-links";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -69,6 +69,8 @@ describe("landing pubblicata", () => {
   it("mostra risparmio prima dei prezzi e non vende Complete", () => {
     const content = structuredClone(defaultSiteContent);
     content.sections.find((s) => s.id === "chains")!.visible = false;
+    content.contact.phone="+390123456789";
+    content.contact.whatsapp="+399876543210";
     const html = renderToString(
       createElement(Showcase, {
         content,
@@ -84,31 +86,16 @@ describe("landing pubblicata", () => {
       }),
     );
     expect(html).toContain('href="/funzionalita?utm_source=roma"');
+    for(const policy of Object.values(POLICY_LINKS))expect(html).toContain('href="'+policy.href+'"');
+    expect(html).toContain('href="tel:+390123456789"');
+    expect(html).toContain('href="https://wa.me/399876543210"');
     expect(html).toContain('id="savings"');
     expect(html.indexOf('id="savings"')).toBeLessThan(
       html.indexOf('id="pricing"'),
     );
-    expect(html).not.toContain('id="chains"');
+    expect(html).not.toContain('id="gestione-catene"');
     expect(html).toContain("/registrazione?plan=grow");
     expect(html).not.toContain("/registrazione?plan=complete");
     expect(html).toContain("Iscriviti alla lista d’attesa");
-  });
-  it("consegna i pass della demo libera solo sulla richiesta dedicata", async () => {
-    vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", "only-for-tests".repeat(4));
-    const req = (headers: Record<string, string>) =>
-      new Request("https://example.test/api/demo-access", {
-        method: "POST",
-        headers,
-      });
-    expect(POST(req({})).status).toBe(403);
-    expect(
-      POST(req({ "x-pizzaos-demo": "open", "sec-fetch-site": "cross-site" }))
-        .status,
-    ).toBe(403);
-    const response = POST(req({ "x-pizzaos-demo": "open" }));
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    const result = await response.json();
-    expect(result.client.pass).toBeTruthy();
-    expect(result.admin.pass).not.toBe(result.client.pass);
   });
 });

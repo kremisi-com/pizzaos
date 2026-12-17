@@ -46,10 +46,10 @@ From repository root:
 ## Environment
 
 - `PIZZAOS_SERVICE_URL`: optional API origin. Defaults to `https://api.pizzaos.app` only in Vercel production. Without a local API the public site uses the default content. Server-side access to the site service derives a dedicated credential from `PIZZAOS_DEMO_HANDOFF_SECRET`.
-- `KREMISI_MAIL_ENDPOINT`: optional server-only endpoint for demo request and contact form submissions. Defaults to `https://api.kremisi.com/pizzaos-mail.php`.
+- `KREMISI_MAIL_ENDPOINT` is read by checkout-api for lead notifications. The landing sends form data to the site service.
 - `LINK_CLIENT`: optional HTTPS demo client origin. The manual access path is `/poc`. Default: `https://client.pizzaos.app/poc`.
 - `LINK_ADMIN`: optional HTTPS demo admin origin. The manual access path is `/poc`. Default: `https://admin.pizzaos.app/poc`.
-- `PIZZAOS_DEMO_HANDOFF_SECRET`: optional server-only key of at least 32 characters shared with checkout-api, separate from its manual demo password. When “Apri la demo” opens, this key signs a short-lived pass for each destination.
+- `PIZZAOS_DEMO_HANDOFF_SECRET`: optional server-only key of at least 32 characters shared with checkout-api, separate from its manual demo password. After the service saves a valid demo lead, this key signs a short-lived pass for each destination.
 - `NEXT_PUBLIC_SITE_URL`: optional canonical public URL used for SEO metadata, social sharing, sitemap, and robots. Defaults to `https://www.pizzaos.app`.
 - `NEXT_PUBLIC_CLARITY_PROJECT_ID`: optional Microsoft Clarity project ID. When unset, the Clarity tracking script is not rendered.
 - Google tag measurement ID is currently configured as `G-6SN8XE5KY1` in `app/google-tag.tsx`.

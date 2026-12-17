@@ -1,6 +1,6 @@
 # Landing story
 
-Original design variants, demo handoff, policies and acquisition analytics used by [showcase](../showcase/README.md). The previous LandingShell and /api/demo-request remain available for the original design tests. The public home now uses the free demo and separate contact flows. See [the POC flow](../../../../../.agents/product-definition/flows/poc-and-interface.md).
+Original design variants, demo handoff, policies and acquisition analytics used by [showcase](../showcase/README.md). The public home uses the original demo and contact forms through /api/demo-request. Access is granted only after the site service confirms lead storage. See [the POC flow](../../../../../.agents/product-definition/flows/poc-and-interface.md).
 
 Run `pnpm --filter @pizzaos/landing test` for its page and form coverage.
 

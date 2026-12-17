@@ -61,7 +61,7 @@
         },
         {
           "path": "services/checkout-api/src/runtime.ts",
-          "digest": "5c06172964406efefb8f70eb3f8843629702b0b7745b3ecbda00bd6f86eac985"
+          "digest": "f3680b209a0aa9513847282c76769d49da210fce6e12d9fcc3ee99d0412f2ccb"
         }
       ]
     }

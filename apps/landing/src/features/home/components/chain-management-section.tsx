@@ -255,7 +255,7 @@ function DashboardMockup(): ReactElement {
         <div className={styles.planCard}>
           <strong>Pizza Group</strong>
           <span>Piano Enterprise</span>
-          <a href="/admin">
+          <a href="#gestione-catene">
             Gestisci abbonamento
             <ArrowIcon />
           </a>
@@ -327,7 +327,7 @@ function StoreTable(): ReactElement {
           </div>
         ))}
       </div>
-      <a className={styles.tableCta} href="/admin">
+      <a className={styles.tableCta} href="#gestione-catene">
         Vedi tutte le pizzerie
         <ArrowIcon />
       </a>

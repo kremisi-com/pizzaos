@@ -208,7 +208,9 @@ const BENEFITS = [
   },
 ] as const;
 
-export function IntelligentOrdersSection(): ReactElement {
+export function IntelligentOrdersSection({
+  showCatalog = true,
+}: { showCatalog?: boolean } = {}): ReactElement {
   return (
     <section
       className={styles.section}
@@ -303,10 +305,12 @@ export function IntelligentOrdersSection(): ReactElement {
             </article>
           ))}
 
-          <Link className={styles.cta} href="#catalog">
-            Scopri tutte le funzionalità
-            <ArrowIcon />
-          </Link>
+          {showCatalog && (
+            <Link className={styles.cta} href="#catalog">
+              Scopri tutte le funzionalità
+              <ArrowIcon />
+            </Link>
+          )}
         </div>
       </div>
     </section>

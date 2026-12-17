@@ -147,7 +147,9 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         registerCustomerMcp(app, { resource, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
       }
     }
-    registerSiteRoutes(app, { pool, authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ?? (env.VERCEL ? "https://api.pizzaos.app" : undefined) });
+    registerSiteRoutes(app, { pool,
+      mailEndpoint: env.KREMISI_MAIL_ENDPOINT ?? (env.VERCEL_ENV === "production" ? "https://api.kremisi.com/pizzaos-mail.php" : undefined),
+      authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ?? (env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });

@@ -1,11 +1,31 @@
 import { expect, test } from "@playwright/test";
 
-test("la landing apre entrambi i POC senza modulo né password", async ({ page, context }) => {
-  await context.route(url => !url.hostname.endsWith(".localhost"), route => route.abort());
+test("la landing apre entrambi i POC dopo il modulo senza password", async ({
+  page,
+  context,
+}) => {
+  await context.route(
+    (url) => !url.hostname.endsWith(".localhost"),
+    (route) => route.abort(),
+  );
+  test.setTimeout(150000);
   await page.goto("http://landing.localhost:3903");
-  await page.getByRole("banner").getByRole("button", { name: "Apri la demo", exact: true }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Apri la demo", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Demo Web-App Cliente" }),
+  ).toHaveCount(0);
+  await dialog.locator("#demo-name").fill("Mario");
+  await dialog.locator("#demo-email").fill("mario@example.test");
+  await dialog.locator("#demo-pizzeria").fill("Pizzeria Test");
+  await dialog.locator("#demo-policy").check();
+  await dialog.getByRole("button", { name: /Apri la Demo/ }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Dati inviati!" }),
+  ).toBeVisible();
   const destinations = [
     { button: "Demo Web-App Cliente", origin: "http://client.localhost:3901" },
     { button: "Demo Dashboard Admin", origin: "http://admin.localhost:3902" },
@@ -15,7 +35,9 @@ test("la landing apre entrambi i POC senza modulo né password", async ({ page, 
     await dialog.getByRole("button", { name: button }).click();
     const demo = await opened;
     await expect(demo).toHaveURL(`${origin}/poc`);
-    await expect(demo.getByRole("complementary", { name: "Modalità demo" })).toBeVisible();
+    await expect(
+      demo.getByRole("complementary", { name: "Modalità demo" }),
+    ).toBeVisible();
     await expect(demo.getByLabel("Password demo")).toHaveCount(0);
     const operations = await demo.evaluate(async () => {
       const response = await fetch("/api/pilot/v1/pilot/stores");
@@ -26,8 +48,14 @@ test("la landing apre entrambi i POC senza modulo né password", async ({ page, 
   }
 });
 
-test("la hero copre la prima schermata con le immagini originali", async ({ page, context }) => {
-  await context.route(url => !url.hostname.endsWith(".localhost"), route => route.abort());
+test("la hero copre la prima schermata con le immagini originali", async ({
+  page,
+  context,
+}) => {
+  await context.route(
+    (url) => !url.hostname.endsWith(".localhost"),
+    (route) => route.abort(),
+  );
   await page.setViewportSize({ width: 1844, height: 945 });
   await page.goto("http://landing.localhost:3903");
   const hero = page.locator("#hero");
@@ -35,11 +63,119 @@ test("la hero copre la prima schermata con le immagini originali", async ({ page
   for (const asset of ["admin-dashboard", "phone-mockup", "delivery-card"]) {
     const image = hero.locator('img[src*="' + asset + '.png"]');
     await expect(image).toBeVisible();
-    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
   }
   await page.evaluate(() => document.fonts.ready);
-  expect(await hero.evaluate(el => el.getBoundingClientRect().bottom)).toBeCloseTo(945, 0);
+  expect(
+    await hero.evaluate((el) => el.getBoundingClientRect().bottom),
+  ).toBeCloseTo(945, 0);
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await hero.evaluate(el => el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(640);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(
+    await hero.evaluate((el) => el.getBoundingClientRect().bottom),
+  ).toBeGreaterThanOrEqual(640);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("la home conserva una sola simulazione e apre il confronto su una pagina dedicata", async ({
+  page,
+  context,
+}) => {
+  await context.route(
+    (url) => !url.hostname.endsWith(".localhost"),
+    (route) => route.abort(),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(
+    "http://landing.localhost:3903/?utm_source=roma&utm_medium=referral&utm_campaign=pizzaos",
+  );
+  await expect(page.locator(".stage")).toHaveCount(1);
+  await expect(page.locator("#ai .chat")).toHaveCount(2);
+  await expect(page.locator("#piani .cards article")).toHaveCount(3);
+  await expect(page.locator("table")).toHaveCount(0);
+  for (const width of [1844, 1025, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    const footer = page.getByRole("contentinfo");
+    await footer.scrollIntoViewIfNeeded();
+    const logo = await footer.getByRole("img").boundingBox();
+    expect(logo?.x).toBeGreaterThan(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    expect(
+      await page
+        .locator('header a[href^="#"],footer a[href^="#"]')
+        .evaluateAll(
+          (links) =>
+            links.filter(
+              (link) =>
+                !document.getElementById(link.getAttribute("href")!.slice(1)),
+            ).length,
+        ),
+    ).toBe(0);
+    const whatsapp = await page.locator(".float").boundingBox();
+    expect(whatsapp!.y + whatsapp!.height).toBeLessThan(760);
+  }
+  await page.getByRole("link", { name: "Confronta tutti i piani" }).click();
+  await expect(page).toHaveURL(/confronta-piani\?.*utm_source=roma/);
+  await expect(page.locator("table").first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(320);
+  await expect(
+    page
+      .locator("table")
+      .first()
+      .getByRole("columnheader", { name: "Complete" }),
+  ).toBeInViewport();
+  await page.getByRole("main").getByRole("link", { name: "Prezzi" }).click();
+  await expect(page).toHaveURL(/#piani$/);
+  await expect(page.locator("#piani")).toBeInViewport();
+});
+
+test("navbar, contatti e recupero della richiesta demo", async ({
+  page,
+  context,
+}) => {
+  await context.route(
+    (url) => !url.hostname.endsWith(".localhost"),
+    (route) => route.abort(),
+  );
+  await page.goto("http://landing.localhost:3903");
+  const header = page.getByRole("banner");
+  await expect(header.getByText("Accedi")).toHaveCount(0);
+  const toggle = header.getByRole("button", { name: "Funzionalità" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await header.getByRole("link", { name: "Contatti" }).click();
+  await expect(page.locator("#contact-email-or-phone")).toBeInViewport();
+  const bodies: string[] = [];
+  await page.route("**/api/demo-request", async (route) => {
+    bodies.push(route.request().postData()!);
+    if (bodies.length === 1) return route.abort();
+    return route.continue();
+  });
+  await page
+    .locator("#hero")
+    .getByRole("button", { name: /Apri la demo/ })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(page.locator("main").locator("..")).toHaveAttribute("inert", "");
+  await dialog.locator("#demo-name").fill("Anna");
+  await dialog.locator("#demo-email").fill("anna@example.test");
+  await dialog.locator("#demo-pizzeria").fill("Pizzeria Test");
+  await dialog.locator("#demo-policy").check();
+  await dialog.getByRole("button", { name: /Apri la Demo/ }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.locator("#demo-name")).toBeDisabled();
+  await dialog.getByRole("button", { name: /Apri la Demo/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Demo Web-App Cliente" }),
+  ).toBeVisible();
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toBe(bodies[0]);
 });

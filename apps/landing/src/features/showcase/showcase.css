@@ -126,7 +126,7 @@
     scroll-margin-top: 74px;
     padding: clamp(64px, 7vw, 114px) 0;
   }
-  .story:nth-child(odd),
+  .story.catalog,
   .story.pricing {
     background: var(--warm);
   }
@@ -151,6 +151,7 @@
     min-width: 0;
   }
   .story .limit {
+    grid-template-columns: minmax(0, 1fr);
     gap: 36px;
     justify-items: center;
   }
@@ -536,11 +537,16 @@
   .pricing .complete .action {
     background: var(--ink);
   }
+  .compare {
+    min-width: 0;
+    max-width: 100%;
+  }
   .compare,
   .questions {
     width: min(100%, 980px);
   }
   .questions {
+    margin: 0 auto 60px;
     align-items: start;
     gap: 44px;
   }
@@ -564,7 +570,8 @@
     padding-bottom: 20px;
   }
   .tableWrap {
-    overflow: auto;
+    max-width: 100%;
+    overflow-x: auto;
   }
   table {
     width: 100%;
@@ -637,7 +644,7 @@
     position: fixed;
     z-index: 90;
     right: 18px;
-    bottom: calc(20px + env(safe-area-inset-bottom));
+    bottom: calc(80px + env(safe-area-inset-bottom));
     display: grid;
     place-items: center;
     width: 54px;
@@ -768,6 +775,7 @@
     .limit {
       width: 90%;
     }
+
     --header-height: 64px;
     header .limit {
       gap: 10px;
@@ -832,5 +840,89 @@
   .showcase * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+.showcase.navigation {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.navActions,
+.featureToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.featureToggle {
+  gap: 5px;
+}
+.featureToggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+#contact,
+#piani,
+#faq {
+  scroll-margin-top: 84px;
+}
+@media (max-width: 540px) {
+  .showcase header .limit {
+    flex-wrap: wrap;
+    padding-block: 8px;
+    gap: 6px;
+  }
+  .showcase header .navActions {
+    width: 100%;
+    justify-content: center;
+  }
+  .showcase header .navActions :is(.action, .second) {
+    font-size: 14px;
+    min-height: 40px;
+    padding: 9px 14px;
+  }
+  .showcase {
+    --header-height: 96px;
+  }
+  #contact,
+  #piani,
+  #faq,
+  .showcase .story {
+    scroll-margin-top: 110px;
+  }
+}
+
+@media (max-width: 700px) {
+  .showcase .compare table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .showcase .compare tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .showcase .compare th:first-child {
+    grid-column: 1/-1;
+    width: 100%;
+    border: 0;
+  }
+  .showcase .compare th,
+  .showcase .compare td {
+    padding: 8px 4px;
+    font-size: 14px;
+  }
+  .showcase .compare th[scope="row"] {
+    padding-top: 18px;
+    font-size: 16px;
+  }
+  .showcase .compare caption {
+    display: block;
+  }
+  .showcase .compare table {
+    display: block;
+  }
+  .showcase .compare thead,
+  .showcase .compare tbody {
+    display: block;
   }
 }

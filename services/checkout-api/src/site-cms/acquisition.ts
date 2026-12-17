@@ -81,6 +81,7 @@ export async function recordLead(db: PoolClient, input: SiteLeadInput) {
   )
     conflict();
   if (source?.assignments.length) await log(db, "lead:" + input.requestId, "lead", source);
+  return written.rowCount === 1;
 }
 
 export async function historyPage(db: Database, before?: number) {

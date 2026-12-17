@@ -134,8 +134,8 @@ export const lead = z
   .strictObject({
     requestId: identifier,
     kind: z.enum(["contact", "demo", "chains", "waitlist"]),
-    name: required,
-    contact: z.email().max(250),
+    name: short,
+    contact: short,
     message: text,
     store: short.optional(),
     phone: short.optional(),
@@ -145,7 +145,9 @@ export const lead = z
   })
   .refine(
     (l) =>
-      (l.kind !== "contact" || Boolean(l.message.trim())) &&
+      (l.kind === "contact"
+        ? z.email().safeParse(l.contact).success || (/^\+?[0-9 ().-]{6,30}$/.test(l.contact) && l.contact.replace(/\D/g, "").length >= 6)
+        : Boolean(l.name.trim()) && z.email().safeParse(l.contact).success) &&
       (l.kind !== "chains" || Boolean(l.store?.trim() && l.stores)),
   );
 export function parse<T>(schema: z.ZodType<T>, raw: unknown): T {
