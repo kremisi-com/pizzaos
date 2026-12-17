@@ -1,0 +1,33 @@
+{
+  "decisions": [
+    {
+      "feature": "Regole della bacheca per schede",
+      "reason": "Navigazione, guida e pannelli di modifica appartengono all’interfaccia admin. I comandi e i permessi del servizio operativo restano invariati.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.module.css",
+          "digest": "b6ec1d7740a503e0e05d8102a74041f79f4d7b279f2f54fbad70b2236f7107c2"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-rules.tsx",
+          "digest": "6b572234ee11f5da20393f293ba2cac4e68eef1411113c77c5d017ea19a3f8f7"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/planning-fields.tsx",
+          "digest": "44dbf2bd95f264e48ccf9b1f4983ad089910774ff8d04a6b6038078eca86a32f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/rule-panel.tsx",
+          "digest": "80b5519754847652b87fd1724b3394709e4f96b841a97cf048a37f0631dfaa40"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/manual-onboarding.tsx",
+          "digest": "b5f520e9c330ed02e2e4267c340afef055282eb975698cfee7c59a2c23564cd5"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}
