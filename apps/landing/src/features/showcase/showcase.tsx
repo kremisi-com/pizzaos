@@ -226,7 +226,7 @@ export function Showcase({
       <section
         id={id}
         key={id}
-        className={"story " + (Scene ? "scene " : "") + id}
+        className={"story " + (hero || Scene ? "scene " : "") + id}
       >
         <div className="limit">
           <div className="intro">
@@ -297,6 +297,36 @@ export function Showcase({
               height={780}
               alt={title}
             />
+          ) : hero ? (
+            <div className="hero-visual" aria-hidden="true">
+              <Image
+                className="dashboard"
+                src="/images/hero/admin-dashboard.png"
+                alt=""
+                width={1448}
+                height={1086}
+                sizes="(max-width: 820px) 80vw, 550px"
+                priority
+              />
+              <Image
+                className="handset"
+                src="/images/hero/phone-mockup.png"
+                alt=""
+                width={941}
+                height={1672}
+                sizes="(max-width: 820px) 36vw, 240px"
+                priority
+              />
+              <Image
+                className="delivery-card"
+                src="/images/hero/delivery-card.png"
+                alt=""
+                width={1086}
+                height={1448}
+                sizes="(max-width: 820px) 32vw, 210px"
+                priority
+              />
+            </div>
           ) : (
             Scene && <Player Scene={Scene} />
           )}
@@ -370,7 +400,7 @@ export function Showcase({
             {features && (
               <div className="dropdown">
                 {sections
-                  .filter((s) => s.id in scenes && s.id !== "hero")
+                  .filter((s) => s.id in scenes)
                   .map((s) => (
                     <a key={s.id} href={home + "#" + s.id}>
                       {s.title}
@@ -422,7 +452,7 @@ export function Showcase({
           <div>
             <b>Funzionalità</b>
             {sections
-              .filter((s) => s.id in scenes && s.id !== "hero")
+              .filter((s) => s.id in scenes)
               .slice(0, 4)
               .map((s) => (
                 <a key={s.id} href={home + "#" + s.id}>
