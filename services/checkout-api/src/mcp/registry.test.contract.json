@@ -14,7 +14,7 @@
     "packages/domain/src/store-promotions.ts": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8",
     "services/checkout-api/src/delivery/delivery-service.ts": "8b166bd30fcb2c1d17bfcc7525cc933a3cd39848d3f536366bdd38844d2febed",
     "services/checkout-api/src/menu-http.ts": "8c5f32b8143871f1fcbfb01ab1a0a0dba6ab79ee3e56d5bdc1c3afbe461ea70b",
-    "services/checkout-api/src/ordering-contract.ts": "91a1d88af827c1aa3bc8cff21403b692540a4a5dde12892f88f489f0b5e1dbea"
+    "services/checkout-api/src/ordering-contract.ts": "e8c3513eeef4200b9a05eab37416f8f91b27fab7ea1244f3cc4e10f0bcf9c6f8"
   },
   "tools": {
     "analytics_forecast": "01c867a1610f177ccf628d43cbefe54871efc69a52bdf1c62a4fc10a8c055fdc",
