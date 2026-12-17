@@ -121,11 +121,11 @@
       "changes": [
         {
           "path": "apps/admin/src/composition/api/individual-api.ts",
-          "digest": "a049facf7d67ea6967431aaeb4f5985bf6667a5047f6a54a883c119df6d40dd8"
+          "digest": "a5f9ea3cfe719a0df3a2cd1a7cdc4f647c4b5740786958bb06842b61e4b02f35"
         },
         {
           "path": "apps/admin/src/composition/api/rider-delivery-api.ts",
-          "digest": "6944b2b34ef9c92cf07d9da52306cfe74021054a37798820d336f982aedba796"
+          "digest": "bfdbddc156b109dd24aa7a2cdc23ecf7642d6797f578cb993bae0b3d7f2ae049"
         },
         {
           "path": "apps/admin/src/composition/individual-operations-shell.tsx",
@@ -133,7 +133,7 @@
         },
         {
           "path": "apps/admin/src/composition/operational-board-shell.tsx",
-          "digest": "1667130c7b2301ce8205c7b8789a561c7161f802b2561b600bf8a036bf8c7fe7"
+          "digest": "33e52f4403616b59d7d11ae6370150e5d3f579b04cac6ac6836b4fd420eb983d"
         },
         {
           "path": "apps/admin/src/features/orders/components/composer-line.tsx",
@@ -141,7 +141,7 @@
         },
         {
           "path": "apps/admin/src/features/orders/components/operational-board.tsx",
-          "digest": "87a8f453b71cab3a28c43e18d1b9200afd3fbed2f4794789f84bb3484eaf77e5"
+          "digest": "37a91abafbfa603ef23a3add59cd843aca95bf8348b7b73697fa5912af886447"
         },
         {
           "path": "apps/admin/src/features/orders/components/operational-order-details.tsx",
@@ -173,7 +173,7 @@
         },
         {
           "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
-          "digest": "028d8cae483fd425c0bddc5b3edcb989693ece5d53250479bffd0e1a87d665a5"
+          "digest": "50df7243110bce13cb1e3a5272201dfbae4b8ce0d29990ff96810f06bb53222e"
         },
         {
           "path": "packages/domain/src/individual-ordering.ts",
@@ -181,11 +181,11 @@
         },
         {
           "path": "packages/domain/src/operational-board.ts",
-          "digest": "71c1c83bb78e483548c3f58d6d33a1c6033744794806cdb2dd6508cc235c8bbd"
+          "digest": "dcae48db90866753ab9ce50fba16607bddba3878c1cc2224980dfcc632c8bdc5"
         },
         {
           "path": "packages/domain/src/rider-deliveries.ts",
-          "digest": "1206c9a039cbd25d7d58cf7f793f44bc4f8aa3a431553c3201dec9de94ba13f0"
+          "digest": "fb904f01541ea10b13f10e04a72292761434c7cdb0af89f5955c939a2a241630"
         },
         {
           "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
@@ -201,7 +201,15 @@
         },
         {
           "path": "services/checkout-api/src/delivery/delivery-service.ts",
-          "digest": "2ca19bc65db78aa6499aff7527e90ad2e7da7d006a20a57ffa3583cd9933fcfa"
+          "digest": "8b166bd30fcb2c1d17bfcc7525cc933a3cd39848d3f536366bdd38844d2febed"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "aeb98c308d5aa3e5cc99b337fea19f626b76469a15194c3e3b545c36d4c214a2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "ab225781ff4581305a819b7027a28db4bf79538ed71c1cc2ef86a4d22b8df6df"
         },
         {
           "path": "services/checkout-api/src/group/group-service.ts",
@@ -217,11 +225,11 @@
         },
         {
           "path": "services/checkout-api/src/operational-board-http.ts",
-          "digest": "b01ba3604faca81b6ff1387019008a3d13ce1af3a42aa3b81d0f990b381eb450"
+          "digest": "7cf3cb865818c3bbc7ab6b64ca626664ed41f9c432be35addc82c8198c18497c"
         },
         {
           "path": "services/checkout-api/src/operational-board.ts",
-          "digest": "1b691c296a4519e977c2fb2e726b49592d1c8af7a8e132f5534d621812767204"
+          "digest": "78a18a51d6266ac8426e7c8f1c4fa56d7137c5eb2b5d4b9e7c0d33682f48c7ac"
         },
         {
           "path": "services/checkout-api/src/operational-emails/index.ts",
@@ -241,19 +249,19 @@
         },
         {
           "path": "services/checkout-api/src/order-push/index.ts",
-          "digest": "8d590405a017cfca24a34e06cdead1580a9a8b4b588cbaf416ec20a6358cc8bd"
+          "digest": "1b9f48220f700bf58fb3453f62fce503ee94e15dd5814c3c0d9d2a39da7da06c"
         },
         {
           "path": "services/checkout-api/src/ordering-contract.ts",
-          "digest": "5a61a604af93dde22c246174b0c129c36a0c46b1379c216c1772f0f0edb06bfa"
+          "digest": "91a1d88af827c1aa3bc8cff21403b692540a4a5dde12892f88f489f0b5e1dbea"
         },
         {
           "path": "services/checkout-api/src/ordering-selection.ts",
-          "digest": "9a53615dd0fa08f71aa4339caba617d9444d65a97e559d83e92bb80950ad2f5e"
+          "digest": "3c70794b69bd2122342a708da95ba8230b68041404d8d933e52f82af1c036fb1"
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "68a3160215afad4ab0dc60cb1de1e4c1bfa238119aabe1fce0481810c43d05b9"
+          "digest": "8950f083631e77f736ff296dcdfa3c183fa809f80021cf9bc1e6d1441290efc1"
         },
         {
           "path": "services/checkout-api/src/phone-number.ts",
@@ -269,7 +277,7 @@
         },
         {
           "path": "services/checkout-api/src/pilot-extensions.ts",
-          "digest": "2853e3d2bdd5c0d0d42fb4785fec068c7b6b3afcd70a46502aaa741ca88d208c"
+          "digest": "080c9896b9e1727736c891c0ab7aa70559180fe33e47011d2a1e320f4d099961"
         },
         {
           "path": "services/checkout-api/src/promotions/index.ts",

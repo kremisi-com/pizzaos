@@ -28,6 +28,7 @@ export type DeliveryOrderingState = AnalyticsState & { delivery?: DeliveryData }
 
 export interface DeliveryServiceOptions {
   repository: OrderingRepository;
+  rebalanceReady?(state: DeliveryOrderingState, storeId: string, now: Date): void;
   superadminEmails: string[];
   now?: () => Date;
   id?: () => string;
@@ -43,7 +44,7 @@ export interface DeliveryService {
   setRiderActive(actor: IndividualActor | null, storeId: string, riderId: string, active: boolean): Promise<DeliveryRider>;
   assignments(actor: IndividualActor | null, storeId: string): Promise<AdminDeliveryItem[]>;
   dispatchOptions(actor: IndividualActor | null, orderId: string): Promise<DeliveryDispatchOptions>;
-  assign(actor: IndividualActor | null, orderId: string, riderId: string): Promise<void>;
+  assign(actor: IndividualActor | null, orderId: string, riderId: string, expectedRevision?: number): Promise<void>;
   dispatch(actor: IndividualActor | null, orderId: string): Promise<void>;
   complete(actor: IndividualActor | null, orderId: string, collection?: import("@pizzaos/domain").OperatorCollection): Promise<void>;
   reportFailure(actor: IndividualActor | null, orderId: string, note: string): Promise<void>;
@@ -140,10 +141,11 @@ export function readOperatorDispatch(input: Record<string, unknown>): DeliveryDi
   } };
 }
 
-function assignRider(state: DeliveryOrderingState, order: IndividualOrder, riderId: string, instant: Date): boolean {
+export function assignRider(state: DeliveryOrderingState, order: IndividualOrder, riderId: string, instant: Date): boolean {
   const rider = lookup(state.delivery?.riders, riderId);
   if (!rider) fail("not_found", "Rider non trovato.");
   if (rider.storeId !== order.storeId || !rider.active) fail("forbidden", "Scegli un rider attivo della stessa sede.");
+  if (order.status === "ready" && (rider.unavailable || rider.returningFrom)) fail("invalid_transition", "Rider non disponibile.");
   if (assignmentOf(state, order.id)?.riderId === riderId && !lookup(state.delivery?.issues, order.id)) return false;
   const data = ensureData(state);
   data.assignments[order.id] = { orderId: order.id, riderId, assignedAt: instant.toISOString() };
@@ -323,6 +325,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
         if (!rider) fail("not_found", "Rider non trovato.");
         if (rider.storeId !== storeId) fail("forbidden", "Il rider appartiene a un'altra sede.");
         rider.active = active;
+        options.rebalanceReady?.(state, storeId, now());
         return structuredClone(rider);
       }, { kind: "delivery", operation: "activate", actorId: user.id, actorEmail: user.email, storeId, riderId });
     },
@@ -339,14 +342,30 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
       }, { kind: "delivery", operation: "assignments", actorId: user.id, actorEmail: user.email, storeId });
     },
 
-    async assign(actor, orderId, riderId) {
+    async assign(actor, orderId, riderId, expectedRevision) {
       const user = authenticated(actor);
       identifier(riderId);
       await transact(state => {
         const order = getOrder(state, orderId);
         operator(state, user, order.storeId);
+        if (expectedRevision !== undefined && expectedRevision !== order.revision) fail("revision_conflict", "L’assegnazione del rider è cambiata. Verifica la scelta e conferma di nuovo.");
         if (!actionable(order)) fail("invalid_transition", "Puoi assegnare solo consegne pronte o già in consegna.");
-        if (assignRider(state, order, riderId, now())) changed(order);
+        const instant = now();
+        if (!assignRider(state, order, riderId, instant)) return;
+        changed(order);
+        if (order.status === "out_for_delivery" && state.delivery) {
+          const rider = state.delivery.riders[riderId];
+          rider.returningFrom ??= randomUUID();
+          rider.availabilityVersion = randomUUID();
+          for (const ready of Object.values(state.orders)) {
+            if (ready.storeId === order.storeId && ready.status === "ready" &&
+              state.delivery.assignments[ready.id]?.riderId === riderId) {
+              delete state.delivery.assignments[ready.id];
+              changed(ready);
+            }
+          }
+          options.rebalanceReady?.(state, order.storeId, instant);
+        }
       }, { kind: "delivery", operation: "assign", actorId: user.id, actorEmail: user.email, orderId, riderId });
     },
 

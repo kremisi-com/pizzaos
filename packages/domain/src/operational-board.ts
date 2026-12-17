@@ -115,6 +115,7 @@ export interface OperationalWorkView extends Omit<OperationalWork, "requestIds">
 }
 
 export interface OperationalBoardOrder {
+  assignedRiderName?: string | null;
   order: IndividualOrder;
   work: OperationalWorkView[];
   routingToken: string;
@@ -168,12 +169,6 @@ export interface OperationalWorkCommand {
   requestId: string;
 }
 
-export interface OperationalDepartureCommand {
-  runId: string;
-  expectedVersion: string;
-  requestId: string;
-}
-
 export interface OperationalRescheduleCommand {
   slotId: string;
   expectedRevision: number;
@@ -185,6 +180,5 @@ export interface OperationalBoardApi {
   setup(storeId: string): Promise<OperationalSetup>;
   saveSettings(storeId: string, patch: OperationalSettingsPatch): Promise<OperationalSetup>;
   updateWork(storeId: string, orderId: string, command: OperationalWorkCommand): Promise<IndividualOrder>;
-  depart(storeId: string, command: OperationalDepartureCommand): Promise<void>;
   reschedule(storeId: string, orderId: string, command: OperationalRescheduleCommand): Promise<IndividualOrder>;
 }

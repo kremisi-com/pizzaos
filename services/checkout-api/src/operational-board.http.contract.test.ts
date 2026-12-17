@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import { createDefaultWeeklyOrderSchedule, defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
-import { randomUUID } from "node:crypto";
+import { createOrderPushService } from "./order-push";
+import { createECDH, randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, InjectOptions } from "fastify";
 import type {
   IndividualActor,
@@ -11,7 +12,6 @@ import type {
   OperationalBoard,
   OperationalBoardOrder,
   OperationalDepartment,
-  OperationalDepartureCommand,
   OperationalSettingsPatch,
   OperationalSetup,
   OperationalWorkCommand,
@@ -501,6 +501,148 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     expect(Date.parse(plan.runs[0]!.departureAt)).toBeLessThan(Date.parse("2030-01-01T12:45:00Z"));
   });
 
+  it.each(["reparto", "dettaglio"])("assegna solo a pronto da %s e conserva la scelta del gestore", async source => {
+    const f = await setup();
+    const first = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const second = await f.delivery.inviteRider(root, "store-a", otherCustomer.email, otherCustomer.name);
+    const configure = source === "reparto" ? f.configure : f.saveSettings;
+    await configure({ riders: { expected: [], value: [first, second].map(({ id }) => ({ riderId: id, vehicle: "bike" as const })) } });
+    const order = await f.accept(cart({ mode: "delivery", address }));
+    const preview = (await f.board()).runs.find(run => run.orderIds.includes(order.id));
+    expect(preview).toBeDefined();
+    const row = await f.row(order.id);
+    if (source === "reparto") await f.update(order.id, command(row, fryer.id, "start"));
+    else await f.service.action(operator, order.id, { action: "prepare" });
+    expect((await f.delivery.dispatchOptions(operator, order.id)).assignment).toBeNull();
+    if (source === "reparto") await f.update(order.id, command(row, fryer.id, "ready"));
+    else await f.service.action(operator, order.id, { action: "ready" });
+    expect(await f.delivery.dispatchOptions(operator, order.id)).toMatchObject({
+      status: "ready", assignment: { riderId: preview?.riderId }
+    });
+    const replacement = preview?.riderId === first.id ? second : first;
+    await f.delivery.assign(operator, order.id, replacement.id);
+    expect((await f.board()).runs.find(run => run.orderIds.includes(order.id))?.riderId).toBe(replacement.id);
+    expect(await f.delivery.deliveries(replacement.id === first.id ? rider : otherCustomer))
+      .toMatchObject([{ orderId: order.id, status: "ready" }]);
+  });
+
+  it("rivaluta una pronta ai confini del turno senza interventi dal pannello", async () => {
+    const f = await setup();
+    const member = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const order = await f.accept(cart({ mode: "delivery", address: { ...address, latitude: 45.005 } }));
+    const { settings } = await f.readSettings();
+    const day = { ...emptyPlanningDay(), shifts: [{ riderId: member.id, from: 790, until: 900 }] };
+    await f.configure({
+      riders: { expected: [], value: [{ riderId: member.id, vehicle: "bike" }] },
+      planning: { expected: settings.planning!, value: { ...defaultDeliveryPlanning(), enabled: true, age: 40 } },
+      week: { expected: settings.week!, value: Array.from({ length: 7 }, () => day) }
+    });
+    const row = await f.row(order.id);
+    await f.update(order.id, command(row, fryer.id, "start"));
+    await f.update(order.id, command(row, fryer.id, "ready"));
+    expect((await f.delivery.dispatchOptions(operator, order.id)).assignment).toBeNull();
+    expect(await f.service.reconcileJob(order.id)).toEqual({ status: "wait", nextAttemptAt: "2030-01-01T12:10:00.000Z" });
+    f.advance(minutes(10));
+    await f.service.reconcileJob(order.id);
+    expect((await f.delivery.dispatchOptions(operator, order.id)).assignment?.riderId).toBe(member.id);
+    f.advance(minutes(110));
+    await f.service.reconcileJob(order.id);
+    expect((await f.delivery.dispatchOptions(operator, order.id)).assignment).toBeNull();
+  });
+
+  it("assegna la consegna che diventa pronta togliendo la sola riga in attesa", async () => {
+    const f = await setup();
+    const member = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    await f.configure({ riders: { expected: [], value: [{ riderId: member.id, vehicle: "bike" }] } });
+    const order = await f.accept(cart({ mode: "delivery", address, lines: [line("a"), line("b")] }));
+    for (const action of ["start", "ready"] as const) await f.update(order.id, command(await f.row(order.id), fryer.id, action));
+    const current = (await f.row(order.id)).order;
+    const draft = { surface: "board" as const, cart: cart({ mode: "delivery", address, lines: [line("a")] }),
+      edit: { orderId: order.id, expectedRevision: current.revision } };
+    const quote = await f.service.operatorQuote(operator, draft);
+    const input = { ...draft, channel:"online" as const, confirmWork:true, fingerprint:quote.fingerprint, idempotencyKey:randomUUID() };
+    expect((await f.service.operatorOrder(operator, input)).status).toBe("ready");
+    await f.service.operatorOrder(operator, input);
+    expect((await f.service.operationalBoard!.load(rider, "store-a")).orderIds).toEqual([order.id]);
+  });
+
+  it("protegge il carico, riassegna per indisponibilità e bilancia dopo il rientro", async () => {
+    const f = await setup();
+    const first = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const second = await f.delivery.inviteRider(root, "store-a", otherCustomer.email, otherCustomer.name);
+    const members = [first, second].sort((a,b) => a.id.localeCompare(b.id));
+    await f.saveSettings({ riders: { expected: [], value: members.map(({ id }) => ({ riderId: id, vehicle: "bike" as const })) } });
+    const board = f.service.operationalBoard!;
+    const owner = members[0].id === first.id ? rider : otherCustomer;
+    const alternate = owner === rider ? otherCustomer : rider;
+    async function ready() {
+      const order = await f.accept(cart({ mode: "delivery", address }));
+      await f.service.action(operator, order.id, { action: "prepare" });
+      await f.service.action(operator, order.id, { action: "ready" });
+      return order.id;
+    }
+    const a = await ready();
+    const original = await board.load(owner, "store-a");
+    expect(original.orderIds).toEqual([a]);
+    const change = { riderId: original.riderId, expectedVersion: null, change: "unavailable", expectedTrip: null };
+    await expect(board.availability(alternate, "store-a", change)).rejects.toMatchObject({ code: "forbidden" });
+    await board.availability(owner, "store-a", change);
+    await expect(board.startLoad(owner, "store-a", { requestId: randomUUID(), expectedVersion: original.version,
+      orderIds: [a] })).rejects.toMatchObject({ code: "revision_conflict" });
+    const absent = await board.load(owner, "store-a");
+    expect(absent.orderIds).toEqual([]);
+    await board.availability(operator, "store-a", { ...change, change: "available", expectedVersion: absent.availabilityVersion });
+    expect((await board.load(alternate, "store-a")).orderIds).toEqual([a]);
+    const revision = (await f.canonical(a)).revision;
+    await f.delivery.assign(operator, a, original.riderId, revision);
+    await expect(f.delivery.assign(operator, a, members[1].id, revision)).rejects.toMatchObject({ code: "revision_conflict" });
+    const load = await board.load(owner, "store-a");
+    await board.startLoad(owner, "store-a", { requestId: randomUUID(), expectedVersion: load.version, orderIds: [a] });
+    await f.delivery.complete(owner, a);
+    const trip = await board.load(owner, "store-a");
+    await board.availability(owner, "store-a", { ...change, change: "return", expectedVersion: trip.availabilityVersion,
+      expectedTrip: trip.returningFrom });
+    const b = await ready();
+    expect((await board.load(alternate, "store-a")).orderIds).toEqual([b]);
+    await f.delivery.setRiderActive(operator, "store-a", members[1].id, false);
+    expect((await board.load(owner, "store-a")).orderIds).toEqual([b]);
+  });
+
+  it("carico parziale, assegnazione in attesa, rientro esplicito e risposta persa", async () => {
+    const f = await setup();
+    const member = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    await f.saveSettings({ riders: { expected: [], value: [{ riderId: member.id, vehicle: "bike" }] } });
+    async function ready() {
+      const order = await f.accept(cart({ mode: "delivery", address }));
+      await f.service.action(operator, order.id, { action: "prepare" });
+      await f.service.action(operator, order.id, { action: "ready" });
+      return order.id;
+    }
+    const a = await ready();
+    const b = await ready();
+    const url = "/v1/pilot/rider/stores/store-a";
+    const load = async () => (await f.request("GET", url + "/load", undefined, rider)).json<import("@pizzaos/domain").RiderLoad>();
+    const initial = await load();
+    expect(initial.orderIds.sort()).toEqual([a,b].sort());
+    const body = { orderIds: [a], requestId: randomUUID(), expectedVersion: initial.version };
+    const depart = () => f.request("POST", url + "/depart", body, rider);
+    expect((await f.request("POST", url + "/depart", body, operator)).statusCode).toBe(403);
+    expect((await depart()).statusCode).toBe(204);
+    expect((await depart()).statusCode).toBe(204);
+    expect(await f.canonical(a)).toMatchObject({ status: "out_for_delivery" });
+    expect(await f.delivery.dispatchOptions(operator, b)).toMatchObject({ status: "ready", assignment: null });
+    const trip = await load();
+    const confirm = () => f.request("POST", url + "/availability", { riderId: member.id, change: "return",
+      expectedTrip: trip.returningFrom, expectedVersion: trip.availabilityVersion }, operator);
+    expect((await confirm()).statusCode).toBe(409);
+    await f.delivery.complete(rider, a);
+    expect((await load()).orderIds).toEqual([]);
+    expect((await confirm()).statusCode).toBe(204);
+    expect((await load()).orderIds).toEqual([b]);
+    expect((await confirm()).statusCode).toBe(409);
+    expect((await f.delivery.riders(operator, "store-a"))[0].dailyDeliveries).toEqual({ date: "2030-01-01", count: 1 });
+  });
+
   it("conferma la partenza di un giro pronto solo sul piano corrente e recupera la stessa richiesta", async () => {
     const f = await setup();
     const assigned = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
@@ -515,16 +657,18 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     const plan = await f.board();
     const run = plan.runs.find(candidate => candidate.orderIds.includes(order.id));
     if (!run) throw new Error("Giro della consegna assente");
-    const departure: OperationalDepartureCommand = { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() };
-    const stale = await f.request("POST", `${baseUrl}/depart`, { ...departure, expectedVersion: before.version });
+    const riderUrl = "/v1/pilot/rider/stores/store-a";
+    const load = (await f.request("GET", riderUrl + "/load", undefined, rider)).json<{ version: string }>();
+    const departure = { orderIds: run.orderIds, expectedVersion: load.version, requestId: randomUUID() };
+    const stale = await f.request("POST", riderUrl + "/depart", { ...departure, expectedVersion: before.version }, rider);
     expect(stale.statusCode, stale.body).toBe(409);
     expect((await f.canonical(order.id)).status).toBe("ready");
-    const confirmed = await f.request("POST", `${baseUrl}/depart`, departure);
+    const confirmed = await f.request("POST", riderUrl + "/depart", departure, rider);
     expect(confirmed.statusCode, confirmed.body).toBeGreaterThanOrEqual(200);
     expect(confirmed.statusCode, confirmed.body).toBeLessThan(300);
     const departed = await f.canonical(order.id);
     expect(departed.status).toBe("out_for_delivery");
-    const replay = await f.request("POST", `${baseUrl}/depart`, departure);
+    const replay = await f.request("POST", riderUrl + "/depart", departure, rider);
     expect(replay.statusCode, replay.body).toBe(confirmed.statusCode);
     expect(await f.canonical(order.id)).toMatchObject({ status: "out_for_delivery", revision: departed.revision });
   });
@@ -570,7 +714,9 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     const run = plan.runs.find(candidate => candidate.orderIds.includes(first.id));
     if (!run) throw new Error("Giro della consegna assente");
     expect(run.orderIds).toEqual(expect.arrayContaining([first.id, second.id]));
-    const rejected = await f.request("POST", `${baseUrl}/depart`, { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() });
+    const rejected = await f.request("POST", "/v1/pilot/rider/stores/store-a/depart", {
+      orderIds: run.orderIds, expectedVersion: (await f.request("GET", "/v1/pilot/rider/stores/store-a/load", undefined, rider)).json<{version:string}>().version,
+      requestId: randomUUID() }, rider);
     expect(rejected.statusCode, rejected.body).toBe(409);
     expect((await f.canonical(first.id)).status).toBe("ready");
     expect((await f.canonical(second.id)).status).toBe("accepted");
@@ -707,6 +853,61 @@ describe.skipIf(!database)("contratto HTTP operativo con persistenza per entità
     expect((await writer.submit(cart({ slotId: original.id }))).order.quote.slotId).toBe(original.id);
   });
 
+  it("isola i push dopo una risposta tardiva del provider sulla vecchia sessione", async () => {
+    const member = await writer.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const { settings } = await reader.readSettings();
+    await writer.saveSettings({ riders: { expected: settings.riders, value: [{ riderId: member.id, vehicle: "bike" }] } });
+    const ctx = { rider: true, actor: rider, sessionId: "session-a", origin: "https://rider.example.test" };
+    const target = { endpoint: "https://fcm.googleapis.com/fcm/send/assignment", keys: {
+      p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: Buffer.alloc(16, 7).toString("base64url") } };
+    let calls = 0;
+    const next = { ...ctx, sessionId: "session-b" };
+    const push = createOrderPushService({ repository: writer.options.repository, now: writer.options.now,
+      configuration: { publicKey: "test", privateKey: "test", subject: "mailto:test@example.test" },
+      isSessionActive: async () => true,
+      sender: { async send() {
+        calls++;
+        if (calls === 1) {
+          await push.subscribe(next, "store-a", target);
+          throw Object.assign(new Error("expired"), { statusCode: 410 });
+        }
+      } }
+    });
+    const { id } = await push.subscribe(ctx, "store-a", target);
+    for (const expected of [1, 2]) {
+      const order = await writer.accept(cart({ mode: "delivery", address }));
+      const row = await writer.row(order.id);
+      await writer.update(order.id, command(row, fryer.id, "start"));
+      await writer.update(order.id, command(row, fryer.id, "ready"));
+      await push.dispatchFor(id);
+      expect(calls).toBe(expected);
+      expect((await push.configuration(next, "store-a", target.endpoint)).subscribed).toBe(true);
+      await writer.service.action(operator, order.id, { action: "cancel" });
+    }
+    await push.unsubscribe(next, "store-a", target.endpoint);
+  });
+
+  it("rilegge dopo la disattivazione su un altro processo senza perdere una pronta", async () => {
+    const first = await writer.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    const second = await writer.delivery.inviteRider(root, "store-a", otherCustomer.email, otherCustomer.name);
+    const { settings } = await reader.readSettings();
+    await writer.saveSettings({ riders: { expected: settings.riders, value: [first, second].map(({ id }) =>
+      ({ riderId: id, vehicle: "bike" as const })) } });
+    const order = await writer.accept(cart({ mode: "delivery", address }));
+    const row = await writer.row(order.id);
+    await writer.update(order.id, command(row, fryer.id, "start"));
+    await writer.update(order.id, command(row, fryer.id, "ready"));
+    const before = (await writer.delivery.dispatchOptions(operator, order.id)).assignment;
+    expect(before).not.toBeNull();
+    const previous = before?.riderId === first.id ? first : second;
+    const next = previous.id === first.id ? second : first;
+    await writer.delivery.setRiderActive(operator, "store-a", previous.id, false);
+    expect((await reader.board()).runs.find(run => run.orderIds.includes(order.id))?.riderId).toBe(next.id);
+    expect((await writer.delivery.dispatchOptions(operator, order.id)).assignment?.riderId).toBe(next.id);
+    await writer.delivery.setRiderActive(operator, "store-a", previous.id, true);
+    await writer.service.action(operator, order.id, { action: "cancel" });
+  });
+
   it("conferma tutte le consegne del giro in un commit osservabile da un altro processo", async () => {
     const active = await writer.delivery.inviteRider(root, "store-a", rider.email, rider.name);
     const { settings } = await reader.readSettings();
@@ -721,12 +922,14 @@ describe.skipIf(!database)("contratto HTTP operativo con persistenza per entità
     const run = plan.runs.find(candidate => candidate.orderIds.includes(deliveries[0].id));
     if (!run) throw new Error("Giro della consegna assente");
     expect(run.orderIds).toEqual(expect.arrayContaining(deliveries.map(order => order.id)));
-    const input = { runId: run.id, expectedVersion: plan.version, requestId: randomUUID() };
-    const confirmed = await reader.request("POST", `${baseUrl}/depart`, input);
+    const riderUrl = "/v1/pilot/rider/stores/store-a";
+    const load = (await reader.request("GET", riderUrl + "/load", undefined, rider)).json<{ version: string }>();
+    const input = { orderIds: run.orderIds, expectedVersion: load.version, requestId: randomUUID() };
+    const confirmed = await reader.request("POST", riderUrl + "/depart", input, rider);
     expect(confirmed.statusCode, confirmed.body).toBeGreaterThanOrEqual(200);
     expect(confirmed.statusCode, confirmed.body).toBeLessThan(300);
     expect(await Promise.all(deliveries.map(async order => (await writer.canonical(order.id)).status))).toEqual(["out_for_delivery", "out_for_delivery"]);
-    const replay = await writer.request("POST", `${baseUrl}/depart`, input);
+    const replay = await writer.request("POST", riderUrl + "/depart", input, rider);
     expect(replay.statusCode, replay.body).toBe(confirmed.statusCode);
   });
 

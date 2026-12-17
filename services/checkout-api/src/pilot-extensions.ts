@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor, IndividualOrder, PilotAnalyticsPeriod } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingService, OrderingServiceOptions } from "./ordering-contract";
 import { createPilotAnalyticsService, withPilotAnalytics, type PilotAnalyticsService } from "./analytics";
+import { rebalanceReady } from "./operational-board";
 import { createDeliveryService, DeliveryError, isRiderProgressAllowed, type DeliveryService } from "./delivery/delivery-service";
 import { createOrderingService } from "./ordering-service";
 
@@ -23,6 +24,7 @@ export function createOperationalServices(options: OrderingServiceOptions): Oper
   const service = createOrderingService({ ...options, repository, authorizeRiderProgress: isRiderProgressAllowed });
   const analytics = createPilotAnalyticsService({ repository, superadminEmails: options.superadminEmails, now: options.now });
   const delivery = createDeliveryService({
+    rebalanceReady,
     repository,
     superadminEmails: options.superadminEmails,
     now: options.now,
@@ -34,10 +36,9 @@ export function createOperationalServices(options: OrderingServiceOptions): Oper
 
 const identifier = { type: "string", minLength: 1, maxLength: 200 };
 const orderParams = { type: "object", required: ["id"], additionalProperties: false, properties: { id: identifier } };
-const emptyBody = { type: "object", additionalProperties: false, properties: {} };
 
 /** Validate JSON field types before Fastify's default Ajv coercion can change them. */
-function rawBody(fields: Record<string, "string" | "boolean">) {
+function rawBody(fields: Record<string, "string" | "boolean" | "number">) {
   return async (request: FastifyRequest): Promise<void> => {
     const value: unknown = request.body;
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new DeliveryError("invalid_input", "Controlla i dati inseriti.");
@@ -91,22 +92,19 @@ export function registerPilotExtensionRoutes(app: FastifyInstance, options: {
     return options.delivery.deliveries(await rider(request));
   });
 
-  for (const action of ["dispatch", "complete"] as const) {
-    app.post<{ Params: { id: string }; Body: { collection?: import("@pizzaos/domain").OperatorCollection } }>(`/v1/pilot/rider/deliveries/:id/${action}`, {
-      preValidation: action === "dispatch" ? rawBody({}) : async request => {
-        if (!request.body || typeof request.body !== "object" || Object.keys(request.body).some(key => key !== "collection")) {
-          throw new DeliveryError("invalid_input", "Controlla i dati inseriti.");
-        }
-      },
-      schema: { params: orderParams, body: action === "dispatch" ? emptyBody : { type: "object", properties: { collection: {} } } }
-    }, async (request, reply) => {
-      const actor = await rider(request);
-      if (action === "dispatch") await options.delivery.dispatch(actor, request.params.id);
-      else if (request.body.collection === undefined) await options.delivery.complete(actor, request.params.id);
-      else await options.delivery.complete(actor, request.params.id, request.body.collection);
-      return reply.code(204).header("cache-control", "no-store").send();
-    });
-  }
+  app.post<{ Params: { id: string }; Body: { collection?: import("@pizzaos/domain").OperatorCollection } }>("/v1/pilot/rider/deliveries/:id/complete", {
+    preValidation: async request => {
+      if (!request.body || typeof request.body !== "object" || Array.isArray(request.body) || Object.keys(request.body).some(key => key !== "collection")) {
+        throw new DeliveryError("invalid_input", "Controlla i dati inseriti.");
+      }
+    },
+    schema: { params: orderParams, body: { type: "object", properties: { collection: {} } } }
+  }, async (request, reply) => {
+    const actor = await rider(request);
+    if (request.body.collection === undefined) await options.delivery.complete(actor, request.params.id);
+    else await options.delivery.complete(actor, request.params.id, request.body.collection);
+    return reply.code(204).header("cache-control", "no-store").send();
+  });
   app.post<{ Params: { id: string }; Body: { note: string } }>("/v1/pilot/rider/deliveries/:id/failure", {
     preValidation: rawBody({ note: "string" }),
     schema: { params: orderParams, body: { type: "object", required: ["note"], additionalProperties: false,
@@ -146,11 +144,11 @@ export function registerPilotExtensionRoutes(app: FastifyInstance, options: {
     reply.header("cache-control", "no-store");
     return options.delivery.dispatchOptions(await options.authenticate(request), request.params.id);
   });
-  app.put<{ Params: { id: string }; Body: { riderId: string } }>("/v1/pilot/orders/:id/assignment", {
-    preValidation: rawBody({ riderId: "string" }),
-    schema: { params: orderParams, body: { type: "object", required: ["riderId"], additionalProperties: false, properties: { riderId: identifier } } }
+  app.put<{ Params: { id: string }; Body: { riderId: string; expectedRevision: number } }>("/v1/pilot/orders/:id/assignment", {
+    preValidation: rawBody({ riderId: "string", expectedRevision: "number" }),
+    schema: { params: orderParams, body: { type: "object", required: ["riderId", "expectedRevision"], additionalProperties: false, properties: { riderId: identifier, expectedRevision: { type: "integer", minimum: 0 } } } }
   }, async (request, reply) => {
-    await options.delivery.assign(await options.authenticate(request), request.params.id, request.body.riderId);
+    await options.delivery.assign(await options.authenticate(request), request.params.id, request.body.riderId, request.body.expectedRevision);
     return reply.code(204).header("cache-control", "no-store").send();
   });
 }

@@ -173,3 +173,5 @@ Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai
 `CustomerTipApi` definisce disponibilità, ripartizione ed esito del pagamento dopo la consegna. `TipLedgerApi` legge il registro per sede e registra la liquidazione della quota rider con revisione. `tipAllocation` calcola importi interi in EUR e assegna al rider il centesimo residuo della divisione a metà. Il servizio ricalcola le quote e decide permessi e idoneità.
 
 Le integrazioni telefoniche espongono phoneProvider, requisiti per modalità ed eventuale store. La scheda si modifica con l’ID opaco del registro. PhoneVerificationStart.storeId identifica il checkout, come nella lettura customer-contact. Il profilo omette la sede. La prova salvata resta associata all’account.
+
+RiderLoad, RiderAvailabilityChange e RiderDeparture descrivono il carico per sede, la disponibilità versionata e la conferma delle tappe selezionate dalla webapp rider.

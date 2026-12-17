@@ -70,8 +70,8 @@ async function fixture(proxyAllowed = true) {
       address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }] };
     const quote = await runtime.service.quote(cart);
     const { order } = await runtime.service.checkout(customer, { cart, fingerprint: quote.fingerprint, phone: "3331234567", method, idempotencyKey: `checkout-${++checkoutSequence}` });
-    for (const action of ["accept", "prepare", "ready"] as const) await runtime.service.action(admin, order.id, { action });
-    return order;
+    for (const action of ["accept", "prepare"] as const) await runtime.service.action(admin, order.id, { action });
+    return runtime.service.action(admin, order.id, { action: "ready" });
   };
   const enabledRider = () => runtime.delivery.inviteRider(operator, "roma", rider.email, rider.name);
   return { ...runtime, options, app, repository, payments, readyOrder, enabledRider, setTime: (value: string) => { instant = value; } };
@@ -87,7 +87,10 @@ describe("operational pilot integration", () => {
     const order = await f.service.operatorOrder(operator, { ...preview, fingerprint, channel: "phone", idempotencyKey: "manual-rider" });
     for (const action of ["prepare", "ready"] as const) await f.service.action(operator, order.id, { action });
     await f.delivery.assign(operator, order.id, (await f.enabledRider()).id);
-    await f.delivery.dispatch(rider, order.id);
+    const load = await f.service.operationalBoard!.load(rider, "roma");
+    const departure = await f.app.inject({ method: "POST", url: "/v1/pilot/rider/stores/roma/depart", headers: headers("rider"),
+      payload: { expectedVersion: load.version, orderIds: [order.id], requestId: "manual-rider-start" } });
+    expect(departure.statusCode).toBe(204);
     const [delivery] = await f.delivery.deliveries(rider);
     const complete = (payload: object) => f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/complete`, headers: headers("rider"), payload });
     expect((await complete({})).statusCode).toBe(400);
@@ -99,14 +102,16 @@ describe("operational pilot integration", () => {
   it("uses one canonical order for rider dispatch/completion, stock, cash and completion-day analytics", async () => {
     const f = await fixture();
     const order = await f.readyOrder(); const enabled = await f.enabledRider();
-    const assignment = await f.app.inject({ method: "PUT", url: `/v1/pilot/orders/${order.id}/assignment`, headers: headers("operator"), payload: { riderId: enabled.id } });
+    const assignment = await f.app.inject({ method: "PUT", url: `/v1/pilot/orders/${order.id}/assignment`, headers: headers("operator"), payload: { riderId: enabled.id, expectedRevision: order.revision } });
     expect(assignment.statusCode).toBe(204); expect(assignment.body).toBe("");
     expect((await f.service.catalog("roma", operator)).ingredients[0]?.stock).toBe(20);
     const before = await f.analytics.report(operator, { storeId: "roma", period: "today" });
     expect(before.completedOrders).toBe(0);
     expect((await f.service.session(rider)).storeIds).toEqual([]);
     expect((await f.app.inject({ method: "POST", url: `/v1/pilot/orders/${order.id}/actions`, headers: headers("rider"), payload: { action: "dispatch" } })).statusCode).toBe(403);
-    const dispatch = await f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/dispatch`, headers: headers("rider"), payload: {} });
+    const load = await f.service.operationalBoard!.load(rider, "roma");
+    const dispatch = await f.app.inject({ method: "POST", url: "/v1/pilot/rider/stores/roma/depart", headers: headers("rider"),
+      payload: { expectedVersion: load.version, orderIds: [order.id], requestId: "first" } });
     expect(dispatch.statusCode).toBe(204); expect(dispatch.body).toBe("");
     f.setTime("2026-11-05T12:00:00.000Z");
     const complete = await f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/complete`, headers: headers("rider"), payload: {} });
@@ -128,7 +133,7 @@ describe("operational pilot integration", () => {
     const enabled = invitation.json<DeliveryRider>();
     expect(enabled).toMatchObject({ email: "rider@example.test", storeId: "roma", active: true });
     expect((await f.app.inject({ method: "GET", url: "/v1/pilot/stores/roma/riders", headers: headers("operator") })).json()).toEqual([enabled]);
-    expect((await f.app.inject({ method: "PUT", url: `/v1/pilot/orders/${order.id}/assignment`, headers: headers("operator"), payload: { riderId: enabled.id } })).statusCode).toBe(204);
+    expect((await f.app.inject({ method: "PUT", url: `/v1/pilot/orders/${order.id}/assignment`, headers: headers("operator"), payload: { riderId: enabled.id, expectedRevision: order.revision } })).statusCode).toBe(204);
     const response = await f.app.inject({ method: "GET", url: "/v1/pilot/rider/deliveries", headers: headers("rider") });
     expect(response.statusCode).toBe(200);
     const deliveries = response.json<RiderDelivery[]>();
@@ -141,7 +146,7 @@ describe("operational pilot integration", () => {
     expect(deactivation.statusCode).toBe(200);
     const revoked = await f.app.inject({ method: "GET", url: "/v1/pilot/rider/deliveries", headers: headers("rider") });
     expect(revoked.statusCode).toBe(403); expect(revoked.json()).toMatchObject({ code: "forbidden" });
-    expect((await f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/dispatch`, headers: headers("rider"), payload: {} })).statusCode).toBe(403);
+    expect((await f.app.inject({ method: "POST", url: "/v1/pilot/rider/stores/roma/depart", headers: headers("rider"), payload: { orderIds: [order.id], expectedVersion: "stale", requestId: "test" } })).statusCode).toBe(403);
   });
 
   it("keeps anonymous and rider identities outside generic operational and tenant APIs", async () => {
@@ -162,7 +167,7 @@ describe("operational pilot integration", () => {
       expect(response.statusCode, action).toBe(403);
       expect(response.body).not.toContain("providerIntentId");
     }
-    expect((await f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/dispatch`, headers: headers("customer"), payload: {} })).statusCode).toBe(403);
+    expect((await f.app.inject({ method: "POST", url: "/v1/pilot/rider/stores/roma/depart", headers: headers("customer"), payload: { orderIds: [order.id], expectedVersion: "stale", requestId: "test" } })).statusCode).toBe(403);
     expect((await f.app.inject({ method: "GET", url: "/v1/pilot/stores/milano/analytics?period=today", headers: headers("operator") })).statusCode).toBe(403);
   });
 
@@ -205,7 +210,7 @@ describe("operational pilot integration", () => {
       { identity: "operator", method: "PATCH", url: `/v1/pilot/stores/roma/riders/${enabled.id}`, payload: { active: "false" } },
       { identity: "operator", method: "PUT", url: `/v1/pilot/orders/${order.id}/assignment`, payload: {} },
       { identity: "rider", method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/failure`, payload: { note: 12 } },
-      { identity: "rider", method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/dispatch`, payload: [] }
+      { identity: "rider", method: "POST", url: "/v1/pilot/rider/stores/roma/depart", payload: [] }
     ] as const;
     for (const request of invalid) {
       const { identity, ...input } = request;

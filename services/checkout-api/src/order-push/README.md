@@ -7,3 +7,5 @@ Questo modulo possiede iscrizioni Web Push, journal transazionale e dispatch all
 `http.ts` registra le route autenticate; la policy dei sottodomini verifica la sede. `sender.ts` cifra/firma con Web Push standard e applica una scadenza assoluta alla richiesta HTTPS, senza redirect. Endpoint e chiavi rimangono nello stato privato del servizio; diagnostica e payload visibili non contengono contatti, note, token o segreti VAPID. Logout invalida le iscrizioni tramite callback Auth.js; la scadenza viene controllata sul database.
 
 Contratti indipendenti in `../order-push.contract.test.ts`; test HTTP, sessioni/logout e adapter in `../order-push.{http,auth,sender}.test.ts`. I provider sono iniettati: nessun invio remoto dai test. Le prove locali non attestano consegna cloud o su dispositivi fisici.
+
+Le iscrizioni /v1/pilot/rider/push sono vincolate al rider attivo della sede e separate dalle campagne cliente. La coda verifica assegnazione, sessione e generazione dell’iscrizione prima di inviare l’avviso generico.

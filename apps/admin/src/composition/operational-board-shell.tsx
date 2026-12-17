@@ -1,7 +1,7 @@
 "use client";
 
 import type {
-  IndividualAction, IndividualStore, OperationalBoard, OperationalBoardOrder, OperationalRun, OperationalSettings,
+  IndividualAction, IndividualStore, OperationalBoard, OperationalBoardOrder, OperationalSettings,
   OperationalSettingsPatch, OperationalSetup, OperationalWorkView
 } from "@pizzaos/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -180,17 +180,6 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
     if (input.action === "dispatch" && !outcome.confirmed) throw outcome.failure ?? new Error(unavailable);
   }
 
-  async function onDeparture(run: OperationalRun, expectedVersion: string) {
-    const key = JSON.stringify(["departure", run.id, expectedVersion]);
-    const outcome = await mutate(async () => {
-      await api.depart(storeId, { runId: run.id, expectedVersion, requestId: requestId(key) });
-      return true;
-    }, current => run.orderIds.every(id => current.board?.orders.some(row =>
-      row.order.id === id && row.order.status === "out_for_delivery")) ? true : undefined);
-    if (outcome.confirmed) requests.current.delete(key);
-    return outcome.confirmed;
-  }
-
   async function onReschedule(row: OperationalBoardOrder, slotId: string) {
     const key = JSON.stringify(["reschedule", row.order.id, row.order.revision, slotId]);
     metadataVersion.current += 1;
@@ -233,7 +222,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
       composer={data.catalog && { api, store: data.catalog, surface: "board", disabled: pending || !!problem, onCreated: () => void refresh({ metadata: true }) }}
       rulesHref={operationalBoardHref(storeId, true)} slots={data.catalog?.slots ?? []}
       busy={pending} canWrite={!problem} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
-      onWork={onWork} onAction={onAction} onDeparture={onDeparture} onReschedule={onReschedule} message={problem || feedback} />}
+      onWork={onWork} onAction={onAction} onReschedule={onReschedule} message={problem || feedback} />}
   </>;
   if (embedded) return content;
 

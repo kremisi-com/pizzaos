@@ -24,6 +24,9 @@ export interface ProductionOrder extends IndividualOrder {
 }
 export type OperationalBoardService = {
   confirmStaffing(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").StaffingProposalConfirmation): Promise<import("@pizzaos/domain").OperationalSetup>;
+  load(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").RiderLoad>;
+  availability(actor: IndividualActor | null, storeId: string, input: unknown): Promise<void>;
+  startLoad(actor: IndividualActor | null, storeId: string, input: unknown): Promise<void>;
 } & {
   [K in keyof OperationalBoardApi]: (actor: IndividualActor | null, ...args: Parameters<OperationalBoardApi[K]>) => ReturnType<OperationalBoardApi[K]>;
 };

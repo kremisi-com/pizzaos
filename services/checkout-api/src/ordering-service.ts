@@ -3,7 +3,10 @@ import type { OperatorOrderInput, OperatorOrderPreview } from "@pizzaos/domain";
 import { lookupOperatorContact } from "./operator-contact";
 import { localTime as orderLocalTime } from "./planning-time";
 import { ownsMenuImages } from "./menu-images";
-import { createOperationalBoardService, operationalOrderView } from "./operational-board";
+import { localTime, nextShiftCheck } from "./planning-time";
+import { validCoordinates } from "@pizzaos/routing";
+import type { DeliveryOrderingState } from "./delivery/delivery-service";
+import { rebalanceReady, assignReadyOrder, createOperationalBoardService, operationalOrderView } from "./operational-board";
 import { isStoreClientPalette } from "./store-client-palette";
 import { activationIn, activatedProducts, activePublicOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
 import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
@@ -1182,6 +1185,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           }
         }
         const dispatch = operatorDispatch ? readOperatorDispatch(input) : null;
+        if (!sandbox && dispatch && dispatch.riderId !== null) fail("forbidden", "Non puoi aggiornare questa consegna.");
         if (deadlineExpired(order)) { cancelOrder(state, order); return { expired: true, order: copy(order) }; }
         if (input.action === "cancel") {
           if (returned && (!isOperator || !order.operator || order.method !== "external")) {
@@ -1240,6 +1244,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (!rule.from.includes(order.status)) fail("invalid_transition", "Questo passaggio non è disponibile per l'ordine.");
           if (dispatch) applyOperatorDispatch(state, order, dispatch, now());
           order.status = rule.to; order.acceptanceDeadline = null;
+          if (rule.to === "ready") assignReadyOrder(state, order, now());
           if (rule.to === "completed") {
             const store = getStore(state, order.storeId); const recipe = reservations(state)[order.id]?.ingredients ?? {};
             for (const [ingredientId, quantity] of Object.entries(recipe)) {
@@ -1247,6 +1252,19 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
               if (ingredient?.stock === null) continue;
               if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Scorte incoerenti con le riserve dell'ordine.");
               ingredient.stock -= quantity;
+            }
+            const delivery = (state as DeliveryOrderingState).delivery;
+            const assignment = delivery?.assignments?.[order.id];
+            const assignee = assignment && delivery?.riders?.[assignment.riderId];
+            if (assignee && assignee.storeId === order.storeId) {
+              const date = localTime(now().getTime(), store.timeZone).date;
+              const address = order.cart.address;
+              if (assignee.returningFrom && address && validCoordinates(address) && validCoordinates(store)) {
+                const minutes = order.riderMinutes?.back ?? distanceKm(address, store) * 60 / (store.operationalSettings?.fallbackSpeedKmH ?? 15);
+                assignee.estimatedReturnAt = new Date(now().getTime() + minutes * 60_000).toISOString();
+              }
+              const previous = assignee.dailyDeliveries;
+              assignee.dailyDeliveries = { date, count: (previous?.date === date ? previous.count : 0) + 1 };
             }
             release(order);
             if (collection?.method === "external") {
@@ -1793,6 +1811,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             original.riderMinutes = { out: Math.ceil(roads(store, cart.address, "car") ?? 0),
               back: Math.ceil(roads(cart.address, store, "car") ?? 0) };
           } else delete original.riderMinutes;
+          if (original.status === "ready") assignReadyOrder(state, original, now());
           reservations(state)[orderId] = { ingredients: recipe, slotId: quote.slotId };
           state.idempotency[request.key] = { hash: digest, orderId };
           return operationalOrderView(copy(original));
@@ -2406,8 +2425,20 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, { kind: "store", operation: "invite", storeId, actorId: user.id, actorEmail: user.email });
     },
     async reconcileJob(orderId, attempt = 0): Promise<JobOutcome> {
-      const exists = await read(state => Object.hasOwn(state.orders, orderId), { kind: "order", operation: "reconcile", orderId });
-      if (!exists) return { status: "done" };
+      const target = await read(state => {
+        if (!Object.hasOwn(state.orders, orderId)) return null;
+        const order = state.orders[orderId];
+        return { storeId: order.storeId, ready: order.status === "ready" && order.cart.mode === "delivery" };
+      }, { kind: "order", operation: "reconcile", orderId });
+      if (!target) return { status: "done" };
+      if (target.ready) return transact(state => {
+        const order = state.orders[orderId];
+        const store = state.stores[target.storeId];
+        if (order?.status !== "ready" || !store?.operationalSettings?.planning?.enabled) return { status: "done" };
+        const instant = now();
+        rebalanceReady(state, target.storeId, instant);
+        return { status: "wait", nextAttemptAt: nextShiftCheck(store.operationalSettings, store.timeZone, instant) };
+      }, { kind: "operational-board", operation: "depart", storeId: target.storeId });
       await paymentOrder(orderId);
       await expireOrder(orderId);
       await settleAdditions(orderId);

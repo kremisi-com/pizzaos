@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
 import type { EntityRef, JsonDocument } from "../persistence";
 import type { OrderingSelection } from "../ordering-selection";
-import { orderingSelectionError } from "../ordering-selection";
+import { mayFinishDelivery, orderingSelectionError } from "../ordering-selection";
 import { compositeId, key, mapRef } from "./records";
 import type { MaterializedOrdering } from "./materialize";
 import { customerMembershipKey } from "../customer-memberships";
@@ -71,6 +71,16 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
         ["checkout","order","group","operational-board"].includes(selection.kind)) {
       add({ namespace: "ordering-production", id: storeId });
       add({ namespace: "ordering-rider-list", id: storeId }, "shared");
+    }
+    if (mayFinishDelivery(selection) || selection.kind === "operational-board" && selection.operation === "work"
+      || selection.kind === "delivery" && ["activate", "assign"].includes(selection.operation)) {
+      add({ namespace: "ordering-production", id: storeId });
+      add({ namespace: "ordering-rider-list", id: storeId }, "shared");
+    }
+    if (selection.kind === "operational-board" && selection.operation === "depart" ||
+      selection.kind === "order" && selection.action === "complete" ||
+      selection.kind === "delivery" && selection.operation === "assign") {
+      add({ namespace: "ordering-rider-list", id: storeId });
     }
     const awarding = selection.kind === "customer-of-month" && selection.operation === "award";
     add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
@@ -156,7 +166,9 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
   for (const id of dispatchRiders ?? []) add({ namespace: "ordering-rider", id }, "shared");
   if (!dispatchRiders) for (const rider of Object.values(object(object(raw.delivery).riders)).map(object)) {
     if (typeof rider.id === "string") add({ namespace: "ordering-rider", id: rider.id },
-      selection.kind === "delivery" && selection.operation === "activate" && selection.riderId === rider.id ? "exclusive" : "shared");
+      (selection.kind === "operational-board" && selection.operation === "depart")
+      || (selection.kind === "order" && selection.action === "complete")
+      || selection.kind === "delivery" && ["activate", "assign"].includes(selection.operation) && selection.riderId === rider.id ? "exclusive" : "shared");
   }
   if (selection.kind === "preferences") add(mapRef("foodPreferences", selection.customerId));
   if (selection.kind === "delivery" && ["invite", "activate"].includes(selection.operation) && selection.storeId) add({ namespace: "ordering-rider-list", id: selection.storeId });

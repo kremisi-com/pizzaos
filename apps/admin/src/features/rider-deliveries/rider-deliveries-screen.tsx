@@ -1,9 +1,10 @@
 "use client";
 
-import { DELIVERY_VEHICLES, type DeliveryVehicle, type RiderDelivery, type RiderDeliveryApi, type RiderSession, type RiderTrackingApi } from "@pizzaos/domain";
+import { DELIVERY_VEHICLES, type DeliveryVehicle, type RiderDelivery, type RiderDeliveryApi, type RiderLoad, type RiderSession, type RiderTrackingApi } from "@pizzaos/domain";
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { useAdminToast } from "../notifications";
 import { planOperationalRiderRoute, validCoordinates } from "../rider-path";
+import { RiderAlerts } from "./rider-alerts";
 import { useRiderPosition } from "./use-rider-position";
 import { useDeliverySharing } from "./use-delivery-sharing";
 import styles from "./rider-deliveries.module.css";
@@ -13,6 +14,7 @@ export interface RiderDeliveriesScreenProps {
   trackingApi?: RiderTrackingApi;
   loginUrl: string;
   refreshVersion?: number;
+  soundVersion?: number;
   onSessionChanged?: (session: RiderSession) => void;
 }
 
@@ -29,17 +31,22 @@ function sessionOwner(session: RiderSession | null): string | null {
   return JSON.stringify([session.actor.id, session.actor.email, [...session.storeIds].sort()]);
 }
 
-export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
+export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersion = 0, soundVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
   const showToast = useAdminToast();
   const lastNotifiedError = useRef("");
   const [session, setSession] = useState<RiderSession | null>(null);
-  const [snapshot, setSnapshot] = useState<{ owner: string; deliveries: RiderDelivery[]; manualRefresh: number } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ owner: string; deliveries: RiderDelivery[]; loads: RiderLoad[]; soundVersion: number; manualRefresh: number } | null>(null);
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const ownerRef = useRef<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [writing, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [refresh, setRefresh] = useState({ action: 0, manual: 0 });
+  const [refresh, setRefresh] = useState({ action: 0, manual: 0, timer: 0 });
+  const [confirmed, setConfirmed] = useState(0);
+  const busy = writing ?? (refresh.action === confirmed || !snapshot ? null : "refresh");
   const actionPending = useRef(false);
+
   const [vehicle, setVehicle] = useState<DeliveryVehicle>("car");
   const vehicleId = useId();
 
@@ -69,15 +76,24 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
         setSession(currentSession);
         onSessionChanged?.(currentSession);
         const owner = sessionOwner(currentSession);
+        if (ownerRef.current !== owner) {
+          ownerRef.current = owner;
+          setExcluded(new Set());
+        }
         setSnapshot(previous => previous?.owner === owner ? previous : null);
         if (!owner) {
           setError(null);
           setLoaded(true);
           return;
         }
-        const currentDeliveries = await api.deliveries();
+        const [currentDeliveries, loads] = await Promise.all([
+          api.deliveries(), Promise.all(currentSession.storeIds.map(storeId => api.load(storeId)))
+        ]);
         if (!active) return;
-        setSnapshot({ owner, deliveries: currentDeliveries, manualRefresh: refresh.manual });
+        const ready = new Set(loads.flatMap(load => load.orderIds));
+        setExcluded(previous => new Set([...previous].filter(id => ready.has(id))));
+        setConfirmed(refresh.action);
+        setSnapshot({ owner, loads, soundVersion, deliveries: currentDeliveries, manualRefresh: refresh.manual });
         setError(null);
         setLoaded(true);
       } catch (cause) {
@@ -95,34 +111,36 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
     return () => {
       active = false;
     };
-  }, [api, refreshVersion, refresh, showToast, onSessionChanged]);
+  }, [api, refreshVersion, refresh, showToast, onSessionChanged, soundVersion]);
+
+  const waiting = current?.loads.some(load => load.wait);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setRefresh(value => ({ ...value, timer: value.timer + 1 })), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [waiting, current]);
 
   async function perform(orderId: string, action: () => Promise<void>): Promise<void> {
-    if (actionPending.current) return;
+    if (actionPending.current || busy !== null) return;
     actionPending.current = true;
     setBusy(orderId);
     setError(null);
-      lastNotifiedError.current = "";
+    lastNotifiedError.current = "";
     try {
       await action();
-      setRefresh(value => ({ ...value, action: value.action + 1 }));
     } catch (cause) {
       setError(message(cause));
       showToast(message(cause), "error");
     } finally {
+      setRefresh(value => ({ ...value, action: value.action + 1 }));
       actionPending.current = false;
       setBusy(null);
     }
   }
 
-  async function dispatch(orderId: string) {
-    try { await api.dispatch(orderId); }
-    catch (failure) {
-      const confirmed = trackingApi && (await api.deliveries().catch(() => [])).some(delivery =>
-        delivery.orderId === orderId && delivery.status === "out_for_delivery" && !delivery.issue);
-      if (!confirmed) throw failure;
-    }
-    void sharing.change({ orderId, vehicle }, true);
+  async function start(load: RiderLoad, orderIds: string[]) {
+    await api.startLoad(load.storeId, { orderIds, expectedVersion: load.version, requestId: crypto.randomUUID() });
+    if (ownerRef.current === current?.owner) void sharing.change({ orderId: orderIds[0], vehicle }, true);
   }
 
   return (
@@ -165,6 +183,39 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
       )}
       {sharing.error && <p role="status">{sharing.error}</p>}
 
+      {current && api.push && <RiderAlerts key={current.owner} api={api.push} loads={current.loads} soundVersion={current.soundVersion} />}
+      {current?.loads.map(load => {
+        const ready = route.deliveries.filter(item => item.storeId === load.storeId && item.status === "ready" && !item.issue);
+        const selected = ready.filter(item => !excluded.has(item.orderId)).map(item => item.orderId);
+        const consistent = ready.length === load.orderIds.length && ready.every(item => load.orderIds.includes(item.orderId));
+        const change = (action: "available" | "unavailable" | "return") => perform(load.riderId, () =>
+          api.availability(load.storeId, { riderId: load.riderId, change: action,
+            expectedVersion: load.availabilityVersion, expectedTrip: load.returningFrom }));
+        return <section className={styles.card} key={load.riderId}>
+          {current.loads.length > 1 && <h2>{load.storeName}</h2>}
+          <div className={styles.actions}>
+            <span className={styles.status}>{load.unavailable ? "Indisponibile" : load.underway ? "In consegna" : load.returningFrom ? "In rientro" : "Disponibile"}</span>
+            <button type="button" className={styles.button} disabled={busy !== null}
+              onClick={() => void change(load.unavailable ? "available" : "unavailable")}>{load.unavailable ? "Disponibile" : "Indisponibile"}</button>
+            {load.returningFrom && !load.underway && <button className={styles.button} type="button" disabled={busy !== null}
+              onClick={() => void change("return")}>Conferma rientro</button>}
+          </div>
+          {ready.length > 0 && <fieldset className={styles.load} disabled={busy !== null || !consistent || load.unavailable || !!load.returningFrom || load.underway}>
+            <legend>Ordini da caricare</legend>
+            {ready.map(item => <label className={styles.stop} key={item.orderId}>
+              <input type="checkbox" checked={!excluded.has(item.orderId)} onChange={event => {
+                const next = new Set(excluded);
+                if (event.target.checked) next.delete(item.orderId);
+                else next.add(item.orderId);
+                setExcluded(next);
+              }} />{item.orderId} · {item.address.text}
+            </label>)}
+            {consistent && !load.unavailable && !load.returningFrom && !load.underway && <p>{load.wait ? "Attendi" : "Puoi partire"}</p>}
+            <button className={styles.button} type="button" disabled={!selected.length}
+              onClick={() => void perform(load.riderId, () => start(load, selected))}>Avvia consegna</button>
+          </fieldset>}
+        </section>;
+      })}
       <div className={styles.list}>
         {route.deliveries.map(delivery => (
           <article className={styles.card} key={delivery.orderId} aria-labelledby={`delivery-${delivery.orderId}`}>
@@ -192,10 +243,7 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
             ) : (
               <>
                 <div className={styles.actions}>
-                  {delivery.status === "ready" ? (
-                    <button type="button" className={styles.button} disabled={busy !== null}
-                      onClick={() => { void perform(delivery.orderId, () => dispatch(delivery.orderId)); }}>Avvia consegna</button>
-                  ) : delivery.collectionRevision !== undefined ? (
+                  {delivery.status === "out_for_delivery" && ( delivery.collectionRevision !== undefined ? (
                     (["cash", "external"] as const).map(method => <button key={method} type="button" className={styles.button}
                       disabled={busy !== null} onClick={() => {
                         const expectedRevision = delivery.collectionRevision;
@@ -204,7 +252,7 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
                   ) : (
                     <button type="button" className={styles.button} disabled={busy !== null}
                       onClick={() => { void perform(delivery.orderId, () => api.complete(delivery.orderId)); }}>Completa consegna</button>
-                  )}
+                  ))}
                 </div>
                 {trackingApi && sharing.confirmed && delivery.status === "out_for_delivery" && (
                   <div className={styles.actions}>

@@ -138,3 +138,9 @@ export interface OrderingContext {
 export function orderingSelectionError(): Error & { code: "service_unavailable"; statusCode: 503 } {
   return Object.assign(new Error("Contesto transazionale incompleto."), { code: "service_unavailable" as const, statusCode: 503 as const });
 }
+
+/** Removing the final pending line can make a delivery ready in the checkout transaction. */
+export function mayFinishDelivery(selection: OrderingSelection): boolean {
+  return selection.kind === "order" && selection.action === "ready" ||
+    selection.kind === "checkout" && selection.operation === "reserve" && !!selection.orderId && selection.cart?.mode === "delivery";
+}

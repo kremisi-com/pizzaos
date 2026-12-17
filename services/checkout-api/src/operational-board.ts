@@ -2,11 +2,11 @@ import { planner } from "./delivery-planning";
 import { manualFit, ovenUnits, ovenCycles } from "./oven-capacity";
 import { departmentFor } from "./production-routing";
 import { localTime, serviceDay } from "./planning-time";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { effectivePlanningDay, mealHours, productType, sandwichUsesOven, ovensAt, defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
-import { applyOperatorDispatch, type DeliveryOrderingState } from "./delivery/delivery-service";
+import { assignRider, type DeliveryOrderingState } from "./delivery/delivery-service";
 import type { OperationalBoardService, OrderingSelection, OrderingState, ProductionOrder } from "./ordering-contract";
 import { OrderingError } from "./ordering-error";
 import { planOperationalBoard, type OperationalPlanningInput, type OperationalRoadTime } from "./operational-planning";
@@ -86,7 +86,6 @@ const workSchema = z.strictObject({
   workId: identifier, action: z.enum(["start", "ready"]), expected: z.enum(["pending", "started"]),
   routingToken: identifier, requestId: identifier
 });
-const departureSchema = z.strictObject({ runId: identifier, expectedVersion: identifier, requestId: identifier });
 const rescheduleSchema = z.strictObject({ slotId: identifier, expectedRevision: z.number().int().nonnegative(), requestId: identifier });
 const activeStatuses = ["awaiting_acceptance", "awaiting_customer", "accepted", "preparing", "ready", "out_for_delivery"];
 
@@ -270,21 +269,73 @@ function snapshot(state: OrderingState, store: Store, now: Date): PlanningSnapsh
       return { order: operationalOrderView(order), work: production.work, routingToken: production.routingToken };
     });
   const shifted = new Set(config.riders.map(rider => rider.riderId));
-  const riders = readRiders(state, store.id).filter(rider => shifted.has(rider.id)).map(rider => {
+  const today = localTime(now.getTime(), store.timeZone).date;
+  const riders = readRiders(state, store.id).filter(rider => shifted.has(rider.id) && !rider.unavailable).map(rider => {
     const assigned = Object.values(state.orders)
       .filter(order => order.storeId === store.id && order.status === "out_for_delivery" && delivery?.assignments?.[order.id]?.riderId === rider.id)
       .sort((left, right) => (left.operationalSequence?.departureId ?? "").localeCompare(right.operationalSequence?.departureId ?? "")
         || (left.operationalSequence?.position ?? 0) - (right.operationalSequence?.position ?? 0)
         || fulfillmentWindow(left).slotStartsAt.localeCompare(fulfillmentWindow(right).slotStartsAt)
         || left.id.localeCompare(right.id));
-    return { id: rider.id, name: rider.name, activeOrderIds: assigned.map(order => order.id) };
+    return { id: rider.id, name: rider.name,
+      completedDeliveries: rider.dailyDeliveries?.date === today ? rider.dailyDeliveries.count : 0,
+      returningFrom: rider.returningFrom,
+      availableAt: assigned.length ? undefined : rider.estimatedReturnAt,
+      activeOrderIds: assigned.map(order => order.id) };
   });
   const version = digest([
     store.id, store.latitude, store.longitude, store.orderSchedule?.revision, config,
     orders.map(({ order, routingToken }) => [order.id, order.revision, routingToken, delivery?.assignments?.[order.id] ?? null]),
     riders
   ]);
-  return { store, settings: config, orders, riders, now, version };
+  const assignedRiders = new Map<string, string>();
+  for (const { order } of orders) {
+    const assignment = delivery?.assignments?.[order.id];
+    if (order.status === "ready" && assignment) assignedRiders.set(order.id, assignment.riderId);
+  }
+  return { store, settings: config, orders, riders, assignedRiders, now, version };
+}
+
+/** Called with the store production lock and a complete active order snapshot. */
+export function assignReadyOrder(state: DeliveryOrderingState, order: ProductionOrder, now: Date) {
+  if (order.cart.mode !== "delivery" || order.status !== "ready" || state.delivery?.assignments?.[order.id]) return;
+  const store = state.stores[order.storeId];
+  if (!store.operationalSettings?.riders.length) return;
+  const source = snapshot(state, store, now);
+  const local = localTime(now.getTime(), store.timeZone);
+  const shifts = source.settings.planning?.enabled ? serviceDay(source.settings, local.date)?.shifts ?? [] : null;
+  source.riders = source.riders.filter(rider =>
+    !state.delivery?.riders[rider.id]?.returningFrom && !rider.activeOrderIds.length &&
+    (!shifts || shifts.some(shift => shift.riderId === rider.id && shift.from <= local.time && local.time < shift.until)));
+  if (!source.riders.length) return;
+  const { runs } = planOperationalBoard(source);
+  const run = runs.find(candidate => candidate.orderIds.includes(order.id));
+  if (!run || runs.find(candidate => candidate.riderId === run.riderId) !== run) return;
+  assignRider(state, order, run.riderId, now);
+}
+
+export function rebalanceReady(state: DeliveryOrderingState, storeId: string, now: Date) {
+  const ready = Object.values(state.orders).filter(order => order.storeId === storeId && (!order.settlement || order.submittedAt) &&
+    order.cart.mode === "delivery" && order.status === "ready");
+  const assignments = state.delivery?.assignments;
+  const store = state.stores[storeId];
+  const local = localTime(now.getTime(), store.timeZone);
+  const settings = readSettings(store);
+  const shifts = settings.planning?.enabled ? serviceDay(settings, local.date)?.shifts ?? [] : null;
+  for (const order of ready) {
+    const current = assignments?.[order.id];
+    if (!current) continue;
+    const owner = state.delivery?.riders?.[current.riderId];
+    if (owner?.active && !owner.unavailable && owner.storeId === storeId &&
+      (!shifts || shifts.some(shift => shift.riderId === owner.id && shift.from <= local.time && local.time < shift.until))) continue;
+    delete assignments?.[order.id];
+    order.revision++;
+  }
+  for (const order of ready) {
+    if (state.delivery?.assignments?.[order.id]) continue;
+    assignReadyOrder(state, order, now);
+    if (state.delivery?.assignments?.[order.id]) order.revision++;
+  }
 }
 
 function windowFor(slot: IndividualSlot, timeZone?: string) {
@@ -351,7 +402,87 @@ export function createOperationalBoardService(options: Options): OperationalBoar
     const { source, availableSlots } = options.roadTimes ? await options.read(inputs, selection) : initial;
     return { source, availableSlots, roadTimes, ...planOperationalBoard({ ...source, roadTimes }) };
   }
+  function loadFor(state: DeliveryOrderingState, storeId: string, actor: IndividualActor | null) {
+    if (!actor) throw new OrderingError("unauthorized", "Accesso richiesto.");
+    const rider = readRiders(state, storeId).find(item => item.email.toLowerCase() === actor.email.trim().toLowerCase());
+    if (!rider) throw new OrderingError("forbidden", "Rider non abilitato.");
+    const source = snapshot(state, state.stores[storeId], options.now());
+    const own = source.orders.filter(({ order }) => state.delivery?.assignments?.[order.id]?.riderId === rider.id);
+    const ready = own.filter(({ order }) => order.status === "ready");
+    const orderIds = ready.map(({ order }) => order.id);
+    const underway = own.some(({ order }) => order.status === "out_for_delivery");
+    const availabilityVersion = rider.availabilityVersion ?? null;
+    const version = digest([storeId, rider.id, availabilityVersion, underway, ready.map(({ order }) =>
+      [order.id, order.revision, state.delivery?.assignments?.[order.id]?.assignedAt])]);
+    const plan = planOperationalBoard(source);
+    const run = plan.runs.find(item => item.riderId === rider.id && item.orderIds.some(id => orderIds.includes(id)));
+    const wait = !!run && Date.parse(run.departureAt) > source.now.getTime() &&
+      run.orderIds.every(id => plan.orders.find(row => row.order.id === id)?.risk !== "late") &&
+      run.orderIds.some(id => !orderIds.includes(id)) &&
+      !plan.orders.some(row => orderIds.includes(row.order.id) && row.risk === "late");
+    return { rider, load: { storeName: source.store.name, storeId, riderId: rider.id, unavailable: !!rider.unavailable, availabilityVersion,
+      returningFrom: rider.returningFrom ?? null, underway, version, orderIds, wait } };
+  }
+
   return {
+    async load(actor, storeId) {
+      return options.read(state => loadFor(state, storeId, actor).load, select(actor, storeId, "read"));
+    },
+    async availability(actor, storeId, input) {
+      const command = parse(z.strictObject({ riderId: identifier, expectedVersion: identifier.nullable(),
+        change: z.enum(["available", "unavailable", "return"]), expectedTrip: identifier.nullable() }), input);
+      await options.transact((state: DeliveryOrderingState) => {
+        const rider = readRiders(state, storeId).find(item => item.id === command.riderId);
+        if (!actor || !rider || actor.email.trim().toLowerCase() !== rider.email.toLowerCase()) storeFor(state, actor, storeId);
+        if (!rider) throw new OrderingError("not_found", "Rider non trovato.");
+        if ((rider.availabilityVersion ?? null) !== command.expectedVersion ||
+          (rider.returningFrom ?? null) !== command.expectedTrip) conflict();
+        if (command.change === "return") {
+          if (!rider.returningFrom || Object.values(state.orders).some(order => order.storeId === storeId &&
+            order.status === "out_for_delivery" && state.delivery?.assignments?.[order.id]?.riderId === rider.id)) conflict();
+          delete rider.returningFrom;
+          delete rider.estimatedReturnAt;
+        } else rider.unavailable = command.change === "unavailable";
+        rider.availabilityVersion = randomUUID();
+        rebalanceReady(state, storeId, options.now());
+      }, select(actor, storeId, "depart"));
+    },
+    async startLoad(actor, storeId, input) {
+      const command = parse(z.strictObject({ requestId: identifier, expectedVersion: identifier,
+        orderIds: z.array(identifier).min(1).max(100) }), input);
+      const selected = new Set(command.orderIds);
+      if (selected.size !== command.orderIds.length) invalid();
+      const key = digest(["rider-load", actor?.id, storeId, command.requestId]);
+      const hash = digest(command);
+      await options.transact((state: DeliveryOrderingState) => {
+        const { rider, load } = loadFor(state, storeId, actor);
+        const receipt = state.idempotency[key];
+        if (receipt) {
+          if (receipt.hash !== hash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
+          return;
+        }
+        if (load.version !== command.expectedVersion || load.underway || load.unavailable || load.returningFrom ||
+          command.orderIds.some(id => !load.orderIds.includes(id) || state.delivery?.issues?.[id])) conflict();
+        const now = options.now();
+        const store = state.stores[storeId];
+        const settings = readSettings(store);
+        const at = localTime(now.getTime(), store.timeZone);
+        if (settings.planning?.enabled && !serviceDay(settings, at.date)?.shifts.some(shift =>
+          shift.riderId === rider.id && shift.from <= at.time && at.time < shift.until)) invalidTransition("Il rider è fuori turno.");
+        rider.returningFrom = key;
+        rider.availabilityVersion = randomUUID();
+        for (const id of load.orderIds) {
+          const order = orderAt(state, storeId, id);
+          if (selected.has(id)) {
+            order.status = "out_for_delivery";
+            order.operationalSequence = { departureId: key, position: command.orderIds.indexOf(id) };
+          } else delete state.delivery?.assignments[id];
+          order.revision++;
+        }
+        rebalanceReady(state, storeId, now);
+        state.idempotency[key] = { hash, orderId: command.orderIds[0] };
+      }, select(actor, storeId, "depart", undefined, key));
+    },
     async setup(actor, storeId) {
       const result: OperationalSetup = await options.read(state => ({
         ...setup(state, storeFor(state, actor, storeId)),
@@ -402,12 +533,18 @@ export function createOperationalBoardService(options: Options): OperationalBoar
           if(store.orderSchedule?.services && store.operationalSettings.planning?.enabled &&
               !store.operationalSettings.departments.some(dep=>dep.oven))
             invalid("Seleziona il reparto che usa i forni del Profilo.");
+        rebalanceReady(state, storeId, options.now());
         return setup(state, store);
       }, select(actor, storeId, "settings"));
     },
     async board(actor, storeId) {
       const { source, orders, runs, availableSlots, roadTimes } = await plan(actor, storeId);
       addAlternatives(source, orders, availableSlots, roadTimes);
+      for (const row of orders) {
+        if (row.order.status !== "ready" || row.order.cart.mode !== "delivery") continue;
+        const id = source.assignedRiders?.get(row.order.id);
+        row.assignedRiderName = source.riders.find(rider => rider.id === id)?.name ?? (id ? "Rider assegnato" : null);
+      }
       return { version: source.version, serverTime: source.now.toISOString(), timeZone: source.store.timeZone ?? "Europe/Rome", orders, runs };
     },
     async updateWork(actor, storeId, orderId, input) {
@@ -456,63 +593,10 @@ export function createOperationalBoardService(options: Options): OperationalBoar
         }
         work.requestIds.push(receipt);
         order.production = production;
+        assignReadyOrder(state, order, options.now());
         order.revision++;
         return operationalOrderView(order);
       }, select(actor, storeId, "work", { orderId }));
-    },
-    async depart(actor, storeId, input) {
-      const command = parse(departureSchema, input);
-      const key = digest(["operational-departure", storeId, command.requestId]);
-      const requestHash = digest(command);
-      const selection = select(actor, storeId, "depart", undefined, key);
-      const recovered = await options.read(state => {
-        storeFor(state, actor, storeId);
-        return state.idempotency[key];
-      }, select(actor, storeId, "setup", undefined, key));
-      if (recovered) {
-        if (recovered.hash !== requestHash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
-        return;
-      }
-      const { source, runs } = await plan(actor, storeId);
-      const run = runs.find(item => item.id === command.runId);
-      if (source.version !== command.expectedVersion || !run) conflict("Il giro è cambiato. Rileggilo prima di partire.");
-      await options.transact(state => {
-        const store = storeFor(state, actor, storeId);
-        const receipt = state.idempotency[key];
-        if (receipt) {
-          if (receipt.hash !== requestHash) throw new OrderingError("idempotency_conflict", "La richiesta è già stata usata.");
-          return;
-        }
-        if (snapshot(state, store, source.now).version !== command.expectedVersion) conflict("Il giro è cambiato. Rileggilo prima di partire.");
-        const orders = run.orderIds.map(id => orderAt(state, storeId, id));
-        if (!orders.length || orders.some(order => order.status !== "ready" || order.cart.mode !== "delivery")) {
-          invalidTransition("Tutte le comande del giro devono essere pronte prima della partenza.");
-        }
-        const delivery = (state as DeliveryOrderingState).delivery;
-        if (Object.values(state.orders).some(order => order.storeId === storeId && order.status === "out_for_delivery"
-          && delivery?.assignments?.[order.id]?.riderId === run.riderId)) {
-          invalidTransition("Il rider ha ancora consegne in corso.");
-        }
-        const departedAt = options.now();
-        const config = readSettings(store);
-        if (config.planning?.enabled) {
-          const at = localTime(departedAt.getTime(),store.timeZone);
-          if (!serviceDay(config,at.date)?.shifts.some(s=>s.riderId===run.riderId&&s.from<=at.time&&at.time<s.until)) {
-            invalidTransition("Il rider è fuori turno.");
-          }
-        }
-        for (const [position, order] of orders.entries()) {
-          const assignment = delivery?.assignments?.[order.id];
-          applyOperatorDispatch(state as DeliveryOrderingState, order, {
-            action: "dispatch", riderId: run.riderId,
-            expectedAssignment: assignment ? { riderId: assignment.riderId, assignedAt: assignment.assignedAt } : null
-          }, departedAt);
-          order.operationalSequence = { departureId: key, position };
-          order.status = "out_for_delivery";
-          order.revision++;
-        }
-        state.idempotency[key] = { hash: requestHash, orderId: orders[0].id };
-      }, selection);
     },
     async reschedule(actor, storeId, orderId, input) {
       const command = parse(rescheduleSchema, input);

@@ -47,32 +47,33 @@ describe("conferma della partenza", () => {
     expect(onDispatch).toHaveBeenCalledWith("ordine", { action: "dispatch", riderId: null, expectedAssignment: null });
   });
 
-  it("scarta una rilettura tardiva e conserva il rider scelto durante un cambio di assegnazione", async () => {
+  it("scarta una rilettura tardiva e conserva la scelta senza rider durante un cambio di assegnazione", async () => {
     const late = deferred<DeliveryDispatchOptions>();
     const api = { dispatchOptions: vi.fn().mockResolvedValueOnce({ ...ready, suggestedRiderId: mario.id })
       .mockReturnValueOnce(late.promise)
       .mockResolvedValueOnce({ ...ready, assignment, suggestedRiderId: mario.id })
-      .mockResolvedValue({ ...ready, status: "out_for_delivery", assignment: { ...assignment, riderId: luisa.id } }) };
+      .mockResolvedValue({ ...ready, status: "out_for_delivery", assignment: null }) };
     const onDispatch = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
     const props = { api, orderId: "ordine", busy: false, onDispatch, onClose };
     const view = render(<DeliveryDispatchDialog {...props} refreshVersion={0} />);
 
-    await screen.findByRole("radio", { name: "Mario" });
-    expect(radio("Mario").checked).toBe(true);
-    fireEvent.click(radio("Luisa"));
+    await screen.findByRole("radio", { name: "Senza rider" });
+    expect(screen.queryByRole("radio", { name: "Mario" })).toBeNull();
+    expect(confirm().disabled).toBe(true);
+    fireEvent.click(radio("Senza rider"));
     view.rerender(<DeliveryDispatchDialog {...props} refreshVersion={1} />);
     expect(confirm().disabled).toBe(true);
     view.rerender(<DeliveryDispatchDialog {...props} refreshVersion={2} />);
     await screen.findByText(/L’assegnazione del rider è cambiata/);
     expect(screen.getByText("Rider assegnato: Mario")).toBeTruthy();
     await act(async () => late.resolve({ ...ready, riders: [mario], suggestedRiderId: mario.id }));
-    expect(radio("Luisa").checked).toBe(true);
+    expect(radio("Senza rider").checked).toBe(true);
     expect(onDispatch).not.toHaveBeenCalled();
     fireEvent.click(confirm());
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(onDispatch).toHaveBeenCalledOnce();
-    expect(onDispatch).toHaveBeenCalledWith("ordine", { action: "dispatch", riderId: luisa.id, expectedAssignment: assignment });
+    expect(onDispatch).toHaveBeenCalledWith("ordine", { action: "dispatch", riderId: null, expectedAssignment: assignment });
   });
 
   it("rilegge prima di riprovare un esito incerto e ignora la risposta dopo il cambio di ordine", async () => {
@@ -87,14 +88,14 @@ describe("conferma della partenza", () => {
     const props = { api, refreshVersion: 0, busy: false, onDispatch, onClose };
     const view = render(<DeliveryDispatchDialog {...props} key="primo" orderId="primo" />);
 
-    await screen.findByRole("radio", { name: "Mario" });
+    fireEvent.click(await screen.findByRole("radio", { name: "Senza rider" }));
     fireEvent.click(confirm());
     fireEvent.click(await screen.findByRole("button", { name: "Aggiorna ordini" }));
     expect(onDispatch).toHaveBeenCalledOnce();
     view.rerender(<DeliveryDispatchDialog {...props} key="secondo" orderId="secondo" />);
-    await screen.findByRole("radio", { name: "Luisa" });
+    await screen.findByRole("radio", { name: "Senza rider" });
     await act(async () => pending.resolve({ ...ready, status: "out_for_delivery", assignment }));
-    expect(radio("Luisa").checked).toBe(true);
+    expect(radio("Senza rider").checked).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
     expect(onDispatch).toHaveBeenCalledOnce();
   });

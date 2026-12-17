@@ -30,6 +30,16 @@ function deferred<T>() {
 afterEach(cleanup);
 
 describe("DeliveryAssignmentsPanel public operator contract", () => {
+  it("shows return confirmation only after the last delivery", async () => {
+    const api = port([{ ...mario, returningFrom: "trip" }], [{ orderId: "o1", riderId: mario.id, issue: null }]);
+    api.availability = vi.fn();
+    const view = render(<DeliveryAssignmentsPanel storeId="roma" orders={[order("o1", { status: "out_for_delivery" })]} api={api} riderHref="/rider" />);
+    await screen.findByText("In consegna");
+    expect(screen.queryByRole("button", { name: "Conferma rientro" })).toBeNull();
+    view.rerender(<DeliveryAssignmentsPanel storeId="roma" orders={[]} api={api} riderHref="/rider" />);
+    await screen.findByRole("button", { name: "Conferma rientro" });
+  });
+
   it("links the rider area to the dedicated entry supplied by the application", async () => {
     render(<DeliveryAssignmentsPanel storeId="roma" orders={[]} api={port()} riderHref="https://rider.pizzaos.app" />);
     expect((await screen.findByRole("link", { name: "Area rider" })).getAttribute("href")).toBe("https://rider.pizzaos.app");
@@ -85,7 +95,7 @@ describe("DeliveryAssignmentsPanel public operator contract", () => {
     expect(options.some(option => option.value === "mario")).toBe(true);
     expect(options.some(option => option.value === "luisa")).toBe(false);
     expect((screen.getByRole("button", { name: "Assegna per ordine o1" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getAllByText("Non assegnato").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("In attesa di rider").length).toBeGreaterThan(0);
   });
 
   it("shows the assigned rider and issue, allows same-rider retry and links canonical cancellation guidance", async () => {
@@ -100,7 +110,7 @@ describe("DeliveryAssignmentsPanel public operator contract", () => {
     expect(screen.queryByRole("button", { name: /annulla|rimborso/i })).toBeNull();
     fireEvent.change(screen.getByLabelText("Rider per ordine o1"), { target: { value: "mario" } });
     fireEvent.click(screen.getByRole("button", { name: "Assegna per ordine o1" }));
-    await waitFor(() => expect(api.assign).toHaveBeenCalledWith("o1", "mario"));
+    await waitFor(() => expect(api.assign).toHaveBeenCalledWith("o1", "mario", 1));
     expect(api.assign).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(api.assignments).toHaveBeenCalledTimes(2);

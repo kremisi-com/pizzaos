@@ -7,6 +7,11 @@ export interface DeliveryRider {
   email: string;
   name: string;
   active: boolean;
+  availabilityVersion?: string;
+  unavailable?: boolean;
+  returningFrom?: string;
+  estimatedReturnAt?: string;
+  dailyDeliveries?: { date: string; count: number };
 }
 
 export interface DeliveryAssignment extends DispatchAssignment {
@@ -54,10 +59,37 @@ export interface RiderSession {
   storeIds: string[];
 }
 
+export interface RiderLoad {
+  storeName: string;
+  storeId: string;
+  riderId: string;
+  version: string;
+  availabilityVersion: string | null;
+  unavailable: boolean;
+  returningFrom: string | null;
+  underway: boolean;
+  orderIds: string[];
+  wait: boolean;
+}
+export interface RiderAvailabilityChange {
+  riderId: string;
+  expectedVersion: string | null;
+  change: "available" | "unavailable" | "return";
+  expectedTrip: string | null;
+}
+export interface RiderDeparture {
+  expectedVersion: string;
+  requestId: string;
+  orderIds: string[];
+}
+
 export interface RiderDeliveryApi {
   session(): Promise<RiderSession>;
   deliveries(): Promise<RiderDelivery[]>;
-  dispatch(orderId: string): Promise<void>;
+  push?: import("./order-push").OrderPushApi;
+  load(storeId: string): Promise<RiderLoad>;
+  availability(storeId: string, command: RiderAvailabilityChange): Promise<void>;
+  startLoad(storeId: string, command: RiderDeparture): Promise<void>;
   complete(orderId: string, collection?: import("./individual-ordering").OperatorCollection): Promise<void>;
   reportFailure(orderId: string, note: string): Promise<void>;
 }
@@ -69,9 +101,10 @@ export interface AdminDeliveryItem {
 }
 
 export interface DeliveryAdminApi {
+  availability?(storeId: string, command: RiderAvailabilityChange): Promise<void>;
   riders(storeId: string): Promise<DeliveryRider[]>;
   inviteRider(storeId: string, email: string, name: string): Promise<DeliveryRider>;
   setRiderActive(storeId: string, riderId: string, active: boolean): Promise<DeliveryRider>;
   assignments(storeId: string): Promise<AdminDeliveryItem[]>;
-  assign(orderId: string, riderId: string): Promise<void>;
+  assign(orderId: string, riderId: string, expectedRevision: number): Promise<void>;
 }

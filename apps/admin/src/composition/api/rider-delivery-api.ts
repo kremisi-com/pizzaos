@@ -33,7 +33,14 @@ export function createRiderDeliveryApi(): RiderDeliveryApi {
   return {
     session: () => request("/rider/session"),
     deliveries: () => request("/rider/deliveries"),
-    dispatch: orderId => request(`/rider/deliveries/${id(orderId)}/dispatch`, "POST", {}),
+    push: {
+      configuration: (storeId, endpoint) => request("/rider/push?" + new URLSearchParams({ storeId, ...(endpoint ? { endpoint } : {}) })),
+      subscribe: (storeId, subscription) => request("/rider/push/subscriptions", "POST", { storeId, subscription }),
+      unsubscribe: (storeId, endpoint) => request("/rider/push/unsubscribe", "POST", { storeId, endpoint })
+    },
+    load: storeId => request(`/rider/stores/${id(storeId)}/load`),
+    availability: (storeId, command) => request(`/rider/stores/${id(storeId)}/availability`, "POST", command),
+    startLoad: (storeId, command) => request(`/rider/stores/${id(storeId)}/depart`, "POST", command),
     complete: (orderId, collection) => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", collection ? { collection } : {}),
     reportFailure: (orderId, note) => request(`/rider/deliveries/${id(orderId)}/failure`, "POST", { note })
   };
@@ -64,10 +71,11 @@ export function createTipLedgerApi(): TipLedgerApi {
 
 export function createDeliveryAdminApi(): DeliveryAdminApi {
   return {
+    availability: (storeId, command) => request(`/rider/stores/${id(storeId)}/availability`, "POST", command),
     riders: storeId => request(`/stores/${id(storeId)}/riders`),
     inviteRider: (storeId, email, name) => request(`/stores/${id(storeId)}/riders`, "POST", { email, name }),
     setRiderActive: (storeId, riderId, active) => request(`/stores/${id(storeId)}/riders/${id(riderId)}`, "PATCH", { active }),
     assignments: storeId => request(`/stores/${id(storeId)}/deliveries`),
-    assign: (orderId, riderId) => request(`/orders/${id(orderId)}/assignment`, "PUT", { riderId })
+    assign: (orderId, riderId, expectedRevision) => request(`/orders/${id(orderId)}/assignment`, "PUT", { riderId, expectedRevision })
   };
 }

@@ -105,6 +105,9 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     await expect(riderPage.getByRole("button", { name: /completa/i })).toBeVisible();
     await riderPage.getByRole("button", { name: /completa/i }).click();
     await expect(riderPage.getByText("Via del Pilota 7, Roma", { exact: true })).toHaveCount(0);
+    const returned = riderPage.getByRole("button", { name: "Conferma rientro" });
+    await returned.click();
+    await expect(returned).toHaveCount(0);
     await expect(page.getByRole("article", { name: `Ordine ${order.id}`, exact: true }).getByText("Completato", { exact: true })).toBeVisible();
 
     const customerOrders = await context.request.get(`${clientApi}/orders`);
@@ -166,8 +169,10 @@ test("an assignment reorders the active rider route from the device position wit
       return order.id;
     };
     const assign = async (orderId: string, riderId: string) => {
+      const orders = await operations.request.get(`${adminApi}/orders?storeId=roma`);
+      const current = (await orders.json() as { id: string; revision: number }[]).find(item => item.id === orderId);
       const response = await operations.request.put(`${adminApi}/orders/${orderId}/assignment`, {
-        headers: operatorHeaders, data: { riderId }
+        headers: operatorHeaders, data: { riderId, expectedRevision: current?.revision }
       });
       expect(response.status()).toBe(204);
     };
@@ -193,9 +198,11 @@ test("an assignment reorders the active rider route from the device position wit
     await assign(c, replacement.id);
     await expect(waypoints).toHaveText([names[0], names[1]]);
 
-    const dispatch = await rider.request.post(`${adminApi}/rider/deliveries/${a}/dispatch`, { headers: operatorHeaders, data: {} });
+    const load = await rider.request.get(`${adminApi}/rider/stores/roma/load`);
+    const dispatch = await rider.request.post(`${adminApi}/rider/stores/roma/depart`, { headers: operatorHeaders,
+      data: { orderIds: [a, b], expectedVersion: (await load.json()).version, requestId: "rider-trip" } });
     expect(dispatch.status()).toBe(204);
-    await page.getByRole("button", { name: /completa/i }).click();
+    await page.getByRole("article").filter({ hasText: names[0] }).getByRole("button", { name: /completa/i }).click();
     await expect(waypoints).toHaveText([names[1]]);
 
     const cancel = await operations.request.post(`${adminApi}/orders/${b}/actions`, { headers: operatorHeaders, data: { action: "cancel" } });

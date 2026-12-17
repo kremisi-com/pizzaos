@@ -14,7 +14,10 @@ const delivery = (status: "ready" | "out_for_delivery" = "ready"): RiderDelivery
 
 function port(deliveries: RiderDelivery[] = [delivery()]): RiderDeliveryApi {
   return { session: vi.fn().mockResolvedValue({ actor: rider, storeIds: ["roma"] }),
-    deliveries: vi.fn().mockResolvedValue(deliveries), dispatch: vi.fn().mockResolvedValue(undefined),
+    deliveries: vi.fn().mockResolvedValue(deliveries), startLoad: vi.fn().mockResolvedValue(undefined),
+    availability: vi.fn().mockResolvedValue(undefined),
+    load: vi.fn().mockResolvedValue({ storeId: "roma", riderId: rider.id, storeName: "Sede Roma", version: "v1",
+      orderIds: deliveries.filter(item => item.status === "ready" && !item.issue).map(item => item.orderId) }),
     complete: vi.fn().mockResolvedValue(undefined), reportFailure: vi.fn().mockResolvedValue(undefined) };
 }
 
@@ -61,6 +64,26 @@ afterEach(() => {
 });
 
 describe("RiderDeliveriesScreen public contract", () => {
+  it("preseleziona il carico e attende la rilettura dopo una partenza incerta", async () => {
+    const items = [delivery(), { ...delivery(), orderId: "ordine-456" }];
+    const api = port(items);
+    const late = deferred<RiderDelivery[]>();
+    vi.mocked(api.deliveries).mockResolvedValueOnce(items).mockReturnValueOnce(late.promise);
+    vi.mocked(api.startLoad).mockRejectedValueOnce(new Error("network"));
+    render(<RiderDeliveriesScreen api={api} loginUrl="/accesso" />);
+    const selected = await screen.findAllByRole("checkbox");
+    expect(selected.map(input => (input as HTMLInputElement).checked)).toEqual([true, true]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /ordine-456/ }));
+    const button = screen.getByRole("button", { name: "Avvia consegna" });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.deliveries).toHaveBeenCalledTimes(2));
+    fireEvent.click(button);
+    expect(api.startLoad).toHaveBeenCalledOnce();
+    expect(api.startLoad).toHaveBeenCalledWith("roma", { orderIds: ["ordine-123"], requestId: expect.any(String), expectedVersion: "v1" });
+    await act(async () => late.resolve(items));
+    expect((screen.getByRole("checkbox", { name: /ordine-456/ }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it("shows the supplied login URL without fetching private deliveries when anonymous", async () => {
     const api = port();
     vi.mocked(api.session).mockResolvedValue({ actor: null, storeIds: [] });
@@ -97,7 +120,7 @@ describe("RiderDeliveriesScreen public contract", () => {
     expect(screen.getByRole("status").textContent).toMatch(/caricament/i);
     await act(async () => pending.resolve([delivery()]));
     for (const text of ["Sede Roma", "Via Roma 1", "Destinatario", "3331234567", "Citofono 3", "Margherita"]) {
-      expect(screen.getByText(text, { exact: false })).toBeTruthy();
+      expect(screen.getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
     }
     expect(screen.getByText(/12,00\s*€/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /avvia/i })).toBeTruthy();
@@ -106,13 +129,13 @@ describe("RiderDeliveriesScreen public contract", () => {
 
   it("delegates dispatch once while pending and refreshes authoritative state afterwards", async () => {
     const api = port(); const pending = deferred<void>();
-    vi.mocked(api.dispatch).mockReturnValue(pending.promise);
+    vi.mocked(api.startLoad).mockReturnValue(pending.promise);
     vi.mocked(api.deliveries).mockResolvedValueOnce([delivery()]).mockResolvedValueOnce([delivery("out_for_delivery")]);
     render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
     const start = await screen.findByRole("button", { name: /avvia/i });
     fireEvent.click(start); fireEvent.click(start);
-    expect(api.dispatch).toHaveBeenCalledTimes(1);
-    expect(api.dispatch).toHaveBeenCalledWith("ordine-123");
+    expect(api.startLoad).toHaveBeenCalledTimes(1);
+    expect(api.startLoad).toHaveBeenCalledWith("roma", { expectedVersion: "v1", orderIds: ["ordine-123"], requestId: expect.any(String) });
     expect(api.complete).not.toHaveBeenCalled();
     expect(screen.getByText("Via Roma 1")).toBeTruthy();
     await act(async () => pending.resolve());
@@ -155,7 +178,7 @@ describe("RiderDeliveriesScreen public contract", () => {
     render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
     await screen.findByText("Citofono guasto");
     expect(screen.queryByRole("button", { name: /avvia|completa/i })).toBeNull();
-    expect(api.dispatch).not.toHaveBeenCalled(); expect(api.complete).not.toHaveBeenCalled();
+    expect(api.startLoad).not.toHaveBeenCalled(); expect(api.complete).not.toHaveBeenCalled();
   });
 
   it("shows service errors and supports an explicit manual refresh", async () => {
@@ -215,7 +238,7 @@ describe("RiderDeliveriesScreen public contract", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /aggiorna/i }));
     await waitFor(() => expect(renderedWaypoints()).toEqual(["Tappa A", "Tappa B"]));
-    expect(api.dispatch).not.toHaveBeenCalled();
+    expect(api.startLoad).not.toHaveBeenCalled();
     expect(api.complete).not.toHaveBeenCalled();
   });
 
@@ -227,7 +250,8 @@ describe("RiderDeliveriesScreen public contract", () => {
     await waitFor(() => expect(gps.getCurrentPosition).toHaveBeenCalledOnce());
     expect(renderedWaypoints()).toEqual(["Tappa B", "Tappa A"]);
     const dispatch = screen.getAllByRole("button", { name: /avvia/i });
-    expect(dispatch).toHaveLength(2);
+    expect(dispatch).toHaveLength(1);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     for (const button of dispatch) expect(button.hasAttribute("disabled")).toBe(false);
 
     await act(async () => gps.fail(0));

@@ -12,9 +12,9 @@
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
     "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",
     "packages/domain/src/store-promotions.ts": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8",
-    "services/checkout-api/src/delivery/delivery-service.ts": "2ca19bc65db78aa6499aff7527e90ad2e7da7d006a20a57ffa3583cd9933fcfa",
+    "services/checkout-api/src/delivery/delivery-service.ts": "8b166bd30fcb2c1d17bfcc7525cc933a3cd39848d3f536366bdd38844d2febed",
     "services/checkout-api/src/menu-http.ts": "8c5f32b8143871f1fcbfb01ab1a0a0dba6ab79ee3e56d5bdc1c3afbe461ea70b",
-    "services/checkout-api/src/ordering-contract.ts": "5a61a604af93dde22c246174b0c129c36a0c46b1379c216c1772f0f0edb06bfa"
+    "services/checkout-api/src/ordering-contract.ts": "91a1d88af827c1aa3bc8cff21403b692540a4a5dde12892f88f489f0b5e1dbea"
   },
   "tools": {
     "analytics_forecast": "01c867a1610f177ccf628d43cbefe54871efc69a52bdf1c62a4fc10a8c055fdc",

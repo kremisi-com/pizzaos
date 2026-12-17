@@ -3,7 +3,7 @@ import type { OrderingSql } from "./sql";
 import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import type { OrderingAvailability, OrderingBenefitContext, OrderingContext, OrderingSelection } from "../ordering-selection";
-import { orderingSelectionError } from "../ordering-selection";
+import { mayFinishDelivery, orderingSelectionError } from "../ordering-selection";
 import { upcomingOrderSlots } from "../order-calendar";
 import type { OrderingRepositoryHooks } from "../postgres-repository";
 import type { EntityRef, JsonDocument, JsonValue } from "../persistence";
@@ -172,6 +172,16 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
       for (const groupId of await ids("SELECT group_id AS id FROM ordering_entity_group_orders WHERE order_id=$1", [orderId], "group-orders")) groupIds.add(groupId);
     }
   }
+  if (mayFinishDelivery(selection) ||
+    selection.kind === "delivery" && ["activate", "assign"].includes(selection.operation)) {
+    for (const storeId of storeIds) {
+      await loadRows("ordering-delivery-riders", "store_id=$2", [storeId]);
+      const active = await ids(`SELECT id FROM ordering_entity_order_index WHERE store_id=$1
+        AND status IN ('accepted','preparing','ready','out_for_delivery')
+        AND (NOT is_group OR submitted_at IS NOT NULL) ORDER BY created_at,id`, [storeId], "operational-orders");
+      for (const id of active) orderIds.add(id);
+    }
+  }
   if (selection.kind === "preferences") await loadMap("foodPreferences", selection.customerId);
   else if (selection.kind === "identity") {
     if (selection.superadmin && reading) await projectStores(["id", "siteVisibility"]);
@@ -191,7 +201,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     else { for (const record of await loadRows("ordering-stores")) storeIds.add(sourcePath(record)[1]); }
   } else if (selection.kind === "operational-board") {
     await loadRows("ordering-delivery-riders", "store_id=$2", [selection.storeId]);
-    if (["read", "work", "depart"].includes(selection.operation)) {
+    if (["read", "work", "depart", "settings"].includes(selection.operation)) {
       for (const id of await ids(`SELECT id FROM ordering_entity_order_index WHERE store_id=$1
         AND status IN ('awaiting_acceptance','awaiting_customer','accepted','preparing','ready','out_for_delivery')
         AND (NOT is_group OR submitted_at IS NOT NULL) ORDER BY created_at,id`, [selection.storeId], "operational-orders")) orderIds.add(id);
@@ -462,6 +472,9 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const head = await ids("SELECT id FROM ordering_entity_email_index WHERE order_id=$1 AND recipient_hash=$2 AND status<>'sent' ORDER BY position,id LIMIT 1", [selection.orderId, selection.recipientHash], "email-head");
     for (const id of [...head, ...(selection.messageId ? [selection.messageId] : [])]) { const record = await get({ namespace: "ordering-operationalEmails-messages", id }); if (record) await inject(record); }
   }
+  if (selection.kind === "push" && selection.storeId && selection.actorEmail) {
+    await loadRows("ordering-delivery-riders", "store_id=$2 AND lower(document->'value'->>'email')=lower($3)", [selection.storeId, selection.actorEmail]);
+  }
   if (selection.kind === "push") {
     const predicates: string[] = []; const params: unknown[] = [];
     const filter = (sql: string, value: unknown) => { params.push(value); predicates.push(sql.replace("?", `$${params.length + 1}`)); };
@@ -479,6 +492,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   for (const orderId of orderIds) {
     const assignment = object(object(object(state.delivery).assignments)[orderId]); const riderId = string(assignment.riderId);
     if (riderId) { const record = await get({ namespace: "ordering-delivery-riders", id: riderId }); if (record) await inject(record); }
+  }
+  if (!reading && (selection.kind === "operational-board" || mayFinishDelivery(selection) ||
+    selection.kind === "delivery" && ["assign", "activate"].includes(selection.operation))) {
+    for (const storeId of storeIds) await loadRows("ordering-orderPush-subscriptions",
+      "store_id=$2 AND document->'value'->>'riderId' IS NOT NULL", [storeId]);
   }
   const requestedRiderIds = selection.kind === "order" ? selection.dispatchRiderIds
     : selection.kind === "delivery" && selection.riderId ? [selection.riderId] : undefined;
