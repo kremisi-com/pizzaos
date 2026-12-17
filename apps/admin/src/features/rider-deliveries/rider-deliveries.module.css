@@ -159,3 +159,35 @@
   font-weight: 700;
   color: var(--pizzaos-color-foreground);
 }
+
+.load {
+  margin: 20px 0 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.load legend {
+  font-weight: 700;
+  padding: 0;
+}
+
+.stop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--pizzaos-color-border);
+}
+
+.stop input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.load button {
+  width: 100%;
+}

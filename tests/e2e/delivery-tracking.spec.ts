@@ -21,11 +21,13 @@ async function readyDelivery(customer: BrowserContext, operator: BrowserContext,
     data: { cart, fingerprint: quote.fingerprint, phone: "+39 3331234567", method: "cash", idempotencyKey: label } });
   expect(checked.ok()).toBe(true);
   const { order } = await checked.json() as IndividualCheckoutResult;
+  let expectedRevision = order.revision;
   for (const action of ["accept", "prepare", "ready"]) {
     const changed = await operator.request.post(`${rider}${api}/orders/${order.id}/actions`, { headers: { origin: rider }, data: { action } });
     expect(changed.ok()).toBe(true);
+    expectedRevision = (await changed.json()).revision;
   }
-  const assigned = await operator.request.put(`${rider}${api}/orders/${order.id}/assignment`, { headers: { origin: rider }, data: { riderId } });
+  const assigned = await operator.request.put(`${rider}${api}/orders/${order.id}/assignment`, { headers: { origin: rider }, data: { riderId, expectedRevision } });
   expect(assigned.ok()).toBe(true);
   return order.id;
 }
@@ -56,10 +58,15 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     const operatorPage = await operator.newPage();
     await operatorPage.goto(`${rider}/operazioni/ordini`);
     const dispatch = await openDispatch(operatorPage, first);
-    await expect(dispatch.getByRole("radio", { name: "Rider", exact: true })).toBeChecked();
+    await expect(dispatch.getByRole("radio", { name: "Rider", exact: true })).toHaveCount(0);
     await expect(dispatch.getByRole("radio", { name: "Senza rider", exact: true })).not.toBeChecked();
-    await dispatch.getByRole("button", { name: "Avvia consegna", exact: true }).click();
-    await expect(dispatch).toBeHidden();
+    await dispatch.getByRole("button", { name: "Annulla", exact: true }).click();
+    const loadUrl = `${rider}${api}/rider/stores/roma/load`;
+    const load = await riderContext.request.get(loadUrl);
+    const started = await riderContext.request.post(`${rider}${api}/rider/stores/roma/depart`, {
+      headers: { origin: rider }, data: { expectedVersion: (await load.json()).version, requestId: "tracking", orderIds: [first, second] }
+    });
+    expect(started.status()).toBe(204);
 
     await riderContext.addInitScript(() => {
       let counter = 0;
@@ -159,7 +166,6 @@ test("rider e cliente seguono una tappa alla volta con GPS, percorso e ripresa",
     await profile.close();
 
     await riderPage.getByLabel("Mezzo", { exact: true }).selectOption("bike");
-    await delivery(second).getByRole("button", { name: "Avvia consegna" }).click();
     await expect(delivery(second).getByRole("button", { name: "Seleziona tappa" })).toBeVisible();
     await expect(map(first)).toBeVisible();
     await page.evaluate(() => { (window as TestCustomerWindow).failRoute = true; });
@@ -230,7 +236,7 @@ test("l'operatore annulla la scelta e riconcilia la partenza manuale dopo una ri
     const open = () => page.getByRole("button", { name: "Avvia consegna", exact: true }).click();
     const manual = dispatch.getByRole("radio", { name: "Senza rider", exact: true });
 
-    await expect(dispatch.getByRole("radio", { name: "Rider manuale", exact: true })).toBeChecked();
+    await expect(dispatch.getByRole("radio", { name: "Rider manuale", exact: true })).toHaveCount(0);
     await expect(manual).not.toBeChecked();
     await manual.check();
     await dispatch.getByRole("button", { name: "Annulla", exact: true }).click();

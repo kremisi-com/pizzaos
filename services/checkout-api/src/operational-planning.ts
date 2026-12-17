@@ -13,7 +13,9 @@ export interface OperationalPlanningInput {
   store: IndividualStore;
   settings: OperationalSettings;
   orders: { order: IndividualOrder; work: OperationalWork[]; routingToken: string }[];
-  riders: { id: string; name: string; activeOrderIds: string[]; availableAt?: string; origin?: Coordinates }[];
+  /** A ready order stays with its assignee even when a cheaper route appears. */
+  assignedRiders?: ReadonlyMap<string, string>;
+  riders: { completedDeliveries?: number; returningFrom?: string; id: string; name: string; activeOrderIds: string[]; availableAt?: string; origin?: Coordinates }[];
   now: Date;
   roadTimes?: OperationalRoadTime;
 }
@@ -253,10 +255,15 @@ function buildSchedules(
 
   // Insert each next deadline into a proposed run, or open a second run. Existing
   // underway stops remain a fixed prefix in the rider's availability estimate.
-  for (const stop of deliveries) {
+  const completed = new Map(input.riders.map(rider => [rider.id, rider.completedDeliveries ?? 0]));
+  const pinned = (stop: DeliveryStop) => input.assignedRiders?.get(stop.order.id);
+  // Reserve existing loads before fitting unassigned stops into remaining capacity.
+  for (const stop of [...deliveries].sort((a, b) => Number(!!pinned(b)) - Number(!!pinned(a)))) {
+    const owner = pinned(stop);
     const baseCosts = schedules.map(schedule => scheduleCost(schedule, store, forecasts));
     let choice: { index: number; batches: DeliveryStop[][]; cost: number[] } | null = null;
     for (const [index, schedule] of schedules.entries()) {
+      if (owner && owner !== schedule.id) continue;
       const last = schedule.batches.at(-1);
       const candidates = [[...schedule.batches, [stop]]];
       // A single pickup serves overlapping promised windows. Far-future orders can use a later wave.
@@ -268,6 +275,7 @@ function buildSchedules(
         if (!validSchedule(input,{...schedule,batches},forecasts)) continue;
         const cost = scheduleCost({ ...schedule, batches }, store, forecasts);
         const delta = cost.map((value, indexOfCost) => value - baseCosts[index]![indexOfCost]!);
+        delta.push((completed.get(schedule.id) ?? 0) + schedule.batches.reduce((count, batch) => count + batch.length, 0));
         if (!choice || compareCost(delta, choice.cost) < 0) choice = { index, batches, cost: delta };
       }
     }
@@ -424,7 +432,7 @@ function realizePlan(
       const id = createHash("sha256").update(JSON.stringify([schedule.id, orderIds])).digest("hex").slice(0, 24);
       runs.push({ id, riderId: schedule.id, riderName: schedule.name, orderIds, departureAt,
         estimated: batch.estimated, ...(batch.usesRoadTimes ? { usesRoadTimes: true } : {}),
-        ...(input.riders.some(rider => rider.id === schedule.id && rider.activeOrderIds.length > 0) ? { riderBusy: true } : {})
+        ...(input.riders.some(rider => rider.id === schedule.id && (rider.activeOrderIds.length > 0 || rider.returningFrom)) ? { riderBusy: true } : {})
       });
     }
   }

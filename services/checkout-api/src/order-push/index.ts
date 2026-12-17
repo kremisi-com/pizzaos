@@ -1,3 +1,4 @@
+import type { DeliveryOrderingState } from "../delivery/delivery-service";
 import { createHash, ECDH, randomUUID } from "node:crypto";
 import type { IndividualActor, IndividualOrder, OrderPushConfiguration, PushSubscriptionData } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
@@ -10,7 +11,7 @@ import { selectionAt } from "../ordering-scope";
 export type { OrderPushPayload } from "./payload";
 export type { OrderPushState, OrderPushSubscription, OrderPushMessage } from "./contract";
 
-export interface PushContext { actor: IndividualActor | null; origin: string; sessionId: string; }
+export interface PushContext { rider?: boolean; actor: IndividualActor | null; origin: string; sessionId: string; }
 export interface PushConfiguration { publicKey: string; privateKey: string; subject: string; }
 export interface OrderPushSender { send(subscription: PushSubscriptionData, payload: OrderPushPayload): Promise<void>; }
 export interface OrderPushOptions {
@@ -71,7 +72,7 @@ function journal(state: OrderingState, before: Map<string, IndividualOrder>, sub
     }
     for (const addition of order.settlement ? [] : order.additions ?? []) refund(addition, old.additions?.find(item => item.id === addition.id), addition.deltaCents, addition.id);
     for (const subscriber of subscribers) {
-      if (!subscriber.active || subscriber.customerId !== order.customerId || subscriber.storeId !== order.storeId) continue;
+      if (subscriber.riderId || !subscriber.active || subscriber.customerId !== order.customerId || subscriber.storeId !== order.storeId) continue;
       // Logout/unsubscribe in the same mutation must win over events recorded earlier in that mutation.
       if (!state.orderPush?.subscriptions.some(item => item.id === subscriber.id && item.active)) continue;
       for (const event of events) {
@@ -89,9 +90,27 @@ function journal(state: OrderingState, before: Map<string, IndividualOrder>, sub
 export function withOrderPush(repository: OrderingRepository, now: () => Date = () => new Date()): OrderingRepository {
   return { read: repository.read?.bind(repository), transact: (work, selection) => repository.transact(async (state, context) => {
     const before = new Map(Object.values(state.orders).map(order => [order.id, structuredClone(order)]));
+    const previous = structuredClone((state as DeliveryOrderingState).delivery?.assignments ?? {});
     const subscribers = structuredClone(state.orderPush?.subscriptions ?? []);
     const result = await work(state, context);
-    journal(state, before, subscribers, now().toISOString());
+    const date = now().toISOString();
+    journal(state, before, subscribers, date);
+    const delivery = (state as DeliveryOrderingState).delivery;
+    for (const assignment of Object.values(delivery?.assignments ?? {})) {
+      const order = state.orders[assignment.orderId];
+      const old = previous[assignment.orderId];
+      if (!order || order.status !== "ready" || old?.riderId === assignment.riderId && old.assignedAt === assignment.assignedAt) continue;
+      for (const sub of subscribers) {
+        if (!sub.active || sub.riderId !== assignment.riderId || sub.storeId !== order.storeId) continue;
+        const key = JSON.stringify([sub.id, order.id, assignment.riderId, order.revision, assignment.assignedAt]);
+        const id = digest(key);
+        const data = pushData(state);
+        if (data.messages.some(message => message.id === id)) continue;
+        data.messages.push({ id, key, orderId: order.id, subscriptionId: sub.id, assignmentVersion: assignment.assignedAt, subscriptionGeneration: sub.generation,
+          payload: { title: "Nuova consegna assegnata", body: "", orderId: "", tag: "rider-" + id },
+          status: "pending", attempts: 0, createdAt: date, nextAttemptAt: null, claim: null, leaseUntil: null, lastError: null });
+      }
+    }
     return result;
   }, selection) };
 }
@@ -99,6 +118,13 @@ export function createOrderPushService(options: OrderPushOptions) {
   const { repository } = options; const now = options.now ?? (() => new Date());
   function nextMessage(state: OrderingState, subscriptionId: string) {
     return state.orderPush?.messages.find(item => item.subscriptionId === subscriptionId && item.status === "pending");
+  }
+  function membership(state: DeliveryOrderingState, context: PushContext, storeId: string) {
+    if (!context.rider) return undefined;
+    const rider = Object.values(state.delivery?.riders ?? {}).find(item => item.active && item.storeId === storeId &&
+      item.email.trim().toLowerCase() === context.actor?.email.trim().toLowerCase());
+    if (!rider) throw new OrderingError("forbidden", "Rider non abilitato.");
+    return rider.id;
   }
   async function active(context: PushContext) {
     const actor = authorize(context);
@@ -110,8 +136,9 @@ export function createOrderPushService(options: OrderPushOptions) {
       const actor = await active(context);
       return repository.transact(state => {
         storeExists(state, storeId);
+        const riderId = membership(state, context, storeId);
         return { enabled: !!options.configuration, publicKey: options.configuration?.publicKey ?? null,
-          subscribed: !!endpoint && !!options.configuration && !!state.orderPush?.subscriptions.some(item => item.active && item.customerId === actor.id && item.sessionId === context.sessionId
+          subscribed: !!endpoint && !!options.configuration && !!state.orderPush?.subscriptions.some(item => item.riderId === riderId && item.active && item.customerId === actor.id && item.sessionId === context.sessionId
             && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) };
       }, selectionAt({ kind: "push", operation: "configuration", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: endpoint ? digest(endpoint) : undefined }, now));
     },
@@ -123,16 +150,18 @@ export function createOrderPushService(options: OrderPushOptions) {
       for (const conflict of conflicts) if (await options.isSessionActive(conflict.sessionId, conflict.customerId)) throw new OrderingError("forbidden", "Questo dispositivo è già collegato a un altro account.");
       return repository.transact(state => {
         storeExists(state, storeId); const data = pushData(state);
+        const riderId = membership(state, context, storeId);
         for (const conflict of data.subscriptions.filter(item => item.active && item.subscription.endpoint === subscription.endpoint && item.customerId !== actor.id)) {
           if (!conflicts.some(item => item.id === conflict.id && item.sessionId === conflict.sessionId)) throw new OrderingError("forbidden", "Questo dispositivo è già collegato a un altro account.");
           conflict.active = false;
         }
-        const found = data.subscriptions.find(item => item.customerId === actor.id && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === subscription.endpoint);
+        const found = data.subscriptions.find(item => item.riderId === riderId && item.customerId === actor.id && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === subscription.endpoint);
         if (found) {
           if (!found.active || found.sessionId !== context.sessionId) for (const message of data.messages) if (message.subscriptionId === found.id && message.status === "pending") message.status = "skipped";
+          if (riderId && (!found.active || found.sessionId !== context.sessionId)) found.generation = randomUUID();
           found.active = true; found.sessionId = context.sessionId; found.subscription = structuredClone(subscription); return { id: found.id }; }
         const id = randomUUID();
-        data.subscriptions.push({ id, customerId: actor.id, storeId, origin: context.origin, sessionId: context.sessionId, subscription: structuredClone(subscription), active: true, createdAt: now().toISOString() });
+        data.subscriptions.push({ id, ...(riderId ? { riderId, generation: randomUUID() } : {}), customerId: actor.id, storeId, origin: context.origin, sessionId: context.sessionId, subscription: structuredClone(subscription), active: true, createdAt: now().toISOString() });
         return { id };
       }, selectionAt({ kind: "push", operation: "subscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(subscription.endpoint) }, now));
     },
@@ -166,12 +195,26 @@ export function createOrderPushService(options: OrderPushOptions) {
       if (!claimed) return { status: "done" };
       if ("wait" in claimed && claimed.wait) return { status: "wait", nextAttemptAt: claimed.wait };
       if (!("message" in claimed) || !claimed.message || !claimed.subscription) return { status: "blocked", code: "push_not_configured" };
-      let result: "sent" | "expired" | "inactive" | "retry" | "blocked" = "sent";
+      let result: "obsolete" | "sent" | "expired" | "inactive" | "retry" | "blocked" = "sent";
       let status = 0;
       let retryAfterMs = 0;
       try {
         if (!await options.isSessionActive(claimed.subscription.sessionId, claimed.subscription.customerId)) result = "inactive";
-        else await options.sender.send(claimed.subscription.subscription, claimed.message.payload);
+        else {
+          const { subscription, message } = claimed;
+          const recipient = subscription.riderId;
+          const valid = !recipient || await repository.transact((state: DeliveryOrderingState) => {
+            const assignment = state.delivery?.assignments?.[message.orderId];
+            const current = state.orderPush?.subscriptions.find(item => item.id === subscription.id);
+            return current?.active && current.sessionId === subscription.sessionId && current.generation === message.subscriptionGeneration &&
+              current.riderId === subscription.riderId && state.orders[message.orderId]?.storeId === subscription.storeId &&
+              state.orders[message.orderId]?.status === "ready" && assignment?.riderId === subscription.riderId &&
+              assignment?.assignedAt === message.assignmentVersion && !!state.delivery?.riders?.[recipient]?.active;
+          }, selectionAt({ kind: "delivery", operation: "assign", orderId: message.orderId,
+            storeId: subscription.storeId, riderId: subscription.riderId }, now));
+          if (valid) await options.sender.send(subscription.subscription, message.payload);
+          else result = "obsolete";
+        }
       } catch (error) {
         if (error && typeof error === "object" && "statusCode" in error && typeof error.statusCode === "number") status = error.statusCode;
         if (error && typeof error === "object" && "retryAfter" in error && typeof error.retryAfter === "string" && error.retryAfter.length <= 100) {
@@ -187,10 +230,15 @@ export function createOrderPushService(options: OrderPushOptions) {
         if (message.claim !== claimed.message.claim) return { status: "wait", nextAttemptAt: message.leaseUntil ?? message.nextAttemptAt ?? now().toISOString() };
         const subscription = state.orderPush?.subscriptions.find(item => item.id === subscriptionId);
         message.claim = null; message.leaseUntil = null;
-        if (result === "expired" || result === "inactive") {
+        const superseded = subscription?.sessionId !== claimed.subscription.sessionId ||
+          subscription?.generation !== claimed.subscription.generation ||
+          (subscription?.riderId && subscription.generation !== message.subscriptionGeneration);
+        if (superseded) message.status = "skipped";
+        else if (result === "expired" || result === "inactive") {
           if (subscription) subscription.active = false;
           for (const item of state.orderPush?.messages ?? []) if (item.subscriptionId === subscriptionId && item.status === "pending") item.status = "skipped";
-        } else if (result === "sent") message.status = "sent";
+        } else if (result === "obsolete") message.status = "skipped";
+        else if (result === "sent") message.status = "sent";
         else if (result === "blocked" || message.attempts >= 10) { message.status = "blocked"; message.lastError = status ? `push_http_${status}` : "push_delivery_failed"; }
         else { message.lastError = status === 429 ? "push_rate_limited" : "push_delivery_failed"; message.nextAttemptAt = new Date(now().getTime() + Math.max(retryAfterMs, Math.min(900_000, 5000 * 2 ** Math.min(8, message.attempts - 1)))).toISOString(); }
         const next = nextMessage(state, subscriptionId);

@@ -63,7 +63,7 @@ export function createCustomerCampaignSender(options: {
   async function subscriptions(storeId: string, customerId: string) {
     const result = await pool.query<{ value: OrderPushSubscription }>("SELECT document->'value' AS value FROM ordering_entity_records WHERE namespace='ordering-orderPush-subscriptions' AND store_id=$1 AND customer_id=$2 ORDER BY id", [storeId, customerId]);
     const active: OrderPushSubscription[] = [];
-    for (const { value } of result.rows) if (value.active && await options.isSessionActive(value.sessionId, customerId)) active.push(value);
+    for (const { value } of result.rows) if (!value.riderId && value.active && await options.isSessionActive(value.sessionId, customerId)) active.push(value);
     return active;
   }
   async function sendPush(subscription: OrderPushSubscription, payload: { title: string; body: string; kind: "marketing"; storeId: string; tag: string; promotionId?: string }): Promise<Outcome> {

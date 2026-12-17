@@ -1,3 +1,5 @@
+import { nextShiftCheck } from "../planning-time";
+import type { OperationalSettings } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { RuntimeJobKind, RuntimeJobSpec } from "./contract";
 import type { OrderingQueueContext } from "../ordering-selection";
@@ -51,6 +53,14 @@ export function planRuntimeJobs(snapshot: Row, now: Date, queueMetadata?: Readon
       || (order.status === "cancelled" && unconfirmedFailedPayment(order))
       || additions.some(addition => pending(addition) || order.status === "cancelled" && unconfirmedFailedPayment(addition));
     const acceptance = order.status === "awaiting_acceptance" ? text(order.acceptanceDeadline) : undefined;
+    if (!uncertain && order.status === "ready" && record(order.cart).mode === "delivery") {
+      const store = record(record(snapshot.stores)[String(order.storeId)]);
+      const settings = store.operationalSettings as OperationalSettings | undefined;
+      if (settings?.planning?.enabled) {
+        const at = nextShiftCheck(settings, text(store.timeZone), now);
+        add("order", id, at, ["ready", settings.week, settings.exceptions, store.timeZone]);
+      }
+    }
     if (!uncertain && !acceptance) continue;
     const dates = [order.reservationExpiresAt, acceptance, ...additions.map(item => item.reservationExpiresAt)];
     add("order", id, uncertain ? retryAt(instant, dates) : due(instant, [acceptance]),

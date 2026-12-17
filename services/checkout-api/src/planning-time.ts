@@ -22,6 +22,14 @@ export function serviceDay(settings: OperationalSettings, date: string) {
   const weekly = settings.week?.[(new Date(date + "T12:00Z").getUTCDay() + 6) % 7];
   return weekly ? effectivePlanningDay(weekly, settings.exceptions?.[date]) : settings.exceptions?.[date];
 }
+/** Re-evaluate the next local shift boundary, including the day rollover.
+ * Bound the sleep across a daylight saving transition. */
+export function nextShiftCheck(settings: OperationalSettings, zone: string | undefined, now: Date): string {
+  const local = localTime(now.getTime(), zone);
+  const boundaries = serviceDay(settings, local.date)?.shifts.flatMap(shift => [shift.from, shift.until]) ?? [];
+  const delta = Math.min(1440, ...boundaries.filter(value => value > local.time)) - local.time;
+  return new Date((Math.floor(now.getTime() / 60_000) + Math.min(delta, 60)) * 60_000).toISOString();
+}
 export function units(lines: Lines) {
   return lines.flatMap((line) =>
     line.composition?.mealSteps?.length
