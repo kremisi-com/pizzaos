@@ -1,4 +1,4 @@
-import type { PilotAnalyticsApi, PilotAnalyticsInsight, PilotAnalyticsOverview, PilotAnalyticsPriceProposal, PilotAnalyticsQuery, PilotAnalyticsReport } from "@pizzaos/domain";
+import type { OperationalSetup, PilotAnalyticsApi, PilotAnalyticsInsight, PilotAnalyticsOverview, PilotAnalyticsPriceProposal, PilotAnalyticsQuery, PilotAnalyticsReport } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 function reportParameters(query: PilotAnalyticsQuery) {
@@ -38,6 +38,14 @@ async function analyticsRequest(path: string, method: "GET" | "POST" = "GET", bo
 /** Same-origin browser port; the proxy and service remain responsible for identity. */
 export function createPilotAnalyticsApi(): PilotAnalyticsApi {
   return {
+    async staffingSetup(storeId) {
+      const response = await analyticsRequest(`/api/pilot/v1/pilot/stores/${encodeURIComponent(storeId)}/operational-board/settings`);
+      return response.json() as Promise<OperationalSetup>;
+    },
+    async confirmStaffing(storeId, input) {
+      const response = await analyticsRequest(`/api/pilot/v1/pilot/stores/${encodeURIComponent(storeId)}/operational-board/staffing`, "POST", input);
+      return response.json() as Promise<OperationalSetup>;
+    },
     async report(query) {
       const response = await analyticsRequest(`${analyticsPath(query.storeId)}?${reportParameters(query)}`);
       return response.json() as Promise<PilotAnalyticsReport>;

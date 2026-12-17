@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
 import type { EntityRef, JsonDocument } from "../persistence";
 import type { OrderingSelection } from "../ordering-selection";
-import { orderingSelectionError } from "../ordering-selection";
+import { mayFinishDelivery, orderingSelectionError } from "../ordering-selection";
 import { compositeId, key, mapRef } from "./records";
 import type { MaterializedOrdering } from "./materialize";
 import { customerMembershipKey } from "../customer-memberships";
@@ -72,7 +72,7 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
       add({ namespace: "ordering-production", id: storeId });
       add({ namespace: "ordering-rider-list", id: storeId }, "shared");
     }
-    if (selection.kind === "order" && selection.action === "ready" || selection.kind === "operational-board" && selection.operation === "work"
+    if (mayFinishDelivery(selection) || selection.kind === "operational-board" && selection.operation === "work"
       || selection.kind === "delivery" && ["activate", "assign"].includes(selection.operation)) {
       add({ namespace: "ordering-production", id: storeId });
       add({ namespace: "ordering-rider-list", id: storeId }, "shared");

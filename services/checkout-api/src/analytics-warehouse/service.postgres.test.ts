@@ -147,6 +147,27 @@ suite("warehouse e confini operativi su PostgreSQL", () => {
     expect(f.currentPrice()).toBe(1050);
   });
 
+  it("limita consuntivi ed emissioni alla partecipazione autorizzata anche se il marchio cambia oggi e fra due giorni", async () => {
+    const f = await fixture();
+    await f.warehouse.query(`INSERT INTO warehouse_current(epoch,kind,store_id,entity_id,source_revision,observed_at,value)
+      VALUES($1,'store','a','a',1,$2,'{"timeZone":"Europe/Rome","acceptingOrders":true}')`, [f.epoch, instant]);
+    const day = (localDate: string) => ({ storeId: "a", meal: "dinner", localDate, horizonDays: 1,
+      orders: { expected: 5 }, pizzas: { expected: 8 } });
+    const original = { split: 960, days: [day("2026-12-10")], actuals: [] };
+    const current = { split: 960, days: [day("2026-12-12"),day("2026-12-13")],
+      actuals: [{ localDate:"2026-12-10", meal:"dinner", actualOrders:19, actualPizzas:35 }] };
+    await f.warehouse.query(`INSERT INTO warehouse_forecast_runs(epoch,store_id,target_date,issued_at,source_observed_at,model_version,weekly)
+      VALUES ($1,'a','2026-12-10','2026-12-09T03:30Z',$2,'test',$3), ($1,'a','2026-12-12',$2,$2,'test',$4)`,
+      [f.epoch, instant, original, current]);
+    const report = async () => (await f.app.inject({ method:"GET", url:`${overview}?period=today` })).json();
+    expect(await report()).toMatchObject({ forecastResults:[{ actualOrders:19, actualPizzas:35 }] });
+    await f.operational.query(`INSERT INTO analytics_store_brands(store_id,effective_from,brand_id)
+      VALUES ('a','2026-12-11','blue'), ('a','2026-12-13','red')`);
+    const filtered = await report();
+    expect(filtered.forecastResults).toEqual([]);
+    expect(filtered.weeklyForecast).toEqual([day("2026-12-12")]);
+  });
+
   it("pubblica una previsione notturna una sola volta e usa finestre osservate comparabili", async () => {
     const f = await fixture();
     const schedule = { revision: 1, days: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1,
@@ -158,10 +179,21 @@ suite("warehouse e confini operativi su PostgreSQL", () => {
       await f.warehouse.query(`INSERT INTO warehouse_slots_snapshot VALUES
         ($1,'a',$2::date,($2::date)::text,$3,$4,'all',20,$5::integer,$5::integer,$4)`, [f.epoch, date, `${date}T17:00:00Z`, `${date}T18:00:00Z`, count]);
     }
+    await f.warehouse.query(`INSERT INTO warehouse_xmenu_history
+      SELECT $1,'a',date '2026-12-12' - 7*i,1140,'pickup',10,16,2,$2 FROM generate_series(1,4) i`, [f.epoch, instant]);
+    await f.warehouse.query(`INSERT INTO warehouse_current(epoch,kind,store_id,entity_id,source_revision,observed_at,value,local_date)
+      SELECT $1,'order',id,id,2,$2,$3::jsonb,'2026-12-12' FROM unnest(ARRAY['a','b']) id`,
+      [f.epoch,instant,JSON.stringify({ startsAt:"2026-12-12T17:00:00Z",timeZone:"Europe/Rome",mode:"delivery",status:"accepted",
+        load:{ pizzas:2, ovenUnits:2, mapped:1 } })]);
     expect(await publishWarehouseForecast(f.warehouse, instant)).toEqual({ stores: 1, slots: 1 });
+    await f.warehouse.query("UPDATE warehouse_xmenu_history SET orders=99");
     expect(await publishWarehouseForecast(f.warehouse, instant)).toEqual({ stores: 0, slots: 0 });
     const data = (await f.app.inject({ method: "GET", url: `${overview}?period=today` })).json();
     expect(data).toMatchObject({ forecast: [{ localDate: "2026-12-12", expectedOrders: 3, lowerOrders: 1, upperOrders: 4, capacity: 20 }] });
+    expect(data.weeklyForecast).toMatchObject([{ localDate:"2026-12-12", meal:"dinner", storeId:"a", source:"xmenu",
+      orders:{expected:10,booked:1}, pizzas:{expected:16,booked:2}, estimatedTimeOrders:8 }]);
+    const brand = await f.app.inject({ method:"GET", url:`${overview}?period=today&scope=brand` });
+    expect(brand.json()).not.toHaveProperty("weeklyForecast");
     expect(await scoreWarehouseForecast(f.warehouse)).toEqual([]);
   });
 });

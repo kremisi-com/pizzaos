@@ -41,7 +41,7 @@ export function createRiderDeliveryApi(): RiderDeliveryApi {
     load: storeId => request(`/rider/stores/${id(storeId)}/load`),
     availability: (storeId, command) => request(`/rider/stores/${id(storeId)}/availability`, "POST", command),
     startLoad: (storeId, command) => request(`/rider/stores/${id(storeId)}/depart`, "POST", command),
-    complete: orderId => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", {}),
+    complete: (orderId, collection) => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", collection ? { collection } : {}),
     reportFailure: (orderId, note) => request(`/rider/deliveries/${id(orderId)}/failure`, "POST", { note })
   };
 }

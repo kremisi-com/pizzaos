@@ -464,6 +464,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     {storeId && tab === "orders" && (orders
       ? <><p role={groupError ? "alert" : undefined}>{groupError}</p><OperationalOrders key={storeId} orders={orders} groups={groups} products={store?.products ?? []}
           timeZone={timeZone} busy={busy} onRefresh={refresh} onAction={action} onRefund={refundGroup} dispatchApi={dispatchApi}
+          composer={store ? { api, store, surface: "orders", disabled: busy, onCreated: refresh } : undefined}
           operationalBoard={{ href: operationalBoardHref(storeId), configured: productionSetup?.storeId === storeId && productionSetup.configured }}
           dispatchVersion={orderUpdates + (topicVersions.deliveries ?? 0) + (topicVersions.access ?? 0)} /></>
       : <Button type="button" variant="secondary" onClick={refresh}>Aggiorna ordini</Button>)}

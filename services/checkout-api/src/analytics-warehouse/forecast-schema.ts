@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS warehouse_forecast_runs (
   model_version text NOT NULL,
   PRIMARY KEY (epoch, store_id, target_date)
 );
+ALTER TABLE warehouse_forecast_runs ADD COLUMN IF NOT EXISTS weekly jsonb;
 CREATE TABLE IF NOT EXISTS warehouse_slot_forecasts (
   epoch uuid NOT NULL,
   store_id text NOT NULL,

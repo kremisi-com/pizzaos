@@ -57,7 +57,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
     const service: OrderingService = {
       session: async actor => ({ actor, superadmin: false, storeIds: operator ? ["roma"] : [] }),
-      stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, additionQuote: unexpected,
+      stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected, additionQuote: unexpected,
       additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
       searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
     };

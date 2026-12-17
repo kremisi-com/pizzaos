@@ -1,3 +1,7 @@
+import { checkEdit, withoutOrder, extraProduction, editImpact, applyOperatorEdit } from "./operator-edit";
+import type { OperatorOrderInput, OperatorOrderPreview } from "@pizzaos/domain";
+import { lookupOperatorContact } from "./operator-contact";
+import { localTime as orderLocalTime } from "./planning-time";
 import { ownsMenuImages } from "./menu-images";
 import { localTime, nextShiftCheck } from "./planning-time";
 import { validCoordinates } from "@pizzaos/routing";
@@ -38,7 +42,8 @@ import {
 } from "./menu-catalog";
 import type { OperationalRoadTime } from "./operational-planning";
 import { planner, windows } from "./delivery-planning";
-import {observeDemand,attachDemandOrder} from "./checkout-demand";
+import { operatorCapacity } from "./operator-capacity";
+import {observeDemand,attachDemandOrder,requestedLoad} from "./checkout-demand";
 import { manualFit, ovenUnits, snapshotOven } from "./oven-capacity";
 import { isDeepStrictEqual } from "node:util";
 import { activateOrderCalendar, normalizeOrderSchedule, protectCalendarChanges, protectedOrderDates, upcomingOrderSlots } from "./order-calendar";
@@ -617,19 +622,21 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     return { lines:store.orderSchedule?.services?snapshotOven(store,lines):lines, subtotalCents, recipe: trackedRecipe(recipe, store) };
   }
-  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string, advise = false, roads?:OperationalRoadTime): { quote: IndividualQuote; recipe: Record<string, number> } {
+  function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string, advise = false, roads?:OperationalRoadTime, operatorPreview = false, frozen?: {quote: IndividualQuote; recipe: Record<string, number>}): { quote: IndividualQuote; recipe: Record<string, number> } {
     validCart(cart);
     const store = getStore(state, cart.storeId);
     if(!reservedSlot && options.requireServiceCalendar && !store.orderSchedule?.services)fail("slot_unavailable","La sede deve configurare gli orari di servizio.");
     const individualWindow = cart.priceToken ? state.cartPriceWindows?.[priceWindowKey(cart.storeId, cart.priceToken)] : undefined;
     if (cart.priceToken && !individualWindow) priceReview();
     const rules = individualClassification(state, store.id, actorId);
-    const { lines, subtotalCents, recipe } = priceLinesIn(state, cart.storeId, cart.lines, context, individualWindow, !context && rules.goldenlist);
+    const { lines, subtotalCents, recipe } = frozen ? { ...frozen.quote, recipe: frozen.recipe } : priceLinesIn(state, cart.storeId, cart.lines, context, individualWindow, !context && rules.goldenlist);
     const instant = now().getTime();
     ensureCalendar(state, store, instant);
     const slots = reservedSlot ? [] : remainingSlots(state, store, instant).filter(slot=>!slot.service || slot.service===cart.mode);
     const load=ovenUnits(store,lines);
     let candidates = slots;
+    let operatorWindows = slots;
+    let operatorFit: ReturnType<typeof planner> | undefined;
     let advice: IndividualQuote["planningAdvice"];
     if (!reservedSlot && store.operationalSettings?.planning?.enabled) {
       const options = windows(store, upcomingOrderSlots(state,store,instant),instant);
@@ -637,6 +644,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (flexible && cart.flexibleSlotId !== cart.slotId) fail("slot_unavailable","Verifica la fascia flessibile.");
       const fit = planner(state,store,instant,undefined,roads);
       const offered = flexible ? options.flexible : options.normal;
+      operatorWindows = offered;
+      operatorFit = fit;
       if (advise) {
         const available: string[] = [];
         const best = new Map<string,{cost:number;id:string}>();
@@ -660,7 +669,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const fits=manualFit(state,store,instant);
       candidates=slots.filter(slot=>fits(slot,cart.mode,load));
       if(advise)advice={available:candidates.map(s=>s.id),suggested:[]};
-    } else if (cart.flexibleSlotId !== undefined) {
+    } else if (!reservedSlot && cart.flexibleSlotId !== undefined) {
       const first = slots.find(item => item.id === cart.slotId);
       const second = slots.find(item => item.id === cart.flexibleSlotId);
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: store.timeZone ?? "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -673,12 +682,18 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
       candidates = [first, second];
     }
-    const slot = reservedSlot ?? candidates.find(item => item.capacity > 0 && (cart.flexibleSlotId !== undefined || cart.slotId === null || item.id === cart.slotId));
-    if(!reservedSlot && options.demand && store.orderSchedule?.services){
+    const regular = reservedSlot ?? candidates.find(item => item.capacity > 0 && (cart.flexibleSlotId !== undefined || cart.slotId === null || item.id === cart.slotId));
+    const override = operatorPreview && !regular && cart.slotId && cart.flexibleSlotId === undefined
+      ? operatorCapacity(state, store, instant, cart, lines, load,
+        operatorFit || store.orderSchedule?.services ? operatorWindows : upcomingOrderSlots(state, store, instant),
+        candidates, operatorFit) : undefined;
+    const slot = regular ?? override?.slot;
+    if(!operatorPreview && !reservedSlot && options.demand && store.orderSchedule?.services){
       const requested=cart.slotId?slots.find(s=>s.id===cart.slotId)??(cart.flexibleSlotId?
         windows(store,upcomingOrderSlots(state,store,instant),instant).flexible.find(s=>s.id===cart.slotId):undefined):undefined;
       observeDemand(options.demand.save,cart,store.timeZone,instant,requested,slot,
-        !slot && !!advice?.available.length,!!store.operationalSettings?.planning?.enabled);
+        !slot && !!advice?.available.length,!!store.operationalSettings?.planning?.enabled,
+        () => requestedLoad(store,lines,load));
     }
     if(!slot){
       const error=new OrderingError("slot_unavailable","La fascia non è più disponibile: scegli un nuovo orario.");
@@ -701,11 +716,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     }
     const totalCents = subtotalCents + deliveryCents;
     if (!Number.isSafeInteger(totalCents)) fail("invalid_input", "Totale non valido.");
-    const details = { ...(store.orderSchedule?.services?{ovenUnits:load}:{}), subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
+    const recipeRevision = hash(JSON.parse(JSON.stringify([store.menu?.id, store.products]), (_key, value: unknown) =>
+      record(value) ? Object.fromEntries(Object.entries(value).sort(([a],[b]) => a.localeCompare(b))) : value));
+    const details = { ...(override ? { operatorWarning: override.warning } : {}), ...(store.orderSchedule?.services?{ovenUnits:load}:{}), subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
       ...(slot.endsAt ? { slotEndsAt: slot.endsAt, ...(slot.timeZone !== undefined ? { slotTimeZone: slot.timeZone } : {}) } : {}), lines };
     const guarantee = individualWindow ?? context?.priceWindow;
-    return { quote: { ...details, ...(advice ? { planningAdvice: advice } : {}), ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
-      ...(guarantee ? { priceWindow: [guarantee.expiresAt, guarantee.extended, guarantee.reviewed] } : {}) }) }, recipe: trackedRecipe(recipe, store) };
+    return { quote: { ...details, recipeRevision, ...(advice ? { planningAdvice: advice } : {}), ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
+      ...(override ? { impact: override.impact } : {}), ...(guarantee ? { priceWindow: [guarantee.expiresAt, guarantee.extended, guarantee.reviewed] } : {}) }) }, recipe: trackedRecipe(recipe, store) };
   }
   function submitted(order: IndividualOrder) {
     const instant = now().getTime(); const minutes = (Date.parse(order.quote.slotStartsAt) - instant) / 60_000;
@@ -1121,6 +1138,16 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (!record(input)) fail("invalid_input", "Azione non valida.");
       const permittedActions = ["accept", "wait_for_customer", "cancel", "prepare", "ready", "dispatch", "complete", "retry_refund"];
       if (!permittedActions.includes(input.action)) fail("invalid_input", "Azione sconosciuta.");
+      const returned = "externalReturn" in input ? input.externalReturn : undefined;
+      if (returned !== undefined && (input.action !== "cancel" || !record(returned) || returned.confirmed !== true ||
+        !Number.isSafeInteger(returned.amountCents) || returned.amountCents <= 0 || !Number.isSafeInteger(returned.expectedRevision))) {
+        fail("invalid_input", "Conferma la restituzione dell'intero importo.");
+      }
+      const collection = "collection" in input ? input.collection : undefined;
+      if (collection !== undefined && (input.action !== "complete" || !record(collection) ||
+        !["cash", "external"].includes(collection.method) || !Number.isSafeInteger(collection.expectedRevision))) {
+        fail("invalid_input", "Pagamento non valido.");
+      }
       const operatorDispatch = input.action === "dispatch" && surface !== "rider";
       const dispatchRiderIds = operatorDispatch
         ? ["riderId" in input ? input.riderId : null,
@@ -1145,12 +1172,40 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           viewer(state, user, order);
           if (input.action !== "cancel" && !isOperator) fail("forbidden", "Questa azione è riservata agli operatori della sede.");
         }
+        if (input.action === "complete") {
+          if (order.operator && order.payment === "cash_due" && !collection) fail("invalid_input", "Conferma il pagamento.");
+          if (collection) {
+            if (!order.operator || order.settlement) fail("invalid_input", "Pagamento non disponibile.");
+            if (order.status === "completed" && order.method === collection.method && order.revision === collection.expectedRevision + 1) {
+              return { expired: false, order: copy(order) };
+            }
+            if (order.revision !== collection.expectedRevision || order.payment !== "cash_due" || order.method !== "cash") {
+              fail("revision_conflict", "Ordine modificato. Verifica il pagamento.");
+            }
+          }
+        }
         const dispatch = operatorDispatch ? readOperatorDispatch(input) : null;
         if (!sandbox && dispatch && dispatch.riderId !== null) fail("forbidden", "Non puoi aggiornare questa consegna.");
         if (deadlineExpired(order)) { cancelOrder(state, order); return { expired: true, order: copy(order) }; }
         if (input.action === "cancel") {
+          if (returned && (!isOperator || !order.operator || order.method !== "external")) {
+            fail("invalid_input", "Questo ordine non prevede la restituzione esterna.");
+          }
+          if (order.method === "external" && order.quote.totalCents > 0) {
+            if (!returned) fail("invalid_input", "Conferma la restituzione dell'intero importo.");
+            if (order.status === "cancelled" && order.payment === "refunded" &&
+                order.externalReturn?.actorId === user.id && order.externalReturn.expectedRevision === returned.expectedRevision &&
+                order.externalReturn.amountCents === returned.amountCents) return { expired: false, order: copy(order) };
+            if (order.status === "cancelled" || order.payment !== "paid" || order.revision !== returned.expectedRevision ||
+                order.quote.totalCents !== returned.amountCents) fail("revision_conflict", "Ordine modificato. Verifica la restituzione.");
+          } else if (returned) fail("invalid_input", "Importo non dovuto.");
           if (order.status === "cancelled") return { expired: false, order: copy(order) };
           if (order.status === "completed" || order.status === "pending_payment" || (!isOperator && !["awaiting_acceptance", "awaiting_customer"].includes(order.status))) fail("invalid_transition", "Per annullare dopo l'accettazione contatta il ristorante.");
+          if (returned) {
+            order.payment = "refunded";
+            order.externalReturn = { actorId: user.id, returnedAt: now().toISOString(),
+              amountCents: returned.amountCents, expectedRevision: returned.expectedRevision };
+          }
           cancelOrder(state, order);
         } else if (input.action === "retry_refund") {
           const failedAdditions = (order.additions ?? []).filter(addition => addition.payment === "refund_failed");
@@ -1212,7 +1267,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
               assignee.dailyDeliveries = { date, count: (previous?.date === date ? previous.count : 0) + 1 };
             }
             release(order);
-            if (order.method === "cash") { if (order.settlement) { order.settlement.paidCents += order.settlement.cashDueCents; order.settlement.cashDueCents = 0; } order.payment = "cash_paid"; for (const addition of order.additions ?? []) if (addition.applied) addition.payment = "cash_paid"; }
+            if (collection?.method === "external") {
+              order.method = "external";
+              order.payment = "paid";
+            }
+            if (order.method === "cash" && (!order.operator || order.payment === "cash_due")) { if (order.settlement) { order.settlement.paidCents += order.settlement.cashDueCents; order.settlement.cashDueCents = 0; } order.payment = "cash_paid"; for (const addition of order.additions ?? []) if (addition.applied) addition.payment = "cash_paid"; }
           }
           changed(order);
         }
@@ -1603,7 +1662,206 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, { kind: "store", operation: "save", storeId: input.id, actorId: user.id, actorEmail: user.email });
       }
 
+  function operatorRequest(user: IndividualActor, storeId: string, token: string) {
+    identifier(storeId);
+    text(token, 200);
+    const key = JSON.stringify(["operator", storeId, user.id, token]);
+    const selection: OrderingSelection = {
+      kind: "checkout", operation: "lookup", storeId, actorId: user.id, actorEmail: user.email,
+      requests: [{ collection: "idempotency", key }]
+    };
+    function lookup(state: State, expected?: string) {
+      operator(state, user, storeId);
+      const prior = state.idempotency[key];
+      if (!prior) return null;
+      if (expected !== undefined && prior.hash !== expected)
+        fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
+      return operationalOrderView(copy(getOrder(state, prior.orderId)));
+    }
+    return { key, selection, lookup };
+  }
+
+  async function prepareOperatorOrder(user: IndividualActor, input: OperatorOrderPreview) {
+    const { cart, surface, edit } = input;
+    if (edit) { identifier(edit.orderId); integer(edit.expectedRevision); }
+    validCart(cart);
+    if ((surface !== "orders" && surface !== "board") || cart.priceToken !== undefined ||
+        cart.benefits !== undefined || (!edit && cart.lines.some(line => line.promotionActivationId !== undefined)))
+      fail("invalid_input", "Controlla i dati inseriti.");
+    const storeId = cart.storeId;
+    const selection: OrderingSelection = { kind: "pricing", operation: "preflight", storeId, cart, orderId: edit?.orderId,
+      actorId: user.id, actorEmail: user.email, principals: [] };
+    await read(state => operator(state, user, storeId), selection);
+    const roads = await prepareRoads(cart);
+    function calculate(state: State) {
+      operator(state, user, storeId);
+      requireRestaurantOrderAccess(state, storeId);
+      const store = getStore(state, storeId);
+      const original = edit ? getOrder(state, edit.orderId) : undefined;
+      if (original) checkEdit(original, input);
+      const context = original ? withoutOrder(state, original) : state;
+      const before = original && cleanCart(original.cart);
+      const after = cleanCart(cart);
+      const sameBasket = before && hash([before.lines, before.address]) === hash([after.lines, after.address]);
+      if (original && !sameBasket && (original.settlement || original.quote.promotions?.coupons.length ||
+          original.quote.promotions?.redeemedPoints || [...original.cart.lines, ...cart.lines].some(line => line.promotionActivationId)))
+        fail("invalid_transition", "Per questa comanda puoi modificare solo orario e note.");
+      const frozen = original && sameBasket ? {quote: original.quote, recipe: state.reservations?.[original.id]?.ingredients ?? {}} : undefined;
+      const window = original && fulfillmentWindow(original);
+      if (original && cart.flexibleSlotId && (cart.flexibleSlotId !== original.cart.flexibleSlotId || window?.slotId !== cart.slotId))
+        fail("invalid_input", "Verifica la fascia flessibile.");
+      // Keep an existing promise during service even when the calendar no longer sells it.
+      const retained = window && window.slotId === cart.slotId && Date.parse(window.slotStartsAt) <= now().getTime()
+        ? { id: window.slotId, startsAt: window.slotStartsAt, endsAt: window.slotEndsAt, timeZone: window.slotTimeZone }
+        : undefined;
+      const { quote: base, recipe } = quoteIn(context, cart, retained, undefined, undefined, true, roads, true, frozen);
+      if (retained && !sameBasket) {
+        const current = orderLocalTime(now().getTime(), store.timeZone);
+        const initial = orderLocalTime(Date.parse(retained.startsAt), store.timeZone);
+        const calendar = store.orderSchedule?.services;
+        const day = calendar?.exceptions[current.date] ?? calendar?.week[(new Date(current.date).getUTCDay()+6)%7];
+        if (!store.acceptingOrders || initial.date !== current.date || (day &&
+            !day[cart.mode].some(range => range.from <= current.time && current.time < range.until)))
+          fail("slot_unavailable", "Il servizio è chiuso.");
+        const availability = scopedAvailability(context, storeId);
+        const impact = (availability?.planningOrders ?? Object.values(context.orders))
+          .filter(order => order.storeId === storeId && order.status !== "cancelled")
+          .map(order => [order.id, order.revision]).sort();
+        base.operatorWarning = { kitchen: true, riders: cart.mode === "delivery", ovenUnits: base.ovenUnits ?? 0 };
+        base.fingerprint = hash([base.fingerprint, base.operatorWarning, store.operationalSettings, impact,
+          availability?.slotOccupancy[retained.id]]);
+      }
+      let quote = flexiblePricing(cart, base, discountFor(state, cart));
+      if (original) {
+        if (sameBasket) {
+          const { operatorWarning: priorWarning, ...snapshot } = original.quote;
+          void priorWarning;
+          quote = { ...snapshot, slotId: base.slotId, slotStartsAt: base.slotStartsAt, ...(base.slotEndsAt ? {slotEndsAt:base.slotEndsAt} : {}),
+            ...(base.slotTimeZone ? {slotTimeZone:base.slotTimeZone} : {}), ...(base.operatorWarning ? {operatorWarning:base.operatorWarning} : {}), fingerprint: base.fingerprint };
+        }
+        if (!sameBasket) {
+          if (original.production?.work.some(work => work.state === "ready") ||
+              original.operatorEdits?.some(edit => edit.production?.work.some(work => work.state === "ready"))) {
+            const previous = priceLinesIn(context, storeId, [...original.cart.lines, ...extraProduction(original, original.cart.lines)]);
+            if (original.quote.recipeRevision !== base.recipeRevision ||
+                !isDeepStrictEqual(previous.recipe, state.reservations?.[original.id]?.ingredients))
+              fail("inventory_changed", "Le ricette delle lavorazioni sono cambiate. Verifica le scorte.");
+          }
+          const extra = extraProduction(original, after.lines);
+          if (extra.length) {
+            const combined = priceLinesIn(context, storeId, [...cart.lines, ...extra]);
+            Object.assign(recipe, combined.recipe);
+            quote.fingerprint = hash([quote.fingerprint, recipe]);
+          }
+        }
+        if (original.method === "cash" && quote.totalCents > original.quote.totalCents &&
+            individualClassification(state, storeId, original.customerId).blacklist)
+          fail("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
+        quote.editImpact = editImpact(original, quote);
+        quote.fingerprint = hash([original.id, original.revision, quote.fingerprint, quote.editImpact]);
+      }
+      if (surface === "board" && orderLocalTime(Date.parse(quote.slotStartsAt), store.timeZone).date
+        !== orderLocalTime(now().getTime(), store.timeZone).date)
+        fail("slot_unavailable", "Seleziona un orario di oggi.");
+      const plan: OrderingReservationPlan = { configurationRevision: orderingCommercialRevision(store, false),
+        priceProtected: false, ingredientIds: Object.keys(recipe), slotIds: [quote.slotId] };
+      return { quote, recipe, plan };
+    }
+    return { selection, calculate, roads };
+  }
+
+  async function operatorOrder(actor: IndividualActor | null, input: OperatorOrderInput) {
+    const user = authenticated(actor);
+    validCart(input.cart);
+    text(input.fingerprint, 200);
+    if (input.name !== undefined) text(input.name, 200, true);
+    if (input.phone !== undefined) text(input.phone, 100, true);
+    if ((input.confirmOverride !== undefined && typeof input.confirmOverride !== "boolean") ||
+        (input.collectedExternally !== undefined && typeof input.collectedExternally !== "boolean") ||
+        !["phone", "counter", "other", ...(input.edit ? ["online"] : [])].includes(input.channel)) fail("invalid_input", "Controlla i dati inseriti.");
+    const cart = cleanCart(input.cart);
+    const { storeId } = cart;
+    const request = operatorRequest(user, storeId, input.idempotencyKey);
+    const contact = { name: input.name?.trim() ?? "", phone: input.phone?.trim() ?? "", email: "" };
+    const external = input.collectedExternally === true;
+    const confirmOverride = input.confirmOverride === true;
+    const digest = hash({ cart, contact, external, confirmOverride,
+      edit: input.edit && [input.edit.orderId, input.edit.expectedRevision, input.confirmWork, input.settledDifferenceCents], channel: input.channel, surface: input.surface, fingerprint: input.fingerprint });
+    const recover = () => read(state => request.lookup(state, digest), request.selection);
+    const existing = await recover();
+    if (existing) return existing;
+    try {
+      const { selection, calculate, roads } = await prepareOperatorOrder(user, input);
+      const { plan } = await read(calculate, selection);
+      const orderId = input.edit?.orderId ?? id();
+      identifier(orderId);
+      return await transact(state => {
+        const previous = request.lookup(state, digest);
+        if (previous) return previous;
+        const { quote, recipe } = calculate(state);
+        verifyReservationPlan(state, recipe, quote.slotId);
+        if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
+        if (quote.operatorWarning && !confirmOverride) fail("slot_unavailable", "Conferma la deroga per questo orario.");
+        if (!quote.operatorWarning && confirmOverride) fail("invalid_input", "Controlla i dati inseriti.");
+        if (input.edit) {
+          const original = getOrder(state, orderId);
+          applyOperatorEdit(state, original, { ...input, cart: { ...cart, ...(original.cart.benefits ? { benefits: original.cart.benefits } : {}) } }, quote, user.id, now().toISOString());
+          if (cart.mode === "delivery" && cart.address && roads) {
+            const store = getStore(state, storeId);
+            original.riderMinutes = { out: Math.ceil(roads(store, cart.address, "car") ?? 0),
+              back: Math.ceil(roads(cart.address, store, "car") ?? 0) };
+          } else delete original.riderMinutes;
+          if (original.status === "ready") assignReadyOrder(state, original, now());
+          reservations(state)[orderId] = { ingredients: recipe, slotId: quote.slotId };
+          state.idempotency[request.key] = { hash: digest, orderId };
+          return operationalOrderView(copy(original));
+        }
+        if (Object.hasOwn(state.orders, orderId)) fail("service_unavailable", "Identificatore ordine già esistente.");
+        const createdAt = now().toISOString();
+        const order: IndividualOrder = {
+          id: orderId, storeId, customerId: "guest:" + orderId, operator: { actorId: user.id, channel: input.channel, ...(confirmOverride ? { confirmOverride: true } : {}) },
+          cart, contact, quote, notes: cart.notes, status: "accepted", createdAt, submittedAt: createdAt,
+          method: external ? "external" : "cash", payment: external || quote.totalCents === 0 ? "paid" : "cash_due",
+          acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false,
+          unavailableProductIds: [], providerIntentId: null, refundId: null, refundAttempt: 0, revision: 1
+        };
+        if (cart.mode === "delivery" && cart.address && roads) {
+          const store = getStore(state, storeId);
+          Object.assign(order, { riderMinutes: { out: Math.ceil(roads(store, cart.address, "car") ?? 0),
+            back: Math.ceil(roads(cart.address, store, "car") ?? 0) } });
+        }
+        state.orders[orderId] = order;
+        reservations(state)[orderId] = { ingredients: recipe, slotId: quote.slotId };
+        state.idempotency[request.key] = { hash: digest, orderId };
+        return operationalOrderView(copy(order));
+      }, { ...request.selection, kind: "checkout", operation: "reserve", cart, principals: [], plan,
+        orderId: input.edit?.orderId, creates: input.edit ? [] : [{ collection: "orders", id: orderId }] });
+    } catch (error) {
+      const recovered = await recover();
+      if (recovered) return recovered;
+      throw error;
+    }
+  }
+
   const service: RiderOrderingService = {
+    operatorOrder,
+    async operatorQuote(actor, input) {
+      const { selection, calculate } = await prepareOperatorOrder(authenticated(actor), input);
+      return (await read(calculate, selection)).quote;
+    },
+    async operatorContact(actor, storeId, phone) {
+      const user = authenticated(actor);
+      identifier(storeId);
+      text(phone, 100);
+      return read(state => {
+        operator(state, user, storeId);
+        return lookupOperatorContact(Object.values(state.orders), storeId, phone, now());
+      }, { kind: "orders", operation: "history", storeId, actorId: user.id, actorEmail: user.email });
+    },
+    async recoverOperatorOrder(actor, storeId, token) {
+      const request = operatorRequest(authenticated(actor), storeId, token);
+      return read(state => request.lookup(state), request.selection);
+    },
     operationalBoard: createOperationalBoardService({
       demand:options.demand, read, transact, now, authorize: operator, slots: (state,store,instant)=> options.requireServiceCalendar&&!store.orderSchedule?.services?[]:store.operationalSettings?.planning?.enabled
         ? windows(store,upcomingOrderSlots(state,store,instant),instant).normal
@@ -1622,7 +1880,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           operator(state, actor, storeId);
           const current = classification(state, storeId);
           const linked = state.__context?.classificationCustomerLinked
-            ?? Object.values(state.orders).some(order => order.storeId === storeId && order.customerId === customerId);
+            ?? Object.values(state.orders).some(order => !order.operator && order.storeId === storeId && order.customerId === customerId);
           if (!linked && !Object.hasOwn(current.customers, customerId)) fail("forbidden", "Il cliente non appartiene a questa sede.");
           return changeClassification(state, storeId, customerId, input);
         }, { kind: "classification", operation: "write", storeId, targetCustomerId: customerId, actorId: actor?.id, actorEmail: actor?.email });
@@ -2045,7 +2303,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return { order: operationalOrderView(additions.order), ...(pending.clientSecret ? { clientSecret: pending.clientSecret, ...(pending.stripeAccount ? { stripeAccount: pending.stripeAccount } : {}), ...(pending.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) };
     },
     action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined).then(operationalOrderView); },
-    riderProgress(actor, orderId, action) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete" }, "rider").then(operationalOrderView); },
+    riderProgress(actor, orderId, action, collection) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete", collection }, "rider").then(operationalOrderView); },
     async notes(actor, orderId, notes) {
       const user = authenticated(actor); text(notes, 2000, true);
       return transact(state => {
@@ -2053,7 +2311,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (order.customerId !== user.id) fail("forbidden", "Solo il cliente può modificare le note.");
         if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)) fail("invalid_transition", "La preparazione è iniziata: le note non sono più modificabili.");
         if (order.notes !== notes) { order.notes = notes; changed(order); }
-        return copy(order);
+        return operationalOrderView(copy(order));
       }, { kind: "order", operation: "notes", orderId, actorId: user.id, actorEmail: user.email });
     },
     async additionQuote(actor, orderId, lines) {
@@ -2061,6 +2319,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await expireOrder(orderId);
       return transact(state => {
         const order = getOrder(state, orderId); customerBeforePreparation(actor, order);
+        if (order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
         requireRestaurantOrderAccess(state, order.storeId, order.method);
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica.");
         return copy(additionQuoteIn(state, order, lines).result);
@@ -2104,6 +2363,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (deadlineExpired(order)) return null;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);
+        if (order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
         const stripeAccount = requireRestaurantOrderAccess(state, order.storeId, order.method);
         verifyReservationPlan(state, recipe);
         if (input.fingerprint !== result.fingerprint) fail("price_changed", "Il prezzo dell'aggiunta è cambiato: riconferma il riepilogo.");

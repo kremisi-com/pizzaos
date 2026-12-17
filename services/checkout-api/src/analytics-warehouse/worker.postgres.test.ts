@@ -69,7 +69,9 @@ describeDatabase("acquisizione e pubblicazione PostgreSQL del warehouse", () => 
     const { source, warehouse } = await fixture();
     const before = emptyOrderingState();
     const store: IndividualStore = {
-      id: "sede-a", name: "Sede A", latitude: 0, longitude: 0, acceptingOrders: true, ingredients: [], products: [],
+      id: "sede-a", name: "Sede A", latitude: 0, longitude: 0, acceptingOrders: true, ingredients: [],
+      products: [{ id: "pizza", productType: "pizza", name: "Pizza", description: "", priceCents: 400,
+        available: true, ingredients: {}, options: [], allergens: [] }],
       deliveryBands: [], slots: [{ id: "slot-a", startsAt, endsAt, capacity: 5 }], contactEmail: "operatore@example.test",
       orderSchedule: { revision: 1, days: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, windows: [] })) }
     };
@@ -78,7 +80,10 @@ describeDatabase("acquisizione e pubblicazione PostgreSQL del warehouse", () => 
       id: "ordine-a", storeId: "sede-a", customerId: "utente-privato", contact, notes: "Nota privata", status: "completed",
       cart: { storeId: "sede-a", mode: "pickup", slotId: "slot-a", lines: [], notes: "Nota privata" },
       quote: { fingerprint: "token-privato", subtotalCents: 800, totalCents: 800, deliveryCents: 0,
-        slotId: "slot-a", slotStartsAt: startsAt, slotEndsAt: endsAt, lines: [] },
+        slotId: "original", slotStartsAt: startsAt, slotEndsAt: endsAt, lines: [
+          { productId: "pizza", name: "Pizza", quantity: 2, unitCents: 400, notes: "Nota privata", optionIds: [] }
+        ] },
+      fulfillmentWindow: { slotId: "slot-a", slotStartsAt: startsAt, slotEndsAt: endsAt },
       payment: "cash_paid", method: "cash", submittedAt: occurredAt, createdAt: occurredAt, acceptanceDeadline: null,
       reservationExpiresAt: null, reservationReleased: true, unavailableProductIds: [], providerIntentId: "provider-privato",
       refundId: null, refundAttempt: 0, revision: 1
@@ -105,6 +110,9 @@ describeDatabase("acquisizione e pubblicazione PostgreSQL del warehouse", () => 
     } finally { connection.release(); }
     const { rows } = await source.query("SELECT payload FROM warehouse_export_outbox");
     expect(rows).toHaveLength(4);
+    expect(rows.find(row => row.payload.kind === "order")?.payload.value).toMatchObject({
+      slotId: "slot-a", load: { pizzas: 2, ovenUnits: 2, mapped: 0 }
+    });
     expect(JSON.stringify(rows)).not.toMatch(/@example\.test|privat[oa]|\+39000000000/);
     await syncAnalyticsWarehouse(source, warehouse);
     expect((await warehouse.query(`SELECT store_id,time_zone,accepting_orders,order_schedule,slots,protected_dates

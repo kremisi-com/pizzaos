@@ -49,6 +49,7 @@ export interface RiderDelivery {
   notes: string;
   items: { name: string; quantity: number }[];
   cashDueCents: number;
+  collectionRevision?: number;
   issue: DeliveryIssue | null;
 }
 
@@ -89,7 +90,7 @@ export interface RiderDeliveryApi {
   load(storeId: string): Promise<RiderLoad>;
   availability(storeId: string, command: RiderAvailabilityChange): Promise<void>;
   startLoad(storeId: string, command: RiderDeparture): Promise<void>;
-  complete(orderId: string): Promise<void>;
+  complete(orderId: string, collection?: import("./individual-ordering").OperatorCollection): Promise<void>;
   reportFailure(orderId: string, note: string): Promise<void>;
 }
 

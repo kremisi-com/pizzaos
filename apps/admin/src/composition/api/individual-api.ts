@@ -1,12 +1,13 @@
 import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi, InventoryApi, StoreProfileApi, OperationalBoardApi } from "@pizzaos/domain";
 import { STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
+import type { OrderComposerApi } from "../../features/orders";
 import { optimizeStoreLogo } from "./optimize-store-logo";
 
 export class IndividualApiError extends Error {
   constructor(readonly code: string, message: string, readonly status = 0, readonly uncertain = false) { super(message); this.name = "IndividualApiError"; }
 }
 
-export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi & InventoryApi & StoreProfileApi & OperationalBoardApi {
+export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdminApi & StoreLogoApi & StoreHeaderApi & IngredientRemovalApi & InventoryApi & StoreProfileApi & OperationalBoardApi & OrderComposerApi {
   const base = "/api/pilot/v1/pilot";
   async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const upload = body instanceof File;
@@ -35,6 +36,11 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
   const removal = (storeId: string, ingredientId: string) => `/stores/${id(storeId)}/ingredients/${id(ingredientId)}/removal`;
   const board = (storeId: string) => `/stores/${id(storeId)}/operational-board`;
   return {
+    operatorContact: (storeId, phone) => request("/operator/contact", "POST", { storeId, phone }),
+    previewOperatorOrder: input => request("/operator/quote", "POST", input),
+    createOperatorOrder: input => request("/operator/orders", "POST", input),
+    readOperatorOrder: (storeId, key) => request(`/operator/orders/${id(key)}?storeId=${id(storeId)}`),
+    searchDeliveryAddresses: (storeId, query) => request(`/stores/${id(storeId)}/delivery-address-search`, "POST", { query }),
     board: storeId => request(board(storeId)),
     setup: storeId => request(`${board(storeId)}/settings`),
     saveSettings: (storeId, patch) => request(`${board(storeId)}/settings`, "PATCH", patch),

@@ -19,7 +19,7 @@ function orderingPort(): OrderingService {
   return {
     session: vi.fn(async (actor) => ({ actor, superadmin: false, storeIds: [] })),
     stores: vi.fn(async () => []), catalog: vi.fn(unexpected), quote: vi.fn(unexpected),
-    checkout: vi.fn(unexpected), additionQuote: vi.fn(unexpected), additions: vi.fn(unexpected),
+    checkout: vi.fn(unexpected), operatorQuote: vi.fn(unexpected), operatorOrder: vi.fn(unexpected), operatorContact: vi.fn(unexpected), recoverOperatorOrder: vi.fn(unexpected), additionQuote: vi.fn(unexpected), additions: vi.fn(unexpected),
     orders: vi.fn(async (actor) => { if (!actor) throw Object.assign(new Error("Accesso richiesto"), { code: "unauthorized", statusCode: 401 }); return []; }),
     reconcile: vi.fn(unexpected), action: vi.fn(unexpected), notes: vi.fn(unexpected),
     searchStoreAddresses: vi.fn(unexpected), saveStore: vi.fn(unexpected), invite: vi.fn(unexpected), tick: vi.fn(unexpected), reconcileJob: vi.fn(unexpected),

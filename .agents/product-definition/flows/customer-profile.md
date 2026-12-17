@@ -117,3 +117,7 @@ La selezione resta in bozza fino a Salva; Cancella svuota le preferenze tramite 
 
 
 Verifica locale dell'incremento: lint, typecheck, build client isolata, 614 test client e prova browser dedicata superati. Screenshot controllati alle tre larghezze; nessuna prova online eseguita.
+
+## Rubrica della sede
+
+In una comanda manuale il telefono è facoltativo. Con il numero completo l’operatore autorizzato può recuperare nome e indirizzi della stessa sede. La proiezione si aggiorna automaticamente dagli ordini inviati, anche per gli ospiti. Esclude corrispondenze ambigue, dettaglio acquisti, credenziali e consensi. Nessun account o iscrizione marketing impliciti. Dopo dodici mesi dall’ultimo ordine ospite i relativi suggerimenti scadono. Un nuovo ordine dopo la scadenza non riattiva gli indirizzi scaduti. Lo storico contabile resta separato. Prima dell’uso con clienti verificare informativa, conservazione e accessi. [Test di isolamento e scadenza](../../../services/checkout-api/src/operator-contact.contract.test.ts).

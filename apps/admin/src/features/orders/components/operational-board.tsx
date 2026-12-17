@@ -8,6 +8,8 @@ import type {
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { OperationalOrderDetails, statusLabels } from "./operational-order-details";
 import styles from "./operational-board.module.css";
+import { OrderComposer, type OrderComposerProps } from "./order-composer";
+import { channels } from "./order-channel";
 import { OrderAudio } from "./order-audio";
 
 type View = "active" | "acceptance" | "ready" | "later";
@@ -24,6 +26,7 @@ const nextStart = (work: readonly OperationalWorkView[]) => Math.min(...work
   .map(task => Date.parse(task.startAt ?? "")));
 
 export interface OperationalBoardViewProps {
+  composer?: OrderComposerProps;
   storeId: string;
   board: OperationalBoard;
   departmentsFromBoard: readonly { id: string; name: string }[];
@@ -41,8 +44,9 @@ export interface OperationalBoardViewProps {
 
 export function OperationalBoardView({
   board, departmentsFromBoard, slots, rulesHref, busy, canWrite, onWork, onAction, onReschedule, dispatchApi, dispatchVersion,
-  message, storeId
+  composer, message, storeId
 }: OperationalBoardViewProps) {
+  const [editing, setEditing] = useState<import("@pizzaos/domain").IndividualOrder>();
   const [department, setDepartment] = useState("");
   const [view, setView] = useState<View>("active");
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -108,6 +112,7 @@ export function OperationalBoardView({
         <button type="button" aria-pressed={view === "acceptance"} onClick={() => toggle("acceptance")}><span>Da accettare</span> <span>{toAccept.length}</span></button>
         <button type="button" aria-pressed={view === "ready"} onClick={() => toggle("ready")}><span>Da consegnare</span> <span>{toDeliver.length}</span></button>
         <button type="button" aria-pressed={view === "later"} onClick={() => toggle("later")}><span>Più Tardi</span> <span>{later.length}</span></button>
+        {composer && <OrderComposer {...composer} editing={editing} closeEdit={() => setEditing(undefined)} />}
         <a href={rulesHref}>Regole</a>
         <OrderAudio key={storeId} storeId={storeId} orders={board.orders} />
         <time className={styles.clock} dateTime={new Date(now).toISOString()}>{formatTime.format(now)}</time>
@@ -150,7 +155,7 @@ export function OperationalBoardView({
 
     {selection?.kind === "order" && <BoardDialog title={`Ordine ${shortId(selection.id)}`} busy={busy} close={() => setSelection(null)}>
       {message && <p role="alert">{message}</p>}
-      {selectedOrder ? <OperationalOrderDetails key={selectedOrder.order.id} order={selectedOrder.order}
+      {selectedOrder ? <OperationalOrderDetails onEdit={composer ? order => { setEditing(order); setSelection(null); } : undefined} key={selectedOrder.order.id} order={selectedOrder.order}
         timeZone={board.timeZone} busy={buttonBusy} action={onAction} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
         workManaged={selectedOrder.work.length > 0} />
         : <p>L’ordine è uscito dalla coda.</p>}
@@ -208,6 +213,7 @@ function OrderCard({ row, work, activeGroups, now, time, busy, onOpen, onWork, o
     <div className={styles.cardHeading}>
       <h2><button className={styles.orderLink} type="button" onClick={onOpen}>
         <strong>{shortId(order.id)}</strong> · {order.cart.mode === "pickup" ? "Ritiro" : "Consegna"}
+        {order.operator && order.operator.channel !== "online" && <> · {channels[order.operator.channel]}</>}
       </button></h2>
       <span>{row.targetAt && order.cart.mode === "delivery"
         ? <>Al banco entro le <strong>{time(row.targetAt)}</strong></>

@@ -14,7 +14,7 @@ function fakeService(overrides: Partial<OrderingService> = {}): OrderingService 
   const unused = async (): Promise<never> => { throw new Error("Unexpected test service call"); };
   return {
     session: unused, stores: async () => [], catalog: unused, quote: unused,
-    checkout: unused, orders: unused, reconcile: unused, action: unused, notes: unused,
+    checkout: unused, operatorQuote: unused, operatorOrder: unused, operatorContact: unused, recoverOperatorOrder: unused, orders: unused, reconcile: unused, action: unused, notes: unused,
     additionQuote: unused, additions: unused, searchStoreAddresses: unused,
     saveStore: unused, invite: unused, tick: unused, reconcileJob: unused,
     ...overrides,

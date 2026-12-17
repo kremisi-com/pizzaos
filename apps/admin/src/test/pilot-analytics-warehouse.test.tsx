@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PilotAnalyticsApi, PilotAnalyticsOverview } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, defaultDeliveryPlanning, emptyPlanningDay, type OperationalSetup, type PilotWeeklyForecastDay, type PilotAnalyticsApi, type PilotAnalyticsOverview } from "@pizzaos/domain";
+import { servicesForStaffing, staffingScenarios, scenarioTotals } from "../features/pilot-analytics/staffing-scenarios";
 import { createPilotAnalyticsApi } from "../composition/api/pilot-analytics-api";
 import { PilotAnalyticsPanel } from "../features/pilot-analytics";
 import { render } from "./render-with-admin-toasts";
@@ -29,7 +30,97 @@ function overview(overrides: Partial<PilotAnalyticsOverview> = {}): PilotAnalyti
   };
 }
 
+function staffing() {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  const setup: OperationalSetup = {
+    orderSchedule: createDefaultWeeklyOrderSchedule(), canConfirmStaffing: true,
+    categories: [], products: [], riders: [],
+    settings: { departments: [], defaultDepartmentId: null, products: {}, categories: {}, riders: [], fallbackSpeedKmH: 20,
+      precedence: ["pickup", "delivery"], week: Array.from({ length: 7 }, () => emptyPlanningDay()),
+      planning: { ...defaultDeliveryPlanning(), enabled: true, staffing: {
+        lunch: { cooks: 1, riders: 2 }, dinner: { cooks: 2, riders: 1 }, vehicle: "car", split: 960
+      } }
+    }
+  };
+  const estimate = { expected: 4, lower: 2, upper: 6, samples: 8, booked: 1, plus20: 5, plus40: 6,
+    method: "mean4" as const, mae: 1, previousMae: 2, evaluated: 4 };
+  const lunch: PilotWeeklyForecastDay = { storeId: "roma", localDate: tomorrow, meal: "lunch", issuedAt: new Date().toISOString(),
+    horizonDays: 1, source: "native", orders: estimate, pickups: estimate, deliveries: estimate, pizzas: estimate,
+    departments: [], risk: "low", capacity: 100, ovenUnits: estimate };
+  const dinner: PilotWeeklyForecastDay = { ...lunch, meal: "dinner", deliveries: { ...estimate, expected: 18 } };
+  return { today, tomorrow, setup, days: [lunch, dinner] };
+}
+
 describe("Analytics & AI warehouse", () => {
+  it("riequilibra soltanto servizi comparabili senza modificare turni nominativi o fasce", () => {
+    const { setup, days, today, tomorrow } = staffing();
+    const rows = staffingScenarios(servicesForStaffing(days, setup, today), 20);
+    expect(rows.map(row => row.equalHours)).toEqual([1, 2]);
+    expect(rows.map(row => row.extra)).toEqual([2, 2]);
+    expect(scenarioTotals(rows, [1, 2])).toEqual({ hours: 12, coverage: 1 });
+    setup.settings.exceptions = { [tomorrow]: { ...emptyPlanningDay(), shifts: [{ riderId: "a", from: 1080, until: 1260 }],
+      meals: { lunch: { bands: [{ from: 660, until: 720, cooks: 1, riders: 2 }] } } } };
+    expect(servicesForStaffing(days, setup, today)).toEqual([]);
+  });
+
+  it("conferma solo su richiesta del titolare e rilegge una risposta persa senza ripetere la scrittura", async () => {
+    const { setup, days, tomorrow } = staffing();
+    const updated = { ...setup, settings: { ...setup.settings, exceptions: {
+      [tomorrow]: { ...emptyPlanningDay(), inheritWeek: true, meals: { dinner: { riders: 2 } } }
+    } } };
+    const api: PilotAnalyticsApi = {
+      report: vi.fn(), overview: vi.fn().mockResolvedValue(overview({ weeklyForecast: days })),
+      staffingSetup: vi.fn().mockResolvedValueOnce(setup).mockResolvedValueOnce(updated),
+      confirmStaffing: vi.fn().mockRejectedValue(new Error("offline"))
+    };
+    render(<PilotAnalyticsPanel storeId="roma" api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Confronta turni" }));
+    fireEvent.change(await screen.findByLabelText(/Minuti medi per consegna/), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verifica proposta" }));
+    expect(api.confirmStaffing).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Conferma turni" }));
+    await screen.findByText("Turni confermati.");
+    expect(api.confirmStaffing).toHaveBeenCalledTimes(1);
+    expect(api.confirmStaffing).toHaveBeenCalledWith("roma", { confirmed: true,
+      expected: { settings: setup.settings, orderSchedule: setup.orderSchedule }, changes: [{ date: tomorrow, meal: "dinner", riders: 2 }] });
+    expect(api.staffingSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it("mostra stime e consuntivi per servizio della sede, senza trasformare le lacune in zeri", async () => {
+    const estimate = { expected: 0, lower: 0, upper: 1, samples: 8, booked: 0, plus20: 0, plus40: 0,
+      method: "mean4" as const, mae: 1.25, previousMae: 1.9, evaluated: 4 };
+    const day = { storeId: "roma", localDate: "2026-11-06", issuedAt: "2026-11-05T19:00:00Z", horizonDays: 1,
+      source: "native" as const, orders: estimate, pickups: estimate, deliveries: estimate, pizzas: estimate,
+      ovenUnits: estimate, capacity: 11, departments: [], risk: "unknown" as const };
+    const response = overview({
+      weeklyForecast: [
+        { ...day, meal: "lunch", pizzas: { ...estimate, expected: null, samples: 0, booked: 2, method: null } },
+        { ...day, meal: "dinner", risk: "high", departments: [{ id: "1", name: "Friggitoria", load: estimate }] },
+        { ...day, meal: "dinner", storeId: "milano", capacity: 9999 }
+      ],
+      forecastResults: [{ storeId: "roma", meal: "dinner", localDate: "2026-11-05", horizonDays: 2,
+        expectedOrders: 12, actualOrders: 9, expectedPizzas: 44, actualPizzas: null }]
+    });
+    const read = vi.fn().mockResolvedValueOnce(response).mockResolvedValueOnce({ ...response, scope: "brand" });
+    render(<PilotAnalyticsPanel storeId="roma" api={{ report: vi.fn(), overview: read }} />);
+    const table = await screen.findByRole("table", { name: "Previsioni settimanali" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(within(table).getByText("Elevato")).toBeTruthy();
+    const detail = within(screen.getByRole("table", { name: "Produzione prevista" }));
+    expect(detail.getByText("Storico insufficiente")).toBeTruthy();
+    expect(detail.getByText("2")).toBeTruthy();
+    fireEvent.click(within(table).getByRole("button", { name: /Cena/ }));
+    expect(detail.getByText("Friggitoria")).toBeTruthy();
+    expect(detail.getAllByText("1,25").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText("Confronto con i consuntivi"));
+    const history = within(screen.getByRole("table", { name: "Confronto con i consuntivi" }));
+    expect(history.getByText("3")).toBeTruthy();
+    expect(history.getAllByText("—")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Ambito"), { target: { value: "brand" } });
+    await waitFor(() => expect(screen.queryByRole("table", { name: "Previsioni settimanali" })).toBeNull());
+  });
+
   it("calls the same-origin overview and proposal routes through the transport adapter", async () => {
     const snapshot = overview();
     const proposal = snapshot.proposals[0];

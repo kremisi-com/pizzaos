@@ -29,3 +29,11 @@ Dot in Admin usa domande guidate su vendite, prodotti e carico quando è configu
 Una proposta di prezzo usa un candidato indicato dall'operatore e le quantità osservate. La bozza dura 30 minuti. La conferma è esplicita e riusa l'aggiornamento autorevole del menu pubblicato, con confronto di prezzo e menu, verifica delle promozioni e commit congiunto del registro della proposta. Dopo perdita di risposta il client rilegge l'esito. I percorsi automatici di listino, il margine per ingrediente e le previsioni scorte restano legati ai futuri contratti operativi.
 
 [Rilascio, ruoli e recupero](../../../services/checkout-api/src/analytics-warehouse/README.md) · [Specifiche](../../design/2026-12-11-analytics-warehouse/design.md) · [Prove PostgreSQL](../../../services/checkout-api/src/analytics-warehouse/service.postgres.test.ts)
+
+## Domanda, produzione e turni
+
+Il campione di checkout distingue prima richiesta misurabile e scelta finale. Le comande manuali entrano nel carico confermato della sede. Non si può ricostruire la domanda rifiutata prima dell’inserimento. Gli spostamenti di orario cambiano il carico promesso. I dati dei prodotti mancanti restano ignoti.
+
+Per sede, servizio e giorno il warehouse preferisce lo storico nativo all’aggregato locale XMenu. Senza quattro osservazioni confrontabili mostra solo gli impegni conosciuti. Confronta cronologicamente ultimo campione, media e mediana di quattro settimane. Gli impegni sono un minimo. Separare ordini, pizze, posti forno e unità dei reparti. L’intervallo osservato e gli scenari +20% e +40% non costituiscono garanzie. Confrontare consuntivi ed emissioni immutabili a parità di anticipo.
+
+Il titolare confronta la copertura in minuti a ore costanti o aggiuntive, indica la durata del giro e conferma esplicitamente le modifiche della settimana successiva. Il servizio verifica permesso, calendario e impostazioni prima di scrivere insieme le eccezioni interessate. In caso di conflitto rileggere il piano. I turni nominativi sovrapposti e i servizi con fasce personalizzate sono esclusi. La puntualità effettiva richiede misure in servizio. [Criteri di verifica](../../design/2026-12-17-operator-demand/validation.md).

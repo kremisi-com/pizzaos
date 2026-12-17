@@ -2,9 +2,11 @@
 
 import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder } from "@pizzaos/domain";
+import { OrderComposer, type OrderComposerProps } from "./order-composer";
+import { channels } from "./order-channel";
 import Image from "next/image";
 import { useState } from "react";
-import { money, OperationalOrderDetails, paymentLabels, statusLabels } from "./operational-order-details";
+import { money, OperationalOrderDetails, paymentLabel, statusLabels } from "./operational-order-details";
 import styles from "./orders-dashboard.module.css";
 import { OperationalGroupDetails, type RefundGroup } from "./operational-group-orders";
 
@@ -27,7 +29,8 @@ function queueKey(order: IndividualOrder, groups: GroupOperationalOrder[]) {
   return groupId ? `group:${groupId}` : `order:${order.id}`;
 }
 
-export function OperationalOrders({ orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund, dispatchApi, dispatchVersion, operationalBoard }: {
+export function OperationalOrders({ composer, orders, groups = [], products = [], timeZone, busy, onRefresh, onAction, onRefund, dispatchApi, dispatchVersion, operationalBoard }: {
+  composer?: OrderComposerProps;
   orders: IndividualOrder[];
   groups?: GroupOperationalOrder[];
   products?: import("@pizzaos/domain").IndividualProduct[];
@@ -40,6 +43,7 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
   dispatchVersion?: number;
   operationalBoard?: { href: string; configured?: boolean };
 }) {
+  const [editing, setEditing] = useState<import("@pizzaos/domain").IndividualOrder>();
   const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
@@ -50,14 +54,14 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
   const rows: QueueRow[] = [
     ...operationalOrders.map((order): QueueRow => ({
       kind: "order", order, key: queueKey(order, groups), id: order.id, createdAt: order.createdAt,
-      name: order.contact.name, phone: order.contact.phone, status: order.status,
+      name: order.contact.name || "—", phone: order.contact.phone, status: order.status,
       statusLabel: statusLabels[order.status], tone: tones[order.status],
       window: formatOrderWindow(
         fulfillmentWindow(order).slotStartsAt,
         fulfillmentWindow(order).slotEndsAt,
         fulfillmentWindow(order).slotTimeZone ?? timeZone
       ),
-      totalCents: order.quote.totalCents, paymentLabel: paymentLabels[order.payment],
+      totalCents: order.quote.totalCents, paymentLabel: paymentLabel(order),
       search: [order.id, order.contact.name, order.contact.phone, ...(order.settlement ? [order.settlement.groupId] : []),
         ...groups.filter(group => group.orderId === order.id || group.id === order.settlement?.groupId)
           .flatMap(group => [group.id, ...group.participants.map(person => person.name)])]
@@ -110,6 +114,7 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
             <option value="group_in_progress">{groupInProgress}</option>
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          {composer && <OrderComposer {...composer} editing={editing} closeEdit={() => setEditing(undefined)} />}
           <button type="button" className={styles.secondaryAction} disabled={busy} onClick={onRefresh}>
             <Image src="/images/orders-toolbar/update.png" alt="" width={16} height={16} />Aggiorna ordini
           </button>
@@ -119,7 +124,8 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
             <thead><tr><th>Ordine</th><th>Cliente</th><th>Tipo</th><th>Stato</th><th>Orario</th><th>Totale</th><th>Pagamento</th></tr></thead>
             <tbody>{visible.map(row => <tr key={row.key} className={selected?.key === row.key ? styles.selectedRow : undefined} onClick={() => setSelectedId(row.key)}>
               <td><button type="button" className={styles.orderLink} aria-label={`Apri ordine ${row.kind === "group" ? "di gruppo " : ""}${row.id} di ${row.name}`} aria-pressed={selected?.key === row.key} onClick={() => setSelectedId(row.key)}>#{row.id.slice(0, 8)}</button></td>
-              <td><strong>{row.name}</strong><small>{row.phone}</small></td>
+              <td><strong>{row.name}</strong>{row.phone && <small>{row.phone}</small>}
+                {row.kind === "order" && row.order.operator && row.order.operator.channel !== "online" && <small>{channels[row.order.operator.channel]}</small>}</td>
               <td>{row.kind === "group" ? "Ordine di gruppo" : row.order.cart.mode === "delivery" ? "Consegna" : "Ritiro"}</td>
               <td><span className={styles.statusBadge} data-tone={row.tone}>{row.statusLabel}</span></td>
               <td>{row.window}</td>
@@ -140,7 +146,7 @@ export function OperationalOrders({ orders, groups = [], products = [], timeZone
       {selected && <aside className={styles.detailColumn}>
         {selected.kind === "group"
           ? <OperationalGroupDetails key={selected.key} group={selected.group} products={products} busy={busy} onRefund={onRefund} />
-          : <OperationalOrderDetails key={selected.order.id} order={selected.order} timeZone={timeZone} busy={busy} action={onAction}
+          : <OperationalOrderDetails onEdit={composer ? setEditing : undefined} key={selected.order.id} order={selected.order} timeZone={timeZone} busy={busy} action={onAction}
             dispatchApi={dispatchApi} dispatchVersion={dispatchVersion} boardHref={operationalBoard?.href}
             workManaged={selected.order.operationalWorkManaged || (selected.order.status === "accepted" && operationalBoard?.configured)}
             group={groups.find(group => group.orderId === selected.id || group.id === selected.order.settlement?.groupId)} onRefund={onRefund} />}

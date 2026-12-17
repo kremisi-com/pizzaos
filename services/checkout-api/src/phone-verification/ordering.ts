@@ -17,6 +17,8 @@ export async function assertNewCheckoutContacts(connection: PoolClient, context:
   }
   for (const [id, order] of Object.entries(context.after.orders)) {
     if (context.before.orders[id]) continue;
+    // A staff-created guest has no account contact. Online checkout cannot supply operator metadata.
+    if (order.operator && order.customerId === "guest:" + id && order.operator.actorId) continue;
     // Frozen groups already passed this guard at creation; recover their original snapshot.
     if (order.settlement?.groupId && beforeGroups[order.settlement.groupId]?.frozen) continue;
     checks.set(order.customerId, order.contact.phone);

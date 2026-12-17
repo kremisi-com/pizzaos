@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { warehouseForecastSchemaSql } from "./forecast-schema";
+import { xmenuSchemaSql } from "./xmenu-schema";
 import { warehouseMenuTelemetrySchemaSql } from "./telemetry-schema";
 
 const warehouseSchemaSql = `
@@ -25,6 +26,8 @@ CREATE TABLE IF NOT EXISTS warehouse_current (
 );
 CREATE INDEX IF NOT EXISTS warehouse_current_local_sales ON warehouse_current(epoch,store_id,local_date)
   WHERE kind='sale' AND value IS NOT NULL;
+CREATE INDEX IF NOT EXISTS warehouse_current_local_orders ON warehouse_current(epoch,store_id,local_date)
+  WHERE kind='order' AND value IS NOT NULL;
 CREATE INDEX IF NOT EXISTS warehouse_current_slot ON warehouse_current(epoch,store_id,slot_id)
   WHERE kind IN ('slot','order') AND value IS NOT NULL;
 CREATE TABLE IF NOT EXISTS warehouse_publication (
@@ -82,7 +85,8 @@ CREATE OR REPLACE VIEW warehouse_slot_activity AS
   FROM warehouse_slots_snapshot JOIN warehouse_publication USING(epoch);
 CREATE OR REPLACE VIEW warehouse_store_calendar AS
   SELECT store_id,value->>'timeZone' AS time_zone,(value->>'acceptingOrders')::boolean AS accepting_orders,
-    NULLIF(value->'orderSchedule','null'::jsonb) AS order_schedule,value->'slots' AS slots,value->'protectedDates' AS protected_dates
+    NULLIF(value->'orderSchedule','null'::jsonb) AS order_schedule,value->'slots' AS slots,value->'protectedDates' AS protected_dates,
+    coalesce((value->>'split')::int,960) AS meal_split,coalesce(value->'departments','[]'::jsonb) AS departments
   FROM warehouse_current JOIN warehouse_publication USING(epoch) WHERE kind='store' AND value IS NOT NULL;
 `;
 
@@ -94,6 +98,7 @@ export async function installAnalyticsWarehouse(pool: Pool): Promise<void> {
     await connection.query(`SELECT pg_advisory_xact_lock(hashtextextended('pizzaos-warehouse-schema:'||current_database()||':'||current_schema(),0))`);
     await connection.query(warehouseSchemaSql);
     await connection.query(warehouseForecastSchemaSql);
+    await connection.query(xmenuSchemaSql);
     await connection.query(warehouseMenuTelemetrySchemaSql);
     await connection.query("COMMIT");
   } catch (error) {

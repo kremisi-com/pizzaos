@@ -3,7 +3,7 @@ import type { OrderingSql } from "./sql";
 import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import type { OrderingAvailability, OrderingBenefitContext, OrderingContext, OrderingSelection } from "../ordering-selection";
-import { orderingSelectionError } from "../ordering-selection";
+import { mayFinishDelivery, orderingSelectionError } from "../ordering-selection";
 import { upcomingOrderSlots } from "../order-calendar";
 import type { OrderingRepositoryHooks } from "../postgres-repository";
 import type { EntityRef, JsonDocument, JsonValue } from "../persistence";
@@ -172,7 +172,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
       for (const groupId of await ids("SELECT group_id AS id FROM ordering_entity_group_orders WHERE order_id=$1", [orderId], "group-orders")) groupIds.add(groupId);
     }
   }
-  if (selection.kind === "order" && selection.action === "ready" ||
+  if (mayFinishDelivery(selection) ||
     selection.kind === "delivery" && ["activate", "assign"].includes(selection.operation)) {
     for (const storeId of storeIds) {
       await loadRows("ordering-delivery-riders", "store_id=$2", [storeId]);
@@ -493,7 +493,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const assignment = object(object(object(state.delivery).assignments)[orderId]); const riderId = string(assignment.riderId);
     if (riderId) { const record = await get({ namespace: "ordering-delivery-riders", id: riderId }); if (record) await inject(record); }
   }
-  if (!reading && (selection.kind === "operational-board" || selection.kind === "order" && selection.action === "ready" ||
+  if (!reading && (selection.kind === "operational-board" || mayFinishDelivery(selection) ||
     selection.kind === "delivery" && ["assign", "activate"].includes(selection.operation))) {
     for (const storeId of storeIds) await loadRows("ordering-orderPush-subscriptions",
       "store_id=$2 AND document->'value'->>'riderId' IS NOT NULL", [storeId]);

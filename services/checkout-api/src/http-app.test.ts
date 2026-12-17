@@ -18,7 +18,7 @@ function fakeService(): OrderingService {
     stores: vi.fn(async () => []),
     catalog: unavailable,
     quote: unavailable,
-    checkout: unavailable,
+    checkout: unavailable, operatorQuote: unavailable, operatorOrder: unavailable, operatorContact: unavailable, recoverOperatorOrder: unavailable,
     additionQuote: unavailable,
     additions: unavailable,
     orders: vi.fn(async (actor) => { if (!actor) throw unauthorized(); return []; }),

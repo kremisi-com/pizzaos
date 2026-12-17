@@ -55,6 +55,7 @@ function storeExists(state: OrderingState, storeId: string): void {
 }
 function journal(state: OrderingState, before: Map<string, IndividualOrder>, subscribers: OrderPushSubscription[], date: string): void {
   for (const order of Object.values(state.orders)) {
+    if (order.operator) continue;
     const old = before.get(order.id);
     if (!old || !order.submittedAt) continue;
     const events: { key: string; title: string }[] = [];

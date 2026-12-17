@@ -191,12 +191,13 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const site = requestSites.get(request);
     if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
   });
-  if (service.operationalBoard) registerOperationalBoardRoutes(app, service.operationalBoard, async request => {
+  async function authenticateOperator(request: FastifyRequest) {
     if (requestSites.has(request) || (options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin)) {
       throw new OrderingError("forbidden", "Operazione riservata alla sede.");
     }
     return authenticate(request);
-  });
+  }
+  if (service.operationalBoard) registerOperationalBoardRoutes(app, service.operationalBoard, authenticateOperator);
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerCustomerClassificationRoutes(app, { service, authenticate });
   registerIngredientRemovalRoutes(app, { ...options, authenticate });
@@ -282,7 +283,10 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const invalid = () => { throw new OrderingError("invalid_input", "Controlla i dati inseriti."); };
     if (!body || typeof body !== "object" || Array.isArray(body)) return invalid();
     const input = body as Record<string, unknown>;
-    const allowed = request.routeOptions.url === "/v1/pilot/quote" ? ["cart"] : ["cart", "fingerprint", "phone", "method", "idempotencyKey"];
+    const staff = request.routeOptions.url?.startsWith("/v1/pilot/operator/");
+    const allowed = staff ? request.routeOptions.url?.endsWith("/quote") ? ["cart", "surface", "edit"]
+      : ["cart", "surface", "edit", "confirmWork", "settledDifferenceCents", "channel", "name", "phone", "collectedExternally", "confirmOverride", "fingerprint", "idempotencyKey"]
+      : request.routeOptions.url === "/v1/pilot/quote" ? ["cart"] : ["cart", "fingerprint", "phone", "method", "idempotencyKey"];
     if (Object.keys(input).some(key => !allowed.includes(key))) return invalid();
     const rawCart = input.cart;
     if (!rawCart || typeof rawCart !== "object" || Array.isArray(rawCart)) return invalid();
@@ -291,7 +295,12 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (cartInput.priceToken !== undefined && typeof cartInput.priceToken !== "string") return invalid();
     if (typeof cartInput.storeId !== "string" || typeof cartInput.notes !== "string" || typeof cartInput.mode !== "string" || (cartInput.slotId !== null && typeof cartInput.slotId !== "string")) return invalid();
     if (cartInput.flexibleSlotId !== undefined && (typeof cartInput.flexibleSlotId !== "string" || !cartInput.flexibleSlotId.trim() || cartInput.slotId === null)) return invalid();
-    if (allowed.length > 1 && ["fingerprint", "phone", "method", "idempotencyKey"].some(key => typeof input[key] !== "string")) return invalid();
+    if (staff && ((input.confirmWork !== undefined && typeof input.confirmWork !== "boolean") ||
+        (input.settledDifferenceCents !== undefined && !Number.isSafeInteger(input.settledDifferenceCents)) ||
+        (input.confirmOverride !== undefined && typeof input.confirmOverride !== "boolean") ||
+        (input.collectedExternally !== undefined && typeof input.collectedExternally !== "boolean") ||
+        ["name", "phone", "fingerprint", "idempotencyKey"].some(key => input[key] !== undefined && typeof input[key] !== "string"))) return invalid();
+    if (!staff && allowed.length > 1 && ["fingerprint", "phone", "method", "idempotencyKey"].some(key => typeof input[key] !== "string")) return invalid();
     if (cartInput.benefits !== undefined) { try { normalizePromotionSelection(cartInput.benefits); } catch { return invalid(); } }
     if (Array.isArray(cartInput.lines)) for (const entry of cartInput.lines) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return invalid();
@@ -325,6 +334,32 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     await options.beforeIndividualCart?.(request, request.body.cart, actor);
     return service.checkout(actor, request.body);
   });
+  app.post<{ Body: { storeId: string; phone: string } }>("/v1/pilot/operator/contact", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const actor = await authenticateOperator(request);
+    if (!request.body || typeof request.body !== "object" || Object.keys(request.body).some(key => !["storeId", "phone"].includes(key))) {
+      throw new OrderingError("invalid_input", "Controlla i dati inseriti.");
+    }
+    const contact = await service.operatorContact(actor, request.body.storeId, request.body.phone);
+    return reply.type("application/json").send(contact);
+  });
+  const operatorFields = { cart, edit: { type: "object", required: ["orderId", "expectedRevision"], additionalProperties: false,
+    properties: { orderId: text, expectedRevision: { type: "integer", minimum: 0 } } }, surface: { enum: ["board", "orders"] } };
+  app.post<{ Body: import("@pizzaos/domain").OperatorOrderPreview }>("/v1/pilot/operator/quote", {
+    preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "surface"],
+      additionalProperties: false, properties: operatorFields } }
+  }, async request => service.operatorQuote(await authenticateOperator(request), request.body));
+  app.post<{ Body: import("@pizzaos/domain").OperatorOrderInput }>("/v1/pilot/operator/orders", {
+    preValidation: rawEconomicInput, schema: { body: { type: "object", additionalProperties: false,
+      required: ["cart", "surface", "channel", "fingerprint", "idempotencyKey"],
+      properties: { ...operatorFields, channel: { enum: ["phone", "counter", "other", "online"] },
+        name: { type: "string", maxLength: 200 }, phone: { type: "string", maxLength: 100 },
+        confirmWork: { type: "boolean" }, settledDifferenceCents: { type: "integer" }, confirmOverride: { type: "boolean" }, collectedExternally: { type: "boolean" }, fingerprint: text, idempotencyKey: text } } }
+  }, async request => service.operatorOrder(await authenticateOperator(request), request.body));
+  app.get<{ Params: { key: string }; Querystring: { storeId: string } }>("/v1/pilot/operator/orders/:key", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return service.recoverOperatorOrder(await authenticateOperator(request), request.query.storeId, request.params.key);
+  });
   async function rawAdditionInput(request: FastifyRequest) {
     const value = request.body;
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new OrderingError("invalid_input", "Aggiunta non valida.");
@@ -351,7 +386,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       action: { enum: ["accept", "wait_for_customer", "cancel", "prepare", "ready", "dispatch", "complete", "retry_refund"] },
       unavailableProductIds: { type: "array", uniqueItems: true, maxItems: 100, items: text },
       // The authorized dispatch validates the raw choice and precondition without Ajv coercion.
-      riderId: {}, expectedAssignment: {},
+      riderId: {}, expectedAssignment: {}, collection: {}, externalReturn: {},
     } } },
   }, async request => service.action(await authenticate(request), request.params.id, request.body, requestSites.has(request)));
   app.patch<{ Params: { id: string }; Body: { notes: string } }>("/v1/pilot/orders/:id/notes", { schema: { body: { type: "object", required: ["notes"], additionalProperties: false, properties: { notes } } } }, async request => service.notes(await authenticate(request), request.params.id, request.body.notes));

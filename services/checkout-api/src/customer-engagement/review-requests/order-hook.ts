@@ -46,7 +46,7 @@ export function createReviewRequestOrderHook(options: { admit: ReviewRequestOpti
       const row = (await connection.query<{ document: { preferences?: { email?: boolean; push?: boolean } } }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0];
       if (!row?.document.preferences?.[selection.marketingChannel]) throw new EngagementConsentChangedError();
     }
-    const orders = Object.values(context.after.orders).filter(order => order.status === "completed" && context.before.orders[order.id] && context.before.orders[order.id].status !== "completed")
+    const orders = Object.values(context.after.orders).filter(order => !order.operator && order.status === "completed" && context.before.orders[order.id] && context.before.orders[order.id].status !== "completed")
       .sort((a, b) => JSON.stringify([a.storeId, a.customerId]).localeCompare(JSON.stringify([b.storeId, b.customerId])));
     if (!orders.length) return;
     // Same lock namespace used by configuration writes; disabling races are ordered at commit.

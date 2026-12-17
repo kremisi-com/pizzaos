@@ -57,7 +57,8 @@ export function warehouseAnalytics(options: {
     } catch (error) { options.onWarehouseError?.(error); }
     const scopedStores = allowedStores.filter(id => inScope(source,id));
     const selected = selectAnalyticsSlices(query.storeId, scopedStores, intervals, scope, today, fromDate, throughDate);
-    const next = selectAnalyticsSlices(query.storeId, scopedStores, intervals, scope, today, today, offsetDay(today, 2));
+    const next = selectAnalyticsSlices(query.storeId, scopedStores, intervals, scope, today,
+      offsetDay(today, -39), offsetDay(today, 7));
     const scopeDays = selected.slices.reduce((sum, slice) => sum + (Date.parse(slice.through_date) - Date.parse(slice.from_date)) / dayMs + 1, 0);
     const requestedDays = (Date.parse(throughDate) - Date.parse(fromDate)) / dayMs + 1;
     const partialScope = scope === "brand" && scopeDays < requestedDays * selected.storeIds.length;
@@ -68,7 +69,8 @@ export function warehouseAnalytics(options: {
     try {
       const epoch = source?.epoch;
       if (options.warehouse && epoch && inScope(source,query.storeId)) {
-        snapshot = await readWarehouseAnalytics(options.warehouse, selected.slices, next.slices, selected.storeIds, epoch, instant);
+        snapshot = await readWarehouseAnalytics(options.warehouse, selected.slices, next.slices, selected.storeIds, epoch, instant,
+          true, audience === "panel" && scope === "store");
         if (snapshot && await sourceEpoch() !== epoch) snapshot = null;
         if (snapshot && options.menuTelemetry && audience === "panel" && scope === "store" && selected.slices.length === 1) {
           const slice = selected.slices[0];
@@ -85,6 +87,7 @@ export function warehouseAnalytics(options: {
     const status = warehouseIsCurrent(snapshot, instant) ? "current" : "stale";
     return { ...base, status, updatedAt: snapshot.updatedAt, coverageFrom: snapshot.coverageFrom, totals: snapshot.totals,
       products: snapshot.products.slice(0, limit), workload: snapshot.workload, forecast: snapshot.forecast,
+      ...(snapshot.weeklyForecast ? { weeklyForecast: snapshot.weeklyForecast, forecastResults: snapshot.forecastResults } : {}),
       ...(menuTelemetry ? { menuTelemetry } : {}),
       proposals: audience === "panel" && scope === "store" ? await proposals.list(query.storeId) : [] };
   }

@@ -419,6 +419,62 @@ describe("operational transitions, waiting and refunds", () => {
     expect((await f.service.action(alice, order.id, { action: "cancel" })).reservationReleased).toBe(true);
   });
 
+  it.each(["cash", "external"] as const)("records exactly one %s collection for an unpaid operator pickup", async method => {
+    const f = await fixture();
+    const preview = { surface: "board" as const, cart: cart() };
+    const { fingerprint } = await f.service.operatorQuote(operator, preview);
+    const order = await f.service.operatorOrder(operator, { ...preview, fingerprint, channel: "counter", idempotencyKey: "operator-payment" });
+    await f.service.action(operator, order.id, { action: "prepare" });
+    const ready = await f.service.action(operator, order.id, { action: "ready" });
+    const close = (expectedRevision: number, choice: "cash" | "external") => f.service.action(operator, order.id,
+      { action: "complete", collection: { method: choice, expectedRevision } });
+    await expect(f.service.action(operator, order.id, { action: "complete" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(close(order.revision, method)).rejects.toMatchObject({ code: "revision_conflict" });
+    const result = await close(ready.revision, method);
+    expect(result).toMatchObject({ status: "completed", payment: method === "cash" ? "cash_paid" : "paid", method, providerIntentId: null });
+    expect(await close(ready.revision, method)).toEqual(result);
+    await expect(close(ready.revision, method === "cash" ? "external" : "cash")).rejects.toMatchObject({ code: "revision_conflict" });
+    expect(f.payments.createCalls).toHaveLength(0);
+    expect((await f.repository.snapshot()).stores.roma.ingredients[0].stock).toBe(19);
+  });
+
+  it("requires a revision-bound full external return before cancellation and records it exactly once", async () => {
+    const f = await fixture();
+    const preview = { surface: "orders" as const, cart: cart() };
+    const { fingerprint } = await f.service.operatorQuote(operator, preview);
+    const order = await f.service.operatorOrder(operator, { ...preview, fingerprint, channel: "phone", collectedExternally: true, idempotencyKey: "external-return" });
+    const cancel = (expectedRevision: number, amountCents: number) => f.service.action(operator, order.id, { action: "cancel",
+      externalReturn: { confirmed: true, amountCents, expectedRevision } });
+    await expect(f.service.action(operator, order.id, { action: "cancel" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(cancel(order.revision, order.quote.totalCents - 1)).rejects.toMatchObject({ code: "revision_conflict" });
+    const preparing = await f.service.action(operator, order.id, { action: "prepare" });
+    await expect(cancel(order.revision, order.quote.totalCents)).rejects.toMatchObject({ code: "revision_conflict" });
+    const first = await cancel(preparing.revision, order.quote.totalCents);
+    expect(first).toMatchObject({ status: "cancelled", payment: "refunded", method: "external", reservationReleased: true,
+      externalReturn: { actorId: operator.id, expectedRevision: preparing.revision, amountCents: order.quote.totalCents } });
+    expect(await cancel(preparing.revision, order.quote.totalCents)).toEqual(first);
+    await expect(cancel(preparing.revision, 1)).rejects.toMatchObject({ code: "revision_conflict" });
+    expect(f.payments.refundCalls).toHaveLength(0);
+    expect(f.payments.createCalls).toHaveLength(0);
+  });
+
+  it("never recollects an external payment or changes an online order to external", async () => {
+    const f = await fixture();
+    const preview = { surface: "orders" as const, cart: cart() };
+    const { fingerprint } = await f.service.operatorQuote(operator, preview);
+    const manual = await f.service.operatorOrder(operator, { ...preview, fingerprint, channel: "phone", collectedExternally: true, idempotencyKey: "already-paid" });
+    const online = (await f.submit()).order;
+    await f.service.action(operator, online.id, { action: "accept" });
+    for (const { id } of [online, manual]) {
+      await f.service.action(operator, id, { action: "prepare" });
+      const { revision } = await f.service.action(operator, id, { action: "ready" });
+      await expect(f.service.action(operator, id, { action: "complete", collection: { method: "external", expectedRevision: revision } })).rejects.toThrow();
+      const completed = await f.service.action(operator, id, { action: "complete" });
+      expect(completed.payment).toBe(id === online.id ? "cash_paid" : "paid");
+    }
+    expect(f.payments.createCalls).toHaveLength(0);
+  });
+
   it("enforces pickup progression, note ownership and cash settlement", async () => {
     const f = await fixture();
     const order = (await f.submit()).order;

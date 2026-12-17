@@ -142,7 +142,7 @@
 }
 
 .toolbar.operationalToolbar {
-    grid-template-columns: minmax(0, 1fr) minmax(130px, auto) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(130px, auto) auto auto;
 }
 
 .operationalToolbar select {

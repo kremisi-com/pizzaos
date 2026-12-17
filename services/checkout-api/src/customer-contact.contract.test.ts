@@ -22,7 +22,7 @@ function fixture(initial: [string, CustomerContact][] = []) {
   };
   const service: OrderingService = {
     session: async actor => ({ actor, superadmin: false, storeIds: [] }), stores: async () => [],
-    catalog: unused, quote: unused, checkout: unused, orders: vi.fn(async () => []),
+    catalog: unused, quote: unused, checkout: unused, operatorQuote: unused, operatorOrder: unused, operatorContact: unused, recoverOperatorOrder: unused, orders: vi.fn(async () => []),
     reconcile: unused, action: unused, notes: unused, additionQuote: unused, additions: unused,
     searchStoreAddresses: unused, saveStore: unused, invite: unused, tick: async () => undefined, reconcileJob: unused
   };

@@ -349,8 +349,9 @@ describe('writer commerciale canonico per entità', () => {
     const sample={store:"A",day:"2026-12-02",hour:19,mode:"pickup",preference:"19:00",reason:"oven",offered:true,selected:null};
     const session=randomUUID();
     const service=checkoutDemand(a,async()=>{},"test");
-    await service.save(session,sample,false);
-    await service.save(session,{...sample,preference:"19:15",selected:"19:15",reason:"available"},true);
+    const load={samples:1,pizzas:4,ovenUnits:5,mapped:1,"department:oven":5};
+    await service.save(session,{...sample,load},false);
+    await service.save(session,{...sample,load:{...load,pizzas:1},preference:"19:15",selected:"19:15",reason:"available"},true);
     await service.save(session,sample,false);
     for (const [id,status,payment] of [["card","accepted","paid"],["rejected","cancelled","failed"],["pending","pending_payment","processing"]] as const){
       await service.save(randomUUID(),{...sample,orderRef:service.ref("A",id),selected:"19:00"},true);
@@ -369,6 +370,25 @@ describe('writer commerciale canonico per entità', () => {
     expect((await a.query("SELECT * FROM checkout_demand")).rowCount).toBe(0);
     expect((await b.query("SELECT * FROM checkout_demand_daily WHERE store_id='A'")).rows).toMatchObject([{attempts:4,offers:4,conversions:2,alternatives:1,failed:1,pending:1}]);
     expect((await b.query("SELECT conversions FROM checkout_demand_daily WHERE store_id='B'")).rows).toEqual([{conversions:1}]);
+    expect((await a.query("SELECT requested_load FROM checkout_demand_daily WHERE store_id='A'")).rows[0].requested_load).toEqual(load);
+    expect((await a.query("SELECT requested_load FROM checkout_demand_daily WHERE store_id='B'")).rows[0].requested_load).toBeNull();
+    await service.save(randomUUID(),{...sample,load},false);
+    // Keep the database clock fixed across the read and deletion, including sub-millisecond precision.
+    const expiryTransaction = await a.connect();
+    try {
+      await expiryTransaction.query("BEGIN");
+      await expiryTransaction.query("UPDATE checkout_demand SET expires_at=now()");
+      await expireDemand(expiryTransaction,"test");
+      expect((await expiryTransaction.query("SELECT * FROM checkout_demand")).rowCount).toBe(0);
+      await expiryTransaction.query("COMMIT");
+    } catch (error) {
+      await expiryTransaction.query("ROLLBACK");
+      throw error;
+    } finally {
+      expiryTransaction.release();
+    }
+    expect((await a.query("SELECT requested_load FROM checkout_demand_daily WHERE store_id='A'")).rows[0].requested_load)
+      .toEqual({samples:2,pizzas:8,ovenUnits:10,mapped:2,"department:oven":10});
     const fetcher=vi.fn(async()=>Response.json([]));
     await Promise.all([a,b].map(pool=>checkoutRoads(pool,"key",2,fetcher)({latitude:41,longitude:12},{latitude:41.1,longitude:12})));
     expect(fetcher).toHaveBeenCalledTimes(2);

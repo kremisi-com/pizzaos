@@ -223,6 +223,9 @@ export interface IndividualCart {
 export interface IndividualDraft { version: 1; updatedAt: string; cart: IndividualCart; }
 /** Card availability and connected account for the authoritative store. */
 export interface IndividualQuote {
+  recipeRevision?: string;
+  editImpact?: { differenceCents: number; started: string[]; settlementRequired: boolean };
+  operatorWarning?: { kitchen: boolean; riders: boolean; ovenUnits: number; alternativeAt?: string; delayMinutes?: number };
   /** Immutable load at publication time, independent of subsequent menu edits. */
   ovenUnits?: number;
   cashAllowed?: boolean;
@@ -262,14 +265,32 @@ export interface IndividualFulfillmentWindow {
   slotEndsAt?: string;
   slotTimeZone?: string;
 }
+export interface OperatorOrderPreview {
+  edit?: { orderId: string; expectedRevision: number };
+  cart: IndividualCart;
+  surface: "board" | "orders";
+}
+export interface OperatorOrderInput extends OperatorOrderPreview {
+  channel: "phone" | "counter" | "other" | "online";
+  name?: string;
+  phone?: string;
+  collectedExternally?: boolean;
+  confirmOverride?: boolean;
+  confirmWork?: boolean;
+  settledDifferenceCents?: number;
+  fingerprint: string;
+  idempotencyKey: string;
+}
 export interface IndividualOrder {
+  externalReturn?: { actorId: string; amountCents: number; expectedRevision: number; returnedAt: string };
+  operator?: { actorId: string; channel: OperatorOrderInput["channel"]; confirmOverride?: true };
   /** Confirmed operational window after a reschedule. Original quote stays immutable. */
   fulfillmentWindow?: IndividualFulfillmentWindow;
   operationalWorkManaged?: boolean;
   settlement?: import("./order-settlement").OrderSettlementSummary;
   id: string; storeId: string; customerId: string; cart: IndividualCart; quote: IndividualQuote;
   contact: { name: string; email: string; phone: string }; status: IndividualOrderStatus;
-  payment: IndividualPaymentStatus; method: "card" | "cash"; notes: string;
+  payment: IndividualPaymentStatus; method: "card" | "cash" | "external"; notes: string;
   createdAt: string; submittedAt: string | null; acceptanceDeadline: string | null;
   reservationExpiresAt: string | null; reservationReleased: boolean;
   unavailableProductIds: string[]; providerIntentId: string | null; refundId: string | null;
@@ -301,8 +322,10 @@ export interface DeliveryDispatchAction {
   riderId: string | null;
   expectedAssignment: DispatchAssignment | null;
 }
+/** Only on completion of unpaid operator orders. No provider transaction. */
+export interface OperatorCollection { method: "cash" | "external"; expectedRevision: number }
 export type IndividualAction = DeliveryDispatchAction
-  | { action: Exclude<IndividualOrderAction, "dispatch">; unavailableProductIds?: string[] };
+  | { action: Exclude<IndividualOrderAction, "dispatch">; unavailableProductIds?: string[]; collection?: OperatorCollection; externalReturn?: { confirmed: true; amountCents: number; expectedRevision: number } };
 export interface IndividualSession { actor: IndividualActor | null; superadmin: boolean; storeIds: string[]; }
 export interface StoreAddressCandidate { address: string; confirmation: string; }
 export interface StoreAddressApi {

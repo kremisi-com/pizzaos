@@ -432,3 +432,37 @@ test("il superadmin salva la modalità telefono della sola sede selezionata", as
   await expect(mode).toHaveValue("disabled");
   expect(writes).toEqual(["twilio_sms_roma"]);
 });
+
+test("operator creates an accepted counter order without email or phone and reloads it", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto(`${adminOrigin}/operazioni/ordini?sede=roma`);
+  await expect(page.getByLabel("Negozio Attivo", { exact: true })).toHaveValue("roma");
+  await page.getByRole("button", { name: "Nuovo ordine", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuovo ordine" });
+  await dialog.getByRole("button", { name: "Banco", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Pizza\s/ }).click();
+  await dialog.getByRole("combobox", { name: "Orario" }).selectOption({ index: 1 });
+  const confirmation = dialog.getByRole("button", { name: "Conferma ordine", exact: true });
+  await expect(confirmation).toBeEnabled();
+  const creation = page.waitForResponse(response =>
+    response.request().method() === "POST" && response.url().endsWith("/v1/pilot/operator/orders"));
+  await confirmation.click();
+  const response = await creation;
+  expect(response.ok()).toBe(true);
+  const order = await response.json() as IndividualCheckoutResult["order"];
+  expect(order).toMatchObject({
+    storeId: "roma", status: "accepted", payment: "cash_due", operator: { channel: "counter" },
+    contact: { phone: "", email: "" }, cart: { mode: "pickup", lines: [{ productId: "pizza", quantity: 1 }] }
+  });
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: new RegExp(`^Apri ordine ${order.id} `) }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("Banco", { exact: true })).toBeVisible();
+  await expect(row.getByText("Accettato", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: /^Apri ordine/ }).click();
+  const detail = page.getByRole("article", { name: "Dettaglio ordine" });
+  await expect(detail.getByRole("button", { name: "Modifica ordine", exact: true })).toBeVisible();
+  await expect(detail.getByRole("link", { name: "Scrivi email" })).toHaveCount(0);
+  await expect(detail.getByRole("link", { name: "Apri WhatsApp" })).toHaveCount(0);
+});

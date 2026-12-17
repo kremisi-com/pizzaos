@@ -103,6 +103,15 @@ describe("RiderDeliveriesScreen public contract", () => {
     expect(screen.queryByText("Via Roma 1")).toBeNull();
   });
 
+  it("confirms electronic collection on the displayed revision for an operator delivery", async () => {
+    const api = port([{ ...delivery("out_for_delivery"), collectionRevision: 7 }]);
+    render(<RiderDeliveriesScreen api={api} loginUrl="/auth/login" />);
+    const button = await screen.findByRole("button", { name: /Pagamento elettronico esterno/ });
+    expect(screen.getByRole("button", { name: /Completa consegna.*Contanti/ })).toBeDefined();
+    fireEvent.click(button);
+    await waitFor(() => expect(api.complete).toHaveBeenCalledWith("ordine-123", { method: "external", expectedRevision: 7 }));
+  });
+
   it("announces loading and renders only the supplied actionable delivery details in Italian", async () => {
     const pending = deferred<RiderDelivery[]>();
     const api = port(); vi.mocked(api.deliveries).mockReturnValue(pending.promise);

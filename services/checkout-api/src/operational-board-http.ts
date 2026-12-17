@@ -28,6 +28,9 @@ export function registerOperationalBoardRoutes(app: FastifyInstance, service: Op
     reply.header("cache-control", "no-store");
     return service.setup(await authenticate(request), request.params.storeId);
   });
+  app.post<{ Params: StoreParams; Body: import("@pizzaos/domain").StaffingProposalConfirmation }>(
+    `${base}/staffing`, { bodyLimit: 262144 }, async request =>
+      service.confirmStaffing(await authenticate(request), request.params.storeId, request.body));
   app.patch<{ Params: StoreParams; Body: OperationalSettingsPatch }>(`${base}/settings`, { bodyLimit: 65536 }, async request => {
     return service.saveSettings(await authenticate(request), request.params.storeId, request.body);
   });

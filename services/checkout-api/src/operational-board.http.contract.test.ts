@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, defaultDeliveryPlanning, emptyPlanningDay } from "@pizzaos/domain";
 import { createOrderPushService } from "./order-push";
 import { createECDH, randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, InjectOptions } from "fastify";
@@ -98,6 +98,166 @@ function client(service: Parameters<typeof buildOrderingApp>[0]["service"]) {
   }
   return { app, request, result, board, readSettings, saveSettings, configure, row, canonical, update };
 }
+
+describe("inserimento da operatore", () => {
+  const preview = "/v1/pilot/operator/quote";
+  const orders = "/v1/pilot/operator/orders";
+  it("nessun blocco prima della conferma e una sola comanda dopo risposta persa", async () => {
+    const { request, result, board } = await setup();
+    const draft = { cart: cart(), surface: "board" };
+    for (const actor of [null, customer, outsider, rider]) {
+      expect([401, 403]).toContain((await request("POST", preview, draft, actor)).statusCode);
+    }
+    const { fingerprint } = await result<{ fingerprint: string }>("POST", preview, draft);
+    expect((await board()).orders).toHaveLength(0);
+    const input = { ...draft, fingerprint, channel: "phone", idempotencyKey: "operatore-1" };
+    const [order, retry] = await Promise.all([1, 2].map(() => result<IndividualOrder>("POST", orders, input)));
+    expect(order.id).toBe(retry.id);
+    expect(order).toMatchObject({ status: "accepted", payment: "cash_due", acceptanceDeadline: null,
+      operator: { channel: "phone", actorId: operator.id }, contact: { phone: "", email: "" } });
+    expect(order.customerId).not.toBe(operator.id);
+    expect((await board()).orders.map(row => row.order.id)).toEqual([order.id]);
+    const url = orders + "/operatore-1?storeId=store-a";
+    expect((await result<IndividualOrder>("GET", url)).id).toBe(order.id);
+    expect((await request("GET", url, undefined, outsider)).statusCode).toBe(403);
+    expect((await request("POST", orders, { ...input, phone: "123" })).statusCode).toBe(409);
+  });
+  it("richiede conferma per il lavoro iniziato e riconcilia la differenza esterna", async () => {
+    const { result, request, configure, update, row } = await setup();
+    await configure();
+    const draft = { cart: cart(), surface: "board", channel: "phone" };
+    const path = "/v1/pilot/operator/orders";
+    const preview = "/v1/pilot/operator/quote";
+    const { fingerprint } = await result<IndividualOrder["quote"]>("POST", preview, { cart: draft.cart, surface: draft.surface });
+    const first = await result<IndividualOrder>("POST", path, { ...draft, collectedExternally: true, fingerprint, idempotencyKey: "creation" });
+    await update(first.id, command(await row(first.id), fryer.id, "start"));
+    const current = (await row(first.id)).order;
+    const change = { surface: "board", cart: cart({ lines: [line("a"), line("b")] }),
+      edit: { orderId: current.id, expectedRevision: current.revision } };
+    const quote = await result<IndividualOrder["quote"]>("POST", preview, change);
+    expect(quote.editImpact?.started).toContain(fryer.name);
+    const input = { ...change, fingerprint: quote.fingerprint, idempotencyKey: "edited", channel: draft.channel };
+    expect((await request("POST", path, input)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await request("POST", path, { ...input, confirmWork: true })).statusCode).toBeGreaterThanOrEqual(400);
+    const confirmed = { ...input, confirmWork: true, settledDifferenceCents: quote.editImpact?.differenceCents };
+    const edited = await result<IndividualOrder>("POST", path, confirmed);
+    expect(edited.id).toBe(first.id);
+    expect(edited.quote.lines).toHaveLength(2);
+    expect((await row(first.id)).work.find(w => w.departmentId === fryer.id)?.state).toBe("started");
+    expect(await result<IndividualOrder>("POST", path, confirmed)).toEqual(edited);
+    expect((await request("POST", path, { ...confirmed, idempotencyKey: "stale" })).statusCode).toBe(409);
+  });
+  it("non rimanda in cucina le unità pronte dopo più modifiche consecutive", async () => {
+    const { result, configure, update, row } = await setup();
+    await configure();
+    const path = "/v1/pilot/operator/orders";
+    const preview = "/v1/pilot/operator/quote";
+    const draft = { cart: cart({ lines: [line("a"), line("b")] }), surface: "board" };
+    const { fingerprint } = await result<IndividualOrder["quote"]>("POST", preview, draft);
+    const first = await result<IndividualOrder>("POST", path, { ...draft, channel: "phone", fingerprint, idempotencyKey: "create-a" });
+    for (const action of ["start", "ready"] as const)
+      await update(first.id, command(await row(first.id), fryer.id, action));
+    for (const notes of ["prima", "seconda", "terza"]) {
+      const current = (await row(first.id)).order;
+      const change = { surface: "board", cart: cart({ notes, lines: [{ ...line("a"), quantity: 2 }, line("b")] }),
+        edit: { orderId: current.id, expectedRevision: current.revision } };
+      const quote = await result<IndividualOrder["quote"]>("POST", preview, change);
+      await result<IndividualOrder>("POST", path, { ...change, fingerprint: quote.fingerprint, idempotencyKey: notes, channel: "phone", confirmWork: true });
+      const work = (await row(first.id)).work.find(w => w.departmentId === fryer.id);
+      expect(work?.items[0].quantity).toBe(1);
+      if (notes === "seconda") await update(first.id, command(await row(first.id), fryer.id, "start"));
+      if (notes === "terza") expect(work?.state).toBe("started");
+    }
+  });
+  it("non espone le revisioni interne al cliente e non libera le scorte già preparate", async () => {
+    const { result, request, configure, update, row, accept, service } = await setup();
+    await configure();
+    const order = await accept(cart({lines: [{ ...line("a"), quantity: 2 }, line("b")]}));
+    async function edit(lines: IndividualCart["lines"]) {
+      const current = (await row(order.id)).order;
+      const draft = {surface:"board", cart: cart({lines, notes:"aggiornata"}), edit:{orderId:order.id,expectedRevision:current.revision}};
+      const quote = await result<IndividualOrder["quote"]>("POST", "/v1/pilot/operator/quote", draft);
+      return result<IndividualOrder>("POST", "/v1/pilot/operator/orders", {...draft, fingerprint:quote.fingerprint,
+        idempotencyKey:randomUUID(), channel:"online", confirmWork:true});
+    }
+    await edit(order.cart.lines);
+    const notes = await request("PATCH", "/v1/pilot/orders/" + order.id + "/notes", {notes:"nota"}, customer);
+    expect(notes.statusCode).toBe(200);
+    expect(notes.json()).not.toHaveProperty("operatorEdits");
+    for (const action of ["start", "ready"] as const) await update(order.id, command(await row(order.id), fryer.id, action));
+    await edit([line("a"), line("b")]);
+    for (const action of ["start", "ready"] as const) await update(order.id, command(await row(order.id), drinks.id, action));
+    await service.action(operator, order.id, {action:"complete"});
+    expect((await service.catalog("store-a", operator)).ingredients.find(i => i.id === "dough")?.stock).toBe(997);
+  });
+  it("blocca il cambio di ricetta anche a parità di quantità complessiva", async () => {
+    const { options, configure, update, row, accept, service } = await setup();
+    await configure();
+    const order = await accept(cart({lines:[line("a"), line("b")]}));
+    for (const action of ["start", "ready"] as const) await update(order.id, command(await row(order.id), fryer.id, action));
+    await options.repository.transact(state => {
+      const products = state.stores[order.storeId].products;
+      products[0].ingredients = {};
+      products[1].ingredients = { dough: 2 };
+    });
+    const current = (await row(order.id)).order;
+    await expect(service.operatorQuote(operator, { surface:"board", cart: cart(),
+      edit: {orderId: order.id, expectedRevision: current.revision} })).rejects.toMatchObject({code:"inventory_changed"});
+  });
+  it("una variante differente non usa la porzione già pronta", async () => {
+    const { result, configure, update, row, accept } = await setup();
+    await configure();
+    const order = await accept(cart({lines:[line("a"), line("b")]}));
+    for (const action of ["start", "ready"] as const) await update(order.id, command(await row(order.id), fryer.id, action));
+    const current = (await row(order.id)).order;
+    const draft = {surface:"board", cart: cart({lines:[{...line("a"), optionIds:["extra"]}, line("b")]}),
+      edit: {orderId: order.id, expectedRevision: current.revision}};
+    const quote = await result<IndividualOrder["quote"]>("POST", "/v1/pilot/operator/quote", draft);
+    await result<IndividualOrder>("POST", "/v1/pilot/operator/orders", {...draft, fingerprint: quote.fingerprint,
+      idempotencyKey: randomUUID(), channel:"online", confirmWork:true});
+    expect((await row(order.id)).work.find(item => item.departmentId === fryer.id)?.state).toBe("pending");
+  });
+  it("una conferma tardiva non chiude una variante sostituita", async () => {
+    const { result, request, configure, update, row, accept } = await setup();
+    await configure();
+    const order = await accept(cart({lines:[line("a"), line("b")]}));
+    await update(order.id, command(await row(order.id), fryer.id, "start"));
+    const stale = command(await row(order.id), fryer.id, "ready");
+    const current = (await row(order.id)).order;
+    const draft = {surface:"board", cart: cart({lines:[{...line("a"), optionIds:["extra"]}, line("b")]}),
+      edit: {orderId: order.id, expectedRevision: current.revision}};
+    const quote = await result<IndividualOrder["quote"]>("POST", "/v1/pilot/operator/quote", draft);
+    await result<IndividualOrder>("POST", "/v1/pilot/operator/orders", {...draft, fingerprint: quote.fingerprint,
+      idempotencyKey: randomUUID(), channel:"online", confirmWork:true});
+    expect((await request("POST", workUrl(order.id), stale)).statusCode).toBe(409);
+    expect((await row(order.id)).work.find(item => item.departmentId === fryer.id)?.state).toBe("started");
+  });
+  it("le note conservano le porzioni pronte anche dopo un cambio di reparto", async () => {
+    const { result, saveSettings, configure, update, row, accept } = await setup();
+    await configure();
+    const order = await accept(cart({lines:[line("a"), line("b")]}));
+    for (const action of ["start", "ready"] as const) await update(order.id, command(await row(order.id), fryer.id, action));
+    await saveSettings({products:{expected:{a:fryer.id}, value:{}}});
+    const current = (await row(order.id)).order;
+    const draft = {surface:"board", cart: cart({notes:"Aggiornata", lines:[line("a"), line("b")]}),
+      edit: {orderId: order.id, expectedRevision: current.revision}};
+    const quote = await result<IndividualOrder["quote"]>("POST", "/v1/pilot/operator/quote", draft);
+    await result<IndividualOrder>("POST", "/v1/pilot/operator/orders", {...draft, fingerprint: quote.fingerprint,
+      idempotencyKey: randomUUID(), channel:"online", confirmWork:true});
+    expect((await row(order.id)).work.find(item => item.departmentId === fryer.id)?.state).toBe("ready");
+  });
+  it("da Ordini consente domani, dalla bacheca lo respinge anche a conferma", async () => {
+    const { result, request } = await setup([{ id: "slot", startsAt: "2030-01-02T12:30:00.000Z", capacity: 1 }]);
+    const draft = { surface: "orders", cart: cart() };
+    const { fingerprint } = await result<{ fingerprint: string }>("POST", preview, draft);
+    const input = { ...draft, fingerprint, channel: "counter", idempotencyKey: "domani", collectedExternally: true };
+    expect((await request("POST", orders, { ...input, surface: "board" })).statusCode).toBeGreaterThanOrEqual(400);
+    expect(await result<IndividualOrder>("POST", orders, input)).toMatchObject({
+      status: "accepted", method: "external", payment: "paid", providerIntentId: null
+    });
+    expect((await request("POST", orders, { ...input, idempotencyKey: "extra" })).statusCode).toBeGreaterThanOrEqual(400);
+  });
+});
 
 function findOrder(board: OperationalBoard, id: string) {
   const row = board.orders.find(candidate => candidate.order.id === id);
@@ -388,6 +548,22 @@ describe("contratto HTTP della visualizzazione operativa", () => {
     f.advance(minutes(110));
     await f.service.reconcileJob(order.id);
     expect((await f.delivery.dispatchOptions(operator, order.id)).assignment).toBeNull();
+  });
+
+  it("assegna la consegna che diventa pronta togliendo la sola riga in attesa", async () => {
+    const f = await setup();
+    const member = await f.delivery.inviteRider(root, "store-a", rider.email, rider.name);
+    await f.configure({ riders: { expected: [], value: [{ riderId: member.id, vehicle: "bike" }] } });
+    const order = await f.accept(cart({ mode: "delivery", address, lines: [line("a"), line("b")] }));
+    for (const action of ["start", "ready"] as const) await f.update(order.id, command(await f.row(order.id), fryer.id, action));
+    const current = (await f.row(order.id)).order;
+    const draft = { surface: "board" as const, cart: cart({ mode: "delivery", address, lines: [line("a")] }),
+      edit: { orderId: order.id, expectedRevision: current.revision } };
+    const quote = await f.service.operatorQuote(operator, draft);
+    const input = { ...draft, channel:"online" as const, confirmWork:true, fingerprint:quote.fingerprint, idempotencyKey:randomUUID() };
+    expect((await f.service.operatorOrder(operator, input)).status).toBe("ready");
+    await f.service.operatorOrder(operator, input);
+    expect((await f.service.operationalBoard!.load(rider, "store-a")).orderIds).toEqual([order.id]);
   });
 
   it("protegge il carico, riassegna per indisponibilità e bilancia dopo il rientro", async () => {
@@ -755,5 +931,48 @@ describe.skipIf(!database)("contratto HTTP operativo con persistenza per entità
     expect(await Promise.all(deliveries.map(async order => (await writer.canonical(order.id)).status))).toEqual(["out_for_delivery", "out_for_delivery"]);
     const replay = await writer.request("POST", riderUrl + "/depart", input, rider);
     expect(replay.statusCode, replay.body).toBe(confirmed.statusCode);
+  });
+
+  it("recupera da un altro processo la comanda anonima accettata una sola volta", async () => {
+    const draft = { cart: cart(), surface: "board" };
+    const { fingerprint } = await writer.result<{ fingerprint: string }>("POST", "/v1/pilot/operator/quote", draft);
+    const input = { ...draft, channel: "phone", fingerprint, idempotencyKey: randomUUID() };
+    const path = "/v1/pilot/operator/orders";
+    const [a, b] = await Promise.all([writer, reader].map(api => api.result<IndividualOrder>("POST", path, input)));
+    expect(a.id).toBe(b.id);
+    expect(await reader.result<IndividualOrder>("GET", path + "/" + input.idempotencyKey + "?storeId=store-a"))
+      .toMatchObject({ id: a.id, status: "accepted", payment: "cash_due" });
+    const change = { ...draft, cart: cart({ lines: [{ ...line("a"), quantity: 2 }] }),
+      edit: { orderId: a.id, expectedRevision: a.revision } };
+    const estimate = await reader.result<IndividualOrder["quote"]>("POST", "/v1/pilot/operator/quote", change);
+    const update = { ...change, channel: "phone", fingerprint: estimate.fingerprint, idempotencyKey: randomUUID() };
+    const modified = await writer.result<IndividualOrder>("POST", path, update);
+    expect(modified.quote.lines[0].quantity).toBe(2);
+    expect((await reader.result<IndividualOrder>("POST", path, update)).revision).toBe(modified.revision);
+    expect((await reader.request("POST", path, { ...update, idempotencyKey: randomUUID() })).statusCode).toBe(409);
+  });
+
+  it("applica solo la conferma del titolare e rifiuta una proposta superata", async () => {
+    const storeId = "store-a";
+    const current = await writer.service.catalog(storeId, root);
+    await writer.service.saveStore(root, { ...store(), configurationRevision: current.configurationRevision,
+      orderSchedule: createDefaultWeeklyOrderSchedule() });
+    await pools[0].query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned)
+      VALUES ('staffing',$1,$2,'{}',$3,true)`, [operator.id, operator.email, storeId]);
+    const setup = await writer.readSettings();
+    expect(setup.canConfirmStaffing).toBe(true);
+    await writer.saveSettings({planning: {expected: setup.settings.planning!, value: {
+      ...defaultDeliveryPlanning(), enabled:true, staffing: {
+        lunch:{cooks:1,riders:1}, dinner:{cooks:2,riders:1}, split:960, vehicle:"car"
+      }
+    }}});
+    const { settings, orderSchedule } = await writer.readSettings();
+    const proposal = {expected: { settings, orderSchedule }, changes:[{date:"2030-01-02",meal:"dinner",riders:2}], confirmed:true};
+    const path = baseUrl + "/staffing";
+    expect((await writer.request("POST", path, proposal, root)).statusCode).toBe(403);
+    expect((await writer.request("POST", path, {...proposal, confirmed:false})).statusCode).toBe(400);
+    const applied = await writer.result<OperationalSetup>("POST", path, proposal);
+    expect(applied.settings.exceptions?.["2030-01-02"].meals?.dinner?.riders).toBe(2);
+    expect((await reader.request("POST", path, proposal)).statusCode).toBe(409);
   });
 });

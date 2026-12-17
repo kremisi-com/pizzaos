@@ -145,7 +145,13 @@ export interface OperationalBoard {
   runs: OperationalRun[];
 }
 
+export interface StaffingProposalConfirmation {
+  expected: { settings: OperationalSettings; orderSchedule: import("./individual-ordering").WeeklyOrderSchedule };
+  changes: { date: string; meal: Meal; riders: number }[];
+  confirmed: true;
+}
 export interface OperationalSetup {
+  canConfirmStaffing?: boolean;
   /** Read-only opening hours, owned by the store profile. */
   orderSchedule?: import("./individual-ordering").WeeklyOrderSchedule;
   demand?: {weekday:number;hour:number;service:string;requests:number;converted:number;alternatives:number;offers:number;excluded:number;failed:number;pending:number;expected:number|null}[];
