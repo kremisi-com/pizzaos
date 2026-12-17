@@ -42,6 +42,26 @@ describe("landing pubblicata", () => {
       hero.title,
     );
   });
+  it("dà precedenza all’immagine CMS sulla composizione della hero", () => {
+    const content = structuredClone(defaultSiteContent);
+    const hero = content.sections.find((section) => section.id === "hero")!;
+    hero.image = "/images/hero/pizza-margherita.png";
+    const html = renderToString(
+      <Showcase
+        content={content}
+        preview={false}
+        catalog={false}
+        origins={{ admin: "https://admin.example", client: "https://client.example" }}
+        seed="fixed"
+        campaignQuery=""
+        attribution={{ revision: 1, assignments: [] }}
+      />,
+    );
+    expect(html).toContain(hero.image);
+    expect(html).not.toContain("admin-dashboard.png");
+    expect(html).not.toContain("phone-mockup.png");
+    expect(html).not.toContain("delivery-card.png");
+  });
   it("calcola gli extra solo sul trasferito senza nascondere le perdite", () => {
     expect(savings([100, 20, 25, 50, 99, 1, 1])).toBe(51);
     expect(savings([100, 20, 25, 0, 49, 1, 1])).toBe(-49);
