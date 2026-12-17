@@ -26,9 +26,12 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
       { ...drink, id: "detail-meal", name: "Menu completo", productType: "meal", ingredients: {}, priceCents: 1200, pairingProductIds: [drink.id],
         meal: { steps: [{ id: "portata", name: "Portata", alternatives: [{ productId: "detail-pizza", priceCents: 0 }] },
           { id: "bibita", name: "Bibita", alternatives: [{ productId: drink.id, priceCents: 0 }] }] } }
-    ], sections: [{ id: "proposte", name: "Proposte", productIds: ["detail-pizza", sandwich.id, drink.id, "detail-meal"] }],
+    ], sections: [{ id: "proposte", name: "Proposte", productIds: ["detail-pizza", sandwich.id, drink.id, "detail-meal", "detail-custom"] }],
       pizzaCatalog: { doughs: [{ ...component("classico", "Classico"), ingredients: { dough: 1 } }],
-        bases: [component("rossa", "Rossa")], formats: [component("tonda", "Tonda")], toppings: [], formulas: [],
+        bases: [component("rossa", "Rossa")], formats: [component("tonda", "Tonda")], toppings: [],
+        formulas: [{ id: "detail-custom", name: "Pizza Basic", description: "", priceCents: 1000, available: true,
+          standardDoughId: "classico", standardBaseId: "rossa", standardFormatId: "tonda", doughIds: ["classico"],
+          baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], extraOffer: { quota: 3, percent: 50 } }],
         tastes: [{ id: "detail-pizza", name: "Pizza", description: "", priceCents: 800, available: true,
           standardDoughId: "classico", standardBaseId: "rossa", standardFormatId: "tonda", doughIds: ["classico"],
           baseIds: ["rossa"], formatIds: ["tonda"], toppingIds: [], includedToppingIds: [], pairingProductIds: [drink.id],
@@ -47,6 +50,24 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${clientOrigin}/ordina`);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const bar = page.getByRole("navigation", { name: "Scorri le categorie" });
+      await expect(bar.getByRole("link")).toHaveText(["Pizza custom", "Proposte"]);
+      await bar.getByRole("link", { name: "Pizza custom" }).click();
+      const basic = page.getByRole("button", { name: "Aggiungi Pizza Basic", exact: true });
+      await expect(basic).toHaveCount(1);
+      await expect(basic.locator("xpath=ancestor::section[1]/h3")).toHaveText("Pizza custom");
+      await expect(basic).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: testInfo.outputPath(`pizza-custom-${width}.png`) });
+    }
+    await page.getByRole("button", { name: "Aggiungi Pizza Basic", exact: true }).click();
+    const custom = page.getByRole("dialog", { name: "Pizza Basic" });
+    await custom.getByRole("button", { name: /^Extra/ }).and(custom.locator("[aria-expanded=false]")).click();
+    await custom.getByRole("button", { name: "Extra 0 escluso", exact: true }).click();
+    await custom.getByRole("button", { name: /Aggiungi al carrello/ }).click();
+    await expect(custom).toHaveCount(0);
     await expect(page.getByText("Abbinamenti consigliati", { exact: true })).toHaveCount(0);
     for (const name of ["Panino", "Pizza"]) {
       await page.getByRole("button", { name: `Aggiungi ${name}`, exact: true }).click();
@@ -255,6 +276,7 @@ test("schede coerenti, abbinamenti interni e personalizzazione delle fasi second
     const quoted = await quoting;
     expect(quoted.ok(), await quoted.text()).toBe(true);
     const quote = await quoted.json() as IndividualQuote;
+    expect(quote.lines.find(line => line.productId === "detail-custom")?.unitCents).toBe(1050);
     expect(quote.lines.find(line => line.productId === "detail-meal")).toMatchObject({ unitCents: 1200,
       composition: { mealSteps: [ { stepId: "portata", productId: "detail-pizza", removedIngredientIds: [] },
         { stepId: "bibita", productId: "detail-drink", notes: "Fredda", removedIngredientIds: [] } ] } });
