@@ -39,7 +39,6 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     setup: storeId => request(`${board(storeId)}/settings`),
     saveSettings: (storeId, patch) => request(`${board(storeId)}/settings`, "PATCH", patch),
     updateWork: (storeId, orderId, command) => request(`${board(storeId)}/orders/${id(orderId)}/work`, "POST", command),
-    depart: (storeId, command) => request(`${board(storeId)}/depart`, "POST", command),
     reschedule: (storeId, orderId, command) => request(`${board(storeId)}/orders/${id(orderId)}/reschedule`, "POST", command),
     previewIngredientRemoval: (storeId, ingredientId) => request(removal(storeId, ingredientId)),
     removeIngredient: (storeId, ingredientId, input) => request(removal(storeId, ingredientId), "POST", input),

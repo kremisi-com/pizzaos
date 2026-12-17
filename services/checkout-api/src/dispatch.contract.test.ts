@@ -14,7 +14,8 @@ import { phoneVerificationSchemaSql } from "./phone-verification";
 import { createOperationalServices, registerPilotExtensionRoutes } from "./pilot-extensions";
 import { cart, customer, fixture, operator, outsider, rider, root } from "./promotions/promotions.test-fixture";
 
-const actors = [customer, operator, outsider, rider, root];
+const actors = [customer, operator, outsider, rider, root, ...["last", "history-first", "history-second"].map(id =>
+  ({ id, email: `${id}@example.test`, name: id }))];
 const address = { text: "Via Roma 1", latitude: 45, longitude: 9 };
 const ordersUrl = "/v1/pilot/orders";
 const deliveryUrl = "/v1/pilot/rider/deliveries";
@@ -46,7 +47,7 @@ function client(services: Pick<Commerce, "analytics" | "delivery" | "service">) 
     return response.json<DeliveryRider>();
   }
   async function assign(id: string, riderId: string) {
-    const response = await request("PUT", orderUrl(id, "assignment"), { riderId });
+    const response = await request("PUT", orderUrl(id, "assignment"), { riderId, expectedRevision: (await order(id)).revision });
     expect(response.statusCode, response.body).toBe(204);
   }
   async function disable(id: string) {
@@ -68,7 +69,24 @@ function client(services: Pick<Commerce, "analytics" | "delivery" | "service">) 
     if (!order) throw new Error("Ordine di prova assente dalla coda della sede");
     return order;
   }
-  return { app, request, options, invite, assign, disable, dispatch, riderDeliveries, order };
+  async function depart(id: string, member: DeliveryRider) {
+    await assign(id, member.id);
+    const user = actors.find(actor => actor.email === member.email);
+    const url = "/v1/pilot/rider/stores/store-a";
+    const version = (await request("GET", url + "/load", undefined, user)).json<{ version: string }>().version;
+    const result = await request("POST", url + "/depart", { requestId: randomUUID(), expectedVersion: version, orderIds: [id] }, user);
+    expect(result.statusCode, result.body).toBe(204);
+    expect((await order(id)).status).toBe("out_for_delivery");
+  }
+  async function returnToStore(member: DeliveryRider) {
+    const user = actors.find(actor => actor.email === member.email);
+    const url = "/v1/pilot/rider/stores/store-a";
+    const load = (await request("GET", url + "/load", undefined, user)).json<import("@pizzaos/domain").RiderLoad>();
+    const response = await request("POST", url + "/availability", { riderId: member.id,
+      expectedVersion: load.availabilityVersion, expectedTrip: load.returningFrom, change: "return" }, user);
+    expect(response.statusCode, response.body).toBe(204);
+  }
+  return { app, request, depart, returnToStore, options, invite, assign, disable, dispatch, riderDeliveries, order };
 }
 
 function expectOrder(response: Response, status: IndividualOrder["status"]) {
@@ -140,13 +158,15 @@ describe("contratto HTTP di partenza della consegna", () => {
     const candidate = await ready(commerce, api);
     expect((await api.options(candidate.id)).suggestedRiderId).toBeNull();
 
-    for (const riderId of [first.id, last.id, null]) {
+    for (const member of [first, last, null]) {
       commerce.advance(60_000);
       const historical = await ready(commerce, api);
-      expectOrder(await api.dispatch(historical.id, riderId, null), "out_for_delivery");
+      if (member) await api.depart(historical.id, member);
+      else expectOrder(await api.dispatch(historical.id, null, null), "out_for_delivery");
       expectOrder(await api.request("POST", orderUrl(historical.id, "actions"), { action: "complete" }), "completed");
     }
     expect((await api.options(candidate.id)).suggestedRiderId).toBe(last.id);
+    await api.returnToStore(first);
     await api.assign(candidate.id, first.id);
     expect(await api.options(candidate.id)).toMatchObject({
       suggestedRiderId: first.id, assignment: { riderId: first.id, assignedAt: expect.any(String) },
@@ -179,7 +199,7 @@ describe("contratto HTTP di partenza della consegna", () => {
       .toMatchObject({ id: order.id, notes: "Citofono aggiornato dal cliente", revision: canonical.revision + 1 });
     expect(await api.options(order.id)).toMatchObject({ assignment: null, status: "out_for_delivery" });
     expect(await api.riderDeliveries()).toEqual([]);
-    expectError(await api.dispatch(order.id, alternative.id, null), 409, "invalid_transition");
+    expectError(await api.dispatch(order.id, alternative.id, null), 403, "forbidden");
     expect(await api.options(order.id)).toMatchObject({ assignment: null, status: "out_for_delivery" });
   });
 
@@ -216,7 +236,8 @@ describe("contratto HTTP di partenza della consegna", () => {
     await rejectRider(second.id, current.assignment);
     const assignment = current.assignment;
     if (!assignment) throw new Error("Il test richiede un rider assegnato");
-    expectOrder(await api.dispatch(order.id, first.id, { assignedAt: assignment.assignedAt, riderId: assignment.riderId }), "out_for_delivery");
+    expectError(await api.dispatch(order.id, first.id, assignment), 403, "forbidden");
+    await api.depart(order.id, first);
   });
 });
 
@@ -273,29 +294,19 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
 
   it("due conferme concorrenti producono una sola partenza coerente con rider, ordine e revisioni", async () => {
     const first = await writer.invite(rider.email, "Rider A");
-    const second = await writer.invite("second@example.test", "Rider B");
     const order = await ready(commerce, writer, false, "Nota cliente da conservare");
-    const before = await reader.options(order.id);
-    expect(before).toMatchObject({ status: "ready", assignment: null });
+    await writer.assign(order.id, first.id);
     const revisions = await orderRevisions();
-    expect(revisions).toMatchObject([{ scope_kind: "customer" }, { scope_kind: "store" }]);
-
-    const results = await Promise.all([
-      writer.dispatch(order.id, first.id, before.assignment), reader.dispatch(order.id, second.id, before.assignment),
-    ]);
-    expect(results.map(response => response.statusCode).sort()).toEqual([200, 409]);
-    const winner = results[0].statusCode === 200 ? 0 : 1;
-    const winnerRider = [first, second][winner];
-    const committed = expectOrder(results[winner], "out_for_delivery");
-    expect(committed).toMatchObject({ id: order.id, notes: "Nota cliente da conservare", revision: order.revision + 1 });
-    expect(await reader.options(order.id)).toMatchObject({
-      status: "out_for_delivery", assignment: { riderId: winnerRider.id, assignedAt: expect.any(String) },
-    });
+    const before = await reader.order(order.id);
+    const url = "/v1/pilot/rider/stores/store-a";
+    const expectedVersion = (await reader.request("GET", url + "/load", undefined, rider)).json<{version:string}>().version;
+    const results = await Promise.all([writer, reader].map(api => api.request("POST", url + "/depart",
+      { expectedVersion, requestId: randomUUID(), orderIds: [order.id] }, rider)));
+    expect(results.map(response => response.statusCode).sort()).toEqual([204, 409]);
+    expect(await reader.order(order.id)).toMatchObject({ status: "out_for_delivery", notes: "Nota cliente da conservare", revision: before.revision + 1 });
+    expect(await reader.options(order.id)).toMatchObject({ assignment: { riderId: first.id } });
     expect(await orderRevisions()).toEqual(revisions.map(row => ({ ...row, revision: row.revision + 1 })));
-    expect(await reader.riderDeliveries()).toHaveLength(winner === 0 ? 1 : 0);
-    if (winner === 0) {
-      expect(await reader.riderDeliveries()).toContainEqual(expect.objectContaining({ orderId: order.id, status: "out_for_delivery" }));
-    }
+    expect(await reader.riderDeliveries()).toContainEqual(expect.objectContaining({ orderId: order.id, status: "out_for_delivery" }));
   });
 
   it("un'assegnazione cambiata da un altro processo conserva lo stato e le revisioni durante il rifiuto", async () => {
@@ -319,16 +330,17 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
     const first = await writer.invite("history-first@example.test", "Rider storico A");
     const second = await writer.invite("history-second@example.test", "Rider storico B");
     const firstOrder = await ready(commerce, writer);
-    expectOrder(await writer.dispatch(firstOrder.id, first.id, null), "out_for_delivery");
+    await writer.depart(firstOrder.id, first);
     commerce.advance(60_000);
     const secondOrder = await ready(commerce, writer);
-    expectOrder(await writer.dispatch(secondOrder.id, second.id, null), "out_for_delivery");
+    await writer.depart(secondOrder.id, second);
     for (const id of [secondOrder.id, firstOrder.id]) {
       commerce.advance(60_000);
       expectOrder(await writer.request("POST", orderUrl(id, "actions"), { action: "complete" }), "completed");
     }
     commerce.advance(60_000);
     const manual = await ready(commerce, writer);
+    await writer.returnToStore(second);
     await writer.assign(manual.id, second.id);
     expectOrder(await writer.dispatch(manual.id, null, (await reader.options(manual.id)).assignment), "out_for_delivery");
     expectOrder(await writer.request("POST", orderUrl(manual.id, "actions"), { action: "complete" }), "completed");
@@ -341,7 +353,6 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
 
   it("un guasto prima del commit conserva ordine, assegnazione e revisioni, consentendo la stessa conferma dopo la rilettura", async () => {
     const assigned = await writer.invite("rollback-existing@example.test", "Rider assegnato");
-    const proposed = await writer.invite("rollback-proposed@example.test", "Rider proposto");
     const order = await ready(commerce, writer);
     await writer.assign(order.id, assigned.id);
     const before = await reader.options(order.id);
@@ -357,7 +368,7 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
     const failing = client(createOperationalServices({ ...commerce.options, repository }));
 
     try {
-      const response = await failing.dispatch(order.id, proposed.id, before.assignment);
+      const response = await failing.dispatch(order.id, null, before.assignment);
       expect(response.statusCode, response.body).toBeGreaterThanOrEqual(500);
       expect(beforeCommitReached).toBe(true);
     } finally { await failing.app.close(); }
@@ -365,7 +376,7 @@ describe.skipIf(!database)("partenza atomica su PostgreSQL", { timeout: 15_000 }
     expect(await reader.options(order.id)).toEqual(before);
     expect(await reader.order(order.id)).toEqual(canonical);
     expect(await orderRevisions()).toEqual(revisions);
-    expectOrder(await writer.dispatch(order.id, proposed.id, before.assignment), "out_for_delivery");
-    expect(await reader.options(order.id)).toMatchObject({ status: "out_for_delivery", assignment: { riderId: proposed.id } });
+    expectOrder(await writer.dispatch(order.id, null, before.assignment), "out_for_delivery");
+    expect(await reader.options(order.id)).toMatchObject({ status: "out_for_delivery", assignment: null });
   });
 });

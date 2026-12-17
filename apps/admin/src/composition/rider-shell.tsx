@@ -15,9 +15,13 @@ export function RiderShell() {
   const trackingApi = useMemo(() => createRiderTrackingApi(), []);
   const [session, setSession] = useState<RiderSession | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const state = usePilotUpdates(session?.actor ? [{ kind: "rider", id: "self" }] : [], () => setRefreshVersion(value => value + 1), true);
+  const [soundVersion, setSoundVersion] = useState(0);
+  const state = usePilotUpdates(session?.actor ? [{ kind: "rider", id: "self" }] : [], signals => {
+    if (signals.length) setSoundVersion(value => value + 1);
+    setRefreshVersion(value => value + 1);
+  }, true);
   return <><div className={styles.riderAccount}><div className={styles.riderBrand}><BrandLogo src={BRAND_ASSETS.mark} width={30} /><span>Area rider</span></div><SignOutButton allowDemo={false} /></div>
     {session?.actor && session.storeIds.length > 0 && state !== "live" && <p role="status">{state === "connecting" ? "Connessione agli aggiornamenti in corso" : "Aggiornamenti interrotti. Riprovo al ritorno della connessione."}</p>}
-    <RiderDeliveriesScreen api={api} trackingApi={trackingApi} loginUrl="/accesso?area=rider" refreshVersion={refreshVersion} onSessionChanged={setSession} />
+    <RiderDeliveriesScreen api={api} trackingApi={trackingApi} loginUrl="/accesso?area=rider" refreshVersion={refreshVersion} soundVersion={soundVersion} onSessionChanged={setSession} />
   </>;
 }

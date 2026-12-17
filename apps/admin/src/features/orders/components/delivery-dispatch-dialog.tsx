@@ -4,7 +4,7 @@ import type { DeliveryDispatchAction, DeliveryDispatchOptions, DeliveryDispatchO
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./delivery-dispatch-dialog.module.css";
 
-type Choice = string | null | undefined;
+type Choice = null | undefined;
 type State = { options: DeliveryDispatchOptions | null; choice: Choice; message: string; review: boolean };
 type Verification = { choice: string | null; message: string };
 const assignmentChanged = "L’assegnazione del rider è cambiata. Verifica la scelta e conferma di nuovo.";
@@ -65,11 +65,11 @@ export function DeliveryDispatchDialog({ api, orderId, refreshVersion, busy, onD
       }
       setState(previous => {
         const review = previous.review || Boolean(previous.options && !sameAssignment(previous.options.assignment, options.assignment));
-        const validChoice = previous.choice === null || options.riders.some(rider => rider.id === previous.choice);
+        const validChoice = previous.choice === null;
         return {
           options,
           review,
-          choice: previous.options ? validChoice ? previous.choice : undefined : options.suggestedRiderId ?? undefined,
+          choice: previous.options && validChoice ? null : undefined,
           message: options.status !== "ready" ? orderChanged
             : review ? assignmentChanged : completed?.message ?? "",
         };
@@ -84,7 +84,7 @@ export function DeliveryDispatchDialog({ api, orderId, refreshVersion, busy, onD
 
   const { options, choice, message } = state;
   const assignedRider = options?.riders.find(rider => rider.id === options.assignment?.riderId);
-  const valid = choice === null || options?.riders.some(rider => rider.id === choice);
+  const valid = choice === null;
   const blocked = busy || writing || loading || readFailed;
 
   async function confirm() {
@@ -112,16 +112,12 @@ export function DeliveryDispatchDialog({ api, orderId, refreshVersion, busy, onD
     <h2 id={title}>Avvia consegna</h2>
     {options?.status === "ready" && <fieldset className={styles.choices} disabled={blocked}>
       <legend>Rider</legend>
-      {options.riders.map(rider => <label key={rider.id}>
-        <input type="radio" name={title} checked={choice === rider.id}
-          onChange={() => setState(previous => ({ ...previous, choice: rider.id }))} />{rider.name}
-      </label>)}
       <label><input type="radio" name={title} checked={choice === null}
         onChange={() => setState(previous => ({ ...previous, choice: null }))} />Senza rider</label>
     </fieldset>}
     {loading && <p role="status">Caricamento…</p>}
     {message && <p role="alert">{message}</p>}
-    {state.review && options?.status === "ready" && <p>{assignedRider
+    {options?.status === "ready" && <p>{assignedRider
       ? `Rider assegnato: ${assignedRider.name}` : options.assignment ? "Rider assegnato" : "Non assegnato"}</p>}
     <div className={styles.actions}>
       <button type="button" className={styles.secondary} disabled={writing} onClick={onClose}>Annulla</button>

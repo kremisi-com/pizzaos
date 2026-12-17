@@ -1,0 +1,5 @@
+- [x] **delivery**: disponibilità, assegnazione stabile e pianificazione equa.
+- [x] **departure**: conferma del carico e rientro.
+- [x] **admin**: controllo gestore e webapp rider.
+- [x] **notifications**: invalidazioni, audio e push.
+- [ ] **verification**: prove concorrenti, browser, revisione e documentazione.

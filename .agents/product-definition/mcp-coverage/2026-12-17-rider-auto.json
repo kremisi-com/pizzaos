@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Assegnazione automatica del rider e conferma del carico",
+      "coverage": "panel",
+      "reason": "La partenza richiede il rider autenticato che verifica il carico dal dispositivo. Il gestore controlla disponibilità e assegnazioni nella sede. Restano isolati i comandi di collaudo sandbox.",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "0f33573b54920e6a35294844309983db810de9581e9fcccc7fe580774ea0630d"
+        },
+        {
+          "path": "apps/admin/src/composition/api/rider-delivery-api.ts",
+          "digest": "51943ac614358566a320b1f08b3c8c487524e5d238428ca454de55392132c7b1"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "ba2799f77eda129465a6b5653e37a9754304ad859e85e76151c8350f4ad75352"
+        },
+        {
+          "path": "apps/admin/src/composition/rider-shell.tsx",
+          "digest": "0fb35cb4da398f05e78346650e81c0b0a77e12720919b6d9bb0096c6a962c445"
+        },
+        {
+          "path": "apps/admin/src/composition/use-pilot-updates.ts",
+          "digest": "f2240d0d9e0694ba46c1626ecc8489e50f908c4a3048d1e0667f6674425bca71"
+        },
+        {
+          "path": "apps/admin/src/features/delivery-assignment-panel/index.tsx",
+          "digest": "ccdd5698140b055da2033b136c3545ea02a916abf6c1b0726ffb2c9c752149f2"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/delivery-dispatch-dialog.tsx",
+          "digest": "098a2e2a346a8837a106b166f21c936d04462797aef2c464dc6c818e59210c3d"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.tsx",
+          "digest": "c6e6564a513eb8e99f65009b83beb9894816f3fd5a7924f7b06b809b703e4b23"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-alerts.tsx",
+          "digest": "82a27f245ee92de61896f3bfcf08fbcdaa6bb29406cfc9e6d8900b5e60c5c3d2"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
+          "digest": "b3851f0f6d5918ddcac3bc30e621addc2592efdb309619c8a9ab4e711337bdd5"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries.module.css",
+          "digest": "36b2b1bad1aab2f10eb9e31d4fd9ca281d7e0d36d3668cdba396bea7d8eac825"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "5566cfd59544db951eee4d3bc30ed859caf9fe04139e312572cec1877f799023"
+        },
+        {
+          "path": "packages/domain/src/rider-deliveries.ts",
+          "digest": "d4dbe91a37121e26ecd38d935bb6ee78621fb0b0f192e6ffb1f263243a72152e"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/sender.ts",
+          "digest": "c66528b8ea31d877058369df57f06bece4ac885297c5385093c9847ac26983cb"
+        },
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "c38b7084ecb942109832c1f93ccd27ba0075f957f8a1940e516ab248a3ee4fca"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "cc825a8a35ffac5ea15152def98195fd3828c8b9881e4b90f142d7f424405003"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "ab47367521236473b095dff5c169f12308503df21262d67cdb19104516cb07b2"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/planner.ts",
+          "digest": "acd1934e9429a16cd99cd40a52f41d0260ae42c0b0f2d48b37baa139359a12f6"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board-http.ts",
+          "digest": "f9e3b3f1452417596e7935a46c40805c02b35507c71d52c83726b31e57345b0a"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "2d5544392792b815b3cdddb5fb00861fa3667c00472249fce73b6dfc0efa660e"
+        },
+        {
+          "path": "services/checkout-api/src/operational-planning.ts",
+          "digest": "f39fefe0703e6378feddae9d1897d0c5400065b8ed183dd0a116294b37afc76d"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/contract.ts",
+          "digest": "60681bae08eda3c928ed74b29580aa2dd2d7b40725836737899c309669dadc6f"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/http.ts",
+          "digest": "b0b89cdea04815342cea6be1c2ac4b111aabd3446a91abf0045123698d41041b"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/index.ts",
+          "digest": "1849bd98a5dbc0a4ccaaa1f9248fc7b1400269d0af783c80dedafd51dbcc33ef"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "506ce5da066e33c1a76d959b104593b6511115fe4563e93f33eab73a140df92f"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "3f105e21465e65f7a861665d8f29de0855f173e7730380db24a7e14c255e060b"
+        },
+        {
+          "path": "services/checkout-api/src/pilot-extensions.ts",
+          "digest": "b47edc61e3342a5938f947e957139b30c16a9d6146136f76f5bdaef4acd83d9c"
+        },
+        {
+          "path": "services/checkout-api/src/planning-time.ts",
+          "digest": "c8fa8dd8876bc8613ddd1ffb9cae4cbc8d734f7be6a7fe5fc16ffa3864ee675a"
+        }
+      ]
+    }
+  ]
+}

@@ -32,7 +32,7 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
   const [error, setError] = useState<"load" | "mutation" | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [selectedRiders, setSelectedRiders] = useState<Record<string, string>>({});
+  const [selectedRiders, setSelectedRiders] = useState<Record<string, { id: string; revision: number }>>({});
 
   useEffect(() => {
     alive.current = true;
@@ -73,6 +73,7 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
       await load();
       return alive.current;
     } catch {
+      if (alive.current) await load();
       if (alive.current) { setError("mutation"); showToast("Impossibile aggiornare le consegne.", "error"); }
       return false;
     } finally {
@@ -126,6 +127,15 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
       {riders.length === 0 ? <p>Nessun rider abilitato.</p> : <ul className={styles.list}>
         {riders.map((rider) => <li className={styles.rider} key={rider.id}>
           <div><strong>{rider.name}</strong><p>{rider.email}</p><span>{rider.active ? "Attivo" : "Disattivato"}</span></div>
+          {rider.active && api.availability && <div>
+            <p>{rider.unavailable ? "Indisponibile" : rider.returningFrom ? "In rientro" : "Disponibile"}</p>
+            {([rider.unavailable ? "available" : "unavailable", ...(rider.returningFrom ? ["return" as const] : [])] as const)
+              .map(change => <button key={change} type="button" disabled={disabled}
+                onClick={() => void mutate(() => api.availability!(storeId, { riderId: rider.id, change,
+                  expectedVersion: rider.availabilityVersion ?? null, expectedTrip: rider.returningFrom ?? null }))}>
+                {change === "return" ? "Conferma rientro" : change === "available" ? "Disponibile" : "Indisponibile"}
+              </button>)}
+          </div>}
           <button type="button" disabled={disabled} aria-label={`${rider.active ? "Disattiva" : "Riattiva"} ${rider.name}`}
             onClick={() => { void mutate(() => api.setRiderActive(storeId, rider.id, !rider.active)); }}>
             {rider.active ? "Disattiva" : "Riattiva"}
@@ -137,23 +147,25 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
         {actionableOrders.map((order) => {
           const assignment = assignments.find((item) => item.orderId === order.id);
           const assigned = riders.find((rider) => rider.id === assignment?.riderId);
-          const selection = activeRiders.some((rider) => rider.id === selectedRiders[order.id]) ? selectedRiders[order.id] : "";
+          const candidates = activeRiders.filter(rider => order.status === "out_for_delivery" || !rider.unavailable && !rider.returningFrom);
+          const draft = selectedRiders[order.id];
+          const selection = candidates.some(rider => rider.id === draft?.id) && draft.revision === order.revision ? draft.id : "";
           return <li className={styles.order} key={order.id}>
             <strong>Ordine {order.id}</strong>
             <p>{order.contact.name} · {order.cart.address?.text ?? "Indirizzo non disponibile"}</p>
-            <p>{assigned ? `Rider assegnato: ${assigned.name}` : "Non assegnato"}</p>
+            <p>{assigned ? `Rider assegnato: ${assigned.name}` : "In attesa di rider"}</p>
             {assignment?.issue && <div className={styles.issue}><strong>Consegna da risolvere</strong><p>{assignment.issue.note}</p></div>}
             <div className={styles.form}>
               <div className={styles.field}>
                 <label htmlFor={`${id}-${order.id}`}>Rider per ordine {order.id}</label>
                 <select id={`${id}-${order.id}`} value={selection} disabled={disabled || activeRiders.length === 0}
-                  onChange={(event) => setSelectedRiders((current) => ({ ...current, [order.id]: event.target.value }))}>
+                  onChange={(event) => setSelectedRiders((current) => ({ ...current, [order.id]: { id: event.target.value, revision: order.revision } }))}>
                   <option value="">Seleziona rider</option>
-                  {activeRiders.map((rider) => <option value={rider.id} key={rider.id}>{rider.name}</option>)}
+                  {candidates.map((rider) => <option value={rider.id} key={rider.id}>{rider.name}</option>)}
                 </select>
               </div>
               <button className={styles.primary} type="button" disabled={disabled || !selection} aria-label={`Assegna per ordine ${order.id}`}
-                onClick={() => { void mutate(() => api.assign(order.id, selection)); }}>Assegna</button>
+                onClick={() => { void mutate(() => api.assign(order.id, selection, draft.revision)); }}>Assegna</button>
             </div>
           </li>;
         })}

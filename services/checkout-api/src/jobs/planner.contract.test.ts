@@ -12,6 +12,18 @@ function pendingOrder(reservationExpiresAt = "2026-11-30T12:10:00.000Z") {
 }
 
 describe("durable job planner public contract", () => {
+  it("pianifica il prossimo confine di turno solo per consegne pronte", () => {
+    const order = { id: "order-a", storeId: "store-a", status: "ready", cart: { mode: "delivery" } };
+    const settings = { planning: { enabled: true }, exceptions: { "2026-11-30": { shifts: [{ from: 790, until: 850 }] } } };
+    const input = { ...orderSnapshot(order), stores: { "store-a": { timeZone: "Europe/Rome", operationalSettings: settings } } };
+    expect(planRuntimeJobs(input, now)).toMatchObject([{ kind: "order", entityId: "order-a", dueAt: "2026-11-30T12:10:00.000Z" }]);
+    order.cart.mode = "pickup";
+    expect(planRuntimeJobs(input, now)).toEqual([]);
+    order.cart.mode = "delivery";
+    order.status = "out_for_delivery";
+    expect(planRuntimeJobs(input, now)).toEqual([]);
+  });
+
   it("does not manufacture work for empty state", () => {
     expect(planRuntimeJobs({}, now)).toEqual([]);
   });

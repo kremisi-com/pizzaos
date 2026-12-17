@@ -81,6 +81,38 @@ function fixture(config: typeof configuration | null = configuration) {
   };
 }
 
+it("avvisa il rider dopo l’assegnazione e scarta notifiche superate senza dati cliente", async () => {
+  const f = fixture();
+  const riderContext = { ...context, rider: true };
+  await expect(f.service.subscribe(riderContext, store.id, subscription())).rejects.toMatchObject({ code: "forbidden" });
+  type State = import("./delivery/delivery-service").DeliveryOrderingState;
+  await f.memory.transact((state: State) => {
+    state.delivery = { riders: { r: { id: "r", storeId: store.id, active: true, name: buyer.name, email: buyer.email } }, assignments: {}, issues: {} };
+  });
+  const { id } = await f.service.subscribe(riderContext, store.id, subscription());
+  const assign = (assignedAt: string) => f.repository.transact((state: State) => {
+    const item = state.orders["push-order"];
+    item.status = "ready";
+    item.cart.mode = "delivery";
+    item.revision++;
+    state.delivery!.assignments[item.id] = { orderId: item.id, riderId: "r", assignedAt };
+  });
+  await assign("2026-11-30T12:01:00Z");
+  await f.service.dispatchFor(id);
+  await f.service.dispatchFor(id);
+  expect(f.sent).toHaveLength(1);
+  expect(f.sent[0].payload).toMatchObject({ title: "Nuova consegna assegnata", body: "", orderId: "" });
+  await assign("2026-11-30T12:02:00Z");
+  await f.service.unsubscribe(riderContext, store.id, subscription().endpoint);
+  await f.service.subscribe(riderContext, store.id, subscription());
+  await f.service.dispatchFor(id);
+  expect(f.sent).toHaveLength(1);
+  await assign("2026-11-30T12:03:00Z");
+  await f.memory.transact((state: State) => { delete state.delivery!.assignments["push-order"]; });
+  await f.service.dispatchFor(id);
+  expect(f.sent).toHaveLength(1);
+});
+
 describe("order push public contract", () => {
   it("reports configuration for only this endpoint, session, origin and store", async () => {
     const f = fixture();

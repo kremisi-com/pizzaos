@@ -2,7 +2,7 @@
 
 import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type {
-  DeliveryDispatchOptionsApi, IndividualAction, IndividualSlot, OperationalBoard, OperationalBoardOrder, OperationalRun,
+  DeliveryDispatchOptionsApi, IndividualAction, IndividualSlot, OperationalBoard, OperationalBoardOrder,
   OperationalWorkView
 } from "@pizzaos/domain";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -13,7 +13,6 @@ import { OrderAudio } from "./order-audio";
 type View = "active" | "acceptance" | "ready" | "later";
 type Selection =
   | { kind: "order"; id: string }
-  | { kind: "departure"; run: OperationalRun; version: string }
   | { kind: "reschedule"; row: OperationalBoardOrder };
 
 const laterAfter = 15 * 60_000;
@@ -36,13 +35,12 @@ export interface OperationalBoardViewProps {
   dispatchVersion: number;
   onAction(orderId: string, input: IndividualAction): Promise<void>;
   onWork(row: OperationalBoardOrder, work: OperationalWorkView): Promise<boolean>;
-  onDeparture(run: OperationalRun, version: string): Promise<boolean>;
   onReschedule(row: OperationalBoardOrder, slotId: string): Promise<boolean>;
   message: string;
 }
 
 export function OperationalBoardView({
-  board, departmentsFromBoard, slots, rulesHref, busy, canWrite, onWork, onAction, onDeparture, onReschedule, dispatchApi, dispatchVersion,
+  board, departmentsFromBoard, slots, rulesHref, busy, canWrite, onWork, onAction, onReschedule, dispatchApi, dispatchVersion,
   message, storeId
 }: OperationalBoardViewProps) {
   const [department, setDepartment] = useState("");
@@ -79,10 +77,8 @@ export function OperationalBoardView({
   const buttonBusy = busy || !canWrite;
   const toAccept = board.orders.filter(waiting);
   const toDeliver = board.orders.filter(row => row.order.status === "ready");
-  const readyOrders = new Set(toDeliver.map(row => row.order.id));
   const activeGroups = new Set(board.orders.flatMap(row => row.work
     .filter(task => task.state === "started").map(task => task.capacityGroup)));
-  const canDepart = (run: OperationalRun) => !run.riderBusy && run.orderIds.length > 0 && run.orderIds.every(id => readyOrders.has(id));
   const completed = departmentId ? rows.filter(row => visibleWork(row).every(task => task.state === "ready")) : [];
   const completedIds = new Set(completed.map(row => row.order.id));
   const later = rows.filter(row => active(row) && !completedIds.has(row.order.id) && isLater(row));
@@ -97,7 +93,6 @@ export function OperationalBoardView({
     previousGrid.current = { view, departmentId, ids: ordered.map(row => row.order.id) };
   }, [departmentId, ordered, view]);
   const selectedOrder = selection?.kind === "order" ? board.orders.find(row => row.order.id === selection.id) : undefined;
-  const selectedRun = selection?.kind === "departure" ? board.runs.find(run => run.id === selection.run.id) : undefined;
   const toggle = (next: View) => { setPinnedRows(null); setView(view === next ? "active" : next); };
 
   return <>
@@ -121,7 +116,6 @@ export function OperationalBoardView({
 
     {view === "ready" && board.runs.length > 0 && <div className={styles.runs} aria-label="Giri suggeriti">
       {board.runs.map(run => {
-        const ready = canDepart(run);
         return <div key={run.id} className={styles.run}>
           <div><strong>{run.riderName}</strong> · {run.orderIds.map(shortId).join(" · ")}
             <p>Partenza prevista alle {time(run.departureAt)}{run.estimated && " · Tempi stimati"}
@@ -129,8 +123,6 @@ export function OperationalBoardView({
             </p>
             {run.riderBusy && <p>Il rider ha ancora consegne in corso.</p>}
           </div>
-          <button type="button" className={styles.button} disabled={buttonBusy || !ready}
-            onClick={() => setSelection({ kind: "departure", run, version: board.version })}>Conferma partenza</button>
         </div>;
       })}
     </div>}
@@ -162,13 +154,6 @@ export function OperationalBoardView({
         timeZone={board.timeZone} busy={buttonBusy} action={onAction} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
         workManaged={selectedOrder.work.length > 0} />
         : <p>L’ordine è uscito dalla coda.</p>}
-    </BoardDialog>}
-    {selection?.kind === "departure" && <BoardDialog title="Conferma partenza" busy={busy} close={() => setSelection(null)}>
-      <p>{selection.run.riderName} · {selection.run.orderIds.map(shortId).join(" · ")}</p>
-      {message && <p role="alert">{message}</p>}
-      {selection.version !== board.version && <p role="status">Il giro è cambiato. Chiudi e verifica le nuove tappe.</p>}
-      <button className={styles.primary} type="button" disabled={buttonBusy || selection.version !== board.version || !selectedRun || !canDepart(selectedRun)}
-        onClick={() => void onDeparture(selection.run, selection.version).then(done => { if (done) setSelection(null); })}>Avvia consegna</button>
     </BoardDialog>}
     {selection?.kind === "reschedule" && <BoardDialog title="Conferma nuovo orario" busy={busy} close={() => setSelection(null)}>
       <label className={styles.field}>Nuova fascia
@@ -229,6 +214,7 @@ function OrderCard({ row, work, activeGroups, now, time, busy, onOpen, onWork, o
         : window.slotStartsAt && <> {order.cart.mode === "pickup" ? "Ritiro alle" : "Fascia dalle"} <strong>{time(window.slotStartsAt)}</strong></>}
       </span>
     </div>
+    {row.assignedRiderName !== undefined && <p className={styles.cardStatus}>{row.assignedRiderName ?? "In attesa di rider"}</p>}
     {row.usesRoadTimes && <GoogleMapsCredit />}
     {row.risk ? <div className={styles.cardStatus}>
       <span className={styles.warning}>{row.risk === "late" ? "Rischio di ritardo" : "Giro non disponibile"}</span>
