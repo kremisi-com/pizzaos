@@ -1,2 +1,2 @@
-- [ ] **site**: pubblicare e ripristinare la landing dal super admin, provare le simulazioni e misurare contatti e conversioni.
+- [x] **site**: pubblicare e ripristinare la landing dal super admin, provare le simulazioni e misurare contatti e conversioni.
 - [ ] **billing**: applicare la prova per sede sui piani attivabili e conservare la storia commerciale.

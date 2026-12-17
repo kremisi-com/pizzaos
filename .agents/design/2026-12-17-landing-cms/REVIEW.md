@@ -20,3 +20,8 @@ Il riesame finanziario ha individuato incassi durante proroghe lunghe, eventi fu
 ## Attività prima dell’apertura commerciale
 
 Completare i diritti e i consumi nei rispettivi servizi, la gestione del passaggio fra piani Stripe dopo la conversione, le regole di recupero ed export e la verifica delle disponibilità effettive prima dell'apertura commerciale. In particolare la voce ordini al telefono e al banco è programmata per il lancio in Essential. Il piano operativo della domanda ne possiede la realizzazione. Nessun aggiornamento dello stato di produzione o del foglio di confronto sulla sola base di prove locali.
+## Riscontro sulla PR 19
+
+Il [primo controllo GitHub](https://github.com/kremisi-com/pizzaos/actions/runs/49952121221) su 15f665d4 ha superato i gate e le build. Web 1953 test e 10 percorsi pilota superati. API 2286 superati, 14 saltati nelle integrazioni di piattaforma e telemetria warehouse. Nel database locale mancava il ruolo limitato. Ripetendo il controllo con il ruolo predisposto come in CI, 62 verifiche di schema su 63 sono riuscite. Il controllo della migrazione ripetuta oltrepassa localmente la finestra di due secondi, superata in CI. Interrotte le esecuzioni locali estese superate dalla verifica sulla revisione pubblicata.
+
+CodeQL ha rilevato un limite mancante nella fixture Fastify delle credenziali della landing. La fixture usa ora il plugin di limitazione e una prova del rifiuto 429 con lo stesso indirizzo. I casi validi e negati usano origini di rete distinte. Otto test CMS superati localmente, insieme a lint mirato e typecheck del servizio. Nessuna modifica alle route applicative in questa correzione.

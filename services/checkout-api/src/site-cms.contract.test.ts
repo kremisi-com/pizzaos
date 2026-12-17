@@ -2,6 +2,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import Fastify from "fastify";
+import rateLimit from "@fastify/rate-limit";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defaultSiteContent, type SiteConsole, type SiteSnapshot } from "@pizzaos/domain";
@@ -88,6 +89,7 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     const key = createHmac("sha256", secret).update("pizzaos:site-proxy:v1").digest("hex");
     const headers = { "x-pizzaos-origin": origin, "x-pizzaos-proxy-secret": key };
     const server = Fastify();
+    await server.register(rateLimit, { max: 1, timeWindow: 60_000 });
     server.addHook("onRequest", async (req, reply) => {
       if (!auth.authorizeProxy(req)) return reply.code(403).send();
     });
@@ -98,12 +100,36 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     try {
       expect((await server.inject({ url: "/v1/site", headers })).statusCode).toBe(200);
       for (const path of ["/v1/site/events", "/v1/site/leads"])
-        expect((await server.inject({ url: path, method: "POST", headers })).statusCode).toBe(200);
+        expect(
+          (
+            await server.inject({
+              url: path,
+              method: "POST",
+              remoteAddress: path.endsWith("events") ? "127.0.0.5" : "127.0.0.6",
+              headers,
+            })
+          ).statusCode,
+        ).toBe(200);
       for (const path of [url, "/v1/site/events"])
-        expect((await server.inject({ url: path, headers })).statusCode).toBe(403);
+        expect(
+          (
+            await server.inject({
+              url: path,
+              remoteAddress: path === url ? "127.0.0.3" : "127.0.0.4",
+              headers,
+            })
+          ).statusCode,
+        ).toBe(403);
       expect(
-        (await server.inject({ url: "/v1/site", headers: { ...headers, cookie: "session=x" } })).statusCode,
+        (
+          await server.inject({
+            url: "/v1/site",
+            remoteAddress: "127.0.0.2",
+            headers: { ...headers, cookie: "session=x" },
+          })
+        ).statusCode,
       ).toBe(403);
+      expect((await server.inject({ url: "/v1/site", headers })).statusCode).toBe(429);
     } finally {
       await server.close();
     }
