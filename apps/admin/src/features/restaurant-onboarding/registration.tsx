@@ -7,6 +7,7 @@ import { BrandLogo, Button } from "@pizzaos/ui";
 import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { errorMessage, formatDate, formatMoney, openStripePage } from "./presentation";
+import layout from "./registration.module.css";
 import styles from "./restaurant-onboarding.module.css";
 
 export interface RegistrationActions {
@@ -118,65 +119,84 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
   }
 
   const registration = additional ? null : view?.registration;
-  return <main className={styles.registration}>
-    <header className={styles.registrationHeader}>
-      <div className={styles.brand}><BrandLogo src={BRAND_ASSETS.logo} width={156} /></div>
-      <SignOutButton allowDemo={false} />
-    </header>
-    <section className={styles.card}>
-      <h1>Registra la tua pizzeria</h1>
-      {(readError || error) && <p className={styles.error} role="alert">{readError || error}</p>}
-      {reconciling && readError && <Button type="button" onClick={() => {
-        setReadError("");
-        setRefresh(count => count + 1);
-      }}>Riprova</Button>}
-      {!view && (readError ? <Button type="button" onClick={() => { setReadError(""); setRefresh(count => count + 1); }}>Riprova</Button>
-        : <p role="status">Caricamento della registrazione…</p>)}
-      {view && !registration && <form className={styles.fields} onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <div className={styles.formGrid}>
-          {fields.map(field => <label key={field.name}>{field.label}
-            <input name={field.name} value={details[field.name]} type={field.name === "phone" ? "tel" : "text"}
-              maxLength={field.limit} autoComplete={field.autoComplete} required disabled={pending}
-              onChange={event => setDetails(current => ({ ...current, [field.name]: event.target.value }))} />
-          </label>)}
+  return <main className={layout.page}>
+    <div className={layout.panel}>
+      <div className={layout.brand}>
+        <BrandLogo src={BRAND_ASSETS.logo} width={242} />
+      </div>
+      <section className={layout.content}>
+        <div className={layout.exit}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" /></svg>
+          <SignOutButton allowDemo={false} />
         </div>
-        {view.offer && <fieldset className={styles.fields}>
-          <legend>Piano della sede</legend>
-          {view.offer.plans.map(option => <label key={option.id}>
-            <input type="radio" name="plan" value={option.id} checked={plan === option.id} disabled={pending}
-              onChange={() => setPlan(option.id)} /> {option.name} · {formatMoney(option.cents)} al mese
-          </label>)}
-          <p>{view.offer.months} mesi gratuiti dalla registrazione della sede. Nessuna carta richiesta.</p>
-        </fieldset>}
-        <Button type="submit" disabled={pending || Boolean(view.offer && !view.offer.plans.some(option => option.id === plan))}>
-          {pending ? "Invio in corso…" : view.offer ? "Inizia la prova gratuita" : "Continua al piano"}
-        </Button>
-      </form>}
-      {view?.trialRequestId && registration && !registration.storeId &&
-        <Button type="button" disabled={pending} onClick={() => void submit(false, true)}>Riprendi la registrazione</Button>}
-      {view && !view.trialRequestId && registration && stage !== "preparation" && <>
-        <p>{registration.details.restaurantName} · {registration.email}</p>
-        <div className={styles.plan}>
-          <h2>{view.plan.name}</h2>
-          <p><strong>{formatMoney(view.plan.amountCents)}</strong> al mese</p>
-          <p>Il primo addebito avviene al pagamento e l’abbonamento si rinnova automaticamente ogni mese.</p>
-        </div>
-        {stage === "payment_pending" && <p role="status">In attesa della conferma del pagamento da Stripe.</p>}
-        <Button type="button" disabled={pending} onClick={() => void submit(true)}>
-          {pending ? "Apertura di Stripe…" : stage === "payment_pending" ? "Riprendi il pagamento" : "Vai al pagamento"}
-        </Button>
-      </>}
-      {registration && stage === "preparation" && <div className={styles.fields}>
-        {view?.trialEndsAt ? <p role="status">{registration.details.restaurantName} · {view.plan.name} · Fine prova il {formatDate(view.trialEndsAt)}.</p>
-          : <p role="status">Pagamento confermato. Puoi preparare {registration?.details.restaurantName} e collegare Stripe per gli ordini.</p>}
-        {registration?.storeId && <a className={styles.primaryLink}
-          href={`/operazioni/integrazioni?${new URLSearchParams({ sede: registration.storeId })}`}>Continua con Stripe</a>}
-        {view?.offer && <Button type="button" variant="secondary" onClick={() => {
-          setDetails({ ...registration.details, restaurantName: "", address: "" });
-          setAdditional(true);
-          setError("");
-        }}>Registra un’altra sede</Button>}
-      </div>}
-    </section>
+        <h1>Registra la tua pizzeria</h1>
+        {(readError || error) && <p className={styles.error} role="alert">{readError || error}</p>}
+        {reconciling && readError && <Button type="button" onClick={() => {
+          setReadError("");
+          setRefresh(count => count + 1);
+        }}>Riprova</Button>}
+        {!view && (readError ? <Button type="button" onClick={() => { setReadError(""); setRefresh(count => count + 1); }}>Riprova</Button>
+          : <p role="status">Caricamento della registrazione…</p>)}
+        {view && !registration && <form className={layout.form} onSubmit={event => { event.preventDefault(); void submit(); }}>
+          <div className={styles.formGrid}>
+            {fields.map(field => <label key={field.name}>{field.label}
+              <span className={layout.control}>
+                {field.name === "address" && <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2" />
+                </svg>}
+                <input name={field.name} value={details[field.name]} type={field.name === "phone" ? "tel" : "text"}
+                  maxLength={field.limit} autoComplete={field.autoComplete} required disabled={pending}
+                  onChange={event => setDetails(current => ({ ...current, [field.name]: event.target.value }))} />
+              </span>
+            </label>)}
+          </div>
+          {view.offer && <fieldset className={layout.offer}>
+            <legend>Piano della sede</legend>
+            <div className={layout.options}>
+              {view.offer.plans.map(option => <label key={option.id}>
+                <input type="radio" name="plan" value={option.id} checked={plan === option.id} disabled={pending}
+                  onChange={() => setPlan(option.id)} />
+                <span><strong>{option.name}</strong>{formatMoney(option.cents)} al mese</span>
+              </label>)}
+            </div>
+            <p>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-4 12 8c7-12 11 0 0 0Z" />
+              </svg>
+              {view.offer.months} mesi gratuiti dalla registrazione della sede. Nessuna carta richiesta.
+            </p>
+          </fieldset>}
+          <Button type="submit" disabled={pending || Boolean(view.offer && !view.offer.plans.some(option => option.id === plan))}>
+            {pending ? "Invio in corso…" : view.offer ? "Inizia la prova gratuita" : "Continua al piano"}
+            {!pending && <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7" /></svg>}
+          </Button>
+        </form>}
+        {view?.trialRequestId && registration && !registration.storeId &&
+          <Button type="button" disabled={pending} onClick={() => void submit(false, true)}>Riprendi la registrazione</Button>}
+        {view && !view.trialRequestId && registration && stage !== "preparation" && <>
+          <p>{registration.details.restaurantName} · {registration.email}</p>
+          <div className={styles.plan}>
+            <h2>{view.plan.name}</h2>
+            <p><strong>{formatMoney(view.plan.amountCents)}</strong> al mese</p>
+            <p>Il primo addebito avviene al pagamento e l’abbonamento si rinnova automaticamente ogni mese.</p>
+          </div>
+          {stage === "payment_pending" && <p role="status">In attesa della conferma del pagamento da Stripe.</p>}
+          <Button type="button" disabled={pending} onClick={() => void submit(true)}>
+            {pending ? "Apertura di Stripe…" : stage === "payment_pending" ? "Riprendi il pagamento" : "Vai al pagamento"}
+          </Button>
+        </>}
+        {registration && stage === "preparation" && <div className={styles.fields}>
+          {view?.trialEndsAt ? <p role="status">{registration.details.restaurantName} · {view.plan.name} · Fine prova il {formatDate(view.trialEndsAt)}.</p>
+            : <p role="status">Pagamento confermato. Puoi preparare {registration?.details.restaurantName} e collegare Stripe per gli ordini.</p>}
+          {registration?.storeId && <a className={styles.primaryLink}
+            href={`/operazioni/integrazioni?${new URLSearchParams({ sede: registration.storeId })}`}>Continua con Stripe</a>}
+          {view?.offer && <Button type="button" variant="secondary" onClick={() => {
+            setDetails({ ...registration.details, restaurantName: "", address: "" });
+            setAdditional(true);
+            setError("");
+          }}>Registra un’altra sede</Button>}
+        </div>}
+      </section>
+    </div>
   </main>;
 }
