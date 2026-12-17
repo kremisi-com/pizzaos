@@ -84,7 +84,10 @@ async function setup(published = true, adoption = false) {
     const preview = await convertOrderingStorage(writer, { apply: false, environment: "test" });
     await convertOrderingStorage(writer, { apply: true, environment: "test", expectedSourceHash: preview.sourceHash });
     await activateOrderingEntityStorage(writer, { environment: "test", expectedSourceHash: preview.sourceHash, writersStopped: true });
-    const paidThrough = published ? "2026-12-17T09:00:00.000Z" : new Date(Date.now() + 7 * 86_400_000).toISOString();
+    // Publication checks use the wall clock, while existing orders use the mocked Date.now().
+    const paidThrough = published
+      ? "2026-12-17T09:00:00.000Z"
+      : new Date(new Date().getTime() + 7 * 86_400_000).toISOString();
     await writer.query(`INSERT INTO pizzaos_restaurant_onboarding
       (id,owner_id,owner_email,details,store_id,provisioned,paid_initial,billing_allowed_until,connect_account_id,connect_ready,
        published_at,subscription_status,renews,period_ends_at,connect_status)
