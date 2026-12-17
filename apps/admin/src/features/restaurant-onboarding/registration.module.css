@@ -1,0 +1,180 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(12px, 3vw, 48px);
+  color: var(--pizzaos-color-foreground);
+  background: var(--pizzaos-color-background);
+}
+
+.page, .page * { box-sizing: border-box; }
+
+.panel {
+  display: grid;
+  grid-template-columns: 37% minmax(0, 1fr);
+  width: min(1120px, 100%);
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--pizzaos-color-background-accent);
+  box-shadow: 0 6px 32px rgb(61 36 15 / 12%), 0 1px 5px rgb(61 36 15 / 8%);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 40px;
+  background: var(--pizzaos-brand-navy);
+}
+
+.brand img { width: 58%; margin-left: 10%; }
+
+.brand::after {
+  content: "";
+  flex: 1;
+  min-height: 240px;
+  background: url("/images/registration.webp") center / contain no-repeat;
+}
+
+.content {
+  padding: 18px clamp(24px, 3vw, 36px) 36px;
+  overflow-wrap: anywhere;
+}
+
+.content h1 {
+  margin: 0 0 24px;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  line-height: 1.2;
+}
+
+.content svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.exit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin-left: auto;
+}
+
+.exit svg { position: absolute; pointer-events: none; }
+.exit button {
+  min-height: 44px;
+  padding: 0 0 0 30px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.exit:hover { color: var(--pizzaos-color-primary); }
+
+.form { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.form label { min-width: 0; }
+.control { position: relative; min-width: 0; }
+.form .control input {
+  min-width: 0;
+  min-height: 46px;
+  font-size: 1rem;
+  font-weight: 400;
+  border-color: color-mix(in srgb, currentColor 20%, var(--pizzaos-color-border));
+}
+
+.control svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--pizzaos-color-foreground-muted);
+  pointer-events: none;
+}
+
+.control svg + input { padding-left: 42px; }
+
+.offer { min-width: 0; margin: 0; padding: 0; border: 0; }
+.offer legend { padding: 0; margin-bottom: 10px; font-weight: 700; }
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+
+.options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, var(--pizzaos-color-border));
+  border-radius: var(--pizzaos-radius-control);
+  padding: 12px 18px;
+  cursor: pointer;
+}
+
+.options input {
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 4px;
+  accent-color: var(--pizzaos-color-primary);
+  cursor: inherit;
+}
+
+.options strong { display: block; font-size: 1.2rem; }
+.options label:hover { border-color: var(--pizzaos-color-primary); }
+.options label:has(:checked) {
+  border-color: var(--pizzaos-color-primary);
+  box-shadow: inset 0 0 0 1px var(--pizzaos-color-primary);
+  background: var(--pizzaos-color-primary-soft);
+}
+
+.content button:focus-visible {
+  outline: 3px solid var(--pizzaos-color-focus);
+  outline-offset: 3px;
+}
+
+.offer p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  color: var(--pizzaos-color-foreground-muted);
+  font-size: .94rem;
+}
+
+.offer svg { color: var(--pizzaos-color-primary); }
+.form button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  font-size: 1.125rem;
+}
+
+.form button:disabled, .options label:has(:disabled) { opacity: .65; }
+
+@media (max-width: 850px) {
+  .panel { grid-template-columns: minmax(0, 1fr); max-width: 660px; border-radius: 18px; }
+  .brand { flex-direction: row; align-items: center; padding: 0 16px 0 24px; }
+  .brand img { width: min(55%, 190px); margin: 0; }
+  .brand::after { min-height: 0; height: clamp(88px, 18vw, 120px); background-position: right center; }
+  .content { padding: 4px 20px 24px; }
+}
+
+@media (max-width: 540px) {
+  .content { padding-inline: 16px; }
+  .content h1 { margin-bottom: 18px; }
+  .options { gap: 10px; }
+  .form button { font-size: 1rem; }
+  .offer p { align-items: flex-start; }
+}
