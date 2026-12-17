@@ -8,12 +8,16 @@
       "tools": [],
       "changes": [
         {
-          "path": "apps/landing/src/features/showcase/player.tsx",
-          "digest": "da9e21dfcb86b63e44ec8ccbff28f2d6b24802a42fc2e85b4bc5baa3c1504b99"
-        },
-        {
           "path": "apps/landing/src/features/showcase/showcase.css",
           "digest": "877c5dd53db2b37f31f6a3749449140952c2f750261041049ca1fa74518f1a33"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/player.tsx",
+          "digest": "a9f776bc5cb8a04390e078306836a33713bc5e102ed270122b4e3c8589fd111e"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "3989e3c4a1fce76b5b1681ad3f76c3d2c1161aa5741bd55186ab9f6259cfdf5f"
         }
       ]
     }

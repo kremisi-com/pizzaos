@@ -50,13 +50,20 @@ export function Player({ Scene, steps = 3 }: { Scene: Scene; steps?: number }) {
     }, restart ? 3000 : 1550);
     return () => clearTimeout(timer);
   }, [step, steps, visible, reduced, keyboardFocus, interaction]);
+  function interact() {
+    setInteraction((value) => value + 1);
+  }
   return (
     <div ref={host} className="stage">
       <div
         key={run}
-        onFocusCapture={(event) => setKeyboardFocus(event.target.matches(":focus-visible"))}
+        onFocusCapture={(event) =>
+          setKeyboardFocus(event.target.matches(":focus-visible"))
+        }
+        onKeyDownCapture={() => setKeyboardFocus(true)}
         onBlurCapture={() => setKeyboardFocus(false)}
-        onClickCapture={() => setInteraction((value) => value + 1)}
+        onClickCapture={interact}
+        onChangeCapture={interact}
       >
         <Scene step={step} />
       </div>

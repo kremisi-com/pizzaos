@@ -67,4 +67,30 @@ test("landing ripete le animazioni dopo tre secondi senza barra", async ({ page 
   await expect(last).toBeVisible();
   await page.clock.runFor(1);
   await expect(last).toBeHidden();
+
+  const slider = page.locator(".capacity .stage input").first();
+  await slider.scrollIntoViewIfNeeded();
+  await page.locator(".capacity .stage input").nth(1).press("Shift+Tab");
+  await expect(slider).toBeFocused();
+  await slider.press("End");
+  await expect(slider).toHaveValue("6");
+  await page.clock.runFor(4000);
+  await expect(slider).toHaveValue("6");
+  await slider.blur();
+  await page.clock.runFor(3000);
+  await expect(slider).toHaveValue("2");
+
+  const fiscal = page.locator(".fiscal .stage");
+  await fiscal.scrollIntoViewIfNeeded();
+  await fiscal.getByRole("button").click();
+  await page.clock.runFor(3000);
+  await expect(fiscal.getByRole("button")).toHaveText("Simula pagamento");
+  await page.clock.runFor(1550);
+  await expect(fiscal.getByRole("button")).toHaveText("Stampa scontrino");
+  await page.clock.runFor(1550);
+  await expect(fiscal.locator(".paper")).toBeVisible();
+  await page.clock.runFor(2999);
+  await expect(fiscal.locator(".paper")).toBeVisible();
+  await page.clock.runFor(1);
+  await expect(fiscal.locator(".paper")).toHaveCount(0);
 });
