@@ -1,6 +1,6 @@
 "use client";
 
-import { isCatalogBundle, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
+import { customerMenuSections, isCatalogBundle, productType, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection, MenuTelemetryApi } from "@pizzaos/domain";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
@@ -248,12 +248,9 @@ export function OperationalMenu({ store, preferences, disabled = false, followCa
   const telemetry = useMenuTelemetry(telemetryApi, store);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const products = new Map(store.products.map(product => [product.id, product]));
-  const sections = (store.menu?.sections ?? [{ id: "prodotti", name: "Prodotti", description: undefined, productIds: store.products.map(product => product.id) }])
-    .filter(section => section.hidden !== true)
-    .map(section => ({ ...section, products: section.productIds.flatMap(id => {
-      const product = products.get(id);
-      return product && product.standaloneAvailable !== false ? [product] : [];
-    }) })).filter(section => section.products.length);
+  const sections = customerMenuSections(store).map(section => ({
+    ...section, products: section.productIds.map(id => products.get(id)!)
+  }));
   const firstSectionOfProduct = new Map<string, string>();
   for (const section of sections) {
     for (const product of section.products) {
@@ -263,7 +260,10 @@ export function OperationalMenu({ store, preferences, disabled = false, followCa
   const followedCategory = useRef<string | null>(null);
   const sectionIds = sections.map(section => section.id);
   const linkedCategory = followCategoryLink && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("categoria") : null;
-  const targetCategory = linkedCategory && sectionIds.includes(linkedCategory) ? linkedCategory : null;
+  // A promotion may still point to a published category containing only formulas.
+  const linkedSource = linkedCategory && store.menu?.sections.find(section => !section.hidden && section.id === linkedCategory);
+  const targetCategory = linkedCategory && sectionIds.includes(linkedCategory) ? linkedCategory
+    : linkedSource ? linkedSource.productIds.map(id => firstSectionOfProduct.get(id)).find(Boolean) : null;
   useEffect(() => {
     if (!targetCategory || followedCategory.current === targetCategory) return;
     const target = document.getElementById(`categoria-${targetCategory}`);

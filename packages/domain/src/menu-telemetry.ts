@@ -1,3 +1,4 @@
+import { customerMenuSections } from "./customer-menu-sections";
 import type { IndividualStore } from "./individual-ordering";
 
 export const menuTelemetryEventLimit = 30;
@@ -22,9 +23,8 @@ export interface MenuTelemetryBatch {
 /** A structural location on the published grid, independent of screen and cursor coordinates. */
 export function menuTelemetryLayout(store: Pick<IndividualStore, "menu" | "products">) {
   if (!store.menu || store.products.some(product => product.goldenOnly)) return null;
-  const standalone = new Set(store.products.filter(product => product.standaloneAvailable !== false).map(product => product.id));
-  const cells = store.menu.sections.filter(section => !section.hidden).flatMap(section =>
-    section.productIds.filter(productId => standalone.has(productId)).map((productId, position) => ({
+  const cells = customerMenuSections(store).flatMap(section =>
+    section.productIds.map((productId, position) => ({
       sectionId: section.id, productId, position,
     })));
   const menuId = store.menu.id;
