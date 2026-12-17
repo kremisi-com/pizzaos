@@ -50,12 +50,12 @@ export function getOrigins() {
   return { client: new URL(client.href).origin, admin: new URL(admin.href).origin };
 }
 
-export async function siteMetadata(catalog: boolean): Promise<Metadata> {
+export async function siteMetadata(catalog: boolean, comparison = false): Promise<Metadata> {
   const {
     content: { seo },
   } = await readSite();
-  const url = catalog ? "/funzionalita" : "/";
-  const title = catalog ? "Funzionalità | " + seo.title : seo.title;
+  const url = comparison ? "/confronta-piani" : catalog ? "/funzionalita" : "/";
+  const title = comparison ? "Confronta tutti i piani | " + seo.title : catalog ? "Funzionalità | " + seo.title : seo.title;
   const description = seo.description;
   const images = [seo.image || "/social/og-image.png"];
   return {

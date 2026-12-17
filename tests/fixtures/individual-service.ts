@@ -1,6 +1,6 @@
 /** Isolated browser-test server. Never imported by the production entry point. */
 import { randomUUID } from "node:crypto";
-import { createDefaultWeeklyOrderSchedule, storePromotionLinkPath, type IndividualActor, type IndividualStore, type RestaurantStoreOverview } from "@pizzaos/domain";
+import { defaultSiteContent, createDefaultWeeklyOrderSchedule, storePromotionLinkPath, type IndividualActor, type IndividualStore, type RestaurantStoreOverview } from "@pizzaos/domain";
 import { buildOrderingApp, type OrderingHttpOptions } from "../../services/checkout-api/src/http-app";
 import { registerPilotExtensionRoutes } from "../../services/checkout-api/src/pilot-extensions";
 import { registerPromotionRoutes } from "../../services/checkout-api/src/promotions";
@@ -204,7 +204,7 @@ const app = buildOrderingApp({ service,
     // Only the isolated browser harness supplies a fake CSRF for its fake live identity.
     return request.url === "/api/pilot/auth/csrf" ? Response.json({ csrfToken: "browser-test-only-live-csrf" }) : new Response(null, { status: 404 });
   },
-  authorizeProxy(request) { return Boolean(landingOrigin && request.routeOptions.url === "/_test/demo-mail") || request.headers["x-pizzaos-proxy-secret"] === "individual-e2e-proxy-secret-32-characters"; },
+  authorizeProxy(request) { return Boolean(landingOrigin && ["/v1/site","/v1/site/events","/v1/site/leads"].includes(request.routeOptions.url ?? "")) || request.headers["x-pizzaos-proxy-secret"] === "individual-e2e-proxy-secret-32-characters"; },
   authenticate
 });
 const initialState = structuredClone(state);
@@ -268,11 +268,14 @@ app.post<{ Body: { templateId: string } }>("/_test/customer-of-month-offer", asy
   }));
   return offer ?? reply.code(400).send({ awarded: false });
 });
-if (landingOrigin) app.post<{ Body: string }>("/_test/demo-mail", async (request, reply) => {
-  const email = new URLSearchParams(request.body).get("email") ?? "";
-  if (!email.endsWith("@example.test")) return reply.code(400).send({ success: false, error: "Email di prova non valida." });
-  return { success: true };
-});
+if(landingOrigin){
+  app.get("/v1/site",async()=>({revision:0,content:defaultSiteContent}));
+  app.post("/v1/site/events",async()=>({ok:true}));
+  app.post<{Body:{contact:string}}>("/v1/site/leads",async(request,reply)=>{
+    if(!request.body.contact.endsWith("@example.test"))return reply.code(400).send({ok:false});
+    return {ok:true};
+  });
+}
 registerPilotExtensionRoutes(app, { analytics: operational.analytics, delivery: operational.delivery, authenticate });
 if (process.env.PIZZAOS_E2E_DELIVERY_TRACKING === "1") {
   registerFixtureDeliveryTracking(app, authenticate, () => state, realtime.deliveryTrackingChanged);

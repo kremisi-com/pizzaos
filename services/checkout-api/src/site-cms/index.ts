@@ -1,3 +1,4 @@
+import { notifyLead } from "./notify-lead";
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
@@ -52,6 +53,7 @@ export function registerSiteRoutes(
   options: {
     pool: Pool;
     superadminEmails: readonly string[];
+    mailEndpoint?: string;
     mediaOrigin?: string;
     authenticate(request: FastifyRequest): Promise<IndividualActor | null>;
   },
@@ -69,7 +71,10 @@ export function registerSiteRoutes(
   });
   app.post("/v1/site/leads", { bodyLimit: 32768 }, async (request) => {
     const input = parse(lead, request.body);
-    await transaction(pool, (db) => recordLead(db, input));
+    const inserted = await transaction(pool, (db) => recordLead(db, input));
+    if (inserted && options.mailEndpoint && !(await notifyLead(input, options.mailEndpoint))) {
+      request.log.warn("Notifica email del contatto non confermata");
+    }
     return { ok: true };
   });
   app.post("/v1/site/events", { bodyLimit: 16384 }, async (request) => {

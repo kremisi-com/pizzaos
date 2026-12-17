@@ -4,13 +4,13 @@ import { Pool } from "pg";
 import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { defaultSiteContent, type SiteConsole, type SiteSnapshot } from "@pizzaos/domain";
 import { createOrderingAuth } from "./auth-runtime";
 import { migrateDatabase } from "./database-schema";
 import { OrderingError } from "./ordering-service";
 import { registerSiteRoutes, recordSiteRegistration } from "./site-cms";
-import { content } from "./site-cms/validation";
+import { content, lead } from "./site-cms/validation";
 
 it("keeps the shipped offer valid and blocks scripts, duplicate slots and Complete activation", () => {
   expect(content.parse(defaultSiteContent)).toEqual(defaultSiteContent);
@@ -22,6 +22,13 @@ it("keeps the shipped offer valid and blocks scripts, duplicate slots and Comple
   const invalid = structuredClone(defaultSiteContent);
   invalid.plans[2].availability = "trial";
   expect(content.safeParse(invalid).success).toBe(false);
+});
+it("accetta il solo recapito per contatti ma non per richieste demo", () => {
+  const contact = {requestId: randomUUID(), kind:"contact", contact:"+39 333 123 4567", name:"", message:""};
+  expect(lead.safeParse(contact).success).toBe(true);
+  expect(lead.safeParse({...contact,contact:"info@example.org"}).success).toBe(true);
+  expect(lead.safeParse({...contact,contact:""}).success).toBe(false);
+  expect(lead.safeParse({...contact,kind:"demo"}).success).toBe(false);
 });
 const connectionString = process.env.PIZZAOS_TEST_DATABASE_URL;
 describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
@@ -53,6 +60,7 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     registerSiteRoutes(app, {
       pool,
       superadminEmails: ["admin@example.org"],
+      mailEndpoint: "https://mail.example.test",
       mediaOrigin: "https://api.example.org",
       authenticate: async (req) => ({
         id: "test",
@@ -178,8 +186,15 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
       attribution,
     };
     const send = () => post(payload, "/v1/site/leads");
-    expect((await Promise.all([send(), send()])).map((r) => r.statusCode)).toEqual([200, 200]);
-    expect((await post({ ...payload, name: "Altro" }, "/v1/site/leads")).statusCode).toBe(409);
+    const mail=vi.spyOn(globalThis,"fetch").mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValue(Response.json({success:true}));
+    try {
+      expect((await Promise.all([send(), send()])).map((r) => r.statusCode)).toEqual([200, 200]);
+      expect((await post({ ...payload, name: "Altro" }, "/v1/site/leads")).statusCode).toBe(409);
+      expect((await send()).statusCode).toBe(200);
+      expect(mail).toHaveBeenCalledTimes(2);
+      expect(mail.mock.calls[0][1]?.body?.toString()).toContain("emailOrPhone=test%40example.org");
+    } finally { mail.mockRestore(); }
     const event = { requestId: "view", kind: "view", attribution };
     for (let i = 0; i < 2; i++) expect((await post(event, "/v1/site/events")).statusCode).toBe(200);
     const db = await pool.connect();

@@ -2,59 +2,13 @@ import type { SiteAttribution, SiteLeadInput } from "@pizzaos/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { POLICY_LINKS } from "../home/policy-links";
 import { trackDemoAcquisition } from "../home/acquisition-analytics";
-import type { DemoAccess } from "../home/demo-handoff";
-export type Intent = SiteLeadInput["kind"] | "free";
+export type Intent = SiteLeadInput["kind"];
 const titles = {
-  free: "Apri la demo",
   contact: "Contattaci",
   chains: "Catene",
   waitlist: "Lista d’attesa Complete",
   demo: "Dimostrazione personalizzata",
 };
-
-function Demo() {
-  const [access, set] = useState<DemoAccess | null>();
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/demo-access", {
-      method: "POST",
-      headers: { "x-pizzaos-demo": "open" },
-      signal: controller.signal,
-    })
-      .then(async (r) => set(r.ok ? await r.json() : null))
-      .catch(() => {
-        if (!controller.signal.aborted) set(null);
-      });
-    return () => controller.abort();
-  }, []);
-  if (!access)
-    return (
-      <p role="status">
-        {access === null
-          ? "Demo non disponibile. Riprova più tardi."
-          : "Preparazione demo…"}
-      </p>
-    );
-  return (
-    <>
-      <p>Senza registrazione e senza transazioni reali.</p>
-      {[access.client, access.admin].map(({ action, pass }, i) => (
-        <form
-          key={i}
-          action={action}
-          method={pass ? "post" : "get"}
-          target="_blank"
-          rel="noopener"
-        >
-          {pass && <input name="pass" type="hidden" value={pass} />}
-          <button className="action" type="submit">
-            {i ? "Demo Dashboard Admin" : "Demo Web-App Cliente"}
-          </button>
-        </form>
-      ))}
-    </>
-  );
-}
 
 type Props = {
   intent: Intent;
@@ -75,7 +29,7 @@ export function Dialog({ intent, attribution, close }: Props) {
   }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || intent === "free") return;
+    if (pending) return;
     if (!retry.current) {
       const data = new FormData(event.currentTarget);
       const field = (key: string) => String(data.get(key) ?? "").trim();
@@ -131,9 +85,7 @@ export function Dialog({ intent, attribution, close }: Props) {
         ×
       </button>
       <h3 id="modal-heading">{titles[intent]}</h3>
-      {intent === "free" ? (
-        <Demo />
-      ) : state === "success" ? (
+      {state === "success" ? (
         <p role="status">
           Richiesta ricevuta. Ti ricontatteremo al recapito indicato.
         </p>

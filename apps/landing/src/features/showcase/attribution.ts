@@ -9,6 +9,8 @@ export function personalize(
   const sections = content.sections.map((section) => {
     if (!section.visible || (catalog && section.id !== "catalog"))
       return section;
+    if (!catalog && !["hero", "ai", "pricing"].includes(section.id))
+      return section;
     const experiment = content.experiments.find(
       (item) =>
         !item.archived &&

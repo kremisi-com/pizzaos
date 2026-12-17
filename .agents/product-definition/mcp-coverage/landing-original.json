@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Landing, confronto dei piani e moduli di accesso e contatto",
+      "reason": "Le interazioni pubbliche richiedono invio esplicito del visitatore. Gestione dei contatti e notifiche riservate al super admin, senza nuovi strumenti operatore o cliente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/app/api/demo-access/route.ts",
+          "digest": "deleted"
+        },
+        {
+          "path": "apps/landing/app/api/demo-request/route.ts",
+          "digest": "e858d4a8e5070436d47621c17faf840e7a9a75c255c239e7b1b1437197bc3e7c"
+        },
+        {
+          "path": "apps/landing/app/api/site/[action]/route.ts",
+          "digest": "00414ede0f21c39a54cbe7754d71f96331f2abefd97961f8c42dd954f3f06828"
+        },
+        {
+          "path": "apps/landing/app/confronta-piani/page.tsx",
+          "digest": "2415e6e5fd8d9a7a5d2f18c45a68ca48839593b979f1be3a82029f64f282d196"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/chain-management-section.tsx",
+          "digest": "ffbfcac720e881f9e795d6701ba9fd86918fbe7c5cb8c6e0a8de4f8e764df694"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/demo-request-modal.tsx",
+          "digest": "bf2ea62f39d60fbb6aae1cbdf64553533f933f74f06fb6ea28304873478b9d66"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/faq-section.tsx",
+          "digest": "91d34217a5b702c955c4c4c1d0bf4b563f36ce2fe5fbee47e825d6e3da0e6e86"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/footer.tsx",
+          "digest": "1da52d2c858f49d183d30596039cba71b8813247f0177e6ea8c87f7604a6a5e6"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/intelligent-orders-section.tsx",
+          "digest": "4773c2811babf434bdabee7d9b854929820e9bb988e677d73bc10bcfc740833d"
+        },
+        {
+          "path": "apps/landing/src/features/home/use-lead-request.ts",
+          "digest": "4c8b0a5ea2bda15f2a8281d7452d500ab9428c68ddba3085f85a97022e510fcb"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/attribution.ts",
+          "digest": "0dafeb4d5f14acb442ddba32d5cc9f1338992b4071336471739d73759dbfb067"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/commercial.tsx",
+          "digest": "e8f5d2c238c1bf8d079cd196d9499e5533b8efa5c0c073f8d096ce422ee5278f"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/dialog.tsx",
+          "digest": "66252438229fb19a83fc91e34bbf5053b92274c9a50355dd97e954da377f5448"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/post-site.ts",
+          "digest": "c5f2b86f7c9ee264d33e9be323ee6c20fbbb6a928f029cd1a3282ef160eaad89"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "8e08328f2d0ac8494d4f40ed95f90ed0071920d18ab4e837c46f02b86f1bc289"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/scenes.tsx",
+          "digest": "1aef66eb898000cdb153d25a37aeb40576c896ffd63e4276785bbc464ea061f4"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "ff0ad07a5ce58dda32ec012415f42eb48ae0feb868874a69f46a843ab41fd5a6"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.css",
+          "digest": "8ed44c8a290d100716696c3aa352684545eb35e73f015acf0ef4e9447903aa47"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "2fefa954a7780c96b69acf96b75857e3a1ac45a39e35df10c6883af4b67e96f2"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "cedddd390e546882fed7747b8cd2fc8afef0e9e8bbe3ca5cbbadb0e5f38ab9d3"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/acquisition.ts",
+          "digest": "60ac42244091514c1a13ee88de22ca2c8dbb4c559e8dabc671051b844d3358b1"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "ac2a92e7fc1d2924233acb7129880d9067c124c0744207eadcba1eaee9d8fdd0"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/notify-lead.ts",
+          "digest": "45004082c58db347c1464d257d6b1e69ed0a2d6ef7eec88e319e7d50efb380e1"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/validation.ts",
+          "digest": "f1040c3a656db819226c46958bfef9e715f3e2b1925b153ba1744c0ce04a0abe"
+        }
+      ]
+    }
+  ]
+}

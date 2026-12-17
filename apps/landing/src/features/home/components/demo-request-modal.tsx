@@ -1,4 +1,6 @@
 "use client";
+import type { SiteAttribution } from "@pizzaos/domain";
+import { useLeadRequest } from "../use-lead-request";
 
 import Link from "next/link";
 import {
@@ -26,6 +28,7 @@ import { POLICY_LINKS } from "../policy-links";
 import styles from "./demo-request-modal.module.css";
 
 interface DemoRequestModalProps {
+  readonly attribution?: SiteAttribution;
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly demoLinks?: DemoSuccessLinks;
@@ -89,11 +92,14 @@ function validateForm(data: FormData): FormErrors {
 }
 
 export function DemoRequestModal({
+  attribution,
   demoLinks = DEFAULT_DEMO_SUCCESS_LINKS,
   isOpen,
   onClose,
   requestIntent = "demo-access",
 }: DemoRequestModalProps): ReactElement | null {
+  const [uncertain, setUncertain] = useState(false);
+  const leadRequest = useLeadRequest(attribution);
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitted, setSubmitted] = useState(false);
@@ -107,7 +113,7 @@ export function DemoRequestModal({
   /* Close on Escape */
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>): void => {
-      if (e.key === "Escape") {
+      if (!submissionPending.current && e.key === "Escape") {
         onClose();
       }
     },
@@ -140,7 +146,7 @@ export function DemoRequestModal({
   }
 
   function handleBackdropClick(e: MouseEvent<HTMLDivElement>): void {
-    if (e.target === backdropRef.current) {
+    if (!submissionPending.current && e.target === backdropRef.current) {
       onClose();
     }
   }
@@ -183,7 +189,8 @@ export function DemoRequestModal({
     try {
       const response = await fetch("/api/demo-request", {
         method: "POST",
-        body: new URLSearchParams({
+        signal: AbortSignal.timeout(9000),
+        body: leadRequest({
           name: formData.name,
           email: formData.email,
           pizzeriaName: formData.pizzeriaName,
@@ -198,6 +205,7 @@ export function DemoRequestModal({
       const result = await readSubmitResponse(response);
 
       if (!response.ok || !result.success) {
+        setUncertain(response.status !== 400 && response.status !== 413);
         setSubmitError(getSubmitErrorMessage(result));
         return;
       }
@@ -206,6 +214,7 @@ export function DemoRequestModal({
       setSubmitted(true);
       trackDemoAcquisition("generate_lead", requestIntent);
     } catch {
+      setUncertain(true);
       setSubmitError("Impossibile inviare il form. Riprova tra poco.");
     } finally {
       submissionPending.current = false;
@@ -228,6 +237,7 @@ export function DemoRequestModal({
         {/* Close button */}
         <button
           type="button"
+          disabled={submitting}
           onClick={onClose}
           className={styles.closeBtn}
           aria-label="Chiudi"
@@ -242,7 +252,9 @@ export function DemoRequestModal({
             <div className={styles.successIcon} aria-hidden="true">
               ✓
             </div>
-            <h2 className={styles.successTitle} id="demo-modal-title">Dati inviati!</h2>
+            <h2 className={styles.successTitle} id="demo-modal-title">
+              Dati inviati!
+            </h2>
             <p className={styles.successDescription}>
               {requestIntent === "free-trial" ? (
                 <>
@@ -290,6 +302,7 @@ export function DemoRequestModal({
                   className={styles.input}
                   placeholder="Mario Rossi"
                   value={formData.name}
+                  disabled={submitting || uncertain}
                   onChange={handleFieldChange("name")}
                   autoComplete="name"
                   aria-required="true"
@@ -316,6 +329,7 @@ export function DemoRequestModal({
                   className={styles.input}
                   placeholder="mario@pizzeria.it"
                   value={formData.email}
+                  disabled={submitting || uncertain}
                   onChange={handleFieldChange("email")}
                   autoComplete="email"
                   aria-required="true"
@@ -344,6 +358,7 @@ export function DemoRequestModal({
                   className={styles.input}
                   placeholder="Pizzeria da Mario"
                   value={formData.pizzeriaName}
+                  disabled={submitting || uncertain}
                   onChange={handleFieldChange("pizzeriaName")}
                   aria-required="true"
                   aria-describedby={
@@ -371,6 +386,7 @@ export function DemoRequestModal({
                   className={styles.input}
                   placeholder="Roma"
                   value={formData.city}
+                  disabled={submitting || uncertain}
                   onChange={handleFieldChange("city")}
                   autoComplete="address-level2"
                 />
@@ -384,6 +400,7 @@ export function DemoRequestModal({
                     type="checkbox"
                     value="accepted"
                     checked={formData.policyConsent}
+                    disabled={submitting || uncertain}
                     onChange={handlePolicyConsentChange}
                     aria-required="true"
                     aria-describedby={
@@ -463,15 +480,32 @@ export function DemoSuccessActions({
     <div className={styles.successActions}>
       {demoLinks.map((link, index) => {
         const handoff = index === 0 ? demoAccess?.client : demoAccess?.admin;
-        const id = index === 0 ? "demo-modal-client-link" : "demo-modal-admin-link";
-        const className = index === 0 ? styles.successPrimaryLink : styles.successSecondaryLink;
+        const id =
+          index === 0 ? "demo-modal-client-link" : "demo-modal-admin-link";
+        const className =
+          index === 0 ? styles.successPrimaryLink : styles.successSecondaryLink;
         return handoff ? (
-          <form key={id} method="post" action={handoff.action} target="_blank" rel="noopener">
+          <form
+            key={id}
+            method="post"
+            action={handoff.action}
+            target="_blank"
+            rel="noopener"
+          >
             <input type="hidden" name="pass" value={handoff.pass} />
-            <button type="submit" id={id} className={className}>{link.label}</button>
+            <button type="submit" id={id} className={className}>
+              {link.label}
+            </button>
           </form>
         ) : (
-          <Link key={id} href={link.href} target="_blank" rel="noopener noreferrer" id={id} className={className}>
+          <Link
+            key={id}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            id={id}
+            className={className}
+          >
             {link.label}
           </Link>
         );
