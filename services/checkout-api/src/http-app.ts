@@ -52,7 +52,7 @@ const deliveryAddressLocation = "/v1/pilot/stores/:id/delivery-address-location"
 const text = { type: "string", minLength: 1, maxLength: 500 };
 const notes = { type: "string", maxLength: 2000 };
 const cents = { type: "integer", minimum: 0, maximum: 100000000 };
-const recipe = { type: "object", additionalProperties: { type: ["integer", "null"], minimum: 1, maximum: 100000000 } };
+const recipe = { type: "object", additionalProperties: { type: ["number", "null"], minimum: 0.001, maximum: 100000000 } };
 const line = { type: "object", additionalProperties: false, required: ["productId", "quantity", "optionIds", "notes"], properties: {
   promotionActivationId: text,
   kind: { enum: ["product", "pizza_taste", "pizza_formula"] }, productId: text, quantity: { type: "integer", minimum: 1, maximum: 100 },
@@ -104,10 +104,10 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   timeZone: { type: "string", minLength: 1, maxLength: 100 },
   id: text, name: text, contactEmail: { anyOf: [{ type: "string", format: "email", maxLength: 254 }, { const: "" }] }, contactPhone: { type: "string", maxLength: 100 }, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }, acceptingOrders: { type: "boolean" },
   deliveryBands: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["upToKm", "feeCents", "minimumCents"], properties: { upToKm: { type: "number", minimum: 0, maximum: 1000 }, feeCents: cents, minimumCents: cents } } },
-  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, stock: { type: ["integer", "null"], minimum: 0, maximum: 100000000 }, food, preparation: {},
+  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, unit: { enum: ["kg", "g", "L", "ml", "pz"] }, stock: { type: ["number", "null"], minimum: 0, maximum: 100000000 }, food, preparation: {},
     extra: { type: "object", additionalProperties: false, required: ["enabled", "priceCents", "dose"], properties: {
       enabled: { type: "boolean" }, priceCents: { type: ["integer", "null"], minimum: 0, maximum: 100000000 },
-      dose: { type: ["integer", "null"], minimum: 1, maximum: 100000000 },
+      dose: { type: ["number", "null"], minimum: 0.001, maximum: 100000000 },
       order: { type: "integer", minimum: 0, maximum: 100000000 }
     } }
   } } },

@@ -10,11 +10,14 @@ import { createDotConnections, dotAbsoluteSeconds, dotIdleSeconds, dotClientId a
 import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthConnectionsPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
 import { customerMcpScope } from "./customer/contract";
 
+const claudeClientId = "pizzaos-claude";
+const claudeRedirectUri = "https://claude.ai/api/mcp/auth_callback";
 const codexClientId = "pizzaos-codex";
 const chatGptRedirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
 const codexLoopbackCallback = /^http:\/\/127\.0\.0\.1(?::\d{1,5})?\/callback$/;
 const clientNames: ReadonlyMap<unknown, OAuthClientName> = new Map([
   [codexClientId, "Codex"],
+  [claudeClientId, "Claude"],
   [chatGptClientId, "ChatGPT"]
 ]);
 const flowId = /^[A-Za-z0-9_-]{20,128}$/;
@@ -88,6 +91,10 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       client_id: codexClientId, client_name: "Codex", application_type: "native",
       token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
       redirect_uris: ["http://127.0.0.1/callback"]
+    }, {
+      client_id: claudeClientId, client_name: "Claude", application_type: "web",
+      token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
+      redirect_uris: [claudeRedirectUri]
     }],
     clientAuthMethods: ["none"],
     responseTypes: ["code"],
@@ -255,6 +262,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       // Chrome applica form-action anche al redirect del POST. Il provider ha già validato il callback.
       const redirectUri = details.params.redirect_uri;
       const callback = clientId === chatGptClientId ? chatGptRedirectUri
+        : clientId === claudeClientId ? claudeRedirectUri
         : typeof redirectUri === "string" && codexLoopbackCallback.test(redirectUri) ? redirectUri : undefined;
       const consentPolicy = callback ? pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${callback}`) : pagePolicy;
       return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")

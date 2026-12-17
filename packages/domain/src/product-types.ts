@@ -1,3 +1,4 @@
+import { isQuantity, addQuantity } from "./measure";
 import type { PizzaCatalog } from "./pizza-types";
 import type { SandwichBreadCatalog } from "./sandwich-types";
 import type { IndividualIngredient, IndividualProduct } from "./individual-ordering";
@@ -58,9 +59,11 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
   const standardId = catalog?.mode === "pizza" ? pizzaCatalog?.defaults?.doughId : catalog?.standardBreadId;
   const source = catalog?.mode === "pizza" ? pizzaCatalog?.doughs ?? [] : catalog?.breads ?? [];
   const standard = source.find(item => item.id === standardId);
-  const dose = catalog?.mode === "pizza" ? pizzaCatalog?.formats.find(item => item.id === pizzaCatalog.defaults?.formatId)?.doughQuantity ?? null : 1;
+  const format = pizzaCatalog?.formats.find(item => item.id === pizzaCatalog.defaults?.formatId);
   const breads = active ? source.map(item => {
     const ingredient = inventory.get(item.inventoryIngredientId ?? "");
+    const dose = catalog?.mode !== "pizza" ? ("dose" in item && item.dose !== undefined ? item.dose : 1) : ingredient && format?.doughQuantities && Object.hasOwn(format.doughQuantities, ingredient.id)
+      ? format.doughQuantities[ingredient.id] : format?.doughQuantity ?? null;
     return { id: optionId(`bread:${catalog?.mode}`, item.id), name: item.name, ...(item.description ? { description: item.description } : {}),
       priceCents: item.priceCents - (standard?.priceCents ?? 0), available: item.available && Boolean(ingredient),
       ingredients: ingredient ? { [ingredient.id]: dose } : {}, sandwich: { sourceId: item.id },
@@ -223,7 +226,7 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
     else exactCents += BigInt(adjustmentCents) * BigInt(quantity);
     for (const [id, units] of Object.entries(resolved.recipe)) {
       const previous = recipe[id];
-      recipe[id] = previous === null || units === null ? null : (previous ?? 0) + units * quantity;
+      recipe[id] = previous === null || units === null ? null : addQuantity(previous ?? 0, units, quantity);
     }
     for (const label of resolved.composition.contains) contains.set(menuAllergenKey(label), label);
     for (const label of resolved.composition.mayContain) mayContain.set(menuAllergenKey(label), label);
@@ -253,7 +256,7 @@ export function resolveMealComposition(product: IndividualProduct, selections: r
   }
   const unitCents = Number(exactCents);
   valid = valid && exactCents >= 0n && exactCents <= BigInt(Number.MAX_SAFE_INTEGER)
-    && Object.values(recipe).every(units => units === null || Number.isSafeInteger(units) && units >= 0);
+    && Object.values(recipe).every(units => units === null || isQuantity(units) && units >= 0);
   return { valid, unitCents, recipe, composition: { choices: [], mealSteps,
     ingredients: [...names], contains: [...contains.values()], mayContain: [...mayContain.values()],
     foodComplete: foodComplete && valid, extraDiscountCents: 0 } };

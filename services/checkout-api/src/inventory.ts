@@ -1,3 +1,4 @@
+import { isMeasureUnit, isQuantity } from "@pizzaos/domain";
 import { isDeepStrictEqual } from "node:util";
 import { isIngredientPreparation, type IndividualIngredient, type InventoryExtraDetails, type InventoryMutation } from "@pizzaos/domain";
 import { validateMenuFood } from "./menu-catalog";
@@ -18,17 +19,18 @@ function name(value: unknown, invalid: Reject): void {
 function whole(value: unknown, minimum: number, invalid: Reject): void {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > 100000000) invalid("Valore del Magazzino non valido.");
 }
-function stock(value: unknown, invalid: Reject): void { if (value !== null) whole(value, 0, invalid); }
+function stock(value: unknown, invalid: Reject): void { if (value !== null && !isQuantity(value)) invalid("Scorta non valida."); }
 function extra(value: unknown, invalid: Reject, withOrder = false): void {
   if (value === null && !withOrder) return;
   fields(value, ["enabled", "priceCents", "dose", ...(withOrder ? ["order"] : [])], ["enabled", "priceCents", "dose"], invalid);
   if (typeof value.enabled !== "boolean") invalid("Configurazione extra non valida.");
-  stock(value.priceCents, invalid);
-  if (value.dose !== null) whole(value.dose, 1, invalid);
+  if (value.priceCents !== null) whole(value.priceCents, 0, invalid);
+  if (value.dose !== null && (!isQuantity(value.dose) || value.dose <= 0)) invalid("Dose non valida.");
   if (Object.hasOwn(value, "order")) whole(value.order, 0, invalid);
 }
 function ingredient(value: unknown, invalid: Reject): void {
-  fields(value, ["id", "name", "stock", "food", "extra", "preparation"], ["id", "name", "stock"], invalid);
+  fields(value, ["id", "name", "stock", "food", "extra", "preparation", "unit"], ["id", "name", "stock"], invalid);
+  if (value.unit !== undefined && !isMeasureUnit(value.unit)) invalid("Unità non valida.");
   id(value.id, invalid); name(value.name, invalid); stock(value.stock, invalid);
   if (Object.hasOwn(value, "food")) validateMenuFood(value.food, invalid);
   if (Object.hasOwn(value, "extra")) extra(value.extra, invalid, true);
@@ -37,22 +39,24 @@ function ingredient(value: unknown, invalid: Reject): void {
 
 /** Validates raw runtime values before HTTP schemas can strip or coerce them. */
 export function validateInventoryMutation(value: unknown, invalid: Reject): asserts value is InventoryMutation {
-  fields(value, ["updates", "creations", "extraOrder"], ["updates", "creations"], invalid);
+  fields(value, ["updates", "creations", "extraOrder", "expectedRevision"], ["updates", "creations"], invalid);
   if (!Array.isArray(value.updates) || value.updates.length > 1000 || !Array.isArray(value.creations) || value.creations.length > 1000) invalid("Modifiche del Magazzino non valide.");
   const updated = new Set<string>(); const created = new Set<string>();
   for (const update of value.updates) {
-    fields(update, ["ingredientId", "changes", "expectedName"], ["ingredientId", "changes"], invalid);
+    fields(update, ["ingredientId", "changes", "expectedUnit", "expectedName"], ["ingredientId", "changes"], invalid);
     if (Object.hasOwn(update, "expectedName")) name(update.expectedName, invalid);
     id(update.ingredientId, invalid);
+    if (update.expectedUnit !== undefined && !isMeasureUnit(update.expectedUnit)) invalid("Unità non valida.");
     if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
     updated.add(update.ingredientId);
-    fields(update.changes, ["name", "stock", "food", "extra", "preparation"], [], invalid);
+    fields(update.changes, ["name", "stock", "food", "extra", "preparation", "unit"], [], invalid);
     if (!Object.keys(update.changes).length) invalid("Nessun campo ingrediente da modificare.");
     for (const [key, change] of Object.entries(update.changes)) {
       fields(change, ["expected", "value"], ["expected", "value"], invalid);
       for (const item of [change.expected, change.value]) {
         if (key === "name") name(item, invalid);
         else if (key === "stock") stock(item, invalid);
+        else if (key === "unit") { if (!isMeasureUnit(item)) invalid("Unità non valida."); }
         else if (key === "food") validateMenuFood(item, invalid);
         else if (key === "preparation") { if (!isIngredientPreparation(item)) invalid("Preparazione ingrediente non valida."); }
         else extra(item, invalid);
@@ -73,7 +77,7 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
       id(entry.ingredientId, invalid);
       if (ordered.has(entry.ingredientId)) invalid("Ingrediente duplicato nell'ordine extra.");
       ordered.add(entry.ingredientId);
-      stock(entry.expected, invalid); whole(entry.value, 0, invalid);
+      if (entry.expected !== null) whole(entry.expected, 0, invalid); whole(entry.value, 0, invalid);
     }
   }
 }
@@ -90,6 +94,11 @@ export function applyInventoryMutation(current: IndividualIngredient[], mutation
     const item = get(update.ingredientId);
     if (update.expectedName !== undefined && item.name !== update.expectedName) conflict("Il nome dell'ingrediente è cambiato.");
     const changes = update.changes;
+    if ((changes.stock || changes.extra) && (item.unit ?? "pz") !== (update.expectedUnit ?? "pz")) conflict("Unità modificata.");
+    if (changes.unit) {
+      if ((item.unit ?? "pz") !== changes.unit.expected) conflict("Unità modificata.");
+      item.unit = changes.unit.value;
+    }
     if (changes.preparation) {
       if ((item.preparation ?? "in_cooking") !== changes.preparation.expected) conflict("La preparazione abituale è cambiata.");
       item.preparation = changes.preparation.value;

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Sezione Pizza custom nel menu cliente",
+      "reason": "La sezione raggruppa automaticamente le formule già disponibili nel catalogo cliente. Cambia la navigazione visiva e la posizione delle card, senza nuove operazioni o dati da esporre.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/menu/components/operational-menu.tsx",
+          "digest": "fe43358720bea64dd9dd2997dd9dd91724f8b81788629e80b1bfe320fa510f4b"
+        },
+        {
+          "path": "packages/domain/src/customer-menu-sections.ts",
+          "digest": "447332f4c22e011fde0e83c34723fa033b63847a498420e0c907f216f24cf4a8"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "5a5bd5ff4e4886a42d291c1ab020aceadf1b458309302237220c48133046674f"
+        },
+        {
+          "path": "packages/domain/src/menu-telemetry.ts",
+          "digest": "de65e9e0af1afd0c78ebbd6684cd3eb08546af9aa39868c1c58569a612d72052"
+        }
+      ]
+    }
+  ]
+}

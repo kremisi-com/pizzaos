@@ -1,3 +1,6 @@
+import { changeInventoryUnit } from "./inventory-unit";
+import { inventoryPlan, type InventoryInput } from "./inventory-import";
+import { addQuantity, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
 import { checkEdit, withoutOrder, extraProduction, editImpact, applyOperatorEdit } from "./operator-edit";
 import type { OperatorOrderInput, OperatorOrderPreview } from "@pizzaos/domain";
 import { lookupOperatorContact } from "./operator-contact";
@@ -128,7 +131,7 @@ function recipeValid(recipe: unknown, ingredientIds: Set<string>): asserts recip
   if (!record(recipe)) fail("invalid_input", "Ricetta non valida.");
   for (const [id, quantity] of Object.entries(recipe)) {
     if (!ingredientIds.has(id)) fail("invalid_input", "Ingrediente della ricetta non presente.");
-    if (quantity !== null) integer(quantity, 1);
+    if (quantity !== null && (!isQuantity(quantity) || quantity <= 0)) invalid("Dose non valida.");
   }
 }
 export function validateStoreConfiguration(store: IndividualStore, allowIncompleteProductNames = false): void {
@@ -174,14 +177,15 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   if (store.products.length > 500 || store.ingredients.length > 1000 || store.slots.length > 5000 || store.deliveryBands.length > 100) fail("invalid_input", "Configurazione troppo grande.");
   for (const ingredient of store.ingredients) {
     if (!record(ingredient)) fail("invalid_input", "Ingrediente non valido.");
-    identifier(ingredient.id); text(ingredient.name); if (ingredient.stock !== null) integer(ingredient.stock);
+    identifier(ingredient.id); text(ingredient.name); if (ingredient.stock !== null && !isQuantity(ingredient.stock)) invalid("Scorta non valida.");
+    if (ingredient.unit !== undefined && !isMeasureUnit(ingredient.unit)) invalid("Unità non valida.");
     if (ingredient.preparation !== undefined && !isIngredientPreparation(ingredient.preparation)) invalid("Preparazione ingrediente non valida.");
     if (ingredient.food !== undefined) validateMenuFood(ingredient.food, invalid);
     if (ingredient.extra !== undefined) {
       if (!record(ingredient.extra) || Object.keys(ingredient.extra).some(key => !["enabled", "priceCents", "dose", "order"].includes(key))
         || typeof ingredient.extra.enabled !== "boolean") invalid("Configurazione extra del Magazzino non valida.");
       if (ingredient.extra.priceCents !== null) integer(ingredient.extra.priceCents);
-      if (ingredient.extra.dose !== null) { integer(ingredient.extra.dose); if (ingredient.extra.dose < 1) invalid("La dose extra deve essere positiva."); }
+      if (ingredient.extra.dose !== null) { if (!isQuantity(ingredient.extra.dose) || ingredient.extra.dose <= 0) invalid("La dose extra deve essere positiva."); }
       if (ingredient.extra.order !== undefined) integer(ingredient.extra.order);
     }
   }
@@ -283,7 +287,7 @@ function standaloneProductIds(store: IndividualStore): Set<string> | undefined {
 }
 
 export function publicProduct(product: IndividualProduct, store: IndividualStore, reserved: Record<string, number>): IndividualProduct {
-  const remaining = new Map(store.ingredients.map(item => [item.id, bypassStock(item, store) ? Infinity : (item.stock ?? 0) - (reserved[item.id] ?? 0)]));
+  const remaining = new Map(store.ingredients.map(item => [item.id, bypassStock(item, store) ? Infinity : addQuantity(item.stock ?? 0, -(reserved[item.id] ?? 0))]));
   const removable = new Set(product.options.flatMap(option => option.removesIngredientIds ?? []));
   const specificRemovable = new Set(product.options.filter(option => !option.pizza).flatMap(option => option.removesIngredientIds ?? []));
   const ingredientPossible = (id: string, units: number | null) => remaining.has(id)
@@ -291,9 +295,17 @@ export function publicProduct(product: IndividualProduct, store: IndividualStore
   const possible = (recipe: Record<string, number | null>, allowRemovals = false) => Object.entries(recipe).every(([id, units]) => ((allowRemovals && removable.has(id)) || ingredientPossible(id, units)));
   const base = Object.entries(product.ingredients).filter(([id]) => !removable.has(id));
   const managed = Boolean(store.menu || product.groups);
-  const maxAvailable = managed && base.length ? Math.max(0, Math.min(...base.map(([id, units]) => units === null ? Infinity : Math.floor((remaining.get(id) ?? 0) / units)))) : undefined;
+  const maxAvailable = managed && base.length ? Math.max(0, Math.min(...base.map(([id, units]) => units === null ? Infinity : Math.floor(Math.round((remaining.get(id) ?? 0) * 1000) / Math.round(units * 1000))))) : undefined;
   function optionPossible(option: IndividualProduct["options"][number]) {
     const component = option.pizza && ["dough", "base", "format"].includes(option.pizza.kind);
+    if (product.pizza?.inventoryMode === "dough-format" && option.pizza?.kind === "dough") {
+      return Object.keys(option.ingredients).every(id => product.options.some(candidate => {
+        const format = candidate.pizza;
+        if (format?.kind !== "format" || candidate.available === false) return false;
+        const dose = format.doughQuantities && Object.hasOwn(format.doughQuantities, id) ? format.doughQuantities[id] : format.doughQuantity;
+        return ingredientPossible(id, dose ?? null);
+      }));
+    }
     return Object.entries(option.ingredients).every(([id, units]) =>
       (component && specificRemovable.has(id) || ingredientPossible(id, units)));
   }
@@ -312,7 +324,7 @@ export function publicProduct(product: IndividualProduct, store: IndividualStore
     ...(managed ? { baseIngredientIds: Object.keys(product.ingredients), ...(maxAvailable !== undefined && Number.isFinite(maxAvailable) ? { maxAvailable } : {}) } : {}),
     ...(product.groups ? { groups: product.groups.map(group => ({ ...group, optionIds: group.optionIds.filter(id => !hiddenOptions.has(id)) })) } : {}),
     pizzaRecipeSources: undefined, ingredients: {}, options: product.options.filter(option => !hiddenOptions.has(option.id)).map(option => ({ ...option,
-      ...(option.pizza ? { pizza: { ...option.pizza, doughQuantity: undefined } } : {}), ingredients: {},
+      ...(option.pizza ? { pizza: { ...option.pizza, doughQuantity: undefined, doughQuantities: undefined } } : {}), ingredients: {},
       available: option.available !== false && optionPossible(option),
       ...(managed ? { ingredientIds: Object.keys(option.ingredients) } : {}) })) };
 }
@@ -331,14 +343,14 @@ function ingredientsReserved(state: State, storeId: string, excluded: string[] =
   if (scoped) {
     const reserved = { ...scoped.reservedIngredients };
     for (const ownerId of excluded) for (const [ingredientId, quantity] of Object.entries(scoped.ownReservations[ownerId] ?? {})) {
-      reserved[ingredientId] = (reserved[ingredientId] ?? 0) - quantity;
+      reserved[ingredientId] = addQuantity(reserved[ingredientId] ?? 0, -quantity);
       if (reserved[ingredientId] < 0) throw orderingSelectionError();
     }
     return reserved;
   }
   const result: Record<string, number> = {};
   const include = (recipe: Record<string, number>) => {
-    for (const [id, quantity] of Object.entries(recipe)) result[id] = (result[id] ?? 0) + quantity;
+    for (const [id, quantity] of Object.entries(recipe)) result[id] = addQuantity(result[id] ?? 0, quantity);
   };
   for (const order of Object.values(state.orders)) {
     if (order.storeId !== storeId) continue;
@@ -452,6 +464,22 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const draft = prepareDraft(next, current, input.draft);
     return { next, current, draft };
   }
+  function inventorySelection(actor: IndividualActor, storeId: string, key: string): OrderingSelection {
+    return { kind: "store", operation: "save", storeId, actorId: actor.id, actorEmail: actor.email,
+      requests: [{ collection: "inventoryReceipts", key }] };
+  }
+  function previewInventory(state: State, actor: IndividualActor, input: InventoryInput) {
+    operator(state, actor, input.storeId);
+    const store = getStore(state, input.storeId);
+    const receipt = inventoryPlan(store.ingredients, input, invalid);
+    const reserved = ingredientsReserved(state, input.storeId);
+    if (receipt.rows.some(row => row.after < (reserved[row.ingredientId] ?? 0))) {
+      fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
+    }
+    const fingerprint = mcpPreviewSignature(actor.id, mcpFingerprint(["inventory", input, receipt]), options.demoImportSecret);
+    return { receipt, fingerprint };
+  }
+
   function demoSelection(actor: IndividualActor, storeId: string, operation: "workspace" | "save-draft", requestId?: string): OrderingSelection {
     return { kind: "store", operation, storeId, actorId: actor.id, actorEmail: actor.email,
       ...(requestId ? { requests: [{ collection: "demoMenuReceipts", key: mcpFingerprint([actor.id, storeId, requestId]) }] } : {}) };
@@ -526,8 +554,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const locked = context?.lockedLines.find(item => item.index === index);
       if (locked) {
         availabilityLine.name = locked.line.name;
-        availabilityLine.recipe = Object.fromEntries(Object.entries(locked.recipe).map(([id, quantity]) => [id, quantity / line.quantity]));
-        for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = (recipe[key] ?? 0) + quantity;
+        availabilityLine.recipe = { ...locked.recipe };
+        availabilityLine.aggregate = true;
+        for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = addQuantity(recipe[key] ?? 0, quantity);
         subtotalCents += locked.line.unitCents * locked.line.quantity;
         return { ...copy(locked.line), notes: line.notes };
       }
@@ -551,8 +580,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         availabilityLine.recipe = requirements;
         for (const [ingredientId, units] of Object.entries(requirements)) {
           if (units === null) continue;
-          const next = (recipe[ingredientId] ?? 0) + units * line.quantity;
-          if (!Number.isSafeInteger(next)) fail("invalid_input", "Quantità troppo grande.");
+          const next = addQuantity(recipe[ingredientId] ?? 0, units, line.quantity);
+          if (!isQuantity(next)) fail("invalid_input", "Quantità troppo grande.");
           recipe[ingredientId] = next;
         }
       };
@@ -600,7 +629,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         result.unitCents += option.priceCents;
         for (const [id, units] of Object.entries(option.ingredients)) {
           const previous = requirements[id];
-          requirements[id] = units === null || previous === null ? null : (previous ?? 0) + units;
+          requirements[id] = units === null || previous === null ? null : addQuantity(previous ?? 0, units);
         }
       }
       addRecipe(requirements);
@@ -796,7 +825,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     order.cart.lines.push(...copy(addition.lines)); order.quote = copy(addition.quote);
     const base = reservations(state)[order.id] ?? { slotId: fulfillmentWindow(order).slotId, ingredients: {} };
     for (const [ingredientId, quantity] of Object.entries(reservations(state)[addition.id]?.ingredients ?? {})) {
-      base.ingredients[ingredientId] = (base.ingredients[ingredientId] ?? 0) + quantity;
+      base.ingredients[ingredientId] = addQuantity(base.ingredients[ingredientId] ?? 0, quantity);
     }
     reservations(state)[order.id] = base;
     if (order.settlement) { if (addition.method === "cash") order.settlement.cashDueCents += addition.deltaCents; else order.settlement.paidCents += addition.deltaCents; }
@@ -1251,7 +1280,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
               const ingredient = store.ingredients.find(item => item.id === ingredientId);
               if (ingredient?.stock === null) continue;
               if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Scorte incoerenti con le riserve dell'ordine.");
-              ingredient.stock -= quantity;
+              ingredient.stock = addQuantity(ingredient.stock, -quantity);
             }
             const delivery = (state as DeliveryOrderingState).delivery;
             const assignment = delivery?.assignments?.[order.id];
@@ -1322,7 +1351,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     // Restore only prepaid ingredients atomically before the failed final reservation is released.
     state.groupReservations ??= {};
     const recipe: Record<string, number> = {};
-    for (const locked of context.lockedLines) for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = (recipe[key] ?? 0) + quantity;
+    for (const locked of context.lockedLines) for (const [key, quantity] of Object.entries(locked.recipe)) recipe[key] = addQuantity(recipe[key] ?? 0, quantity);
     if (context.reservationIds.length) state.groupReservations[context.reservationIds[0]] = { storeId: order.storeId, recipe };
   }
   function verifyReservationPlan(state: State, recipe: Record<string, number>, slotId?: string): void {
@@ -1584,10 +1613,14 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           fail("invalid_input", "Cerca e conferma l’indirizzo prima di salvarlo.");
         }
         if (!Array.isArray(input.ingredients) || !Array.isArray(input.slots)) fail("invalid_input", "Configurazione sede incompleta.");
+        if (existing && input.ingredients.some(item => {
+          const previous = existing.ingredients.find(entry => entry.id === item.id);
+          return previous && (previous.unit ?? "pz") !== (item.unit ?? "pz");
+        })) invalid("Modifica le unità dal Magazzino.");
         const reserved = ingredientsReserved(state, input.id);
         for (const [ingredientId, quantity] of Object.entries(reserved)) {
           const ingredient = input.ingredients.find(item => item.id === ingredientId);
-          if (ingredient?.stock === null) continue;
+          if (quantity <= 0) continue;
           if (!ingredient || ingredient.stock === null || ingredient.stock < quantity) fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
         }
         const instant = now().getTime();
@@ -1893,6 +1926,41 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }, { kind: "classification", operation: "write", storeId, actorId: actor?.id, actorEmail: actor?.email });
       }
     },
+    inventoryImport: {
+      preview(actor, input) {
+        return read(state => {
+          const { receipt, fingerprint } = previewInventory(state, actor, input);
+          return { ...receipt, fingerprint };
+        }, inventorySelection(actor, input.storeId, mcpFingerprint([actor.id, input.storeId, input.requestId])));
+      },
+      apply(actor, input, signature) {
+        const { storeId, requestId } = input;
+        const key = mcpFingerprint([actor.id, storeId, requestId]);
+        return transact(state => {
+          operator(state, actor, storeId);
+          const previous = state.inventoryReceipts?.[key];
+          const hash = mcpFingerprint([input, signature]);
+          if (previous && previous.fingerprint !== hash) fail("idempotency_conflict", "Richiesta già utilizzata.");
+          if (previous) return copy(previous.receipt);
+          const { receipt, fingerprint } = previewInventory(state, actor, input);
+          if (signature !== fingerprint) fail("revision_conflict", "Rileggi il magazzino e conferma la nuova anteprima.");
+          const store = getStore(state, storeId);
+          for (const row of receipt.rows) {
+            if (row.create) store.ingredients.push({ id: row.ingredientId, name: row.name, stock: row.after, unit: row.unit });
+            else store.ingredients.find(item => item.id === row.ingredientId)!.stock = row.after;
+          }
+          (state.inventoryReceipts ??= {})[key] = { storeId, fingerprint: hash, receipt };
+          return copy(receipt);
+        }, inventorySelection(actor, storeId, key));
+      },
+      status(actor, storeId, requestId) {
+        const key = mcpFingerprint([actor.id, storeId, requestId]);
+        return read(state => {
+          operator(state, actor, storeId);
+          return copy(state.inventoryReceipts?.[key]?.receipt ?? null);
+        }, inventorySelection(actor, storeId, key));
+      }
+    },
     inventory: {
       async names(actor, storeId, ids) {
         const user = authenticated(actor);
@@ -1916,11 +1984,26 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             message => fail("revision_conflict", message), message => fail("not_found", message));
           const reserved = ingredientsReserved(state, storeId);
           for (const ingredient of ingredients) {
-            if (ingredient.stock !== null && ingredient.stock < (reserved[ingredient.id] ?? 0)) {
+            if ((ingredient.stock ?? 0) < (reserved[ingredient.id] ?? 0)) {
               fail("inventory_changed", "Le nuove scorte non coprono gli ordini riservati.");
             }
           }
           const saved = { ...store, ingredients };
+          const changes = mutation.updates.filter(update => update.changes.unit);
+          if (changes.length) {
+            if (mutation.expectedRevision !== storeConfigurationVersion(store)) fail("revision_conflict", "Magazzino modificato. Rileggi prima di cambiare unità.");
+            const current = copy(workspace(state, store));
+            for (const update of changes) {
+              if (update.changes.stock || update.changes.extra) invalid("Salva il cambio di unità separatamente.");
+              if (reserved[update.ingredientId] > 0) fail("inventory_changed", "Ingrediente riservato da ordini in corso.");
+              const unit = update.changes.unit!;
+              changeInventoryUnit(ingredients.find(item => item.id === update.ingredientId)!, unit.expected, unit.value, [current.published, ...current.drafts], invalid);
+            }
+            const { products, ...published } = current.published;
+            saved.products = products;
+            if (store.menu) saved.menu = published;
+            saveMenuWorkspace(state, storeId, current, current.drafts);
+          }
           state.stores[storeId] = saved;
           return visibleStore(state, saved, user);
         }, { kind: "store", operation: "save", storeId, actorId: user.id, actorEmail: user.email });
@@ -2005,7 +2088,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if ((ingredientsReserved(state, storeId)[ingredientId] ?? 0) > 0) {
             fail("inventory_changed", "L’ingrediente è impegnato in ordini in corso. Completa o annulla gli ordini prima di eliminarlo.");
           }
-          const sources = ingredientRemovalSources(current, ingredientId);
+          const sources = ingredientRemovalSources(current, ingredientId, (value, replacementId) => {
+            const from = plan.ingredient.unit ?? "pz";
+            const to = store.ingredients.find(item => item.id === replacementId)?.unit ?? "pz";
+            return convertQuantity(value, from, to) ?? invalid("Scegli un sostituto con unità compatibile e dose rappresentabile.");
+          });
           const choices = new Map<string, string | null>();
           const replacements = new Set(plan.replacements.map(item => item.id));
           for (const choice of request.choices) {

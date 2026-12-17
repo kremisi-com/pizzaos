@@ -1,3 +1,4 @@
+import { addQuantity } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { CartPriceView, IndividualLine, IndividualProduct, MenuComposition } from "@pizzaos/domain";
@@ -56,7 +57,7 @@ export function linePrices(catalog: PriceCatalog, line: IndividualLine): LineVal
   if (!usesMenuRules) for (const { optionId } of selection) {
     const option = product.options.find(item => item.id === optionId);
     for (const [id, units] of Object.entries(option?.ingredients ?? {})) {
-      recipe[id] = units === null || recipe[id] === null ? null : (recipe[id] ?? 0) + units;
+      recipe[id] = units === null || recipe[id] === null ? null : addQuantity(recipe[id] ?? 0, units);
     }
   }
   return { unitCents: resolved.unitCents, composition: resolved.composition,

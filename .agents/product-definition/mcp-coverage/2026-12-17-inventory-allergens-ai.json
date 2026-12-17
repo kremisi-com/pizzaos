@@ -21,7 +21,7 @@
         },
         {
           "path": "apps/admin/src/features/catalog/components/catalog-form-fields.tsx",
-          "digest": "1d87e1abe0cd42ee65183f47c5e33e76f50b6793e6a76c9d3cec60c280df3c7a"
+          "digest": "45ce38be559dc46e7b400377c05a53d0822c5a9f4697390781c5805a49ef0423"
         },
         {
           "path": "apps/admin/src/features/individual-ordering/components/inventory-ai-dialog.tsx",
@@ -33,11 +33,11 @@
         },
         {
           "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
-          "digest": "77274c2950084b8bc705f81e040f8404861e85fdf12d4839d08e2eadfdf3d7d1"
+          "digest": "3b6b525713461dc0addc6ccd5e08403d92d017a1e5f49c0a7bbd5ee74bceec2a"
         },
         {
           "path": "packages/domain/src/inventory.ts",
-          "digest": "b926b0b6504659337589512a5ffd6cf7659a430f952c43c0147163040469d7c2"
+          "digest": "d0622d1cd9ca2da91a25d5d29be380ed089d14ec7eb8d9a9d35702bcf392c611"
         },
         {
           "path": "services/checkout-api/src/allergen-suggestions.ts",
@@ -45,19 +45,19 @@
         },
         {
           "path": "services/checkout-api/src/http-app.ts",
-          "digest": "157d0ffae104c53f4d23a6b0016b2fe431b59a2b7def6277de5d27391e2172dc"
+          "digest": "d8b68ce71ae12b7590cacf14942c19743eceb9f4e6d2350fe60c287e14b471e1"
         },
         {
           "path": "services/checkout-api/src/inventory.ts",
-          "digest": "0ec30eb77a2f9282b3c3ea57635a70d7235f96c6d7087d96a4054661d90625eb"
+          "digest": "56c69edf19cbef55dd3ee3298ce9ab23fc9dc30ddd465ef86796974f731bf953"
         },
         {
           "path": "services/checkout-api/src/ordering-contract.ts",
-          "digest": "e8c3513eeef4200b9a05eab37416f8f91b27fab7ea1244f3cc4e10f0bcf9c6f8"
+          "digest": "6bcf922d9f9b1795fcd7a768fec186cba5c7bb3fc16f39f8d13d4f7d3f0ebfda"
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "cea60cb6a0836c827214714a206539bd540ca3f81f81db1284c9fb9fb9f8bb57"
+          "digest": "b7f764b584cb69dad51c8843565d2a443fae553f24bc375d4c13c629e0cb6ca1"
         },
         {
           "path": "services/checkout-api/src/runtime.ts",

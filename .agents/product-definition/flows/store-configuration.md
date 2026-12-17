@@ -120,9 +120,19 @@ Il Profilo usa un contratto dedicato che esclude ingredienti, prodotti e menu; i
 
 Test: `apps/admin/src/test/store-configuration-concurrency.test.tsx`, `apps/admin/src/test/inventory-profile-api.test.ts`, `services/checkout-api/src/inventory-writes.contract.test.ts` e `tests/menu-ordering/inventory-extras.spec.ts`. Il riesame della fase distingue test locali e presenza online.
 
+### Unità di misura e dosi
+
+Il Magazzino definisce kg, g, L, ml o pz. Assenza di unità nei dati precedenti equivale a pz, senza riscrivere quantità o prenotazioni. Scorte e dosi ammettono fino a tre decimali anche per pz. Una scorta di 4 kg copre 40 pizze da 100 g. Il checkout riserva, l’annullamento libera e il completamento scarica una sola volta. Le proiezioni PostgreSQL delle riserve usano numeric esatto. Prezzi e numero di prodotti restano interi.
+
+Il cambio di unità avviene dal pannello con revisione della sede e unità attesa. Nella stessa transazione il servizio verifica l’operatore e l’assenza di riserve, aggiorna scorta, extra, menu pubblicato e bozze, incrementa la revisione del menu e preserva null. Conversioni non esatte o fuori limite falliscono. Tra dimensioni diverse l’operatore conferma che i numeri rimangano invariati. Una modifica concorrente incompatibile richiede rilettura. L’autosalvataggio preserva la bozza, riconcilia risposte incerte e non aggiorna precondizioni conflittuali.
+
+### Importare consegne e conteggi
+
+Il [contratto MCP operatore](../../../services/checkout-api/mcp-pilot.md#magazzino-da-foto-video-e-documenti) permette di proporre lotti da dati estratti dal client e confermarli dopo l’anteprima. Lettura, verifica, conferma e ricevuta sono separate. Le prove con il client SDK e con PostgreSQL non attestano le capacità multimediali dei singoli client.
+
 ### Impostare una scorta via MCP
 
-L'operatore della sede può usare `inventory_set_stock` anche con ordini aperti. Prima legge `store_read` per ricavare ID e scorta registrata. Invia la quantità attesa e il nuovo valore intero da 0 a 100000000. La quantità attesa può essere null quando la scorta non era tracciata. Il nuovo valore è numerico. La scrittura usa la stessa transazione del pannello e conserva le modifiche a campi e ingredienti indipendenti. Uno scarto dalla quantità attesa produce `revision_conflict`. Una quantità inferiore alle riserve individuali o di gruppo produce `inventory_changed`. Zero segue la policy di esaurimento della sede.
+L'operatore della sede può usare `inventory_set_stock` anche con ordini aperti. Prima legge `inventory_read` per ricavare ID, unità e scorta registrata. Invia `expectedUnit` (default pz), quantità attesa e nuovo valore con fino a tre decimali da 0 a 100000000. La quantità attesa può essere null quando la scorta non era tracciata. Il nuovo valore è numerico. La scrittura usa la stessa transazione del pannello e conserva le modifiche a campi e ingredienti indipendenti. Uno scarto dalla quantità attesa produce `revision_conflict`. Una quantità inferiore alle riserve individuali o di gruppo produce `inventory_changed`. Zero segue la policy di esaurimento della sede.
 
 La risposta riporta sede, ingrediente, scorta risultante e ID di correlazione HTTP. Il servizio registra l'esito applicativo con gli identificativi operativi. Dopo una risposta persa, una nuova `store_read` verifica il valore osservabile. Se diverge dal valore richiesto occorre risolvere la discordanza con l'operatore, conservando la precondizione originale. [Prova MCP](../../../services/checkout-api/src/mcp-commercial-demo.contract.test.ts) · [Scrittura del Magazzino](../../../services/checkout-api/src/inventory-writes.contract.test.ts).
 

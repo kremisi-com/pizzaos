@@ -1,3 +1,4 @@
+import { isQuantity } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
 import type { JsonDocument, JsonValue } from "../persistence";
@@ -29,7 +30,7 @@ async function couponDelta(connection: OrderingSql, row: CouponRow, sign: number
   }
 }
 function recipeRows(ownerId: string, ownerKind: string, storeId: string, recipe: JsonDocument, orderId: string | null, groupId: string | null): StockRow[] {
-  return Object.entries(recipe).flatMap(([ingredientId, quantity]) => typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0
+  return Object.entries(recipe).flatMap(([ingredientId, quantity]) => typeof quantity === "number" && isQuantity(quantity) && quantity > 0
     ? [{ owner_id: ownerId, owner_kind: ownerKind, store_id: storeId, ingredient_id: ingredientId, quantity, order_id: orderId, group_id: groupId }] : []);
 }
 async function insertStock(connection: OrderingSql, rows: StockRow[]) {

@@ -147,7 +147,7 @@ function renderPage(title: string, content: string): string {
 </html>`;
 }
 
-export type OAuthClientName = "Codex" | "ChatGPT";
+export type OAuthClientName = "Codex" | "ChatGPT" | "Claude";
 
 const htmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEntities[character]);

@@ -1,3 +1,4 @@
+import { cartAvailabilityIssues } from "./cart-availability";
 import { describe, expect, it } from "vitest";
 import type { IndividualActor, IndividualCart, IndividualStore, OutOfStockBehavior } from "@pizzaos/domain";
 import { createOrderingService } from "./ordering-service";
@@ -35,6 +36,52 @@ async function order(service: ReturnType<typeof setup>["service"], idempotencyKe
 }
 
 describe("politica delle scorte", () => {
+  it("mantiene esatta la riserva aggregata di una quota su tre prodotti", () => {
+    const { state } = setup(1);
+    const lines = [{ ...cart.lines[0], quantity: 3 }, cart.lines[0]];
+    const priced = [{ name: "Gruppo", aggregate: true, recipe: { ingredient: 1 } }, { name: "Pizza", recipe: { ingredient: 0.001 } }];
+    expect(cartAvailabilityIssues(state().stores.store, lines, priced, {})).not.toHaveLength(0);
+    expect(cartAvailabilityIssues(state().stores.store, lines.slice(0, 1), priced.slice(0, 1), {})).toHaveLength(0);
+  });
+
+  it("riserva e consuma quaranta dosi da 100 g senza residui", async () => {
+    const { service, state } = setup(4);
+    const store = state().stores.store;
+    store.ingredients[0].unit = "kg";
+    store.products[0].ingredients.ingredient = 0.1;
+    for (let index = 0; index < 40; index++) {
+      const placed = (await order(service, "tomato-" + index)).order;
+      for (const action of ["accept", "prepare", "ready"] as const) await service.action(operator, placed.id, { action });
+      expect(state().stores.store.ingredients[0].stock).toBe((40 - index) / 10);
+      await service.action(operator, placed.id, { action: "complete" });
+      await service.action(operator, placed.id, { action: "complete" });
+      expect(state().stores.store.ingredients[0].stock).toBe((39 - index) / 10);
+    }
+    await expect(service.quote(cart, customer)).rejects.toThrow();
+  });
+
+  it("converte giacenza e dosi insieme e blocca una conversione con riserve", async () => {
+    const { service, state } = setup(4);
+    state().stores.store.ingredients[0].unit = "kg";
+    state().stores.store.products[0].ingredients.ingredient = 0.1;
+    const current = await service.catalog("store", operator);
+    await expect(service.saveStore(operator, { ...current, ingredients: [{ ...current.ingredients[0], unit: "g" }] }))
+      .rejects.toMatchObject({ code: "invalid_input" });
+    const saved = await service.inventory!.save(operator, "store", {
+      expectedRevision: current.configurationRevision, creations: [],
+      updates: [{ ingredientId: "ingredient", changes: { unit: { expected: "kg", value: "g" } } }]
+    });
+    expect(saved.ingredients[0]).toMatchObject({ stock: 4000, unit: "g" });
+    expect(saved.products[0].ingredients.ingredient).toBe(100);
+    await order(service);
+    await expect(service.saveStore(operator, { ...saved, ingredients: [{ ...saved.ingredients[0], stock: null }] }))
+      .rejects.toMatchObject({ code: "inventory_changed" });
+    await expect(service.inventory!.save(operator, "store", {
+      expectedRevision: saved.configurationRevision, creations: [],
+      updates: [{ ingredientId: "ingredient", changes: { unit: { expected: "g", value: "kg" } } }]
+    })).rejects.toMatchObject({ code: "inventory_changed" });
+  });
+
   it.each(["allow", "disable", "hide"] as const)("scorta null è ordinabile e resta null con %s", async (behavior) => {
     const { service, state } = setup(null, behavior);
     expect((await service.catalog("store")).products).toHaveLength(1);

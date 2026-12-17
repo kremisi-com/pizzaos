@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyPizzaCatalog, materializePizzaMenu, materializeSandwich, resolveMenuComposition, type IndividualProduct, type IndividualStore, type MenuSelection, type PizzaComponent, type PizzaEntry } from "@pizzaos/domain";
+import { customerMenuSections, menuTelemetryLayout, emptyPizzaCatalog, materializePizzaMenu, materializeSandwich, resolveMenuComposition, type IndividualProduct, type IndividualStore, type MenuSelection, type PizzaComponent, type PizzaEntry } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent, domScreen, renderDom } from "@pizzaos/testing";
 import { LivePizzaEditor } from "../features/customization";
 import { OperationalMenu } from "../features/menu";
@@ -78,6 +78,43 @@ describe("pizza choices after product selection", () => {
       else Reflect.deleteProperty(window, "visualViewport");
     }
   });
+  it("separates visible formulas once and measures the positions shown to customers", () => {
+    const { store, formula, taste } = fixture();
+    store.products.push({ ...formula, id: "hidden" }, { ...formula, id: "component", standaloneAvailable: false });
+    store.menu!.sections = [
+      { id: "private", name: "Private", hidden: true, productIds: ["hidden"] },
+      { id: "pizza-custom", name: "Pizze", productIds: [formula.id, taste.id, "component"] },
+      { id: "other", name: "Other", productIds: [formula.id] }
+    ];
+    expect(customerMenuSections(store)).toEqual([
+      { id: "pizza-custom-2", name: "Pizza custom", productIds: [formula.id] },
+      { id: "pizza-custom", name: "Pizze", productIds: [taste.id] }
+    ]);
+    expect(menuTelemetryLayout(store)?.cells).toEqual([
+      { sectionId: "pizza-custom-2", productId: formula.id, position: 0 },
+      { sectionId: "pizza-custom", productId: taste.id, position: 0 }
+    ]);
+    store.products = store.products.filter(item => item.id !== formula.id);
+    expect(customerMenuSections(store).map(section => section.name)).toEqual(["Pizze"]);
+  });
+
+  it("follows a promotion for a category containing only formulas", () => {
+    const { store, formula, taste } = fixture();
+    store.menu!.sections = [
+      { id: "pizza-custom", name: "Pizze", productIds: [taste.id] },
+      { id: "speciali", name: "Speciali", productIds: [formula.id] }
+    ];
+    const previous = window.location.href;
+    try {
+      window.history.replaceState(null, "", "?categoria=speciali");
+      renderDom(<OperationalMenu store={store} followCategoryLink onAdd={vi.fn()}
+        preferences={{ avoid: [], save: vi.fn(), busy: false, message: "", authenticated: false, retry: vi.fn(), available: true }} />);
+      expect(document.activeElement?.id).toBe("categoria-pizza-custom-2");
+    } finally {
+      window.history.replaceState(null, "", previous);
+    }
+  });
+
   it("opens dough choices only for a selected pizza and keeps each new pizza independent", () => {
     const { store } = fixture();
     const drink: IndividualProduct = { id: "acqua", name: "Acqua", description: "", allergens: [], ingredients: {}, priceCents: 150, available: true, options: [] };

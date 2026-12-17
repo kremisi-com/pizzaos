@@ -78,16 +78,24 @@ CREATE TABLE IF NOT EXISTS ordering_entity_provider_targets (
 );
 CREATE TABLE IF NOT EXISTS ordering_entity_stock_reservations (
   owner_id text NOT NULL, owner_kind text NOT NULL, store_id text NOT NULL, ingredient_id text NOT NULL,
-  quantity bigint NOT NULL CHECK(quantity>=0), order_id text, group_id text,
+  quantity numeric NOT NULL CHECK(quantity>=0), order_id text, group_id text,
   PRIMARY KEY(owner_kind,owner_id,ingredient_id)
 );
 CREATE INDEX IF NOT EXISTS ordering_entity_reservations_stock ON ordering_entity_stock_reservations(store_id,ingredient_id);
 CREATE INDEX IF NOT EXISTS ordering_entity_reservations_order ON ordering_entity_stock_reservations(order_id);
 CREATE INDEX IF NOT EXISTS ordering_entity_reservations_group ON ordering_entity_stock_reservations(group_id);
 CREATE TABLE IF NOT EXISTS ordering_entity_stock_totals (
-  store_id text NOT NULL, ingredient_id text NOT NULL, quantity bigint NOT NULL CHECK(quantity>=0),
+  store_id text NOT NULL, ingredient_id text NOT NULL, quantity numeric NOT NULL CHECK(quantity>=0),
   PRIMARY KEY(store_id,ingredient_id)
 );
+DO $measures$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='ordering_entity_stock_reservations'::regclass
+             AND attname='quantity' AND atttypid='bigint'::regtype) THEN
+    ALTER TABLE ordering_entity_stock_reservations ALTER COLUMN quantity TYPE numeric;
+    ALTER TABLE ordering_entity_stock_totals ALTER COLUMN quantity TYPE numeric;
+  END IF;
+END $measures$;
 CREATE TABLE IF NOT EXISTS ordering_entity_slot_occupations (
   order_id text PRIMARY KEY, store_id text NOT NULL, slot_id text NOT NULL, starts_at text, active boolean NOT NULL
 );

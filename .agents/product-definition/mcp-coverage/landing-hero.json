@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Hero della landing",
+      "reason": "La composizione grafica riguarda soltanto la pagina pubblica. Il super admin mantiene la scelta della grafica e delle immagini nel CMS.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/scenes.tsx",
+          "digest": "e9c2dbc1f0098304dfe46f4dfd3654a94506e5b076aeef3e4f0e7dbf69753431"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.css",
+          "digest": "5255e0fad19f640a8fb683ff41be7f442dddaffbf5ddce255dc45f44ab602fa5"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "ccb0ff529b7f4a89e27970c320d121709d3ec7d7ebacb0178fcf9e4b407ba77b"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+export * from "./measure";
 export * from "./model";
 export * from "./client-api-contracts";
 export * from "./individual-ordering";
@@ -21,6 +22,7 @@ export * from "./operational-emails";
 export * from "./order-push";
 
 export * from "./menu-ordering";
+export * from "./customer-menu-sections";
 export * from "./menu-telemetry";
 export * from "./menu-image-generation";
 export * from "./menu-composition";

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Animazioni della landing",
+      "reason": "Presentazione locale del sito pubblico senza operazioni per clienti o operatori.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/showcase.css",
+          "digest": "36773136fc631b38299ec2b9fcced6ee2cf818fa1a5bace513f2d8fe325a5c18"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/player.tsx",
+          "digest": "a9f776bc5cb8a04390e078306836a33713bc5e102ed270122b4e3c8589fd111e"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "e7a27973172c3ba0c7a9deab87fed4fa82817fa9ffe035514832ad7521510281"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { isQuantity, addQuantity } from "./measure";
 import type { IndividualOption, IndividualProduct } from "./individual-ordering";
 import { menuAllergenKey, type MenuComposition, type MenuFoodInformation, type MenuSelection } from "./menu-ordering";
 
@@ -38,7 +39,7 @@ export function resolveMenuComposition(product: IndividualProduct, selections: r
   const recipe = new Map<string, number | null>();
   function addDose(id: string, units: number | null) {
     const previous = recipe.get(id);
-    recipe.set(id, units === null || previous === null ? null : (previous ?? 0) + units);
+    recipe.set(id, units === null || previous === null ? null : addQuantity(previous ?? 0, units));
   }
   const removedToppings = new Set(selected.filter(({ option }) => option.pizza?.kind === "removal").map(({ option }) => option.pizza?.sourceId));
   const pizzaBase = product.pizzaRecipeSources?.filter(source => !removedToppings.has(source.sourceId)).flatMap(source => Object.entries(source.ingredients))
@@ -67,16 +68,16 @@ export function resolveMenuComposition(product: IndividualProduct, selections: r
   const visibleIngredientIds = new Set(base.map(([id]) => id));
   const doughQuantity = format?.doughQuantity;
   const inventoryDough = product.pizza?.inventoryMode === "dough-format" || doughQuantity !== undefined;
-  if (doughQuantity != null && (!Number.isSafeInteger(doughQuantity) || doughQuantity < 1)) valid = false;
+  if (doughQuantity != null && (!isQuantity(doughQuantity) || doughQuantity <= 0)) valid = false;
   for (const { option, quantity } of selected) {
     const references = option.ingredientIds?.map(id => [id, 1] as const) ?? Object.entries(option.ingredients);
     const ownRemovals = new Set(option.removesIngredientIds);
     for (const [id, units] of references) {
       if (option.pizza?.kind !== "dough" || !inventoryDough) visibleIngredientIds.add(id);
-      const dose = option.pizza?.kind === "dough" && doughQuantity !== undefined ? doughQuantity : units;
+      const dose = option.pizza?.kind === "dough" && doughQuantity !== undefined ? (format?.doughQuantities && Object.hasOwn(format.doughQuantities, id) ? format.doughQuantities[id]! : doughQuantity) : units;
       if (!removed.has(id) || ownRemovals.has(id) || groupByOption.get(option.id)?.kind === "extras"
         || option.pizza?.kind === "dough" && doughQuantity !== undefined) {
-        addDose(id, dose === null ? null : dose * quantity);
+        addDose(id, dose === null ? null : addQuantity(0, dose, quantity));
       }
     }
     if (option.food) { includeFood(option.food); identifiedFood = true; }
@@ -107,7 +108,7 @@ export function resolveMenuComposition(product: IndividualProduct, selections: r
     subtotalCents: option.priceCents * quantity - (discounts.get(option.id) ?? 0) }));
   const unitCents = choices.reduce((sum, item) => sum + item.subtotalCents, product.priceCents);
   return {
-    valid: valid && unitCents >= 0 && Number.isSafeInteger(unitCents) && [...recipe.values()].every(units => units === null || Number.isSafeInteger(units)),
+    valid: valid && unitCents >= 0 && Number.isSafeInteger(unitCents) && [...recipe.values()].every(units => units === null || isQuantity(units)),
     unitCents,
     recipe: Object.fromEntries(recipe),
     composition: {
