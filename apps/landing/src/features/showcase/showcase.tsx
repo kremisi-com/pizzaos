@@ -328,7 +328,7 @@ export function Showcase({
               />
             </div>
           ) : (
-            Scene && <Player Scene={Scene} />
+            Scene && <Player Scene={Scene} steps={id === "fiscal" ? 2 : 3} />
           )}
           {id === "savings" && <Calculator plans={plans} />}
           {id === "pricing" && (
