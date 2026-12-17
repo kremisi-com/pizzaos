@@ -106,3 +106,20 @@ describe("Proposte AI per gli allergeni in Magazzino", () => {
     }]);
   });
 });
+
+it("genera in due lotti e ignora il doppio invio durante la conferma", async () => {
+  const ingredients = Array.from({ length: 21 }, (_, i) => ({ id: String(i), name: "Ingrediente " + i, stock: null }));
+  const generate = vi.fn(async (_storeId: string, ids: string[]) =>
+    ids.map(ingredientId => ({ ingredientId, name: "Ingrediente " + ingredientId, food: ingredientId === "20" ? proposed : null })));
+  const onConfirm = vi.fn(() => new Promise<void>(() => {}));
+  render(<InventoryAiDialog ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Verificato Ingrediente 20" }));
+  expect(generate.mock.calls).toEqual([["sede", ingredients.slice(0, 20).map(item => item.id)], ["sede", ["20"]]]);
+  const button = saveButton();
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(onConfirm).toHaveBeenCalledTimes(1);
+  expect(onConfirm).toHaveBeenCalledWith([expect.objectContaining({ ingredientId: "20" })]);
+});
