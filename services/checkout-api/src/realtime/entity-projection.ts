@@ -86,10 +86,13 @@ export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimePro
   const reservations = document(snapshot.reservations);
   for (const order of orders) {
     const id = text(order.id); const storeId = text(order.storeId); const actorId = text(order.customerId); const src = source("order", id);
-    src.signal("store", storeId, "orders", order); src.signal("customer", actorId, "orders", order);
+    src.signal("store", storeId, "orders", order);
     src.signal("store", storeId, "deliveries", [id, order.status, order.revision]);
-    src.signal("customer", actorId, "context", order.status === "pending_payment" ? [id, order.status, order.payment] : null);
-    customer(src, actorId);
+    if (!order.operator) {
+      src.signal("customer", actorId, "orders", order);
+      src.signal("customer", actorId, "context", order.status === "pending_payment" ? [id, order.status, order.payment] : null);
+      customer(src, actorId);
+    }
     const quote = document(order.quote);
     const occupied = order.status !== "cancelled" && order.payment !== "failed";
     const held = !order.reservationReleased && order.status !== "completed" && order.status !== "cancelled";

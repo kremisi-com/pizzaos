@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Storico locale XMenu",
+      "reason": "Elaborazione locale con controllo esplicito della sede. Nessun accesso MCP ai file o al caricamento.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/package.json",
+          "digest": "ede736d21a596a7f0fa703b32349c36af96b0215eee660f86878ff868e09033d"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/xmenu-command.ts",
+          "digest": "d2483545a7e11831cbd6553465df77fa0a323b591eba94e346f0ac812843755e"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/xmenu-import.ts",
+          "digest": "d9886878fb7bdba23a5bf74fd0dec419abc59ba3324f1bf142512b5254b41a68"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/xmenu-schema.ts",
+          "digest": "a2c661d64744ee7fc9508c4493a72f6c6cd66962636eccea03a50ddda63838d0"
+        }
+      ]
+    },
+    {
+      "feature": "Domanda e proposte turni",
+      "reason": "Confronti e conferma del titolare richiedono il pannello della sede. La lettura MCP esistente per fascia resta invariata. Nessuna esposizione di sessioni o bozze.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/pilot-analytics-api.ts",
+          "digest": "a186774d4a4de84972658883c33b434b23c75d24ea9f736bb89d1603b546a92a"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/index.tsx",
+          "digest": "ba7cf29c604d2af4b21c3131407360d0e2d29b2c0c7b52989903e718c35e17e3"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/pilot-analytics.module.css",
+          "digest": "704cf7b0e8269b720fad27638dda1d8929e0a85de406038f8f5b09ae03ef0842"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/staffing-proposals.tsx",
+          "digest": "0fbc38617215a7e4b2e02d037dab8f1da31881027fda339782207476a82f7aba"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/staffing-scenarios.ts",
+          "digest": "0ec17c2caea56908523d67d73af51c073bd46be6ba9758f320896e2d1ff28a2c"
+        },
+        {
+          "path": "apps/admin/src/features/pilot-analytics/weekly-forecast.tsx",
+          "digest": "1667a5fb309e80d0aa9591b5e0014669b99e42634d8ecf889f1f8351150be20a"
+        },
+        {
+          "path": "packages/domain/src/pilot-analytics.ts",
+          "digest": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/access.ts",
+          "digest": "b0e13914e69e0da6c03c44fc8f7c17079a6b49a21190292351ee4cf0da7c2fb5"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/capture.ts",
+          "digest": "dfcf21c5a5868701de653d1be97a25cded107e6ca1dcda648cdefc1938c660bf"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/contract.ts",
+          "digest": "8dc4e25971b8a41a1d1290ef675a7d60db7aa0e9a841ade6ff5c8a8a4fdd9b02"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast-schema.ts",
+          "digest": "b61ee4b0a089e4778af02c5d5ad0117370953b61d3eda52b28754c55553cd61f"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/forecast.ts",
+          "digest": "bf28c9f540797ef31ac9c4dae2dcefa62ce5fc11300a5cb0fe5b81dc9ffc600e"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/service.ts",
+          "digest": "0dc70faf075eabc81b305c4353b9acc99f8bee47d09a086cb0ff3e183a6d5011"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/storage.ts",
+          "digest": "39f1949290cd2cbbcdee4b888ed3d5815ece19adb34c4be9e5966804b0876af7"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/warehouse-read.ts",
+          "digest": "09a73124d158f1145f7e15ed80507284d93d7fbcb4e1172d4d3761dd5743b5d1"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/weekly-demand.ts",
+          "digest": "17382724e08860a340a17df72243697c7a58d2c67c923318e484b36a63863029"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/weekly-publication.ts",
+          "digest": "bd474c0c8dc1b4a15e30849887c34503f3b75bce166c3d0f6c80364b50ca16cf"
+        },
+        {
+          "path": "services/checkout-api/src/checkout-demand.ts",
+          "digest": "60784443a8fa27b14168bc83ffec766f62e9becabd8ced0a7c0b5ad68894ff55"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "c1225374f4013c2b71e12bbfa7350a08b8c5466b8a551ffc6f40a887aed008b6"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "5b81a6d0214b1e979633413e9b2e7a7a7d51325db0f004da91e2c25323b055db"
+        }
+      ]
+    },
+    {
+      "feature": "Comande, rubrica e incassi della sede",
+      "reason": "Inserimento, contatti, deroghe, lavorazioni e incassi richiedono interazione diretta del personale autorizzato nel pannello. La sandbox esclude le comande manuali.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "a049facf7d67ea6967431aaeb4f5985bf6667a5047f6a54a883c119df6d40dd8"
+        },
+        {
+          "path": "apps/admin/src/composition/api/rider-delivery-api.ts",
+          "digest": "6944b2b34ef9c92cf07d9da52306cfe74021054a37798820d336f982aedba796"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "793ad2166c99d7e8fbd349bf05343f6db0bb13871e98a736d6a0e5c3fa7e9538"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "1667130c7b2301ce8205c7b8789a561c7161f802b2561b600bf8a036bf8c7fe7"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/composer-line.tsx",
+          "digest": "59a2a422eec0fea4dd521c70f6df2333f877c3d0efbe56afc122511a3d7521f2"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.tsx",
+          "digest": "87a8f453b71cab3a28c43e18d1b9200afd3fbed2f4794789f84bb3484eaf77e5"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-order-details.tsx",
+          "digest": "5a2fba330e1bd2018ac66a75b017f4b502af7c2ba46453be92a278e8169c023f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-orders.tsx",
+          "digest": "a91b1ed074ef49146ac2a9af5f24ecc21c1461c96c192128dac3641f17d2b2b9"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-channel.ts",
+          "digest": "7f20691d50adfb8fba0906d82a35d2429822bfeda45b2d9a42efc5d82768f860"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-composer.module.css",
+          "digest": "5c9f8ef21045371b45c13ebef77e796639db6bc81c1184048f5f88c15aa8e62b"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-composer.tsx",
+          "digest": "e5b7140b36011f02742fc51d3ed61ce95c94d9dc9158c761d18b605a139be49d"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/orders-dashboard.module.css",
+          "digest": "b103f1b2656bd3abf169b76a419f30bb3a7f603d916c5b0386a1e74c5289cb10"
+        },
+        {
+          "path": "apps/admin/src/features/orders/index.ts",
+          "digest": "19d681156a7f8f738b7d8b3e8cadef124079df4fefaa440cc3e6aaab465a63d6"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
+          "digest": "028d8cae483fd425c0bddc5b3edcb989693ece5d53250479bffd0e1a87d665a5"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "2f4f991a224d41afa0511da0e0b66d0bb6d6b6f4800ee0bd1b4cdd497cc30bc1"
+        },
+        {
+          "path": "packages/domain/src/operational-board.ts",
+          "digest": "71c1c83bb78e483548c3f58d6d33a1c6033744794806cdb2dd6508cc235c8bbd"
+        },
+        {
+          "path": "packages/domain/src/rider-deliveries.ts",
+          "digest": "1206c9a039cbd25d7d58cf7f793f44bc4f8aa3a431553c3201dec9de94ba13f0"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "8dac3b2035ad6279822b706e231388e5719d5ca7b69d3bd36d859b756c8c0c54"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/review-requests/order-hook.ts",
+          "digest": "33c53060a370325ec523a5b7eb6fa0d5c7eccc2ef556767bf2a1853f84b121cb"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-planning.ts",
+          "digest": "9691e7581d4480192f020e502192cfc420b4f45f926be33e7839a12af53784b5"
+        },
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "2ca19bc65db78aa6499aff7527e90ad2e7da7d006a20a57ffa3583cd9933fcfa"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "e55a77cd62bd8b3b3755ffab7143044bd793dbbebf416ba7f21bae8a8ddc47ec"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "42c175c43fca696aa9434895a77c5f697f14db1fb9b337aaeceb28e9b1233e8f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/sandbox-orders.ts",
+          "digest": "2905968c6d4e76574d9020cc70e3b6a3a2283bbc1589eb608a60cf4fc18793d4"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board-http.ts",
+          "digest": "b01ba3604faca81b6ff1387019008a3d13ce1af3a42aa3b81d0f990b381eb450"
+        },
+        {
+          "path": "services/checkout-api/src/operational-board.ts",
+          "digest": "1b691c296a4519e977c2fb2e726b49592d1c8af7a8e132f5534d621812767204"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "17e2563fda74a1d961e3f04db7befd3325165bb5a5e95d0ed48b6063e34da520"
+        },
+        {
+          "path": "services/checkout-api/src/operator-capacity.ts",
+          "digest": "a7a362701d0e2a3d25bc389201e87763bc6878c97ffcfebd7686f171ce13c80e"
+        },
+        {
+          "path": "services/checkout-api/src/operator-contact.ts",
+          "digest": "c2c4eede6e23af0cf130c05a06b0cea61c002454141272c0b1e347ac02992fcb"
+        },
+        {
+          "path": "services/checkout-api/src/operator-edit.ts",
+          "digest": "387ce9823d4a82f2fe8d85444511cc3f19f869c1788042fa8fd15ee68ad305be"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/index.ts",
+          "digest": "8d590405a017cfca24a34e06cdead1580a9a8b4b588cbaf416ec20a6358cc8bd"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "5a61a604af93dde22c246174b0c129c36a0c46b1379c216c1772f0f0edb06bfa"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "9a53615dd0fa08f71aa4339caba617d9444d65a97e559d83e92bb80950ad2f5e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "68a3160215afad4ab0dc60cb1de1e4c1bfa238119aabe1fce0481810c43d05b9"
+        },
+        {
+          "path": "services/checkout-api/src/phone-number.ts",
+          "digest": "0834ebdde2e2d87c5cc59c7b2ab51caa30d1d415939c18effc9680f5ece955c0"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/ordering.ts",
+          "digest": "8e42d0f6b785b10a4dcb7045bc21551e6b8eec3634079753e23e3f80d9900a13"
+        },
+        {
+          "path": "services/checkout-api/src/phone-verification/phone.ts",
+          "digest": "d6e0cb699d615d1dba7201fb72bdc7bd78a421ad501208a23932aec954112bb6"
+        },
+        {
+          "path": "services/checkout-api/src/pilot-extensions.ts",
+          "digest": "2853e3d2bdd5c0d0d42fb4785fec068c7b6b3afcd70a46502aaa741ca88d208c"
+        },
+        {
+          "path": "services/checkout-api/src/promotions/index.ts",
+          "digest": "ddb24785095e115c6e4d37996f850f5a56a7867c52ec11e58125bdfb3f8e96d9"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/entity-projection.ts",
+          "digest": "6fb31d3af1c0963d559ba1defec36640e07c3d1d52921c6c9592051f65fcda5a"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/projection.ts",
+          "digest": "9efb541067c536e6e2fa786d85a46f6df35896a556778cb50260e60d221b693b"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "f2671b2bca3bb3540ec93c7fd5f2861699a1e00d4d3ab93819fa9f238457deac"
+        }
+      ]
+    }
+  ]
+}

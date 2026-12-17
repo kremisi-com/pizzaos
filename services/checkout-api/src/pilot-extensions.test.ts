@@ -78,6 +78,24 @@ async function fixture(proxyAllowed = true) {
 }
 
 describe("operational pilot integration", () => {
+  it("requires the assigned rider to choose collection for a manual delivery without a provider charge", async () => {
+    const f = await fixture();
+    const cart: IndividualCart = { storeId: "roma", mode: "delivery", slotId: "soon", notes: "",
+      address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }] };
+    const preview = { surface: "board" as const, cart };
+    const { fingerprint } = await f.service.operatorQuote(operator, preview);
+    const order = await f.service.operatorOrder(operator, { ...preview, fingerprint, channel: "phone", idempotencyKey: "manual-rider" });
+    for (const action of ["prepare", "ready"] as const) await f.service.action(operator, order.id, { action });
+    await f.delivery.assign(operator, order.id, (await f.enabledRider()).id);
+    await f.delivery.dispatch(rider, order.id);
+    const [delivery] = await f.delivery.deliveries(rider);
+    const complete = (payload: object) => f.app.inject({ method: "POST", url: `/v1/pilot/rider/deliveries/${order.id}/complete`, headers: headers("rider"), payload });
+    expect((await complete({})).statusCode).toBe(400);
+    expect((await complete({ collection: { method: "external", expectedRevision: delivery.collectionRevision } })).statusCode).toBe(204);
+    expect(await f.service.orders(operator, "roma")).toMatchObject([{ method: "external", payment: "paid", status: "completed" }]);
+    expect(f.payments.create).not.toHaveBeenCalled();
+  });
+
   it("uses one canonical order for rider dispatch/completion, stock, cash and completion-day analytics", async () => {
     const f = await fixture();
     const order = await f.readyOrder(); const enabled = await f.enabledRider();

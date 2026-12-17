@@ -11,7 +11,7 @@ function fixture(authenticated: boolean) {
   const events = vi.fn(async () => ({ cursor: 0, events: [] }));
   const inferred = {
     session: async () => ({ actor: authenticated ? actor : null, superadmin: false, storeIds: [] }),
-    stores: async () => [], catalog: unused, quote: unused, checkout: unused,
+    stores: async () => [], catalog: unused, quote: unused, checkout: unused, operatorQuote: unused, operatorOrder: unused, operatorContact: unused, recoverOperatorOrder: unused,
     orders: async () => [], reconcile: unused, action: unused, notes: unused,
     additionQuote: unused, additions: unused, searchStoreAddresses: async () => [],
     saveStore: unused, invite: async () => {}, events, tick: async () => {}, reconcileJob: unused,

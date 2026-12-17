@@ -5,7 +5,7 @@ import { localTime, serviceDay } from "./planning-time";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { productType, sandwichUsesOven, ovensAt, defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
+import { effectivePlanningDay, mealHours, productType, sandwichUsesOven, ovensAt, defaultDeliveryPlanning, emptyPlanningDay, DELIVERY_VEHICLES, fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualSlot, type OperationalItem, type OperationalSettings, type OperationalSetup, type OperationalWork } from "@pizzaos/domain";
 import { applyOperatorDispatch, type DeliveryOrderingState } from "./delivery/delivery-service";
 import type { OperationalBoardService, OrderingSelection, OrderingState, ProductionOrder } from "./ordering-contract";
 import { OrderingError } from "./ordering-error";
@@ -99,6 +99,13 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
+const staffConfirmation = z.strictObject({
+  expected: z.strictObject({ settings: z.record(z.string(), z.unknown()), orderSchedule: z.record(z.string(), z.unknown()) }),
+  changes: z.array(z.strictObject({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    meal: z.enum(["lunch", "dinner"]), riders: bounded(0, 40) })).min(1).max(14),
+  confirmed: z.literal(true)
+});
+
 function readSettings(store: Store): OperationalSettings {
   return store.operationalSettings ?? {
     departments: [], defaultDepartmentId: null, categories: {}, products: {},
@@ -187,7 +194,7 @@ export function ovenWorkMinutes(ovens: {cycle:number;size:number}[], quantity:nu
   return low;
 }
 
-function productionFor(order: ProductionOrder, store: Store): NonNullable<ProductionOrder["production"]> {
+export function productionFor(order: ProductionOrder, store: Store): NonNullable<ProductionOrder["production"]> {
   if (order.production) return order.production;
   const config = readSettings(store);
   const grouped = new Map<string, OperationalItem[]>();
@@ -241,11 +248,12 @@ function productionFor(order: ProductionOrder, store: Store): NonNullable<Produc
       items, state: "pending", startedAt: null, readyAt: null, requestIds: []
     }];
   });
-  return { routingToken: digest(work), work };
+  return { routingToken: digest([work, order.operatorEdits?.length ?? 0]), work };
 }
 
 export function operationalOrderView(order: ProductionOrder): IndividualOrder {
-  const { production, operationalSequence, riderMinutes, ...visible } = order;
+  const { production, operatorEdits: _history, operationalSequence, riderMinutes, ...visible } = order;
+  void _history;
   void riderMinutes;
   void operationalSequence;
   return production ? { ...visible, operationalWorkManaged: true } : visible;
@@ -345,9 +353,46 @@ export function createOperationalBoardService(options: Options): OperationalBoar
   }
   return {
     async setup(actor, storeId) {
-      const result=await options.read(state => setup(state, storeFor(state, actor, storeId)), select(actor, storeId, "setup"));
+      const result: OperationalSetup = await options.read(state => ({
+        ...setup(state, storeFor(state, actor, storeId)),
+        ...(state.__context?.staffingOwner ? { canConfirmStaffing: true } : {})
+      }), select(actor, storeId, "setup"));
       if(options.demand)result.demand=await options.demand.report(storeId).catch(()=>undefined);
       return result;
+    },
+    async confirmStaffing(actor, storeId, input) {
+      const command = parse(staffConfirmation, input);
+      return options.transact(state => {
+        const store = storeFor(state, actor, storeId);
+        if (!state.__context?.staffingOwner) throw new OrderingError("forbidden", "Solo il titolare può confermare i turni.");
+        const current = setup(state, store);
+        const { orderSchedule, settings } = current;
+        if (!isDeepStrictEqual(settings, command.expected.settings) || !isDeepStrictEqual(orderSchedule, command.expected.orderSchedule))
+          conflict("Orari o turni modificati. Verifica di nuovo la proposta.");
+        const defaults = settings.planning?.staffing;
+        if (!orderSchedule || !settings.planning?.enabled || !defaults || !settings.week) invalid();
+        const today = Date.parse(localTime(options.now().getTime(), store.timeZone).date);
+        const seen = new Set<string>();
+        const exceptions = structuredClone(settings.exceptions ?? {});
+        for (const { date, meal, riders } of command.changes) {
+          const key = date + meal;
+          const day = Date.parse(date);
+          if (!Number.isFinite(day) || new Date(day).toISOString().slice(0,10) !== date || seen.has(key) ||
+              day <= today || day > today + 7 * 86400000) invalid();
+          seen.add(key);
+          const index = (new Date(day).getUTCDay()+6)%7;
+          const actual = effectivePlanningDay(settings.week[index], exceptions[date]);
+          const slots = mealHours(orderSchedule, index, date, meal, defaults.split).delivery;
+          if (!slots.length || actual.meals?.[meal]?.bands?.length ||
+              actual.shifts.some(s => slots.some(slot => s.from < slot.until && s.until > slot.from))) invalid();
+          const target = exceptions[date] ??= { ...emptyPlanningDay(), inheritWeek: true };
+          target.meals ??= {};
+          target.meals[meal] = { ...target.meals[meal], riders };
+        }
+        const patch = parse(patchSchema, { exceptions: { expected: settings.exceptions, value: exceptions } });
+        store.operationalSettings = patched(current, patch);
+        return { ...setup(state, store), canConfirmStaffing: true };
+      }, select(actor, storeId, "settings"));
     },
     async saveSettings(actor, storeId, input) {
       const patch = parse(patchSchema, input);

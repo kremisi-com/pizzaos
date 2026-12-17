@@ -1,6 +1,10 @@
 import { isDeepStrictEqual as matches } from "node:util";
 import type { PoolClient } from "pg";
 import type { IndividualOrder, IndividualSlot, IndividualStore } from "@pizzaos/domain";
+import { fulfillmentWindow } from "@pizzaos/domain";
+import { requestedLoad } from "../checkout-demand";
+import { ovenUnits } from "../oven-capacity";
+import { units } from "../planning-time";
 import type { AnalyticsState } from "../analytics/journal";
 import type { OrderingTransactionContext } from "../postgres-repository";
 import { upcomingOrderSlots } from "../order-calendar";
@@ -19,27 +23,33 @@ function saleValue(entry: NonNullable<AnalyticsState["analytics"]>["entries"][st
   };
 }
 
-function orderValue(order: IndividualOrder, timeZone: string): NonNullable<Order["value"]> {
+function orderValue(order: IndividualOrder, timeZone: string, store?: AnalyticsState["stores"][string]): NonNullable<Order["value"]> {
+  const window = fulfillmentWindow(order);
+  const lines = order.quote.lines;
+  const known = store && lines?.length && units(lines).every(unit => store.products.some(product => product.id === unit.id));
   return {
+    ...(known ? { load: requestedLoad(store, lines, order.quote.ovenUnits ?? ovenUnits(store, lines)) } : {}),
     submittedAt: order.submittedAt ?? null, status: order.status, mode: order.cart.mode,
-    slotId: order.quote.slotId, startsAt: order.quote.slotStartsAt, endsAt: order.quote.slotEndsAt ?? null,
-    timeZone: order.quote.slotTimeZone ?? timeZone
+    slotId: window.slotId, startsAt: window.slotStartsAt, endsAt: window.slotEndsAt ?? null,
+    timeZone: window.slotTimeZone ?? timeZone
   };
 }
 
 function occupiedSlot(order: IndividualOrder | undefined): string | null {
-  return order && order.status !== "cancelled" && order.payment !== "failed" ? order.quote.slotId : null;
+  return order && order.status !== "cancelled" && order.payment !== "failed" ? fulfillmentWindow(order).slotId : null;
 }
 
 function configuredSlotValue({ id, startsAt, endsAt, capacity, timeZone }: IndividualSlot) {
   return { id, startsAt, endsAt, capacity, timeZone };
 }
 
-function storeValue(state: AnalyticsState, store: IndividualStore): NonNullable<Store["value"]> {
+function storeValue(state: AnalyticsState, store: AnalyticsState["stores"][string]): NonNullable<Store["value"]> {
   const schedule = store.orderSchedule;
   return {
+    split: store.operationalSettings?.planning?.staffing?.split ?? 960,
+    departments: store.operationalSettings?.departments.map(({ id, name }) => ({ id, name })) ?? [],
     timeZone: store.timeZone ?? defaultZone, acceptingOrders: store.acceptingOrders,
-    orderSchedule: schedule ? { revision: schedule.revision, days: schedule.days.map(({ weekday, windows }) => ({
+    orderSchedule: schedule ? { revision: schedule.revision, ...(schedule.services ? { services: schedule.services } : {}), days: schedule.days.map(({ weekday, windows }) => ({
       weekday, windows: windows.map(({ startMinute, endMinute, capacity }) => ({ startMinute, endMinute, capacity }))
     })) } : null,
     slots: store.slots.map(configuredSlotValue),
@@ -87,6 +97,8 @@ export async function captureAnalyticsChanges(connection: PoolClient, context: O
     const previous = before.stores[storeId];
     const current = after.stores[storeId];
     const configChanged = !matches(previous?.orderSchedule, current?.orderSchedule) || !matches(previous?.slots, current?.slots)
+      || !matches(previous?.operationalSettings?.departments, current?.operationalSettings?.departments)
+      || previous?.operationalSettings?.planning?.staffing?.split !== current?.operationalSettings?.planning?.staffing?.split
       || !matches(before.protectedOrderCalendars?.[storeId], after.protectedOrderCalendars?.[storeId])
       || previous?.timeZone !== current?.timeZone || previous?.acceptingOrders !== current?.acceptingOrders;
     if (!configChanged && Boolean(previous) === Boolean(current)) continue;
@@ -109,8 +121,8 @@ export async function captureAnalyticsChanges(connection: PoolClient, context: O
     const storeId = (current ?? previous).storeId;
     const store = after.stores[storeId] ?? before.stores[storeId];
     const zone = store?.timeZone ?? defaultZone;
-    const oldValue = previous ? orderValue(previous, zone) : null;
-    const newValue = current ? orderValue(current, zone) : null;
+    const oldValue = previous ? orderValue(previous, zone, before.stores[storeId]) : null;
+    const newValue = current ? orderValue(current, zone, store) : null;
     if (!matches(oldValue, newValue)) events.push({ kind: "order", entityId, storeId, value: newValue });
     if (occupiedSlot(previous) === occupiedSlot(current)) continue;
     let configured = slotsByStore.get(storeId);

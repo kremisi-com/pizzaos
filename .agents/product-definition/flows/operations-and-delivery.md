@@ -118,3 +118,13 @@ In **Consegne → Mance**, un gestore della sede consulta gli incassi e filtra p
 Una mancia rimborsata integralmente esce dal dovuto. Rimborso parziale e contestazione sospendono la liquidazione. Se il locale ha già registrato il pagamento al rider, lo storico conserva quel movimento e mostra lo stato della rettifica.
 
 Il team PizzaOS abilita l'incasso per sede con la configurazione riservata al servizio. [Attivazione e verifica Connect](../../../services/checkout-api/pilot-operations.md#attivazione-delle-mance-stripe-connect) · [Test PostgreSQL](../../../services/checkout-api/src/delivery-tips.acceptance.test.ts) · [Recupero nel pannello](../../../apps/admin/src/test/delivery-tip-ledger.test.tsx).
+
+## Inserimento e modifica da operatore
+
+La Visualizzazione Operativa resta dedicata alle comande della giornata locale. Ordini usa anche le disponibilità future del calendario online. Telefono, Banco e Altro canale confluiscono nella stessa coda. La consegna spetta ai rider della sede. Il preventivo non blocca risorse. Alla conferma Checkout API rivalida sede, carrello, calendario, prezzo, ingredienti e carico nella transazione di accettazione. Lo sforamento della capacità richiede un avviso aggiornato e conferma esplicita, anche per possibili ritardi del rider. Restano vincolanti chiusure, scorte e zona. Dopo una risposta persa recuperare l’esito per operatore, sede e chiave prima di riprovare.
+
+L’elettronico esterno è distinto da Stripe. Registrarlo subito solo se già incassato. Alla chiusura di una comanda manuale ancora da pagare scegliere contanti o elettronico esterno. Il saldo già registrato non va incassato di nuovo. La variazione dell’elettronico riscosso richiede conferma dell’importo incassato o restituito. I contanti vengono riscossi alla chiusura. Nessuna funzione fiscale.
+
+Modifiche su revisione corrente durante accettazione e preparazione. Dopo l’avvio confermare le lavorazioni interessate. Conservare i lotti pronti e il consumo degli ingredienti anche dopo rimozioni. Un cambio di variante invalida le precedenti conferme di reparto. Se le ricette dei prodotti pronti non sono riconciliabili, fermare la modifica. Per quote di gruppo già pagate preservare prodotti e quote. Con vincoli promozionali mantenere il carrello. Le variazioni del totale Stripe sono bloccate nell’editor, restano disponibili le operazioni online previste dal flusso originale.
+
+[Contratti HTTP](../../../services/checkout-api/src/operational-board.http.contract.test.ts) e [capacità](../../../services/checkout-api/src/operator-capacity.contract.test.ts).

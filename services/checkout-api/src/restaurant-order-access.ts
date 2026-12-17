@@ -6,6 +6,12 @@ import { OrderingError } from "./ordering-error";
 /** In write transactions, the same row serializes adjustments and new commitments. */
 export async function loadRestaurantOrderAccess(connection: PoolClient, state: OrderingState, context: OrderingContext, write: boolean) {
   const { selection } = context;
+  if (selection.kind === "operational-board" && ["settings", "setup"].includes(selection.operation) && selection.actorId) {
+    const owner = await connection.query(`SELECT 1 FROM pizzaos_restaurant_onboarding
+      WHERE store_id=$1 AND owner_id=$2 AND provisioned ${write ? "FOR SHARE" : ""}`,
+      [selection.storeId, selection.actorId]);
+    context.staffingOwner = owner.rowCount === 1;
+  }
   const economic = selection.kind === "checkout" && selection.operation === "reserve"
     || selection.kind === "store" && selection.sandboxActivation === true
     || selection.kind === "group-context" && selection.operation === "create"

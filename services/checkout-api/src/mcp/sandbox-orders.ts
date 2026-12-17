@@ -74,6 +74,7 @@ export function sandboxQuote(value: IndividualQuote) {
 
 export function sandboxOrderSummary(value: IndividualOrder, customerStatus?: IndividualOrder["status"]): z.output<typeof order> {
   const { id, storeId, revision, status, payment, method } = value;
+  if (method === "external" || value.operator) throw new Error("Ordine non disponibile nella sandbox.");
   const stripeEvidence = method === "cash" || value.quote.totalCents === 0 ? "not_applicable"
     : payment === "paid" && value.providerIntentId ? "test_payment_reconciled" : "pending";
   return {

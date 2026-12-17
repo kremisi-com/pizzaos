@@ -8,6 +8,8 @@ export interface PilotAnalyticsProduct { productId: string; name: string; quanti
 /** Sales are completed order value including delivery, not profit or cash balance. */
 export interface PilotAnalyticsReport { storeId: string; range: PilotAnalyticsRange; completedOrders: number; salesCents: number; averageOrderCents: number; cancelledOrders: number; topProducts: PilotAnalyticsProduct[]; }
 export interface PilotAnalyticsApi {
+  staffingSetup?(storeId: string): Promise<import("./operational-board").OperationalSetup>;
+  confirmStaffing?(storeId: string, input: import("./operational-board").StaffingProposalConfirmation): Promise<import("./operational-board").OperationalSetup>;
   report(query: PilotAnalyticsQuery): Promise<PilotAnalyticsReport>;
   overview?(query: PilotAnalyticsOverviewQuery): Promise<PilotAnalyticsOverview>;
   draftPriceProposal?(storeId: string, input: DraftPilotAnalyticsPriceProposal): Promise<PilotAnalyticsPriceProposal>;
@@ -35,6 +37,49 @@ export interface PilotAnalyticsWorkload {
   capacity: number | null;
   occupied: number | null;
   submittedOrders: number;
+}
+export interface PilotDemandEstimate {
+  expected: number | null;
+  lower: number | null;
+  upper: number | null;
+  samples: number;
+  booked: number;
+  /** The booked quantity is a known minimum when some commitments lack detail. */
+  bookedIncomplete?: true;
+  plus20: number | null;
+  plus40: number | null;
+  method: "mean4" | "previous" | "median" | null;
+  mae: number | null;
+  previousMae: number | null;
+  evaluated: number;
+}
+export interface PilotWeeklyForecastDay {
+  meal: "lunch" | "dinner";
+  storeId: string;
+  localDate: string;
+  issuedAt: string;
+  horizonDays: number;
+  source: "native" | "xmenu" | "mixed" | "insufficient";
+  estimatedTimeOrders?: number;
+  orders: PilotDemandEstimate;
+  pickups: PilotDemandEstimate;
+  deliveries: PilotDemandEstimate;
+  pizzas: PilotDemandEstimate;
+  departments: { id: string; name?: string; load: PilotDemandEstimate }[];
+  risk: "unknown" | "low" | "watch" | "high";
+  /** Available oven places for the service, in oven units. */
+  capacity: number | null;
+  ovenUnits: PilotDemandEstimate;
+}
+export interface PilotForecastResult {
+  meal: "lunch" | "dinner";
+  storeId: string;
+  localDate: string;
+  horizonDays: number;
+  expectedOrders: number | null;
+  actualOrders: number;
+  expectedPizzas: number | null;
+  actualPizzas: number | null;
 }
 export interface PilotAnalyticsForecast {
   storeId: string;
@@ -103,6 +148,8 @@ export interface PilotAnalyticsOverview {
   products: (PilotAnalyticsProduct & { storeId: string })[];
   workload: PilotAnalyticsWorkload[];
   forecast: PilotAnalyticsForecast[];
+  weeklyForecast?: PilotWeeklyForecastDay[];
+  forecastResults?: PilotForecastResult[];
   proposals: PilotAnalyticsPriceProposal[];
   menuTelemetry?: PilotAnalyticsMenuTelemetry;
   assistantAvailable?: boolean;

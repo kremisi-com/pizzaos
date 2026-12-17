@@ -44,7 +44,7 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
   const grant = (subjectKind: RealtimeGrant["subjectKind"], subjectId: string, scopeKind: UpdateScopeKind, scopeId: string, topic: UpdateTopic) => {
     if (subjectId && scopeId) grants.push({ subjectKind, subjectId, scopeKind, scopeId, topic });
   };
-  for (const order of orders) if (text(order.customerId)) actorIds.add(text(order.customerId));
+  for (const order of orders) if (!order.operator && text(order.customerId)) actorIds.add(text(order.customerId));
   for (const group of groups) {
     const id = text(group.id);
     signal("group", id, "groups", group);
@@ -90,7 +90,7 @@ export function deriveRealtimeProjection(snapshot: Document): RealtimeProjection
     }
   }
   for (const actorId of actorIds) {
-    const ownOrders = orders.filter(order => order.customerId === actorId);
+    const ownOrders = orders.filter(order => !order.operator && order.customerId === actorId);
     const ownGroups = groups.filter(group => group.hostId === actorId || documents(group.participants).some(member => member.actorId === actorId));
     signal("customer", actorId, "orders", ownOrders);
     signal("customer", actorId, "groups", ownGroups);

@@ -32,7 +32,7 @@ export interface DeliveryServiceOptions {
   now?: () => Date;
   id?: () => string;
   /** Rechecks isRiderProgressAllowed inside the canonical order transaction. */
-  progress(actor: IndividualActor, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
+  progress(actor: IndividualActor, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<IndividualOrder>;
 }
 
 export interface DeliveryService {
@@ -45,7 +45,7 @@ export interface DeliveryService {
   dispatchOptions(actor: IndividualActor | null, orderId: string): Promise<DeliveryDispatchOptions>;
   assign(actor: IndividualActor | null, orderId: string, riderId: string): Promise<void>;
   dispatch(actor: IndividualActor | null, orderId: string): Promise<void>;
-  complete(actor: IndividualActor | null, orderId: string): Promise<void>;
+  complete(actor: IndividualActor | null, orderId: string, collection?: import("@pizzaos/domain").OperatorCollection): Promise<void>;
   reportFailure(actor: IndividualActor | null, orderId: string, note: string): Promise<void>;
 }
 
@@ -219,6 +219,7 @@ function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & 
     contact: { name: order.contact.name, phone: order.contact.phone },
     notes: order.notes,
     items: order.quote.lines.map(line => ({ name: line.name, quantity: line.quantity })),
+    ...(order.operator && order.payment === "cash_due" ? { collectionRevision: order.revision } : {}),
     cashDueCents: order.settlement?.cashDueCents ?? (order.method === "cash" && order.payment === "cash_due" ? order.quote.totalCents : 0),
     issue: structuredClone(lookup(state.delivery?.issues, order.id) ?? null)
   };
@@ -240,7 +241,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
     if (!lookup(state.stores, storeId)) fail("not_found", "Sede non trovata.");
   }
 
-  async function progress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<void> {
+  async function progress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<void> {
     const user = authenticated(actor);
     await transact(state => {
       const order = getOrder(state, orderId);
@@ -249,7 +250,8 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
     }, { kind: "order", operation: "authorize", orderId, actorId: user.id, actorEmail: user.email });
     // The canonical gateway must repeat the guard under its write lock.
     // This preliminary read never grants permission across a reassignment race.
-    await options.progress(user, orderId, action);
+    if (collection === undefined) await options.progress(user, orderId, action);
+    else await options.progress(user, orderId, action, collection);
   }
 
   return {
@@ -359,7 +361,7 @@ export function createDeliveryService(options: DeliveryServiceOptions): Delivery
     },
 
     dispatch(actor, orderId) { return progress(actor, orderId, "dispatch"); },
-    complete(actor, orderId) { return progress(actor, orderId, "complete"); },
+    complete(actor, orderId, collection) { return progress(actor, orderId, "complete", collection); },
 
     async reportFailure(actor, orderId, inputNote) {
       const user = authenticated(actor);

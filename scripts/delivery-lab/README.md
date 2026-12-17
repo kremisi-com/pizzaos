@@ -29,3 +29,24 @@ La soglia per ordine è un confronto semplificato, non una replica del checkout.
 Le direzioni sono sintetiche uniformi a raggio osservato. Ogni indirizzo è trattato separatamente, anche se ricorrente. Le tratte sono segmenti, il movimento è interpolato. Stesse direzioni fra strategie a parità di seme. Ogni scenario di consegna parte dall'orario confermato e prova finestre semiaperte di 15, 30 o 60 minuti troncate a fine giornata. La proposta considera tre inizi a 15 minuti di distanza e ipotizza adesione completa. I ritiri senza orario sono esclusi salvo nella prova +20. Il modello non include altri reparti, turni dei pizzaioli, traffico, code esterne, sconti o clienti persi.
 
 Le mediane per colonna possono provenire da simulazioni differenti. Confrontare anche il numero di ordini pianificati prima di interpretare i km. La vista oraria ricostruisce le decisioni già prese, le tabelle finali riassumono il giorno e la settimana. Nessun indicatore è un consuntivo del servizio reale.
+
+## Storico locale XMenu per le previsioni
+
+I file privati restano sul computer della sede, fuori da Git. Usare una cartella per periodo con `ordini.csv` e, dove presente, `ordini (1).csv`. Verificare che gli orari siano locali e che le modalità diverse da «Consegna a domicilio» corrispondano al ritiro. Indicare il nome esatto della categoria pizza. L'applicazione della categoria del laboratorio ad altre pizzerie richiede una verifica.
+
+```powershell
+python -B scripts/delivery-lab/xmenu_aggregate.py --category "CREA LA TUA PIZZA" --output "$privato/aggregati.json" "$privato/periodo1" "$privato/periodo2"
+pnpm --filter @pizzaos/checkout-api analytics:xmenu "$privato/aggregati.json" "$sede"
+```
+
+Il primo comando scrive soltanto un file nuovo. Il secondo verifica il formato e mostra conteggi senza scritture. Per la sola amministrazione locale, configurare `XMENU_LOCAL_WAREHOUSE_URL` con il ruolo proprietario della tabella del warehouse a 127.0.0.1, `XMENU_EXPECTED_DATABASE` con il nome del database e `XMENU_AUTHORIZED_STORE_ID` con la sede autorizzata già pubblicata. Confermare dopo aver controllato l'anteprima.
+
+```powershell
+pnpm --filter @pizzaos/checkout-api analytics:xmenu "$privato/aggregati.json" "$sede" --confirm
+```
+
+L'importazione conserva i conteggi per quarto d'ora e modalità nella sola epoca corrente del warehouse. Una giornata già presente deve coincidere interamente. Ripetendo lo stesso comando dopo una risposta persa, le righe identiche restano immutate. Una giornata discordante interrompe tutta l'operazione. Nessuna modifica alle vendite o ai contatti.
+
+La copertura in JSON riguarda le date di ricezione e comprende il conteggio degli ordini sorgente. Le fasce riguardano soltanto i confermati, per orario di servizio oppure di ricezione se assente. `estimatedTimeOrders` misura gli orari sostitutivi. `pizzas: null` indica dettaglio mancante anche parzialmente nella fascia. Nessuna riga per giornate senza osservazioni. Controllare manualmente i limiti temporali delle esportazioni, perché un periodo intero mancante agli estremi non è distinguibile da uno storico più breve.
+
+Test con soli dati sintetici tramite `python -B scripts/delivery-lab/test_xmenu_aggregate.py` e `pnpm --filter @pizzaos/checkout-api exec vitest run src/analytics-warehouse/xmenu-import.test.ts`. Il secondo richiede il PostgreSQL locale di test per verificare la scrittura concorrente.

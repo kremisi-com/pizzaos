@@ -19,6 +19,7 @@
     "storage:convert": "tsx src/convert-ordering-storage.ts",
     "runtime:bootstrap": "tsx src/bootstrap-runtime.ts",
     "analytics:warehouse": "tsx src/analytics-warehouse/worker-command.ts",
+    "analytics:xmenu": "tsx src/analytics-warehouse/xmenu-command.ts",
     "analytics:forecast": "tsx src/analytics-warehouse/forecast-command.ts",
     "invoices:recover-issue-dates": "tsx src/recover-restaurant-invoice-issue-dates.ts",
     "menu:cleanup-legacy": "tsx src/cleanup-menu.ts",

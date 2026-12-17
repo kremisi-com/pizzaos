@@ -15,6 +15,15 @@ export const statusLabels: Record<IndividualOrder["status"], string> = {
 export const paymentLabels: Record<IndividualOrder["payment"], string> = {
   requires_action: "Autenticazione carta da completare", processing: "Pagamento in verifica", failed: "Pagamento fallito", paid: "Carta pagata", cash_due: "Contanti da incassare", cash_paid: "Contanti incassati", refund_pending: "Rimborso in attesa", refunded: "Rimborsato", refund_failed: "Rimborso fallito: intervento necessario"
 };
+export function paymentLabel(order: IndividualOrder): string {
+  if (order.operator && order.quote.totalCents === 0) return money(0);
+  if (order.method === "external") {
+    const status = order.payment === "paid" ? "Incassato" : paymentLabels[order.payment];
+    return `Pagamento elettronico esterno · ${status}`;
+  }
+  if (order.operator && order.payment === "cash_due") return "Da incassare";
+  return paymentLabels[order.payment];
+}
 const actionLabels: Record<IndividualOrderAction, string> = { accept: "Accetta ordine", wait_for_customer: "Attendi risposta cliente", cancel: "Annulla ordine", prepare: "Inizia preparazione", ready: "Segna pronto", dispatch: "Avvia consegna", complete: "Completa ordine", retry_refund: "Riprova rimborso" };
 function availableActions(order: IndividualOrder, workManaged: boolean): IndividualOrderAction[] {
   const actions: IndividualOrderAction[] = [];
@@ -27,7 +36,8 @@ function availableActions(order: IndividualOrder, workManaged: boolean): Individ
   return actions;
 }
 
-export function OperationalOrderDetails({ order, group, timeZone, busy, action, onRefund, dispatchApi, dispatchVersion = 0, workManaged = false, boardHref }: {
+export function OperationalOrderDetails({ onEdit, order, group, timeZone, busy, action, onRefund, dispatchApi, dispatchVersion = 0, workManaged = false, boardHref }: {
+  onEdit?: (order: IndividualOrder) => void;
   order: IndividualOrder;
   group?: GroupOperationalOrder;
   timeZone?: string;
@@ -61,8 +71,8 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
       <div><p className={styles.small}>Ordine {order.id}</p><h3>{statusLabels[order.status]}</h3></div>
       <strong>{money(order.quote.totalCents)}</strong>
     </div>
-    <p><strong>{order.contact.name}</strong> · {order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(window.slotStartsAt, window.slotEndsAt, window.slotTimeZone ?? timeZone)}</p>
-    {order.cart.address && <p>{order.cart.address.text}</p>}<p className={order.payment === "refund_failed" ? styles.refundError : styles.small}>{paymentLabels[order.payment]}</p>
+    <p>{order.contact.name && <><strong>{order.contact.name}</strong> · </>}{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(window.slotStartsAt, window.slotEndsAt, window.slotTimeZone ?? timeZone)}</p>
+    {order.cart.address && <p>{order.cart.address.text}</p>}<p className={order.payment === "refund_failed" ? styles.refundError : styles.small}>{paymentLabel(order)}</p>
     {order.settlement && <div className={styles.notice} aria-label="Riepilogo pagamenti del gruppo">
       <p>Già pagato: {money(order.settlement.paidCents)} · Contanti da incassare: {money(order.settlement.cashDueCents)}</p>
       {order.settlement.refundedCents > 0 && <p>Rimborsato: {money(order.settlement.refundedCents)}</p>}
@@ -97,7 +107,7 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
       {order.quote.promotions.coupons.map(coupon => <p key={coupon.id}>Coupon {coupon.code}: −{money(coupon.discountCents)}</p>)}
       <p>Premio fedeltà: −{money(order.quote.promotions.rewardDiscountCents)} ({order.quote.promotions.redeemedPoints} {order.quote.promotions.redeemedPoints === 1 ? "punto" : "punti"}) · Consegna: {money(order.quote.deliveryCents)}</p><strong>Totale netto ordine: {money(order.quote.totalCents)}</strong></div>}
     {order.notes && <p className={styles.notes}>Note del cliente: {order.notes}</p>}
-    <div className={styles.contacts}><a href={`mailto:${order.contact.email}?subject=${encodeURIComponent(`Ordine ${order.id}`)}`}>Scrivi email</a><a href={`https://wa.me/${order.contact.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Ti contattiamo per il tuo ordine ${order.id}.`)}`} target="_blank" rel="noreferrer">Apri WhatsApp</a></div>
+    <div className={styles.contacts}>{order.contact.email && <a href={`mailto:${order.contact.email}?subject=${encodeURIComponent(`Ordine ${order.id}`)}`}>Scrivi email</a>}{order.contact.phone && <a href={`https://wa.me/${order.contact.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Ti contattiamo per il tuo ordine ${order.id}.`)}`} target="_blank" rel="noreferrer">Apri WhatsApp</a>}</div>
     {isNew && <details>
       <summary>Articolo non disponibile?</summary>
       <fieldset>
@@ -113,13 +123,44 @@ export function OperationalOrderDetails({ order, group, timeZone, busy, action, 
         onClick={() => void action(order.id, { action: "wait_for_customer", unavailableProductIds: missing })}>Attendi risposta cliente</button>
     </details>}
     <div className={styles.actions}>
+      {onEdit && ["accepted", "preparing"].includes(order.status) && <button type="button" className={styles.secondary}
+        disabled={busy} onClick={() => onEdit(order)}>Modifica ordine</button>}
       {workManaged && boardHref && ["accepted", "preparing"].includes(order.status) && <a className={styles.boardLink} href={boardHref} aria-label="Apri la Visualizzazione Operativa per questo ordine">Visualizzazione Operativa</a>}
       {availableActions(order, workManaged).map(kind => kind === "dispatch"
       ? <button key={kind} type="button" aria-haspopup="dialog" disabled={busy || !dispatchApi}
         onClick={() => setSelectingRider(true)}>{actionLabels[kind]}</button>
+      : kind === "cancel" && order.method === "external" && order.quote.totalCents > 0
+      ? <ExternalCancellation key={JSON.stringify([order.id, order.revision, order.quote.totalCents])}
+          order={order} busy={busy} action={action} />
+      : kind === "complete" && order.operator && order.payment === "cash_due"
+      ? (["cash", "external"] as const).map(method => <button key={method} type="button" disabled={busy}
+          onClick={() => void action(order.id, { action: "complete", collection: { method, expectedRevision: order.revision } })}>
+          {actionLabels.complete} · {method === "cash" ? "Contanti" : "Pagamento elettronico esterno"}
+        </button>)
       : <button key={kind} type="button" className={kind === "cancel" ? styles.danger : kind === "retry_refund" ? styles.secondary : undefined}
         disabled={busy || (kind === "accept" && !canAccept)} onClick={() => void action(order.id, { action: kind })}>{actionLabels[kind]}</button>)}</div>
     {selectingRider && dispatchApi && <DeliveryDispatchDialog api={dispatchApi} orderId={order.id} refreshVersion={dispatchVersion}
       busy={busy} onDispatch={action} onClose={closeDispatch} />}
   </article>;
+}
+
+function ExternalCancellation({ order, busy, action }: {
+  order: IndividualOrder;
+  busy: boolean;
+  action: (orderId: string, input: IndividualAction) => Promise<void>;
+}) {
+  const [returned, setReturned] = useState(false);
+  const amountCents = order.quote.totalCents;
+  return <details>
+    <summary>{actionLabels.cancel}</summary>
+    <label className={styles.check}>
+      <input type="checkbox" checked={returned} disabled={busy} onChange={event => setReturned(event.target.checked)} />
+      Ho già restituito {money(amountCents)} con il pagamento elettronico esterno.
+    </label>
+    <button type="button" className={styles.danger} disabled={busy || !returned}
+      onClick={() => void action(order.id, { action: "cancel",
+        externalReturn: { confirmed: true, amountCents, expectedRevision: order.revision } })}>
+      Conferma annullamento
+    </button>
+  </details>;
 }

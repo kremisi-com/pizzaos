@@ -11,7 +11,7 @@ const actor: IndividualActor = { id: "customer", email: "customer@example.test",
 const cart: IndividualCart = { storeId: "store", lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: null, notes: "" };
 const unavailable = async (): Promise<never> => { throw new Error("Unexpected economic operation"); };
 function service(): OrderingService {
-  return { session: unavailable, stores: unavailable, catalog: unavailable, quote: vi.fn(unavailable), checkout: vi.fn(unavailable),
+  return { session: unavailable, stores: unavailable, catalog: unavailable, quote: vi.fn(unavailable), checkout: vi.fn(unavailable), operatorQuote: unavailable, operatorOrder: unavailable, operatorContact: unavailable, recoverOperatorOrder: unavailable,
     additionQuote: unavailable, additions: unavailable, orders: unavailable, reconcile: unavailable, action: unavailable,
     notes: unavailable, searchStoreAddresses: unavailable, saveStore: unavailable, invite: unavailable, tick: unavailable, reconcileJob: unavailable };
 }

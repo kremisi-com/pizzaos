@@ -17,3 +17,7 @@ La condivisione usa ingressi rider dedicati e `GET /v1/pilot/orders/:id/tracking
 Current behavior: [operations and deliveries](../../../../.agents/product-definition/flows/operations-and-delivery.md). Historical design and integration checklist: [rider SDD](../../../../.agents/design/2026-11-05-rider-deliveries/design.md).
 
 From the repository root, run `pnpm exec vitest run services/checkout-api/src/delivery/delivery-service.test.ts`, then checkout-api typecheck/build and integration checks after runtime wiring is complete.
+
+## Incasso delle comande inserite dal personale
+
+Per una comanda manuale ancora da incassare il rider assegnato riceve `collectionRevision` e la cifra dovuta. Su `POST /v1/pilot/rider/deliveries/:id/complete` invia `collection` con `method` scelto fra `cash` ed `external` e `expectedRevision` uguale alla revisione mostrata. Il completamento operatore usa lo stesso campo. L'assegnazione e la revisione vengono verificate nella transazione di completamento. Una comanda già incassata o un ordine online rifiutano un nuovo incasso. L'elettronico esterno è una registrazione senza chiamate a Stripe, anche in annullamento. Per annullare una comanda con importo esterno già incassato la sede restituisce l'intero importo e conferma via `cancel.externalReturn` con `confirmed: true`, `expectedRevision` e `amountCents` dell’intero totale corrente. Il servizio conserva operatore, importo e istante nella transazione di annullamento. Un retry identico recupera l’esito e una conferma superata è respinta.

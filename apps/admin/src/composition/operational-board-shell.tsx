@@ -230,6 +230,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
     {rules && data.setup && <OperationalRules setup={data.setup} busy={pending} canWrite={!problem}
       boardHref={embedded ? undefined : operationalBoardHref(storeId)} onSave={save} />}
     {!rules && data.board && <OperationalBoardView storeId={storeId} board={data.board} departmentsFromBoard={data.setup?.settings.departments ?? []}
+      composer={data.catalog && { api, store: data.catalog, surface: "board", disabled: pending || !!problem, onCreated: () => void refresh({ metadata: true }) }}
       rulesHref={operationalBoardHref(storeId, true)} slots={data.catalog?.slots ?? []}
       busy={pending} canWrite={!problem} dispatchApi={dispatchApi} dispatchVersion={dispatchVersion}
       onWork={onWork} onAction={onAction} onDeparture={onDeparture} onReschedule={onReschedule} message={problem || feedback} />}

@@ -81,7 +81,7 @@ function httpFixture(authenticatedActor: IndividualActor | null = actor) {
   const f = fixture();
   const unexpected = async (): Promise<never> => { throw new Error("Unrelated ordering operation called"); };
   const ordering: OrderingService = {
-    session: unexpected, stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected,
+    session: unexpected, stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected,
     orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, additionQuote: unexpected,
     additions: unexpected, searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected,
     tick: unexpected, reconcileJob: unexpected

@@ -402,6 +402,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   async function synchronize(groupId: string, result: IndividualCheckoutResult) {
     await work(groupId, (group, state) => {
       if (!group.frozen) return;
+      if (result.order.method === "external") fail("invalid_input", 400, "Pagamento esterno non previsto nei gruppi.");
       if (result.order.status === "cancelled" && result.order.payment === "failed") {
         group.status = "open"; (group.previousOrderIds ??= []).push(result.order.id); delete group.frozen; delete group.orderId; group.canonicalKey = `group:${randomBytes(32).toString("base64url")}`;
         for (const payment of group.payments!.filter(payment => payment.kind === "share" && payment.status === "paid")) { state.groupReservations ??= {}; state.groupReservations[payment.id] = { storeId: group.storeId, recipe: structuredClone(payment.recipe) }; }

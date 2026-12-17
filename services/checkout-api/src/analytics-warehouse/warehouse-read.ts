@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { PilotAnalyticsForecast, PilotAnalyticsProduct, PilotAnalyticsTotals, PilotAnalyticsWorkload } from "@pizzaos/domain";
 import type { AnalyticsSlice } from "./access";
+import { readWeeklyReport } from "./weekly-publication";
 
 const scopeSql = `WITH scope AS (
   SELECT * FROM jsonb_to_recordset($1::jsonb) AS s(store_id text, from_date date, through_date date)
@@ -28,7 +29,7 @@ interface CoverageRow { coverage_from: string | null }
 export const emptyAnalyticsTotals: PilotAnalyticsTotals = {
   completedOrders: 0, salesCents: 0, averageOrderCents: 0, cancelledOrders: 0
 };
-export interface WarehouseAnalyticsSnapshot {
+export interface WarehouseAnalyticsSnapshot extends Partial<Awaited<ReturnType<typeof readWeeklyReport>>> {
   updatedAt: string;
   oldestPendingAt: string | null;
   coverageFrom: string | null;
@@ -39,7 +40,7 @@ export interface WarehouseAnalyticsSnapshot {
 }
 
 export async function readWarehouseAnalytics(pool: Pool, slices: AnalyticsSlice[], forecastSlices: AnalyticsSlice[],
-  storeIds: readonly string[], expectedEpoch: string, now: Date, details = true): Promise<WarehouseAnalyticsSnapshot | null> {
+  storeIds: readonly string[], expectedEpoch: string, now: Date, details = true, weekly = false): Promise<WarehouseAnalyticsSnapshot | null> {
   const connection = await pool.connect();
   try {
     await connection.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -79,11 +80,14 @@ export async function readWarehouseAnalytics(pool: Pool, slices: AnalyticsSlice[
       JOIN warehouse_store_calendar c ON c.store_id=a.store_id
       WHERE a.epoch = $2::uuid AND a.target_date=($3::timestamptz AT TIME ZONE c.time_zone)::date+1 ORDER BY a.starts_at,a.store_id`,
     [JSON.stringify(forecastSlices), publication.epoch, now])).rows : [];
+    const report = weekly && details && storeIds.length === 1
+      ? await readWeeklyReport(connection, publication.epoch, storeIds[0], now, forecastSlices) : {};
     await connection.query("COMMIT");
     const completedOrders = Number(total.completed);
     const salesCents = Number(total.sales);
     return {
       updatedAt: publication.source_observed_at.toISOString(),
+      ...report,
       oldestPendingAt: publication.oldest_pending_at?.toISOString() ?? null,
       coverageFrom: coverage.coverage_from,
       totals: { completedOrders, salesCents, averageOrderCents: completedOrders === 0 ? 0 : Math.round(salesCents / completedOrders),

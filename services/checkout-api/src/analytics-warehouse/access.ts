@@ -19,7 +19,8 @@ export function selectAnalyticsSlices(storeId: string, allowedStores: readonly s
   const storeIds = scope === "brand" ? stores : [storeId];
   const slices = (anchor ? intervals.filter(row => storeIds.includes(row.store_id) &&
     row.brand_id === anchor.brand_id && (scope === "brand" || anchor.brand_id !== null || row === anchor))
-    : [{ store_id: storeId, brand_id: null, starts: from, ends: null }])
+    : [{ store_id: storeId, brand_id: null, starts: from,
+      ends: intervals.find(row => row.store_id === storeId && row.starts > today)?.starts ?? null }])
     .flatMap(row => {
       const first = row.starts > from ? row.starts : from;
       const last = row.ends && row.ends <= through

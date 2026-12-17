@@ -156,6 +156,7 @@ function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, use
 }
 function journal(state: State, previous: Map<string, IndividualOrder>, now: Date) {
   for (const order of Object.values(state.orders)) {
+    if (order.operator) continue;
     const old = previous.get(order.id);
     const economic = (value: IndividualOrder) => JSON.stringify([value.status, value.quote.subtotalCents, value.quote.promotions, value.settlement?.refundedProductCents]);
     if (old && economic(old) === economic(order)) continue;

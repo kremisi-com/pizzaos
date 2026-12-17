@@ -7,7 +7,7 @@ import { createOrderingService } from "./ordering-service";
 
 export interface OperationalOrderingService extends OrderingService {
   /** Server-only entry; assignment is checked in the canonical transition transaction. */
-  riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
+  riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<IndividualOrder>;
 }
 
 export interface OperationalServices {
@@ -27,7 +27,7 @@ export function createOperationalServices(options: OrderingServiceOptions): Oper
     superadminEmails: options.superadminEmails,
     now: options.now,
     id: options.id,
-    progress: (actor, orderId, action) => service.riderProgress(actor, orderId, action)
+    progress: (actor, orderId, action, collection) => service.riderProgress(actor, orderId, action, collection)
   });
   return { repository, service, analytics, delivery };
 }
@@ -92,11 +92,18 @@ export function registerPilotExtensionRoutes(app: FastifyInstance, options: {
   });
 
   for (const action of ["dispatch", "complete"] as const) {
-    app.post<{ Params: { id: string }; Body: Record<string, never> }>(`/v1/pilot/rider/deliveries/:id/${action}`, {
-      preValidation: rawBody({}),
-      schema: { params: orderParams, body: emptyBody }
+    app.post<{ Params: { id: string }; Body: { collection?: import("@pizzaos/domain").OperatorCollection } }>(`/v1/pilot/rider/deliveries/:id/${action}`, {
+      preValidation: action === "dispatch" ? rawBody({}) : async request => {
+        if (!request.body || typeof request.body !== "object" || Object.keys(request.body).some(key => key !== "collection")) {
+          throw new DeliveryError("invalid_input", "Controlla i dati inseriti.");
+        }
+      },
+      schema: { params: orderParams, body: action === "dispatch" ? emptyBody : { type: "object", properties: { collection: {} } } }
     }, async (request, reply) => {
-      await options.delivery[action](await rider(request), request.params.id);
+      const actor = await rider(request);
+      if (action === "dispatch") await options.delivery.dispatch(actor, request.params.id);
+      else if (request.body.collection === undefined) await options.delivery.complete(actor, request.params.id);
+      else await options.delivery.complete(actor, request.params.id, request.body.collection);
       return reply.code(204).header("cache-control", "no-store").send();
     });
   }

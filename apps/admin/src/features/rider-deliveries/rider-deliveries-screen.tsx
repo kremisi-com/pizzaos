@@ -171,10 +171,15 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
             <h2 id={`delivery-${delivery.orderId}`}>{delivery.storeName} · {delivery.orderId}</h2>
             <span className={styles.status}>{delivery.status === "ready" ? "Pronta per partire" : "In consegna"}</span>
             <address>{delivery.address.text}</address>
-            <p>{delivery.contact.name} · <a href={`tel:${delivery.contact.phone}`}>{delivery.contact.phone}</a></p>
+            {(delivery.contact.name || delivery.contact.phone) && <p>{delivery.contact.name}
+              {delivery.contact.name && delivery.contact.phone && " · "}
+              {delivery.contact.phone && <a href={`tel:${delivery.contact.phone}`}>{delivery.contact.phone}</a>}
+            </p>}
             {delivery.notes && <p>{delivery.notes}</p>}
             <ul>{delivery.items.map((item, index) => <li key={`${item.name}-${index}`}>{item.quantity} × {item.name}</li>)}</ul>
-            <p className={styles.cash}>{delivery.cashDueCents > 0
+            <p className={styles.cash}>{delivery.collectionRevision !== undefined
+              ? `Da incassare: ${euros.format(delivery.cashDueCents / 100)}`
+              : delivery.cashDueCents > 0
               ? `Contanti da riscuotere: ${euros.format(delivery.cashDueCents / 100)}`
               : "Nessun contante da riscuotere"}</p>
 
@@ -190,6 +195,12 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
                   {delivery.status === "ready" ? (
                     <button type="button" className={styles.button} disabled={busy !== null}
                       onClick={() => { void perform(delivery.orderId, () => dispatch(delivery.orderId)); }}>Avvia consegna</button>
+                  ) : delivery.collectionRevision !== undefined ? (
+                    (["cash", "external"] as const).map(method => <button key={method} type="button" className={styles.button}
+                      disabled={busy !== null} onClick={() => {
+                        const expectedRevision = delivery.collectionRevision;
+                        if (expectedRevision !== undefined) void perform(delivery.orderId, () => api.complete(delivery.orderId, { method, expectedRevision }));
+                      }}>Completa consegna · {method === "cash" ? "Contanti" : "Pagamento elettronico esterno"}</button>)
                   ) : (
                     <button type="button" className={styles.button} disabled={busy !== null}
                       onClick={() => { void perform(delivery.orderId, () => api.complete(delivery.orderId)); }}>Completa consegna</button>

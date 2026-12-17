@@ -2,12 +2,14 @@ import type { IndividualSlot, WeeklyOrderSchedule } from "@pizzaos/domain";
 import type { Pool } from "pg";
 import {forecastOrders} from "../seasonal-demand";
 import { upcomingOrderSlots } from "../order-calendar";
+import { weeklyPublication } from "./weekly-publication";
 
 const modelVersion = "seasonal-median.v1";
 const freshnessMs = 15 * 60_000;
 const dayMs = 86_400_000;
 
 type StoreSchedule = {
+  split: number; departments: {id:string; name:string}[];
   acceptingOrders: boolean; timeZone: string; orderSchedule?: WeeklyOrderSchedule;
   slots?: IndividualSlot[]; protectedDates?: Record<string, IndividualSlot[]>;
 };
@@ -41,7 +43,8 @@ export async function publishWarehouseForecast(pool: Pool, now = new Date()): Pr
     const stores = (await connection.query<StoreDue>(`
       SELECT c.store_id,(clock.local_now::date+1)::text AS target_date,
         jsonb_build_object('timeZone',c.time_zone,'acceptingOrders',c.accepting_orders,
-          'orderSchedule',c.order_schedule,'slots',c.slots,'protectedDates',c.protected_dates) AS value
+          'orderSchedule',c.order_schedule,'slots',c.slots,'protectedDates',c.protected_dates,
+          'split',c.meal_split,'departments',c.departments) AS value
       FROM warehouse_store_calendar c
       CROSS JOIN LATERAL (SELECT $2::timestamptz AT TIME ZONE c.time_zone AS local_now) clock
       WHERE c.accepting_orders AND clock.local_now::time >= time '03:00'
@@ -68,7 +71,9 @@ export async function publishWarehouseForecast(pool: Pool, now = new Date()): Pr
         }
         byWindow.set(key, days);
       }
-      const forecasts = relevant.map(slot => {
+      // Separate service calendars can offer identical pickup and delivery intervals.
+      const unique = new Map(relevant.map(slot => [JSON.stringify([slot.startsAt, slot.endsAt]), slot]));
+      const forecasts = [...unique.values()].map(slot => {
         const starts = Date.parse(slot.startsAt);
         const ends = Date.parse(slot.endsAt ?? slot.startsAt);
         const samples = [...byWindow.get(comparableSlot(target_date, starts, ends, value.timeZone))?.values() ?? []];
@@ -76,9 +81,10 @@ export async function publishWarehouseForecast(pool: Pool, now = new Date()): Pr
         return { starts_at: slot.startsAt, ends_at: slot.endsAt, capacity: slot.capacity,
           expected_orders: expected, lower_orders: lower, upper_orders: upper, samples };
       });
-      const run = await connection.query(`INSERT INTO warehouse_forecast_runs(epoch,store_id,target_date,issued_at,source_observed_at,model_version)
-        VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-      [publication.epoch, store_id, target_date, now, publication.source_observed_at, modelVersion]);
+      const weekly = await weeklyPublication(connection, publication.epoch, store_id, now, target_date, schedule, value);
+      const run = await connection.query(`INSERT INTO warehouse_forecast_runs(epoch,store_id,target_date,issued_at,source_observed_at,model_version,weekly)
+        VALUES($1,$2,$3,$4,$5,$6,$7::jsonb) ON CONFLICT DO NOTHING`,
+      [publication.epoch, store_id, target_date, now, publication.source_observed_at, modelVersion, JSON.stringify(weekly)]);
       if (run.rowCount && forecasts.length) {
         await connection.query(`INSERT INTO warehouse_slot_forecasts(epoch,store_id,target_date,starts_at,ends_at,capacity,
           expected_orders,lower_orders,upper_orders,samples)

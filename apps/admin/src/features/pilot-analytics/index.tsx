@@ -5,6 +5,8 @@ import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState }
 import styles from "./pilot-analytics.module.css";
 import { useAdminToast } from "../notifications";
 import { AnalyticsMenuTelemetry, type AnalyticsCatalog } from "./menu-telemetry";
+import { StaffingProposals } from "./staffing-proposals";
+import { WeeklyForecast } from "./weekly-forecast";
 import { AnalyticsDot } from "./analytics-dot";
 import { AnalyticsPriceProposals, AnalyticsWarehouseData, AnalyticsWarehouseStatus, type AnalyticsStore } from "./warehouse-insights";
 
@@ -45,6 +47,7 @@ function StoreAnalytics({ storeId, api, refreshVersion = 0, stores = emptyStores
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [planning, setPlanning] = useState(false);
   const [writing, setWriting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const reconciliation = useRef<PendingVerification | null>(null);
@@ -231,7 +234,7 @@ function StoreAnalytics({ storeId, api, refreshVersion = 0, stores = emptyStores
 
   const metrics = warehouse && warehouse.status !== "unavailable" ? warehouse.totals : report;
   const timeZone = stores.find(store => store.id === storeId)?.timeZone ?? report?.range.timeZone ?? "Europe/Rome";
-  const controlsDisabled = writing || verifying;
+  const controlsDisabled = writing || verifying || planning;
   const insightFilters = query ? { scope, period: query.period,
     ...(query.period === "custom" ? { fromDate: query.fromDate, throughDate: query.throughDate } : {})
   } : null;
@@ -291,6 +294,8 @@ function StoreAnalytics({ storeId, api, refreshVersion = 0, stores = emptyStores
           <span>{product.name}</span><strong>{product.quantity}</strong>
         </li>)}</ol>}
     </>}
+    {warehouse && warehouse.status !== "unavailable" && <WeeklyForecast warehouse={warehouse} storeId={storeId} timeZone={timeZone} />}
+    <StaffingProposals api={api} warehouse={warehouse} storeId={storeId} timeZone={timeZone} onActive={setPlanning} />
     {warehouse && warehouse.status !== "unavailable" && <>
       <AnalyticsWarehouseData warehouse={warehouse} stores={stores} />
       <AnalyticsMenuTelemetry warehouse={warehouse} storeId={storeId} catalog={catalog} />

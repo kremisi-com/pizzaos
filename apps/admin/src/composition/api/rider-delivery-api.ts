@@ -34,7 +34,7 @@ export function createRiderDeliveryApi(): RiderDeliveryApi {
     session: () => request("/rider/session"),
     deliveries: () => request("/rider/deliveries"),
     dispatch: orderId => request(`/rider/deliveries/${id(orderId)}/dispatch`, "POST", {}),
-    complete: orderId => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", {}),
+    complete: (orderId, collection) => request(`/rider/deliveries/${id(orderId)}/complete`, "POST", collection ? { collection } : {}),
     reportFailure: (orderId, note) => request(`/rider/deliveries/${id(orderId)}/failure`, "POST", { note })
   };
 }

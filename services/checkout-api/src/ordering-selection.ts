@@ -43,8 +43,8 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
   | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility"; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
-  | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; storeId: string; cart?: IndividualCart; groupId?: string }
-  | { kind: "checkout"; operation: "lookup" | "reserve"; storeId: string; cart?: IndividualCart; groupId?: string }
+  | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
+  | { kind: "checkout"; operation: "lookup" | "reserve"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
   | { kind: "operational-board"; operation: "read" | "setup" | "settings" | "work" | "depart" | "reschedule"; storeId: string; orderId?: string; slotId?: string }
   | { kind: "orders"; operation: "history"; storeId?: string; customerStoreId?: string }
@@ -116,6 +116,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  staffingOwner?: boolean;
   monthlyAward?: MonthlyOrderingContext;
   readonly classificationCustomerLinked?: boolean;
   selection: OrderingSelection;

@@ -17,10 +17,14 @@ export interface LegacyOrderingEvent { cursor: number; storeId: string; orderId:
 
 export interface ProductionOrder extends IndividualOrder {
   riderMinutes?: {out:number;back:number};
+  operatorEdits?: { actorId: string; at: string; previous: IndividualQuote; lines: IndividualLine[]; production?: ProductionOrder["production"];
+    differenceCents: number; settledDifferenceCents?: number; override: boolean }[];
   production?: { routingToken: string; work: OperationalWork[] };
   operationalSequence?: { departureId: string; position: number };
 }
 export type OperationalBoardService = {
+  confirmStaffing(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").StaffingProposalConfirmation): Promise<import("@pizzaos/domain").OperationalSetup>;
+} & {
   [K in keyof OperationalBoardApi]: (actor: IndividualActor | null, ...args: Parameters<OperationalBoardApi[K]>) => ReturnType<OperationalBoardApi[K]>;
 };
 export interface OrderingState {
@@ -155,6 +159,10 @@ export interface OrderingService {
   session(actor: IndividualActor | null): Promise<IndividualSession>;
   stores(actor?: IndividualActor | null): Promise<IndividualStore[]>;
   catalog(storeId: string, actor?: IndividualActor | null): Promise<IndividualStore>;
+  operatorQuote(actor: IndividualActor | null, input: import("@pizzaos/domain").OperatorOrderPreview): Promise<IndividualQuote>;
+  operatorOrder(actor: IndividualActor | null, input: import("@pizzaos/domain").OperatorOrderInput): Promise<IndividualOrder>;
+  operatorContact(actor: IndividualActor | null, storeId: string, phone: string): Promise<import("./operator-contact").OperatorContact | null>;
+  recoverOperatorOrder(actor: IndividualActor | null, storeId: string, key: string): Promise<IndividualOrder | null>;
   quote(cart: IndividualCart, actor?: IndividualActor | null): Promise<IndividualQuote>;
   checkout(actor: IndividualActor | null, input: IndividualCheckout): Promise<IndividualCheckoutResult>;
   orders(actor: IndividualActor | null, storeId?: string, customerStoreId?: string): Promise<IndividualOrder[]>;
@@ -176,7 +184,7 @@ export interface OrderingService {
 export interface RiderOrderingService extends OrderingService {
   menu: MenuOperations;
   /** Server-only rider entry; generic action never grants rider privileges. */
-  riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete"): Promise<IndividualOrder>;
+  riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
   operationalRoadTimes?: (input: Pick<OperationalPlanningInput, "store" | "orders" | "riders" | "settings">) => Promise<OperationalRoadTime>;

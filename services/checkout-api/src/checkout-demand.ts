@@ -1,11 +1,34 @@
 import { createHmac } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Pool } from "pg";
-import { localTime } from "./planning-time";
+import { localTime, units } from "./planning-time";
 import { forecastOrders } from "./seasonal-demand";
-import type { IndividualCart, IndividualSlot, OperationalSetup } from "@pizzaos/domain";
+import { productType, type IndividualCart, type IndividualQuote, type IndividualSlot, type OperationalSetup } from "@pizzaos/domain";
+import { departmentFor } from "./production-routing";
+import type { IndividualStore, OperationalSettings } from "@pizzaos/domain";
+
+type Load = Record<string, number>;
+type Store = IndividualStore & { operationalSettings?: OperationalSettings };
+
+export function requestedLoad(store: Store, lines: IndividualQuote["lines"], ovenUnits: number): Load {
+  const settings = store.operationalSettings;
+  const products = new Map(store.products.map(product => [product.id, product]));
+  const load: Load = { samples: 1, pizzas: 0, ovenUnits, mapped: 1 };
+  for (const { id, n, oven } of units(lines)) {
+    const product = products.get(id);
+    if (product && productType(product) === "pizza") load.pizzas += n;
+    const department = settings && departmentFor(store, settings, id, oven);
+    if (!department) load.mapped = 0;
+    else {
+      const key = "department:" + department;
+      load[key] = (load[key] ?? 0) + n;
+    }
+  }
+  return load;
+}
 
 type Sample = {
+  load?: Load;
   orderRef?: string;
   createdAt?: string;
   store: string;
@@ -43,6 +66,7 @@ export function observeDemand(
   selected: Pick<IndividualSlot, "startsAt"> | undefined,
   offered: boolean,
   automatic: boolean,
+  measure: () => Load,
 ) {
   const ctx = request.getStore();
   if (!ctx) return;
@@ -50,8 +74,11 @@ export function observeDemand(
     requested ? Date.parse(requested.startsAt) : selected ? Date.parse(selected.startsAt) : at,
     zone,
   );
+  let load: Load | undefined;
+  try { load = measure(); } catch { /* Missing telemetry cannot block ordering. */ }
   ctx.save = save;
   ctx.sample = {
+    load,
     store: cart.storeId,
     day: time.date,
     hour: Math.floor(time.time / 60),
@@ -82,10 +109,11 @@ export async function finishDemand(status: number) {
   }
 }
 
-export async function expireDemand(pool: Pool, secret: string) {
+export async function expireDemand(pool: Pick<Pool, "query">, secret: string) {
   // Read only operational states and opaque IDs for the stores with expiring checkouts.
   const due = await pool.query<{
-    cutoff: Date;
+    // Keep SQL microseconds. A JS Date would round down and leave due sessions unprocessed.
+    cutoff: string;
     store_id: string;
     id: string;
     payment: string;
@@ -94,7 +122,7 @@ export async function expireDemand(pool: Pool, secret: string) {
   }>(`
     WITH due AS (SELECT store_id,min(expires_at)-interval '24 hours' since FROM checkout_demand
       WHERE expires_at<=now() AND order_ref IS NOT NULL GROUP BY store_id)
-    SELECT now() cutoff,o.store_id,o.id,o.payment,o.status,o.submitted_at FROM (SELECT 1) anchor LEFT JOIN
+    SELECT now()::text cutoff,o.store_id,o.id,o.payment,o.status,o.submitted_at FROM (SELECT 1) anchor LEFT JOIN
       (SELECT i.* FROM ordering_entity_order_index i JOIN due d ON d.store_id=i.store_id
         WHERE i.created_at >= to_char(d.since AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS')) o ON true`);
   const outcomes = due.rows
@@ -110,12 +138,28 @@ export async function expireDemand(pool: Pool, secret: string) {
   ), expired AS (
     SELECT d.*,CASE WHEN d.order_ref IS NULL THEN d.converted ELSE o.state='submitted' AND o.at::timestamptz<=d.expires_at END AS accepted,
       o.state FROM removed d LEFT JOIN jsonb_to_recordset($2::jsonb) AS o(ref text,state text,at text) ON o.ref=d.order_ref
-  ) INSERT INTO checkout_demand_daily(store_id,day,hour,service,reason,attempts,offers,conversions,alternatives,failed,pending)
-    SELECT store_id,day,hour,service,reason,count(*),count(*) FILTER(WHERE offered),count(*) FILTER(WHERE accepted),
-      count(*) FILTER(WHERE accepted AND preference IS NOT NULL AND preference<>selection),
-      count(*) FILTER(WHERE state='failed'),count(*) FILTER(WHERE order_ref IS NOT NULL AND accepted IS NOT TRUE AND state IS DISTINCT FROM 'failed')
-    FROM expired GROUP BY store_id,day,hour,service,reason ORDER BY 1,2,3,4,5
+  ), loads AS (
+    SELECT store_id,day,hour,service,reason,k,sum(v::bigint) total
+    FROM expired CROSS JOIN LATERAL jsonb_each_text(requested_load) AS x(k,v)
+    GROUP BY store_id,day,hour,service,reason,k
+  ), measured AS (
+    SELECT store_id,day,hour,service,reason,jsonb_object_agg(k,total) requested_load
+    FROM loads GROUP BY store_id,day,hour,service,reason
+  ), counts AS (
+    SELECT store_id,day,hour,service,reason,count(*) attempts,count(*) FILTER(WHERE offered) offers,count(*) FILTER(WHERE accepted) conversions,
+      count(*) FILTER(WHERE accepted AND preference IS NOT NULL AND preference<>selection) alternatives,
+      count(*) FILTER(WHERE state='failed') failed,count(*) FILTER(WHERE order_ref IS NOT NULL AND accepted IS NOT TRUE AND state IS DISTINCT FROM 'failed') pending
+    FROM expired GROUP BY store_id,day,hour,service,reason
+  ) INSERT INTO checkout_demand_daily(store_id,day,hour,service,reason,attempts,offers,conversions,alternatives,failed,pending,requested_load)
+    SELECT counts.*,measured.requested_load FROM counts LEFT JOIN measured USING(store_id,day,hour,service,reason)
+    ORDER BY 1,2,3,4,5
     ON CONFLICT(store_id,day,hour,service,reason) DO UPDATE SET
+      requested_load=(SELECT jsonb_object_agg(k,total) FROM (
+        SELECT k,sum(v::bigint) total FROM (
+          SELECT * FROM jsonb_each_text(checkout_demand_daily.requested_load)
+          UNION ALL SELECT * FROM jsonb_each_text(excluded.requested_load)
+        ) AS both_loads(k,v) GROUP BY k
+      ) totals),
       attempts=checkout_demand_daily.attempts+excluded.attempts,offers=checkout_demand_daily.offers+excluded.offers,
       conversions=checkout_demand_daily.conversions+excluded.conversions,alternatives=checkout_demand_daily.alternatives+excluded.alternatives,
       failed=checkout_demand_daily.failed+excluded.failed,pending=checkout_demand_daily.pending+excluded.pending`,
@@ -134,10 +178,11 @@ export function checkoutDemand(pool: Pool, schedule: (time: string) => Promise<v
       );
       if (!existing.rowCount || commit) await schedule(expires);
       await pool.query(
-        `INSERT INTO checkout_demand AS d(store_id,session_id,expires_at,day,hour,service,preference,reason,offered,selection,converted,order_ref)
-        SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12 WHERE $3::timestamptz>now()
+        `INSERT INTO checkout_demand AS d(store_id,session_id,expires_at,day,hour,service,preference,reason,offered,selection,converted,order_ref,requested_load)
+        SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb WHERE $3::timestamptz>now()
         ON CONFLICT(store_id,session_id) DO UPDATE SET
           expires_at=least(d.expires_at,excluded.expires_at),
+          requested_load=CASE WHEN d.preference IS NULL THEN excluded.requested_load ELSE d.requested_load END,
           preference=coalesce(d.preference,excluded.preference),
           day=CASE WHEN d.preference IS NULL THEN excluded.day ELSE d.day END,
           hour=CASE WHEN d.preference IS NULL THEN excluded.hour ELSE d.hour END,
@@ -158,6 +203,7 @@ export function checkoutDemand(pool: Pool, schedule: (time: string) => Promise<v
           s.selected,
           commit,
           s.orderRef ?? null,
+          s.load ? JSON.stringify(s.load) : null,
         ],
       );
     },

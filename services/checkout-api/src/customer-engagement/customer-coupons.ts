@@ -12,6 +12,7 @@ interface CouponState extends OrderingState {
 function completed(state: CouponState, storeId: string) {
   const found = new Map<string, { customerId: string; orderId: string; completedAt: string }>();
   for (const order of Object.values(state.orders)) {
+    if (order.operator) continue;
     const entry = state.analytics?.entries[order.id];
     if (order.storeId !== storeId || order.status !== "completed" || entry?.status !== "completed" || !Number.isFinite(Date.parse(entry.occurredAt))) continue;
     const current = found.get(order.customerId);

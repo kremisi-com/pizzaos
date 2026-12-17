@@ -492,7 +492,7 @@ export function planner(
     }
     return { day, plan, now };
   }
-  return (slot: IndividualSlot, cart: IndividualCart, lines: Lines) => {
+  return (slot: IndividualSlot, cart: IndividualCart, lines: Lines, diagnostic?: "route-only") => {
     if (slot.service && slot.service !== cart.mode) return;
     const start = localTime(Date.parse(slot.startsAt), store.timeZone);
     if (!cache.has(start.date)) cache.set(start.date, build(start.date));
@@ -507,6 +507,8 @@ export function planner(
         start: start.time,
         end,
         lines,
+        // Keep the full bag and timing constraints, isolating the delivery leg.
+        ready: diagnostic === "route-only",
         riderMinutes: except ? (state.orders[except]??orders.find((o) => o.id === except))?.riderMinutes : undefined,
         point: cart.mode === "delivery" ? cart.address : undefined,
       },

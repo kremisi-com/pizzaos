@@ -12,6 +12,17 @@ CREATE TABLE IF NOT EXISTS checkout_demand_daily (
   conversions integer NOT NULL, alternatives integer NOT NULL, failed integer NOT NULL, pending integer NOT NULL,
   PRIMARY KEY(store_id,day,hour,service,reason)
 );
+-- Null distinguishes sessions collected before production quantities were available.
+DO $load$
+BEGIN
+  IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='checkout_demand' AND column_name='requested_load') THEN
+    ALTER TABLE checkout_demand ADD COLUMN requested_load jsonb;
+  END IF;
+  IF NOT EXISTS (SELECT FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='checkout_demand_daily' AND column_name='requested_load') THEN
+    ALTER TABLE checkout_demand_daily ADD COLUMN requested_load jsonb;
+  END IF;
+END
+$load$;
 CREATE TABLE IF NOT EXISTS checkout_route_usage (
   day date PRIMARY KEY, elements integer NOT NULL CHECK(elements>=0)
 );

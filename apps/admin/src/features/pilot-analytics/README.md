@@ -15,3 +15,7 @@ Verifiche locali:
 ```powershell
 pnpm exec vitest run apps/admin/src/test/pilot-analytics.test.tsx apps/admin/src/test/pilot-analytics-warehouse.test.tsx
 ```
+
+Le previsioni settimanali sono visibili per la sede corrente quando il servizio restituisce i nuovi aggregati. Il dettaglio separa pranzo e cena, domanda, capacità forno e carichi per reparto. Le prenotazioni sono incluse nel totale stimato. Gli scenari di picco al 20% e al 40% sono simulazioni. I consuntivi distinguono il giorno previsto e l’anticipo, con errore assoluto solo quando entrambi i valori sono disponibili. La tabella per fascia resta separata.
+
+Il confronto turni usa i minuti medi indicati dal gestore per ciascuna consegna, incluso il rientro. Stima il rapporto tra minuti coperti e richiesti per servizio, senza simulare la puntualità dei singoli giri. La proposta a ore costanti sposta un posto tra servizi di uguale durata soltanto se il servizio di origine conserva capacità sufficiente. Il confronto esclude fasce personalizzate e turni nominativi sovrapposti. La conferma richiede il permesso del titolare, i valori iniziali di calendario e regole, una verifica esplicita e una rilettura in caso di esito incerto.

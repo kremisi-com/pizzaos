@@ -66,6 +66,7 @@ function journal(state: State, previous: Map<string, IndividualOrder>, date: str
     outbox.messages.push(record); changed(state, record, date);
   }
   for (const order of Object.values(state.orders)) {
+    if (order.operator) continue;
     const old = previous.get(order.id);
     if (order.submittedAt && !old?.submittedAt) enqueue(state, order, "received", "", date);
     if (old?.status !== order.status) {

@@ -1,0 +1,1 @@
+export const channels = { phone: "Telefono", counter: "Banco", other: "Altro canale" } as const;

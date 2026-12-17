@@ -46,6 +46,26 @@ function openGroup(id = "group-1") {
 }
 
 describe("unified operational orders queue", () => {
+  it("requires explicit return of the external payment and binds the amount to the current revision", () => {
+    const order: IndividualOrder = { ...individual(), operator: { channel: "phone", actorId: "op" }, providerIntentId: null, method: "external" };
+    const onAction = vi.fn(async () => undefined);
+    const view = (value: IndividualOrder) => <OperationalOrders {...props} orders={[value]} groups={[]} onAction={onAction} />;
+    const { rerender } = renderDom(view(order));
+    domFireEvent.click(table().getAllByRole("button")[0]);
+    expect(details().getByText(/Pagamento elettronico esterno.*Incassato/)).toBeTruthy();
+    domFireEvent.click(details().getByText("Annulla ordine"));
+    domFireEvent.click(details().getByText("Conferma annullamento"));
+    expect(onAction).not.toHaveBeenCalled();
+    domFireEvent.click(details().getByLabelText(/Ho già restituito 24,00/));
+    rerender(view({ ...order, revision: 2 }));
+    domFireEvent.click(details().getByText("Annulla ordine"));
+    domFireEvent.click(details().getByText("Conferma annullamento"));
+    expect(onAction).not.toHaveBeenCalled();
+    domFireEvent.click(details().getByLabelText(/Ho già restituito 24,00/));
+    domFireEvent.click(details().getByText("Conferma annullamento"));
+    expect(onAction).toHaveBeenCalledWith(order.id, { action: "cancel", externalReturn: { confirmed: true, amountCents: 2400, expectedRevision: 2 } });
+  });
+
   it("puts partial-paid groups among individual orders, with details only in the selected side panel", () => {
     renderDom(<OperationalOrders {...props} orders={[individual()]} groups={[group()]} />);
     expect(links()).toEqual(["#individu", "#group-1"]);
