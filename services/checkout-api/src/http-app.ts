@@ -168,7 +168,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   app.addHook("onRequest", async (request, reply) => {
     const route = request.routeOptions.url ?? "";
-    if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
+    if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health", "/v1/site/images/:id"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
     }

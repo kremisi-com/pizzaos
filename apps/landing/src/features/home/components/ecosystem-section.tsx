@@ -1,5 +1,6 @@
 "use client";
 
+import type {SiteFeature} from "@pizzaos/domain";
 import { useId, useState, type ReactElement } from "react";
 import styles from "./ecosystem-section.module.css";
 
@@ -10,7 +11,7 @@ type EcosystemCategory =
   | "Operatività"
   | "Pagamenti";
 
-type EcosystemStatus = "Live nella demo" | "Prossimamente" | "In roadmap";
+type EcosystemStatus = "Al lancio" | "Live nella demo" | "Prossimamente" | "In roadmap";
 
 type EcosystemIcon =
   | "orders"
@@ -27,7 +28,7 @@ type EcosystemIcon =
 
 interface EcosystemItem {
   readonly icon: EcosystemIcon;
-  readonly category: EcosystemCategory;
+  readonly category: EcosystemCategory|string;
   readonly status: EcosystemStatus;
   readonly title: string;
   readonly description: string;
@@ -43,7 +44,7 @@ const ECOSYSTEM_FILTERS = [
   "Pagamenti",
 ] as const;
 
-type EcosystemFilter = (typeof ECOSYSTEM_FILTERS)[number];
+type EcosystemFilter = string;
 
 const ECOSYSTEM_ITEMS: readonly EcosystemItem[] = [
   {
@@ -243,12 +244,17 @@ const ECOSYSTEM_ITEMS: readonly EcosystemItem[] = [
   },
 ] as const;
 
-export function EcosystemSection(): ReactElement {
+export function EcosystemSection({catalog}:{catalog?:SiteFeature[]}={}): ReactElement {
   const detailsBaseId = useId();
   const [activeFilter, setActiveFilter] = useState<EcosystemFilter>("Tutto");
   const [openCardTitle, setOpenCardTitle] = useState<string | null>(null);
 
-  const visibleItems = ECOSYSTEM_ITEMS.filter(
+  const items = catalog?.map((feature):EcosystemItem=>({
+      icon:"pizza",title:feature.name,description:feature.description,
+      status:feature.upcoming?"Prossimamente":"Al lancio",category:feature.category,
+      features:[feature.plan.charAt(0).toUpperCase()+feature.plan.slice(1)]
+    }))??ECOSYSTEM_ITEMS;
+  const visibleItems = items.filter(
     (item) => activeFilter === "Tutto" || item.category === activeFilter,
   );
 
@@ -289,7 +295,7 @@ export function EcosystemSection(): ReactElement {
           role="tablist"
           aria-label="Filtra funzionalità PizzaOS"
         >
-          {ECOSYSTEM_FILTERS.map((filter) => {
+          {(catalog?["Tutto",...new Set(catalog.map(f=>f.category))]:ECOSYSTEM_FILTERS).map((filter) => {
             const isActive = filter === activeFilter;
 
             return (
@@ -316,7 +322,7 @@ export function EcosystemSection(): ReactElement {
               .toLowerCase()
               .replaceAll(" ", "-")
               .replaceAll("&", "e")}`;
-            const additionalFeatureCount = item.features.length;
+            const additionalFeatureCount = catalog?0:item.features.length;
             const additionalFeatureLabel = `+${additionalFeatureCount} funzioni incluse`;
             const statusClassName = getStatusClassName(item.status);
 
@@ -350,7 +356,7 @@ export function EcosystemSection(): ReactElement {
                     onClick={() => handleCardToggle(item.title)}
                   >
                     <span>
-                      {isOpen ? "Nascondi dettagli" : "Vedi tutte le funzioni"}
+                      {isOpen ? "Nascondi dettagli" : catalog?"Piano":"Vedi tutte le funzioni"}
                     </span>
                     {!isOpen && additionalFeatureCount > 0 ? (
                       <span className={styles.moreCount}>
@@ -385,7 +391,7 @@ export function EcosystemSection(): ReactElement {
 }
 
 function getStatusClassName(status: EcosystemStatus): string {
-  if (status === "Live nella demo") return styles.statusLive;
+  if (status === "Live nella demo"||status === "Al lancio") return styles.statusLive;
 
   if (status === "Prossimamente") return styles.statusSoon;
 

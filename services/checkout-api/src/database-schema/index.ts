@@ -46,8 +46,8 @@ export function validateReleaseConfiguration(configuration: DatabaseReleaseConfi
 
 function permissions(table: string): string[] {
   if (["individual_ordering_state", "realtime_entity_state", "pizzaos_ai_tracking", "phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations"].includes(table)) return ["SELECT"];
-  if (["customer_profile_audit", "ordering_entity_write_receipts", "ordering_menu_images", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) return ["SELECT", "INSERT"];
-  if (["customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "pizzaos_ai_requests", "customer_ordering_contacts", "pizzaos_platform_integrations", "phone_verifications",
+  if (["pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_images", "pizzaos_site_events", "customer_profile_audit", "ordering_entity_write_receipts", "ordering_menu_images", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) return ["SELECT", "INSERT"];
+  if (["pizzaos_site_leads", "customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "pizzaos_ai_requests", "customer_ordering_contacts", "pizzaos_platform_integrations", "phone_verifications",
     "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"].includes(table)) {
     return ["SELECT", "INSERT", "UPDATE"];
   }

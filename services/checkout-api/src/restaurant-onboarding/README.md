@@ -2,6 +2,12 @@
 
 Questo modulo gestisce registrazione, pagamenti Stripe Billing, titolarità, Stripe Connect e pubblicazione. I DTO sono esposti da `@pizzaos/domain`. Le API sono sotto `/v1/pilot/restaurant-onboarding` e usano sessione Auth.js e il proxy admin. [Flusso di prodotto](../../../../.agents/product-definition/flows/restaurant-onboarding.md).
 
+## Prove e incassi
+
+Il listino pubblicato determina piano e durata di ogni nuova prova. La richiesta autenticata POST `/registration/trial` riserva indirizzo normalizzato e identificativo, salva prezzi e attribuzione nella stessa transazione e riprende il provisioning idempotente se interrotto. Una sede ha scadenza e permessi indipendenti. Il campo `paid_initial` resta falso durante la prova. Disponibilità economica e requisiti di pubblicazione controllano separatamente prova, canone, conto e catalogo.
+
+Le azioni POST `/stores/:id/commercial` richiedono revisione attesa. Titolare per piano e disdetta sul bonifico. Super admin per proroga, prezzo e conferma incasso. La ricevuta del bonifico registra l’incasso interno senza emettere un documento fiscale Stripe. Un’azione concorrente perde il confronto di revisione. Rileggere stato, periodo e documenti prima di riprovare con una nuova conferma. La transizione alla carta passa da POST `/stores/:id/commercial/checkout` alla fine della prova e conserva il prezzo della sede. La creazione del cliente Stripe impedisce il bonifico concorrente anche in caso di esito incerto. Solo il webhook applica la prima fattura saldata. Per i limiti di copertura vedere il flusso di prodotto.
+
 ## Configurazione sandbox
 
 1. Applicare la migrazione PostgreSQL della release prima di avviare API e worker. Con `PIZZAOS_ENVIRONMENT=test`, impostare `PIZZAOS_ONBOARDING_ORIGIN` sull'origine HTTPS esatta già ammessa da `PIZZAOS_ALLOWED_ORIGINS`. L'app admin usa la stessa origine.

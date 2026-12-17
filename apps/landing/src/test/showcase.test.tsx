@@ -1,0 +1,94 @@
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { createElement } from "react";
+import { defaultSiteContent } from "@pizzaos/domain";
+import { personalize } from "../features/showcase/attribution";
+import { savings } from "../features/showcase/commercial";
+import { Showcase } from "../features/showcase/showcase";
+import { POST } from "../../app/api/demo-access/route";
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("landing pubblicata", () => {
+  it("mantiene la variante, applica il peso e rispetta grafica originale e visibilità", () => {
+    const draft = structuredClone(defaultSiteContent);
+    const exp = draft.experiments[0];
+    const hero = draft.sections[0];
+    expect(personalize(draft, "same")).toEqual(personalize(draft, "same"));
+    exp.variants[0].weight = 0;
+    exp.variants[1].weight = 100;
+    hero.original = true;
+    expect(personalize(draft, "fixed", true).assignments).toEqual([]);
+    const second = personalize(draft, "fixed");
+    expect(second.content.sections[0]).toMatchObject({
+      title: exp.variants[1].title,
+      subtitle: hero.subtitle,
+      original: true,
+    });
+    expect(second.assignments).toEqual([
+      { experiment: exp.id, variant: exp.variants[1].id },
+    ]);
+    hero.visible = false;
+    expect(personalize(draft, "fixed").assignments).toEqual([]);
+    hero.visible = true;
+    exp.active = false;
+    exp.winner = exp.variants[1].id;
+    expect(personalize(draft, "fixed").content.sections[0].title).toBe(
+      exp.variants[1].title,
+    );
+    expect(personalize(draft, "fixed").assignments).toEqual([]);
+    exp.archived = true;
+    expect(personalize(draft, "fixed").content.sections[0].title).toBe(
+      hero.title,
+    );
+  });
+  it("calcola gli extra solo sul trasferito senza nascondere le perdite", () => {
+    expect(savings([100, 20, 25, 50, 99, 1, 1])).toBe(51);
+    expect(savings([100, 20, 25, 0, 49, 1, 1])).toBe(-49);
+  });
+  it("mostra risparmio prima dei prezzi e non vende Complete", () => {
+    const content = structuredClone(defaultSiteContent);
+    content.sections.find((s) => s.id === "chains")!.visible = false;
+    const html = renderToString(
+      createElement(Showcase, {
+        content,
+        preview: false,
+        catalog: false,
+        origins: {
+          admin: "https://admin.example",
+          client: "https://client.example",
+        },
+        seed: "fixed",
+        campaignQuery: "?utm_source=roma",
+        attribution: { revision: 1, assignments: [] },
+      }),
+    );
+    expect(html).toContain('href="/funzionalita?utm_source=roma"');
+    expect(html).toContain('id="savings"');
+    expect(html.indexOf('id="savings"')).toBeLessThan(
+      html.indexOf('id="pricing"'),
+    );
+    expect(html).not.toContain('id="chains"');
+    expect(html).toContain("/registrazione?plan=grow");
+    expect(html).not.toContain("/registrazione?plan=complete");
+    expect(html).toContain("Iscriviti alla lista d’attesa");
+  });
+  it("consegna i pass della demo libera solo sulla richiesta dedicata", async () => {
+    vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", "only-for-tests".repeat(4));
+    const req = (headers: Record<string, string>) =>
+      new Request("https://example.test/api/demo-access", {
+        method: "POST",
+        headers,
+      });
+    expect(POST(req({})).status).toBe(403);
+    expect(
+      POST(req({ "x-pizzaos-demo": "open", "sec-fetch-site": "cross-site" }))
+        .status,
+    ).toBe(403);
+    const response = POST(req({ "x-pizzaos-demo": "open" }));
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const result = await response.json();
+    expect(result.client.pass).toBeTruthy();
+    expect(result.admin.pass).not.toBe(result.client.pass);
+  });
+});

@@ -225,6 +225,19 @@ DO $$ BEGIN
     ALTER TABLE pizzaos_restaurant_onboarding ADD COLUMN IF NOT EXISTS adopting_existing_store boolean NOT NULL DEFAULT false;
   END IF;
 END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_attribute WHERE attrelid='pizzaos_restaurant_onboarding'::regclass
+      AND attname='commercial' AND NOT attisdropped
+  ) THEN
+    ALTER TABLE pizzaos_restaurant_onboarding
+      ADD COLUMN commercial jsonb,
+      ADD COLUMN trial_location text,
+      DROP CONSTRAINT IF EXISTS pizzaos_restaurant_onboarding_owner_id_key;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_trial_location ON pizzaos_restaurant_onboarding(trial_location) WHERE trial_location IS NOT NULL;
 CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
   id text PRIMARY KEY,
   registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),
@@ -273,3 +286,34 @@ CREATE TABLE IF NOT EXISTS delivery_tips (
 CREATE UNIQUE INDEX IF NOT EXISTS delivery_tips_live_order ON delivery_tips(order_id) WHERE phase <> 'cancelled';
 CREATE UNIQUE INDEX IF NOT EXISTS delivery_tips_provider ON delivery_tips(stripe_account,intent_id) WHERE intent_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS delivery_tips_ledger ON delivery_tips(store_id,paid_at DESC,id DESC) WHERE paid_at IS NOT NULL;
+
+-- Version zero is the shipped catalogue. Only an explicit publication changes the public pointer.
+CREATE TABLE IF NOT EXISTS pizzaos_site_versions (
+  revision integer PRIMARY KEY,
+  content jsonb NOT NULL,
+  author text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pizzaos_site_publications (
+  revision integer PRIMARY KEY,
+  published_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pizzaos_site_images (
+  id text PRIMARY KEY,
+  image bytea NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pizzaos_site_leads (
+  id text PRIMARY KEY,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revision integer NOT NULL DEFAULT 0,
+  status text NOT NULL DEFAULT 'new',
+  notes text NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS pizzaos_site_events (
+  id text PRIMARY KEY,
+  kind text NOT NULL,
+  attribution jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pizzaos_site_leads_recent ON pizzaos_site_leads(created_at DESC,id DESC);

@@ -1,0 +1,5 @@
+# Verifica locale
+
+PostgreSQL 18 locale separato sulla porta 55986. Test mirati con pnpm exec vitest run services/checkout-api/src/restaurant-onboarding apps/admin/src/test/restaurant-onboarding, 5 suite, 30 test superati. Copertura di fine mese, revisione obsoleta, replay registrazione, risposta persa, sede ulteriore, prezzo Stripe simulato e bonifico concorrente, rifiuto webhook con prezzo alterato, sospensione e conguaglio. Successivamente rifinita la visualizzazione del prezzo alternativo e della tolleranza prorogata. Il riesame della modifica integrata e le verifiche di rilascio sono coordinati nel disegno principale. Nessuna evidenza di esecuzione sui provider online.
+
+Riesame mirato. 31 test superati nelle cinque suite con lo stesso database locale. Nuove prove per l'arrivo fuori ordine dei fallimenti Stripe, estensione durante Checkout pendente, prezzo statico indisponibile per una sede Essential, campi di registrazione con tipi errati, nomi pubblicati e perdita della risposta sulla sede aggiuntiva con rilettura interrotta.

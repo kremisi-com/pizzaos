@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type {
-  IndividualActor, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
+  IndividualActor, RestaurantCommercialChange, RestaurantTrial, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
   RestaurantBillingProfile, RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup,
   RestaurantCardSetupConfirmation, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice,
   PlatformAiUsage, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView,
@@ -9,8 +9,11 @@ import type {
 import { OrderingError } from "../ordering-service";
 
 export interface RestaurantOnboardingPort {
-  registration(actor: IndividualActor): Promise<RestaurantRegistrationView>;
+  registration(actor: IndividualActor, trialId?: string): Promise<RestaurantRegistrationView>;
   saveRegistration(actor: IndividualActor, input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
+  trial(actor: IndividualActor, input: RestaurantTrial): Promise<RestaurantRegistrationView>;
+  commercial(actor: IndividualActor, storeId: string, input: RestaurantCommercialChange): Promise<string>;
+  trialCheckout(actor: IndividualActor, storeId: string, revision: string): Promise<{ url: string }>;
   checkout(actor: IndividualActor): Promise<{ url: string }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
@@ -64,6 +67,30 @@ function fields(value: unknown, keys: string[]) {
 function identifier(value: unknown, prefix = "") {
   if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,120}$/.test(value) || !value.startsWith(prefix)) invalid();
   return value;
+}
+
+function commercialChange(value: unknown): RestaurantCommercialChange {
+  const { action, revision, cents, plan, until } = object(value);
+  identifier(revision);
+  if (typeof revision !== "string") invalid();
+  if (action === "price" || action === "wire") {
+    fields(value, ["action", "revision", "cents"]);
+    if (typeof cents !== "number" || !Number.isSafeInteger(cents) || cents < 1 || cents > 99999999) invalid();
+    return { action, revision, cents };
+  }
+  if (action === "plan" && (plan === "essential" || plan === "grow")) {
+    fields(value, ["action", "revision", "plan"]);
+    return { action, revision, plan };
+  }
+  if (action === "extend" && typeof until === "string" && Number.isFinite(Date.parse(until))) {
+    fields(value, ["action", "revision", "until"]);
+    return { action, revision, until };
+  }
+  if (action === "cancel" || action === "resume") {
+    fields(value, ["action", "revision"]);
+    return { action, revision };
+  }
+  invalid();
 }
 
 const detailFields = {
@@ -146,9 +173,29 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       if (!current) throw new OrderingError("unauthorized", "Accedi per continuare.");
       return current;
     }
-    routes.get("/registration", async request => onboarding.registration(await actor(request)));
+    routes.get<{ Querystring: { trialId?: string } }>("/registration", async request => {
+      const current = await actor(request);
+      return request.query.trialId === undefined ? onboarding.registration(current)
+        : onboarding.registration(current, identifier(request.query.trialId));
+    });
     routes.put<{ Body: RestaurantRegistrationInput }>("/registration", { schema: body(registrationFields), preValidation: exactBody(Object.keys(registrationFields)) },
       async request => onboarding.saveRegistration(await actor(request), request.body));
+    routes.post<{ Body: RestaurantTrial }>("/registration/trial", { preValidation: async request => {
+      const raw = object(request.body);
+      fields(raw, ["requestId", "revision", "details", "plan", ...(Object.hasOwn(raw, "attribution") ? ["attribution"] : [])]);
+      if (!Number.isSafeInteger(raw.revision) || typeof raw.requestId !== "string" || typeof raw.plan !== "string") invalid();
+      const details = fields(raw.details, Object.keys(registrationFields));
+      if (Object.values(details).some(value => typeof value !== "string")) invalid();
+    }, schema: { body: {
+      ...strict({ requestId: { type: "string", format: "uuid" }, plan: { enum: ["essential", "grow"] },
+        revision: { type: "integer", minimum: 0 }, details: body(registrationFields).body,
+        attribution: { type: "object" } }), required: ["requestId", "plan", "revision", "details"]
+    } } }, async request => onboarding.trial(await actor(request), request.body));
+    routes.post<{ Params: { id: string } }>("/stores/:id/commercial", async request => ({
+      revision: await onboarding.commercial(await actor(request), identifier(request.params.id), commercialChange(request.body))
+    }));
+    routes.post<{ Params: { id: string } }>("/stores/:id/commercial/checkout", async request =>
+      onboarding.trialCheckout(await actor(request), identifier(request.params.id), identifier(fields(request.body, ["revision"]).revision)));
     routes.post("/registration/checkout", async request => onboarding.checkout(await actor(request)));
     routes.post<{ Params: { id: string } }>("/stores/:id/grow/checkout",
       async request => onboarding.existingGrowCheckout(await actor(request), request.params.id));

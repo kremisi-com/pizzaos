@@ -147,9 +147,11 @@ export function createLandingSitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: landingSiteUrl.toString(),
-      lastModified: new Date("2026-05-05"),
+
       changeFrequency: "weekly",
       priority: 1,
+    }, {
+      url: new URL("/funzionalita", landingSiteUrl).toString(), changeFrequency: "weekly", priority: 0.8,
     },
   ];
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { RestaurantRegistrationScreen } from "../features/restaurant-onboarding/registration";
 import { RestaurantPlatformProvider, RestaurantPlatformScreen, type PlatformSection } from "../features/restaurant-onboarding/platform";
@@ -7,6 +8,8 @@ import { restaurantOnboardingApi } from "./api/restaurant-onboarding-api";
 import { PlatformIntegrationsScreen } from "../features/platform-integrations";
 import { platformIntegrationsApi } from "./api/platform-integrations-api";
 import { UnsavedChangesProvider } from "../features/unsaved-changes";
+
+const MarketingPage = dynamic(() => import("./site-cms-page"));
 
 export function RegistrationPage() {
   return <RestaurantRegistrationScreen api={restaurantOnboardingApi} />;
@@ -18,5 +21,6 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
 
 export function PlatformPage({ section, selected }: { section: PlatformSection; selected?: string }) {
   return <RestaurantPlatformScreen section={section} selected={selected}
+    marketing={section === "marketing" ? <MarketingPage /> : undefined}
     integrations={section === "integrations" ? <PlatformIntegrationsScreen api={platformIntegrationsApi} /> : undefined} />;
 }

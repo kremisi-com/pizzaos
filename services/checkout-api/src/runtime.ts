@@ -34,6 +34,7 @@ import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
 import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
+import { registerSiteRoutes } from "./site-cms";
 import { registerPlatformIntegrationRoutes } from "./platform-integrations";
 import { registerPhoneVerificationRoutes } from "./phone-verification";
 import { warehouseAnalytics } from "./analytics-warehouse/service";
@@ -144,6 +145,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         registerCustomerMcp(app, { resource, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
       }
     }
+    registerSiteRoutes(app, { pool, authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ?? (env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });

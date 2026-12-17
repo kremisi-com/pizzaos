@@ -176,7 +176,7 @@ describe("landing shell", () => {
         expect(markup).toContain("Dati che contano.");
         expect(markup).toContain("Decisioni che <span>fanno crescere.</span>");
         expect(markup).toContain("Analytics avanzate");
-        expect(markup).toContain("Previsioni di vendita");
+        expect(markup).toContain("Trend di vendita · In arrivo con Grow");
         expect(markup).toContain("Panoramica");
         expect(markup).toContain("/brand/logo-horizontal-color.svg");
         expect(markup).toContain("pizza demo");

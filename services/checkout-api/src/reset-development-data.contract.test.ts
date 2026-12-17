@@ -206,11 +206,16 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     const pool = await setup();
     await pool.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned,paid_initial,subscription_id)
       VALUES ('reg-a','1','owner@example.test','{}','A',true,true,'sub_a')`);
+    await pool.query("INSERT INTO pizzaos_site_versions(revision,content,author) VALUES (1,'{}','admin')");
+    await pool.query("INSERT INTO pizzaos_site_publications(revision) VALUES (1)");
+    await pool.query("INSERT INTO pizzaos_site_leads(id,payload) VALUES ('test','{}')");
+    await pool.query("INSERT INTO pizzaos_site_events(id,kind,attribution) VALUES ('view','view','{}')");
+    await pool.query("INSERT INTO pizzaos_site_images(id,image) VALUES ('test','data')");
     await pool.query("INSERT INTO pizzaos_restaurant_invoices VALUES ('in_a','reg-a','{}')");
     await pool.query("INSERT INTO pizzaos_restaurant_billing_vat_changes(registration_id,request_id,next_value) VALUES ('reg-a','req-a','IT12345678901')");
     const before = await dump(pool);
     const report = await apply(pool);
-    for (const table of ["pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
+    for (const table of ["pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_leads", "pizzaos_site_events", "pizzaos_site_images", "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
       expect((await dump(pool))[table]).toEqual(before[table]);
       expect(report.after[table]).toBe(1);
     }

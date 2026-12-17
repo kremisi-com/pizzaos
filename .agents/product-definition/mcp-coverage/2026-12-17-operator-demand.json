@@ -105,11 +105,11 @@
         },
         {
           "path": "services/checkout-api/src/database-schema/contract.ts",
-          "digest": "c1225374f4013c2b71e12bbfa7350a08b8c5466b8a551ffc6f40a887aed008b6"
+          "digest": "6ae5e7c3737545995ede2400fcde1ab4083a9ce6071e7b4b183fe30c5500fc64"
         },
         {
           "path": "services/checkout-api/src/schema.sql",
-          "digest": "5b81a6d0214b1e979633413e9b2e7a7a7d51325db0f004da91e2c25323b055db"
+          "digest": "550395cba4cba5eb6d02ff9d7912134233c6276853258e662ba930f45fa205e4"
         }
       ]
     },
@@ -209,7 +209,7 @@
         },
         {
           "path": "services/checkout-api/src/http-app.ts",
-          "digest": "42c175c43fca696aa9434895a77c5f697f14db1fb9b337aaeceb28e9b1233e8f"
+          "digest": "8c6c839bf90c75ce826818d2ea5b43c4a8a4eda06bb023e6482f7e5194bacc8f"
         },
         {
           "path": "services/checkout-api/src/mcp/sandbox-orders.ts",
@@ -285,7 +285,7 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-order-access.ts",
-          "digest": "f2671b2bca3bb3540ec93c7fd5f2861699a1e00d4d3ab93819fa9f238457deac"
+          "digest": "3727207e330960ac0e3f24f2a8da522ad0614e8ab28bc2fa940f9b4a8881d1c0"
         }
       ]
     }

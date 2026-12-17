@@ -25,7 +25,7 @@ function categoryOf(request: FastifyRequest, integrations?: ReadonlySet<string>)
     || (route === "/api/pilot/auth/*" && ["/api/pilot/auth/mode", "/api/pilot/auth/session"].includes(request.url.split("?")[0])))) {
     return "ordinary";
   }
-  if (route.startsWith("/api/pilot/auth/") || route.startsWith("/oauth/")
+  if (route === "/v1/site/leads" || route.startsWith("/api/pilot/auth/") || route.startsWith("/oauth/")
     || route.startsWith("/v1/pilot/phone-verifications")) return "access";
   if (integrations?.has(route) || route.startsWith("/v1/pilot/platform/integrations")) return "integration";
   return "ordinary";
