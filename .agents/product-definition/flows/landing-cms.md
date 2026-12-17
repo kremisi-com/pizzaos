@@ -4,7 +4,7 @@ F21 collega la [landing](../../../apps/landing/src/features/showcase/README.md),
 
 ## Percorso
 
-- Il visitatore legge l’ultima pubblicazione. Nel catalogo può cercare per disponibilità e piano. Le simulazioni usano dati locali, senza ordini reali. La demo apre le due esperienze [POC isolate](poc-and-interface.md).
+- Il visitatore legge l’ultima pubblicazione. Nel catalogo può cercare per disponibilità e piano. Le simulazioni usano dati locali, senza ordini reali. Le animazioni visibili ripartono dopo tre secondi dall’ultimo fotogramma o dall’ultimo clic, senza barra di riproduzione. Il focus da tastiera sospende il ciclo. Con movimento ridotto si mostra la scena finale. La demo apre le due esperienze [POC isolate](poc-and-interface.md).
 - Una nuova sede può iniziare con Essential o Grow. Complete espone prezzo e lista d’attesa. Il simulatore stima un risparmio al variare dei costi della sede. La stima non rappresenta una garanzia.
 - Il super admin prepara le modifiche, verifica l’anteprima e pubblica con entrambe le revisioni attese. Lo storico ripristina in bozza anche prezzi e varianti. Le condizioni già assegnate alla sede restano fissate. Il selettore della grafica precedente della sezione prevale sulla variante per Hero, prima/dopo, operazioni, statistiche e catalogo.
 - Le richieste di contatto, dimostrazione, catene e lista d’attesa includono la provenienza e le varianti quando disponibili. Il ricontatto è manuale e l’esportazione CSV è riservata al super admin. Un clic esterno senza modulo non identifica un contatto.

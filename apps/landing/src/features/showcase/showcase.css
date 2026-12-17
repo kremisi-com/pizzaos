@@ -29,7 +29,6 @@
   .actions,
   .channels,
   .benefits,
-  .transport,
   .pills {
     display: flex;
     align-items: center;
@@ -265,24 +264,10 @@
   .panel progress {
     height: 16px;
   }
-  .transport {
-    justify-content: center;
-    color: var(--color-muted);
-    font-size: 14px;
-    min-height: 38px;
-    gap: 12px;
-  }
-  .transport button {
-    padding: 6px 0;
-    min-height: 40px;
-  }
   progress {
     accent-color: var(--red);
     width: 100%;
     height: 6px;
-  }
-  .transport progress {
-    width: 72px;
   }
   .devices {
     display: grid;
@@ -397,7 +382,6 @@
   }
   .ai .intro h2,
   .ai .intro p,
-  .ai .transport,
   .chat p,
   .final .intro h2,
   .final .intro p {
@@ -851,13 +835,6 @@
     }
     .devices .panel b img {
       width: 22px;
-    }
-    .transport {
-      gap: 10px;
-      font-size: 13px;
-    }
-    .transport progress {
-      width: 48px;
     }
     .duo,
     .grid {
