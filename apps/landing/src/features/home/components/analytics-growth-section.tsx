@@ -10,23 +10,23 @@ const FEATURE_STRIP = [
   },
   {
     icon: <SparkleIcon />,
-    title: "AI intelligente",
+    title: "Suggerimenti AI · In arrivo con Complete",
     text: "Suggerimenti automatici per massimizzare i profitti.",
   },
   {
     icon: <CalendarIcon />,
-    title: "Previsioni di vendita",
-    text: "Anticipa la domanda e riduci sprechi e costi.",
+    title: "Trend di vendita · In arrivo con Grow",
+    text: "Segui l’andamento delle vendite nel tempo.",
   },
   {
     icon: <PieIcon />,
-    title: "Heatmap menu",
+    title: "Performance Menu · In arrivo con Complete",
     text: "Scopri cosa piace davvero ai tuoi clienti.",
   },
   {
     icon: <AbIcon />,
-    title: "A/B Test",
-    text: "Testa, confronta e scegli ciò che funziona di più.",
+    title: "Statistiche e report",
+    text: "Confronta i risultati di vendita.",
   },
 ] as const;
 
@@ -302,7 +302,7 @@ function InsightsPanel({
 }: AnalyticsGrowthSectionProps): ReactElement {
   return (
     <aside className={styles.insights}>
-      <h3>Insight AI per il tuo business</h3>
+      <h3>Insight AI per il tuo business · In arrivo con Complete</h3>
       <div className={styles.insightList}>
         {INSIGHTS.map((insight) => (
           <article className={styles.insight} key={insight.title}>

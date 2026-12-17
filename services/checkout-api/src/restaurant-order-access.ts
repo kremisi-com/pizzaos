@@ -22,7 +22,7 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
     store_id: string; published: boolean; paid_initial: boolean; billing_allowed_until: Date | null;
     connect_account_id: string | null; connect_ready: boolean; adopting_existing_store: boolean;
   }>(`
-    SELECT store_id, published_at IS NOT NULL AS published, paid_initial, billing_allowed_until,
+    SELECT store_id, published_at IS NOT NULL AS published, (paid_initial OR commercial IS NOT NULL) AS paid_initial, billing_allowed_until,
       connect_account_id, connect_ready, adopting_existing_store
     FROM pizzaos_restaurant_onboarding
     WHERE store_id = ANY($1::text[])

@@ -1,10 +1,18 @@
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 import type { RestaurantConnectStatus, RestaurantInvoice, RestaurantRegistrationInput } from "@pizzaos/domain";
+import type { RestaurantCommercial, RestaurantTrialPlan } from "@pizzaos/domain";
 import type { BillingState } from "./billing-state";
+
+export interface CommercialTerms extends RestaurantCommercial {
+  prices: Record<RestaurantTrialPlan, number>;
+  startedAt: string;
+  initialPlan: RestaurantTrialPlan;
+}
 
 export interface RegistrationRow extends QueryResultRow {
   id: string;
   owner_id: string;
+  commercial?: CommercialTerms | null;
   owner_email: string;
   details: RestaurantRegistrationInput;
   store_id: string;
@@ -60,7 +68,7 @@ export async function registrationBy(
   value: string
 ): Promise<RegistrationRow | undefined> {
   return (await connection.query<RegistrationRow>(
-    `SELECT * FROM pizzaos_restaurant_onboarding WHERE ${field}=$1${"release" in connection ? " FOR UPDATE" : ""}`, [value]
+    `SELECT * FROM pizzaos_restaurant_onboarding WHERE ${field}=$1${field === "owner_id" ? " AND commercial IS NULL" : ""}${"release" in connection ? " FOR UPDATE" : ""}`, [value]
   )).rows[0];
 }
 

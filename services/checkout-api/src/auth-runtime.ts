@@ -3,7 +3,7 @@ import Google from "@auth/core/providers/google";
 import Nodemailer from "@auth/core/providers/nodemailer";
 import PostgresAdapter from "@auth/pg-adapter";
 import { createTransport } from "nodemailer";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { IndividualActor } from "@pizzaos/domain";
@@ -112,7 +112,16 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       return !tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin);
     },
     authorizeProxy(request: FastifyRequest) {
-      return equalSecret(request.headers["x-pizzaos-proxy-secret"], options.proxySecret) && knownOrigin(request.headers["x-pizzaos-origin"]);
+      const origin = request.headers["x-pizzaos-origin"];
+      if (!knownOrigin(origin)) return false;
+      if (equalSecret(request.headers["x-pizzaos-proxy-secret"], options.proxySecret)) return true;
+      // The landing credential is domain-separated and only valid on the three acquisition routes.
+      if (!options.demoHandoff || !options.origins.includes(origin) || request.headers.cookie) return false;
+      const route = request.routeOptions?.url;
+      if (!(request.method === "GET" && route === "/v1/site") &&
+          !(request.method === "POST" && (route === "/v1/site/events" || route === "/v1/site/leads"))) return false;
+      const key = createHmac("sha256", options.demoHandoff.secret).update("pizzaos:site-proxy:v1").digest("hex");
+      return equalSecret(request.headers["x-pizzaos-proxy-secret"], key);
     },
     async authHandler(request: FastifyRequest): Promise<Response> {
       const origin = originOf(request);

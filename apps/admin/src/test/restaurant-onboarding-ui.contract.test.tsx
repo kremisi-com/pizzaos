@@ -85,6 +85,59 @@ it("preserves an editable VAT draft when another session owns the pending update
   expect(screen.queryByRole("button", { name: "Verifica esito" })).toBeNull();
 });
 
+it("recupera la prova scelta dopo una risposta persa senza aprire Stripe", async () => {
+  const offer = { revision: 1, months: 2, plans: [
+    { id: "essential" as const, name: "Essential", cents: 4900 }, { id: "grow" as const, name: "Grow", cents: 9900 }
+  ] };
+  let saved: RestaurantRegistrationView = { plan, registration: null, offer };
+  const checkout = vi.fn();
+  const trial = vi.fn(async (input: { requestId: string }) => {
+    saved = { plan, offer, registration: { ...registration, stage: "preparation", storeId: "a" },
+      trialRequestId: input.requestId, trialEndsAt: "2027-01-10T00:00:00.000Z" };
+    throw new Error("Risposta persa");
+  });
+  render(<RestaurantRegistrationScreen api={{ registration: async () => saved, register: vi.fn(), checkout, trial }} />);
+  const labels = ["Nome", "Cognome", "Telefono", "Nome della pizzeria", "Indirizzo della sede"];
+  for (const [index, value] of Object.values(details).entries()) {
+    fireEvent.change(await screen.findByLabelText(labels[index]), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("radio", { name: /Grow/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Inizia la prova gratuita" }));
+  expect(await screen.findByText(/Fine prova/)).toBeTruthy();
+  expect(trial).toHaveBeenCalledWith(expect.objectContaining({ details, plan: "grow", revision: 1 }));
+  expect(checkout).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Registra un’altra sede"));
+  expect(screen.getByLabelText<HTMLInputElement>("Indirizzo della sede").value).toBe("");
+});
+
+it("blocca il secondo invio della sede aggiuntiva finché la rilettura non riesce", async () => {
+  const view: RestaurantRegistrationView = {
+    registration: { ...registration, stage: "preparation", storeId: "sede-a" }, plan,
+    offer: { revision: 1, months: 2, plans: [{ id: "essential", name: "Essential", cents: 4900 }] }
+  };
+  const read = vi.fn(async (): Promise<RestaurantRegistrationView> => view);
+  const trial = vi.fn(async () => { throw new Error("Risposta persa"); });
+  render(<RestaurantRegistrationScreen api={{ registration: read, register: vi.fn(), checkout: vi.fn(), trial }} />);
+  fireEvent.click(await screen.findByText("Registra un’altra sede"));
+  const address = screen.getByLabelText<HTMLInputElement>("Indirizzo della sede");
+  fireEvent.change(address, { target: { value: "Via Roma 2" } });
+  fireEvent.change(screen.getByLabelText("Nome della pizzeria"), { target: { value: "Pizzeria Beta" } });
+  read.mockRejectedValueOnce(new Error("Connessione assente"));
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Inizia la prova gratuita" });
+  fireEvent.click(button);
+  const retry = await screen.findByText("Riprova");
+  expect(button.disabled && address.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(trial).toHaveBeenCalledTimes(1);
+  read.mockResolvedValueOnce({ ...view, registration: null });
+  fireEvent.click(retry);
+  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(address.value).toBe("Via Roma 2");
+  fireEvent.click(button);
+  await waitFor(() => expect(trial).toHaveBeenCalledTimes(2));
+  expect(trial.mock.calls[0]).toEqual(trial.mock.calls[1]);
+});
+
 it("requests account details before showing the complete recurring plan", async () => {
   const read = vi.fn(async (): Promise<RestaurantRegistrationView> => ({ plan, registration: null }));
   const register = vi.fn(async () => ({ plan, registration }));

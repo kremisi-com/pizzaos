@@ -71,7 +71,8 @@ describe("landing seo metadata", () => {
       },
       sitemap: "https://www.pizzaos.app/sitemap.xml",
     });
-    expect(sitemap).toHaveLength(1);
+    expect(sitemap).toHaveLength(2);
+    expect(sitemap[1]?.url).toBe("https://www.pizzaos.app/funzionalita");
     expect(sitemap[0]).toMatchObject({
       url: "https://www.pizzaos.app/",
       changeFrequency: "weekly",

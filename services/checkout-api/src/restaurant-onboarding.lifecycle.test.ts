@@ -104,11 +104,25 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     requirements: { currently_due: [], pending_verification: allowCard ? [] : ["company.tax_id"] }
   });
   const checkout = () => ({ object: "checkout.session", id: "cs_fixture", livemode: false, url: "https://checkout.stripe.com/fixture", status: completed ? "complete" : "open" });
+  let trialCheckoutId = "";
+  let trialCents = 4900;
+  let trialSessions = 0;
+  const trialInvoice = () => ({ ...firstInvoice, id: "in_trial", total: trialCents, amount_paid: trialCents,
+    customer: "cus_trial", subscription: "sub_trial",
+    subscription_details: { metadata: { pizzaosRegistration: trialCheckoutId } } });
+  const trialSession = () => ({ ...checkout(), status: "open", id: "cs_trial", url: "https://checkout.stripe.com/trial" });
   const fake = Fastify();
+  fake.get("/v1/subscriptions/sub_trial", async () => ({
+    ...subscription, id: "sub_trial", customer: "cus_trial", metadata: { pizzaosRegistration: trialCheckoutId },
+    current_period_end: now + 30 * 86400, status: "active", cancel_at_period_end: false, latest_invoice: "in_trial",
+    items: { data: [{ quantity: 1, price: { id: "price_trial", currency: "eur", unit_amount: trialCents,
+      recurring: { interval: "month", interval_count: 1 } } }] }
+  }));
+  fake.get("/v1/invoices/in_trial", async () => trialInvoice());
   fake.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_request, value, done) => done(null, new URLSearchParams(String(value))));
-  fake.get("/v1/prices/price_grow", async () => ({ id: "price_grow", livemode: false, active: true, currency: "eur", unit_amount: 9900,
+  fake.get("/v1/prices/price_grow", async () => trialCheckoutId ? { active: false } : ({ id: "price_grow", livemode: false, active: true, currency: "eur", unit_amount: 9900,
     type: "recurring", recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } }));
-  fake.post("/v1/customers", async () => { customerCreates++; return { id: "cus_fixture", livemode: false }; });
+  fake.post("/v1/customers", async () => { customerCreates++; return { id: trialCheckoutId ? "cus_trial" : "cus_fixture", livemode: false }; });
   fake.get("/v1/customers/cus_fixture", async () => customer);
   fake.post("/v1/customers/cus_fixture", async (request, reply) => {
     if (!(request.body instanceof URLSearchParams)) throw new Error("Aggiornamento cliente inatteso.");
@@ -160,11 +174,18 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   fake.get("/v1/payment_methods/pm_saved", async () => savedCard);
   fake.get("/v1/payment_methods/pm_new", async () => newCard);
   fake.get("/v1/payment_intents/pi_renewal", async () => paymentIntent);
-  fake.get("/v1/checkout/sessions", async () => ({ data: checkoutCreates ? [checkout()] : [] }));
+  fake.get("/v1/checkout/sessions", async () => ({ data: trialCheckoutId
+    ? trialSessions ? [trialSession()] : [] : checkoutCreates ? [checkout()] : [] }));
   fake.post("/v1/checkout/sessions", async request => {
     checkoutCreates++;
     expect(request.body).toBeInstanceOf(URLSearchParams);
     if (!(request.body instanceof URLSearchParams)) throw new Error("Checkout inatteso.");
+    if (trialCheckoutId) {
+      expect(request.body.get("line_items[0][price_data][unit_amount]")).toBe("4900");
+      expect(request.body.get("client_reference_id")).toBe(trialCheckoutId);
+      trialSessions++;
+      return trialSession();
+    }
     subscription.metadata.pizzaosRegistration = request.body.get("client_reference_id") ?? "";
     expect(request.body.get("subscription_data[metadata][pizzaosRegistration]")).toBe(subscription.metadata.pizzaosRegistration);
     return checkout();
@@ -394,6 +415,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
 
   subscription.latest_invoice = renewalInvoice.id;
   subscription.status = "past_due";
+  await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 10));
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 60));
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 20));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "grace", graceEndsAt: new Date((now - 60 + 7 * 86400) * 1000).toISOString() });
@@ -494,5 +516,72 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(paidAfterExpiry.json()).toEqual({ status: "paid" });
   expect((await inject(owner, "GET", "")).json()).toMatchObject({
     billingStatus: "ended", invoices: expect.arrayContaining([expect.objectContaining({ id: "in_expired", status: "paid" })])
+  });
+
+  const trial = { requestId: randomUUID(), revision: 0, plan: "essential" as const, details: { ...details, address: "Via Roma 2, Milano" } };
+  const path = "/v1/pilot/restaurant-onboarding/registration/trial";
+  const submit = () => app.inject({ method: "POST", url: path, headers: { "x-test-actor": owner.id }, payload: trial });
+  for (const payload of [{ ...trial, revision: null }, { ...trial, details: { ...trial.details, address: true } },
+    { ...trial, details: { ...trial.details, phone: 1234567 } }]) {
+    const invalid = await app.inject({ method: "POST", url: path, headers: { "x-test-actor": owner.id }, payload });
+    expect(invalid.statusCode).toBe(400);
+  }
+  const first = await submit();
+  expect(first.statusCode, first.body).toBe(200);
+  expect(first.json()).toMatchObject({ registration: { stage: "preparation" }, plan: { amountCents: 4900 } });
+  const trialId: string = first.json().registration.storeId;
+  await expect(port.saveRegistration(foreignOwner, { ...trial.details, address: "via ROMA 2 Milano" })).rejects.toMatchObject({ code: "revision_conflict" });
+  expect((await submit()).json().registration.storeId).toBe(trialId);
+  await expect(port.trial(foreignOwner, { ...trial, requestId: randomUUID(),
+    details: { ...trial.details, address: "via ROMA 2 Milano" } })).rejects.toMatchObject({ code: "revision_conflict" });
+  await expect(port.trial(owner, { ...trial, requestId: randomUUID(), revision: 10,
+    details: { ...trial.details, address: "Via Roma 3, Milano" } })).rejects.toMatchObject({ code: "revision_conflict" });
+  const second = await port.trial(owner, { ...trial, requestId: randomUUID(), plan: "grow",
+    details: { ...trial.details, address: "Via Roma 3, Milano" } });
+  expect(second.registration?.storeId).not.toBe(trialId);
+  expect((await port.registration(owner, trial.requestId)).registration?.storeId).toBe(trialId);
+  expect((await port.registration(foreignOwner, trial.requestId)).registration).toBeNull();
+  const started = await port.store(owner, trialId);
+  expect(started).toMatchObject({ invoices: [], commercial: { method: "trial", plan: "essential" } });
+  const revision = started.commercial?.revision ?? "";
+  await expect(port.commercial(owner, trialId, { action: "wire", revision, cents: 4900 })).rejects.toMatchObject({ code: "forbidden" });
+  const changed = await port.commercial(owner, trialId, { action: "plan", revision, plan: "grow" });
+  expect((await port.store(owner, trialId)).periodEndsAt).toBe(started.periodEndsAt);
+  await expect(port.commercial(owner, trialId, { action: "plan", revision, plan: "essential" })).rejects.toMatchObject({ code: "revision_conflict" });
+  await pool.query(`UPDATE pizzaos_restaurant_onboarding SET period_ends_at=now()-interval '1 day',
+    billing_allowed_until=now()+interval '6 days' WHERE store_id=$1`, [trialId]);
+  expect((await port.store(owner, trialId)).billingStatus).toBe("grace");
+  const pay = () => port.commercial(superadmin, trialId, { action: "wire", revision: changed, cents: 9900 });
+  const outcomes = await Promise.allSettled([pay(), pay()]);
+  expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  const wired = await port.store(owner, trialId);
+  expect(wired.invoices).toHaveLength(1);
+  expect(wired).toMatchObject({ billingStatus: "active", commercial: { method: "wire", plan: "grow" } });
+  await port.commercial(owner, trialId, { action: "cancel", revision: wired.commercial?.revision ?? "" });
+  expect(await port.store(owner, trialId)).toMatchObject({ billingStatus: "ending", periodEndsAt: wired.periodEndsAt });
+
+  trialCheckoutId = randomUUID();
+  const converting = await port.trial(owner, { ...trial, requestId: trialCheckoutId,
+    details: { ...trial.details, address: "Via Roma 4, Milano" } });
+  const convertingId = converting.registration?.storeId ?? "";
+  const stripeRevision = (await port.store(owner, convertingId)).commercial?.revision ?? "";
+  const begin = () => port.trialCheckout(owner, convertingId, stripeRevision);
+  await expect(begin()).rejects.toMatchObject({ code: "revision_conflict" });
+  await pool.query(`UPDATE pizzaos_restaurant_onboarding SET period_ends_at=now()-interval '1 day',
+    billing_allowed_until=now()+interval '6 days' WHERE store_id=$1`, [convertingId]);
+  expect(await Promise.all([begin(), begin()])).toEqual(Array(2).fill({ url: trialSession().url }));
+  expect(trialSessions).toBe(1);
+  await expect(port.commercial(superadmin, convertingId, { action: "wire", revision: stripeRevision, cents: 4900 }))
+    .rejects.toMatchObject({ code: "revision_conflict" });
+  const extension = new Date(Date.now() + 10 * 86400000).toISOString();
+  await port.commercial(superadmin, convertingId, { action: "extend", revision: stripeRevision, until: extension });
+  expect((await port.store(owner, convertingId)).graceEndsAt).toBe(extension);
+  trialCents = 1;
+  await expect(onboarding.billingWebhook(stripeEvent("invoice.paid", trialInvoice()))).rejects.toMatchObject({ code: "invalid_input" });
+  trialCents = 4900;
+  await onboarding.billingWebhook(stripeEvent("invoice.paid", trialInvoice()));
+  expect(await port.store(owner, convertingId)).toMatchObject({
+    billingStatus: "active", commercial: { method: "stripe", plan: "essential", amountCents: 4900 },
+    invoices: [{ paidCents: 4900 }]
   });
 }, 60000);

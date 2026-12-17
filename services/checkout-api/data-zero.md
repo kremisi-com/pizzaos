@@ -34,3 +34,5 @@ Anche snapshot congelato e manifest vengono riscritti con il solo stato rimasto.
 `src/reset-development-data.contract.test.ts` verifica PostgreSQL reale: anteprima senza effetti, guardie, impronta obsoleta, concorrenza, rollback dopo errore tardivo, conservazione dei dati e accessi staff, assenza di storico e provider invocati. Il report contiene solo conteggi e impronte; non è una copia recuperabile.
 
 Dopo l'esecuzione verificare catalogo pubblico, assenza delle sedi eliminate, accessi staff, storico vuoto e assenza di code pendenti, senza creare ordini di prova. Registrare separatamente prove locali, risultato SQL e verifiche HTTP nel registro online.
+
+La manutenzione del gestionale conserva i dati globali della landing, inclusi pubblicazioni, bozze, immagini, contatti commerciali e risultati degli esperimenti. Questi dati appartengono alla piattaforma e sono distinti dai clienti delle singole sedi. La protezione tramite impronta comprende anche le tabelle del CMS.

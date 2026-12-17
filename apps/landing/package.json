@@ -13,6 +13,7 @@
   "dependencies": {
     "@pizzaos/brand": "workspace:*",
     "@pizzaos/domain": "workspace:*",
+    "@pizzaos/proxy-network": "workspace:*",
     "@pizzaos/mock-data": "workspace:*",
     "@pizzaos/ui": "workspace:*",
     "next": "^15.5.31",

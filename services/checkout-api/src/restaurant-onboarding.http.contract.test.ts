@@ -59,6 +59,7 @@ async function setup() {
     if (storeId !== overview.storeId) throw new OrderingError("not_found", "Sede non trovata.");
   };
   const onboarding = {
+    trial: vi.fn(), commercial: vi.fn(), trialCheckout: vi.fn(),
     registration: vi.fn(async (actor: IndividualActor) => readRegistration(actor)),
     saveRegistration: vi.fn(async (actor: IndividualActor, input: RestaurantRegistrationInput) => {
       drafts.set(actor.id, input);

@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Landing, CMS e contatti commerciali",
+      "reason": "Le simulazioni sono locali. Pubblicazione, esperimenti e consultazione dei contatti richiedono il super admin. La pulizia di test preserva i dati globali. Nessun accesso dai tool di sede.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/sito-e-marketing/page.tsx",
+          "digest": "2791b13e6f0470a601ae7eb6dbc2dc39dec2c82badb8314ccd6dc50a67c04e99"
+        },
+        {
+          "path": "apps/admin/src/composition/api/site-api.ts",
+          "digest": "f53d00b0912e42b4404e9fa6443d042b6044913f6d5cbdb2e1402a7cda0ae69f"
+        },
+        {
+          "path": "apps/admin/src/composition/site-cms-page.tsx",
+          "digest": "1f5cdbf33d6a16ca306009fb4ff90d8c5cf0047cfc153b31da272e92f9d25b5f"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/content.tsx",
+          "digest": "84681c7057e3aee2f69c2b3c42385c3148b7e0ed0d65c462fb6cff1c43ca5176"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/experiments.tsx",
+          "digest": "cad6b2c526ef6bee5fdbe4e5052efcdbe998ca130984f4cc338af730af484866"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/fields.tsx",
+          "digest": "9d3dd9251bd75e032097429d472fc1f548f8bd61ad536b6ae10f29d2b40609b6"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/index.tsx",
+          "digest": "6c36a8b85b9741741718d1172ed6d1dfad65093d9e64642f48a4e2fa53ca6c10"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/leads.tsx",
+          "digest": "30488d1d8143861ab8858a87e1d83fb8db0b87b457e043fd301de14a8d378c32"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/preview.tsx",
+          "digest": "d2935e7cd47ea7117164d64758f66b61242d6006c44f053d5241d7c517b85327"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/session.ts",
+          "digest": "f0250563f4b159e43c0e617736649000d7738286b05983dcdfcf47f9ba0aa275"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/site.module.css",
+          "digest": "6b9bbf37ca5046bd36e08ced2538f1af06539171ce1f19b0e31d4006906ae34a"
+        },
+        {
+          "path": "apps/landing/app/api/demo-access/route.ts",
+          "digest": "fa4ecf931ccf3ae5b791cca1287d3b62c3f25198f38470289f26c6997748664f"
+        },
+        {
+          "path": "apps/landing/app/api/site/[action]/route.ts",
+          "digest": "7a74b7965d5a3a91403e649ee92d215abfc8e85d5274756cf0037421d2a25eaf"
+        },
+        {
+          "path": "apps/landing/app/funzionalita/page.tsx",
+          "digest": "65dba38afaaea6a234f80abc641023c17a7004d4c2537079a94fd617f62363bb"
+        },
+        {
+          "path": "apps/landing/app/layout.tsx",
+          "digest": "7293ccc2ad0f733ef586038cebc2819744e5bdcd7351173233dc0b5106cdaff2"
+        },
+        {
+          "path": "apps/landing/app/page.tsx",
+          "digest": "353c7b7bfd19fad69f99dff11f45ed52d30cf736f10632fea3d8fd6549a6d2b3"
+        },
+        {
+          "path": "apps/landing/app/seo.ts",
+          "digest": "0a1ff142a53753cbe599711a8bfd76d07a93a92b296666f8d0ce34b30fd94b54"
+        },
+        {
+          "path": "apps/landing/package.json",
+          "digest": "8b8e1c1e6553469c2ed3779c86b05ccbd35dc7c73ea687cadd09be482ee684c6"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/analytics-growth-section.tsx",
+          "digest": "dc18e2943d3c3e85c2f70937dbe88a6ccceeeaa43239cda5e59920759fb0db4a"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/ecosystem-section.tsx",
+          "digest": "9be86da339edb50710d8890161847eb67d35f1a34b9bd61b56658c4bbe76f520"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/intelligent-orders-section.tsx",
+          "digest": "38d83777a25b564e32b74c4f9d98152631de58ee50999e27698316354b7eeff8"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/attribution.ts",
+          "digest": "36be8f2b0bb864512bb7c079d616757b0c611b327827c72ef057ec7247c1647a"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/commercial.tsx",
+          "digest": "8df8408dde24e657604f4e91ad11c0bb35b62a85814e19d65ad320f4ce45c80c"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/dialog.tsx",
+          "digest": "b7822b1b35c9e5cb2f891b04131cd279e2c1699ed134fb1799f18f3ff8e13f81"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/player.tsx",
+          "digest": "a4d02222954379575587058c2d39eec5d097cdbfc1d53e7c61bf6fdb68a9b306"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "c1aac92466e85879b50c39b6fe0fd25105b1e75bee8c5bc58bb6ff7eca25e892"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/scenes.tsx",
+          "digest": "12f15c55b43fcbb9567d412a33de11c989985e629e0b50b008ae3dbcfd04e65f"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "7a3121e7a6e4085f7bfda167983067ed0be2bcad01db02e9ed480955f1a0c55c"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.css",
+          "digest": "161b2fc6e71c950b2dfec9184c92075e9ad54ed11c66a88d17cf2e53c442ed79"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "f5ee02b03a5eeb479a34c30d37bf04e419209abe0e0e83f0fd93eddd02b7017c"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "8400d9485c26d53e4f9e38e4daae4300a60cc1118e745bdecd264d0d21f0f861"
+        },
+        {
+          "path": "packages/domain/src/site-cms.ts",
+          "digest": "26154dc9dee7a29e361faff09fd9c371752847c941d6477100716671f7104cce"
+        },
+        {
+          "path": "packages/domain/src/site-defaults.ts",
+          "digest": "25c37f90492225d3dfb510b87c2788f965fd02892c60e3d77adaf4245b87996b"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "85065239c8e632bd3e0f9f08c0ad8a0e491c9c377da62e16db3253763e7c3d56"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "35102bd9af5dcb57937fd7389bbcd5903605aa92280025e5b3453df7887367fe"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "e17f5c4c1bd30e7730d581971f96dc90279a6f299b796ec55d9196da5a391f2f"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "9b99e525c02abfcf039657366d14cbc7829284d63c364c5321d42c0546e25ac3"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "48a931764db28f632cb262fce9d0926cc4bca0c4016565c372bb44efd3726f3e"
+        },
+        {
+          "path": "services/checkout-api/src/request-limits.ts",
+          "digest": "ab7105088404c0a2d3d66e1da1ff079d916bf2c6a017cd3e0c0ac5a909d4962f"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "9ead002622453e7c9da6c7ea7e9860a745927e352de438c9227a07acba99fb49"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "2e047a7b6e6215375c423b96346592d98bdb24ef3ab0528804e233ad5bf86759"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/acquisition.ts",
+          "digest": "4cba3b3eb2a9bc2c1d320421ae234d6a168a89e1ea5b5afb6d67878d92608ef5"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "47df4cc872025d4c128dd20b85a2fdb75e38dfdf01738dec7c2a7966237886c0"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/validation.ts",
+          "digest": "2a2986eac0f7690d6b53318bf4e1f715b78e52334c370e3658c903e76e5f0959"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/versions.ts",
+          "digest": "a2ece36094f48778dc8aa84a2ebbdb291c82f13080d8fe0f3155c932a5c1fa82"
+        }
+      ]
+    },
+    {
+      "feature": "Prova e canone per sede",
+      "reason": "Accesso con account, accettazione delle condizioni, conferma degli incassi e cambio piano nel pannello con i privilegi del titolare o del super admin.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/accesso/page.tsx",
+          "digest": "8c6a778bd13da903d3156641cc8fb33f474deff34ad59575f704666d964b13f0"
+        },
+        {
+          "path": "apps/admin/app/registrazione/page.tsx",
+          "digest": "4a9696c10b0990a865b20cc640506910e560ec99acbe6a959ba49ad52c3dd383"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "0b9e661ac43877905a34a30bb04ae444335bfb5a41f10884f92620d4000221db"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "c05dbc8e7acec0fb3866d298799c9a9691efecf1e8b6a29f6764068c822f9de7"
+        },
+        {
+          "path": "apps/admin/src/features/identity/components/sign-in-screen.tsx",
+          "digest": "e11d2155163dfe0083c8061828400b268478901e048684cb910502dd826f79b4"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/billing-contract.ts",
+          "digest": "4c75e7f6a68d941c85e7809ab060af502f941bc945ecfdd68e878de80faa5a16"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/commercial-controls.tsx",
+          "digest": "566a49a3aab82f8a41a25d7eeecacb28d9812d85e073f439793eda173569d85a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "9db5647ec8607fdd59a2707cd73deec3f128180a6e122c6a415221c65a845800"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration-query.ts",
+          "digest": "5da0baa433c5dcf9e02424f465d0c1b6a1f3f563733adb2aab153921cdc97b1d"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration.tsx",
+          "digest": "3f0e761a1bd27ac832da03d19b89b58bac0f8ef882906532e643468ee62094db"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/store-panels.tsx",
+          "digest": "048ce38e78e0b688da1a8b9fa66b46058f21dfb05186fc44afb1434d92522f11"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "4f5eba1016a3106a1011b64ed187ecca236b757f6a83ad5fb67bb8d7684635a7"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/billing.ts",
+          "digest": "e7f5c78e94fc472c7634e0365b33d0806ea3d94e677262ad973e3cee1ac39413"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/commercial.ts",
+          "digest": "0dbf81c3d68ece872dd31fcebf4b20f1e25f6a8f6f23fb1559d9642791e53074"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "63a6485c779815885744bf4be8e5b35278cb2edf8eaf8663588ffe4d19cfa090"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
+          "digest": "220b2ad490ed8357e993ec76bae5d59c5e167e785a1dfda794af6829c5f681b4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/repository.ts",
+          "digest": "3383163edbdec6558f2c035880b1091d43de330298bbd54511e79e1f4e5ccfc8"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "5080418547169a38f797d0401b48cfddd2386aa3d66cfce96b18001e18dbc6f9"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "fbef6a8e8d92996390264b8dcdb1e42f805a1d5fcb6ed7bc11fa03f363622851"
+        }
+      ]
+    }
+  ]
+}

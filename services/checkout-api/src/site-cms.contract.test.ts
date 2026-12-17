@@ -1,0 +1,230 @@
+// @vitest-environment node
+import { createHmac, randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import Fastify from "fastify";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { defaultSiteContent, type SiteConsole, type SiteSnapshot } from "@pizzaos/domain";
+import { createOrderingAuth } from "./auth-runtime";
+import { migrateDatabase } from "./database-schema";
+import { OrderingError } from "./ordering-service";
+import { registerSiteRoutes, recordSiteRegistration } from "./site-cms";
+import { content } from "./site-cms/validation";
+
+it("keeps the shipped offer valid and blocks scripts, duplicate slots and Complete activation", () => {
+  expect(content.parse(defaultSiteContent)).toEqual(defaultSiteContent);
+  const items = structuredClone(defaultSiteContent);
+  items.sections[0].href = "javascript:alert(1)";
+  expect(content.safeParse(items).success).toBe(false);
+  items.sections[0] = items.sections[1];
+  expect(content.safeParse(items).success).toBe(false);
+  const invalid = structuredClone(defaultSiteContent);
+  invalid.plans[2].availability = "trial";
+  expect(content.safeParse(invalid).success).toBe(false);
+});
+const connectionString = process.env.PIZZAOS_TEST_DATABASE_URL;
+describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
+  const schema = "site_" + randomUUID().replaceAll("-", "");
+  const owner = new Pool({ connectionString });
+  const pool = new Pool({ connectionString, options: "-c search_path=" + schema });
+  const app = Fastify();
+  const url = "/v1/pilot/platform/site";
+  const headers = { authorization: "admin" };
+  const post = (payload: object, path = url) => app.inject({ method: "POST", url: path, headers, payload });
+  const state = async () => (await app.inject({ url, headers })).json<SiteConsole>();
+  const live = async () => (await app.inject("/v1/site")).json<SiteSnapshot>();
+  beforeAll(async () => {
+    const db = new URL(connectionString!);
+    if (
+      !["localhost", "127.0.0.1", "[::1]"].includes(db.hostname) ||
+      db.pathname !== "/pizzaos_individual_test"
+    )
+      throw Error("Database di test richiesto");
+    await owner.query("CREATE SCHEMA " + schema);
+    await migrateDatabase(pool);
+    app.setErrorHandler((error, _, reply) => {
+      if (error instanceof OrderingError)
+        return reply
+          .code(error.code === "forbidden" ? 403 : error.code === "revision_conflict" ? 409 : 400)
+          .send({ code: error.code });
+      return reply.send(error);
+    });
+    registerSiteRoutes(app, {
+      pool,
+      superadminEmails: ["admin@example.org"],
+      mediaOrigin: "https://api.example.org",
+      authenticate: async (req) => ({
+        id: "test",
+        name: "test",
+        email: req.headers.authorization === "admin" ? "admin@example.org" : "user@example.org",
+      }),
+    });
+  });
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+    if (
+      connectionString &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(new URL(connectionString).hostname) &&
+      new URL(connectionString).pathname === "/pizzaos_individual_test"
+    )
+      await owner.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    await owner.end();
+  });
+  it("restricts the landing credential to anonymous acquisition, including when forwarded by a proxy", async () => {
+    const origin = "https://admin.example.org";
+    const secret = randomUUID();
+    const auth = createOrderingAuth({
+      pool,
+      secret: randomUUID(),
+      proxySecret: randomUUID(),
+      origins: [origin],
+      googleClientId: "local",
+      googleClientSecret: "local",
+      smtpUrl: "smtp://localhost",
+      emailFrom: "test@example.org",
+      demoHandoff: { origin: "https://www.example.org", secret },
+    });
+    const key = createHmac("sha256", secret).update("pizzaos:site-proxy:v1").digest("hex");
+    const headers = { "x-pizzaos-origin": origin, "x-pizzaos-proxy-secret": key };
+    const server = Fastify();
+    server.addHook("onRequest", async (req, reply) => {
+      if (!auth.authorizeProxy(req)) return reply.code(403).send();
+    });
+    for (const path of [url, "/v1/site", "/v1/site/leads", "/v1/site/events"]) {
+      server.get(path, async () => ({ ok: true }));
+      server.post(path, async () => ({ ok: true }));
+    }
+    try {
+      expect((await server.inject({ url: "/v1/site", headers })).statusCode).toBe(200);
+      for (const path of ["/v1/site/events", "/v1/site/leads"])
+        expect((await server.inject({ url: path, method: "POST", headers })).statusCode).toBe(200);
+      for (const path of [url, "/v1/site/events"])
+        expect((await server.inject({ url: path, headers })).statusCode).toBe(403);
+      expect(
+        (await server.inject({ url: "/v1/site", headers: { ...headers, cookie: "session=x" } })).statusCode,
+      ).toBe(403);
+    } finally {
+      await server.close();
+    }
+  });
+  it("denies restaurant users all private paths", async () => {
+    for (const path of [url, url + "/version?revision=0"])
+      expect((await app.inject(path)).statusCode).toBe(403);
+    for (const path of [url, url + "/image"])
+      expect((await app.inject({ method: "POST", url: path, payload: {} })).statusCode).toBe(403);
+  });
+  it("merges independent edits, rejects competing changes and isolates preview, publication and restoration", async () => {
+    const expected = await live();
+    const save = (title: string, subtitle = expected.content.sections[0].subtitle) => {
+      const copy = structuredClone(expected.content);
+      copy.sections[0] = { ...copy.sections[0], title, subtitle };
+      return post({ action: "save", expected, content: copy });
+    };
+    const responses = await Promise.all([save("Nuovo"), save(expected.content.sections[0].title, "Testo")]);
+    expect(responses.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect((await state()).draft.content.sections[0]).toMatchObject({ title: "Nuovo", subtitle: "Testo" });
+    expect((await save("Altro")).statusCode).toBe(409);
+    expect(await live()).toEqual(expected);
+    const publish = (draftRevision: number) =>
+      post({ action: "publish", draftRevision, publishedRevision: 0 });
+    expect((await publish(1)).statusCode).toBe(409);
+    expect((await publish(2)).statusCode).toBe(200);
+    expect((await publish(2)).statusCode).toBe(409);
+    expect((await live()).revision).toBe(2);
+    expect(
+      (await post({ action: "restore", revision: 0, draftRevision: 2 })).json<SiteConsole>().draft.content,
+    ).toEqual(expected.content);
+    expect((await live()).revision).toBe(2);
+  });
+  it("records a single contact and revenue per signup even with retries, multiple invoices and duplicate assignments", async () => {
+    const assignment = { experiment: "hero", variant: "A" };
+    const attribution = {
+      revision: 0,
+      assignments: [assignment, assignment, { ...assignment, variant: "D" }],
+    };
+    const payload = {
+      requestId: randomUUID(),
+      kind: "waitlist",
+      name: "Cliente",
+      contact: "test@example.org",
+      message: "",
+      attribution,
+    };
+    const send = () => post(payload, "/v1/site/leads");
+    expect((await Promise.all([send(), send()])).map((r) => r.statusCode)).toEqual([200, 200]);
+    expect((await post({ ...payload, name: "Altro" }, "/v1/site/leads")).statusCode).toBe(409);
+    const event = { requestId: "view", kind: "view", attribution };
+    for (let i = 0; i < 2; i++) expect((await post(event, "/v1/site/events")).statusCode).toBe(200);
+    const db = await pool.connect();
+    try {
+      await db.query(
+        "INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,paid_initial) VALUES('r','u','test@example.org','{}','s',true)",
+      );
+      for (const id of ["1", "2"])
+        await db.query("INSERT INTO pizzaos_restaurant_invoices VALUES($1,'r',$2)", [
+          id,
+          { paidCents: 4900, status: "paid" },
+        ]);
+      await recordSiteRegistration(db, "r", attribution);
+    } finally {
+      db.release();
+    }
+    const { metrics, leads } = await state();
+    expect(leads).toHaveLength(1);
+    expect(metrics).toEqual([
+      { ...assignment, views: 1, clicks: 0, signups: 1, subscriptions: 1, revenueCents: 9800, leads: 1 },
+    ]);
+    const edit = { action: "lead", id: leads[0].id, revision: 0, status: "contacted", notes: "Preventivo" };
+    expect((await post(edit)).statusCode).toBe(200);
+    expect((await post({ ...edit, notes: "Altro" })).statusCode).toBe(409);
+    expect(JSON.stringify(await live())).not.toContain("test@example.org");
+  });
+  it("strips unpublished sections, their FAQ and their experiments from the public response", async () => {
+    const expected = (await state()).draft;
+    const content = structuredClone(expected.content);
+    for (const section of content.sections) {
+      if (section.id === "hero" || section.id === "faq") section.visible = false;
+    }
+    const result = (await post({ action: "save", expected, content })).json<SiteConsole>();
+    const published = await post({
+      action: "publish",
+      draftRevision: result.draft.revision,
+      publishedRevision: result.published.revision,
+    });
+    expect(published.statusCode).toBe(200);
+    const snapshot = await live();
+    expect(snapshot.content.faq).toEqual([]);
+    expect(snapshot.content.experiments).toEqual([]);
+    expect(snapshot.content.sections.some((s) => !s.visible)).toBe(false);
+    expect((await state()).draft.content).toEqual(content);
+  });
+  it("paginates contacts sharing a timestamp without skips or duplicate IDs", async () => {
+    await pool.query(
+      "INSERT INTO pizzaos_site_leads(id,payload) SELECT 'page-'||i,'{}'::jsonb FROM generate_series(1,44) i",
+    );
+    const first = await state();
+    expect(first.leads).toHaveLength(40);
+    expect(first.leadsCursor).toBe(first.leads.at(-1)?.id);
+    const path = url + "/leads?before=" + first.leadsCursor;
+    expect((await app.inject(path)).statusCode).toBe(403);
+    const next = (await app.inject({ url: path, headers })).json<
+      Pick<SiteConsole, "leads" | "leadsCursor">
+    >();
+    expect(next.leadsCursor).toBeUndefined();
+    const ids = [...first.leads, ...next.leads].map((l) => l.id);
+    expect(new Set(ids.filter((id) => id.startsWith("page-"))).size).toBe(44);
+  });
+  it("serves only decoded and re-encoded images", async () => {
+    const upload = (bytes: Buffer) =>
+      post({ dataUrl: "data:image/png;base64," + bytes.toString("base64") }, url + "/image");
+    expect((await upload(Buffer.from("<svg/>"))).statusCode).toBe(400);
+    const response = await upload(
+      await sharp({ create: { width: 3, height: 3, channels: 3, background: "red" } })
+        .png()
+        .toBuffer(),
+    );
+    const image = await app.inject(new URL(response.json().url).pathname);
+    expect(image.headers["content-type"]).toContain("image/webp");
+  });
+});
