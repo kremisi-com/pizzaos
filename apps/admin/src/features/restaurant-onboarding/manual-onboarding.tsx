@@ -45,7 +45,7 @@ export function ManualOnboarding({ profile, rules, onMenu }: { profile(onPlannin
       return <>
         <Guide step={step} heading={heading} navigate={leave} />
         {rules}
-        <div className={styles.footer}><Button onClick={() => leave(null)}>Chiudi</Button></div>
+
       </>;
     }}</EditorBoundary>}
   </>;
@@ -66,7 +66,7 @@ function Guide({ step, heading, navigate }: {
   heading: RefObject<HTMLHeadingElement | null>;
   navigate(next: Step | null): void;
 }) {
-  return <section className={styles.guide} aria-labelledby="manual-onboarding">
+  return <section className={step === "profile" ? styles.guide : undefined} aria-labelledby="manual-onboarding">
     <div className={styles.header}>
       <h2 id="manual-onboarding" ref={heading} tabIndex={-1}>Onboarding</h2>
       <div className={styles.actions}>
@@ -83,12 +83,7 @@ function Guide({ step, heading, navigate }: {
         <button type="button" onClick={() => focusSection("profile-schedule")}>Orari di servizio</button>
         <button type="button" onClick={() => focusSection("profile-delivery")}>Zone di consegna</button>
       </div>
-    </> : <>
-      <p>Configura i reparti della cucina e i rider. Scegli la durata delle fasce normali e flessibili e lo sconto
-        per chi accetta la fascia più ampia. Verifica il margine di sicurezza e i limiti di ogni giro.</p>
-      <p>Imposta i pizzaioli e i rider previsti a pranzo e a cena. Personalizza la settimana tipo o seleziona una data. I nominativi sono facoltativi.
-        Usa «Salva regole» per applicare le modifiche. La pianificazione si attiva solo se la selezioni e salvi.</p>
-    </>}
-    <progress aria-labelledby="manual-onboarding" max={2} value={step === "profile" ? 1 : 2} />
+      <progress aria-labelledby="manual-onboarding" max={2} value={1} />
+    </> : null}
   </section>;
 }

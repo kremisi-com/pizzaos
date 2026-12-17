@@ -35,6 +35,11 @@ Il completamento effettivo, da operatore per ritiro o da rider per consegna, pro
 
 ## Visualizzazione Operativa
 
+Da Profilo e dalla bacheca, **Regole della bacheca** offre quattro schede. Cucina gestisce reparti, assegnazioni ed eccezioni. Consegne raccoglie mezzi, capienza e limiti del giro. Fasce orarie mostra un esempio dalle 20:00 per ciascuna durata, lo sconto e la priorità. Turni mostra il riepilogo settimanale o i servizi di pranzo e cena, le date specifiche e i suggerimenti. La configurazione guidata percorre le stesse schede senza scritture implicite.
+
+**Applica** nel pannello laterale conferma la modifica nella bozza. **Annulla** ed Escape ripristinano la bozza all'apertura del pannello. **Annulla modifiche** scarta la bozza complessiva. Solo **Salva regole** invia le variazioni delle quattro schede con le precondizioni originali. Se un campo non è valido, deve essere raggiungibile anche dopo un cambio di scheda. [Verifica nel browser](../../../tests/e2e/operational-board.spec.ts).
+
+
 Il primo caricamento registra in silenzio gli ID delle comande della sede. Finché la vista resta aperta, ogni nuovo ID ricevuto nel piano produce un avviso breve a due toni, anche fuori reparto o in **Più Tardi**. Gli avvisi simultanei suonano in sequenza. Aggiornamenti, cambi di stato e riconnessioni non ripetono gli ID già visti. Alla riconnessione si rilevano solo le nuove comande ancora presenti nel piano.
 
 L'audio si attiva automaticamente quando il browser lo consente. Accanto all'orologio, **Disattiva audio** interrompe anche gli avvisi in coda. **Attiva audio** riabilita le notifiche successive se il browser le ha bloccate o l'operatore le ha silenziate. La scelta vale per sede e browser, solo per la vista corrente se la memoria locale è indisponibile. L'uscita interrompe i suoni. Il browser può sospendere l'audio in background.
