@@ -1,3 +1,39 @@
+import type { SiteAttribution } from "./site-cms";
+
+export type RestaurantTrialPlan = "essential" | "grow";
+export interface RestaurantOffer {
+  revision: number;
+  months: number;
+  plans: { id: RestaurantTrialPlan; name: string; cents: number }[];
+}
+export interface RestaurantTrial {
+  requestId: string;
+  plan: RestaurantTrialPlan;
+  revision: number;
+  details: RestaurantRegistrationInput;
+  attribution?: SiteAttribution;
+}
+export interface RestaurantCommercial {
+  names: Record<RestaurantTrialPlan, string>;
+  revision: string;
+  plan: RestaurantTrialPlan;
+  amountCents: number;
+  method: "trial" | "wire" | "stripe";
+  trialEndsAt: string;
+  nextPlan?: RestaurantTrialPlan;
+  nextCents?: number;
+  alternativeCents?: number;
+  adjustmentCents?: number;
+  checkoutPending?: boolean;
+  recoveryEndsAt?: string;
+}
+export type RestaurantCommercialChange = { revision: string } & (
+  | { action: "plan"; plan: RestaurantTrialPlan }
+  | { action: "price" | "wire"; cents: number }
+  | { action: "extend"; until: string }
+  | { action: "cancel" | "resume" }
+);
+
 export interface RestaurantRegistrationInput {
   firstName: string;
   lastName: string;
@@ -14,7 +50,7 @@ export interface RestaurantRegistration {
 }
 
 export interface RestaurantPlan {
-  name: "Grow";
+  name: string;
   amountCents: number;
   currency: "eur";
   interval: "month";
@@ -23,6 +59,10 @@ export interface RestaurantPlan {
 export interface RestaurantRegistrationView {
   registration: RestaurantRegistration | null;
   plan: RestaurantPlan;
+  offer?: RestaurantOffer;
+  trialEndsAt?: string;
+  trialRequestId?: string;
+  initialPlan?: RestaurantTrialPlan;
 }
 
 export type RestaurantConnectStatus = "not_connected" | "action_required" | "verifying" | "ready" | "restricted";
@@ -127,6 +167,7 @@ export interface RestaurantStoreOverview {
   publication?: RestaurantPublication;
   siteVisibility?: RestaurantSiteVisibility;
   canManage: boolean;
+  commercial?: RestaurantCommercial;
   canManageBilling?: boolean;
   canStartExistingGrowCheckout?: boolean;
   invoices: RestaurantInvoice[];

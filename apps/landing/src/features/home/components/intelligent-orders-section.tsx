@@ -303,7 +303,7 @@ export function IntelligentOrdersSection(): ReactElement {
             </article>
           ))}
 
-          <Link className={styles.cta} href="#ecosistema">
+          <Link className={styles.cta} href="#catalog">
             Scopri tutte le funzionalità
             <ArrowIcon />
           </Link>

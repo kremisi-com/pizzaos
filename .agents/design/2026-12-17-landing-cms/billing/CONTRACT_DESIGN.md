@@ -1,0 +1,7 @@
+# Contratto
+
+checkout-api possiede le mutazioni. POST registration/trial accetta dettagli, identificativo richiesta, piano, revisione dell'offerta e attribuzione opzionale. Attore autenticato quale titolare. Una transazione riserva la sede e registra attribuzione e condizioni. Un tentativo identico riprende la stessa sede. Il provisioning applica atomicamente sede, accesso e stato. Le chiamate di recupero non generano nuove prove.
+
+POST stores/:id/commercial accetta comando discriminato con revisione attesa. Titolare per selezione piano e rinnovo, super admin per conferma di pagamento, prezzo e proroga. Lock e confronto di revisione al commit. Scrittura stato e documento atomica. Omissione conserva i dati estranei, null non accettato. In caso di conflitto o risposta incerta rilettura prima di riprovare, mai riapplicazione automatica su una revisione nuova. Il cambio sede invalida risultati fuori ordine. Stripe conferma attraverso webhook e mantiene le proprie chiavi di idempotenza.
+
+GET registration?trialId=... legge solo il tentativo dello stesso titolare, serializzato sulla chiave di invio. Se la rilettura fallisce il modulo resta bloccato e mantiene i dati e l'identificativo fino a una verifica riuscita. Prova e canone conservano anche i nomi pubblicati. Il super admin può prorogare la tolleranza quando Checkout è pendente, senza abilitare il pagamento concorrente tramite bonifico.

@@ -48,3 +48,5 @@ export * from "./service-calendar";
 export * from "./store-promotions";
 export * from "./restaurant-onboarding";
 export * from "./delivery-tips";
+export * from "./site-cms";
+export { defaultSiteContent } from "./site-defaults";

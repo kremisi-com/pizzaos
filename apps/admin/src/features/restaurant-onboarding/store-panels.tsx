@@ -7,6 +7,7 @@ import { billingLabels, errorMessage, formatDate, openStripePage, stripeLabels }
 import type { RestaurantBillingApi } from "./billing-contract";
 import { RestaurantBillingManagement } from "./billing-management";
 import { StoreRenewalActions } from "./renewal-actions";
+import { CommercialControls } from "./commercial-controls";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import styles from "./restaurant-onboarding.module.css";
 
@@ -114,12 +115,14 @@ export function StoreSubscriptionPanel({ overview, reading, error, onRefresh, is
       {error && <p className={styles.error} role="alert">{error}</p>}
       {reading && <p role="status">Aggiornamento dell’abbonamento…</p>}
       {overview?.billingStatus && overview.canManage && <>
-        <h2>Grow</h2>
+        <h2>{overview.commercial ? "Abbonamento" : "Grow"}</h2>
         <dl className={styles.metrics}>
           <div><dt>Stato</dt><dd>{billingLabels[overview.billingStatus]}</dd></div>
           {overview.periodEndsAt && <div><dt>{overview.renews ? "Prossimo rinnovo" : "Fine servizio"}</dt><dd>{formatDate(overview.periodEndsAt)}</dd></div>}
           {overview.graceEndsAt && <div><dt>Fine tolleranza</dt><dd>{formatDate(overview.graceEndsAt)}</dd></div>}
         </dl>
+        {overview.commercial && <CommercialControls key={storeId + overview.commercial.revision} overview={overview} api={api}
+          disabled={reading || Boolean(error)} superadmin={isSuperadmin} refresh={onRefresh} />}
         {canManageBilling && <StoreRenewalActions storeId={storeId} overview={overview} disabled={reading || Boolean(error)}
           api={api} onOverview={onOverview} key={storeId} />}
       </>}

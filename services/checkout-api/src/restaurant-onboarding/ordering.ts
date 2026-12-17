@@ -22,7 +22,7 @@ export function restaurantPublication(
   if (row.published_at || (row.adopting_existing_store && store?.orderingSubdomain)) return { status: "published", blockers: [] };
 
   const blockers: RestaurantPublicationBlocker[] = [];
-  if (!row.paid_initial) blockers.push("first_payment");
+  if (!row.paid_initial && !row.commercial) blockers.push("first_payment");
   else if (!row.provisioned || !store) blockers.push("store_not_provisioned");
   else {
     // Keep these checks aligned with the conditional UPDATE in synchronizeRestaurantStore.
@@ -56,7 +56,7 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
   if (!saved) return;
   if (selection.restaurantOnboarding === "provision" && !original) {
     const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET provisioned=true
-      WHERE store_id=$1 AND paid_initial AND NOT provisioned AND owner_email=$2`,
+      WHERE store_id=$1 AND (paid_initial OR commercial IS NOT NULL) AND NOT provisioned AND owner_email=$2`,
       [storeId, after.memberships.find(membership => membership.storeId === storeId)?.email]);
     if (updated.rowCount !== 1) throw new OrderingError("revision_conflict", "La registrazione è cambiata. Ricarica e riprova.");
     return;
@@ -71,7 +71,7 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
     throw new OrderingError("revision_conflict", "Conferma l’indirizzo e pubblica il menu prima di aprire il sito.");
   }
   const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=$2
-    WHERE store_id=$1 AND provisioned AND paid_initial AND subscription_status='active'
+    WHERE store_id=$1 AND provisioned AND (paid_initial OR commercial IS NOT NULL) AND subscription_status='active'
       AND first_failure_at IS NULL AND billing_allowed_until>$2 AND connect_ready AND published_at IS NULL`,
     [storeId, now]);
   if (updated.rowCount !== 1) throw new OrderingError("revision_conflict", "La sede non è pronta per la pubblicazione. Ricarica e verifica i requisiti.");

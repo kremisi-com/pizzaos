@@ -6,12 +6,13 @@ import { BrandLogo, Button } from "@pizzaos/ui";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
+import { CommercialControls, type CommercialActions } from "./commercial-controls";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
-export interface PlatformActions {
+export interface PlatformActions extends CommercialActions {
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
@@ -20,12 +21,13 @@ export interface PlatformActions {
   existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
-export type PlatformSection = "dashboard" | "restaurants" | "billing" | "integrations";
+export type PlatformSection = "dashboard" | "restaurants" | "billing" | "integrations" | "marketing";
 
 const navigation = {
   dashboard: { href: "/piattaforma", label: "Dashboard PizzaOS", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
   restaurants: { href: "/piattaforma/pizzerie", label: "Pizzerie", icon: "M3 9l2-5h14l2 5v3H3z M5 12v8h14v-8 M9 20v-5h6v5" },
   billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" },
+  marketing: { href: "/piattaforma/sito-e-marketing", label: "Sito e marketing", icon: "M3 4h18v16H3z M3 9h18 M9 9v11" },
   integrations: { href: "/piattaforma/integrazioni", label: "Integrazioni", icon: "M9 3v6H3v6h6v6h6v-6h6V9h-6V3z" }
 } as const;
 
@@ -295,7 +297,7 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
 }
 
 function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
-  const { busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
+  const { api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
@@ -349,7 +351,9 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
       </div>)}
     {detail.canStartExistingGrowCheckout && <Button type="button" disabled={disabled}
       onClick={() => void startGrowCheckout(detail, () => displayed.current)}>Vai al pagamento</Button>}
-    {detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
+    {detail.commercial && <CommercialControls key={key + detail.commercial.revision} overview={detail}
+      api={api} disabled={disabled} superadmin refresh={refresh} />}
+    {(!detail.commercial || detail.commercial.method === "stripe") && detail.renews !== null && detail.billingStatus !== "ended" && detail.billingStatus !== "pending" && (
       confirmation === null
         ? <Button type="button" variant="secondary" disabled={disabled}
             onClick={() => setConfirmation({ kind: "renewal", expected: detail.renews === true, enabled: detail.renews === false })}>
@@ -459,7 +463,8 @@ function RefreshButton() {
   </Button>;
 }
 
-export function RestaurantPlatformScreen({ section, selected = "", integrations }: { section: PlatformSection; selected?: string; integrations?: ReactNode }) {
+export function RestaurantPlatformScreen({ section, selected = "", integrations, marketing }: { section: PlatformSection; selected?: string; integrations?: ReactNode; marketing?: ReactNode }) {
+  const independent = section === "integrations" || section === "marketing";
   const { view, reading, readError } = usePlatform();
   return <div className={consoleStyles.shell}>
     <aside className={consoleStyles.sidebar}>
@@ -475,14 +480,15 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations 
       <header className={consoleStyles.header}>
         <h1>{navigation[section].label}</h1>
         <div className={styles.actions}>
-          {section !== "dashboard" && section !== "integrations" && <RefreshButton />}
-          {section !== "billing" && section !== "integrations" && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
+          {section !== "dashboard" && !independent && <RefreshButton />}
+          {section !== "billing" && !independent && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
       </header>
       {section === "integrations" && integrations}
-      {section !== "integrations" && readError && <p className={styles.error} role="alert">{readError}</p>}
-      {section !== "integrations" && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
-      {section !== "restaurants" && section !== "integrations" && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">
+      {section === "marketing" && marketing}
+      {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
+      {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
+      {section !== "restaurants" && !independent && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">
         <div className={consoleStyles.toolbar}>
           {section === "dashboard" && <h2>Canoni PizzaOS</h2>}
           <div className={consoleStyles.periodActions}>

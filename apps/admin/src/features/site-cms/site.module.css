@@ -1,0 +1,46 @@
+.root, .stack, .panel, .tools { display: grid; min-width: 0; gap: 16px; }
+.root { line-height: 1.5; overflow-wrap: anywhere; }
+.root :is(h2,h3,p) { margin: 0; }
+.root h2 { font-size: 1.2rem; }
+.root fieldset { margin: 0; padding: 0; border: 0; }
+.root .panel, .tools {
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 12px;
+  background: var(--pizzaos-color-background-accent);
+}
+.tools { position: sticky; top: 0; z-index: 1; gap: 8px; box-shadow: 0 4px 12px #172a4508; }
+.tools [role=alert] { color: #a32121; }
+.tools [role=status] { color: #12663c; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; align-items: start; }
+.row, .root .toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.row > span + button { margin-left: auto; }
+.root label { display: grid; gap: 5px; font-size: .88rem; font-weight: 600; min-width: 0; }
+.root :is(input:not([type=checkbox]),textarea,select,button) {
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+  padding: 9px 12px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 8px;
+  min-width: 0;
+  max-width: 100%;
+  background: white;
+}
+.root input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--pizzaos-brand-navy); }
+.root textarea { resize: vertical; }
+.root button { font-weight: 600; justify-self: start; cursor: pointer; }
+.root :is(button,input,select,textarea):disabled { opacity: .55; cursor: default; }
+.root button:hover:enabled { border-color: var(--pizzaos-brand-navy); }
+.root :is(button[aria-pressed=true], button.primary) { color: white; background: var(--pizzaos-brand-navy); }
+.root details { min-width: 0; border-bottom: 1px solid var(--pizzaos-color-border); padding-bottom: 12px; }
+.root summary { font-weight: 650; cursor: pointer; }
+.root small { margin-left: 6px; color: var(--pizzaos-color-foreground-muted); }
+.root details[open] > summary { margin-bottom: 18px; }
+.root details details { border: 0; }
+.table { overflow: auto; min-width: 0; }
+.table iframe { display: block; margin-inline: auto; border: 1px solid var(--pizzaos-color-border); max-width: none; }
+.table table { width: 100%; text-align: left; border-collapse: collapse; }
+.table :is(th,td) { white-space: nowrap; padding: 10px; border-bottom: 1px solid var(--pizzaos-color-border); }
+.table caption { text-align: left; font-size: .9rem; }
+@media (max-width: 720px) { .tools { position: static; } .row > span + button { margin-left: 0; } }

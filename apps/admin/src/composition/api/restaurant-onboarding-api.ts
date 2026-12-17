@@ -1,5 +1,5 @@
 import type {
-  RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
+  RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
   RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
   PlatformAiUsage, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
   RestaurantRegistrationView, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
@@ -44,8 +44,14 @@ export const restaurantOnboardingApi = {
   aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
   siteVisibility: (storeId: string, input: RestaurantSiteVisibilityChange) =>
     request<RestaurantSiteVisibility>(`${storePath(storeId)}/site-visibility`, "PATCH", input),
-  registration: (signal?: AbortSignal) => request<RestaurantRegistrationView>("/registration", "GET", undefined, signal),
+  registration: (signal?: AbortSignal, trialId?: string) => request<RestaurantRegistrationView>(
+    trialId ? "/registration?trialId=" + encodeURIComponent(trialId) : "/registration", "GET", undefined, signal),
   register: (input: RestaurantRegistrationInput) => request<RestaurantRegistrationView>("/registration", "PUT", input),
+  trial: (input: RestaurantTrial) => request<RestaurantRegistrationView>("/registration/trial", "POST", input),
+  commercial: (storeId: string, input: RestaurantCommercialChange) =>
+    request<{ revision: string }>(`${storePath(storeId)}/commercial`, "POST", input),
+  trialCheckout: (storeId: string, revision: string) =>
+    request<{ url: string }>(`${storePath(storeId)}/commercial/checkout`, "POST", { revision }),
   checkout: () => request<{ url: string }>("/registration/checkout", "POST", {}),
   existingGrowCheckout: (storeId: string) => request<{ url: string }>(`${storePath(storeId)}/grow/checkout`, "POST", {}),
   platform: (from: string, to: string, signal?: AbortSignal) => {

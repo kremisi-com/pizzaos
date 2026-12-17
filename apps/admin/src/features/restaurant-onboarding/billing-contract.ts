@@ -4,7 +4,9 @@ import type {
   RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantStoreOverview
 } from "@pizzaos/domain";
 
-export interface RestaurantBillingApi {
+import type { CommercialActions } from "./commercial-controls";
+
+export interface RestaurantBillingApi extends CommercialActions {
   store(storeId: string, signal?: AbortSignal): Promise<RestaurantStoreOverview>;
   renewal(storeId: string, expected: boolean, enabled: boolean, expectedPeriodEndsAt?: string): Promise<RestaurantStoreOverview>;
   billingProfile(storeId: string, signal?: AbortSignal): Promise<RestaurantBillingProfile>;
