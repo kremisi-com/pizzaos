@@ -49,6 +49,8 @@ test("landing ripete le animazioni dopo tre secondi senza barra", async ({ page 
   const scene = page.locator(".ai .stage");
   const last = scene.locator(".chat").first().locator("p").last();
   await expect(page.locator(".transport")).toHaveCount(0);
+  await expect(page.getByText("Simulazione", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Ripeti|Pausa/ })).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(last).toBeVisible();
   await scene.scrollIntoViewIfNeeded();
