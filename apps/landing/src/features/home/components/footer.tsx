@@ -30,6 +30,7 @@ const NAV_COLUMNS = [
 const DEMO_LINKS = ["App cliente", "Dashboard admin"] as const;
 
 interface FooterProps {
+  readonly target?: (hash: string) => string | undefined;
   readonly onRequestDemo: (intent?: DemoRequestIntent) => void;
   readonly showChainManagementLink?: boolean;
 }
@@ -37,6 +38,7 @@ interface FooterProps {
 export function Footer({
   onRequestDemo,
   showChainManagementLink = true,
+  target = (hash) => hash,
 }: FooterProps): ReactElement {
   const year = new Date().getFullYear();
 
@@ -68,12 +70,14 @@ export function Footer({
               {col.links
                 .filter(
                   (link) =>
-                    showChainManagementLink || link.href !== "#gestione-catene",
+                    target(link.href) &&
+                    (showChainManagementLink ||
+                      link.href !== "#gestione-catene"),
                 )
                 .map((link) => (
                   <a
                     key={link.label}
-                    href={link.href}
+                    href={target(link.href)}
                     className={styles.colLink}
                   >
                     {link.label}

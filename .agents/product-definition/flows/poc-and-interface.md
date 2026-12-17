@@ -6,13 +6,13 @@ La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata se
 
 La chiave di sessione demo è derivata con scrypt dalla password e da un sale legato al segreto server. Una rotazione invalida i cookie demo precedenti. Il pass della landing ha una firma distinta. La prima pubblicazione della nuova derivazione richiede un nuovo accesso alle demo già aperte.
 
-“Apri la demo” presenta i due POC senza registrazione e senza modulo. Il server della landing crea i pass su POST a `/api/demo-access` con intestazione dedicata. La prova del piano apre la registrazione della sede e la dimostrazione personalizzata apre il modulo commerciale. Il servizio verifica origine e pass destinato all'host. Il pass è valido dieci minuti e viaggia nel corpo del POST. Le richieste di contatto mantengono il loro flusso.
+“Apri la demo” richiede nome, email, pizzeria e consenso. La città è facoltativa. POST a `/api/demo-request` valida il modulo e attende il salvataggio del lead prima di rilasciare i pass per i due POC. La prova del piano apre la registrazione della sede e la dimostrazione personalizzata apre il modulo commerciale. Il servizio verifica origine e pass destinato all'host. Il pass è valido dieci minuti e viaggia nel corpo del POST. Le richieste di contatto mantengono il loro flusso.
 
 Cliente e operatore possono anche aprire direttamente `/poc` sul rispettivo dominio. Senza una sessione demo valida vedono la password dedicata e il collegamento all'area ordinaria. Dopo l'accesso vedono la demo esistente, con dati fittizi, reset e carta simulata. La sessione vale soltanto sull'host su cui è stata aperta. L'uscita revoca la sessione nel browser e apre l'accesso ordinario. Il rider usa il suo dominio operativo.
 
 Una password errata torna a `/poc` con un errore. Se la password manca nella configurazione del servizio, il modulo è disabilitato. L'accesso ordinario da `/accesso`, il login demo precedente e le protezioni D72 rimangono disponibili. L'ingresso demo sostituisce la sessione operativa sullo stesso host. Usare una finestra privata per mantenere aperte entrambe le sessioni.
 
-Se manca la configurazione dei pass, si apre il percorso manuale protetto da password. Un pass scaduto, alterato o destinato all'altro host non concede la sessione. [Verifica della demo libera e delle due navigazioni](../../../tests/e2e/landing-poc.spec.ts).
+Senza credenziale valida il modulo non conferma il salvataggio e non consegna pass. Resta disponibile l’accesso manuale protetto da password. Un pass scaduto, alterato o destinato all'altro host non concede la sessione. [Verifica del modulo demo e delle due navigazioni](../../../tests/e2e/landing-poc.spec.ts).
 
 Le verifiche comprendono [accesso manuale in Playwright](../../../tests/e2e/session-demo.spec.ts), [test del servizio](../../../services/checkout-api/src/demo-landing-handoff.test.ts) e [riscontri online per l'accesso dalla landing](../../../services/checkout-api/online-deployment.md#accesso-dalla-landing-del-23-novembre-2026). Il POC usa il checkout simulato. Catalogo, ordini, pagamenti e stati operativi delle viste ordinarie provengono dai contratti persistenti.
 

@@ -7,45 +7,34 @@ import type {
   SiteSection,
 } from "@pizzaos/domain";
 import Image from "next/image";
-import dynamic from "next/dynamic";
+
 import { useEffect, useRef, useState } from "react";
 import { record } from "./attribution";
 import { Dialog, type Intent } from "./dialog";
-import { Calculator, Catalog, Pricing, Questions } from "./commercial";
-import { scenes } from "./scenes";
+import { Comparison, Catalog, Pricing, Questions } from "./commercial";
+import { Conversations } from "./scenes";
 import { Player } from "./player";
-import { POLICY_LINKS, IUBENDA_EMBED_CLASS } from "../home/policy-links";
 import { trackDemoAcquisition } from "../home/acquisition-analytics";
 import "./showcase.css";
-
-const LegacyHero = dynamic(() =>
-  import("../home/components/hero-section").then((m) => m.HeroSection),
-);
-const LegacyBefore = dynamic(() =>
-  import("../home/components/challenges-section").then(
-    (m) => m.ChallengesSection,
-  ),
-);
-const LegacyOperations = dynamic(() =>
-  import("../home/components/intelligent-orders-section").then(
-    (m) => m.IntelligentOrdersSection,
-  ),
-);
-const LegacyAnalytics = dynamic(() =>
-  import("../home/components/analytics-growth-section").then(
-    (m) => m.AnalyticsGrowthSection,
-  ),
-);
-const LegacyCatalog = dynamic(() =>
-  import("../home/components/ecosystem-section").then(
-    (m) => m.EcosystemSection,
-  ),
-);
-
+import support from "../home/components/faq-section.module.css";
+import { FaqSection } from "../home/components/faq-section";
+import { DemoRequestModal } from "../home/components/demo-request-modal";
+import { createDemoSuccessLinks } from "../home/demo-links";
+import { Footer } from "../home/components/footer";
+import { MotionReveal } from "../home/components/motion-reveal";
+import { HeroSection } from "../home/components/hero-section";
+import { ChallengesSection } from "../home/components/challenges-section";
+import { CompletePlatformSection } from "../home/components/complete-platform-section";
+import { MarginComparisonSection } from "../home/components/margin-comparison-section";
+import { AnalyticsGrowthSection } from "../home/components/analytics-growth-section";
+import { IntelligentOrdersSection } from "../home/components/intelligent-orders-section";
+import { ChainManagementSection } from "../home/components/chain-management-section";
+import { EcosystemSection } from "../home/components/ecosystem-section";
 type Props = {
   content: SiteContent;
   preview: boolean;
   catalog: boolean;
+  comparison?: boolean;
   origins: { admin: string; client: string };
   attribution: SiteAttribution;
   seed: string;
@@ -56,6 +45,7 @@ export function Showcase({
   content,
   preview,
   catalog,
+  comparison = false,
   origins,
   attribution,
   seed,
@@ -65,7 +55,7 @@ export function Showcase({
   const [menu, toggle] = useState(false);
   const [features, expand] = useState(false);
   const [form, setForm] = useState<{
-    intent: Intent;
+    intent: Intent | "access";
     attribution: SiteAttribution;
   }>();
   const counted = useRef(false);
@@ -100,7 +90,7 @@ export function Showcase({
   const sections = data.sections.filter((s) => s.visible);
   const has = (id: SiteKey) => sections.some((s) => s.id === id);
   const whats = contact.whatsapp.replace(/\D/g, "");
-  const home = catalog ? "/" + campaignQuery : "";
+  const home = catalog || comparison ? "/" + campaignQuery : "";
   const catalogHref = "/funzionalita" + campaignQuery;
   const trial = "Prova gratis";
   const wait = "Iscriviti alla lista d’attesa";
@@ -111,10 +101,10 @@ export function Showcase({
     if (!preview) record("click", context);
     return context;
   }
-  function open(intent: Intent, cta: string) {
-    if (preview) return;
+  function open(intent: Intent | "access", cta: string) {
+    if (preview || form) return;
     const context = click(cta, intent === "waitlist" ? "complete" : undefined);
-    if (intent === "demo")
+    if (intent === "demo" || intent === "access")
       trackDemoAcquisition("demo_form_open", "demo-access");
     setForm({ intent, attribution: context });
   }
@@ -142,84 +132,35 @@ export function Showcase({
   function action(s: SiteSection) {
     const label =
       s.cta ||
-      (
-        {
-          chains: "Contattaci",
-          fiscal: wait,
-          catalog: "Esplora tutte le funzionalità",
-        } as Partial<Record<SiteKey, string>>
-      )[s.id] ||
-      trial;
-    if (s.href)
+      (s.id === "chains"
+        ? "Contattaci"
+        : s.id === "catalog"
+          ? "Esplora tutte le funzionalità"
+          : trial);
+    if (s.href || s.id === "catalog")
       return (
-        <a className="action" href={s.href} onClick={() => click(s.id)}>
+        <a
+          className="action"
+          href={s.href || catalogHref}
+          onClick={() => click(s.id)}
+        >
           {label}
         </a>
       );
-    if (s.id === "chains" || s.id === "fiscal")
+    if (s.id === "chains")
       return (
-        <button
-          className="action"
-          onClick={() => open(s.id === "fiscal" ? "waitlist" : "chains", s.id)}
-        >
+        <button className="action" onClick={() => open("chains", s.id)}>
           {label}
         </button>
       );
-    if (s.id === "catalog")
-      return (
-        !catalog && (
-          <a className="action" href={catalogHref} onClick={() => click(s.id)}>
-            {label}
-          </a>
-        )
-      );
-    if (s.id === "hero" || s.id === "final" || s.cta)
-      return subscribe(first, s.id, label);
+    if (s.id === "hero" || s.cta) return subscribe(first, s.id, label);
   }
-  const channels = (
-    <>
-      {contact.phone && (
-        <a href={"tel:" + contact.phone} onClick={() => click("phone")}>
-          {contact.phone}
-        </a>
-      )}
-      <a href={"mailto:" + contact.email} onClick={() => click("email")}>
-        {contact.email}
-      </a>
-      {whats && (
-        <a href={"https://wa.me/" + whats} onClick={() => click("whatsapp")}>
-          WhatsApp
-        </a>
-      )}
-      {contact.socials.map(({ name, url }) => (
-        <a key={name} href={url}>
-          {name}
-        </a>
-      ))}
-    </>
-  );
-
   function render(s: SiteSection) {
     const { id, title, subtitle } = s;
-    if (s.original && !catalog) {
-      const onRequestDemo = () => open("free", id);
-      const old = {
-        hero: <LegacyHero onRequestDemo={onRequestDemo} />,
-        before: <LegacyBefore />,
-        operations: <LegacyOperations />,
-        analytics: <LegacyAnalytics onRequestDemo={onRequestDemo} />,
-        catalog: <LegacyCatalog catalog={data.features} />,
-      };
-      if (id in old)
-        return (
-          <div id={id} key={id}>
-            {old[id as keyof typeof old]}
-            {id === "catalog" && <div className="actions">{action(s)}</div>}
-          </div>
-        );
-    }
     const hero = id === "hero";
-    const Scene = id in scenes ? scenes[id as keyof typeof scenes] : undefined;
+    if (hero && s.original)
+      return <HeroSection onRequestDemo={() => open("access", id)} />;
+    const Scene = id === "ai" ? Conversations : undefined;
     const Heading = hero || catalog ? "h1" : "h2";
     const accent = hero ? title.indexOf(". ") : -1;
     return (
@@ -243,50 +184,23 @@ export function Showcase({
               )}
             </Heading>
             <p>{subtitle}</p>
-            {(hero || id === "final") && (
-              <div className="actions">
-                {action(s)}
-                <button
-                  className="second"
-                  onClick={() => open("free", id + "-demo")}
-                >
-                  {demo} ↗
-                </button>
-              </div>
-            )}
             {hero && (
-              <small>
-                {data.trialMonths} mesi gratis · Nessuna carta richiesta
-              </small>
-            )}
-            {id === "final" && (
-              <div className="benefits">
-                <span>✓ {data.trialMonths} mesi gratis</span>
-                <span>✓ Nessuna carta</span>
-                <span>✓ Ordini illimitati</span>
-                <span>✓ Zero commissioni PizzaOS</span>
-              </div>
-            )}
-            {id === "contact" && (
               <>
                 <div className="actions">
-                  <button
-                    className="action"
-                    onClick={() => open("contact", id)}
-                  >
-                    Contattaci
-                  </button>
+                  {action(s)}
                   <button
                     className="second"
-                    onClick={() => open("demo", "personalized")}
+                    onClick={() => open("access", "hero-demo")}
                   >
-                    Dimostrazione personalizzata
+                    {demo} ↗
                   </button>
                 </div>
-                <div className="channels">{channels}</div>
+                <small>
+                  {data.trialMonths} mesi gratis · Nessuna carta richiesta
+                </small>
               </>
             )}
-            {!hero && id !== "final" && id !== "catalog" && action(s)}
+            {!hero && id !== "catalog" && action(s)}
           </div>
           {s.image ? (
             <Image
@@ -330,179 +244,338 @@ export function Showcase({
           ) : (
             Scene && <Player Scene={Scene} />
           )}
-          {id === "savings" && <Calculator plans={plans} />}
           {id === "pricing" && (
-            <Pricing
-              plans={plans}
-              features={data.features}
-              action={(p) => subscribe(p, "pricing")}
-            />
-          )}
-          {id === "catalog" && (
             <>
-              <Catalog full={catalog} plans={plans} features={data.features} />
-              {action(s)}
+              <Pricing
+                plans={plans}
+                features={data.features}
+                action={(p) => subscribe(p, "pricing")}
+              />
+              <a
+                className="action"
+                href={"/confronta-piani" + campaignQuery}
+                onClick={() => click("pricing")}
+              >
+                Confronta tutti i piani
+              </a>
             </>
           )}
-          {id === "faq" && <Questions faq={data.faq} />}
+          {id === "catalog" && (
+            <Catalog full plans={plans} features={data.features} />
+          )}
         </div>
       </section>
     );
   }
+  const section = (id: SiteKey) => sections.find((s) => s.id === id);
+  const links: Record<string, SiteKey> = {
+    "#soluzione-completa": "capacity",
+    "#gestione-ordini": "operations",
+    "#dati-crescita": "analytics",
+    "#gestione-catene": "chains",
+    "#ecosistema": "catalog",
+    "#prezzi": "savings",
+    "#piani": "pricing",
+    "#richiedi-demo": "pricing",
+    "#faq": has("contact") ? "contact" : "faq",
+  };
+  function target(hash: string) {
+    const key = links[hash];
+    if (!key || !has(key)) return;
+    return (
+      home +
+      (hash === "#richiedi-demo"
+        ? "#piani"
+        : hash === "#faq" && has("contact")
+          ? "#contact"
+          : hash)
+    );
+  }
+  const faq = section("faq");
+  const contactSection = section("contact");
+  const chains = section("chains");
+  const catalogSection = section("catalog");
+  function story(id: SiteKey) {
+    const item = section(id);
+    return item && <div className="showcase">{render(item)}</div>;
+  }
+  const featureLinks = [
+    ["#soluzione-completa", "Soluzione completa"],
+    ["#gestione-ordini", "Gestione ordini"],
+    ["#dati-crescita", "Analytics & AI"],
+    ["#ecosistema", "Ecosistema"],
+  ].filter(([hash]) => target(hash));
   function closeMenu() {
     toggle(false);
     expand(false);
   }
   return (
     <div
-      className="showcase"
       onClickCapture={(e) => {
-        if (!(e.target instanceof Element)) return;
         if (
-          preview &&
-          e.target.closest("a") &&
-          !e.target.closest("a")?.getAttribute("href")?.startsWith("#")
+          e.target instanceof Element &&
+          (!e.target.closest("header") || e.target.closest("a,.second"))
         )
-          e.preventDefault();
-        if (e.target.closest("a,.second") || !e.target.closest("header"))
           closeMenu();
+        if (!preview || !(e.target instanceof Element)) return;
+        const link = e.target.closest("a");
+        if (link && !link.getAttribute("href")?.startsWith("#")) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }}
     >
-      <header
-        onKeyDown={(e) => {
-          if (e.key === "Escape") closeMenu();
-        }}
-      >
-        <div className="limit">
-          <a
-            aria-label="PizzaOS – torna alla home"
-            href={home || "#main-content"}
+      <div inert={form?.intent === "access"}>
+        <div className="showcase navigation">
+          <header
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeMenu();
+            }}
           >
-            <Image
-              src="/brand/logo-horizontal-color.svg"
-              width={143}
-              height={40}
-              alt="PizzaOS"
-              priority
-            />
-          </a>
-          <button
-            className="hamburger"
-            aria-expanded={menu}
-            onClick={() => toggle(!menu)}
-          >
-            Menu {menu ? "×" : "☰"}
-          </button>
-          <nav aria-label="Principale" className={menu ? "expanded" : ""}>
-            <button aria-expanded={features} onClick={() => expand(!features)}>
-              Funzionalità ⌄
-            </button>
-            {features && (
-              <div className="dropdown">
-                {sections
-                  .filter((s) => s.id in scenes)
-                  .map((s) => (
-                    <a key={s.id} href={home + "#" + s.id}>
-                      {s.title}
-                    </a>
-                  ))}
-                {has("catalog") && (
-                  <a href={catalogHref}>Tutte le funzionalità →</a>
-                )}
-              </div>
-            )}
-            {has("ai") && (
-              <a href={home + "#ai"} className="aiLink">
-                ✦ AI
-              </a>
-            )}
-            {has("pricing") && <a href={home + "#pricing"}>Prezzi</a>}
-            {has("chains") && <a href={home + "#chains"}>Catene</a>}
-            {has("faq") && <a href={home + "#faq"}>FAQ</a>}
-            <a href={origins.admin + "/accesso"}>Accedi</a>
-            <button className="second" onClick={() => open("free", "nav-demo")}>
-              {demo}
-            </button>
-          </nav>
-          {subscribe(first, "nav")}
-        </div>
-      </header>
-      <main id="main-content">
-        {catalog
-          ? sections.filter((s) => s.id === "catalog").map(render)
-          : sections.map(render)}
-      </main>
-      <footer>
-        <div className="limit">
-          <div>
-            <Image
-              src="/brand/logo-horizontal-white.svg"
-              alt="PizzaOS"
-              width={150}
-              height={40}
-            />
-            <a href="https://kremisi.com">© Kremisi</a>
-          </div>
-          <div>
-            <b>Prodotto</b>
-            {has("pricing") && <a href={home + "#pricing"}>Prezzi</a>}
-            {has("chains") && <a href={home + "#chains"}>Catene</a>}
-            <button onClick={() => open("free", "footer")}>{demo}</button>
-          </div>
-          <div>
-            <b>Funzionalità</b>
-            {sections
-              .filter((s) => s.id in scenes)
-              .slice(0, 4)
-              .map((s) => (
-                <a key={s.id} href={home + "#" + s.id}>
-                  {s.title}
-                </a>
-              ))}
-            {has("catalog") && <a href={catalogHref}>Catalogo</a>}
-          </div>
-          <div>
-            <b>Risorse</b>
-            {has("faq") && <a href={home + "#faq"}>FAQ</a>}
-            {Object.values(POLICY_LINKS).map((link) => (
+            <div className="limit">
               <a
-                key={link.href}
-                className={IUBENDA_EMBED_CLASS}
-                href={link.href}
+                aria-label="PizzaOS – torna alla home"
+                href={home || "#main-content"}
               >
-                {link.label}
+                <Image
+                  src="/brand/logo-horizontal-color.svg"
+                  width={143}
+                  height={40}
+                  alt="PizzaOS"
+                  priority
+                />
               </a>
-            ))}
-          </div>
-          <div>
-            <b>Contatti</b>
-            {channels}
-          </div>
+              <button
+                className="hamburger"
+                aria-expanded={menu}
+                onClick={() => toggle(!menu)}
+              >
+                Menu {menu ? "×" : "☰"}
+              </button>
+              <nav aria-label="Principale" className={menu ? "expanded" : ""}>
+                {featureLinks.length > 0 && (
+                  <button
+                    className="featureToggle"
+                    aria-expanded={features}
+                    onClick={() => expand(!features)}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                    >
+                      <path
+                        d="m6 3.5 4.5 4.5L6 12.5"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    Funzionalità
+                  </button>
+                )}
+                {features && (
+                  <div className="dropdown">
+                    {featureLinks.map(([hash, label]) => (
+                      <a key={hash} href={target(hash)}>
+                        {label}
+                      </a>
+                    ))}
+                    {has("catalog") && (
+                      <a href={catalogHref}>Tutte le funzionalità →</a>
+                    )}
+                  </div>
+                )}
+                {has("ai") && (
+                  <a href={home + "#ai"} className="aiLink">
+                    ✦ AI
+                  </a>
+                )}
+                {has("pricing") && <a href={home + "#pricing"}>Prezzi</a>}
+                {has("chains") && (
+                  <a href={home + "#gestione-catene"}>Catene</a>
+                )}
+                {has("faq") && <a href={home + "#faq"}>FAQ</a>}
+                {contactSection && <a href={home + "#contact"}>Contatti</a>}
+              </nav>
+              <div className="navActions">
+                <button
+                  className="second"
+                  onClick={() => open("access", "nav-demo")}
+                >
+                  {demo}
+                </button>
+                {subscribe(first, "nav")}
+              </div>
+            </div>
+          </header>
         </div>
-      </footer>
-      {whats && (
-        <a
-          className="float"
-          href={"https://wa.me/" + whats}
-          aria-label="Contattaci su WhatsApp"
-          onClick={() => click("whatsapp-floating")}
-        >
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M4 17a10 10 0 1 1 4 4l-6 1z" />
-            <path d="M8 8q0 7 8 8m-8-8 2 2m4 4 2 2" />
-          </svg>
-        </a>
+        <main id="main-content">
+          {comparison ? (
+            <div className="showcase">
+              <section className="story">
+                <div className="limit">
+                  <div className="intro">
+                    <h1>Confronta tutti i piani</h1>
+                    <a className="second" href={home + "#piani"}>
+                      Prezzi
+                    </a>
+                  </div>
+                  <Comparison features={data.features} plans={plans} />
+                </div>
+              </section>
+            </div>
+          ) : catalog ? (
+            story("catalog")
+          ) : (
+            <>
+              {story("hero")}
+              {story("ai")}
+              {has("before") && (
+                <MotionReveal delay={40} stagger>
+                  <ChallengesSection />
+                </MotionReveal>
+              )}
+              {has("capacity") && (
+                <MotionReveal delay={60} stagger>
+                  <CompletePlatformSection />
+                </MotionReveal>
+              )}
+              {has("savings") && (
+                <div id="savings">
+                  <MotionReveal delay={60} stagger variant="fade-scale">
+                    <MarginComparisonSection />
+                  </MotionReveal>
+                </div>
+              )}
+              {has("analytics") && (
+                <MotionReveal delay={60} stagger>
+                  <AnalyticsGrowthSection
+                    onRequestDemo={() => open("access", "analytics")}
+                  />
+                </MotionReveal>
+              )}
+              {has("operations") && (
+                <MotionReveal delay={60} stagger>
+                  <IntelligentOrdersSection showCatalog={!!catalogSection} />
+                </MotionReveal>
+              )}
+              {chains && (
+                <MotionReveal delay={60} stagger>
+                  <ChainManagementSection />
+                  <div className="showcase">
+                    <div className="actions">{action(chains)}</div>
+                  </div>
+                </MotionReveal>
+              )}
+              {has("pricing") && (
+                <div id="piani">
+                  <MotionReveal delay={60} stagger>
+                    {story("pricing")}
+                  </MotionReveal>
+                </div>
+              )}
+              {catalogSection && (
+                <div id="catalog">
+                  <MotionReveal delay={60} stagger>
+                    <EcosystemSection />
+                    <div className="showcase">
+                      <div className="actions">{action(catalogSection)}</div>
+                    </div>
+                  </MotionReveal>
+                </div>
+              )}
+              {(faq || contactSection) && (
+                <MotionReveal delay={60} stagger>
+                  <div id="faq">
+                    <div>
+                      {faq && (
+                        <>
+                          <h2 className={support.title}>{faq.title}</h2>
+                          <p className={support.subtitle}>{faq.subtitle}</p>
+                          <div className="showcase">
+                            <Questions faq={data.faq} />
+                          </div>
+                        </>
+                      )}
+                      {contactSection && (
+                        <FaqSection
+                          contact={contact}
+                          attribution={{ ...attribution, cta: "contact" }}
+                          preview={preview}
+                          extra={
+                            <div className="showcase">
+                              <div className="actions">
+                                <button
+                                  className="second"
+                                  onClick={() => open("demo", "personalized")}
+                                >
+                                  Dimostrazione personalizzata
+                                </button>
+                              </div>
+                            </div>
+                          }
+                        />
+                      )}
+                    </div>
+                  </div>
+                </MotionReveal>
+              )}
+            </>
+          )}
+        </main>
+        <Footer
+          target={target}
+          onRequestDemo={() => open("access", "footer")}
+        />
+        <div className="showcase">
+          {whats && contactSection && (
+            <a
+              className="float"
+              href={"https://wa.me/" + whats}
+              aria-label="Contattaci su WhatsApp"
+              onClick={() => click("whatsapp-floating")}
+            >
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 17a10 10 0 1 1 4 4l-6 1z" />
+                <path d="M8 8q0 7 8 8m-8-8 2 2m4 4 2 2" />
+              </svg>
+            </a>
+          )}
+        </div>
+      </div>
+      {form?.intent === "access" && (
+        <DemoRequestModal
+          isOpen
+          attribution={form.attribution}
+          demoLinks={createDemoSuccessLinks({
+            clientHref: origins.client,
+            adminHref: origins.admin,
+          })}
+          onClose={() => setForm(undefined)}
+        />
       )}
-      {form && <Dialog {...form} close={() => setForm(undefined)} />}
+      <div className="showcase">
+        {form && form.intent !== "access" && (
+          <Dialog
+            intent={form.intent}
+            attribution={form.attribution}
+            close={() => setForm(undefined)}
+          />
+        )}
+      </div>
     </div>
   );
 }

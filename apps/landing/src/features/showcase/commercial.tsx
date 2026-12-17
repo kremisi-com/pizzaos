@@ -151,50 +151,54 @@ export function Pricing({
           </article>
         ))}
       </div>
-      <details className="compare">
-        <summary>Confronta tutti i piani</summary>
-        <p>
-          Le verifiche aggiuntive si acquistano in pacchetti. Complete è in
-          lista d’attesa.
-        </p>
-        {unique(features.map((f) => f.category)).map((category) => (
-          <div key={category} className="tableWrap">
-            <table>
-              <caption>{category}</caption>
-              <thead>
-                <tr>
-                  <th>Funzionalità</th>
-                  {plans.map((p) => (
-                    <th key={p.id}>{p.name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {features
-                  .filter((f) => f.category === category)
-                  .map((f) => (
-                    <tr key={f.id}>
-                      <th scope="row">
-                        {f.name}
-                        <small>{f.description}</small>
-                      </th>
-                      {plans.map((p) => (
-                        <td key={p.id}>
-                          {rank[p.id] < rank[f.plan]
-                            ? "—"
-                            : f.upcoming || p.availability === "waitlist"
-                              ? "In arrivo"
-                              : "Inclusa"}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        ))}
-      </details>
     </>
+  );
+}
+
+export function Comparison({ features, plans }: Props) {
+  return (
+    <div className="compare">
+      <p>
+        Le verifiche aggiuntive si acquistano in pacchetti. Complete è in lista
+        d’attesa.
+      </p>
+      {unique(features.map((f) => f.category)).map((category) => (
+        <div key={category} className="tableWrap">
+          <table>
+            <caption>{category}</caption>
+            <thead>
+              <tr>
+                <th>Funzionalità</th>
+                {plans.map((p) => (
+                  <th scope="col" key={p.id}>{p.name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {features
+                .filter((f) => f.category === category)
+                .map((f) => (
+                  <tr key={f.id}>
+                    <th scope="row">
+                      {f.name}
+                      <small>{f.description}</small>
+                    </th>
+                    {plans.map((p) => (
+                      <td key={p.id}>
+                        {rank[p.id] < rank[f.plan]
+                          ? "—"
+                          : f.upcoming || p.availability === "waitlist"
+                            ? "In arrivo"
+                            : "Inclusa"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
   );
 }
 

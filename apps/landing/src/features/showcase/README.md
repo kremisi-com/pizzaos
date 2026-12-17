@@ -1,13 +1,17 @@
 # Landing e catalogo
 
-Il server legge la pubblicazione tramite GET `/v1/site`. La pagina applica le varianti visibili in base a un seme casuale nel cookie di sessione. Le sezioni nascoste e gli esperimenti archiviati sono esclusi. La configurazione “originale” ripristina le grafiche conservate in [home](../home/README.md). Il catalogo dedicato usa i dati dello stesso confronto dei piani.
+Il server legge la pubblicazione tramite GET `/v1/site`. La pagina applica le varianti visibili in base a un seme casuale nel cookie di sessione. Le sezioni nascoste e gli esperimenti archiviati sono esclusi. La home usa le illustrazioni di [home](../home/README.md) e applica le varianti pubblicate a hero, AI e piani. Il catalogo dedicato usa i dati dello stesso confronto dei piani.
 
-La demo libera richiede solo i pass server e non crea un contatto. La registrazione è su admin con il piano scelto e l’attribuzione nell’URL, senza campi personali del modulo. Complete ha soltanto la lista d’attesa. Le richieste di contatto, dimostrazione personalizzata, catene e lista d’attesa passano al servizio tramite POST `/api/site/leads`. L’invio è esplicito, con consenso, e resta bloccato durante la conferma. In caso di risposta incerta il nuovo invio ripete lo stesso identificativo e i medesimi dati. Gli eventi sono separati in `/api/site/events` e non bloccano i percorsi commerciali.
+Accesso demo e contatto diretto usano il modulo originale tramite POST a `/api/demo-request`. La registrazione è su admin con il piano scelto e l’attribuzione nell’URL, senza campi personali del modulo. Complete ha soltanto la lista d’attesa. Le richieste di dimostrazione personalizzata, catene e lista d’attesa passano al servizio tramite POST `/api/site/leads`. L’invio è esplicito, con consenso, e resta bloccato durante la conferma. In caso di risposta incerta il nuovo invio ripete lo stesso identificativo e i medesimi dati. Gli eventi sono separati in `/api/site/events` e non bloccano i percorsi commerciali.
 
 La modalità `/?preview=1` accetta il messaggio `pizzaos:preview` soltanto dal frame genitore all’origine amministrativa configurata dopo `pizzaos:ready`. La bozza resta in memoria e non genera eventi di esperimento, richieste di contatto o pass. La landing non effettua scritture sulle impostazioni amministrative.
 
 Nella hero corrente, l’intestazione e la sezione coprono almeno il viewport. Su schermi corti il contenuto può scorrere. In assenza di un’immagine CMS, la hero mostra dashboard, telefono e scheda di consegna originali senza simulazione. La modalità originale continua a sostituire l’intera sezione.
 
-Le simulazioni usano dati e fotografie locali. Le interazioni, il movimento ridotto e l’uscita dall’area visibile fermano l’avanzamento. Ripeti riavvia l’esempio. Le dimostrazioni non eseguono pagamenti o chiamate AI.
+La simulazione AI usa solo messaggi locali. Le interazioni, il movimento ridotto e l’uscita dall’area visibile fermano l’avanzamento. Ripeti riavvia l’esempio. Le dimostrazioni non eseguono pagamenti o chiamate AI.
 
 Verifiche locali con `pnpm --filter @pizzaos/landing test` e `pnpm exec playwright test --config playwright.landing-poc.config.ts`. I test locali non certificano la pubblicazione online.
+
+## Accettazione del ripristino
+
+Home con hero a tutta altezza, sole conversazioni AI, illustrazioni e footer originali. Tabella fuori dalla home, accessibile su /confronta-piani soltanto con prezzi visibili. I pulsanti demo aprono il modulo originale. Il server valida dati e consenso, poi conferma il lead tramite /v1/site/leads prima di emettere i due pass. Contatti, attesa, catene e dimostrazione personalizzata non rilasciano pass. In anteprima sono escluse scritture e navigazioni esterne. Doppio invio e chiusura durante il salvataggio sono bloccati, una risposta incerta si riconcilia ripetendo la stessa richiesta idempotente. Il nuovo invio non deve sovrascrivere il contatto già confermato.

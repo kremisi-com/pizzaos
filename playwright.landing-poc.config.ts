@@ -27,6 +27,6 @@ export default defineConfig({
     { command: "pnpm --filter @pizzaos/admin exec next dev --hostname 127.0.0.1 --port 3902", port: 3902, reuseExistingServer: false,
       env: { ...appEnv, PIZZAOS_APP_ORIGIN: admin, PIZZAOS_RIDER_ORIGIN: "http://rider.localhost:3902" } },
     { command: "pnpm --filter @pizzaos/landing exec next dev --hostname 127.0.0.1 --port 3903", port: 3903, reuseExistingServer: false,
-      env: { PIZZAOS_BUILD_DIRECTORY: ".next-landing-poc", KREMISI_MAIL_ENDPOINT: `${service}/_test/demo-mail`, PIZZAOS_DEMO_HANDOFF_SECRET: secret, LINK_CLIENT: client, LINK_ADMIN: admin } },
+      env: { PIZZAOS_BUILD_DIRECTORY: ".next-landing-poc", PIZZAOS_SERVICE_URL: service, PIZZAOS_DEMO_HANDOFF_SECRET: secret, LINK_CLIENT: client, LINK_ADMIN: admin } },
   ],
 });

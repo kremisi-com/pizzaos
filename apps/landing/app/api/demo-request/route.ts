@@ -1,22 +1,61 @@
 import {
   readDemoRequestFormData,
-  sendDemoRequestMail,
-} from "../../../src/features/home/demo-request-mail";
-import { createDemoAccess } from "../../../src/features/home/demo-handoff";
+  validateDemoRequestData,
+} from "@/features/home/demo-request-mail";
+import { createDemoAccess } from "@/features/home/demo-handoff";
+import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
+import { postSite } from "@/features/showcase/post-site";
 
 export async function POST(request: Request): Promise<Response> {
-  const formData = await request.formData();
-  const data = readDemoRequestFormData(formData);
-  const result = await sendDemoRequestMail(data);
-  const demoAccess = result.success && data.requestType !== "contact" ? createDemoAccess() : undefined;
-  const status = result.success ? 200 : 400;
-
-  return Response.json(demoAccess ? { ...result, demoAccess } : result, { status, headers: { "cache-control": "no-store" } });
-}
-
-export function GET(): Response {
-  return Response.json(
-    { success: false, error: "Method not allowed" },
-    { status: 405 },
+  const reply = (status: number, demo = false) =>
+    Response.json(
+      {
+        success: status === 200,
+        ...(demo && status === 200 ? { demoAccess: createDemoAccess() } : {}),
+        ...(status === 400 ? { error: "Controlla i dati inseriti." } : {}),
+      },
+      { status, headers: { "cache-control": "no-store" } },
+    );
+  if (request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
+  if (Number(request.headers.get("content-length")) > 16384) return reply(413);
+  const fields = await request.formData().catch(() => null);
+  if (!fields) return reply(400);
+  const data = readDemoRequestFormData(fields);
+  if (validateDemoRequestData(data).length) return reply(400);
+  const requestId = fields.get("requestId");
+  if (typeof requestId !== "string" || !requestId) return reply(400);
+  const raw = fields.get("attribution");
+  let attribution: unknown;
+  if (typeof raw === "string") {
+    try {
+      attribution = JSON.parse(raw);
+    } catch {
+      return reply(400);
+    }
+  }
+  const input =
+    data.requestType === "contact"
+      ? {
+          kind: "contact",
+          contact: data.emailOrPhone,
+          message: data.message,
+        }
+      : {
+          kind: "demo",
+          contact: data.email,
+          store: data.pizzeriaName,
+          message: [
+            data.message,
+            data.city && "Città " + data.city,
+            POLICY_CONSENT_MESSAGE,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        };
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ ...input, requestId, attribution, name: data.name }),
   );
+  if (bytes.length > 16384) return reply(413);
+  const status = await postSite(request, "leads", bytes);
+  return reply(status, input.kind === "demo");
 }

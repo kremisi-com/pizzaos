@@ -1,4 +1,6 @@
 "use client";
+import type { SiteAttribution, SiteContent } from "@pizzaos/domain";
+import { useLeadRequest } from "../use-lead-request";
 
 import Image from "next/image";
 import {
@@ -6,6 +8,8 @@ import {
   type FormEvent,
   type ReactElement,
   useState,
+  useRef,
+  type ReactNode,
 } from "react";
 import styles from "./faq-section.module.css";
 
@@ -50,9 +54,56 @@ const EMPTY_CONTACT_FORM: ContactFormData = {
   message: "",
 };
 
-export function FaqSection(): ReactElement {
-  const [formData, setFormData] =
-    useState<ContactFormData>(EMPTY_CONTACT_FORM);
+export function FaqSection({
+  contact,
+  attribution,
+  preview = false,
+  extra,
+}: {
+  contact?: SiteContent["contact"];
+  attribution?: SiteAttribution;
+  preview?: boolean;
+  extra?: ReactNode;
+} = {}): ReactElement {
+  const [uncertain, setUncertain] = useState(false);
+  const leadRequest = useLeadRequest(attribution);
+  const pending = useRef(false);
+  const contacts = contact
+    ? [
+        ...(contact.phone
+          ? [
+              {
+                ...CONTACTS[0],
+                title: "Telefono",
+                text: contact.phone,
+                href: "tel:" + contact.phone,
+              },
+            ]
+          : []),
+        ...(contact.whatsapp
+          ? [
+              {
+                ...CONTACTS[0],
+                title: "WhatsApp",
+                text: contact.whatsapp,
+                href: "https://wa.me/" + contact.whatsapp.replace(/\D/g, ""),
+              },
+            ]
+          : []),
+        {
+          ...CONTACTS[1],
+          text: contact.email,
+          href: "mailto:" + contact.email,
+        },
+        ...contact.socials.map((item) => ({
+          ...CONTACTS[1],
+          title: item.name,
+          text: item.name,
+          href: item.url,
+        })),
+      ]
+    : CONTACTS;
+  const [formData, setFormData] = useState<ContactFormData>(EMPTY_CONTACT_FORM);
   const [contactError, setContactError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -79,6 +130,7 @@ export function FaqSection(): ReactElement {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
+    if (preview || pending.current) return;
 
     if (!formData.emailOrPhone.trim()) {
       setFieldError("Inserisci email o telefono");
@@ -86,6 +138,7 @@ export function FaqSection(): ReactElement {
       return;
     }
 
+    pending.current = true;
     setSubmitting(true);
     setContactError(null);
     setFieldError(null);
@@ -94,7 +147,8 @@ export function FaqSection(): ReactElement {
     try {
       const response = await fetch("/api/demo-request", {
         method: "POST",
-        body: new URLSearchParams({
+        signal: AbortSignal.timeout(9000),
+        body: leadRequest({
           requestType: "contact",
           emailOrPhone: formData.emailOrPhone,
           name: formData.name,
@@ -107,21 +161,26 @@ export function FaqSection(): ReactElement {
       const result = await readContactSubmitResponse(response);
 
       if (!response.ok || !result.success) {
+        setUncertain(response.status !== 400 && response.status !== 413);
         setContactError(getContactSubmitError(result));
         return;
       }
 
+      setUncertain(false);
+      leadRequest.reset();
       setSubmitted(true);
       setFormData(EMPTY_CONTACT_FORM);
     } catch {
+      setUncertain(true);
       setContactError("Impossibile inviare il messaggio. Riprova tra poco.");
     } finally {
+      pending.current = false;
       setSubmitting(false);
     }
   }
 
   return (
-    <section className={styles.section} id="faq" aria-labelledby="faq-title">
+    <section className={styles.section} id={contact ? "contact" : "faq"}>
       <div className={styles.inner}>
         <div className={styles.supportPanel}>
           <div className={styles.supportIntro}>
@@ -137,11 +196,11 @@ export function FaqSection(): ReactElement {
           </div>
 
           <div className={styles.contactGrid}>
-            {CONTACTS.map((contact) => (
+            {contacts.map((contact) => (
               <a
                 className={styles.contactItem}
                 aria-label={`${contact.title.toLocaleLowerCase()}: ${contact.text}`}
-                key={contact.title}
+                key={contact.href}
                 href={contact.href}
                 rel={contact.href ? "noopener noreferrer" : undefined}
                 target={contact.href?.startsWith("http") ? "_blank" : undefined}
@@ -178,6 +237,7 @@ export function FaqSection(): ReactElement {
                 name="emailOrPhone"
                 type="text"
                 value={formData.emailOrPhone}
+                disabled={submitting || uncertain}
                 onChange={handleFieldChange("emailOrPhone")}
                 placeholder="mario@pizzeria.it oppure +39 333 123 4567"
                 autoComplete="email"
@@ -204,6 +264,7 @@ export function FaqSection(): ReactElement {
                 name="name"
                 type="text"
                 value={formData.name}
+                disabled={submitting || uncertain}
                 onChange={handleFieldChange("name")}
                 placeholder="Mario Rossi"
                 autoComplete="name"
@@ -216,6 +277,7 @@ export function FaqSection(): ReactElement {
                 id="contact-message"
                 name="message"
                 value={formData.message}
+                disabled={submitting || uncertain}
                 onChange={handleFieldChange("message")}
                 placeholder="Raccontaci cosa vuoi sapere su PizzaOS"
                 rows={4}
@@ -244,6 +306,7 @@ export function FaqSection(): ReactElement {
           </form>
         </div>
 
+        {extra}
         <div className={styles.signature}>
           <Image
             className={styles.signatureLogo}

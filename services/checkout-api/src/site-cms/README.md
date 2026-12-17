@@ -7,3 +7,9 @@ Il CMS in /v1/pilot/platform/site è riservato alle email super admin della conf
 La console restituisce la prima pagina di storico e contatti. Le pagine successive richiedono il cursore before su /history o /leads. Stato e note del contatto sono protetti dalla revisione del record. In caso di timeout rileggere i dati prima di riprovare. Ogni richiesta pubblica ha una chiave di idempotenza e lo stesso identificativo con dati diversi genera conflitto. L’attribuzione è indicativa e non conferisce diritti. La registrazione è contata nella transazione di creazione, gli incassi derivano dai documenti saldati aggregati per registrazione.
 
 Test PostgreSQL e percorsi HTTP in ../site-cms.contract.test.ts. Nessun tool MCP aggiunto.
+
+## Contatti pubblici
+
+POST /v1/site/leads richiede proxy autorizzato e requestId stabile. Per contact basta un recapito email o telefonico, nome e messaggio possono essere vuoti. Per gli altri tipi restano obbligatori nome ed email. Campi opzionali omessi non hanno valore, null non è ammesso. La transazione inserisce contatto e attribuzione insieme. Stesso ID e contenuto confermano la richiesta senza riscrivere note, stato o metriche. Contenuto diverso restituisce 409. Dopo il commit solo il primo inserimento notifica il destinatario configurato dal server, con un secondo tentativo in caso di errore o timeout. La mail non è transazionale e può arrivare due volte o mancare in caso di arresto o guasto persistente. Nessun dato del modulo nei log. La conferma riguarda il salvataggio, indipendentemente dalla mail.
+
+Configurare KREMISI_MAIL_ENDPOINT nel runtime API. In produzione Vercel il valore predefinito è https://api.kremisi.com/pizzaos-mail.php. In locale e anteprima senza endpoint non si inviano email. Timeout di due secondi per tentativo.

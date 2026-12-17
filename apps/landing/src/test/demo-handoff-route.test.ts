@@ -2,11 +2,12 @@
 
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
+import { POST } from "../../app/api/demo-request/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const landingOrigin = "https://pizzaos.example.test";
 const handoffSecret = "test-only-landing-handoff-signature-secret";
-const mailEndpoint = "https://mail.example.test/send";
+const service = "https://service.example.test";
 const demoFields = {
   name: "Richiedente Test",
   email: "richiedente@example.test",
@@ -24,11 +25,11 @@ type DemoRouteResult = {
   };
 };
 
-const sendMail = vi.fn<typeof fetch>();
+const saveLead = vi.fn<typeof fetch>();
 
 async function submit(fields: Record<string, string> = demoFields) {
-  const { POST } = await import("../../app/api/demo-request/route");
   const requestBody = new FormData();
+  requestBody.set("requestId","request");
   for (const [name, value] of Object.entries(fields)) requestBody.set(name, value);
 
   return POST(new NextRequest(`${landingOrigin}/api/demo-request`, {
@@ -38,16 +39,14 @@ async function submit(fields: Record<string, string> = demoFields) {
 }
 
 beforeEach(() => {
-  vi.resetModules();
   vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", handoffSecret);
-  vi.stubEnv("KREMISI_MAIL_ENDPOINT", mailEndpoint);
+  vi.stubEnv("PIZZAOS_SERVICE_URL", service);
   vi.stubEnv("LINK_CLIENT", undefined);
   vi.stubEnv("LINK_ADMIN", undefined);
-  sendMail.mockReset().mockImplementation(async () => Response.json({
-    success: true,
-    message: "Email sent successfully",
+  saveLead.mockReset().mockImplementation(async () => Response.json({
+    ok: true,
   }));
-  vi.stubGlobal("fetch", sendMail);
+  vi.stubGlobal("fetch", saveLead);
 });
 
 afterEach(() => {
@@ -56,7 +55,7 @@ afterEach(() => {
 });
 
 describe("POST /api/demo-request", () => {
-  it("issues two short-lived, host-bound passes after the mail provider accepts a demo request", async () => {
+  it("issues two short-lived, host-bound passes after the service saves a demo request", async () => {
     vi.stubEnv("LINK_CLIENT", "https://cliente.example.test/poc");
     vi.stubEnv("LINK_ADMIN", "https://ristorante.example.test/poc");
     const response = await submit();
@@ -66,8 +65,11 @@ describe("POST /api/demo-request", () => {
     expect(response.ok).toBe(true);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(body.success).toBe(true);
-    expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(String(sendMail.mock.calls[0]?.[0])).toBe(mailEndpoint);
+    expect(saveLead).toHaveBeenCalledTimes(1);
+    expect(String(saveLead.mock.calls[0]?.[0])).toBe(service+"/v1/site/leads");
+    const payload=JSON.parse(new TextDecoder().decode(saveLead.mock.calls[0]?.[1]?.body as Uint8Array));
+    expect(payload).toMatchObject({kind:"demo",name:demoFields.name,contact:demoFields.email,store:demoFields.pizzeriaName});
+    expect(payload.message).toContain(demoFields.city);
 
     const recipients = [
       [body.demoAccess?.client, "https://cliente.example.test"],
@@ -99,13 +101,13 @@ describe("POST /api/demo-request", () => {
     expect(body.demoAccess?.admin.action).toBe("https://admin.pizzaos.app/api/pilot/auth/demo/handoff");
   });
 
-  it.each([undefined, "too-short"])("preserves successful submission when the handoff secret is %s", async (secret) => {
+  it.each([undefined, "too-short"])("fails closed when the handoff secret is %s", async (secret) => {
     vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", secret);
     const response = await submit();
     const body = await response.json();
 
-    expect(response.ok).toBe(true);
-    expect(body).toMatchObject({ success: true });
+    expect(response.ok).toBe(false);
+    expect(body).toMatchObject({ success: false });
     expect(body).not.toHaveProperty("demoAccess");
   });
 
@@ -124,18 +126,24 @@ describe("POST /api/demo-request", () => {
     expect(body).not.toHaveProperty("demoAccess");
   });
 
-  it("does not call the mail provider or grant access when a submission is invalid", async () => {
+  it("does not call the service or grant access when a submission is invalid", async () => {
     const response = await submit({ ...demoFields, email: "" });
     const body = await response.json();
 
     expect(response.ok).toBe(false);
     expect(body).toMatchObject({ success: false });
     expect(body).not.toHaveProperty("demoAccess");
-    expect(sendMail).not.toHaveBeenCalled();
+    expect(saveLead).not.toHaveBeenCalled();
   });
 
-  it("does not grant access when mail delivery fails", async () => {
-    sendMail.mockResolvedValueOnce(Response.json({ success: false }, { status: 502 }));
+  it("nega i pass senza consenso e senza conferma del servizio",async()=>{
+    expect((await submit({...demoFields,policyConsent:""})).status).toBe(400);
+    expect(saveLead).not.toHaveBeenCalled();
+    saveLead.mockResolvedValueOnce(Response.json({ok:false}));
+    expect(await (await submit()).json()).not.toHaveProperty("demoAccess");
+  });
+  it("does not grant access when lead storage fails", async () => {
+    saveLead.mockResolvedValueOnce(Response.json({ success: false }, { status: 502 }));
     const response = await submit();
     const body = await response.json();
 
