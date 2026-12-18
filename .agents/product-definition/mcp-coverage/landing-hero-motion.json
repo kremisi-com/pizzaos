@@ -1,0 +1,17 @@
+{
+  "decisions": [
+    {
+      "tools": [],
+      "reason": "Solo presentazione della pagina pubblica. Immagini e contatti restano gestiti dal super admin.",
+      "coverage": "panel",
+      "feature": "Hero e WhatsApp della landing",
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/showcase.css",
+          "digest": "31bdd3c751e3ce61e8384dec78bf7b53e7dd3dac8fb2f8d52b940e2dceb74873"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}
