@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "tools": [],
+      "coverage": "panel",
+      "reason": "Solo la scheda nella bacheca admin omette il destinatario. Dati, dettaglio ordine e strumenti MCP restano invariati.",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/orders/components/operational-board.tsx",
+          "digest": "409483ff4b81e4cec8ea33362fca17e2f42986fc430cfb4c42794950ae5e2fa4"
+        }
+      ],
+      "feature": "Destinatari nelle schede della Visualizzazione Operativa"
+    }
+  ]
+}
