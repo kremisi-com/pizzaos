@@ -161,6 +161,7 @@ export function Showcase({
     if (hero && s.original)
       return <HeroSection onRequestDemo={() => open("access", id)} />;
     const Scene = id === "ai" ? Conversations : undefined;
+    const Content = id === "ai" ? MotionReveal : "div";
     const Heading = hero || catalog ? "h1" : "h2";
     const accent = hero ? title.indexOf(". ") : -1;
     return (
@@ -169,7 +170,7 @@ export function Showcase({
         key={id}
         className={"story " + (hero || Scene ? "scene " : "") + id}
       >
-        <div className="limit">
+        <Content className="limit">
           <div className="intro">
             {hero && <span className="tag">Gestionale per pizzerie</span>}
             {id === "ai" && <span className="tag">Grow</span>}
@@ -263,7 +264,7 @@ export function Showcase({
           {id === "catalog" && (
             <Catalog full plans={plans} features={data.features} />
           )}
-        </div>
+        </Content>
       </section>
     );
   }
