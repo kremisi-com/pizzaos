@@ -313,4 +313,36 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     expect(page.history[0]).not.toHaveProperty("author");
     expect(page).not.toHaveProperty("leads");
   });
+
+  it("preserva versioni storiche, visibilità disgiunte e pubblicazione esplicita", async () => {
+    const revision = (await state()).draft.revision + 1;
+    await pool.query(`INSERT INTO pizzaos_site_versions(revision,content,author)
+      VALUES($1,$2::jsonb - 'capacityStoryVisible'::text,'test')`, [revision, defaultSiteContent]);
+    const expected = (await state()).draft;
+    expect(expected.content.capacityStoryVisible).toBe(true);
+    const platform = structuredClone(expected.content);
+    platform.sections.find(s => s.id === "capacity")!.visible = false;
+    const save = (content: object) => post({ action: "save", expected, content });
+    for (const capacityStoryVisible of [null, undefined, "false"]) {
+      expect((await save({ ...platform, capacityStoryVisible })).statusCode).toBe(400);
+    }
+    const before = await live();
+    const both = await Promise.all([
+      save(platform), save({ ...expected.content, capacityStoryVisible: false }),
+    ]);
+    expect(both.map(r => r.statusCode)).toEqual([200, 200]);
+    const draft = (await state()).draft;
+    expect(draft.content).toEqual({ ...platform, capacityStoryVisible: false });
+    expect(await live()).toEqual(before);
+    expect((await post({ action: "publish", draftRevision: draft.revision,
+      publishedRevision: before.revision })).statusCode).toBe(200);
+    expect((await live()).content.capacityStoryVisible).toBe(false);
+    const restored = await post({ action: "restore", revision, draftRevision: draft.revision });
+    expect(restored.json<SiteConsole>().draft.content).toEqual(expected.content);
+    expect((await live()).content.capacityStoryVisible).toBe(false);
+    const editor = createSiteEditor(pool, "https://api.example.org", ["admin@example.org"]);
+    expect((await editor.read("admin@example.org", {
+      source: "published", field: "capacityStoryVisible",
+    })).content).toEqual({ capacityStoryVisible: false });
+  });
 });

@@ -3,14 +3,16 @@ import type { SiteContent, SitePlan, SitePlanId } from "@pizzaos/domain";
 import { Arrange, CreativeFields, hasLegacyGraphics, ImageField, Text, Toggle, update, type EditorProps } from "./fields";
 import styles from "./site.module.css";
 
-export function Sections({ draft: { sections, experiments }, edit, upload }: EditorProps) {
+export function Sections({ draft: { sections, experiments, capacityStoryVisible }, edit, upload }: EditorProps) {
   return <>{sections.map((section, index) => <details key={section.id}>
-    <summary>{index + 1}. {section.title || "Senza titolo"} <small>{!section.visible && "Nascosta"}</small></summary>
+    <summary>{index + 1}. {section.title || "Senza titolo"} <small>{!section.visible && (section.id !== "capacity" || !capacityStoryVisible) && "Nascosta"}</small></summary>
     <div className={styles.stack}>
       <div className={styles.row}>
-        <Toggle label="Visibile" value={section.visible} set={visible => edit({ sections: update(sections, index, { visible }) })} />
+        <Toggle label={section.id === "capacity" ? "Tutto ciò che ti serve, in un’unica piattaforma." : "Visibile"} value={section.visible} set={visible => edit({ sections: update(sections, index, { visible }) })} />
         <Arrange items={sections} index={index} set={sections => edit({ sections })} />
       </div>
+      {section.id === "capacity" && <Toggle label="Più pizze, meno caos. Anche il sabato sera." value={capacityStoryVisible}
+        set={capacityStoryVisible => edit({ capacityStoryVisible })} />}
       {experiments.some(e => !e.archived && (e.active || e.winner) && e.section === section.id) && <p>Un test A/B modifica questa sezione. Le varianti che usano gli stessi testi seguiranno le modifiche.</p>}
       <CreativeFields value={section} set={patch => edit({ sections: update(sections, index, patch) })} upload={upload}
         original={hasLegacyGraphics(section.id)} />

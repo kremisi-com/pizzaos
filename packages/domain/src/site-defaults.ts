@@ -1,6 +1,7 @@
 import type { SiteContent } from "./site-cms";
 
 export const defaultSiteContent: SiteContent = {
+  capacityStoryVisible: true,
   sections: [
     {
       id: "hero",

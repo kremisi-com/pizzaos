@@ -13,6 +13,7 @@ import { record } from "./attribution";
 import { Dialog, type Intent } from "./dialog";
 import { Comparison, Catalog, Pricing, Questions } from "./commercial";
 import { Conversations } from "./scenes";
+import { CapacitySection } from "./capacity-section";
 import { Player } from "./player";
 import { trackDemoAcquisition } from "../home/acquisition-analytics";
 import "./showcase.css";
@@ -438,6 +439,11 @@ export function Showcase({
               {has("before") && (
                 <MotionReveal delay={40} stagger>
                   <ChallengesSection />
+                </MotionReveal>
+              )}
+              {data.capacityStoryVisible && (
+                <MotionReveal delay={50}>
+                  <CapacitySection />
                 </MotionReveal>
               )}
               {has("capacity") && (

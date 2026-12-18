@@ -4,12 +4,43 @@ import { createElement } from "react";
 import { defaultSiteContent } from "@pizzaos/domain";
 import { personalize } from "../features/showcase/attribution";
 import { savings } from "../features/showcase/commercial";
+import { CapacityScene } from "../features/showcase/capacity-scene";
 import { Showcase } from "../features/showcase/showcase";
 import {POLICY_LINKS} from "../features/home/policy-links";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("landing pubblicata", () => {
+  it("sincronizza suggerimento, selezione e occupazione delle 20:45", () => {
+    const frames = [0, 1, 2, 3, 4].map(step =>
+      renderToString(<CapacityScene step={step} />).replace(/<!-- -->/g, ""));
+    expect(frames[0]).not.toContain("Non disponibile");
+    expect(frames[1]).toContain("30/30");
+    expect(frames[1]).toContain("Non disponibile");
+    expect(frames[1]).not.toContain("Consigliato");
+    expect(frames[2]).toContain("Consigliato");
+    expect(frames[2]).not.toContain("✓");
+    expect(frames[3]).toContain("✓");
+    expect(frames[3]).toContain("16/30");
+    expect(frames[4]).toContain("18/30");
+  });
+
+  it.each([[true, true], [true, false], [false, true], [false, false]])(
+    "storia %s e piattaforma %s indipendenti",
+    (story, platform) => {
+      const content = structuredClone(defaultSiteContent);
+      content.capacityStoryVisible = story;
+      content.sections.find(s => s.id === "capacity")!.visible = platform;
+      const home = (catalog: boolean) => renderToString(
+        <Showcase content={content} preview={false} catalog={catalog}
+          origins={{ admin: "https://admin.example", client: "https://client.example" }}
+          seed="fixed" campaignQuery="" attribution={{ revision: 1, assignments: [] }} />);
+      const html = home(false);
+      expect(html.includes('id="capacity"')).toBe(story);
+      expect(html.includes('id="soluzione-completa"')).toBe(platform);
+      expect(home(true)).not.toContain('id="capacity"');
+    },
+  );
   it("mantiene la variante, applica il peso e rispetta grafica originale e visibilità", () => {
     const draft = structuredClone(defaultSiteContent);
     const exp = draft.experiments[0];

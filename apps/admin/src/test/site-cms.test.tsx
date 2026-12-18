@@ -35,6 +35,26 @@ function editTitle() {
 
 afterEach(() => { cleanupDom(); vi.restoreAllMocks(); });
 describe("Sito e marketing", () => {
+  it("mantiene indipendenti le due spunte e verifica la risposta incerta", async () => {
+    const full = { ...draft, content: defaultSiteContent };
+    const api = apiFor({ ...view, draft: full, published: full });
+    await open(api);
+    const story = screen.getByLabelText("Più pizze, meno caos. Anche il sabato sera.");
+    const platform = screen.getByLabelText("Tutto ciò che ti serve, in un’unica piattaforma.");
+    fire.click(platform);
+    expect(story.matches(":checked")).toBe(true);
+    fire.click(story);
+    fire.click(platform);
+    expect(story.matches(":checked")).toBe(false);
+    api.write.mockRejectedValueOnce(new TypeError("Connessione persa"));
+    click("Salva bozza");
+    await waitFor(() => expect(screen.getByText("Verifica esito")).toBeTruthy());
+    const [change] = api.write.mock.calls[0];
+    if (change.action !== "save") throw new Error("Operazione inattesa");
+    expect(change.content).toEqual({ ...defaultSiteContent, capacityStoryVisible: false });
+    expect(confirmed(change, { ...view, draft: { ...full, revision: 4 } })).toBe(false);
+    expect(confirmed(change, { ...view, draft: { content: change.content, revision: 4 } })).toBe(true);
+  });
   it("salva solo su richiesta, aggiorna il controllo A, riconcilia la risposta persa e pubblica con entrambe le revisioni", async () => {
     const api = apiFor();
     await open(api);
