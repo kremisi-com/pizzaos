@@ -62,6 +62,27 @@ describe("landing pubblicata", () => {
     expect(html).not.toContain("phone-mockup.png");
     expect(html).not.toContain("delivery-card.png");
   });
+  it("integra il pulsante CMS Catene tra introduzione e indicatori", () => {
+    const content = structuredClone(defaultSiteContent);
+    const chains = content.sections.find((section) => section.id === "chains")!;
+    chains.cta = "Sei proprietario di una catena? Contattaci.";
+    const html = renderToString(
+      <Showcase
+        content={content}
+        preview={false}
+        catalog={false}
+        origins={{ admin: "https://admin.example", client: "https://client.example" }}
+        seed="fixed"
+        campaignQuery=""
+        attribution={{ revision: 1, assignments: [] }}
+      />,
+    );
+    const section = html.split('id="gestione-catene"')[1].split("</section>")[0];
+    const button = section.indexOf(chains.cta + "</button>");
+    expect(button).toBeGreaterThan(section.indexOf("</p>"));
+    expect(button).toBeLessThan(section.indexOf('aria-label="Indicatori gestione catene"'));
+    expect(html.split(chains.cta)).toHaveLength(2);
+  });
   it("calcola gli extra solo sul trasferito senza nascondere le perdite", () => {
     expect(savings([100, 20, 25, 50, 99, 1, 1])).toBe(51);
     expect(savings([100, 20, 25, 0, 49, 1, 1])).toBe(-49);

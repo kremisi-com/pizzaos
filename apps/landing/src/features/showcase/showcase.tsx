@@ -466,10 +466,9 @@ export function Showcase({
               )}
               {chains && (
                 <MotionReveal delay={60} stagger>
-                  <ChainManagementSection />
-                  <div className="showcase">
-                    <div className="actions">{action(chains)}</div>
-                  </div>
+                  <ChainManagementSection
+                    action={<div className="showcase">{action(chains)}</div>}
+                  />
                 </MotionReveal>
               )}
               {has("pricing") && (
