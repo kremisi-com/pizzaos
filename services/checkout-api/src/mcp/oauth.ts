@@ -226,16 +226,17 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     if (!allowIssuerProxy(request) || !flowId.test(uid)) return reply.code(404).send();
     if (request.method === "POST" && request.headers.origin !== issuer.origin) return reply.code(403).send();
     forwardOrigin(request);
-    let details: Awaited<ReturnType<typeof provider.interactionDetails>>;
-    try { details = await provider.interactionDetails(request.raw, reply.raw); }
+    try { return await handleInteraction(request, reply); }
     catch (error) {
       if (!(error instanceof errors.SessionNotFound)) throw error;
-      if (request.method === "GET") {
-        return reply.code(400).header("content-security-policy", pagePolicy)
-          .type("text/html; charset=utf-8").send(renderOAuthErrorPage("expired"));
-      }
-      return reply.code(400).type("text/plain").send("La richiesta di collegamento è scaduta.");
+      return reply.code(400).header("content-security-policy", pagePolicy)
+        .type("text/html; charset=utf-8").send(renderOAuthErrorPage("expired"));
     }
+  }
+
+  async function handleInteraction(request: FastifyRequest<{ Params: { uid: string } }>, reply: FastifyReply) {
+    const uid = request.params.uid;
+    const details = await provider.interactionDetails(request.raw, reply.raw);
     const clientId = details.params.client_id;
     const clientName = clientNames.get(clientId);
     if (details.uid !== uid || typeof clientId !== "string" || !clientName) return reply.code(404).send();
