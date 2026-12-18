@@ -40,6 +40,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
   if (!value || typeof value !== "object") return false;
   const cart = value as Partial<IndividualCart>;
   return typeof cart.storeId === "string" && typeof cart.notes === "string"
+    && (cart.deliveryInstructions === undefined || (cart.mode === "delivery" && typeof cart.deliveryInstructions === "string" && cart.deliveryInstructions.length <= 500))
     && (cart.priceToken === undefined || typeof cart.priceToken === "string" && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(cart.priceToken))
     && (cart.mode === "pickup" || cart.mode === "delivery")
     && (cart.slotId === null || typeof cart.slotId === "string")
@@ -118,6 +119,7 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
         ...(quantity !== undefined ? { quantity } : {}) })) } : {})
     })),
     mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
+    ...(cart.mode === "delivery" && cart.deliveryInstructions ? { deliveryInstructions: cart.deliveryInstructions } : {}),
     ...(cart.priceToken !== undefined ? { priceToken: cart.priceToken } : {}),
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),

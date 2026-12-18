@@ -44,6 +44,14 @@ END;
 $$;
 CREATE OR REPLACE TRIGGER ordering_storage_fence BEFORE INSERT OR UPDATE OR DELETE ON individual_ordering_state
   FOR EACH ROW EXECUTE FUNCTION fence_legacy_ordering_storage();
+CREATE TABLE IF NOT EXISTS ordering_entity_note_retention (
+  store_id text NOT NULL, order_id text NOT NULL, closed_at timestamp with time zone NOT NULL, purged_at timestamp with time zone,
+  PRIMARY KEY(store_id,order_id)
+);
+CREATE TABLE IF NOT EXISTS order_note_holds (
+  store_id text NOT NULL, order_id text NOT NULL, held_at timestamp with time zone NOT NULL,
+  PRIMARY KEY(store_id,order_id)
+);
 CREATE TABLE IF NOT EXISTS ordering_entity_order_index (
   id text PRIMARY KEY, store_id text NOT NULL, customer_id text NOT NULL,
   status text NOT NULL, payment text NOT NULL, slot_id text, slot_starts_at text,

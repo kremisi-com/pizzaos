@@ -221,10 +221,14 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
 }
 function validCart(value: IndividualCart): void {
   if (!record(value)) fail("invalid_input", "Carrello non valido.");
-  if (Object.keys(value).some(key => !["storeId", "notes", "mode", "slotId", "flexibleSlotId", "lines", "address", "benefits", "priceToken"].includes(key))) fail("invalid_input", "Campi carrello non validi.");
+  if (Object.keys(value).some(key => !["storeId", "notes", "deliveryInstructions", "mode", "slotId", "flexibleSlotId", "lines", "address", "benefits", "priceToken"].includes(key))) fail("invalid_input", "Campi carrello non validi.");
   if (value.priceToken !== undefined && !priceTokenValid(value.priceToken)) invalid("Sessione prezzi non valida.");
   if (value.benefits !== undefined) { try { normalizePromotionSelection(value.benefits); } catch { fail("invalid_input", "Selezione benefici non valida."); } }
   text(value.storeId); text(value.notes, 2000, true);
+  if (value.deliveryInstructions !== undefined) {
+    if (value.mode !== "delivery") fail("invalid_input", "Modalità non valida.");
+    text(value.deliveryInstructions, 500, true);
+  }
   if (value.mode !== "pickup" && value.mode !== "delivery") fail("invalid_input", "Modalità ordine non valida.");
   if (value.slotId !== null) text(value.slotId);
   if (value.flexibleSlotId !== undefined) {
@@ -262,6 +266,7 @@ export function validateIndividualLines(lines: IndividualLine[]): void {
 function cleanCart(cart: IndividualCart): IndividualCart {
   return {
     storeId: cart.storeId, mode: cart.mode, slotId: cart.slotId, notes: cart.notes,
+    ...(cart.mode === "delivery" && cart.deliveryInstructions ? { deliveryInstructions: cart.deliveryInstructions } : {}),
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     lines: cart.lines.map(line => ({ ...(line.promotionActivationId ? { promotionActivationId: line.promotionActivationId } : {}), ...(line.kind ? { kind: line.kind } : {}), productId: line.productId, quantity: line.quantity, notes: line.notes, optionIds: [...line.optionIds].sort(),
       ...(line.selections !== undefined ? { selections: [...line.selections].sort((left, right) => left.optionId.localeCompare(right.optionId))

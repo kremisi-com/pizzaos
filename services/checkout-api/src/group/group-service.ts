@@ -1,5 +1,6 @@
 import {snapshotOven} from "../oven-capacity";
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { hash, stable } from "../group-fingerprint";
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualLine } from "@pizzaos/domain";
 import { restrictedLine } from "../customer-classification";
 import type { GroupCanonicalContext, OrderingPayments, OrderingRepository, OrderingService, OrderingState, ProviderPayment } from "../ordering-contract";
@@ -59,7 +60,7 @@ interface Charge extends GroupSharePayment {
   orderId?: string; productCents?: number; providerId?: string; reservedAt?: string; expiresAt?: string; refundId?: string; refundKey?: string; refundAttempt?: number;
   stripeAccount?: string;
 }
-interface Frozen { input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
+interface Frozen { inputDigest?: string; input: GroupCheckout; cart: IndividualCart; actor: IndividualActor; pricing: GroupCanonicalContext; }
 interface RecordGroup {
   priceWindow?: PriceWindow;
   createdAt?: string;
@@ -72,12 +73,6 @@ interface RecordGroup {
 }
 interface Transition { fingerprint: string; groupId: string; paymentIds: string[]; }
 interface GroupState extends OrderingState { groupTransfers?: Record<string, { fingerprint: string; participantId: string }>; groupJoins?: Record<string, { fingerprint: string; groupId: string; participantId: string }>; groupTransitions?: Record<string, Transition>; groupRefundRequests?: Record<string, { fingerprint: string; paymentIds: string[] }>; groups?: Record<string, RecordGroup>; groupContexts?: Record<string, string | null>; groupLimits?: Record<string, number[]>; }
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-  if (value !== null && typeof value === "object") return `{${Object.entries(value).filter(([, item]) => item !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`).join(",")}}`;
-  return JSON.stringify(value) ?? "null";
-}
-function hash(value: unknown): string { return createHash("sha256").update(stable(value)).digest("hex"); }
 function matches(secret: string | undefined, digest: string): boolean { return typeof secret === "string" && secret.length <= 500 && digest.length === 64 && timingSafeEqual(Buffer.from(hash(secret), "hex"), Buffer.from(digest, "hex")); }
 function scope(access: GroupAccess): string { if (access.actor) return `actor:${access.actor.id}`; if (access.capability) return `guest:${hash(access.capability)}`; return fail("unauthorized", 401, "Riapri il carrello per continuare."); }
 function member(group: RecordGroup, access: GroupAccess): Member | undefined {
@@ -432,6 +427,14 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     }, { kind: "group", operation: "settlement", groupId, orderId: result.order.id });
   }
   async function submit(groupId: string) {
+    // A redacted cart no longer matches the original idempotency digest.
+    // The host has already been checked. Never re-submit a purged order.
+    const closed = await work(groupId, (group, state) => {
+      const order = group.orderId && state.orders[group.orderId];
+      if (group.frozen?.inputDigest && order && order.settlement?.groupId === groupId
+        && (order.status === "completed" || order.status === "cancelled")) return structuredClone(order);
+    });
+    if (closed) return { order: closed };
     const frozen = await work(groupId, group => {
       if (!group.frozen) return undefined;
       const frozen = structuredClone(group.frozen);
@@ -740,7 +743,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         requireHost(group, access); if (!access.actor) fail("unauthorized", 401, "Accedi per confermare l'ordine.");
         ensureCurrent(state, access, group.storeId, group.id);
         bindIdentity(state, group, access);
-        if (group.frozen) { if (hash(group.frozen.input) !== hash(input)) fail("idempotency_conflict", 409, "Recupera il tentativo già in corso."); return; }
+        if (group.frozen) { if ((group.frozen.inputDigest ?? hash(group.frozen.input)) !== hash(input)) fail("idempotency_conflict", 409, "Recupera il tentativo già in corso."); return; }
         editable(group); expected(group, input.revision);
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");

@@ -53,6 +53,10 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
   const storeId = string(order.storeId) ?? ""; const customerId = string(order.customerId) ?? "";
   const quote = object(order.quote); const window = order.fulfillmentWindow ? object(order.fulfillmentWindow) : quote; const settlement = object(order.settlement);
   const status = string(order.status) ?? ""; const payment = string(order.payment) ?? "";
+  if (status === "completed" || status === "cancelled") {
+    await connection.query(`INSERT INTO ordering_entity_note_retention(store_id,order_id,closed_at)
+      VALUES($1,$2,clock_timestamp()) ON CONFLICT DO NOTHING`, [storeId, orderId]);
+  }
   const needsWork = status === "pending_payment" || status === "awaiting_acceptance" || payment === "refund_pending"
     || status === "cancelled" && payment === "failed" && Boolean(order.providerIntentId)
     || array(order.additions).some(addition => ["processing", "requires_action", "refund_pending"].includes(String(addition.payment)));

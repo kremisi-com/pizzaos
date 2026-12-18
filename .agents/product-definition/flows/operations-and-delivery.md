@@ -141,3 +141,7 @@ Modifiche su revisione corrente durante accettazione e preparazione. Dopo l’av
 Quando la modifica rende pronta una consegna, la stessa transazione valuta il carico dei rider e registra assegnazione e notifiche. La partenza si conferma dalla webapp rider sul carico aggiornato. Dopo la partenza rileggere la revisione per registrare il mezzo di incasso alla consegna. Con pianificazione attiva servono turni nominativi per l'assegnazione automatica. La proposta in Analytics cambia solo il numero previsto per servizio.
 
 [Contratti HTTP](../../../services/checkout-api/src/operational-board.http.contract.test.ts) e [capacità](../../../services/checkout-api/src/operator-capacity.contract.test.ts).
+
+## Note e consegna
+
+Al banco come sul sito le istruzioni per la consegna sono distinte dalle note di cucina. La proiezione rider usa esclusivamente le istruzioni esplicite nel campo `notes`. In assenza del campo, anche sugli ordini precedenti, mostra testo vuoto. Le note prodotto, portata e ordine restano fuori dalla proiezione. La contestazione è gestita dal gestore della piattaforma senza comandi in Admin.

@@ -15,11 +15,11 @@ function store(id: string, timeZone?: string): IndividualStore & { timeZone?: st
 function order(id: string, totalCents = 1200, storeId = "roma"): IndividualOrder {
   return {
     id, storeId, customerId: "customer-private", contact: { name: "Cliente", email: "private@example.test", phone: "3331234567" },
-    cart: { storeId, lines: [], mode: "delivery", slotId: null, notes: "" },
+    cart: { storeId, lines: [], mode: "delivery", slotId: null, notes: "private-cart", deliveryInstructions: "private-rider" },
     quote: { fingerprint: id, subtotalCents: totalCents - 200, deliveryCents: 200, totalCents,
       slotId: "slot", slotStartsAt: "2026-11-04T18:00:00.000Z",
-      lines: [{ productId: "pizza", name: "Margherita storica", quantity: 1, unitCents: totalCents - 200, optionIds: [], notes: "" }] },
-    status: "ready", payment: "paid", method: "card", notes: "", createdAt: "2026-11-04T12:00:00.000Z",
+      lines: [{ productId: "pizza", name: "Margherita storica", quantity: 1, unitCents: totalCents - 200, optionIds: [], notes: "private-product" }] },
+    status: "ready", payment: "paid", method: "card", notes: "private-order", createdAt: "2026-11-04T12:00:00.000Z",
     submittedAt: null, acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false,
     unavailableProductIds: [], providerIntentId: "provider-private", refundId: null, refundAttempt: 0, revision: 1
   };
@@ -73,8 +73,8 @@ describe("pilot analytics public service", () => {
   it("counts final transitions, integer EUR including delivery, cash, and completed product snapshots only", async () => {
     const cash = order("cash", 1801);
     cash.method = "cash"; cash.payment = "cash_paid";
-    cash.quote.lines = [{ productId: "pizza", name: "Margherita nuova", quantity: 2, unitCents: 800, optionIds: [], notes: "" },
-      { productId: "acqua", name: "Acqua", quantity: 3, unitCents: 100, optionIds: [], notes: "" }];
+    cash.quote.lines = [{ productId: "pizza", name: "Margherita nuova", quantity: 2, unitCents: 800, optionIds: [], notes: "private-product" },
+      { productId: "acqua", name: "Acqua", quantity: 3, unitCents: 100, optionIds: [], notes: "private-product" }];
     const f = fixture([order("card"), cash, order("cancel", 5000), order("pending"), order("foreign", 9999, "milano")]);
     await f.finish("card");
     f.setTime("2026-11-05T13:00:00.000Z");
@@ -111,10 +111,10 @@ describe("pilot analytics public service", () => {
 
   it("keeps all products and uses ascending orderId to break equal snapshot timestamps", async () => {
     const laterId = order("z-order");
-    laterId.quote.lines = [{ productId: "same", name: "Nome Z", quantity: 1, unitCents: 100, optionIds: [], notes: "" }];
+    laterId.quote.lines = [{ productId: "same", name: "Nome Z", quantity: 1, unitCents: 100, optionIds: [], notes: "private-product" }];
     const firstId = order("a-order");
-    firstId.quote.lines = [{ productId: "same", name: "Nome A", quantity: 1, unitCents: 100, optionIds: [], notes: "" },
-      ...Array.from({ length: 14 }, (_, index) => ({ productId: `p${String(index).padStart(2, "0")}`, name: `Prodotto ${index}`, quantity: 1, unitCents: 100, optionIds: [], notes: "" }))];
+    firstId.quote.lines = [{ productId: "same", name: "Nome A", quantity: 1, unitCents: 100, optionIds: [], notes: "private-product" },
+      ...Array.from({ length: 14 }, (_, index) => ({ productId: `p${String(index).padStart(2, "0")}`, name: `Prodotto ${index}`, quantity: 1, unitCents: 100, optionIds: [], notes: "private-product" }))];
     const f = fixture([laterId, firstId]);
     await f.finish("z-order"); await f.finish("a-order");
     const result = await f.service.report(operator, today);

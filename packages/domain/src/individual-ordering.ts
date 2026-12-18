@@ -221,6 +221,12 @@ export interface IndividualCart {
   storeId: string; lines: IndividualLine[]; mode: "pickup" | "delivery"; slotId: string | null;
   /** Second window of a flexible pair; slotId identifies the first window. */
   flexibleSlotId?: string;
+  /** Solo domicilio, massimo 500 caratteri. Omissione = nessuna istruzione nel carrello completo.
+   * Null non valido. Le modifiche alle sole note non cambiano questo campo.
+   * Salvato con l'ordine autorizzato e la sua revisione, mai nella rubrica.
+   * Il rider riceve solo questo testo. Come le note, eliminato alla prima
+   * pulizia dopo 168 ore dalla chiusura salvo contestazione. */
+  deliveryInstructions?: string;
   notes: string; address?: IndividualDeliveryAddress;
   benefits?: PromotionSelection;
 }

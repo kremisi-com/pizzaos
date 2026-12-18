@@ -38,6 +38,19 @@ describe('email operative: eventi canonici e accesso', () => {
     await f.service.reconcile(buyer, order.id); await f.service.reconcile(buyer, order.id);
     expect((await f.emails.list(root, store.id)).messages.map((m) => m.event)).toEqual(['received']);
   });
+  it('al riavvio non inoltra il corpo di una vecchia email con note multilinea', async () => {
+    const f = await fixture();
+    await f.checkout();
+    await f.repository.transact(state => {
+      const legacy = (state as { operationalEmails?: { messages: { text: string; excludesOrderNotes?: true }[] } }).operationalEmails!.messages[0]!;
+      delete legacy.excludesOrderNotes;
+      legacy.text = 'Note: CANARY-old\nSeconda riga';
+    });
+    await createOperationalEmailServices(f.options).emails.dispatch();
+    expect(f.messages).toHaveLength(1);
+    expect(f.messages[0]!.text).toBe(f.messages[0]!.subject);
+  });
+
   it('pronto invia soltanto pickup e in consegna soltanto delivery', async () => {
     const f = await fixture(); const pickup = await f.checkout(); const delivery = await f.checkout('cash', 'delivery');
     await progress(f, pickup.order.id, ['accept', 'prepare', 'ready']);
@@ -64,7 +77,7 @@ describe('email operative: eventi canonici e accesso', () => {
     const f = await fixture(); const { order } = await f.checkout('cash', 'delivery');
     await f.service.notes(buyer, order.id, 'Nota modificata'); const changed = await f.service.catalog(store.id, root); changed.products[0]!.name = 'Nome nuovo'; changed.products[0]!.priceCents = 8800; await f.service.saveStore(root, changed);
     await f.emails.dispatch(); expect(f.messages).toHaveLength(1); const message = f.messages[0]!;
-    expect(message.to).toBe(buyer.email); expect(message.text).toContain('Pizza Test'); expect(message.text).toContain('Ben cotta'); expect(message.text).toContain('Nota test'); expect(message.text).not.toContain('Nome nuovo'); expect(message.text).not.toContain('Nota modificata'); expect(message.text).toContain(order.id); expect(message.subject).toMatch(/ricevuto/i); expect(message.text).toMatch(/consegna/i); expect(message.text).toMatch(/12[,.]50/);
+    expect(message.to).toBe(buyer.email); expect(message.text).toContain('Pizza Test'); expect(message.text).not.toContain('Ben cotta'); expect(message.text).not.toContain('Nota test'); expect(message.text).not.toContain('Nome nuovo'); expect(message.text).not.toContain('Nota modificata'); expect(message.text).toContain(order.id); expect(message.subject).toMatch(/ricevuto/i); expect(message.text).toMatch(/consegna/i); expect(message.text).toMatch(/12[,.]50/);
   });
   it('evento e slot usano italiano e fuso sede congelato, con fallback Europe/Rome', async () => {
     for (const timeZone of [undefined, 'Europe/Rome']) {
@@ -244,6 +257,7 @@ describe('email operative: raccolta gruppo', () => {
     await groups.checkout(hostAccess, group.id, { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: '+393331234567', method: 'cash', idempotencyKey: 'group-email' });
     const overview = await f.emails.list(root, store.id); expect(overview.messages).toHaveLength(1); expect(overview.messages[0]).toMatchObject({ event: 'received', recipient: buyer.email });
     await f.emails.dispatch(); expect(f.messages.map((m) => m.to)).toEqual([buyer.email]);
+    expect(JSON.stringify(f.messages)).not.toMatch(/Ben cotta|Gruppo test/);
   });
 });
 

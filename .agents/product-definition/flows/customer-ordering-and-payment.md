@@ -360,3 +360,9 @@ Il cliente può recuperare lo stesso pagamento dopo ricarica, autenticazione 3DS
 ### Nuova fascia confermata dal ristorante
 
 Una [riprogrammazione dalla Visualizzazione Operativa](operations-and-delivery.md#visualizzazione-operativa) aggiorna l'orario mostrato nel dettaglio Ordini. Il servizio verifica la capienza e registra l'email operativa nella transazione che conferma il nuovo impegno. Il prezzo, i pagamenti e la composizione dell'ordine rimangono quelli confermati.
+
+## Note libere
+
+Le note facoltative di prodotto, portata e ordine riportano «Non inserire dati sanitari o informazioni relative ad allergie». L’avvertenza non filtra il testo. A domicilio è disponibile il campo distinto «Istruzioni per la consegna» (massimo 500 caratteri), anche al banco e in gruppo. Carrello completo senza campo o con stringa vuota significa nessuna istruzione. Null e istruzioni al ritiro sono invalidi. Passare al ritiro o svuotare il carrello le azzera. Modificare le sole note non cambia le istruzioni. Il salvataggio segue permessi, revisione, preventivo e idempotenza dell’ordine. Dopo esito incerto recuperare la richiesta originale senza sovrascrivere una nuova bozza.
+
+Il servizio elimina questi testi dai dati operativi al primo passaggio dopo 168 ore dal completamento o annullamento, escluse le contestazioni aperte. La [procedura tecnica](../../../services/checkout-api/src/entity-ordering-storage/README.md#note-degli-ordini) distingue ordini, copie locali e backup. Nessun testo libero dell’ordine è previsto in AI, analytics, diagnostica, email o push.

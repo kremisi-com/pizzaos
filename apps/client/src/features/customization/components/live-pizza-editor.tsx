@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { menuAllergenKey, resolveMenuComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualOption, IndividualProduct, IndividualStore, MenuOptionGroup, MenuSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
@@ -316,10 +317,10 @@ export function LivePizzaEditor({ store, product, line, quantity = 1, disabled, 
             <p className={styles.noteDescription}>Aggiungi richieste semplici come taglio, cottura o confezione separata.</p>
           </div>
         </div>
-        <label className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
-          <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={disabled}
+        <OrderNoteLabel className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
+          <OrderNoteTextarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={disabled}
             placeholder="Es. taglia a spicchi piccoli, metti poca mozzarella" onChange={event => setNotes(event.target.value)} />
-        </label>
+        </OrderNoteLabel>
       </section>
     </div>
       <div className={`${styles.stickyCtaWrapper} ${live.cta}`} aria-live="polite">

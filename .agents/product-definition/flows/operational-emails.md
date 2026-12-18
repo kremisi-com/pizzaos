@@ -21,3 +21,7 @@ Con D73 il dispatch registra errori tecnici sanitizzati correlati a email/ordine
 - Rimborso pending/fallito/eseguito: si comunica l'esito effettivo, senza anticipare un accredito non confermato.
 
 Requisiti completi: [outbox](../../design/2026-11-05-operational-emails/email-outbox/REQUIREMENTS.md) e [admin](../../design/2026-11-05-operational-emails/email-admin/REQUIREMENTS.md). Verifiche: [worker](../../../services/checkout-api/src/operational-emails/emails-worker.test.ts), [SMTP](../../../services/checkout-api/src/operational-emails/emails-smtp.test.ts), [browser](../../../tests/e2e/operational-emails.spec.ts). Evidenze locali: [riesame](../../design/2026-11-05-operational-emails/REVIEW.md); restano distinte dalla prova online sopra citata.
+
+## Riservatezza delle note
+
+I messaggi operativi, inclusi conferme e rimborsi di quote, escludono note e istruzioni di consegna. Al reinvio di messaggi storici privi del marcatore di esclusione il corpo è ridotto all’oggetto. Nessuna modifica alle email già recapitate, alle chiavi di invio o alla sequenza.

@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { mealChoiceAvailable, mealRemovableIngredientIds, menuAllergenKey, productType, resolveMealComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
@@ -192,9 +193,9 @@ export function MealConfigurationDialog({ store, product, line, quantity = 1, di
           <div className={styles.noteCopy}><h2 id={`${title}-notes`} className={styles.noteTitle}>Note per la cucina</h2>
             <p className={styles.noteDescription}>Aggiungi richieste semplici come taglio, cottura o confezione separata.</p></div>
         </div>
-        <label className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
-          <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
-            onChange={event => setNotes(event.target.value)} /></label>
+        <OrderNoteLabel className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
+          <OrderNoteTextarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
+            onChange={event => setNotes(event.target.value)} /></OrderNoteLabel>
       </section>
       <div className={styles.stickyCtaWrapper} aria-live="polite">
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave} onClick={save}

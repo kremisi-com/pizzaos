@@ -36,7 +36,11 @@ export function lines(value: unknown): asserts value is IndividualLine[] {
   }
 }
 export function fulfillment(value: unknown): asserts value is GroupFulfillment {
-  shape(value, ["mode", "slotId", "notes"], ["address", "benefits", "flexibleSlotId"]);
+  shape(value, ["mode", "slotId", "notes"], ["address", "benefits", "flexibleSlotId", "deliveryInstructions"]);
+  if (value.deliveryInstructions !== undefined) {
+    if (value.mode !== "delivery") invalid();
+    text(value.deliveryInstructions, 500, true, true);
+  }
   if (value.benefits !== undefined) { try { normalizePromotionSelection(value.benefits); } catch { invalid(); } } text(value.notes, 2000, true, true);
   if (value.mode !== "pickup" && value.mode !== "delivery") invalid();
   if (value.slotId !== null) identifier(value.slotId);
