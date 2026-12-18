@@ -122,6 +122,24 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
   await page.getByRole("link", { name: "Confronta tutti i piani" }).click();
   await expect(page).toHaveURL(/confronta-piani\?.*utm_source=roma/);
   await expect(page.locator("table").first()).toBeVisible();
+  const orders = page.getByRole("table", { name: "Ordini e consegne" });
+  const headings = orders.getByRole("rowheader");
+  for (const [index, title] of [
+    "Ordini programmati e online",
+    "Ordini illimitati",
+    "Ordini telefonici e al banco",
+    "Pagamenti digitali",
+  ].entries()) {
+    await expect(headings.nth(index)).toContainText(title);
+  }
+  for (const table of await page.getByRole("table").all()) {
+    let future = false;
+    for (const row of await table.locator("tbody tr").all()) {
+      const included = (await row.locator("td").allTextContents()).includes("Inclusa");
+      if (!included) future = true;
+      else expect(future, await row.innerText()).toBe(false);
+    }
+  }
   await page.evaluate(() => document.fonts.ready);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

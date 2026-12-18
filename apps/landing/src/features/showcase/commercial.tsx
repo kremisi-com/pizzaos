@@ -155,7 +155,25 @@ export function Pricing({
   );
 }
 
+// Priorità per categoria. A parità di priorità e piano vale l’ordine del CMS.
+const comparisonHighlights = [
+  ["f53", "f55", "f19", "f40"], // Ordini online, illimitati, al banco, pagamenti
+  ["f54", "f20", "f26", "f27"], // Sito, menu QR, Pizza Builder, box
+  ["f56", "f44", "f23", "f42"], // Commissioni, orari, capacità, staff
+  ["f50", "f49", "f28", "f30"], // Clienti, profilo, fedeltà, promozioni
+  ["f39", "grow39", "f71"], // Report, statistiche clienti, esportazione
+];
+const priority = new Map(
+  comparisonHighlights.flatMap((ids) => ids.map((id, i) => [id, i] as const)),
+);
+
 export function Comparison({ features, plans }: Props) {
+  function upcoming(feature: Props["features"][number]) {
+    return feature.upcoming || !plans.some(
+      (plan) => rank[plan.id] >= rank[feature.plan] && plan.availability !== "waitlist",
+    );
+  }
+
   return (
     <div className="compare">
       <p>
@@ -177,6 +195,12 @@ export function Comparison({ features, plans }: Props) {
             <tbody>
               {features
                 .filter((f) => f.category === category)
+                .sort((a, b) =>
+                  Number(upcoming(a)) - Number(upcoming(b)) ||
+                  (priority.get(a.id) ?? priority.size) -
+                    (priority.get(b.id) ?? priority.size) ||
+                  rank[a.plan] - rank[b.plan],
+                )
                 .map((f) => (
                   <tr key={f.id}>
                     <th scope="row">
