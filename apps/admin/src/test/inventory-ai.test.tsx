@@ -123,3 +123,84 @@ it("genera in due lotti e ignora il doppio invio durante la conferma", async () 
   expect(onConfirm).toHaveBeenCalledTimes(1);
   expect(onConfirm).toHaveBeenCalledWith([expect.objectContaining({ ingredientId: "20" })]);
 });
+
+it("richiede la scorta incompatibile, revoca la verifica dopo una correzione e conferma solo righe verificate", async () => {
+  const ingredients: IndividualIngredient[] = [
+    { id: "a", name: "Mozzarella", stock: 20 }, { id: "b", name: "Pomodoro", unit: "kg", stock: 2 },
+    { id: "c", name: "Salsa", stock: null }, { id: "d", name: "Farina", stock: 1.5, unit: "g" }
+  ];
+  const generate = vi.fn(async () => ingredients.map(item => ({ ingredientId: item.id, name: item.name,
+    quantity: item.id === "c" ? null : { unit: item.id === "d" ? "kg" as const : "g" as const, productDose: 100 } })).reverse());
+  const onConfirm = vi.fn(async () => {});
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  await screen.findByText(/Scorta · 2[.]?000 g/);
+  expect(screen.queryByRole("checkbox", { name: "Verificato Mozzarella" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Verificato Farina" })).toBeNull();
+  expect(screen.getByText("Da verificare manualmente")).toBeTruthy();
+  fireEvent.change(screen.getByRole("spinbutton", { name: /Scorta/ }), { target: { value: "5000" } });
+  const verify = screen.getByRole("checkbox", { name: "Verificato Mozzarella" });
+  fireEvent.click(verify);
+  const row = within(screen.getByRole("group", { name: "Mozzarella" }));
+  fireEvent.change(row.getByRole("spinbutton", { name: /Quantità necessaria/ }), { target: { value: "90" } });
+  expect(screen.getByRole("checkbox", { name: "Verificato Mozzarella", checked: false })).toBeTruthy();
+  fireEvent.click(verify);
+  fireEvent.click(saveButton());
+  expect(onConfirm).toHaveBeenCalledWith([{ ingredientId: "a", expectedName: "Mozzarella", expectedUnit: "pz",
+    changes: { unit: { expected: "pz", value: "g" }, stock: { expected: 20, value: 5000 }, productDose: { expected: null, value: 90 } } }]);
+});
+
+it("una nuova revisione invalida la conversione ma non una dose a unità invariata", async () => {
+  const ingredients: IndividualIngredient[] = [
+    { id: "a", name: "Mozzarella", stock: 2, unit: "kg" }, { id: "b", name: "Pomodoro", unit: "g", stock: 200 }
+  ];
+  const props = { ingredients, storeId: "sede", generate: vi.fn(async () => ingredients.map(item => ({
+    ingredientId: item.id, name: item.name, quantity: { unit: "g" as const, productDose: 80 }
+  }))), onConfirm: vi.fn(), onClose: vi.fn() };
+  const view = render(<InventoryAiDialog quantities {...props} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Verificato Mozzarella" }));
+  view.rerender(<InventoryAiDialog quantities revisionChanged {...props} />);
+  expect(screen.getByRole("alert").textContent).toContain("Riapri Unità e Quantità AI");
+  expect(screen.queryByRole("checkbox", { name: "Verificato Mozzarella" })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Verificato Pomodoro" }));
+  expect(saveButton().hasAttribute("disabled")).toBe(true);
+});
+
+it("suggerisce dosi proporzionali per impasto e consente di correggere un singolo formato", async () => {
+  const ingredients = [{ id: "a", name: "Impasto", stock: 10, productDose: 1 }];
+  const formats = ["Tonda", "Maxi"].map((label, index) => ({ menuId: "menu", label, formatId: label, expected: index + 1 }));
+  const generate = vi.fn(async () => [{ ingredientId: "a", name: "Impasto", formats,
+    quantity: { unit: "g" as const, productDose: 250 } }]);
+  const onConfirm = vi.fn(async () => {});
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  const maxi = await screen.findByRole("spinbutton", { name: /Maxi/ });
+  expect(maxi.getAttribute("value")).toBe("500");
+  fireEvent.change(maxi, { target: { value: "0" } });
+  expect(maxi.getAttribute("value")).toBe("0");
+  fireEvent.change(maxi, { target: { value: "450" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: /Scorta/ }), { target: { value: "2500" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Verificato Impasto" }));
+  fireEvent.click(saveButton());
+  expect(onConfirm).toHaveBeenCalledWith([expect.objectContaining({ formats: [
+    { menuId: "menu", formatId: "Tonda", expected: 1, value: 250 },
+    { menuId: "menu", formatId: "Maxi", expected: 2, value: 450 }
+  ] })]);
+});
+
+it("richiede di riaprire la revisione anche se la prima dose di una bozza è stata aggiunta dopo la proposta", async () => {
+  const ingredients = [{ id: "a", name: "Impasto", stock: 0 }];
+  const generate = vi.fn(async () => [{ ingredientId: "a", name: "Impasto", formats: [],
+    quantity: { unit: "g" as const, productDose: 250 } }]);
+  const onConfirm = vi.fn().mockRejectedValue(new Error("Formati cambiati"));
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Verificato Impasto" }));
+  fireEvent.click(saveButton());
+  expect((await screen.findByRole("alert")).textContent).toContain("Riapri Unità e Quantità AI");
+});

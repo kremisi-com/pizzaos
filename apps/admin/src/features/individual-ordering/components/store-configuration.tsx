@@ -49,6 +49,7 @@ interface StoreConfigurationProps {
   onIngredientRemoved?: (store: IndividualStore) => void;
   onReconcile?: (draft: IndividualStore, original: IndividualStore) => Promise<Reconciliation<IndividualStore>>;
   onSaved?: () => void;
+  generateQuantities?: InventoryApi["suggestQuantities"];
   generateAllergens?: InventoryApi["suggestAllergens"];
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string, reviewed?: InventoryMutation) => Promise<IndividualStore | boolean | void>;
 }
@@ -57,9 +58,10 @@ export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
 
-function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
+function StoreConfigurationForm({ generateQuantities, generateAllergens, planningHref, onPlanning, store, isNew, section, busy, orderingDomain, canPublish, loadMenuWorkspace, productHref, onSearchAddress, onSave, onReconcile, onSaved, onUploadLogo, onUploadHeader, ingredientRemovalApi, onIngredientRemoved }: StoreConfigurationProps) {
   const [original] = useState(store);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState<{ quantities: boolean; revision?: string } | null>(null);
+  const generate = aiOpen?.quantities ? generateQuantities : generateAllergens;
   const automatic = !isNew;
   const [confirmedAddress, setConfirmedAddress] = useState<StoreAddressCandidate | null>(null);
   const [subdomain, setSubdomain] = useState("");
@@ -168,7 +170,7 @@ function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, s
   const subdomainPending = Boolean(snapshot.draft.confirmedSubdomain) && !failed;
   const canRetryProfile = failed && (assignedSubdomain || !snapshot.draft.confirmedSubdomain
     || !sameStoreValue(draft, baseline) || snapshot.draft.confirmation !== snapshot.baseline.confirmation);
-  useUnsavedChanges(aiOpen || unsaved || removingIngredientId !== null || (!assignedSubdomain && Boolean(subdomain)));
+  useUnsavedChanges(Boolean(aiOpen) || unsaved || removingIngredientId !== null || (!assignedSubdomain && Boolean(subdomain)));
   useEffect(() => {
     if (isNew || busy || unsaved || observedStore.current === store || editingText.current) return;
     if (addressRef.current.trim() !== (controller.getSnapshot().baseline.store.address ?? "").trim()) return;
@@ -215,7 +217,9 @@ function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, s
         <span>Ordine di visualizzazione<br /> degli ingredienti extra</span>
       </button>
       {generateAllergens && <button className={ai.ai} type="button" disabled={unsaved || Boolean(queued) || !draft.ingredients.length}
-        onClick={() => setAiOpen(true)}><span aria-hidden="true">✦</span> Allergeni AI</button>}
+        onClick={() => setAiOpen({ quantities: false })}><span aria-hidden="true">✦</span> Allergeni AI</button>}
+      {generateQuantities && <button className={ai.ai} type="button" disabled={unsaved || Boolean(queued) || !draft.ingredients.length}
+        onClick={() => setAiOpen({ quantities: true, revision: baseline.configurationRevision })}><span aria-hidden="true">✦</span> Unità e Quantità AI</button>}
       </section>}
     </div>
     {(isNew || section === "profile") && <fieldset id="profile-identity" tabIndex={-1} disabled={busy && !automatic}><legend>Identità e contatti</legend>
@@ -401,10 +405,12 @@ function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, s
     {automatic ? canRetryProfile && <button type="button" onClick={() => queueSave(draft)}>Riprova salvataggio</button>
       : <button type="submit" disabled={busy || needsConfirmation}>{busy ? "Salvataggio…" : isNew ? "Crea sede" : "Salva configurazione"}</button>}
   </form>
-    {aiOpen && generateAllergens && <InventoryAiDialog storeId={store.id} ingredients={draft.ingredients} generate={generateAllergens}
-      onClose={() => setAiOpen(false)} onConfirm={async updates => {
+    {aiOpen && generate && <InventoryAiDialog storeId={store.id} ingredients={draft.ingredients} generate={generate} quantities={aiOpen.quantities}
+      revisionChanged={aiOpen.revision !== baseline.configurationRevision}
+      onClose={() => setAiOpen(null)} onConfirm={async updates => {
         if (controller.getSnapshot().hasUnsavedChanges) throw new Error();
-        const saved = await onSave(draft, baseline, undefined, { updates, creations: [] });
+        const saved = await onSave(draft, baseline, undefined, { updates, creations: [],
+          ...(updates.some(update => update.changes.unit) ? { expectedRevision: aiOpen.revision } : {}) });
         if (!saved || typeof saved !== "object" || controller.getSnapshot().hasUnsavedChanges) throw new Error();
         observedStore.current = store;
         draftRef.current = withIngredientFood(saved);

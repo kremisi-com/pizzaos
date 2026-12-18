@@ -425,7 +425,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     loadMenuWorkspace={api.workspace} productHref={(menuId, productId, published) => `/operazioni/menu?${new URLSearchParams({
       sede: storeId, menu: menuId, prodotto: productId, ...(published ? { pubblicato: "1" } : {})
     })}`}
-    generateAllergens={api.suggestAllergens}
+    generateAllergens={api.suggestAllergens} generateQuantities={api.suggestQuantities}
     onSearchAddress={api.searchStoreAddresses} onSave={save} onReconcile={reconcileSave}
     onSaved={() => { if (mounted.current && activeEditor.current === renderedEditor) setNotice("Configurazione salvata."); }}
     onUploadLogo={api.uploadLogo} onUploadHeader={api.uploadHeader}

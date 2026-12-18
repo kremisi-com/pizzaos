@@ -299,3 +299,55 @@ it("applica la dose corrente ai nuovi ordini e conserva le riserve precedenti", 
   expect((await f.read()).reservedIngredients).toMatchObject({ farina: 3.5 });
   expect(await f.service.catalog("roma", customer)).not.toHaveProperty("reservedIngredients");
 });
+
+it("propone le quantità solo agli operatori autorizzati senza scrivere", async () => {
+  const f = await setup();
+  const before = await f.snapshot();
+  let actor = customer;
+  const calls: string[][] = [];
+  const app = buildOrderingApp({ service: serviceFor(f.repo, true), authenticate: async () => actor,
+    suggestQuantities: async (_, names) => { calls.push(names); return [{ unit: "g", productDose: 80 }, null]; } });
+  const post = (ingredientIds: string[]) => app.inject({ method: "POST", url: "/v1/pilot/stores/roma/inventory/quantity-suggestions", payload: { ingredientIds } });
+  try {
+    expect((await post(["farina"])).statusCode).toBe(403);
+    actor = operator;
+    for (const ids of [[], ["sale", "sale"], ["estraneo"], Array.from({ length: 21 }, (_, i) => String(i))]) {
+      expect((await post(ids)).statusCode).toBeGreaterThanOrEqual(400);
+    }
+    expect(calls).toEqual([]);
+    const response = await post(["pomodoro", "sale"]);
+    expect(response.json()).toEqual([{ ingredientId: "pomodoro", name: "Pomodoro", quantity: { unit: "g", productDose: 80 } },
+      { ingredientId: "sale", name: "Sale", quantity: null }]);
+    expect(calls).toEqual([["Pomodoro", "Sale"]]);
+    expect(await f.snapshot()).toEqual(before);
+  } finally { await app.close(); }
+});
+
+it("conferma insieme scorta, unità e dose senza doppia conversione e protegge le riserve", async () => {
+  const f = await setup();
+  const save = async (from: "pz" | "kg" | "g", to: "kg" | "g", old: number, stock: number | null, expected: number, dose: number) =>
+    f.service.inventory!.save(operator, "roma", { expectedRevision: (await f.read()).configurationRevision, creations: [],
+      updates: [{ ingredientId: "farina", expectedName: "Farina", expectedUnit: from, changes: {
+        unit: { expected: from, value: to }, productDose: { expected, value: dose }, stock: { expected: old, value: stock }
+      } }] });
+  await expect(save("pz", "kg", 20, null, 1, 0.1)).rejects.toMatchObject({ code: "invalid_input" });
+  await save("pz", "kg", 20, 1.25, 1, 0.1);
+  const before = await f.read();
+  await expect(save("kg", "g", 1.25, 125, 0.1, 80)).rejects.toMatchObject({ code: "invalid_input" });
+  expect(await f.read()).toEqual(before);
+  const saved = await save("kg", "g", 1.25, 1250, 0.1, 80);
+  expect(saved.ingredients[0]).toMatchObject({ unit: "g", productDose: 80, stock: 1250 });
+  await place(f);
+  await expect(save("g", "kg", 1250, 1.25, 80, 0.2)).rejects.toMatchObject({ code: "inventory_changed" });
+  expect((await f.read()).reservedIngredients).toMatchObject({ farina: 80 });
+});
+
+it("una dose concorrente annulla l'intero lotto verificato", async () => {
+  const f = await setup();
+  const changes = { productDose: { expected: null, value: 100 } };
+  await expect(f.service.inventory!.save(operator, "roma", { creations: [], updates: [
+    { ingredientId: "pomodoro", expectedName: "Pomodoro", changes },
+    { ingredientId: "farina", expectedName: "Farina", changes }
+  ] })).rejects.toMatchObject({ code: "revision_conflict" });
+  expect((await f.read()).ingredients[1].productDose ?? null).toBeNull();
+});

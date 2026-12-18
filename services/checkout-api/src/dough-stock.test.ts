@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { materializePizzaMenu } from "@pizzaos/domain";
+import { inventoryFormats, materializePizzaMenu } from "@pizzaos/domain";
 import { ingredientRemovalSources, removeIngredientOffers } from "./ingredient-removal";
 import { changeInventoryUnit } from "./inventory-unit";
 import { afterEach, describe, expect, it } from "vitest";
@@ -40,6 +40,19 @@ describe("validazione autorevole impasti e formati", () => {
     expect(projected.pizzaCatalog?.formats[0].doughQuantities?.panetto).toBe(0.25);
     expect(projected.pizzaCatalog?.tastes[0].customizations?.options[0].ingredients.pomodoro).toBe(0.1);
     expect(projected.products[0].options.find(item => item.pizza?.kind === "format")?.pizza?.doughQuantities?.panetto).toBe(0.25);
+  });
+  it("include solo le dosi esplicite per un impasto scollegato e distingue i menu omonimi", () => {
+    const source = catalog();
+    source.formats[0].doughQuantities = { integrale: 250 };
+    source.formats.push({ ...component("maxi"), doughQuantity: 3 });
+    const draft = { id: "menu", name: "Menu", products: [], sections: [], pizzaCatalog: source };
+    const menus = [draft, structuredClone({ ...draft, id: "altro" })];
+    const rows = inventoryFormats(menus, "integrale");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].label).not.toEqual(rows[1].label);
+    changeInventoryUnit({ id: "integrale", name: "Integrale", stock: 5 }, "g", "kg", menus, invalid);
+    expect(source.formats[0].doughQuantities.integrale).toBe(0.25);
+    expect(source.formats[1].doughQuantities).toBeUndefined();
   });
   it("mantiene la dose ignota quando sostituisce un impasto con dose comune", () => {
     const source = catalog();
@@ -178,4 +191,39 @@ describe("consumi impasto e formato lungo l'ordine HTTP", () => {
     expect(after.ingredients.find(item => item.id === "panetto")?.stock).toBe(10);
     expect(after.ingredients.find(item => item.id === "pomodoro")?.stock).toBe(8);
   });
+});
+
+it("verifica le dosi di pubblicato e bozze prima di cambiare unità e applica il valore corretto al formato", async () => {
+  const f = fixture();
+  const path = "/v1/pilot/stores/roma";
+  const menu = path + "/menu-admin";
+  const read = async () => (await f.request("GET", menu)).json<MenuWorkspace>();
+  const store = async () => (await f.request("GET", path)).json<IndividualStore>();
+  const draft: MenuDraft = { id: "menu", name: "Menu", pizzaCatalog: catalog(), products: [],
+    sections: [{ id: "pizze", name: "Pizze", productIds: ["margherita"] }] };
+  await f.request("PUT", menu + "/drafts", { revision: (await read()).revision, draft });
+  await f.request("POST", menu + "/publish", { revision: (await read()).revision, draftId: draft.id });
+  await f.request("PUT", menu + "/drafts", { revision: (await read()).revision, draft: { ...draft, id: "altro", name: "Altro" } });
+  const workspace = await read();
+  const before = await store();
+  const formats = [workspace.published, ...workspace.drafts].map((item, index) => ({
+    menuId: item.id, formatId: "tonda", expected: 2, value: index ? 450 : 500
+  }));
+  expect(formats.length).toBeGreaterThan(1);
+  const write = (rows: typeof formats) => f.request("PUT", path + "/inventory", {
+    expectedRevision: before.configurationRevision, creations: [], updates: [{
+      ingredientId: "panetto", expectedUnit: "pz", expectedName: "panetto", formats: rows,
+      changes: { unit: { expected: "pz", value: "g" }, stock: { expected: 10, value: 2500 },
+        productDose: { expected: before.ingredients.find(item => item.id === "panetto")?.productDose ?? null, value: 250 } }
+    }]
+  });
+  expect((await write(formats.slice(1))).statusCode).toBe(400);
+  expect(await read()).toEqual(workspace);
+  expect(await store()).toEqual(before);
+  const saved = await write(formats);
+  expect(saved.statusCode, saved.body).toBe(200);
+  const after = await read();
+  expect(after.published.pizzaCatalog?.formats[0].doughQuantities?.panetto).toBe(500);
+  expect(after.drafts.find(item => item.id === "altro")?.pizzaCatalog?.formats[0].doughQuantities?.panetto).toBe(450);
+  expect(after.published.products[0].options.find(item => item.pizza?.kind === "format")?.pizza?.doughQuantities?.panetto).toBe(500);
 });

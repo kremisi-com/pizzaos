@@ -181,3 +181,9 @@ RiderLoad, RiderAvailabilityChange e RiderDeparture descrivono il carico per sed
 ## Quantità necessaria per prodotto
 
 Magazzino gestisce `IndividualIngredient.productDose` insieme alla scorta nella stessa unità. Ogni utilizzo, anche come extra o pane dedicato, usa la dose corrente. Solo gli impasti per formato restano indipendenti. Le quantità storiche di ricette ed extra servono per inizializzare il valore più frequente. Il Menu gestisce i riferimenti e la preparazione. La stima operatore usa le porzioni intere al netto delle riserve della sede. La modifica tramite `InventoryApi` richiede valore e unità attesi, null disattiva il consumo e omissione conserva. Gli ordini già riservati mantengono le quantità originarie.
+
+### Unità e Quantità AI
+
+InventoryApi.suggestQuantities restituisce proposte per ID con unità e dose positiva oppure null. In InventoryMutation una nuova unità verificata accompagna scorta e dose espresse nella destinazione con le precondizioni nella vecchia unità. A unità invariata si invia solo la dose con nome e unità attesi.
+
+Quando cambia la dimensione dell’unità di un impasto, le dosi note dei formati del pubblicato e delle bozze sono modificabili prima della conferma. La proposta deriva dalla dose AI per prodotto e dal rapporto tra la dose del formato e la precedente dose per prodotto. In assenza di quest’ultima si assume un pezzo di riferimento per gli impasti a pezzi, altrimenti si propone la dose AI. La conferma richiede tutti i formati interessati con ID menu e formato, valore atteso e nuova dose positiva. Anche il pane da impasto pizza segue il formato predefinito.
