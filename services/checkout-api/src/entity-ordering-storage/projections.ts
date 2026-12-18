@@ -41,6 +41,12 @@ async function insertStock(connection: OrderingSql, rows: StockRow[]) {
 }
 
 /** Projections are maintained by the canonical transaction, never an independent writer. */
+async function observe(connection: OrderingSql, kind: string, id: string, stamp: string) {
+  await connection.query(`INSERT INTO ordering_entity_retention_clock(kind,id,stamp) VALUES($1,$2,$3)
+    ON CONFLICT(kind,id) DO UPDATE SET stamp=EXCLUDED.stamp,observed_at=clock_timestamp()
+    WHERE EXCLUDED.kind='group' OR ordering_entity_retention_clock.stamp IS DISTINCT FROM EXCLUDED.stamp`, [kind, id, stamp]);
+}
+
 export async function projectOrder(connection: OrderingSql, orderId: string, order: JsonDocument | undefined, reservations: JsonDocument) {
   const previousStock = (await connection.query<StockRow>("DELETE FROM ordering_entity_stock_reservations WHERE order_id=$1 RETURNING *", [orderId])).rows;
   for (const row of previousStock) await stockDelta(connection, row, -1);
@@ -56,6 +62,11 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
   if (status === "completed" || status === "cancelled") {
     await connection.query(`INSERT INTO ordering_entity_note_retention(store_id,order_id,closed_at)
       VALUES($1,$2,clock_timestamp()) ON CONFLICT DO NOTHING`, [storeId, orderId]);
+  }
+  if (status === "completed" || status === "cancelled") {
+    const payments = array(order.additions).map(item => [item.id, item.payment, item.refundAttempt]);
+    await observe(connection, "payment", orderId, JSON.stringify([payment, order.refundAttempt, payments,
+      settlement.refundedCents, settlement.refundPendingCents, settlement.refundFailedCents]));
   }
   const needsWork = status === "pending_payment" || status === "awaiting_acceptance" || payment === "refund_pending"
     || status === "cancelled" && payment === "failed" && Boolean(order.providerIntentId)
@@ -94,6 +105,9 @@ export async function projectGroup(connection: OrderingSql, groupId: string, gro
   await connection.query("DELETE FROM ordering_entity_group_members WHERE group_id=$1", [groupId]);
   await connection.query("DELETE FROM ordering_entity_group_creations WHERE group_id=$1", [groupId]);
   if (!group) { await connection.query("DELETE FROM ordering_entity_group_index WHERE id=$1", [groupId]); return; }
+  await observe(connection, "group", groupId, String(group.revision));
+  const shares = array(group.payments).map(payment => [payment.id, payment.status, payment.refundAttempt]);
+  if (shares.length) await observe(connection, "shares", groupId, JSON.stringify(shares));
   const payments = array(group.payments); const storeId = string(group.storeId) ?? "";
   for (const person of array(group.participants)) {
     const principals = [string(person.actorId) ?? (person.host ? string(group.hostId) : undefined), string(person.capabilityHash)].flatMap((value, index) => value ? [`${index === 0 ? "actor" : "guest"}:${value}`] : []);
@@ -148,6 +162,7 @@ export async function projectEmail(connection: OrderingSql, message: JsonDocumen
 }
 export async function projectPush(connection: OrderingSql, message: JsonDocument, importing = false) {
   const id = string(message.id); const subscriptionId = string(message.subscriptionId); if (!id || !subscriptionId) return;
+  if (message.status === "sent" || message.status === "skipped") await observe(connection, "push", id, message.status);
   const previous = (await connection.query<{ status: string; position: string }>("SELECT status,position FROM ordering_entity_push_index WHERE id=$1", [id])).rows[0];
   const membershipChange = !previous || (previous.status === "pending") !== (message.status === "pending");
   await connection.query("INSERT INTO ordering_entity_queues(kind,id,next_position,membership_generation) VALUES('push',$1,1,0) ON CONFLICT DO NOTHING", [subscriptionId]);

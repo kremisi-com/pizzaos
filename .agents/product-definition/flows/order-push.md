@@ -29,3 +29,5 @@ Il contratto autenticato `/v1/pilot/push` applica isolamento dell'origine/sede, 
 ## Verifica
 
 Requisiti e contratti indipendenti: [SDD](../../design/2026-11-30-order-push/push/REQUIREMENTS.md). Suite servizio: `services/checkout-api/src/order-push.contract.test.ts`. Browser: `pnpm exec playwright test --config playwright.order-push.config.ts`, con provider e consenso simulati, nessun invio remoto. Il [riesame](../../design/2026-11-30-order-push/REVIEW.md) registra soltanto i controlli effettivamente completati. Configurazione VAPID online, dispatch cloud e prove su dispositivi fisici Android/iPhone restano da eseguire dopo il rilascio; nessuna evidenza precedente certifica questa capability.
+
+Il [processo tecnico](../../../services/checkout-api/README.md#conservazione-dei-dati-dei-clienti) rimuove i messaggi inviati o saltati dopo 90 giorni dallo stato terminale osservato, senza eliminare le sottoscrizioni attive né intervenire su invii in corso. Per le righe storiche si parte dalla prima osservazione.

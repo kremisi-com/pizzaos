@@ -26,7 +26,7 @@ const tables = [
   "accounts", "checkout_route_usage", "checkout_demand", "checkout_demand_daily", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
   "ordering_entity_coupon_totals", "ordering_entity_coupon_uses", "ordering_entity_email_index", "ordering_entity_email_store_sequence",
   "ordering_entity_group_creations", "ordering_entity_group_index", "ordering_entity_group_members", "ordering_entity_group_orders",
-  "order_note_holds", "ordering_entity_note_retention", "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
+  "customer_retention", "ordering_entity_retention_clock", "order_note_holds", "ordering_entity_note_retention", "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
   "ordering_entity_records", "ordering_entity_resources", "ordering_entity_slot_occupations", "ordering_entity_slot_totals",
   "ordering_entity_stock_reservations", "ordering_entity_stock_totals", "ordering_entity_subscription_index", "ordering_entity_wallet_totals",
   "ordering_entity_write_receipts", "ordering_menu_images", "ordering_storage_control", "payment_attempts",
@@ -104,7 +104,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     if (sourceFingerprint({ tables: actual }) !== sourceFingerprint({ tables: [...includedTables].sort() })) fail("reset_schema_inventory_changed");
     if (options.apply) await connection.query(`LOCK TABLE ${includedTables.map(table => `"${table}"`).join(",")} IN ACCESS EXCLUSIVE MODE`);
     const control = (await connection.query<{ mode: string; writes_paused: boolean }>("SELECT mode,writes_paused FROM ordering_storage_control WHERE id=1")).rows[0];
-    if ((await connection.query("SELECT 1 FROM order_note_holds LIMIT 1")).rowCount) fail("reset_order_dispute_active");
+    if ((await connection.query("SELECT 1 FROM order_note_holds UNION ALL SELECT 1 FROM customer_retention WHERE held LIMIT 1")).rowCount) fail("reset_order_dispute_active");
     if (control?.mode !== "entities" || control.writes_paused) fail("reset_entities_required");
     if ((await connection.query("SELECT 1 FROM runtime_jobs WHERE status IN ('pending','running') LIMIT 1")).rowCount) fail("reset_jobs_active");
     if ((await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE store_id<>$1 OR NOT provisioned LIMIT 1",
@@ -138,7 +138,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
       for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "checkout_demand", "checkout_demand_daily", "payment_attempts", "checkout_idempotency", "checkout_orders",
         "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "sessions", "verification_token", "pizzaos_assisted_carts", "pizzaos_mcp_oauth_records",
-        "ordering_entity_note_retention", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
+        "customer_retention", "ordering_entity_retention_clock", "ordering_entity_note_retention", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
       }
       if (hasWarehouse) {

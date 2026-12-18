@@ -125,3 +125,9 @@ Verifica storica dell’editor visibile: lint, typecheck, build client isolata, 
 ## Rubrica della sede
 
 In una comanda manuale il telefono è facoltativo. Con il numero completo l’operatore autorizzato può recuperare nome e indirizzi della stessa sede. La proiezione si aggiorna automaticamente dagli ordini inviati, anche per gli ospiti. Esclude corrispondenze ambigue, dettaglio acquisti, credenziali e consensi. Nessun account o iscrizione marketing impliciti. Dopo dodici mesi dall’ultimo ordine ospite i relativi suggerimenti scadono. Un nuovo ordine dopo la scadenza non riattiva gli indirizzi scaduti. Lo storico contabile resta separato. Prima dell’uso con clienti verificare informativa, conservazione e accessi. [Test di isolamento e scadenza](../../../services/checkout-api/src/operator-contact.contract.test.ts).
+
+## Conservazione dei dati dei clienti
+
+Checkout API avvia il conteggio per gli account privi di storico affidabile dalla migrazione. Creazione, cambio email e creazione o rinnovo della sessione lo riavviano. Il gestore può trattare una richiesta verificata secondo la [procedura tecnica](../../../services/checkout-api/README.md#conservazione-dei-dati-dei-clienti). Altrimenti dopo 23 mesi è previsto l’avviso. Per eliminare credenziali, profilo, rubrica personale e preferenze servono 24 mesi e almeno 30 giorni dall’avviso confermato. Nessuna cancellazione automatica con accessi attivi, ruoli protetti, vincoli o dipendenze da verificare. I tentativi telefonici conclusi scadono dopo 90 giorni, quelli incerti restano da riconciliare. I suggerimenti della rubrica della sede non possono recuperare i recapiti già rimossi dagli ordini.
+
+[Test PostgreSQL](../../../services/checkout-api/src/retention/maintenance.test.ts). Il percorso SMTP è provato con un simulatore. Restano separati l’esame marketing, i termini delle prove di consenso, i trattamenti esterni e i test di ripristino.

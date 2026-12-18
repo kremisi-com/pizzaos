@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Conservazione dei dati dei clienti",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "Manutenzione interna di checkout-api. La cancellazione e i vincoli richiedono il gestore tecnico, senza accesso MCP.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "27a4f6b99d98a403a037e0fb329b2bfc78cf89442e20d3f0b83e1bc66e1ece05"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "2467c90fe5b3c85d5ba218216479424cf4677d1e97787ed5df1d04195ee5eb1d"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "fc4f76e4dd6e389a065fb899bed13ce5f0f058dbf212372797b68cdc1fe2ec9e"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/note-retention.ts",
+          "digest": "e36c0eaa02a9634f399cb14f9b06458e5293c0420804d2596dde4ed78b20e584"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/projections.ts",
+          "digest": "9be928773f9c38a47a1dd3b8f9ed73ff81e12a869138c5c47baf432b794ae880"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "3fe16ca1953c8830227a279867992dfe7869d90fe087cb09e3d63c20909b7590"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/schema.ts",
+          "digest": "ae637aa885cb877b1a12ab47699142deaa9a1e0e69a5484fc75e70b1511977f0"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/write-plan.ts",
+          "digest": "7cd5a7f70f1a548f0271ff7e9935359d2847dc88dbcc2de018a679c2fba48364"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "ca0e5a03e13ec64f0df5317ef742a49e2a7d32aea4e3e2a89b3ac947e44937b1"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "d26f1eefa1f1354bf6382cf4f079721fd200b42b014a57c932cc3cfe1c342937"
+        },
+        {
+          "path": "services/checkout-api/src/retention-command.ts",
+          "digest": "f170afc90cc95740c42d2165eff9684e570b66831e31692ee44fb5ed4de4df06"
+        },
+        {
+          "path": "services/checkout-api/src/retention/accounts.ts",
+          "digest": "79e5d74dac8487434c6fb1ae471e5afcce46e79d7f982e03240fd36f895a42a7"
+        },
+        {
+          "path": "services/checkout-api/src/retention/index.ts",
+          "digest": "d1743cf1f5a9b334b89dfacef1a725eea027da0f507186526c5df23e23a00dd0"
+        },
+        {
+          "path": "services/checkout-api/src/retention/logs.ts",
+          "digest": "496a9c6a34a471ad6226f01c31c875381ba1a0c4cdf3246f16e5dc8e30b3eb66"
+        },
+        {
+          "path": "services/checkout-api/src/retention/orders.ts",
+          "digest": "d08427b373ae604280e30907714d7ea31770e252cded09dafbe5dac67412a7cb"
+        },
+        {
+          "path": "services/checkout-api/src/retention/records.ts",
+          "digest": "99569e06a67ecec8f3c4dc3578434b379487e08fc73b47f37b8789c2ab1580e0"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "c308f5fb92c3d3cca88e9ea7fcecd02c698d188d5b7a84ca6fc44fb5363be6a8"
+        }
+      ]
+    }
+  ]
+}

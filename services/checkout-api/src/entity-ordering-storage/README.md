@@ -29,3 +29,9 @@ pnpm --filter @pizzaos/checkout-api exec tsx src/manage-note-hold.ts release SED
 ```
 
 Aprire il vincolo prima della pulizia. Se purged è vero le note non sono recuperabili con questa procedura. Se heldAt è valorizzato il blocco è già attivo. Chiuderlo solo quando tutte le contestazioni sono risolte passando il valore esatto di heldAt letto per quella pratica. Il rilascio non riavvia le 168 ore. Le operazioni usano il medesimo lock della pulizia. Il ruolo applicativo può solo leggere i vincoli e il reset di sviluppo rifiuta vincoli aperti.
+
+## Conservazione e cancellazione dei dati cliente
+
+Contratto tecnico del servizio checkout-api. La manutenzione non è un’operazione HTTP, MCP o del pannello. Il comando senza autorizzazione di applicazione restituisce solo conteggi, non modifica dati né invia comunicazioni. L’applicazione usa la connessione amministrativa, mai una credenziale frontend. Non accetta timestamp di scadenza, filtri per cliente o sostituzioni di valori attesi dalla rete. Le operazioni usano il tempo di PostgreSQL in UTC. I campi assenti non sono segnali di scadenza. Nessuna riscrittura del profilo alla scadenza di un recapito di ordine.
+
+Il lock esclusivo su ordering_storage_control serializza la manutenzione con ordini, gruppi e sospensioni. Gli interventi sulle identità richiedono anche l’esclusione di sessioni e aggiornamenti concorrenti. Confermare il commit prima di considerare un lotto eseguito. Un timeout impone una nuova lettura. Non riutilizzare esiti di simulazioni come autorizzazione o versione corrente. Non ripetere automaticamente una notifica dal recapito incerto. Nessuna cancellazione in presenza di dipendenze economiche non risolte. Gli archivi dei fornitori non sono accessibili con le credenziali del database.

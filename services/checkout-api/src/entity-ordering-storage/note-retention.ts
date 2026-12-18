@@ -131,12 +131,17 @@ export async function purgeOrderNotes(pool: Pool): Promise<number> {
       WHERE o.status IN ('completed','cancelled') AND NOT EXISTS
         (SELECT FROM ordering_entity_note_retention r WHERE r.order_id=o.id AND r.store_id=o.store_id)
       ON CONFLICT DO NOTHING`);
+    // Entity-only installations do not own an identity database.
+    const identities = (await connection.query("SELECT to_regclass('customer_retention') present")).rows[0].present;
     const due = await connection.query<Target>(`SELECT r.store_id,r.order_id,o.group_id,g.order_id=o.id AS current_group
       FROM ordering_entity_note_retention r JOIN ordering_entity_order_index o ON o.id=r.order_id AND o.store_id=r.store_id
       LEFT JOIN ordering_entity_group_index g ON g.id=o.group_id AND g.store_id=o.store_id
       WHERE r.purged_at IS NULL AND r.closed_at<=statement_timestamp()-interval '168 hours'
         AND o.status IN ('completed','cancelled') AND NOT EXISTS
           (SELECT FROM order_note_holds h WHERE h.order_id=r.order_id AND h.store_id=r.store_id)
+      ${identities ? `AND NOT EXISTS (SELECT FROM customer_retention t WHERE held AND (t.user_id::text=o.customer_id
+        OR EXISTS(SELECT FROM ordering_entity_records m WHERE m.group_id=o.group_id AND t.user_id::text IN
+          (m.document#>>'{value,actorId}',m.document#>>'{value,actor,id}',m.document#>>'{value,payer,id}'))))` : ""}
       ORDER BY r.closed_at,r.order_id LIMIT 10 FOR UPDATE OF r`);
     if (due.rowCount && control.rows[0].rollback_open) await connection.query("INSERT INTO ordering_entity_write_receipts DEFAULT VALUES");
     for (const target of due.rows) await clean(connection, target);

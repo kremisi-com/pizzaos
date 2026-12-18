@@ -378,7 +378,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
   function requestRefund(group: RecordGroup, state: GroupState, payment: Charge, cashReturned: boolean, retainParticipant = false) {
     if (["refunded", "refund_pending"].includes(payment.status)) return;
     if (!["paid", "refund_failed"].includes(payment.status)) fail("checkout_pending", 409, "Attendi la conferma del pagamento.");
-    if (payment.method === "cash" && !cashReturned) invalid();
+    if (payment.method === "cash" ? !cashReturned : !payment.providerId) invalid();
     const previousFailed = payment.status === "refund_failed";
     payment.status = payment.method === "cash" ? "refunded" : "refund_pending"; payment.refundAttempt = (payment.refundAttempt ?? 0) + 1;
     if (!payment.refundKey || previousFailed) payment.refundKey = `group-refund:${randomBytes(32).toString("base64url")}`;

@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS ordering_entity_note_retention (
   store_id text NOT NULL, order_id text NOT NULL, closed_at timestamp with time zone NOT NULL, purged_at timestamp with time zone,
   PRIMARY KEY(store_id,order_id)
 );
+CREATE TABLE IF NOT EXISTS ordering_entity_retention_clock (
+  kind text NOT NULL, id text NOT NULL, stamp text NOT NULL,
+  observed_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(kind,id)
+);
 CREATE TABLE IF NOT EXISTS order_note_holds (
   store_id text NOT NULL, order_id text NOT NULL, held_at timestamp with time zone NOT NULL,
   PRIMARY KEY(store_id,order_id)

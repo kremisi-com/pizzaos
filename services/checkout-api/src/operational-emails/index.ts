@@ -118,7 +118,7 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
       if (!Object.hasOwn(state.stores, storeId)) throw new OrderingError("not_found", "Sede non trovata.");
       const normalized = actor.email.trim().toLowerCase();
       if (!options.superadminEmails.some(item => item.trim().toLowerCase() === normalized) && !state.memberships.some(item => item.storeId === storeId && item.email.trim().toLowerCase() === normalized)) throw new OrderingError("forbidden", "Non hai accesso a questa sede.");
-      return { revision: state.operationalEmails?.revisions[storeId] ?? 0, messages: (state.operationalEmails?.messages ?? []).filter(record => record.storeId === storeId).sort((a, b) => a.sequence - b.sequence).map(({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError }) => structuredClone({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError })) };
+      return { revision: state.operationalEmails?.revisions[storeId] ?? 0, messages: (state.operationalEmails?.messages ?? []).filter(record => record.storeId === storeId && record.recipient !== "").sort((a, b) => a.sequence - b.sequence).map(({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError }) => structuredClone({ id, orderId, event, recipient, status, attempts, createdAt, updatedAt, sentAt, nextAttemptAt, lastError })) };
     }, selectionAt({ kind: "email-list", operation: "overview", storeId, actorId: actor?.id, actorEmail: actor?.email }, now)),
     async dispatchFor(orderId, recipientHash): Promise<JobOutcome> {
       await dispatch({ orderId, recipientHash });

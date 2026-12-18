@@ -152,3 +152,5 @@ La lettura del contesto può restituire il gruppo e i prezzi da un solo snapshot
 ## Note del gruppo
 
 I partecipanti vedono le note sui prodotti condivisi. Solo chi guida il gruppo imposta note generali e istruzioni di consegna. Il passaggio dal carrello individuale mantiene le istruzioni solo a domicilio. La pulizia dell’ordine chiuso include dati congelati, righe e quote associate. Un gruppo riaperto dopo un tentativo fallito mantiene il carrello corrente. Il recupero autorizzato dell’ordine ripulito legge il risultato senza ripetere il pagamento. Una richiesta diversa con la chiave originale resta in conflitto.
+
+La [manutenzione](../../../services/checkout-api/src/retention/maintenance.test.ts) annulla e svuota i gruppi dopo sette giorni di inattività osservata senza checkout, quote, vincoli o precedenti ordini. La prima osservazione è prudenziale per i gruppi preesistenti. Modifiche o associazioni di partecipanti riavviano il conteggio. Le quote con attribuzione incerta richiedono riconciliazione. Un riferimento carta scaduto non avvia un nuovo rimborso.
