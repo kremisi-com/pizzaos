@@ -56,10 +56,22 @@ test("la hero copre la prima schermata con le immagini originali", async ({
     (url) => !url.hostname.endsWith(".localhost"),
     (route) => route.abort(),
   );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1844, height: 945 });
   await page.goto("http://landing.localhost:3903");
   const hero = page.locator("#hero");
   await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
+  const elements = hero.locator(
+    "h1, .intro p, .actions, .intro small, .hero-visual img",
+  );
+  await expect(elements).toHaveCount(7);
+  const delays = await elements.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const [animation] = node.getAnimations();
+      return animation?.effect?.getTiming().delay;
+    }),
+  );
+  expect(delays).toEqual([120, 260, 780, 780, 240, 420, 620]);
   for (const asset of ["admin-dashboard", "phone-mockup", "delivery-card"]) {
     const image = hero.locator('img[src*="' + asset + '.png"]');
     await expect(image).toBeVisible();
@@ -71,6 +83,11 @@ test("la hero copre la prima schermata con le immagini originali", async ({
   expect(
     await hero.evaluate((el) => el.getBoundingClientRect().bottom),
   ).toBeCloseTo(945, 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const element of await elements.all()) {
+    await expect(element).toHaveCSS("animation-name", "none");
+    await expect(element).toHaveCSS("opacity", "1");
+  }
   await page.setViewportSize({ width: 320, height: 640 });
   expect(
     await hero.evaluate((el) => el.getBoundingClientRect().bottom),
@@ -117,7 +134,12 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
         ),
     ).toBe(0);
     const whatsapp = await page.locator(".float").boundingBox();
-    expect(whatsapp!.y + whatsapp!.height).toBeLessThan(760);
+    expect(820 - whatsapp!.y - whatsapp!.height).toBeCloseTo(18);
+    expect(width - whatsapp!.x - whatsapp!.width).toBeCloseTo(18);
+    const legal = await footer
+      .locator('[aria-label="Link legali"]')
+      .boundingBox();
+    expect(legal!.y + legal!.height).toBeLessThan(whatsapp!.y);
   }
   await page.getByRole("link", { name: "Confronta tutti i piani" }).click();
   await expect(page).toHaveURL(/confronta-piani\?.*utm_source=roma/);
