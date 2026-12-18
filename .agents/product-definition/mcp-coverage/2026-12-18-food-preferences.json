@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Preferenze alimentari personali",
+      "reason": "Funzione temporaneamente nascosta nel client in attesa della verifica privacy e contrattuale. Nessuna esposizione MCP delle preferenze personali.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/composition/api/food-preferences-api.ts",
+          "digest": "9def2ab563a79825c0af4fd5144b11b400cd7d3cd79cbae70ac104574e731a1d"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "d1a9819bb27142b7ba4ad6ac1b17d25ede8d1e6468048579f21a088705a9fec1"
+        }
+      ]
+    }
+  ]
+}

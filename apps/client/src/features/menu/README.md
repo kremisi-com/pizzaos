@@ -25,7 +25,7 @@ Quando è visibile una sola sezione, il suo titolo è nascosto per evitare un'in
 
 L'ordine individuale e di gruppo ricevono lo stesso catalogo pubblico della sede. Il menu mostra sezioni, disponibilità e foto statiche, apre il dettaglio dei prodotti semplici e il configuratore per le scelte richieste. Il configuratore e il carrello presentano importo e informazioni alimentari della composizione. Il preventivo del servizio rimane autorevole.
 
-Il menu non mostra il nome del menu pubblicato, l’introduzione generica né il pannello allergeni/preferenze con filtro. Le preferenze dell'account sono gestibili da `/ordina/profilo`; la composizione fornisce `FoodPreferencesApi`. Il client non le inserisce nelle righe o nelle richieste di ordine e distingue ingredienti, possibili tracce e dati da verificare.
+Il menu non mostra il nome del menu pubblicato, l’introduzione generica né il pannello allergeni/preferenze con filtro. La composizione sospende `FoodPreferencesApi` in tutti i percorsi cliente. Il client non le inserisce nelle righe o nelle richieste di ordine e distingue ingredienti, possibili tracce e dati da verificare.
 
 Le voci con identità pizza aprono `LivePizzaEditor` attraverso l'interfaccia pubblica della feature customization, condivisa tra aggiunta individuale, gruppo e modifica della riga. Il dettaglio mantiene presentazione e sezioni del PoC; i panini condividono struttura e controlli, mentre gli altri prodotti usano il configuratore generico.
 
@@ -86,4 +86,4 @@ L’icona persona della copertina è visibile anche agli ospiti e apre il login 
 Verifica locale dell’accesso dalla copertina: lint, typecheck, build isolata, suite client (432 test), due casi aggiunti del menu gruppo e scenario browser ospite/autenticato superati. Nessuna nuova verifica online.
 
 
-`FoodPreferenceEditor`, consumato anche dal profilo, presenta gli allergeni in pillole selezionabili a due colonne e Salva/Cancella affiancati con uguale larghezza. Un account senza preferenze parte senza selezioni; i valori salvati vengono ripristinati. La grafica segue i controlli ingredienti, mantenendo FoodPreferencesApi e il salvataggio esplicito esistenti. [Comportamento e copertura browser](../../../../../.agents/product-definition/flows/customer-profile.md#selezione-delle-intolleranze).
+`FoodPreferenceEditor`, temporaneamente nascosto nel profilo, presenta gli allergeni in pillole selezionabili a due colonne e Salva/Cancella affiancati con uguale larghezza. Un account senza preferenze parte senza selezioni; i valori salvati vengono ripristinati. La grafica segue i controlli ingredienti, mantenendo FoodPreferencesApi e il salvataggio esplicito esistenti. [Comportamento e copertura browser](../../../../../.agents/product-definition/flows/customer-profile.md#selezione-delle-intolleranze).

@@ -88,7 +88,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       <a href="#abbonamento" onClick={() => openSection("abbonamento")}><span>Abbonamento</span><strong>{membership?.status === "active" ? membership.plan.name : "—"}</strong></a>
     </div>}
     <ProfileSection id="dati-personali" title="Dati personali" description="Account, telefono e compleanno" icon="user" open><ProfilePersonal editor={editor} state={state} verificationApi={verificationApi} registerPhoneVerification={registerPhoneVerification} /></ProfileSection>
-    <ProfileSection id="preferenze-alimentari" title="Allergeni e preferenze" description="Le tue preferenze alimentari" icon="food"><FoodPreferenceEditor preferences={preferences} /></ProfileSection>
+    {foodApi && <ProfileSection id="preferenze-alimentari" title="Allergeni e preferenze" description="Le tue preferenze alimentari" icon="food"><FoodPreferenceEditor preferences={preferences} /></ProfileSection>}
     {storeId && <>
       <ProfileSection id="fedelta" title="Fedeltà e vantaggi" icon="gift" open>
         <PromotionWalletPanel key={`wallet:${storeId}`} api={promotionsApi} storeId={storeId} refreshVersion={refreshVersion} onWallet={setWallet} />

@@ -34,12 +34,12 @@ function fixture() {
 afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
 describe("profilo contatto e fedeltà: contratto indipendente", () => {
-  it("conserva preferenze e logout, legge il telefono salvato e il wallet della sede richiesta", async () => {
+  it("nasconde le preferenze e conserva il logout, legge il telefono salvato e il wallet della sede richiesta", async () => {
     const f = fixture();
     window.history.replaceState(null, "", "/ordina/profilo?sede=store-b");
     renderDom(<FoodProfileShell />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
-    expect(screen.getByText("Preferenze alimentari")).toBeTruthy();
+    expect(screen.queryByText("Preferenze alimentari")).toBeNull();
     expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
     expect(screen.getAllByText("Saldo punti").length).toBeGreaterThan(0);
     expect(screen.getByText("Punti impegnati")).toBeTruthy();

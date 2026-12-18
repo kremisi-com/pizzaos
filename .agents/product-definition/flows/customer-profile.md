@@ -8,7 +8,7 @@ Per un telefono nuovo o modificato, la [verifica SMS/WhatsApp](platform-integrat
 
 Per il collaudo, **Accesso e account** contiene «posizione rider simulata». Lo switch è spento inizialmente e si applica al browser e all'account corrente. [Comportamento nel dettaglio Ordini](customer-ordering-and-payment.md#posizione-del-rider-e-arrivo-stimato)
 
-`/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sette sezioni indipendenti, espandibili contemporaneamente: Dati personali, Allergeni e preferenze, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
+`/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sei sezioni indipendenti, espandibili contemporaneamente: Dati personali, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
 
 Nome e telefono sono modificabili; la nascita è modificabile solo finché non è impostata. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono e nascita cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
 
@@ -111,12 +111,16 @@ Configurazione expected/value per soli campi intenzionali: omissione conserva; n
 
 ## Selezione delle intolleranze
 
+Le preferenze alimentari sono implementate ma temporaneamente nascoste. La lista associata al cliente può rivelare dati sulla salute. Prima della riattivazione occorre verificare le garanzie privacy e la compatibilità con i contratti dei fornitori. Il client non espone l’editor, neppure con il vecchio collegamento diretto, e non legge, applica o aggiorna le preferenze personali. Restano disponibili le informazioni sui prodotti, inclusi allergeni e tracce della composizione effettiva. Note, API del servizio e dati salvati restano invariati. La sospensione nel client non blocca le chiamate dirette autorizzate al servizio.
+
+Il caso browser in `tests/e2e/checkout-profile.spec.ts` controlla la sospensione con una preferenza preesistente, alle larghezze 320, 390 e 1280. Il comportamento seguente descrive l’editor conservato per una futura riattivazione.
+
 Grafica approvata il 5 dicembre 2026: il pannello usa pillole a due colonne con indicatore e nome dell'allergene all'interno, secondo i controlli ingredienti. Senza preferenze salvate tutte le pillole sono inizialmente non selezionate, attivabili con clic, Invio o Spazio; un secondo azionamento deseleziona. Le preferenze salvate vengono ripristinate. Lo stato usa aria-pressed; caricamento e salvataggio bloccano temporaneamente i controlli.
 
-La selezione resta in bozza fino a Salva; Cancella svuota le preferenze tramite FoodPreferencesApi esistente. I pulsanti sono affiancati e dividono in parti uguali lo spazio disponibile, al netto della distanza. Proprietario, autorizzazioni e semantica delle scritture esistenti restano invariati. In caso di errore la bozza rimane modificabile. Copertura browser: caso «intolleranze» in tests/e2e/checkout-profile.spec.ts, inclusi stato iniziale, alternanza, tastiera, salvataggio/ricaricamento, cancellazione e larghezza alle viewport 320, 390 e 1280. Le fixture locali non attestano un rilascio online.
+La selezione resta in bozza fino a Salva; Cancella svuota le preferenze tramite FoodPreferencesApi esistente. I pulsanti sono affiancati e dividono in parti uguali lo spazio disponibile, al netto della distanza. Proprietario, autorizzazioni e semantica delle scritture esistenti restano invariati. In caso di errore la bozza rimane modificabile. Copertura browser: verificare nuovamente selezione, tastiera, salvataggio, ripristino e cancellazione prima di riattivare l’editor.
 
 
-Verifica locale dell'incremento: lint, typecheck, build client isolata, 614 test client e prova browser dedicata superati. Screenshot controllati alle tre larghezze; nessuna prova online eseguita.
+Verifica storica dell’editor visibile: lint, typecheck, build client isolata, 614 test client e prova browser dedicata superati. Screenshot controllati alle tre larghezze; nessuna prova online eseguita.
 
 ## Rubrica della sede
 
