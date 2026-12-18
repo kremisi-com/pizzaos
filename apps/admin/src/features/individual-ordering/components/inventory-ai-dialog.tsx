@@ -10,7 +10,7 @@ import page from "./individual-operations.module.css";
 
 type Food = MenuFoodInformation;
 const empty: Food = { contains: [], mayContain: [] };
-type Row = { item: IndividualIngredient; proposal: Food | null; quantity: Proposal | null; verified: boolean };
+type Row = { item: IndividualIngredient; proposal: Food | null; quantity: Proposal | null; verified: boolean | null };
 const groups = [["contains", "Contiene"], ["mayContain", "Può contenere"]] as const;
 
 function Declaration({ food, compare, removed }: { food: Food; compare?: Food; removed?: boolean }) {
@@ -78,7 +78,7 @@ export function InventoryAiDialog({ ingredients, storeId, generate, onConfirm, o
       for (const item of batch) {
         const matches = results.filter(result => result.ingredientId === item.id && result.name === item.name);
         const result = matches.length === 1 ? matches[0] : null;
-        review.push({ item, verified: false,
+        review.push({ item, verified: null,
           proposal: result && "food" in result && !quantities ? result.food : null,
           quantity: result && "quantity" in result && quantities ? proposedQuantity(result) : null });
       }
@@ -109,8 +109,21 @@ export function InventoryAiDialog({ ingredients, storeId, generate, onConfirm, o
       ? { ingredientId: item.id, expectedName: item.name, changes: { food: { expected: item.food ?? empty, value: proposal } } }
       : null;
   }
-  const updates = rows.flatMap(row => row.verified ? updateFor(row) ?? [] : []);
+  const missing = rows.filter(row => row.verified === null).length;
+  function eligible(row: Row) {
+    return !invalidated.has(row.item.id) && Boolean(updateFor(row));
+  }
+  const updates = rows.flatMap(row => {
+    if (!row.verified) return [];
+    const update = updateFor(row);
+    if (!update) return [];
+    const { unit, productDose } = update.changes;
+    return !unit && productDose && productDose.expected === productDose.value ? [] : [update];
+  });
+  const disabled = saving || blocked || (quantities ? missing > 0 : !updates.length);
   async function save() {
+    if (disabled) return;
+    if (!updates.length) return onClose();
     setSaving(true);
     setError("");
     try {
@@ -122,13 +135,19 @@ export function InventoryAiDialog({ ingredients, storeId, generate, onConfirm, o
         : "Salvataggio non confermato. Controlla se gli ingredienti sono cambiati prima di riprovare.");
     } finally { if (mounted.current) setSaving(false); }
   }
-  return <dialog ref={dialog} className={`${page.page} ${styles.modal}`} aria-label={title}
+  return <dialog ref={dialog} className={`${page.page} ${styles.modal} ${quantities && rows.length ? styles.quantities : ""}`} aria-label={title}
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
     <header><h2>{title}</h2>
       <button type="button" className={page.secondary} disabled={saving} aria-label="Chiudi" onClick={onClose}>×</button>
     </header>
     {rows.length ? quantities
-      ? <p>Verifica le quantità stimate per un prodotto e la scorta nella nuova unità prima di salvare.</p>
+      ? <>
+        <p>Al salvataggio, solo i prodotti verificati useranno i valori proposti.</p>
+        <div className={styles.key}>
+          <span><b><i aria-hidden="true">✓</i> Verificato</b> — Usa la proposta</span>
+          <span><b><i aria-hidden="true">✓</i> Non verificato</b> — Mantieni i valori attuali</span>
+        </div>
+      </>
       : <p>Verifica ogni proposta sulle etichette e sulle schede dei fornitori. Il nome da solo non conferma le tracce. Le voci barrate verranno rimosse.</p>
       : <label className={styles.all}>Seleziona tutti<input type="checkbox" disabled={loading || !inventory.length}
         checked={inventory.length > 0 && selected.length === inventory.length}
@@ -149,27 +168,49 @@ export function InventoryAiDialog({ ingredients, storeId, generate, onConfirm, o
         const { item, proposal, verified } = row;
         const before = item.food ?? empty;
         const changed = invalidated.has(item.id);
-        return <fieldset key={item.id} disabled={saving || changed} className={styles.review}>
+        return <fieldset key={item.id} disabled={saving || (changed && (!quantities || verified === true))} className={styles.review}>
           <legend>{label(item)}</legend>
           {changed && <p role="alert">Ingrediente modificato. Riapri {title} per aggiornarlo.</p>}
-          {quantities ? <QuantityReview item={item} proposal={row.quantity}
-            onChange={quantity => change(row, { quantity, verified: false })} /> :
+          {quantities ? <QuantityReview stale={changed} item={item} proposal={row.quantity}
+            onChange={quantity => change(row, { quantity, verified: verified === false ? false : null })}>
+            <div className={styles.choices}>
+              {([true, false] as const).map(value => {
+                const text = value ? "Verificato" : "Non verificato";
+                return <label key={text}>
+                  <input type="checkbox" aria-label={text + " " + label(item)} checked={verified === value}
+                    disabled={value && !eligible(row)}
+                    onChange={event => change(row, { verified: event.target.checked ? value : null })} />
+                  {text}
+                </label>;
+              })}
+            </div>
+          </QuantityReview> :
           <div className={styles.compare}>
             <div><h3>Attuali</h3><Declaration food={before} compare={proposal ?? undefined} removed /></div>
             <div><h3>Proposta AI</h3>{proposal ? <Declaration food={proposal} compare={before} /> : "Da verificare manualmente"}</div>
           </div>}
           {proposal && <MenuFoodFields food={proposal} additional={[...before.contains, ...before.mayContain]}
             onChange={food => change(row, { proposal: food, verified: false })} />}
-          {!changed && updateFor(row) && <label className={styles.verify}>Verificato
-            <input type="checkbox" aria-label={`Verificato ${label(item)}`} checked={verified}
+          {!quantities && !changed && updateFor(row) && <label className={styles.verify}>Verificato
+            <input type="checkbox" aria-label={`Verificato ${label(item)}`} checked={Boolean(verified)}
               onChange={event => change(row, { verified: event.target.checked })} /></label>}
         </fieldset>;
       })}
     </div>
     {error && <p role="alert">{error}</p>}
-    <footer><span role="status">{rows.length ? `${updates.length} / ${rows.length}` :
+    {quantities && rows.length > 0 && <p className={styles.hint}><strong>Prodotti Verificati</strong> seleziona solo le righe ancora senza scelta.</p>}
+    <footer><span role="status">{rows.length ? `${quantities ? rows.length - missing : updates.length} / ${rows.length}` :
       loading ? `Generazione… ${progress} / ${selected.length}` : `${selected.length} / ${inventory.length}`}</span>
-      {rows.length ? <button type="button" disabled={!updates.length || saving || blocked} onClick={() => void save()}>Conferma e salva</button>
+      {rows.length ? <>
+        {quantities && <button type="button" className={page.secondary}
+          disabled={saving || !rows.some(row => row.verified === null && eligible(row))}
+          onClick={() => setRows(current => current.map(row =>
+            row.verified === null && eligible(row) ? { ...row, verified: true } : row))}>Prodotti Verificati</button>}
+        <div className={styles.submit}>
+          {quantities && missing > 0 && <strong>{missing} {missing === 1 ? "mancante" : "mancanti"}</strong>}
+          <button type="button" disabled={disabled} onClick={() => void save()}>Conferma e salva</button>
+        </div>
+      </>
         : <button className={styles.ai} type="button" disabled={!selected.length || loading} onClick={() => void start()}>Genera Tramite AI</button>}
     </footer>
   </dialog>;
