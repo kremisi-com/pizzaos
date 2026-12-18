@@ -1,0 +1,25 @@
+{
+  "decisions": [
+    {
+      "coverage": "panel",
+      "tools": [],
+      "feature": "Revisione esplicita di Unità e Quantità AI",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-ai-dialog.tsx",
+          "digest": "25c569a03e3031f2e9a985e0e6c50494f5fdcc3557c4ed8cf2291b93f7c4f9d2"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-ai.module.css",
+          "digest": "7726f9308cfac643f9a7bcc2ec2e9c437fe058534e98b689ec8354100176d711"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/quantity-review.tsx",
+          "digest": "3e1fb8e16edbd5f841e83bbd5b59f2c2e098875581dfd28a0c8c68845bd59201"
+        }
+      ],
+      "reason": "Percorso riservato al pannello Magazzino con confronto, modifica e verifica esplicita di dosi, scorte e formati da parte dell’operatore. Nessun nuovo strumento MCP."
+    }
+  ],
+  "schemaVersion": 1
+}

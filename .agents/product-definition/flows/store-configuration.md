@@ -229,7 +229,7 @@ Il servizio applica il batch dell’operatore nella transazione di sede con valo
 
 ### Unità e Quantità AI
 
-Accanto ad Allergeni AI, l’operatore seleziona gli ingredienti e genera proposte di unità e quantità per prodotto. Prima di confermare può correggerle e deve verificare ogni riga da salvare. Una modifica revoca la verifica. Le stime incerte restano da verificare manualmente. Chiudere prima della conferma lascia invariato il magazzino.
+Accanto ad Allergeni AI, l’operatore seleziona gli ingredienti e genera proposte di unità e quantità per prodotto. Prima di confermare sceglie per ciascuna riga **Verificato** per applicare la proposta oppure **Non verificato** per conservare i valori attuali. **Prodotti Verificati** approva solo le proposte valide senza scelta. Il conteggio indica le scelte mancanti e blocca la conferma finché ne resta una. Modificare la proposta revoca l’approvazione. Le esclusioni esplicite restano tali. Senza variazioni la conferma chiude senza scrivere. Le stime incerte restano da verificare manualmente. Chiudere prima della conferma lascia invariato il magazzino.
 
 Se cambia unità, la scorta positiva viene convertita esattamente quando possibile. Tra dimensioni diverse l’operatore deve inserirla nella nuova unità. Scorta zero e non tracciata restano distinte. Riserve attive, conversione imprecisa o conflitto impediscono il cambio per tutto il lotto. A parità di unità una modifica indipendente alla scorta resta valida. Dopo una risposta persa si rilegge la sede prima di riprovare. La dose per formato degli impasti resta separata.
 

@@ -15,3 +15,9 @@ Riutilizzare dialogo di revisione, provider OpenAI e conferma Magazzino. Batch s
 ## Impasti per formato
 
 Per un cambio incompatibile le dosi esistenti dei formati del pubblicato e delle bozze vengono proposte nella nuova unità a partire dalla stima per prodotto e dalle proporzioni note. L'operatore può tenere o modificare ogni suggerimento. Il comando include tutte le coppie menu/formato con quantità attesa e finale positiva. Il servizio verifica l'insieme e i valori prima di applicare le dosi anche alle opzioni generate e al pane pizza. Valori mancanti restano ignoti. Una risposta incerta richiede anche il confronto con l'area menu.
+
+## Revisione esplicita delle quantità
+
+Solo Unità e Quantità AI. Ogni riga parte senza scelta. Verificato usa la proposta, Non verificato conserva i valori. Le scelte sono esclusive. Prodotti Verificati approva soltanto proposte valide ancora indecise, comprese quelle identiche che non generano scritture. Una modifica revoca l’approvazione. Le esclusioni esplicite restano escluse dalla selezione massiva. Le righe incerte o incomplete possono essere escluse. Su 123 righe con 120 scelte, 3 mancanti disabilita la conferma. Nessuna modifica effettiva chiude senza inviare scritture.
+
+Contratto invariato. Solo alla conferma l’operatore invia alla sede un unico InventoryMutation con le modifiche approvate e le precondizioni iniziali. Righe escluse omesse, nessun azzeramento implicito. Restano le protezioni su scorte incompatibili, formati, riserve, conflitti, cambio sede e risposte perse. Una riga approvata superata blocca il lotto. Verificare su desktop e mobile con proposte simulate, senza cambiare Allergeni AI.

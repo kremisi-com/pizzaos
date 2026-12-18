@@ -31,7 +31,7 @@ export function quantityUpdate(item: IndividualIngredient, proposal: Proposal): 
   const { unit, productDose } = proposal;
   const stock = targetStock(item, proposal);
   if (!isQuantity(productDose) || !productDose || stock !== null && !isQuantity(stock)
-    || item.stock && stock === null || unit === from && productDose === item.productDose) return null;
+    || item.stock && stock === null) return null;
   const formats = formatRows(item, proposal).map(({ menuId, formatId, expected, value }) => ({ menuId, formatId, expected, value: value ?? 0 }));
   if (formats.some(row => !isQuantity(row.value) || !row.value)) return null;
   return { ...(formats.length ? { formats } : {}), ingredientId: item.id, expectedName: item.name, expectedUnit: from, changes: {
@@ -48,7 +48,8 @@ export function currentQuantity(item: IndividualIngredient) {
   return amount(item.productDose, item.unit ?? "pz");
 }
 
-export function QuantityReview({ item, proposal, onChange }: {
+export function QuantityReview({ item, proposal, onChange, children, stale }: {
+  children: React.ReactNode; stale: boolean;
   item: IndividualIngredient; proposal: Proposal | null; onChange: (value: Proposal) => void;
 }) {
   const from = item.unit ?? "pz";
@@ -58,9 +59,11 @@ export function QuantityReview({ item, proposal, onChange }: {
     <div><h3>Attuali</h3>
       <div>Unità di misura · {from}</div>
       <div>Quantità necessaria per prodotto · {currentQuantity(item)}</div>
-      <div>Scorta · {amount(item.stock, from)}</div>
+      {item.stock != null && proposal && from !== proposal.unit && <div>Scorta · {amount(item.stock, from)}</div>}
+      {children}
     </div>
-    <div><h3>Proposta AI</h3>{!proposal ? "Da verificare manualmente" : <>
+    <fieldset disabled={stale} className={styles.proposed}><h3>Proposta AI</h3>{!proposal ? "Da verificare manualmente" : <>
+      <div className={styles.fields}>
       <label>Unità di misura<select value={proposal.unit} onChange={event => {
         const unit = event.target.value;
         if (!isMeasureUnit(unit)) return;
@@ -71,6 +74,7 @@ export function QuantityReview({ item, proposal, onChange }: {
       <label>Quantità necessaria per prodotto ({proposal.unit})<input type="number" step="0.001" min="0.001"
         value={proposal.productDose ?? ""} onChange={event => onChange({ ...proposal,
           productDose: event.target.value === "" ? null : Number(event.target.value) })} /></label>
+      </div>
       {formatRows(item, proposal).map(({ label, expected, value }, index) =>
         <label key={index}>{label} · {amount(expected, from)} → ({proposal.unit})
           <input type="number" step="0.001" min="0.001" value={value ?? ""}
@@ -84,7 +88,7 @@ export function QuantityReview({ item, proposal, onChange }: {
         value={stock ?? ""} onChange={event => onChange({ ...proposal, stock: event.target.value === "" ? null : Number(event.target.value) })} />
         <small>Inserisci la scorta nella nuova unità.</small></label>
         : stock === undefined ? <p role="alert">Conversione non rappresentabile con tre decimali.</p>
-        : <div>Scorta · {amount(stock, proposal.unit)}</div>}
-    </>}</div>
+        : stock != null && from !== proposal.unit && <div>Scorta · {amount(stock, proposal.unit)}</div>}
+    </>}</fieldset>
   </div>;
 }

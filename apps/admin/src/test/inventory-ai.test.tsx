@@ -136,8 +136,9 @@ it("richiede la scorta incompatibile, revoca la verifica dopo una correzione e c
   fireEvent.click(screen.getByText("Seleziona tutti"));
   generateSelection();
   await screen.findByText(/Scorta · 2[.]?000 g/);
-  expect(screen.queryByRole("checkbox", { name: "Verificato Mozzarella" })).toBeNull();
-  expect(screen.queryByRole("checkbox", { name: "Verificato Farina" })).toBeNull();
+  expect(screen.getByText("Scorta · 20 pz")).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Verificato Mozzarella" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("checkbox", { name: "Verificato Farina" }).hasAttribute("disabled")).toBe(true);
   expect(screen.getByText("Da verificare manualmente")).toBeTruthy();
   fireEvent.change(screen.getByRole("spinbutton", { name: /Scorta/ }), { target: { value: "5000" } });
   const verify = screen.getByRole("checkbox", { name: "Verificato Mozzarella" });
@@ -146,6 +147,10 @@ it("richiede la scorta incompatibile, revoca la verifica dopo una correzione e c
   fireEvent.change(row.getByRole("spinbutton", { name: /Quantità necessaria/ }), { target: { value: "90" } });
   expect(screen.getByRole("checkbox", { name: "Verificato Mozzarella", checked: false })).toBeTruthy();
   fireEvent.click(verify);
+  expect(saveButton().hasAttribute("disabled")).toBe(true);
+  for (const name of ["Pomodoro", "Salsa", "Farina"]) {
+    fireEvent.click(screen.getByRole("checkbox", { name: "Non verificato " + name }));
+  }
   fireEvent.click(saveButton());
   expect(onConfirm).toHaveBeenCalledWith([{ ingredientId: "a", expectedName: "Mozzarella", expectedUnit: "pz",
     changes: { unit: { expected: "pz", value: "g" }, stock: { expected: 20, value: 5000 }, productDose: { expected: null, value: 90 } } }]);
@@ -164,7 +169,7 @@ it("una nuova revisione invalida la conversione ma non una dose a unità invaria
   fireEvent.click(await screen.findByRole("checkbox", { name: "Verificato Mozzarella" }));
   view.rerender(<InventoryAiDialog quantities revisionChanged {...props} />);
   expect(screen.getByRole("alert").textContent).toContain("Riapri Unità e Quantità AI");
-  expect(screen.queryByRole("checkbox", { name: "Verificato Mozzarella" })).toBeNull();
+  expect(screen.getByRole("checkbox", { name: "Verificato Mozzarella" }).hasAttribute("disabled")).toBe(true);
   fireEvent.click(screen.getByRole("checkbox", { name: "Verificato Pomodoro" }));
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
@@ -203,4 +208,63 @@ it("richiede di riaprire la revisione anche se la prima dose di una bozza è sta
   fireEvent.click(await screen.findByRole("checkbox", { name: "Verificato Impasto" }));
   fireEvent.click(saveButton());
   expect((await screen.findByRole("alert")).textContent).toContain("Riapri Unità e Quantità AI");
+});
+
+it("conta le decisioni, rispetta le esclusioni e non approva scorte incomplete in blocco", async () => {
+  const ingredients: IndividualIngredient[] = [
+    { id: "a", name: "Crema", unit: "g", stock: null }, { id: "b", name: "Crema", unit: "g", stock: null },
+    { id: "c", name: "Salsa", stock: 5 }
+  ];
+  const generate = vi.fn(async () => ingredients.map(item => ({ ingredientId: item.id, name: item.name,
+    quantity: { unit: "g" as const, productDose: 80 } })).reverse());
+  const onConfirm = vi.fn(async () => {});
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  await screen.findByText("3 mancanti");
+  expect(screen.queryByText("Scorta · Da verificare")).toBeNull();
+  const choice = (name: string) => screen.getByRole("checkbox", { name });
+  fireEvent.click(choice("Verificato Crema (b)"));
+  fireEvent.click(choice("Non verificato Crema (b)"));
+  expect(screen.getByText("2 mancanti")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Prodotti Verificati" }));
+  expect(screen.getByText("1 mancante")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("2 / 3");
+  expect(saveButton().hasAttribute("disabled")).toBe(true);
+  fireEvent.click(choice("Non verificato Salsa"));
+  fireEvent.click(saveButton());
+  expect(onConfirm).toHaveBeenCalledWith([expect.objectContaining({ ingredientId: "a" })]);
+});
+
+it("chiude senza scrivere se si conservano i valori o si confermano quantità identiche", async () => {
+  const ingredients = [{ id: "a", name: "Crema", stock: null, productDose: 1 }, { id: "b", name: "Salsa", stock: null }];
+  const generate = vi.fn(async () => ingredients.map(item => ({ ingredientId: item.id, name: item.name,
+    quantity: item.id === "a" ? { unit: "pz" as const, productDose: 1 } : null })));
+  const onConfirm = vi.fn(), onClose = vi.fn();
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={onClose} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  fireEvent.click(await screen.findByRole("button", { name: "Prodotti Verificati" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Non verificato Salsa" }));
+  fireEvent.click(saveButton());
+  expect(onConfirm).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("distingue 120 decisioni da 3 mancanti su sette lotti di quantità", async () => {
+  const ingredients = Array.from({ length: 123 }, (_, i) => ({ id: String(i), name: "Ingrediente " + i, stock: null }));
+  const generate = vi.fn(async (_storeId: string, ids: string[]) => ids.map(ingredientId => ({
+    ingredientId, name: "Ingrediente " + ingredientId,
+    quantity: Number(ingredientId) < 120 ? { unit: "g" as const, productDose: 80 } : null
+  })));
+  const onConfirm = vi.fn();
+  render(<InventoryAiDialog quantities ingredients={ingredients} storeId="sede" generate={generate} onConfirm={onConfirm} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Seleziona tutti"));
+  generateSelection();
+  fireEvent.click(await screen.findByRole("button", { name: "Prodotti Verificati" }));
+  expect(generate).toHaveBeenCalledTimes(7);
+  expect(screen.getByRole("status").textContent).toBe("120 / 123");
+  expect(screen.getByText("3 mancanti")).toBeTruthy();
+  fireEvent.click(saveButton());
+  expect(onConfirm).not.toHaveBeenCalled();
 });

@@ -64,6 +64,6 @@ Magazzino gestisce `IndividualIngredient.productDose` insieme alla scorta nella 
 
 ### Unità e Quantità AI
 
-Il dialogo condiviso con Allergeni AI usa quantity-review per confrontare unità, dose e scorta. Richiede la scorta nella nuova unità per quantità positive incompatibili. Conferma solo le righe verificate con le precondizioni iniziali. Le richieste di proposta tardive sono ignorate alla chiusura.
+Il dialogo condiviso con Allergeni AI usa quantity-review per confrontare unità, dose e scorta. Richiede la scorta nella nuova unità per quantità positive incompatibili. Richiede una scelta per riga. L’azione collettiva completa solo le righe valide senza scelta. Conferma solo le variazioni verificate con le precondizioni iniziali. La legenda riassume entrambe le alternative e il contatore mostra le scelte mancanti. Le richieste di proposta tardive sono ignorate alla chiusura.
 
 Quando cambia la dimensione dell’unità di un impasto, le dosi note dei formati del pubblicato e delle bozze sono modificabili prima della conferma. La proposta deriva dalla dose AI per prodotto e dal rapporto tra la dose del formato e la precedente dose per prodotto. In assenza di quest’ultima si assume un pezzo di riferimento per gli impasti a pezzi, altrimenti si propone la dose AI. La conferma richiede tutti i formati interessati con ID menu e formato, valore atteso e nuova dose positiva. Anche il pane da impasto pizza segue il formato predefinito.

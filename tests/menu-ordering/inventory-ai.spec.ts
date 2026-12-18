@@ -32,6 +32,47 @@ test("Allergeni AI · selezione, revisione e annullamento senza modifiche", asyn
   expect(writes).toBe(0);
 });
 
+test("Unità e Quantità AI · tre scelte mancanti e approvazione collettiva con esclusione", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
+  const seeded = await page.request.put(adminOrigin + "/api/pilot/v1/pilot/stores/roma/inventory", {
+    headers: { origin: adminOrigin }, data: { updates: [], creations: [
+      { id: "pomodoro", name: "Pomodoro", stock: null }, { id: "mozzarella", name: "Mozzarella", stock: null }
+    ] }
+  });
+  expect(seeded.ok(), await seeded.text()).toBe(true);
+  await page.goto(adminOrigin + "/operazioni/magazzino");
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("button", { name: "Unità e Quantità AI" }).click();
+    const modal = page.getByRole("dialog", { name: "Unità e Quantità AI" });
+    const names: string[] = [];
+    for (const i of [1, 2, 3]) {
+      const check = modal.getByRole("checkbox").nth(i);
+      names.push((await check.getAttribute("aria-label"))!);
+      await check.check();
+    }
+    await page.route("**/inventory/quantity-suggestions", route => {
+      const ids: string[] = route.request().postDataJSON().ingredientIds;
+      return route.fulfill({ json: ids.map((ingredientId, index) => ({
+        ingredientId, name: names[index], quantity: { unit: "pz", productDose: 2 }
+      })) });
+    }, { times: 1 });
+    await modal.getByRole("button", { name: "Genera Tramite AI" }).click();
+    const save = modal.getByRole("button", { name: "Conferma e salva" });
+    await expect(modal.getByText("3 mancanti")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await modal.screenshot({ path: test.info().outputPath("mancanti-" + width + ".png") });
+    const skip = modal.getByRole("checkbox", { name: /^Non verificato / }).first();
+    await skip.check();
+    await expect(modal.getByText("2 mancanti")).toBeVisible();
+    await modal.getByRole("button", { name: "Prodotti Verificati" }).click();
+    await expect(skip).toBeChecked();
+    await expect(modal.getByRole("status")).toHaveText("3 / 3");
+    await expect(save).toBeEnabled();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("Unità e Quantità AI · scorta esplicita, verifica e conferma atomica", async ({ context, page }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
   let writes = 0;
@@ -51,7 +92,22 @@ test("Unità e Quantità AI · scorta esplicita, verifica e conferma atomica", a
     const save = modal.getByRole("button", { name: "Conferma e salva" });
     await expect(save).toBeDisabled();
     await modal.getByRole("spinbutton", { name: /Scorta/ }).fill("5000");
-    await modal.getByRole("checkbox", { name: "Verificato Impasto" }).check();
+    await expect(modal.getByText("1 mancante")).toBeVisible();
+    const approve = modal.getByRole("checkbox", { name: "Verificato Impasto", exact: true });
+    await modal.getByRole("checkbox", { name: "Non verificato Impasto" }).check();
+    await expect(save).toBeEnabled();
+    await expect(modal.getByRole("button", { name: "Prodotti Verificati" })).toBeDisabled();
+    await modal.getByRole("checkbox", { name: "Non verificato Impasto" }).uncheck();
+    await expect(save).toBeDisabled();
+    await modal.getByRole("button", { name: "Prodotti Verificati" }).click();
+    await expect(approve).toBeChecked();
+    await expect(approve).toHaveCSS("accent-color", "rgb(0, 134, 128)");
+    await expect(modal.getByRole("checkbox", { name: "Non verificato Impasto" })).toHaveCSS("accent-color", "rgb(255, 196, 0)");
+    const unit = await modal.getByRole("combobox").boundingBox();
+    const dose = await modal.getByRole("spinbutton", { name: /Quantità necessaria/ }).boundingBox();
+    expect(unit && dose && Math.abs(unit.y - dose.y) < 2 && unit.x < dose.x).toBe(true);
+    if (width === 1440) expect((await approve.boundingBox())!.x).toBeLessThan(unit!.x);
+    await expect(save).toBeEnabled();
     expect(await modal.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await modal.screenshot({ path: test.info().outputPath("quantita-" + width + ".png") });
     expect(writes).toBe(0);
