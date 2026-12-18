@@ -15,8 +15,8 @@ export function RegistrationPage() {
   return <RestaurantRegistrationScreen api={restaurantOnboardingApi} />;
 }
 
-export function PlatformProvider({ children }: { children: ReactNode }) {
-  return <UnsavedChangesProvider><RestaurantPlatformProvider api={restaurantOnboardingApi}>{children}</RestaurantPlatformProvider></UnsavedChangesProvider>;
+export function PlatformProvider({ actorId, children }: { actorId: string; children: ReactNode }) {
+  return <UnsavedChangesProvider><RestaurantPlatformProvider actorId={actorId} api={restaurantOnboardingApi}>{children}</RestaurantPlatformProvider></UnsavedChangesProvider>;
 }
 
 export function PlatformPage({ section, selected }: { section: PlatformSection; selected?: string }) {

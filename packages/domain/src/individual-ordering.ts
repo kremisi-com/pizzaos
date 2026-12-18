@@ -138,6 +138,8 @@ export interface StoreClientPalette {
 }
 
 export interface IndividualStore {
+  /** Server-owned guard until the copied location and ordering host have been configured. */
+  pendingCopySetup?: true;
   /** Omission on update preserves the saved information; {} clears it. */
   publicInformation?: StorePublicInformation;
   openingHours?: StoreOpeningDay[];

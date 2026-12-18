@@ -7,12 +7,13 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { CommercialControls, type CommercialActions } from "./commercial-controls";
+import { DuplicateStore, type CopyActions } from "./duplicate-store";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
-export interface PlatformActions extends CommercialActions {
+export interface PlatformActions extends CommercialActions, CopyActions {
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
@@ -82,7 +83,7 @@ function successMessage(change: Change) {
     : change.enabled ? "Rinnovo automatico riattivato." : "Disdetta programmata a fine periodo.";
 }
 
-function usePlatformState(api: PlatformActions) {
+function usePlatformState(api: PlatformActions, actorId: string) {
   const [view, setView] = useState<RestaurantPlatformOverview | null>(null);
   const [period, setPeriod] = useState(currentMonth);
   const [dates, setDates] = useState(period);
@@ -188,13 +189,13 @@ function usePlatformState(api: PlatformActions) {
     }
   }
 
-  return { api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
+  return { actorId, api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
 
-export function RestaurantPlatformProvider({ api, children }: { api: PlatformActions; children: ReactNode }) {
-  const state = usePlatformState(api);
+export function RestaurantPlatformProvider({ api, children, actorId }: { actorId: string; api: PlatformActions; children: ReactNode }) {
+  const state = usePlatformState(api, actorId);
   return <PlatformContext.Provider value={state}>{children}</PlatformContext.Provider>;
 }
 
@@ -297,7 +298,7 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
 }
 
 function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
-  const { api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
+  const { actorId, api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
@@ -380,6 +381,7 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
         required disabled={disabled} /></label>
       <Button type="submit" disabled={disabled}>Pubblica pizzeria</Button>
     </form>}
+    {detail.storeId && <DuplicateStore actorId={actorId} key={JSON.stringify([actorId, detail.storeId])} storeId={detail.storeId} api={api} disabled={disabled} refresh={refresh} />}
     {detail.registrationId && <RestaurantInvoices invoices={detail.invoices} />}
     {detail.storeId && <Link className={styles.primaryLink}
       href={`/operazioni?${new URLSearchParams({ sede: detail.storeId })}`}>Entra nella pizzeria</Link>}

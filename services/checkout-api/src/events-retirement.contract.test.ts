@@ -14,7 +14,7 @@ function fixture(authenticated: boolean) {
     stores: async () => [], catalog: unused, quote: unused, checkout: unused, operatorQuote: unused, operatorOrder: unused, operatorContact: unused, recoverOperatorOrder: unused,
     orders: async () => [], reconcile: unused, action: unused, notes: unused,
     additionQuote: unused, additions: unused, searchStoreAddresses: async () => [],
-    saveStore: unused, invite: async () => {}, events, tick: async () => {}, reconcileJob: unused,
+    duplicateStore: unused, saveStore: unused, invite: async () => {}, events, tick: async () => {}, reconcileJob: unused,
   };
   const service: OrderingService = inferred;
   return {

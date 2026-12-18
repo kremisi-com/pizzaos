@@ -48,6 +48,7 @@ export interface OrderingState {
   events: LegacyOrderingEvent[];
   cursor: number;
   menuDrafts?: Record<string, { revision: number; drafts: MenuDraft[] }>;
+  storeCopyReceipts?: Record<string, { fingerprint: string; storeId: string; name: string }>;
   inventoryReceipts?: Record<string, import("./inventory-import").InventoryReceiptRecord>;
   demoMenuReceipts?: Record<string, { storeId: string; fingerprint: string; receipt: MenuImportReceipt }>;
   foodPreferences?: Record<string, FoodPreferences>;
@@ -128,6 +129,7 @@ export interface SandboxOrderKey {
 }
 
 export interface OrderingService {
+  duplicateStore(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").StoreCopyRequest): Promise<import("@pizzaos/domain").StoreCopyResult>;
   operationalBoard?: OperationalBoardService;
   customerClassification?: {
     classification(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;

@@ -67,7 +67,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       session: async actor => ({ actor, superadmin, storeIds: operator ? ["roma"] : [] }),
       stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected, additionQuote: unexpected,
       additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
-      searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
+      searchStoreAddresses: unexpected, duplicateStore: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
     };
     const authorization = createMcpIdentity({ pool, auth, adminOrigin: issuer, resource, authSecret, service });
     verify = authorization.verify;

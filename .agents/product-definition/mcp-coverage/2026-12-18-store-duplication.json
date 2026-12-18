@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Duplicazione sede dal SuperAdmin",
+      "reason": "Il SuperAdmin confronta la sede di origine e sceglie i contenuti da trasferire nel pannello. Le configurazioni successive usano i contratti MCP esistenti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/layout.tsx",
+          "digest": "15ae12ee801a06a8b04d6bd58fda1ccdb2e3a6365acbd8cc4c91a39969b470e9"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "79fa043438bc27de82a69426c94c08bdf157bcbce42f7150031487903ac888a0"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-access.ts",
+          "digest": "dc640d53abcd99837bb645d4d1b47936fae2a4c7d1965a29b70f89bdf6d9bc75"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "8ed5d9e874b516f00e69dc4c912808c47c43d471024deb89599792b846a77c02"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.module.css",
+          "digest": "b3b61ced1d648c8dde9dce6944ec8d0863471352258c04772ad85c2392ba32a2"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.tsx",
+          "digest": "67a7fa9bdf49b78b768f99394028c5e54df183ce2c75b0fe6777341c74f5efb7"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "22f14594beec49649c64b93725fcfc81ef94487a5e01ea3329487001281325dd"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "4d6cbc90095b7c04810bd62e95f59ca13ce73067f49a50162fdd472568486f26"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "56fe48a9beb16dfc03d9c8b35af46178327cf2c5b07fa09f7d288831ab02a9a5"
+        },
+        {
+          "path": "packages/domain/src/store-duplication.ts",
+          "digest": "c01d8a70836c8273b995985117333eefd24cf2d848f3a7a8dfe2ac7b9483f9b2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "d6e7b653ba393a09840aceb0dbbda5cd3314ae25d4f3f6414e59768606915176"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "e2e02cd4b8d927b23f14a3c111aca4b6a26f7e497ede7dad95bcd9858822d0a8"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "2b1a4d58450a51beb935ad22496ba1bca7343a3460cb61d9f7dd855fef9368e5"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "cb309d312d9de0c1aad6b5907c248113096ed8afed652113876dbf9b4269af2d"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "262770e6dc68b848703d6a054072db24710aa13c1236fc6d9ea8185584b13fef"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "e21f9894a0a76036f9afd799bf61792908225a6b3af4939b002aaee6a792361b"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "9085a23daa3692b856e44581aed9f9d108f17b6483eb517cb2d5551ebaca75fa"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
+          "digest": "adfb8ab22a06f9c068f5d71d9898117fc7ca12b86d5da533f919fb13dbebb9f0"
+        },
+        {
+          "path": "services/checkout-api/src/store-duplication.ts",
+          "digest": "abd7e5a088a18d52560588a739cb42a8215921e198640ee75416098f6d2d1097"
+        }
+      ]
+    }
+  ]
+}

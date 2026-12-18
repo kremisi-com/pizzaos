@@ -24,7 +24,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     classification: ["read", "write"],
     "store-offers": ["read", "write", "activate"],
     identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs", "boundaries"],
-    store: ["catalog", "menu-read", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "image", "image-upload", "invite", "site-visibility"],
+    store: ["catalog", "menu-read", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "image", "image-upload", "invite", "site-visibility", "duplicate"],
     pricing: ["quote", "preflight", "cart-prices"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     "operational-board": ["read", "setup", "settings", "work", "depart", "reschedule"],
     orders: ["history"], "group-context": ["context", "assert-individual", "create", "join", "transfer", "leave", "link"],
@@ -83,7 +83,7 @@ export function orderingResources(materialized: MaterializedOrdering): OrderingR
       add({ namespace: "ordering-rider-list", id: storeId });
     }
     const awarding = selection.kind === "customer-of-month" && selection.operation === "award";
-    add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save"].includes(selection.operation) ? "exclusive" : "shared");
+    add(mapRef("storeOffers", storeId), awarding || selection.kind === "store-offers" && selection.operation === "write" || selection.kind === "store" && ["publish", "save", "duplicate"].includes(selection.operation) ? "exclusive" : "shared");
     add({ namespace: "ordering-access", id: storeId }, selection.kind === "store" && selection.operation === "invite" ? "exclusive" : "shared");
     add({ namespace: "ordering-promotion-configuration", id: storeId }, awarding || selection.kind === "promotions" && ["save-program", "save-coupon", "automatic-coupon"].includes(selection.operation) ? "exclusive" : "shared");
     if (selection.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId) add({ namespace: "ordering-customer-completion", id: compositeId(storeId, selection.customerId) });

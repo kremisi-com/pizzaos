@@ -2,6 +2,14 @@
 
 F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Connect e abilitazione agli ordini. L'admin gestisce il percorso del titolare, il lavoro sulla singola sede e la dashboard della piattaforma.
 
+## Duplicazione da Pizzerie
+
+Nel dettaglio della sede il SuperAdmin usa **Duplica sede**, controlla i conteggi e indica il nuovo nome. Menu e prezzi comprende ricette, varianti e ingredienti senza giacenze. Foto e Promozioni dipendono dal menu. Senza foto vengono escluse anche le immagini delle offerte. Orari e capacità comprende la settimana ordinaria senza deroghe. Zone di consegna e Logo e colori sono separati. Senza marchio personalizzato si applica PizzaOS.
+
+La copia contiene solo il pubblicato. Non trasferisce contatti, accessi, storico, ordini, fatturazione, credenziali, indirizzo o sottodominio. Resta a ordini sospesi fino alla configurazione di indirizzo e sottodominio e all'attivazione esplicita. Una sorgente cambiata richiede una nuova anteprima. Le immagini mancanti annullano l'intera scrittura. In caso di risposta incerta, **Verifica esito** recupera la ricevuta per account e sede nella stessa scheda. Se assente, **Riprova** riutilizza la richiesta.
+
+Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test.ts` e `restaurant-onboarding-ui.contract.test.tsx`. La duplicazione è riservata al pannello.
+
 ## Registrazione, canone e configurazione
 
 1. Il titolare apre il link diretto `/registrazione` sull'host admin e verifica l'email con Google o magic link. Invia nome, cognome, telefono, nome e indirizzo della pizzeria. Lo stesso account ritrova la propria registrazione dopo un nuovo accesso. Ogni registrazione e ogni canone corrispondono a una sede, anche quando il medesimo titolare ne gestisce più di una.
