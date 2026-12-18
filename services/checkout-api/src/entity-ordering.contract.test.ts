@@ -295,11 +295,18 @@ describe('writer commerciale canonico per entità', () => {
     expect(await purgeOrderNotes(pool)).toBe(0);
     await complete(a.service, order.id);
     expect(await purgeOrderNotes(pool)).toBe(0);
-    await pool.query(`UPDATE ordering_entity_records SET document=jsonb_set(document,'{value,operatorEdits}',
-      jsonb_build_array(jsonb_build_object('previous',document#>'{value,quote}','production',
-        jsonb_build_object('work',jsonb_build_array(jsonb_build_object('items',jsonb_build_array(
-          jsonb_build_object('id',order_id||':0','productId','product-1','instructions',jsonb_build_array('CANARY-line','Senza olive')))))))))
-      WHERE namespace='ordering-orders' AND order_id=$1`, [order.id]);
+    const edit = (notes: string, instructions: string[], requestIds: string[] = []) => ({
+      previous: { lines: [{ productId: 'product-1', notes, composition: { choices: [{ name: 'Senza olive' }] } }] },
+      production: { work: [{ requestIds, items: [{ id: order.id + ':0', productId: 'product-1', instructions }] }] }
+    });
+    const edits = [
+      edit('CANARY-line', ['CANARY-line', 'Senza olive'], ['ready:first']),
+      edit('Senza olive', ['Senza olive', 'Senza olive']),
+      edit('', ['Senza olive']),
+      edit('', ['CANARY-line', 'Senza olive'], ['ready:first'])
+    ];
+    await pool.query(`UPDATE ordering_entity_records SET document=jsonb_set(document,'{value,operatorEdits}', $2::jsonb)
+      WHERE namespace='ordering-orders' AND order_id=$1`, [order.id, JSON.stringify(edits)]);
     await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '168 hours'");
     const key = { storeId: 'A', orderId: order.id };
     await expect(orderNoteHold(pool, { ...key, storeId: 'B', action: 'hold' })).rejects.toThrow();
@@ -316,8 +323,9 @@ describe('writer commerciale canonico per entità', () => {
     expect(replay.order).toMatchObject({ id: order.id, status: 'completed', notes: '', quote: { totalCents: order.quote.totalCents } });
     expect(await copies()).toEqual([]);
     expect(replay.order).not.toHaveProperty('operatorEdits');
-    const history = await pool.query("SELECT document#>'{value,operatorEdits,0,production,work,0,items,0,instructions}' AS instructions FROM ordering_entity_records WHERE namespace='ordering-orders' AND order_id=$1", [order.id]);
-    expect(history.rows[0].instructions).toEqual(['Senza olive']);
+    const history = await pool.query("SELECT document#>'{value,operatorEdits}' AS edits FROM ordering_entity_records WHERE namespace='ordering-orders' AND order_id=$1", [order.id]);
+    expect(history.rows[0].edits).toHaveLength(4);
+    for (const version of history.rows[0].edits) expect(version.production.work[0].items[0].instructions).toEqual(['Senza olive']);
     expect(payment.create).not.toHaveBeenCalled();
     expect(payment.refund).not.toHaveBeenCalled();
   });

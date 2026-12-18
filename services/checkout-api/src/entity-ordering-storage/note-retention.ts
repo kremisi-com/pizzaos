@@ -14,21 +14,24 @@ type Row = { namespace: string; id: string; document: JsonDocument };
 function scrubProduction(order: ProductionOrder) {
   let changed = false;
   const versions = [...(order.operatorEdits ?? []).map(edit => ({ quote: edit.previous, production: edit.production })), order];
+  const receipts = new Map<string, ProductionOrder["quote"]>();
   for (const version of versions) {
-    for (const work of version.production?.work ?? []) for (const item of work.items) {
-      const [index, stepIndex] = item.id.slice(order.id.length + 1).split(":").map(Number);
-      // Finished batches can be retained across operator edits.
-      const candidates = versions.flatMap(({ quote }) => {
-        const line = quote.lines[index];
+    for (const work of version.production?.work ?? []) {
+      // A completed batch can survive an edit. Its first receipt identifies
+      // the original quote even when a later line reuses the same index.
+      const receipt = work.requestIds.find(key => key.startsWith("ready:"));
+      if (receipt && !receipts.has(receipt)) receipts.set(receipt, version.quote);
+      const source = receipt ? receipts.get(receipt)! : version.quote;
+      for (const item of work.items) {
+        const [index, stepIndex] = item.id.slice(order.id.length + 1).split(":").map(Number);
+        const line = source.lines[index];
         const step = line?.composition?.mealSteps?.[stepIndex];
-        if (!line || (step?.productId ?? line.productId) !== item.productId) return [];
+        if (!line || (step?.productId ?? line.productId) !== item.productId) throw new Error("Missing production source");
         const prefix = [line.notes, step?.notes].filter(Boolean);
-        return prefix.every((text, i) => item.instructions[i] === text) ? [prefix.length] : [];
-      });
-      const length = Math.max(0, ...candidates);
-      if (length) {
-        item.instructions.splice(0, length);
-        changed = true;
+        if (prefix.length && prefix.every((text, i) => item.instructions[i] === text)) {
+          item.instructions.splice(0, prefix.length);
+          changed = true;
+        }
       }
     }
   }
