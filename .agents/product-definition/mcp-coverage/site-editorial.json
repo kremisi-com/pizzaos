@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Gestione editoriale della landing",
+      "reason": "Solo superadmin Codex con consenso esplicito, senza contatti commerciali o note.",
+      "coverage": "exposed",
+      "tools": [
+        "site_read",
+        "site_history",
+        "site_save",
+        "site_restore",
+        "site_publish",
+        "site_image_upload"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/http.ts",
+          "digest": "1606c7a0a31251ca17de83f605a317a06f27667c891f6d3bc80a466475809167"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "5487271d073f9e641f23cbe639ed953fd9115011bf975f992288f0a0c5742e11"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "cd6bae879ebb5b3e448223a3167a7d5599d110bcdb24e0c2e44b12461cb2a3a0"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/registry.ts",
+          "digest": "aea5b8d690596d5f8d1647a0e8a44438ea5945faee2f26af7cbe081c6723b8ba"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "396edf60030cb1055025ebaacf8080e7733ab774e418f62b971bc75b13c21799"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/editorial.ts",
+          "digest": "0359b8e1267851668cc1e6d899eada1b8bad8e7af3d06bfb39f7fcc522fa8b9c"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "e32ddf5cc6a5c3ef96208b2133eb6775387e82d28656704f4d33161b9ffa27f3"
+        }
+      ]
+    },
+    {
+      "feature": "Priorità locali del confronto",
+      "reason": "Regole di presentazione del confronto separate dai contenuti modificabili con site_save.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/commercial.tsx",
+          "digest": "ac606787a105a0ea5ff5771f6c39507bc580682833e1928f0f06f496eb1d3b77"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/comparison-priorities.json",
+          "digest": "a1ab0b2cc85f55cf2face888b4c08ca6685523098cddad23d7ea085c34a15890"
+        }
+      ]
+    }
+  ]
+}

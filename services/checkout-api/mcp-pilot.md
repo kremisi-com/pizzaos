@@ -79,3 +79,14 @@ Comandi di verifica locale nel [registro di copertura](../../.agents/product-def
 `store_sandbox_activate` e `storefront_sandbox_verify` sono abilitati sul runtime MCP test quando PostgreSQL conferma come database effettivo `pizzaos_test` o `pizzaos_individual_test`. L’apertura richiede il sottodominio verificato, il menu pubblicato, le promozioni dichiarate e almeno una fascia prenotabile. Gli strumenti di apertura e verifica non dipendono dagli account del collaudo.
 
 Per esporre gli strumenti di ordine, configura `PIZZAOS_MCP_TEST_CUSTOMER_EMAIL` e `PIZZAOS_MCP_TEST_CUSTOMER_PHONE` per un account Auth.js dedicato. Per consegna e completamento rider configura anche `PIZZAOS_MCP_TEST_RIDER_EMAIL` con un secondo account dedicato. Entrambi gli account devono essere privi di permessi operatore. Il collaudo usa la chiave Stripe test già configurata e un PaymentMethod di test lato server. Le credenziali e i segreti del checkout restano sul server. L’apertura può essere verificata senza sessione. La lettura dello storico sotto l’identità di test è una verifica funzionale separata da un login cliente, rider o dalla verifica visiva via browser. [Test code Stripe](https://docs.stripe.com/testing#test-code) · [Procedura di import](../../.agents/skills/pizzaos-import-pizzeria/SKILL.md#collaudo-sandbox-delle-sedi-pilota).
+
+## Accesso editoriale della landing
+
+Solo Codex con nuovo consenso facoltativo di un superadmin ancora autorizzato. Ogni richiesta verifica sessione e concessione. Nessun accesso a contatti, note, metriche o strumenti cliente.
+
+- site_read legge bozza, pubblicazione o una revisione immutabile. site_history elenca le revisioni con cursore.
+- site_save applica alla revisione indicata una lista di modifiche di campi con percorso esplicito. Omissione conserva il valore. La rimozione è esplicita, null è ammesso solo per i valori nullable del contratto. Ogni modifica contiene path (lista di chiavi e indici stringa) e valueJson (valore serializzato) oppure remove=true. Per cambiare ordine o lunghezza sostituire la lista. Le liste conservano l'ordine. Il servizio valida il documento risultante e unisce solo variazioni compatibili sotto lo stesso lock del pannello.
+- site_restore richiede revisione da recuperare e revisione della bozza corrente. site_publish richiede conferma esplicita e revisioni esatte di bozza e pubblicazione. Una transazione per operazione. Nessuna pubblicazione implicita.
+- site_image_upload registra una sola immagine pubblica per contenuto, dopo validazione e ricodifica. Inserire l'URL nella bozza separatamente.
+
+Prima di pubblicare confrontare tutta la bozza con il pubblicato e ottenere autorizzazione per tutte le differenze. In caso di timeout, cambio sessione o risposta tardiva conservare la bozza, rileggere con site_read e confrontare prima di riprovare. Non sostituire automaticamente le revisioni attese. Confermare il successo solo dopo riscontro coerente.

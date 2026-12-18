@@ -6,7 +6,7 @@ Il CMS in /v1/pilot/platform/site è riservato alle email super admin della conf
 
 La console restituisce la prima pagina di storico e contatti. Le pagine successive richiedono il cursore before su /history o /leads. Stato e note del contatto sono protetti dalla revisione del record. In caso di timeout rileggere i dati prima di riprovare. Ogni richiesta pubblica ha una chiave di idempotenza e lo stesso identificativo con dati diversi genera conflitto. L’attribuzione è indicativa e non conferisce diritti. La registrazione è contata nella transazione di creazione, gli incassi derivano dai documenti saldati aggregati per registrazione.
 
-Test PostgreSQL e percorsi HTTP in ../site-cms.contract.test.ts. Nessun tool MCP aggiunto.
+Test PostgreSQL e percorsi HTTP in ../site-cms.contract.test.ts. Il [contratto editoriale MCP](../../mcp-pilot.md#accesso-editoriale-della-landing) riusa lo stesso servizio per Codex con consenso e superadmin. Non espone contatti commerciali, note, autori o metriche.
 
 ## Contatti pubblici
 

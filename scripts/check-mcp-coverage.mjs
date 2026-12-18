@@ -1,3 +1,4 @@
+import { scope } from "./change-scope.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -72,7 +73,10 @@ function productChanges(base) {
     const valid = validateDecisions(path, document);
     return changedPaths.has(path) ? valid : [];
   });
-  return { changes, decisions };
+  // Exemption applies only to a clean, committed, classified diff.
+  const isolated = !git(["status", "--porcelain", "--untracked-files=normal"]).trim() &&
+    scope(git(["rev-parse", base]).trim(), git(["rev-parse", "HEAD"]).trim()) !== "full";
+  return { changes: isolated ? [] : changes, decisions };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

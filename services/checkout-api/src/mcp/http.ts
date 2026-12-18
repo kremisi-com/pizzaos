@@ -1,3 +1,4 @@
+import { editorialInputs, type createSiteEditor } from "../site-cms";
 import { unit, importInput, importPreview, inventoryList, quantity, receiptSchema } from "../inventory-import";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -22,6 +23,7 @@ import { PilotAnalyticsError, type PilotAnalyticsService } from "../analytics";
 import { analyticsOutput, analyticsProductsQuery, analyticsQuery } from "./analytics-schema";
 
 export interface PizzaOsMcpOptions {
+  editor?: ReturnType<typeof createSiteEditor>;
   resource: string;
   issuer: string;
   buildRevision?: string;
@@ -117,7 +119,7 @@ async function verifyStorefront(options: PizzaOsMcpOptions, state: Awaited<Retur
   return { url, ...input, slots, acceptingCards: menu.data.acceptingCards ?? null };
 }
 
-type McpActor = IndividualActor & { mcpStoreId?: string };
+type McpActor = IndividualActor & { mcpStoreId?: string; editorial?: boolean };
 
 export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor, request?: Pick<FastifyRequest, "id" | "log">) {
   const server = new McpServer({ name: MCP_SERVER_NAME, version: MCP_VERSION });
@@ -135,7 +137,7 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
     handle: (args: z.output<S>, permissions: Awaited<ReturnType<typeof session>>) => Promise<object>, imageResult?: (args: z.output<S>) => Promise<ImageContent>) {
     const definition = MCP_TOOLS[name];
     server.registerTool(name, { description: definition.description, inputSchema: inputSchema as z.ZodObject, outputSchema: outputSchema as z.ZodObject,
-      annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "storefront_verify" || name === "storefront_sandbox_verify" || name === "store_sandbox_activate" || name === "sandbox_order_pay" || name === "store_address_search" || name === "image_generation_start" } },
+      annotations: { readOnlyHint: !definition.mutates, openWorldHint: name === "site_publish" || name === "site_image_upload" || name === "storefront_verify" || name === "storefront_sandbox_verify" || name === "store_sandbox_activate" || name === "sandbox_order_pay" || name === "store_address_search" || name === "image_generation_start" } },
     async (raw: unknown): Promise<CallToolResult> => {
       let stockTarget: { storeId: string; ingredientId: string } | undefined;
       const traceStock = (code: string) => {
@@ -175,13 +177,27 @@ export function makePizzaOsMcpServer(options: PizzaOsMcpOptions, actor: McpActor
     });
   }
 
+  const editor = actor.editorial === true && !actor.mcpStoreId ? options.editor : undefined;
+  if (editor) {
+    const state = z.strictObject({ draftRevision: revision, publishedRevision: revision });
+    register("site_read", editorialInputs.read, state.extend({ revision, content: z.record(z.string(), z.json()) }),
+      input => editor.read(actor.email, input));
+    register("site_history", editorialInputs.history, z.strictObject({
+      history: z.array(z.strictObject({ revision, createdAt: z.string() })), historyCursor: revision.optional(),
+    }), input => editor.history(actor.email, input));
+    register("site_save", editorialInputs.save, state, input => editor.save(actor.email, input));
+    register("site_restore", editorialInputs.restore, state, input => editor.restore(actor.email, input));
+    register("site_publish", editorialInputs.publish, state, input => editor.publish(actor.email, input));
+    register("site_image_upload", editorialInputs.image, z.strictObject({ url: z.string() }), input => editor.image(actor.email, input));
+  }
+
   register("capabilities", z.strictObject({ storeId: id.optional() }), z.looseObject({ version: z.string(), tools: z.array(z.json()), panel: z.array(z.string()) }),
     async (input, current) => {
       const allowed = Boolean(input.storeId && (current.superadmin || current.storeIds.includes(input.storeId)));
       if (input.storeId && !allowed) forbidden();
       const store = input.storeId && allowed ? await service.catalog(input.storeId, actor) : undefined;
       return { version: MCP_VERSION, buildRevision: options.buildRevision ?? null, environment: "test",
-        tools: MCP_TOOL_NAMES.map(name => ({
+        tools: MCP_TOOL_NAMES.filter(name => editor || MCP_TOOLS[name].dependsOn !== "editor").map(name => ({
           name, permission: MCP_TOOLS[name].permission,
           available: supported(options, name) && (current.superadmin || MCP_TOOLS[name].permission === "operator")
             && !(store?.acceptingOrders && !name.startsWith("sandbox_") && name !== "menu_update_published" && !name.startsWith("inventory_")

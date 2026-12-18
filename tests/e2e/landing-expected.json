@@ -1,0 +1,19 @@
+{
+  "orders": [
+    "Ordini programmati e online",
+    "Ordini illimitati",
+    "Ordini telefonici e al banco",
+    "Pagamenti digitali"
+  ],
+  "bottom": 18,
+  "right": 18,
+  "delays": [
+    120,
+    260,
+    780,
+    780,
+    240,
+    420,
+    620
+  ]
+}

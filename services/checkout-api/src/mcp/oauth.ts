@@ -125,10 +125,10 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       return token.totalLifetime() < 365.25 * 24 * 60 * 60 && token.ttlPercentagePassed() >= 70;
     },
     loadExistingGrant(ctx) {
-      // ChatGPT must select and consent to a seat on every new authorization.
+      // Require a fresh store choice for ChatGPT and an independent editorial choice for Codex.
       const clientId = ctx.oidc.client?.clientId;
       const id = ctx.oidc.result?.consent?.grantId
-        || (clientId && clientId !== chatGptClientId ? ctx.oidc.session?.grantIdFor(clientId) : undefined);
+        || (clientId && clientId !== chatGptClientId && clientId !== codexClientId ? ctx.oidc.session?.grantIdFor(clientId) : undefined);
       return id ? ctx.oidc.provider.Grant.find(id) : undefined;
     },
     async revokeGrantPolicy(ctx) {
@@ -257,6 +257,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     if (details.prompt.name !== "consent" || details.session?.accountId !== actor.id) {
       return finish({ error: "access_denied" }, false);
     }
+    const editorial = !customer && clientId === codexClientId && (await service.session(actor)).superadmin;
     if (request.method === "GET") {
       // Un form nativo con no-referrer invierebbe Origin: null.
       // Chrome applica form-action anche al redirect del POST. Il provider ha già validato il callback.
@@ -267,10 +268,14 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       const consentPolicy = callback ? pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${callback}`) : pagePolicy;
       return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")
         .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName,
-          !customer && clientId === chatGptClientId ? await consentStores(actor) : undefined, customer));
+          !customer && clientId === chatGptClientId ? await consentStores(actor) : undefined, customer, editorial));
     }
     const body = typeof request.body === "string" ? new URLSearchParams(request.body) : new URLSearchParams();
     if (body.getAll("decision").length !== 1 || body.get("decision") !== "allow") {
+      return finish({ error: "access_denied" }, false);
+    }
+    const consent = body.getAll("editorial");
+    if (consent.length && (!editorial || consent.length !== 1 || consent[0] !== "allow")) {
       return finish({ error: "access_denied" }, false);
     }
     const sessionId = auth.sessionId(request);
@@ -292,7 +297,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       return returnTo ? reply.code(303).redirect(returnTo) : reply.code(409).send();
     }
     const grantId = await grant.save();
-    await bindingAdapter.upsert(grantId, { accountId: actor.id, sid: sessionId, grantId }, ttl.refresh + ttl.access);
+    await bindingAdapter.upsert(grantId, { accountId: actor.id, sid: sessionId, grantId, ...(editorial && consent.length === 1 ? { editorial: true } : {}) }, ttl.refresh + ttl.access);
     return finish({ consent: { grantId } }, true);
   }
 
@@ -348,11 +353,18 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     app.post(`${path}/interaction/:uid`, { bodyLimit: 1024 }, interaction);
   }
 
-  async function verify(token: string): Promise<IndividualActor | null> {
+  async function verify(token: string): Promise<(IndividualActor & { editorial?: boolean }) | null> {
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
     const access = await provider.AccessToken.find(token);
     if (!access || !access.isValid || !clientNames.has(access.clientId) || access.aud !== resource || !access.scope?.split(" ").includes(scope)) return null;
-    return !customer && access.clientId === chatGptClientId ? dotActor(access.grantId, access.accountId) : liveActor(access.grantId, access.accountId);
+    if (!customer && access.clientId === chatGptClientId) return dotActor(access.grantId, access.accountId);
+    const actor = await liveActor(access.grantId, access.accountId);
+    if (actor && !customer && access.clientId === codexClientId) {
+      const binding = await bindingAdapter.find(access.grantId);
+      if (binding?.accountId === actor.id && binding.editorial === true && (await service.session(actor)).superadmin)
+        return { ...actor, editorial: true };
+    }
+    return actor;
   }
   return { issuer: issuer.origin, verify, register };
 }

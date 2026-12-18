@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { classify, scope } from "./change-scope.mjs";
+
+const css = { mode: "100644", oldMode: "100644", status: "M",
+  path: "apps/landing/src/features/showcase/showcase.css", before: " bottom: 80px;", source: " bottom: 18px;" };
+test("landing e priorità locali", () => {
+  assert.equal(classify([css]), "landing");
+  const priority = { ...css, path: css.path.replace("showcase.css", "comparison-priorities.json") };
+  assert.equal(classify([{ ...priority, source: '[["f1"],[],[],[],[]]' }]), "landing");
+  assert.equal(classify([{ ...priority, source: '[["f1"],["f1"],[],[],[]]' }]), "full");
+});
+test("differenze miste, sconosciute, pericolose o incerte", () => {
+  for (const path of ["pnpm-lock.yaml", ".github/workflows/pilot-web.yml", "scripts/change-scope.mjs",
+    "packages/domain/src/index.ts", "apps/client/src/features/checkout/checkout.module.css", "api.sql",
+    "apps/landing/src/features/showcase/commercial.tsx"]) assert.equal(classify([css, { ...css, path }]), "full");
+  for (const patch of [{ status: "D" }, { status: "A" }, { mode: "120000" }, { mode: "100755" },
+    { source: "@import 'x';" }, { source: "background:url(x)" }, { source: "body * { pointer-events:none !important; }" }]) assert.equal(classify([{ ...css, ...patch }]), "full");
+  assert.equal(scope("bad", "bad"), "full");
+  assert.equal(classify([]), "full");
+});
+test("solo decorazioni demo isolate", () => {
+  for (const app of ["admin", "client"]) {
+    const demo = { ...css, path: "apps/" + app + "/src/composition/demo-banner.module.css", before: ".banner {\n  padding: 12px 12px;\n}", source: ".banner {\n  padding: 10px 12px;\n}" };
+    assert.equal(classify([demo]), app);
+    assert.equal(classify([{ ...demo, before: demo.before.replace(".banner", ".demoBody"),
+      source: demo.source.replace(".banner", ".demoBody") }]), "full");
+    assert.equal(classify([css, demo]), "full");
+    assert.equal(classify([{ ...demo, source: "display: none;" }]), "full");
+  }
+});
+
+test("il controllo aggregato richiede successi separati", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../.github/workflows/mcp-contract.yml", import.meta.url), "utf8");
+  for (const name of ["changes", "web", "api", "dependencies"]) {
+    assert.ok(source.split(/\r?\n/).some(line =>
+      line.trim() === 'test "$' + '{{ needs.' + name + '.result }}" = success'));
+  }
+});
+
+test("ammette solo valori di prova pertinenti, senza ridurre il numero di asserzioni", () => {
+  const expected = { orders: ["Titolo A", "Titolo B", "Titolo C", "Titolo D"], delays: [1,2,3,4,5,6,7], bottom: 18, right: 18 };
+  const entry = patch => ({ ...css, path: "tests/e2e/landing-expected.json", before: JSON.stringify(expected),
+    source: JSON.stringify({ ...expected, ...patch }) });
+  assert.equal(classify([css, entry({ bottom: 21 })]), "landing");
+  for (const patch of [{ orders: [] }, { delays: [] }, { bottom: -1 }, { skip: true }])
+    assert.equal(classify([css, entry(patch)]), "full");
+});

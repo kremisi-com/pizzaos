@@ -73,15 +73,59 @@ function matches(state, expected) {
   return bindings.every(([key, project]) => state[key] && state[key] === expected[project.name]);
 }
 
+// Source is the immutable artifact of the exact successful Actions run/attempt.
+export function readLedger(text, sha, release) {
+  const rows = text.trim().split("\n").map(line => JSON.parse(line));
+  const last = rows.at(-1);
+  const after = rows.findLast(row => row.phase === "dopo")?.values;
+  if (last?.phase !== "verificata" || last.values.sha !== sha || !after || !matches(after, after))
+    throw new Error("Registro di rilascio incompleto.");
+  // Pre-selective releases recorded all nine IDs with a single SHA and attempt.
+  const deployments = last.values.deployments ?? pilotProjects.map(p => ({
+    projectId: p.id, id: after[p.name], sha, release
+  }));
+  if (deployments.length !== pilotProjects.length || !deployments.some(d => d.sha === sha && d.release === release) ||
+    !pilotProjects.every(p => deployments.some(d => d.projectId === p.id && d.id === after[p.name]
+      && /^dpl_[a-zA-Z0-9]+$/.test(d.id) && /^[a-f0-9]{40}$/.test(d.sha) && /^\d+-\d+$/.test(d.release))))
+    throw new Error("Registro di rilascio non valido.");
+  return { sha, deployments };
+}
+
+// Recovery must explicitly identify a reconciled baseline, destination and expiry.
+// It cannot authorize scoped deployments, partial releases or a changed main.
+export function recoveryLedger(raw, event, scope, head, now = Date.now()) {
+  const { candidate, expires, sha, release, after, deployments } = JSON.parse(raw);
+  if (event !== "workflow_dispatch" || scope !== "full" || head !== candidate ||
+    !Number.isSafeInteger(expires) || expires <= now || expires > now + 3600000 ||
+    !Array.isArray(deployments) || !deployments.every(d => d.sha === sha && d.release === release))
+    throw new Error("Recupero non autorizzato.");
+  return readLedger(JSON.stringify({ phase: "dopo", values: after }) + "\n" +
+    JSON.stringify({ phase: "verificata", values: { sha, deployments } }), sha, release);
+}
+
 export async function verifyBaseline(ports) {
   const before = await snapshot(ports.get);
   await ports.record("prima", before);
   if (!matches(before, before)) throw new Error("Riconciliare i domini prima di pubblicare.");
   const baseline = await Promise.all(pilotProjects.map(project => ports.inspect(before[project.name])));
-  const previous = baseline[0].sha;
-  if (!/^[a-f0-9]{40}$/.test(previous) || !baseline.every((d, i) =>
-    d.id === before[pilotProjects[i].name] && d.teamId === pilotTeam && d.projectId === pilotProjects[i].id &&
-    d.release === baseline[0].release && d.ready && d.target === "production" && d.sha === previous)) throw new Error("Versione precedente incoerente.");
+  const previous = ports.previous?.sha ?? baseline[0].sha;
+  if (!/^[a-f0-9]{40}$/.test(previous) || !baseline.every((d, i) => {
+    const project = pilotProjects[i];
+    const expected = ports.previous?.deployments.find(item => item.projectId === project.id);
+    return d.id === before[project.name] && d.teamId === pilotTeam && d.projectId === project.id &&
+      d.ready && d.target === "production" && /^[a-f0-9]{40}$/.test(d.sha) &&
+      (ports.previous ? expected && expected.id === d.id && expected.sha === d.sha && expected.release === d.release
+        : d.release === baseline[0].release && d.sha === previous);
+  })) throw new Error("Versione precedente incoerente.");
+  if (ports.plan) {
+    if (ports.plan.base !== previous) throw new Error("Base non verificata.");
+    for (const [i, project] of pilotProjects.entries()) {
+      if (project.directory === "apps/" + ports.plan.app) continue;
+      const saved = ports.plan.reuse[project.name];
+      if (saved && saved.id !== baseline[i].id) throw new Error("Deployment cambiato.");
+      ports.plan.reuse[project.name] = baseline[i];
+    }
+  }
   await ports.record("precedente", { sha: previous });
   return before;
 }
@@ -103,7 +147,8 @@ export async function monitoredPublish(manifest, ports) {
     if (!matches(after, candidate)) throw new Error("Pubblicazione incompleta.");
   }
   if (await ports.currentSha() !== manifest.sha) throw new Error("Main avanzato durante la promozione.");
-  await ports.record("verificata", { sha: manifest.sha });
+  await ports.record("verificata", { sha: manifest.sha,
+    deployments: manifest.deployments.map(({ projectId, id, sha, release }) => ({ projectId, id, sha, release })) });
 }
 
 if (import.meta.main) {

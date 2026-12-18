@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOrderingAuth } from "./auth-runtime";
 import { databaseSchemaSql } from "./database-schema/schema";
 import { buildOrderingApp } from "./http-app";
@@ -42,6 +42,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
   let verifyCustomer: ReturnType<typeof createMcpIdentity>["verify"];
   let actorId: string;
   let operator = true;
+  let superadmin = false;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString: databaseUrl });
@@ -50,13 +51,19 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     await pool.query(await databaseSchemaSql());
     const account = await pool.query<{ id: number }>("INSERT INTO users(name,email) VALUES('Operatore','mcp-test@example.test') RETURNING id");
     actorId = String(account.rows[0].id);
+  });
+
+  // Keep the production rate limit, isolating the browser traffic of each scenario.
+  beforeEach(async () => {
+    operator = true;
+    superadmin = false;
     const auth = createOrderingAuth({
       pool, secret: authSecret, proxySecret, origins: [issuer, customerIssuer], emailFrom: "fixture@example.test",
       googleClientId: "test-google-id", googleClientSecret: "test-google-secret", smtpUrl: "smtp://127.0.0.1:0"
     });
     const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
     const service: OrderingService = {
-      session: async actor => ({ actor, superadmin: false, storeIds: operator ? ["roma"] : [] }),
+      session: async actor => ({ actor, superadmin, storeIds: operator ? ["roma"] : [] }),
       stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected, additionQuote: unexpected,
       additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
       searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected
@@ -71,8 +78,9 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     address = await app.listen({ host: "127.0.0.1", port: 0 });
   });
 
+  afterEach(async () => { await app?.close(); });
+
   afterAll(async () => {
-    await app?.close();
     await pool?.end();
     await admin?.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin?.end();
@@ -210,6 +218,34 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     operator = true;
   });
 
+  it("richiede un nuovo consenso Codex e rivalida il ruolo editoriale", async () => {
+    superadmin = true;
+    try {
+      const login = browser(await seedSession());
+      for (const optIn of [false, true, false]) {
+        const start = await startAuthorization(login, {});
+        const interaction = await login(dest(start));
+        const consent = interaction.status === 200 ? dest(start) : dest(await login(dest(interaction)));
+        const html = await (interaction.status === 200 ? interaction : await login(consent)).text();
+        expect(html).toContain('type="checkbox" name="editorial" value="allow">');
+        const body = new URLSearchParams({ decision: "allow" });
+        if (optIn) body.set("editorial", "allow");
+        const accepted = await login(consent, { method: "POST", headers: { origin: issuer }, body });
+        const callback = new URL(dest(await login(dest(accepted))));
+        const response = await browser()("/oauth/mcp/token", { method: "POST", body: new URLSearchParams({
+          client_id: clientId, resource, grant_type: "authorization_code", redirect_uri: redirectUri,
+          code: callback.searchParams.get("code") ?? "", code_verifier: verifier,
+        }) });
+        expect(response.status).toBe(200);
+        const tokens = await response.json() as { access_token: string };
+        expect((await verify(tokens.access_token))?.editorial).toBe(optIn ? true : undefined);
+        superadmin = false;
+        expect((await verify(tokens.access_token))?.editorial).toBeUndefined();
+        superadmin = true;
+      }
+    } finally { superadmin = false; }
+  });
+
   it("nega il consenso cross-origin e riusa l'identità autorevole fino a revoca o logout", async () => {
     const sessionToken = await seedSession();
     const login = browser(sessionToken);
@@ -217,6 +253,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     const preview = await login(consent);
     expect(preview.headers.get("referrer-policy")).toBe("same-origin");
     const html = await preview.text();
+    expect(html).not.toContain('name="editorial"');
     expect(html).toContain('<h1 id="page-title">Collega Codex a PizzaOS</h1>');
     expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"');
     expect(html).toContain('name="decision" value="allow">Consenti</button>');

@@ -152,7 +152,7 @@ export type OAuthClientName = "Codex" | "ChatGPT" | "Claude";
 const htmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEntities[character]);
 
-export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[], customer = false): string {
+export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[], customer = false, editorial = false): string {
   const selector = stores ? `<label class="store" for="storeId">Sede
     <select id="storeId" name="storeId" required>
       <option value=""></option>
@@ -167,6 +167,7 @@ export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { i
     ${policy}
     <form method="post">
       ${selector}
+      ${editorial ? '<label class="store"><input type="checkbox" name="editorial" value="allow"> Consenti a Codex di leggere, modificare e pubblicare i contenuti della landing, inclusi i piani e le immagini.</label>' : ""}
       <button type="submit" name="decision" value="allow">Consenti</button>
       <button type="submit" name="decision" value="deny"${stores ? " formnovalidate" : ""}>Annulla</button>
     </form>`);

@@ -1,5 +1,9 @@
 on:
   workflow_call:
+    inputs:
+      scope:
+        type: string
+        default: full
 
 permissions:
   contents: read
@@ -10,8 +14,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      APP_FILTER: ${{ inputs.scope == 'full' && './apps/*' || format('@pizzaos/{0}', inputs.scope) }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
+      - run: '[[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]'
+        env:
+          SCOPE: ${{ inputs.scope }}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -24,13 +32,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node --test scripts/next-type-state.test.mjs scripts/e2e-pilot.test.mjs scripts/pilot-diagnostics.test.mjs
-      - run: pnpm --filter "./apps/*" exec next typegen
-      - run: pnpm --filter "./apps/*" lint
-      - run: pnpm --filter "./apps/*" typecheck
+      - run: pnpm --filter "$APP_FILTER" exec next typegen
+      - run: pnpm --filter "$APP_FILTER" lint
+      - run: pnpm --filter "$APP_FILTER" typecheck
       - run: pnpm exec tsc --project tests/fixtures/tsconfig.json --noEmit
-      - run: pnpm exec vitest run apps/ packages/ tests/ --maxWorkers=2 --testTimeout=15000
+      - if: inputs.scope != 'full'
+        run: pnpm --filter "$APP_FILTER" test
+      - if: inputs.scope == 'full'
+        run: pnpm exec vitest run apps/ packages/ tests/ --maxWorkers=2 --testTimeout=15000
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e:pilot
+      - if: inputs.scope == 'full'
+        run: pnpm e2e:pilot
+      - if: inputs.scope != 'full' || github.event_name == 'schedule'
+        run: pnpm exec playwright test --config playwright.landing-poc.config.ts --forbid-only
       - if: failure()
         run: |
           node scripts/pilot-diagnostics.mjs > diagnostic.txt
@@ -45,8 +59,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      APP_FILTER: ${{ inputs.scope == 'full' && './apps/*' || format('@pizzaos/{0}', inputs.scope) }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
+      - run: '[[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]'
+        env:
+          SCOPE: ${{ inputs.scope }}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -58,4 +76,4 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter "./apps/*" --workspace-concurrency=1 run build
+      - run: pnpm --filter "$APP_FILTER" --workspace-concurrency=1 run build

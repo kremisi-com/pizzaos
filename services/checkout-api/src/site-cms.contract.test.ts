@@ -9,8 +9,26 @@ import { defaultSiteContent, type SiteConsole, type SiteSnapshot } from "@pizzao
 import { createOrderingAuth } from "./auth-runtime";
 import { migrateDatabase } from "./database-schema";
 import { OrderingError } from "./ordering-service";
-import { registerSiteRoutes, recordSiteRegistration } from "./site-cms";
+import { applyFields, editorialInputs } from "./site-cms/editorial";
+import { createSiteEditor, registerSiteRoutes, recordSiteRegistration } from "./site-cms";
 import { content, lead } from "./site-cms/validation";
+
+it("limita le modifiche editoriali a campi validi e non ambigui", () => {
+  const title = { path: ["seo", "title"], valueJson: '"Verifica"' };
+  const draft = applyFields(defaultSiteContent, [title]);
+  expect(applyFields(defaultSiteContent, [
+    { path: ["plans", "0", "photos"], valueJson: "null" },
+  ]).plans[0].photos).toBeNull();
+  expect(draft.seo.title).toBe("Verifica");
+  expect(defaultSiteContent.seo.title).not.toBe("Verifica");
+  for (const patch of [
+    { ...title, path: ["__proto__", "title"] }, { ...title, path: ["sections", "length"] },
+    { ...title, path: ["leads"] }, { ...title, valueJson: "null" }, { ...title, remove: true as const },
+  ]) expect(() => applyFields(defaultSiteContent, [patch])).toThrow();
+  expect(() => applyFields(defaultSiteContent, [title, title])).toThrow();
+  expect(editorialInputs.publish.safeParse({ draftRevision: 1, publishedRevision: 0 }).success).toBe(false);
+  expect(editorialInputs.read.safeParse({ source: "leads" }).success).toBe(false);
+});
 
 it("keeps the shipped offer valid and blocks scripts, duplicate slots and Complete activation", () => {
   expect(content.parse(defaultSiteContent)).toEqual(defaultSiteContent);
@@ -267,5 +285,32 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     );
     const image = await app.inject(new URL(response.json().url).pathname);
     expect(image.headers["content-type"]).toContain("image/webp");
+  });
+  it("riconcilia scritture editoriali concorrenti e risposte perse senza esporre contatti", async () => {
+    const email = "admin@example.org";
+    const editor = createSiteEditor(pool, "https://api.example.org", [email]);
+    await expect(editor.read("other@example.org", { source: "draft" })).rejects.toMatchObject({ code: "forbidden" });
+    const first = await editor.read(email, { source: "draft" });
+    const save = (key: string, value: string) => editor.save(email, {
+      revision: first.revision, changes: [{ path: ["seo", key], valueJson: JSON.stringify(value) }],
+    });
+    await Promise.all([save("title", "Prova MCP"), save("description", "Descrizione MCP")]);
+    await expect(save("title", "Diverso")).rejects.toMatchObject({ code: "revision_conflict" });
+    const next = await editor.read(email, { source: "draft", field: "seo" });
+    expect(next.content).toEqual({ seo: expect.objectContaining({ title: "Prova MCP", description: "Descrizione MCP" }) });
+    expect(Object.keys(next).sort()).toEqual(["content", "draftRevision", "publishedRevision", "revision"]);
+    expect(next.publishedRevision).toBe(first.publishedRevision);
+    expect((await save("title", "Prova MCP")).draftRevision).toBe(next.draftRevision);
+    const publish = { confirm: true as const, publishedRevision: next.publishedRevision, draftRevision: next.draftRevision };
+    await expect(editor.publish(email, { ...publish, draftRevision: first.revision })).rejects.toMatchObject({ code: "revision_conflict" });
+    await editor.publish(email, publish);
+    expect((await editor.read(email, { source: "published" })).revision).toBe(next.revision);
+    await expect(editor.publish(email, publish)).rejects.toMatchObject({ code: "revision_conflict" });
+    await editor.restore(email, { revision: first.revision, draftRevision: next.revision });
+    expect((await editor.read(email, { source: "draft" })).content).toEqual(first.content);
+    expect((await editor.read(email, { source: "published" })).revision).toBe(next.revision);
+    const page = await editor.history(email, {});
+    expect(page.history[0]).not.toHaveProperty("author");
+    expect(page).not.toHaveProperty("leads");
   });
 });

@@ -1,0 +1,8 @@
+# Verifiche proporzionate e accesso editoriale
+
+Rischio critico per rilascio, autorizzazioni e concorrenza. Accettazione indipendente prima dello sviluppo.
+
+- Una modifica grafica isolata alla landing verifica la superficie e il percorso demo. Nessuna modifica mista, sconosciuta, operativa o alle regole può ridurre i controlli. Ripetere su gruppo e squash. Confrontare esempi storici e rifiutare rinomine, cancellazioni e collegamenti. Admin e client solo per decorazioni isolate dopo le prove landing.
+- La pubblicazione selettiva deve lasciare intatti gli altri deployment e il database. Confrontare la versione effettivamente verificata, inclusi tentativi, target, domini, schema e salute. Arrestare su stato incerto, variazione di main, versione parziale o mancata conferma. Nessun retry cieco. Recupero con riconciliazione e rilascio completo.
+- Il servizio checkout-api è titolare del CMS. Solo una nuova autorizzazione Codex esplicita, sessione valida e superadmin corrente permettono le operazioni editoriali. Escludere altri client, token precedenti, contatti, note e metriche. Nessuna modifica a contenuti reali durante il collaudo.
+- Una singola transazione per salvataggio, ripristino o pubblicazione. Usare la versione immutabile attesa per applicare solo le variazioni intenzionali, fondere campi indipendenti e respingere conflitti, anche sui riordini. Chiavi oggetto senza ordine, liste ordinate. Una bozza resta privata fino a conferma esplicita delle revisioni di bozza e pubblicato. Immagine validata e deduplicata per contenuto. Verificare revoca, errori di validazione, risposte perse e concorrenza. Conservare le modifiche locali e rileggere prima di riprovare, senza aggiornare automaticamente le precondizioni.

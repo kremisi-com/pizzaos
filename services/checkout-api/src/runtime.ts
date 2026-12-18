@@ -35,7 +35,7 @@ import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
 import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
-import { registerSiteRoutes } from "./site-cms";
+import { createSiteEditor, registerSiteRoutes } from "./site-cms";
 import { registerPlatformIntegrationRoutes } from "./platform-integrations";
 import { registerPhoneVerificationRoutes } from "./phone-verification";
 import { warehouseAnalytics } from "./analytics-warehouse/service";
@@ -132,6 +132,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       app.addHook("onClose", async () => { await oauthPool?.end(); });
       identity.register(app);
       registerPizzaOsMcp(app, {
+        editor: createSiteEditor(pool, env.PIZZAOS_SITE_MEDIA_ORIGIN ?? mcpOrigin.origin, config.superadminEmails),
         resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
         generationEnabled: Boolean(env.OPENAI_API_KEY?.trim()), offers: operational.offers, orderingDomain: config.orderingDomain,
         addressSearchEnabled: Boolean(config.geoapifyApiKey), analytics: warehouse ? analytics : undefined,

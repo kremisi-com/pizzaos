@@ -18,3 +18,5 @@ pnpm --filter @pizzaos/checkout-api exec vitest run --config ../../vitest.config
 ```
 
 Il test di ciascun registro confronta schemi, permessi, prove collegate e contratti pubblici con il rispettivo `registry.test.contract.json`. Dopo una modifica intenzionale, allineare schemi e prove, verificare gli strumenti restituiti dal client e rigenerare il file impostando `PIZZAOS_WRITE_MCP_CONTRACT=1` per il solo test `registry.contract.test.ts` del registro interessato. Rieseguire il test con l’impostazione predefinita prima del commit.
+
+Per le sole differenze di presentazione ammesse dal classificatore, CI verifica l'esenzione sul confronto Git pulito. Controllare anche il commit locale prima del push. Una differenza mista richiede le decisioni ordinarie. I contenuti della landing sono accessibili tramite il [contratto editoriale](../../../services/checkout-api/mcp-pilot.md#accesso-editoriale-della-landing).

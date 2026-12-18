@@ -1,4 +1,8 @@
+import expected from "./landing-expected.json";
 import { expect, test } from "@playwright/test";
+
+const basePort = Number(process.env.PIZZAOS_LANDING_TEST_BASE ?? 3900);
+if (!Number.isInteger(basePort) || basePort < 1024 || basePort > 65531) throw new Error("Porta di test non valida.");
 
 test("la landing apre entrambi i POC dopo il modulo senza password", async ({
   page,
@@ -9,7 +13,7 @@ test("la landing apre entrambi i POC dopo il modulo senza password", async ({
     (route) => route.abort(),
   );
   test.setTimeout(150000);
-  await page.goto("http://landing.localhost:3903");
+  await page.goto(`http://landing.localhost:${basePort + 3}`);
   await page
     .getByRole("banner")
     .getByRole("button", { name: "Apri la demo", exact: true })
@@ -27,8 +31,8 @@ test("la landing apre entrambi i POC dopo il modulo senza password", async ({
     dialog.getByRole("heading", { name: "Dati inviati!" }),
   ).toBeVisible();
   const destinations = [
-    { button: "Demo Web-App Cliente", origin: "http://client.localhost:3901" },
-    { button: "Demo Dashboard Admin", origin: "http://admin.localhost:3902" },
+    { button: "Demo Web-App Cliente", origin: `http://client.localhost:${basePort + 1}` },
+    { button: "Demo Dashboard Admin", origin: `http://admin.localhost:${basePort + 2}` },
   ];
   for (const { button, origin } of destinations) {
     const opened = context.waitForEvent("page");
@@ -58,7 +62,7 @@ test("la hero copre la prima schermata con le immagini originali", async ({
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1844, height: 945 });
-  await page.goto("http://landing.localhost:3903");
+  await page.goto(`http://landing.localhost:${basePort + 3}`);
   const hero = page.locator("#hero");
   await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
   const elements = hero.locator(
@@ -71,7 +75,7 @@ test("la hero copre la prima schermata con le immagini originali", async ({
       return animation?.effect?.getTiming().delay;
     }),
   );
-  expect(delays).toEqual([120, 260, 780, 780, 240, 420, 620]);
+  expect(delays).toEqual(expected.delays);
   for (const asset of ["admin-dashboard", "phone-mockup", "delivery-card"]) {
     const image = hero.locator('img[src*="' + asset + '.png"]');
     await expect(image).toBeVisible();
@@ -107,7 +111,7 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(
-    "http://landing.localhost:3903/?utm_source=roma&utm_medium=referral&utm_campaign=pizzaos",
+    `http://landing.localhost:${basePort + 3}/?utm_source=roma&utm_medium=referral&utm_campaign=pizzaos`,
   );
   await expect(page.locator(".stage")).toHaveCount(1);
   await expect(page.locator("#ai .chat")).toHaveCount(2);
@@ -134,8 +138,8 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
         ),
     ).toBe(0);
     const whatsapp = await page.locator(".float").boundingBox();
-    expect(820 - whatsapp!.y - whatsapp!.height).toBeCloseTo(18);
-    expect(width - whatsapp!.x - whatsapp!.width).toBeCloseTo(18);
+    expect(820 - whatsapp!.y - whatsapp!.height).toBeCloseTo(expected.bottom);
+    expect(width - whatsapp!.x - whatsapp!.width).toBeCloseTo(expected.right);
     const legal = await footer
       .locator('[aria-label="Link legali"]')
       .boundingBox();
@@ -146,12 +150,7 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
   await expect(page.locator("table").first()).toBeVisible();
   const orders = page.getByRole("table", { name: "Ordini e consegne" });
   const headings = orders.getByRole("rowheader");
-  for (const [index, title] of [
-    "Ordini programmati e online",
-    "Ordini illimitati",
-    "Ordini telefonici e al banco",
-    "Pagamenti digitali",
-  ].entries()) {
+  for (const [index, title] of expected.orders.entries()) {
     await expect(headings.nth(index)).toContainText(title);
   }
   for (const table of await page.getByRole("table").all()) {
@@ -185,7 +184,7 @@ test("navbar, contatti e recupero della richiesta demo", async ({
     (url) => !url.hostname.endsWith(".localhost"),
     (route) => route.abort(),
   );
-  await page.goto("http://landing.localhost:3903");
+  await page.goto(`http://landing.localhost:${basePort + 3}`);
   const header = page.getByRole("banner");
   await expect(header.getByText("Accedi")).toHaveCount(0);
   const toggle = header.getByRole("button", { name: "Funzionalità" });
