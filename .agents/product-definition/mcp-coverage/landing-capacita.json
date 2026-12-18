@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Visibilità indipendente della simulazione della capacità",
+      "reason": "Il super admin può leggere e aggiornare la visibilità in bozza con il contratto editoriale. La simulazione locale non usa ordini reali.",
+      "coverage": "exposed",
+      "tools": [
+        "site_read",
+        "site_save",
+        "site_publish",
+        "site_restore"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/site-cms/content.tsx",
+          "digest": "1d32f57eaa0d2a5de35b44551eac59989d9cf7cbb8f027ac5787fa4645ada615"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/capacity-scene.tsx",
+          "digest": "71787ae4c8f6d55fa1c1d872e09c2b54273079da449367b871e5caef55563bc9"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/capacity-section.tsx",
+          "digest": "f1082c2486a7826114d72d1fe042fbdac39c72f8586e6e2a44c1980bef37b3b0"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/capacity.module.css",
+          "digest": "a1829b758b3af3b87860882045a3b15c3d91c72083467898697af51824ba3188"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "bc68e49d1ebe1902e0374c749cd815f1787313a0f90b08a25f6ded037ad160b7"
+        },
+        {
+          "path": "packages/domain/src/site-cms.ts",
+          "digest": "b036ce19c1fb4e552d670a505fd74d17206515d200f16003e22ff5d87f2e9d3d"
+        },
+        {
+          "path": "packages/domain/src/site-defaults.ts",
+          "digest": "867e35f03bbb5f8f2b967e541c755fe3b5c221649f6cfeb189fe5e3a481102eb"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/editorial.ts",
+          "digest": "daae7a462039c84601b7be58f4889de7339c5f8903765c6e5739a39da9d65485"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/validation.ts",
+          "digest": "51e408aacd3e2d3005c6230be2ec457f9d7973091d67395fa32397e100e61fad"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/versions.ts",
+          "digest": "ef6c90f24de6dda402c9f4c839a04eb9aa4defefc9fbe9450a0d71c616fac301"
+        }
+      ]
+    }
+  ]
+}

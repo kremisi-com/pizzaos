@@ -40,6 +40,12 @@ function merge(base: unknown, local: unknown, remote: unknown): unknown {
   }
   return conflict();
 }
+// Historical revisions predate the independent switch. Keep stored JSON immutable.
+function withCapacityStory(snapshot: SiteSnapshot): SiteSnapshot {
+  if (Object.hasOwn(snapshot.content, "capacityStoryVisible")) return snapshot;
+  return { ...snapshot, content: { ...snapshot.content, capacityStoryVisible: true } };
+}
+
 const initial: SiteSnapshot = { revision: 0, content: defaultSiteContent };
 export async function version(db: Database, revision: number): Promise<SiteSnapshot> {
   if (revision === 0) return initial;
@@ -48,12 +54,12 @@ export async function version(db: Database, revision: number): Promise<SiteSnaps
     "SELECT revision,content FROM pizzaos_site_versions WHERE revision=$1",
     [revision],
   );
-  return result.rows[0] ?? conflict();
+  return withCapacityStory(result.rows[0] ?? conflict());
 }
 export async function current(db: Database, published = false): Promise<SiteSnapshot> {
   const result = await db.query<SiteSnapshot>(`SELECT revision,content FROM pizzaos_site_versions
     ${published ? "JOIN pizzaos_site_publications USING(revision)" : ""} ORDER BY revision DESC LIMIT 1`);
-  return result.rows[0] ?? initial;
+  return withCapacityStory(result.rows[0] ?? initial);
 }
 export async function readPublishedSite(db: Database): Promise<SiteSnapshot> {
   const { revision, content } = await current(db, true);

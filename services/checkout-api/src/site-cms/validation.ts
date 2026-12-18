@@ -32,6 +32,7 @@ const link = z
 const unique = (list: { id: string }[]) => new Set(list.map((item) => item.id)).size === list.length;
 const creative = { title: short, subtitle: text, image: link, cta: short, href: link, original: z.boolean() };
 const content = z.strictObject({
+  capacityStoryVisible: z.boolean(),
   sections: z
     .array(z.strictObject({ ...creative, id: key, visible: z.boolean() }))
     .length(siteSections.length)

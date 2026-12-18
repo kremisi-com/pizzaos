@@ -70,6 +70,10 @@ export type SiteExperiment = {
   }[];
 };
 export type SiteContent = {
+  /** Independent from sections.capacity.visible (platform). Existing snapshots default to true.
+   * Required boolean in full saves. Only super admins may change the draft with its
+   * expected snapshot. Disjoint fields merge under lock, publication checks both revisions. */
+  capacityStoryVisible: boolean;
   sections: SiteSection[];
   plans: SitePlan[];
   trialMonths: number;

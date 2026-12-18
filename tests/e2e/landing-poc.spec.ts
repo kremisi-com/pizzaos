@@ -111,6 +111,20 @@ test("la hero copre la prima schermata con le immagini originali", async ({
   );
 });
 
+test("la cucina completa una fascia, suggerisce la successiva e riparte", async ({ page, context }) => {
+  await context.route(url => !url.hostname.endsWith(".localhost"), route => route.abort());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(`http://landing.localhost:${basePort + 3}/`);
+  const scene = page.locator("#capacity .stage");
+  await scene.scrollIntoViewIfNeeded();
+  await expect(scene).toContainText("30/30");
+  await expect(scene).toContainText("Non disponibile");
+  await expect(scene).toContainText("Consigliato✓");
+  await expect(scene).toContainText("18/30");
+  await expect(scene).toContainText("16/30");
+  await expect(scene).not.toContainText("Consigliato");
+});
+
 test("la sezione AI entra una volta allo scorrimento", async ({ page, context }) => {
   await context.route(
     (url) => !url.hostname.endsWith(".localhost"),
@@ -138,7 +152,7 @@ test("la sezione AI entra una volta allo scorrimento", async ({ page, context })
   await expect(content).toHaveAttribute("data-entries", "1");
 });
 
-test("la home conserva una sola simulazione e apre il confronto su una pagina dedicata", async ({
+test("la home mostra la capacità statica e apre il confronto su una pagina dedicata", async ({
   page,
   context,
 }) => {
@@ -150,7 +164,11 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
   await page.goto(
     `http://landing.localhost:${basePort + 3}/?utm_source=roma&utm_medium=referral&utm_campaign=pizzaos`,
   );
-  await expect(page.locator(".stage")).toHaveCount(1);
+  await expect(page.locator(".stage")).toHaveCount(2);
+  const capacity = page.locator("#capacity .stage");
+  await expect(capacity).toContainText("30/30");
+  await expect(capacity).toContainText("18/30");
+  await expect(capacity).toContainText("Consigliato✓");
   await expect(page.locator("#ai > .limit")).toHaveCSS("opacity", "1");
   await expect(page.locator("#ai > .limit")).toHaveCSS("transition-duration", "0s");
   await expect(page.locator("#ai .chat")).toHaveCount(2);
