@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { IndividualStore, StoreCopyResult, StorePromotion } from "@pizzaos/domain";
+import type { StoreCopyResult, StorePromotion } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import type { OfferOrderingState } from "./store-promotions/state";
 import { OrderingError } from "./ordering-error";
@@ -61,7 +61,7 @@ function createCopy(state: OfferOrderingState, id: string, input: Apply, source:
     images.set(key, next);
     return next;
   }
-  const target: IndividualStore = {
+  const target: OrderingState["stores"][string] = {
     id, name: input.name, pendingCopySetup: true, acceptingOrders: false, latitude: 0, longitude: 0,
     slots: [], timeZone: source.timeZone ?? "Europe/Rome",
     deliveryBands: options.delivery ? source.deliveryBands : [],

@@ -1066,7 +1066,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const instant = now().getTime();
     if (initializeCalendar) ensureCalendar(state, store, instant);
     const operatorView = !customerSurface && member(state, actor, store.id);
-    const { siteVisibility, operationalSettings, ...visible } = copy(store);
+    const { siteVisibility, operationalSettings, pendingCopySetup, ...visible } = copy(store);
+    void pendingCopySetup;
     void operationalSettings;
     if (operatorView) {
       const operatorStore = { ...visible, openingHours: store.orderSchedule?.days.map(day => ({

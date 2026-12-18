@@ -62,11 +62,16 @@ describe("promozioni con persistenza per entità e due pool PostgreSQL", () => {
     if (updated.status !== "preview") throw Error("Anteprima assente");
     const result = await f.service.duplicateStore(root, "store-a", { ...input, revision: updated.revision });
     if (result.status !== "created") throw Error("Copia assente");
-    const empty = await f.service.catalog(result.storeId, root);
+    const empty: Awaited<ReturnType<typeof f.service.catalog>> = JSON.parse(JSON.stringify(await f.service.catalog(result.storeId, root)));
     for (const orderingSubdomain of [undefined, "copia"]) {
-      await expect(f.service.saveStore(root, { ...empty, orderingSubdomain, acceptingOrders: true }))
+      await expect(f.service.saveStore(root, { ...empty, ...(orderingSubdomain ? { orderingSubdomain } : {}), acceptingOrders: true }))
         .rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("indirizzo e sottodominio") });
     }
+    const { products, ingredients, menu, ...profile } = empty;
+    expect({ products, ingredients, menu }).toEqual({ products: [], ingredients: [], menu: undefined });
+    expect(profile).not.toHaveProperty("pendingCopySetup");
+    const configured = await f.service.profile?.save(root, { ...profile, orderingSubdomain: "copia" });
+    expect(configured).toMatchObject({ orderingSubdomain: "copia", acceptingOrders: false });
     expect(empty).toMatchObject({
       name: "Vuota", acceptingOrders: false, products: [], ingredients: [], deliveryBands: []
     });

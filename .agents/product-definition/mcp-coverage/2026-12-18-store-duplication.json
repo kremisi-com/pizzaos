@@ -40,10 +40,6 @@
           "digest": "4d6cbc90095b7c04810bd62e95f59ca13ce73067f49a50162fdd472568486f26"
         },
         {
-          "path": "packages/domain/src/individual-ordering.ts",
-          "digest": "56fe48a9beb16dfc03d9c8b35af46178327cf2c5b07fa09f7d288831ab02a9a5"
-        },
-        {
           "path": "packages/domain/src/store-duplication.ts",
           "digest": "c01d8a70836c8273b995985117333eefd24cf2d848f3a7a8dfe2ac7b9483f9b2"
         },
@@ -65,7 +61,7 @@
         },
         {
           "path": "services/checkout-api/src/ordering-contract.ts",
-          "digest": "262770e6dc68b848703d6a054072db24710aa13c1236fc6d9ea8185584b13fef"
+          "digest": "aeeb2025c27ec3b1fd11c51a72b613493bb65295a015028c3ae17f05da6b4b17"
         },
         {
           "path": "services/checkout-api/src/ordering-selection.ts",
@@ -73,7 +69,7 @@
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "9085a23daa3692b856e44581aed9f9d108f17b6483eb517cb2d5551ebaca75fa"
+          "digest": "5e648abaa371d993544e802c225e52e9401e239d66cc9fcf3c127c0f20d6337e"
         },
         {
           "path": "services/checkout-api/src/ordering-snapshot-conversion.ts",
@@ -81,7 +77,7 @@
         },
         {
           "path": "services/checkout-api/src/store-duplication.ts",
-          "digest": "abd7e5a088a18d52560588a739cb42a8215921e198640ee75416098f6d2d1097"
+          "digest": "68473f815cf2b71d209a8fc334c6a4f4fbc4078edef741d277c60dea76415041"
         }
       ]
     }

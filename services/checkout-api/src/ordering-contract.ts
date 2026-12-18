@@ -40,7 +40,7 @@ export interface OrderingState {
   providerCancellationConfirmations?: Record<string, true>;
   orderPush?: import("./order-push/contract").OrderPushState;
   groupPaymentNotifications?: GroupPaymentNotification[];
-  stores: Record<string, IndividualStore & { siteVisibility?: import("@pizzaos/domain").RestaurantSiteVisibility; operationalSettings?: OperationalSettings }>;
+  stores: Record<string, IndividualStore & { pendingCopySetup?: true; siteVisibility?: import("@pizzaos/domain").RestaurantSiteVisibility; operationalSettings?: OperationalSettings }>;
   memberships: { storeId: string; email: string }[];
   orders: Record<string, ProductionOrder>;
   idempotency: Record<string, { hash: string; orderId: string }>;
