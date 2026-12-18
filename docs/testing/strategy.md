@@ -71,3 +71,11 @@ Il workflow [Contratto MCP](../../.github/workflows/mcp-contract.yml) verifica l
 Dopo il primo squash abilitare la coda su main con controlli obbligatori di GitHub Actions, zero approvazioni umane e nessun bypass. Prima di chiudere una task verificare PR, gruppo, SHA risultante e run di rilascio. Il rilascio ripete le verifiche sullo squash prima di accedere all'ambiente Production del pilota test.
 
 L'integrazione richiede anche il confronto delle dipendenze tra base e candidata su PR e gruppo. CodeQL e Dependabot operano separatamente. Per gli smoke sui cinque domini e la gestione delle promozioni parziali seguire la [procedura di recupero](pilot-recovery.md).
+
+## Verifiche mirate
+
+La CI esegue il classificatore dalla base Git, separatamente per il merge della PR, il gruppo e main. Per simulare localmente usare `node scripts/change-scope.mjs --classify <sha-base> <sha-head>` con SHA complete. Eseguire `node --test scripts/change-scope.test.mjs`. Qualunque dubbio richiede il percorso completo. Il controllo aggregato esige successo di ciascun workflow e del controllo dipendenze su PR e gruppo. La pianificazione giornaliera ripete le suite complete e il browser landing senza pubblicare.
+
+Sono ammessi solo file regolari esistenti, in una singola app. Nella landing si possono sostituire valori CSS locali consentiti e priorità nel JSON del confronto. Sono compatibili i due documenti del confronto e i valori attesi in landing-expected.json per lo stesso ambito, mantenendo tutte le asserzioni. In admin e client si possono sostituire solo dichiarazioni decorative nel blocco .banner del banner demo. Selettori, nuovi blocchi, logica eseguibile, stili operativi, codice di test modificato, pacchetti, configurazioni, lockfile, rinomine e variazioni miste seguono il percorso completo.
+
+Per le verifiche mirate i job eseguono lint, tipi, test unitari e build della superficie, tipi delle fixture, confini, prove della pipeline e Playwright landing con entrambi i passaggi alle demo. Non avviano migrazioni né test di ordinazione. Per isolare la prova locale impostare PIZZAOS_LANDING_TEST_BASE a una porta libera e riservare le quattro successive. Su main il percorso mirato richiede anche il precedente rilascio verificato esattamente sulla base. Per il recupero consultare [il runbook](pilot-recovery.md).

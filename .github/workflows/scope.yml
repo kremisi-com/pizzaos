@@ -1,0 +1,26 @@
+on:
+  workflow_call:
+    outputs:
+      scope:
+        value: ${{ jobs.detect.outputs.scope }}
+permissions:
+  contents: read
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      scope: ${{ steps.diff.outputs.scope }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          echo "scope=full" >> "$GITHUB_OUTPUT"
+          if [[ "$BASE" =~ ^[a-f0-9]{40}$ ]] &&
+             git show "$BASE:scripts/change-scope.mjs" > "$RUNNER_TEMP/scope.mjs"; then
+            node "$RUNNER_TEMP/scope.mjs" --classify "$BASE" "$GITHUB_SHA"
+          fi

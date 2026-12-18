@@ -3,6 +3,8 @@ name: Contratto MCP
 on:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '21 2 * * *'
   merge_group:
     types: [checks_requested]
 
@@ -14,11 +16,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    uses: ./.github/workflows/scope.yml
   web:
+    needs: changes
     uses: ./.github/workflows/pilot-web.yml
+    with:
+      scope: ${{ needs.changes.outputs.scope }}
   api:
+    needs: changes
     uses: ./.github/workflows/pilot-api.yml
+    with:
+      scope: ${{ needs.changes.outputs.scope }}
   dependencies:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -32,8 +43,14 @@ jobs:
           license-check: false
   integration:
     if: always()
-    needs: [web, api, dependencies]
+    needs: [changes, web, api, dependencies]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - run: test "${{ needs.web.result }}" = success && test "${{ needs.api.result }}" = success && test "${{ needs.dependencies.result }}" = success
+      - run: |
+          test "${{ needs.changes.result }}" = success
+          test "${{ needs.web.result }}" = success
+          test "${{ needs.api.result }}" = success
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            test "${{ needs.dependencies.result }}" = success
+          fi

@@ -16,14 +16,20 @@ function validateDeployment(deployment, project, sha) {
   if (url.protocol !== "https:" || !url.hostname.endsWith(".vercel.app") || url.username || url.password
     || url.port || url.search || url.hash || url.pathname !== "/") throw fail();
 }
-function validateManifest(manifest) {
+function validateManifest(manifest, plan) {
+  if (plan && (!pilotProjects.some(p => p.directory === "apps/" + plan.app)
+    || !validSha(plan.base) || plan.base === manifest.sha)) throw fail();
   if (!manifest || !validSha(manifest.sha) || !Array.isArray(manifest.deployments)
     || manifest.deployments.length !== pilotProjects.length) throw fail();
   const ids = new Set(); const urls = new Set();
   for (const project of pilotProjects) {
     const matches = manifest.deployments.filter(deployment => deployment?.projectId === project.id);
     if (matches.length !== 1) throw fail();
-    const deployment = matches[0]; validateDeployment(deployment, project, manifest.sha);
+    const deployment = matches[0];
+    const previous = plan && project.directory !== "apps/" + plan.app ? plan.reuse[project.name] : undefined;
+    if (plan && project.directory !== "apps/" + plan.app && (!previous || !validSha(previous.sha)
+      || previous.id !== deployment.id || previous.release !== deployment.release)) throw fail();
+    validateDeployment(deployment, project, previous?.sha ?? manifest.sha);
     if (ids.has(deployment.id) || urls.has(deployment.url)) throw fail();
     ids.add(deployment.id); urls.add(deployment.url);
   }
@@ -35,27 +41,39 @@ export async function stageRelease(sha, ports) {
     const deployments = [];
     // Build one surface at a time to bound memory on the CI runner.
     for (const project of pilotProjects) {
+      if (ports.plan && project.directory !== "apps/" + ports.plan.app) {
+        deployments.push(ports.plan.reuse[project.name]);
+        continue;
+      }
       const deployment = await ports.stage(project, sha);
       validateDeployment(deployment, project, sha); deployments.push(deployment);
     }
-    const manifest = { sha, deployments }; validateManifest(manifest); return manifest;
+    const manifest = { sha, deployments }; validateManifest(manifest, ports.plan); return manifest;
   } catch { throw fail(); }
 }
 
 export async function publishRelease(manifest, ports) {
   try {
-    validateManifest(manifest);
+    validateManifest(manifest, ports.plan);
     if (await ports.currentSha() !== manifest.sha) throw fail();
     const confirmed = [];
     for (const project of pilotProjects) {
       const original = manifest.deployments.find(deployment => deployment.projectId === project.id);
       const current = await ports.inspect(original.id);
-      validateDeployment(current, project, manifest.sha);
+      validateDeployment(current, project, original.sha);
+      if (current.release !== original.release) throw fail();
       if (current.id !== original.id || current.url !== original.url) throw fail();
-      confirmed.push(current);
+      if (!ports.plan || project.directory === "apps/" + ports.plan.app) {
+        if (ports.release && current.release !== ports.release) throw fail();
+        confirmed.push(current);
+      }
     }
     await ports.verifySchema();
     if (await ports.currentSha() !== manifest.sha) throw fail();
-    for (const deployment of confirmed) await ports.promote(deployment);
+    if (ports.checkBaseline) await ports.checkBaseline();
+    for (const deployment of confirmed) {
+      if (await ports.currentSha() !== manifest.sha) throw fail();
+      await ports.promote(deployment);
+    }
   } catch { throw new Error("Pubblicazione interrotta. Verificare gli alias e gli esiti prima di riprendere; nessun retry automatico."); }
 }

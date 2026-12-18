@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { Pool } from "pg";
+import { createSiteEditor } from "../site-cms";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -20,6 +22,7 @@ const options = () => {
   const superadminEmails = [root.email];
   const orderingOptions = { repository, environment: "test" as const, payments: new TestPayments(), superadminEmails };
   return {
+    editor: createSiteEditor(new Pool(), "https://api.example.test", superadminEmails),
     service: createOrderingService(orderingOptions),
     offers: createStorePromotionsService(orderingOptions),
     analytics: { overview: async () => { throw new Error("Lettura fuori dal test di registro."); } },
@@ -42,7 +45,7 @@ const options = () => {
   } satisfies PizzaOsMcpOptions;
 };
 
-async function readTools(actor: IndividualActor) {
+async function readTools(actor: IndividualActor & { editorial?: boolean }) {
   const server = await makePizzaOsMcpServer(options(), actor);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-registro-pizzaos", version: "1.0.0" });
@@ -80,13 +83,15 @@ function fingerprint(value: unknown) {
 }
 
 it("blocca il drift tra registro, contratti del pannello e strumenti restituiti dal client MCP", async () => {
-  const { tools, capabilities } = await readTools(root);
+  const ordinary = await readTools(root);
+  expect(ordinary.tools.some(tool => tool.name.startsWith("site_"))).toBe(false);
+  const { tools, capabilities } = await readTools({ ...root, editorial: true });
   expect(tools.map(tool => tool.name).sort()).toEqual([...MCP_TOOL_NAMES].sort());
   expect(capabilities).toMatchObject({
     tools: MCP_TOOL_NAMES.map(name => ({ name, available: true, permission: MCP_TOOLS[name].permission })),
   });
   expect((await readTools(operator)).capabilities).toMatchObject({
-    tools: MCP_TOOL_NAMES.map(name => ({
+    tools: MCP_TOOL_NAMES.filter(name => !name.startsWith("site_")).map(name => ({
       name, available: MCP_TOOLS[name].permission === "operator", permission: MCP_TOOLS[name].permission,
     })),
   });

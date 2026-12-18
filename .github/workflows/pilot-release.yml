@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pizzaos-pilot-release' || github.run_id }}
@@ -18,22 +19,51 @@ env:
   PIZZAOS_EXPECTED_ENVIRONMENT: test
 
 jobs:
+  changes:
+    uses: ./.github/workflows/scope.yml
+  plan:
+    needs: changes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.before }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+        run: |
+          previous=$(gh api 'repos/kremisi-com/pizzaos/actions/workflows/pilot-release.yml/runs?branch=main&status=success&per_page=1' --jq '.workflow_runs[0].head_sha')
+          if [[ "$previous" != "$BASE" || "$GITHUB_EVENT_NAME" != push ]]; then SCOPE=full; fi
+          echo "scope=$SCOPE" >> "$GITHUB_OUTPUT"
   web:
     if: github.ref == 'refs/heads/main'
+    needs: plan
     uses: ./.github/workflows/pilot-web.yml
+    with:
+      scope: ${{ needs.plan.outputs.scope }}
 
   verify:
     if: github.ref == 'refs/heads/main'
+    needs: plan
     uses: ./.github/workflows/pilot-api.yml
+    with:
+      scope: ${{ needs.plan.outputs.scope }}
 
   migrate:
-    needs: [verify, web]
+    needs: [verify, web, plan]
     runs-on: ubuntu-latest
     environment: Production
+    env:
+      RECONCILED_BASELINE: ${{ vars.PIZZAOS_RECONCILED_BASELINE }}
+      RELEASE_SCOPE: ${{ needs.plan.outputs.scope }}
+      RELEASE_BASE: ${{ github.event.before }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
@@ -52,7 +82,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api repos/kremisi-com/pizzaos/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
-      - name: Migra e verifica il database del runtime
+      - if: needs.plan.outputs.scope == 'full'
+        name: Migra e verifica il database del runtime
         run: pnpm --filter @pizzaos/checkout-api release:database
         env:
           PIZZAOS_MIGRATION_DATABASE_URL: ${{ secrets.PIZZAOS_MIGRATION_DATABASE_URL }}
@@ -60,9 +91,13 @@ jobs:
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
 
   release:
-    needs: migrate
+    needs: [migrate, plan]
     runs-on: ubuntu-latest
     environment: Production
+    env:
+      RECONCILED_BASELINE: ${{ vars.PIZZAOS_RECONCILED_BASELINE }}
+      RELEASE_SCOPE: ${{ needs.plan.outputs.scope }}
+      RELEASE_BASE: ${{ github.event.before }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -107,4 +142,4 @@ jobs:
           path: .codex/release.jsonl
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pilotProjects, pilotTeam } from "./pilot-release.mjs";
-import { monitoredPublish, smoke } from "./pilot-online.mjs";
+import { stageRelease } from "./pilot-release.mjs";
+import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
 
 const sha = "a".repeat(40);
 const manifest = { sha, deployments: pilotProjects.map((p, i) => ({
@@ -124,7 +125,7 @@ test("main superato dopo la prima promozione non riceve la conferma", async () =
   const f = fixture();
   f.ports.currentSha = async () => f.calls.length ? "b".repeat(40) : sha;
   await assert.rejects(f.run);
-  assert.equal(f.calls.length, 4);
+  assert.equal(f.calls.length, 1);
   assert.equal(f.records.verificata, undefined);
 });
 
@@ -134,3 +135,53 @@ test("contenuto inerte e commenti non convalidano la pagina di errore", async ()
       { headers: { "content-type": "text/html" } }) : request(url, opts));
   assert.deepEqual(failures, ["admin.pizzaos.app"]);
 });
+
+for (const app of ["landing", "admin", "client"]) {
+  test("promozione selettiva e successiva riconciliazione " + app, async () => {
+    const { ports, calls } = fixture();
+    const previous = { sha: "b".repeat(40), release: "10-1" };
+    const plan = { app, base: previous.sha, reuse: {} };
+    const inspect = ports.inspect;
+    const project = pilotProjects.find(p => p.directory === "apps/" + app);
+    const index = pilotProjects.indexOf(project);
+    const after = Object.fromEntries(pilotProjects.flatMap((p, i) =>
+      [[p.name, "dpl_old" + i], [hosts[i] + ".pizzaos.app", "dpl_old" + i]]));
+    after["rider.pizzaos.app"] = after["pizzaos-admin"];
+    const ledger = (values, ids) => JSON.stringify({ phase: "dopo", values: ids }) + "\n" +
+      JSON.stringify({ phase: "verificata", values });
+    const first = readLedger(ledger({ sha: previous.sha }, after), previous.sha, previous.release);
+    assert.throws(() => readLedger("{}", previous.sha, previous.release));
+    const recovery = JSON.stringify({ candidate: sha, expires: 2000, ...previous, after, deployments: first.deployments });
+    assert.deepEqual(recoveryLedger(recovery, "workflow_dispatch", "full", sha, 1000), first);
+    assert.throws(() => recoveryLedger(recovery, "push", "full", sha, 1000));
+    assert.throws(() => recoveryLedger(recovery, "workflow_dispatch", app, sha, 1000));
+    assert.throws(() => recoveryLedger(recovery, "workflow_dispatch", "full", sha, 2001));
+    assert.throws(() => recoveryLedger(recovery, "workflow_dispatch", "full", previous.sha, 1000));
+    ports.inspect = async id => ({ ...await inspect(id), release: id.startsWith("dpl_old") ? "10-1" : "11-1" });
+    Object.assign(ports, { plan, previous: first, stage: async p => {
+      assert.equal(p, project);
+      return ports.inspect("dpl_new" + index);
+    } });
+    await verifyBaseline(ports);
+    const next = await stageRelease(sha, ports);
+    ports.release = "11-2";
+    await assert.rejects(() => monitoredPublish(next, ports));
+    assert.deepEqual(calls, []);
+    ports.release = "11-1";
+    const wrong = structuredClone(next);
+    wrong.deployments[0].sha = sha;
+    await assert.rejects(() => monitoredPublish(wrong, ports));
+    assert.deepEqual(calls, []);
+    await monitoredPublish(next, ports);
+    assert.deepEqual(calls, ["dpl_new" + index]);
+    after[project.name] = after[hosts[index] + ".pizzaos.app"] = "dpl_new" + index;
+    after["rider.pizzaos.app"] = after["pizzaos-admin"];
+    ports.previous = readLedger(ledger({ sha, deployments: next.deployments }, after), sha, "11-1");
+    const mixed = JSON.stringify({ candidate: sha, expires: 2000, sha, release: "11-1", after, deployments: next.deployments });
+    assert.throws(() => recoveryLedger(mixed, "workflow_dispatch", "full", sha, 1000));
+    delete ports.plan;
+    await verifyBaseline(ports);
+    ports.previous.deployments[0].id = "dpl_other";
+    await assert.rejects(() => verifyBaseline(ports));
+  });
+}

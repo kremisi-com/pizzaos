@@ -44,3 +44,7 @@ In the handoff or existing review record, report tier, acceptance results, indep
 ## Integration
 
 Use the root AGENTS.md isolated worktree and PR workflow from the start. Bind review to the task head. Verify the merge group and resulting squash separately from pilot publication. Never push to main.
+
+## Presentation and publication
+
+A scoped CI result never lowers the risk tier. Isolated visual adjustments can be light. Changes to comparison ordering require behavioral examples and independent review. Checkout, permissions, OAuth, release policy and shared controls require full checks. Use the classifier from the trusted base and the affected browser journey. Compare elapsed PR, queue and release times for 10–20 similar tasks, tracking failures and regressions. Use the operator MCP editorial contract for approved CMS-only edits.

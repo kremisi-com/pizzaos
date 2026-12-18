@@ -1,5 +1,6 @@
 import type { SiteContent, SitePlan, SitePlanId } from "@pizzaos/domain";
 import { useState, type ReactNode } from "react";
+import comparisonHighlights from "./comparison-priorities.json";
 import { money } from "./scenes";
 
 const fields = [
@@ -156,13 +157,6 @@ export function Pricing({
 }
 
 // Priorità per categoria. A parità di priorità e piano vale l’ordine del CMS.
-const comparisonHighlights = [
-  ["f53", "f55", "f19", "f40"], // Ordini online, illimitati, al banco, pagamenti
-  ["f54", "f20", "f26", "f27"], // Sito, menu QR, Pizza Builder, box
-  ["f56", "f44", "f23", "f42"], // Commissioni, orari, capacità, staff
-  ["f50", "f49", "f28", "f30"], // Clienti, profilo, fedeltà, promozioni
-  ["f39", "grow39", "f71"], // Report, statistiche clienti, esportazione
-];
 const priority = new Map(
   comparisonHighlights.flatMap((ids) => ids.map((id, i) => [id, i] as const)),
 );

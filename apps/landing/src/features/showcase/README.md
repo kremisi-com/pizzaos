@@ -4,7 +4,7 @@ Il server legge la pubblicazione tramite GET `/v1/site`. La pagina applica le va
 
 Accesso demo e contatto diretto usano il modulo originale tramite POST a `/api/demo-request`. La registrazione è su admin con il piano scelto e l’attribuzione nell’URL, senza campi personali del modulo. Complete ha soltanto la lista d’attesa. Le richieste di dimostrazione personalizzata, catene e lista d’attesa passano al servizio tramite POST `/api/site/leads`. L’invio è esplicito, con consenso, e resta bloccato durante la conferma. In caso di risposta incerta il nuovo invio ripete lo stesso identificativo e i medesimi dati. Gli eventi sono separati in `/api/site/events` e non bloccano i percorsi commerciali.
 
-In /confronta-piani ogni categoria mostra prima le funzioni già incluse in almeno un piano disponibile. In ciascun gruppo le funzioni principali precedono le altre, poi conta il piano minimo e a parità resta l’ordine del CMS. Il catalogo mantiene l’ordine pubblicato.
+In /confronta-piani ogni categoria mostra prima le funzioni già incluse in almeno un piano disponibile. In ciascun gruppo le priorità di comparison-priorities.json si applicano per identificativo. Le funzioni principali precedono le altre, poi conta il piano minimo e a parità resta l’ordine del CMS. Il catalogo mantiene l’ordine pubblicato.
 
 La modalità `/?preview=1` accetta il messaggio `pizzaos:preview` soltanto dal frame genitore all’origine amministrativa configurata dopo `pizzaos:ready`. La bozza resta in memoria e non genera eventi di esperimento, richieste di contatto o pass. La landing non effettua scritture sulle impostazioni amministrative.
 

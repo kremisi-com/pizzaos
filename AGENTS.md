@@ -118,3 +118,9 @@ A change is complete when:
 - only expected files changed.
 
 Any intentional architectural deviation must be explicit and documented.
+
+## Scoped delivery and editorial changes
+
+For a supported CMS change use the Codex editorial MCP tools with the superadmin's explicit grant. Inspect the draft and publication, save only requested fields, compare all pending differences before publishing and reread after a write. Ask before publishing unrelated edits. Keep authorization for publication separate from OAuth consent. If the grant is missing, report the access gap. Do not silently hardcode managed content. CMS-only writes need no Git change.
+
+For isolated presentation edits follow the [scope rules](docs/testing/strategy.md#verifiche-mirate). Keep observable acceptance in the task and avoid modifying shared documentation when behavior is unchanged. For changed behavior update the owning flow. Use separate ports per checkout. Check MCP coverage before pushing. Keep all required statuses, review levels and the protected merge queue. Report tested, integrated and published states separately. Confirm reused deployment IDs and individual revisions in the release evidence.
