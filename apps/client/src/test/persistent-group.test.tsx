@@ -637,11 +637,11 @@ describe("carrello condiviso persistente", () => {
     await waitFor(() => expect(stripe.confirm).toHaveBeenCalledWith("price-changed-secret"));
   });
 
-  it("ritira la conferma del prezzo aggiornato quando la quota fallisce", async () => {
+  it.each(["requires_action", "processing"] as const)("ritira la conferma del prezzo aggiornato quando la quota fallisce da %s", async status => {
     const invited: GroupSnapshot = { ...initial, role: "participant" };
     const { api, individualApi } = ports(invited);
-    const payment = { id: "share", participantId: "alice", amountCents: 950, status: "requires_action" as const };
-    vi.mocked(api.payShare).mockResolvedValue({ group: invited, payment, clientSecret: "price-changed-secret" });
+    const payment = { id: "share", participantId: "alice", amountCents: 950, status };
+    vi.mocked(api.payShare).mockResolvedValue({ group: invited, payment, ...(status === "requires_action" ? { clientSecret: "price-changed-secret" } : {}) });
     const view = render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
     fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma pagamento quota" }));

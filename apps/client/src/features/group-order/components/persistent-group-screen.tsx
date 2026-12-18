@@ -566,7 +566,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     ?? group?.payments?.find(payment => payment.id === sharePriceChange.payment.id)
     ?? (group?.id === sharePriceChange.group.id && group.revision === sharePriceChange.group.revision ? sharePriceChange.payment : undefined));
   const changedSharePayment = changedCharge && changedCharge.id === sharePriceChange?.payment.id
-    && changedCharge.status === "requires_action" ? sharePriceChange : null;
+    && ["processing", "requires_action"].includes(changedCharge.status) ? sharePriceChange : null;
   useEffect(() => {
     if (!group || busy || !window.location.hash.startsWith("#ritorno-satispay=")) return;
     const reference = new URLSearchParams(window.location.hash.slice(1)).get("ritorno-satispay");
