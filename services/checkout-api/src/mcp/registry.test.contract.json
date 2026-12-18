@@ -6,7 +6,7 @@
   ],
   "publicContracts": {
     "packages/domain/src/individual-ordering.ts": "10800dadb02e6075f670e0527f070e8c20d2a51ef2177de8984d19b867597bc1",
-    "packages/domain/src/inventory.ts": "d73a9a075ab8a918ff639598a570867d0fea14af071c037e5c2d2c60edec6e9f",
+    "packages/domain/src/inventory.ts": "4b6ad221df7df7f049ae2daa6f61c5680f696563569a2fec0d1be75f368bff06",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
