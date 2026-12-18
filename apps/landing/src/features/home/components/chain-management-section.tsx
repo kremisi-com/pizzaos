@@ -122,7 +122,11 @@ const SUMMARY_STATS = [
   { icon: <SmileIcon />, value: "98%", label: "clienti soddisfatti" },
 ] as const;
 
-export function ChainManagementSection(): ReactElement {
+export function ChainManagementSection({
+  action,
+}: {
+  readonly action?: ReactElement;
+}): ReactElement {
   return (
     <section
       className={styles.section}
@@ -155,6 +159,7 @@ export function ChainManagementSection(): ReactElement {
               <br /> Centralizza, monitora, confronta e fai crescere il tuo
               network di pizzerie.
             </p>
+            {action && <div className={styles.contact}>{action}</div>}
           </div>
 
           <aside

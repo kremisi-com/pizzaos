@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Posizione della CTA Catene nella landing",
+      "reason": "La posizione riguarda solo la pagina pubblica. Il super admin gestisce testo e link nel CMS esistente. Il modulo Catene resta invariato.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/home/components/chain-management-section.module.css",
+          "digest": "3bd16f5947b38793696c28773d956051743960cb0e91f1937e6a1ac3824fc1bd"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/chain-management-section.tsx",
+          "digest": "3615212d700e5715e16fa2f23cb1d0518844d7900d4593cebd8fc9f9974ba523"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "fd61499147944ec34136e0387bc977798b2c95887cbe9c2b76330418676f5e35"
+        }
+      ]
+    }
+  ]
+}
