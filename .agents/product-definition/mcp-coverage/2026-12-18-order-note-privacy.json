@@ -97,7 +97,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/note-retention.ts",
-          "digest": "13f9510c6de814a5acfd57e873bf8a4e7225d7663732d744e757a159e20b1200"
+          "digest": "a35eda8541c96df1808750565c5d0cb70457db0211b949af9e15f97a3f0fccb4"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/order-note-hold.ts",
@@ -121,7 +121,7 @@
         },
         {
           "path": "services/checkout-api/src/group/group-service.ts",
-          "digest": "249d674e12817e4144803e3ddc6ccf7ffd031818bfaef152faa29ff80732eca4"
+          "digest": "d3fd78d289f0fd945bc43119afd49d7f051cc904f916dd544ce2f114a2fc1d00"
         },
         {
           "path": "services/checkout-api/src/group/group-validation.ts",
