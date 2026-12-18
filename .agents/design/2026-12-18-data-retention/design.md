@@ -1,0 +1,15 @@
+# Conservazione dei dati dei clienti
+
+Rischio critico. Il proprietario è checkout-api. Il processo tecnico lavora su PostgreSQL con ruolo amministrativo dedicato alla manutenzione, senza parametri di utenti o sedi provenienti dalla rete, API pubbliche o accesso MCP. La simulazione non scrive, non invia, espone soltanto conteggi. Un’applicazione richiede autorizzazione esplicita, verifica del database e transazione con lock comune al writer, ai vincoli e al ciclo degli account. Nessuna cancellazione in una migrazione. I servizi esterni, le copie e le richieste di assistenza fuori da PizzaOS richiedono riscontri separati.
+
+## Risultati attesi
+
+- Solo dopo 23 mesi di inattività documentata si può avvisare il cliente. La chiusura richiede 24 mesi e 30 giorni completi dall’avviso confermato. Nessuna deduzione da assenza di ordini. Proteggere accessi concorrenti, operatori e rider di tutte le sedi, titolari e superadmin, saldi, abbonamenti, pratiche e operazioni pendenti.
+- Gruppo abbandonato da sette giorni senza quote o checkout pendenti, un millisecondo prima, ripresa in un’altra sessione, quota pagata e checkout riaperto. La bozza individuale segue il limite locale di sette giorni.
+- Ordini completati o annullati, mai solo creati. Rimuovere recapiti operativi a 90 giorni anche dalle copie del gruppo, senza intaccare quelli del profilo. Pulizia delle note già separata a 168 ore. Separare storico a 24 mesi dai tempi di pagamenti e rimborsi. Non esporre uno storico identificabile alle statistiche. Nessuna nuova vendita, perdita economica o invio dovuto alla manutenzione.
+- Corpo email a 30 giorni dall’invio e registri a 90 giorni, verifiche telefoniche a 90 giorni. Non interrompere lease o recuperi né riaccodare notifiche. Coupon personali 12 mesi da utilizzo o scadenza, non toccare diritti attivi. Non convertire il riesame marketing a 24 mesi in consenso né applicare automaticamente il termine di prova ancora da validare.
+- La mancata data certa non autorizza cancellazione retroattiva. Confronti in UTC, mesi di calendario, incluse date bisestili. Errori o conflitti causano rollback. Dopo risposta incerta rileggere il database prima di ricalcolare un nuovo piano. I tentativi ripetuti non riattivano dati eliminati. Test con due connessioni, rollback, altra sede e valori distinti in copie diverse.
+
+## Revisione
+
+Il riesame indipendente ha fatto emergere il rinnovo delle revisioni di gruppo, quote senza ordine proprio e rimborso carta dopo scadenza. La revisione specialistica ha chiesto il lock delle sospensioni, protezioni su reset e campagne in bozza, restrizioni per il ruolo applicativo e la configurazione nominativa dei destinatari di test. Correzioni riesaminate e approvate. Sette test locali PostgreSQL superati, compresi rollback, risposte incerte, blocco concorrente, bozze senza consegne e quote che ereditano l’indice del gruppo. Le prove browser del pilota sono locali. Nessun invio manuale. Risultati online e primo lotto vanno verificati separatamente. Le attività sul ripristino e sui servizi esterni restano distinte.

@@ -80,6 +80,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   async function inject(record: StoredCanonicalRecord) {
     if (injected.has(key(record.ref))) return;
     injected.add(key(record.ref));
+    if (record.document.retiredReceipt === true) throw orderingSelectionError();
     const path = sourcePath(record); if (!path?.length) throw orderingSelectionError();
     const value = await hydrate(record);
     if (path.length === 1) {

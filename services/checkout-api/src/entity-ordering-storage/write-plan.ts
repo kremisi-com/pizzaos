@@ -87,16 +87,16 @@ function orderProjection(state: OrderingState, id: string): JsonDocument {
   const raw = state as unknown as JsonDocument; const order = object(object(raw.orders)[id]); const quote = object(order.quote);
   const window = order.fulfillmentWindow ? object(order.fulfillmentWindow) : quote;
   const reservationIds = [id, ...array(order.additions).map(value => String(value.id))];
-  return { id, storeId: order.storeId ?? null, customerId: order.customerId ?? null, status: order.status ?? null, payment: order.payment ?? null,
+  return { id, refundAttempt: order.refundAttempt ?? null, storeId: order.storeId ?? null, customerId: order.customerId ?? null, status: order.status ?? null, payment: order.payment ?? null,
     submittedAt: order.submittedAt ?? null, providerIntentId: order.providerIntentId ?? null, reservationReleased: order.reservationReleased ?? null,
     slotId: window.slotId ?? null, slotStartsAt: window.slotStartsAt ?? null, createdAt: order.createdAt ?? null, settlement: order.settlement ?? null,
-    coupons: object(quote.promotions).coupons ?? [], additions: array(order.additions).map(value => ({ id: value.id ?? null, providerIntentId: value.providerIntentId ?? null, payment: value.payment ?? null, applied: value.applied ?? null, reservationReleased: value.reservationReleased ?? null })),
+    coupons: object(quote.promotions).coupons ?? [], additions: array(order.additions).map(value => ({ id: value.id ?? null, refundAttempt: value.refundAttempt ?? null, providerIntentId: value.providerIntentId ?? null, payment: value.payment ?? null, applied: value.applied ?? null, reservationReleased: value.reservationReleased ?? null })),
     reservations: Object.fromEntries(reservationIds.filter(ownerId => Object.hasOwn(object(raw.reservations), ownerId)).map(ownerId => [ownerId, object(raw.reservations)[ownerId]])) };
 }
 function groupProjection(state: OrderingState, id: string): JsonDocument {
   const raw = state as unknown as JsonDocument; const group = object(object(raw.groups)[id]);
   const paymentIds = array(group.payments).map(payment => String(payment.id));
-  return { id, storeId: group.storeId ?? null, hostId: group.hostId ?? null, status: group.status ?? null, orderId: group.orderId ?? null,
+  return { id, revision: group.revision ?? null, storeId: group.storeId ?? null, hostId: group.hostId ?? null, status: group.status ?? null, orderId: group.orderId ?? null,
     previousOrderIds: group.previousOrderIds ?? [], creationKey: group.creationKey ?? null,
     participants: array(group.participants).map(person => ({ actorId: person.actorId ?? null, capabilityHash: person.capabilityHash ?? null, host: person.host ?? null })),
     payments: array(group.payments).map(payment => ({ id: payment.id ?? null, providerId: payment.providerId ?? null, status: payment.status ?? null, refundKey: payment.refundKey ?? null })),

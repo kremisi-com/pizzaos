@@ -25,3 +25,5 @@ Requisiti completi: [outbox](../../design/2026-11-05-operational-emails/email-ou
 ## Riservatezza delle note
 
 I messaggi operativi, inclusi conferme e rimborsi di quote, escludono note e istruzioni di consegna. Al reinvio di messaggi storici privi del marcatore di esclusione il corpo è ridotto all’oggetto. Nessuna modifica alle email già recapitate, alle chiavi di invio o alla sequenza.
+
+Il [processo di conservazione](../../../services/checkout-api/src/retention/maintenance.test.ts) svuota il corpo a 30 giorni dall’invio e rimuove il destinatario e la voce dall’elenco a 90 giorni, conservando la chiave tecnica per non riaccodare lo stesso evento. Messaggi in lavorazione e contestazioni restano esclusi.

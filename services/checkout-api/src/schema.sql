@@ -66,6 +66,32 @@ create table if not exists verification_token (
   identifier text not null, expires timestamptz not null, token text not null,
   primary key(identifier, token)
 );
+-- Start the inactivity clock conservatively for accounts without reliable history.
+CREATE TABLE IF NOT EXISTS customer_retention (
+  user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  active_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  warning_id uuid, warned_at timestamptz, held boolean NOT NULL DEFAULT false
+);
+INSERT INTO customer_retention(user_id) SELECT id FROM users ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION record_customer_activity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+  EXECUTE format('INSERT INTO %I.customer_retention(user_id) VALUES($1)
+    ON CONFLICT(user_id) DO UPDATE SET active_at=clock_timestamp(),warning_id=NULL,warned_at=NULL',TG_TABLE_SCHEMA)
+    USING CASE WHEN TG_TABLE_NAME='users' THEN NEW.id ELSE (to_jsonb(NEW)->>'userId')::integer END;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION record_customer_activity() FROM PUBLIC;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='users'::regclass AND tgname='retention_identity') THEN
+    CREATE TRIGGER retention_identity AFTER INSERT OR UPDATE OF email ON users
+      FOR EACH ROW EXECUTE FUNCTION record_customer_activity();
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='sessions'::regclass AND tgname='retention_activity') THEN
+    CREATE TRIGGER retention_activity AFTER INSERT OR UPDATE OF expires ON sessions
+      FOR EACH ROW EXECUTE FUNCTION record_customer_activity();
+  END IF;
+END $$;
+
 create table if not exists checkout_orders (
   id text primary key, customer_id text not null, status text not null,
   total_cents integer not null, currency text not null default 'EUR', payload jsonb not null,
