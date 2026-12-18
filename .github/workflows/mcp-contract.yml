@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: integration-${{ github.event.pull_request.number || github.run_id }}
@@ -23,11 +25,13 @@ jobs:
     uses: ./.github/workflows/pilot-web.yml
     with:
       scope: ${{ needs.changes.outputs.scope }}
+      verified: ${{ needs.changes.outputs.verified }}
   api:
     needs: changes
     uses: ./.github/workflows/pilot-api.yml
     with:
       scope: ${{ needs.changes.outputs.scope }}
+      verified: ${{ needs.changes.outputs.verified }}
   dependencies:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -47,7 +51,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - run: |
+      - name: verified ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }} ${{ needs.changes.outputs.tree }} ${{ needs.changes.outputs.scope }}
+        run: |
           test "${{ needs.changes.result }}" = success
           test "${{ needs.web.result }}" = success
           test "${{ needs.api.result }}" = success

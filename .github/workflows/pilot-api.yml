@@ -1,6 +1,9 @@
 on:
   workflow_call:
     inputs:
+      verified:
+        type: string
+        default: ''
       scope:
         type: string
         default: full
@@ -14,7 +17,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: ${{ inputs.scope == 'full' && 'postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328' || '' }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: pizzaos_individual_test
@@ -26,21 +29,31 @@ jobs:
     env:
       PIZZAOS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test
     steps:
-      - run: '[[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]'
+      - run: |
+          [[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]
+          if [[ -n "$VERIFIED" ]]; then
+            [[ "$VERIFIED" =~ ^[0-9]+$ && "$SCOPE" != full && "$GITHUB_EVENT_NAME" =~ ^(push|merge_group)$ ]]
+            echo "Verifiche confermate nel run $VERIFIED"
+          fi
         env:
+          VERIFIED: ${{ inputs.verified }}
           SCOPE: ${{ inputs.scope }}
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - if: inputs.verified == ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - if: inputs.verified == ''
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.33.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - if: inputs.verified == ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: inputs.verified == ''
+        run: pnpm install --frozen-lockfile
       - if: inputs.scope == 'full'
         name: Prepara il ruolo della fixture locale
         env:
@@ -50,10 +63,10 @@ jobs:
         run: pnpm --filter @pizzaos/checkout-api lint
       - if: inputs.scope == 'full'
         run: pnpm --filter @pizzaos/checkout-api typecheck
-      - run: pnpm architecture:check
-      - if: inputs.scope != 'full'
-        run: echo "Solo presentazione verificata. API, schema e dipendenze invariate."
-      - name: Verifica le decisioni di copertura MCP
+      - if: inputs.verified == ''
+        run: pnpm architecture:check
+      - if: inputs.verified == ''
+        name: Verifica le decisioni di copertura MCP
         env:
           MCP_COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
@@ -61,9 +74,21 @@ jobs:
           base="${MCP_COVERAGE_BASE:-HEAD^}"
           if [[ "$base" =~ ^0+$ ]]; then base=HEAD^; fi
           node scripts/check-mcp-coverage.mjs "$base"
+      # Controlli statici in parallelo al browser, dopo la verifica MCP sul checkout pulito.
+      - if: inputs.verified == '' && inputs.scope != 'full'
+        env:
+          APP_FILTER: "@pizzaos/${{ inputs.scope }}"
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          pnpm --filter "$APP_FILTER" exec next typegen
+          pnpm --filter "$APP_FILTER" lint
+          pnpm --filter "$APP_FILTER" typecheck
+          pnpm exec tsc --project tests/fixtures/tsconfig.json --noEmit
+          pnpm --filter "$APP_FILTER" test
       - if: inputs.scope == 'full'
         run: pnpm --filter @pizzaos/checkout-api schema:contract:check
-      - run: node --test scripts/change-scope.test.mjs scripts/pilot-release.test.mjs scripts/pilot-online.test.mjs scripts/pilot-frontend-build-dry-run.test.mjs
+      - if: inputs.verified == ''
+        run: node --test scripts/change-scope.test.mjs scripts/verified-run.test.mjs scripts/pilot-release.test.mjs scripts/pilot-online.test.mjs scripts/pilot-frontend-build-dry-run.test.mjs
       - if: inputs.scope == 'full'
         name: Installa lo schema della fixture PostgreSQL vuota
         run: pnpm --filter @pizzaos/checkout-api migrate

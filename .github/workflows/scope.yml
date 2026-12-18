@@ -3,13 +3,21 @@ on:
     outputs:
       scope:
         value: ${{ jobs.detect.outputs.scope }}
+      verified:
+        value: ${{ jobs.detect.outputs.verified }}
+      tree:
+        value: ${{ jobs.detect.outputs.tree }}
 permissions:
+  actions: read
+  pull-requests: read
   contents: read
 jobs:
   detect:
     runs-on: ubuntu-24.04
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
+      verified: ${{ steps.evidence.outputs.verified }}
+      tree: ${{ steps.diff.outputs.tree }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -19,8 +27,20 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
           echo "scope=full" >> "$GITHUB_OUTPUT"
           if [[ "$BASE" =~ ^[a-f0-9]{40}$ ]] &&
              git show "$BASE:scripts/change-scope.mjs" > "$RUNNER_TEMP/scope.mjs"; then
             node "$RUNNER_TEMP/scope.mjs" --classify "$BASE" "$GITHUB_SHA"
+          fi
+      - id: evidence
+        if: steps.diff.outputs.scope != 'full' && (github.event_name == 'merge_group' || github.event_name == 'push')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.merge_group.base_sha || github.event.before }}
+          TREE: ${{ steps.diff.outputs.tree }}
+          SCOPE: ${{ steps.diff.outputs.scope }}
+        run: |
+          if git show "$BASE:scripts/verified-run.mjs" > "$RUNNER_TEMP/verified-run.mjs"; then
+            node "$RUNNER_TEMP/verified-run.mjs" --verify-run
           fi
