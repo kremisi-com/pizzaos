@@ -91,7 +91,7 @@ function requireHost(group: RecordGroup, access: GroupAccess): Member { const ow
 function editable(group: RecordGroup) { if (group.frozen || group.status === "submitted" || group.status === "cancelled") fail("checkout_pending", 409, "Il carrello è in conferma o è già stato concluso."); }
 function expected(group: RecordGroup, value: number) { if (group.revision !== value) fail("revision_conflict", 409, "Il gruppo è cambiato: aggiorna il riepilogo."); }
 function busyCharge(group: RecordGroup, participantId: string) { return group.participants.find(person => person.id === participantId)?.exitPaymentId || group.payments?.find(payment => payment.participantId === participantId && ["processing", "requires_action", "paid"].includes(payment.status)); }
-function publicPayment(payment: Charge, canRefund: boolean, own = false): GroupSharePayment { return { id: payment.id, participantId: payment.participantId, participantName: payment.participantName, amountCents: payment.amountCents, status: payment.status, method: payment.method ?? "card", canRefund, own }; }
+function publicPayment(payment: Charge, canRefund: boolean, own = false): GroupSharePayment { return { id: payment.id, participantId: payment.participantId, participantName: payment.participantName, amountCents: payment.amountCents, status: payment.status, method: payment.method ?? "card", ...(payment.wallet ? { wallet: payment.wallet } : {}), ...(own && payment.stripeAccount ? { stripeAccount: payment.stripeAccount } : {}), canRefund, own }; }
 function publicSnapshot(group: RecordGroup, access: GroupAccess, invitation?: string): GroupSnapshot {
   const own = member(group, access);
   const historical = Boolean(access.actor && group.payments?.some(payment => payment.actor.id === access.actor!.id));
@@ -146,7 +146,11 @@ export function validateGroupInput(operation: keyof GroupOrderingApi | "refund",
   else if (operation === "close") { shape(value, ["revision"]); revision(value.revision); }
   else if (operation === "quote") { shape(value, ["revision", "fulfillment"]); revision(value.revision); fulfillment(value.fulfillment); }
   else if (operation === "checkout") { shape(value, ["revision", "fingerprint", "fulfillment", "phone", "method", "idempotencyKey"]); revision(value.revision); text(value.fingerprint); text(value.phone, 100); text(value.idempotencyKey); fulfillment(value.fulfillment); if (value.method !== "cash" && value.method !== "card") invalid(); }
-  else if (operation === "payShare" || operation === "leave" || operation === "cancel") { shape(value, ["revision", "idempotencyKey"]); revision(value.revision); text(value.idempotencyKey); }
+  else if (operation === "payShare") {
+    shape(value, ["revision", "idempotencyKey"], ["wallet"]); revision(value.revision); text(value.idempotencyKey);
+    if (value.wallet !== undefined && value.wallet !== "satispay") invalid();
+  }
+  else if (operation === "leave" || operation === "cancel") { shape(value, ["revision", "idempotencyKey"]); revision(value.revision); text(value.idempotencyKey); }
   else if (operation === "refundShare" || operation === "refund") { shape(value, operation === "refundShare" ? ["paymentId", "idempotencyKey"] : ["idempotencyKey"], operation === "refund" ? ["paymentId", "cashReturned"] : []); if (value.paymentId !== undefined) identifier(value.paymentId); text(value.idempotencyKey); if (value.cashReturned !== undefined && typeof value.cashReturned !== "boolean") invalid(); }
   else if (operation === "recover" || operation === "reconcileShare") shape(value, []);
 }
@@ -337,7 +341,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
       if (!charge || !["processing", "requires_action"].includes(charge.status) || charge.method === "cash") return;
       let remote: ProviderPayment;
       try {
-        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key, reservedAt: charge.reservedAt, ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount } : {}) });
+        remote = charge.providerId ? await provider().read(charge.providerId) : await provider().create({ orderId: groupId, totalCents: charge.amountCents, key: charge.key, ...(charge.wallet ? { wallet: charge.wallet } : {}), reservedAt: charge.reservedAt, ...(charge.stripeAccount ? { stripeAccount: charge.stripeAccount } : {}) });
         if (charge.expiresAt && Date.parse(charge.expiresAt) <= now().getTime() && ["processing", "requires_action"].includes(remote.status)) remote = await provider().cancel(remote.id);
       } catch (failure) {
         options.diagnostics?.report(failure, { operation: "group_payment", code: "payment_uncertain", provider: "stripe", category: "dependency", orderId: groupId });
@@ -769,14 +773,15 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         const own = member(group, access); if (!own) fail("forbidden", 403, "Entra nel carrello per pagare.");
         ensureCurrent(state, access, group.storeId, group.id);
         bindIdentity(state, group, access);
-        const previous = group.payments!.find(payment => payment.actor.id === access.actor!.id && payment.clientKey === input.idempotencyKey && payment.kind === "share"); if (previous) { if (previous.participantId !== own.id || (previous.compositionHash && previous.compositionHash !== hash(own.lines))) fail("idempotency_conflict", 409, "Questa richiesta riguarda già un altro pagamento."); return previous.id; }
+        const previous = group.payments!.find(payment => payment.actor.id === access.actor!.id && payment.clientKey === input.idempotencyKey && payment.kind === "share"); if (previous) { if (previous.wallet !== input.wallet || previous.participantId !== own.id || (previous.compositionHash && previous.compositionHash !== hash(own.lines))) fail("idempotency_conflict", 409, "Questa richiesta riguarda già un altro pagamento."); return previous.id; }
         editable(group); if (group.status !== "open") fail("group_closed", 409, "Il creatore sta confermando il carrello."); expected(group, input.revision);
         if (busyCharge(group, own.id)) fail("checkout_pending", 409, "Recupera il pagamento già in corso."); if (!own.lines.length) invalid();
         if (pricesIn(state, group).reviewRequired) pricesChanged();
         const priced = capability().price(state, group.storeId, own.lines, undefined, group.priceWindow, own.id); if (priced.subtotalCents < 50) fail("invalid_input", 400, "La quota inferiore a 0,50 euro resta nel saldo del creatore.");
         if (state.__context && (!plan || Object.keys(priced.recipe).some(ingredientId => !plan.ingredientIds.includes(ingredientId)))) fail("price_changed", 409, "La disponibilità è cambiata: verifica nuovamente la quota.");
         const stripeAccount = requireRestaurantOrderAccess(state, group.storeId, "card");
-        const charge: Charge = { id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), reservedAt: now().toISOString(), recipe: priced.recipe, quotedLines: snapshotOven(state.stores[group.storeId]!,priced.lines), expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
+        if (input.wallet && (!stripeAccount || priced.subtotalCents < 50 || priced.subtotalCents > 99_999_999)) invalid();
+        const charge: Charge = { ...(input.wallet ? { wallet: input.wallet } : {}), id: plannedPaymentId, participantId: own.id, participantName: own.name, amountCents: priced.subtotalCents, status: "processing", method: "card", actor: structuredClone(access.actor!), key: `group-share:${randomBytes(32).toString("base64url")}`, clientKey: input.idempotencyKey, kind: "share", compositionHash: hash(own.lines), reservedAt: now().toISOString(), recipe: priced.recipe, quotedLines: snapshotOven(state.stores[group.storeId]!,priced.lines), expiresAt: new Date(now().getTime() + 600000).toISOString(), ...(stripeAccount ? { stripeAccount } : {}) };
         group.payments!.push(charge); state.groupReservations ??= {}; state.groupReservations[charge.id] = { storeId: group.storeId, recipe: structuredClone(priced.recipe) }; touch(group); return charge.id;
       }, shareSelection);
       const remote = await settleCharge(groupId, paymentId);

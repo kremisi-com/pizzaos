@@ -14,6 +14,7 @@ function fixture() {
   const intent = { id: intentId, status: "requires_action", client_secret: "secret_conferma", last_payment_error: null };
   const refund = { id: refundId, status: "succeeded", metadata: { pizzaosOperationKey: refundKey } };
   const sdk = {
+    accounts: { retrieveCapability: vi.fn(async () => ({ status: "active" })) },
     paymentIntents: {
       create: vi.fn<(...args: unknown[]) => Promise<typeof intent>>(async () => intent),
       retrieve: vi.fn<(...args: unknown[]) => Promise<typeof intent>>(async () => intent),
@@ -32,6 +33,29 @@ function fixture() {
 }
 
 describe("ambito Stripe degli incassi e dei rimborsi", () => {
+  it("limita Satispay al conto attivo e riconcilia il rimborso senza cambiare conto", async () => {
+    const { sdk, payments, refund } = fixture();
+    expect(await payments.acceptsSatispay?.(accountA)).toBe(true);
+    expect(sdk.accounts.retrieveCapability).toHaveBeenCalledWith(accountA, "satispay_payments", expect.anything());
+    sdk.accounts.retrieveCapability.mockResolvedValueOnce({ status: "pending" }).mockRejectedValueOnce(new Error());
+    expect(await payments.acceptsSatispay?.(accountB)).toBe(false);
+    expect(await payments.acceptsSatispay?.(accountB)).toBe(false);
+    for (const extra of [{}, { stripeAccount: accountA, totalCents: 49 }, { stripeAccount: accountA, totalCents: 100_000_000 }]) {
+      await expect(payments.create({ ...checkout, wallet: "satispay", ...extra })).rejects.toMatchObject({ definitive: true });
+    }
+    expect(sdk.paymentIntents.create).not.toHaveBeenCalled();
+    const charge = await payments.create({ ...checkout, wallet: "satispay", stripeAccount: accountA });
+    expect(sdk.paymentIntents.create).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 1200, currency: "eur", payment_method_types: ["satispay"]
+    }), { stripeAccount: accountA, idempotencyKey: checkout.key });
+    refund.status = "pending";
+    const pending = await payments.refund({ intentId: charge.id, amountCents: 300, key: refundKey });
+    expect(pending.status).toBe("pending");
+    refund.status = "failed";
+    expect((await payments.readRefund(pending.id)).status).toBe("failed");
+    expect(sdk.refunds.retrieve).toHaveBeenCalledWith(refundId, { stripeAccount: accountA });
+  });
+
   it("crea addebiti diretti su conti diversi e conserva il conto durante lettura e annullamento", async () => {
     const { sdk, payments } = fixture();
     for (const [order, stripeAccount] of [[checkout, accountA], [{ ...checkout, orderId: "order-b", key: "payment:order-b" }, accountB]] as const) {

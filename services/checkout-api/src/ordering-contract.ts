@@ -76,7 +76,8 @@ export interface ProviderPayment {
 }
 export interface ProviderRefund { id: string; status: "pending" | "failed" | "succeeded"; }
 export interface OrderingPayments {
-  create(input: { orderId: string; totalCents: number; key: string; stripeAccount?: string; reservedAt?: string }): Promise<ProviderPayment>;
+  acceptsSatispay?(account: string): Promise<boolean>;
+  create(input: { wallet?: "satispay"; orderId: string; totalCents: number; key: string; stripeAccount?: string; reservedAt?: string }): Promise<ProviderPayment>;
   read(intentId: string): Promise<ProviderPayment>;
   cancel(intentId: string): Promise<ProviderPayment>;
   refund(input: { intentId: string; key: string; amountCents?: number }): Promise<ProviderRefund>;

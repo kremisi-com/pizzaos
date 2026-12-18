@@ -156,6 +156,7 @@ export interface IndividualStore {
   orderingSubdomain?: string;
   /** Connected-account identifier for Stripe.js, exposed only by the customer catalog. */
   checkoutCard?: string | null;
+  acceptsSatispay?: boolean;
   /** Omission preserves legacy platform checkout behavior. */
   acceptingCards?: boolean;
   cashAllowed?: boolean;
@@ -293,7 +294,7 @@ export interface IndividualOrder {
   settlement?: import("./order-settlement").OrderSettlementSummary;
   id: string; storeId: string; customerId: string; cart: IndividualCart; quote: IndividualQuote;
   contact: { name: string; email: string; phone: string }; status: IndividualOrderStatus;
-  payment: IndividualPaymentStatus; method: "card" | "cash" | "external"; notes: string;
+  wallet?: "satispay"; payment: IndividualPaymentStatus; method: "card" | "cash" | "external"; notes: string;
   createdAt: string; submittedAt: string | null; acceptanceDeadline: string | null;
   reservationExpiresAt: string | null; reservationReleased: boolean;
   unavailableProductIds: string[]; providerIntentId: string | null; refundId: string | null;
@@ -307,7 +308,7 @@ export function fulfillmentWindow(order: Pick<IndividualOrder, "quote" | "fulfil
   return order.fulfillmentWindow ?? order.quote;
 }
 export interface IndividualCheckout {
-  cart: IndividualCart; fingerprint: string; phone: string; method: "card" | "cash";
+  cart: IndividualCart; fingerprint: string; phone: string; wallet?: "satispay"; method: "card" | "cash";
   /** Reused for retries of identical input; never replaced after an uncertain result. */
   idempotencyKey: string;
 }

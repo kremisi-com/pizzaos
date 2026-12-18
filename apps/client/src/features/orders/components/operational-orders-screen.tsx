@@ -183,7 +183,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
     const effectiveWindow = fulfillmentWindow(order);
   return <div className={styles.details}>
       <p>Codice Ordine:<br />{order.id}</p>
-      <p>{paymentLabels[order.payment]}</p>
+      <p>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
       <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(effectiveWindow.slotStartsAt, effectiveWindow.slotEndsAt, effectiveWindow.slotTimeZone)}</p>
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
       {open && trackingApi && session?.actor?.id === order.customerId && order.status === "out_for_delivery"
@@ -292,7 +292,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
               <div className={poc.historyItemInner}><div className={poc.historyItemLeft}>
                 <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span></div>
                 <p className={poc.historyItemProducts}>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</p>
-                <p className={poc.historyItemMeta}>{paymentLabels[order.payment]}</p>
+                <p className={poc.historyItemMeta}>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
               </div><div className={poc.historyItemRight}><p className={poc.historyItemTotal}>{money(order.quote.totalCents)}</p>
                 <Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge>
               </div></div>

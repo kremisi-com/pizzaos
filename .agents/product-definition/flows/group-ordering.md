@@ -77,7 +77,9 @@ Contratti indipendenti: `services/checkout-api/src/group/single-cart.independent
 
 ## Quote, riserve e conclusione
 
-Ogni partecipante autenticato può pagare anticipatamente con carta il proprio contributo completo. Il server verifica importo, composizione e ingredienti e riserva prima del provider; il pagamento confermato blocca prezzo e scelte e mantiene la riserva senza scadenza. I tentativi incompleti hanno soltanto il timeout tecnico del servizio, con riconciliazione prima del rilascio. Nessuno slot prima del checkout finale. Scorte/dosi non tracciate restano tali, senza riserve fittizie.
+Ogni partecipante autenticato può pagare anticipatamente il proprio contributo completo con carta o, alle [condizioni del checkout individuale](customer-ordering-and-payment.md#satispay-per-gli-ordini-individuali), con Satispay. La scelta `wallet: "satispay"` di `payShare` appartiene alla quota e alla chiave del pagante. Al ritorno si verifica solo quella quota, sul conto originale. Una variazione di importo richiede conferma esplicita. Il saldo del creatore conserva i metodi precedenti. Prove locali in `share-payment-live-update.test.tsx` e `restaurant-merchant-fulfillment.postgres.contract.test.ts` con Stripe simulato.
+
+Il server verifica importo, composizione e ingredienti e riserva prima del provider; il pagamento confermato blocca prezzo e scelte e mantiene la riserva senza scadenza. I tentativi incompleti hanno soltanto il timeout tecnico del servizio, con riconciliazione prima del rilascio. Nessuno slot prima del checkout finale. Scorte/dosi non tracciate restano tali, senza riserve fittizie.
 
 Al primo incasso la pizzeria vede **Ordine di gruppo ancora in corso**: segue contributi e rimborsi, senza accettazione o preparazione. Il creatore sceglie unico indirizzo e slot e conferma un unico ordine; solo allora iniziano flusso cucina, timeout accettazione e notifiche ordine. Fallimento del saldo conserva gruppo, quote pagate e riserve. Un riferimento stabile collega il gruppo all'ordine canonico, senza duplicati nella coda.
 
