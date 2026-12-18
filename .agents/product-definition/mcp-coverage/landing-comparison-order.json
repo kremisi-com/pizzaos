@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ordine delle funzionalità nel confronto dei piani",
+      "reason": "La landing ordina le righe solo nella tabella pubblica. Il super admin gestisce contenuti e disponibilità nel CMS. Nessuna nuova azione per operatore o cliente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/commercial.tsx",
+          "digest": "536cd59c5faa581c43958186ce5efbf0e91de6bda035202f0b3ae2dc528cb8c7"
+        }
+      ]
+    }
+  ]
+}
