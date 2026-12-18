@@ -116,7 +116,7 @@ test("la home conserva una sola simulazione e apre il confronto su una pagina de
   for (const width of [1844, 1025, 390, 320]) {
     await page.setViewportSize({ width, height: 820 });
     const footer = page.getByRole("contentinfo");
-    await footer.scrollIntoViewIfNeeded();
+    await footer.evaluate((el) => el.scrollIntoView({ block: "end" }));
     const logo = await footer.getByRole("img").boundingBox();
     expect(logo?.x).toBeGreaterThan(0);
     expect(
