@@ -134,6 +134,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   }
   const reading = phase === "read";
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
+  if (selection.kind === "store" && selection.operation === "duplicate" && selection.sourceStoreId) storeIds.add(selection.sourceStoreId);
   if (selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) {
     for (const id of await ids("SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status='completed'" + (selection.customerId ? " AND customer_id=$2" : ""), selection.customerId ? [selection.storeId, selection.customerId] : [selection.storeId], "marketing-completions")) orderIds.add(id);
   }
@@ -330,6 +331,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   }
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
   for (const storeId of storeIds) {
+    if (selection.kind === "store" && selection.operation === "duplicate") {
+      await loadMap("stores", storeId);
+      await loadMap("storeOffers", storeId);
+      continue;
+    }
     // These lock plans depend on the explicit store/receipt keys and the actor's
     // membership, never on products or draft contents. The locked pass stays complete.
     if (phase === "planning" && selection.kind === "store" && ["save-draft", "access"].includes(selection.operation)) {

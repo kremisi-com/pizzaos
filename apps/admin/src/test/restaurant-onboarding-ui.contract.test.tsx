@@ -315,15 +315,37 @@ function platformMonitoringFixture() {
     aiUsage: vi.fn(async () => ({
       month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0
     })),
-    siteVisibility: vi.fn()
+    duplicateStore: vi.fn(), siteVisibility: vi.fn()
   };
 }
+
+it("riconcilia una copia senza ripetere la scrittura dopo la perdita della risposta", async () => {
+  const platform = vi.fn(async () => ({ restaurants: [store], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const duplicateStore = vi.fn().mockResolvedValueOnce({ status: "preview", revision: "r", products: 4, promotions: 1 })
+    .mockRejectedValueOnce(new Error("Connessione interrotta"))
+    .mockResolvedValueOnce({ status: "created", name: "Nuova", storeId: "nuova" });
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(),
+    ...platformMonitoringFixture(), duplicateStore }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Duplica sede" }));
+  fireEvent.change(await screen.findByLabelText("Nome della nuova sede"), { target: { value: "Nuova" } });
+  fireEvent.click(screen.getByLabelText("Menu e prezzi"));
+  expect(screen.getByLabelText("Foto").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Crea copia" }));
+  await screen.findByText("Connessione interrotta");
+  const apply = duplicateStore.mock.calls[1][1];
+  expect(apply).toMatchObject({ name: "Nuova", options: { photos: false, promotions: false, branding: false } });
+  fireEvent.click(screen.getByText("Verifica esito"));
+  expect((await screen.findByText("Apri Nuova")).getAttribute("href")).toBe("/operazioni?sede=nuova");
+  expect(duplicateStore.mock.calls[2]).toEqual(["sede-a", { mode: "status", requestId: apply.requestId }]);
+});
 
 it("shows a separate platform dashboard and waits for confirmed renewal changes", async () => {
   let latest = store;
   const platform = vi.fn(async () => ({ restaurants: [latest], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }));
   const renewal = vi.fn(async () => (latest = { ...latest, renews: false, billingStatus: "ending" }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal, publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal, publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
     <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
   </RestaurantPlatformProvider>);
   expect((await screen.findByRole("link", { name: "Entra nella pizzeria" })).getAttribute("href")).toBe("/operazioni?sede=sede-a");
@@ -352,7 +374,7 @@ it("preserves the mounted detail when filters hide the selected row and lists pu
     status: "blocked", blockers: ["stripe", "address", "menu"]
   } };
   const platform = vi.fn(async () => ({ restaurants: [blocked], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
     <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
   </RestaurantPlatformProvider>);
   await screen.findByRole("heading", { name: "Pizzeria Alfa" });
@@ -372,7 +394,7 @@ it("filters invoices by issue day in Rome and keeps the existing confirmed payme
       { ...invoice, id: "in_pending", number: "04", issuedAt: "2026-12-01T10:00:00Z", url: null, status: "open" }
     ] }], collectedCents: 0, outstandingCents: 9900, upcomingRenewals: 1
   }));
-  render(<RestaurantPlatformProvider api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() }}>
     <RestaurantPlatformScreen section="billing" />
   </RestaurantPlatformProvider>);
   await screen.findByRole("heading", { name: "Fatture" });
@@ -399,7 +421,7 @@ it("reconciles an uncertain publication against the same restaurant after select
   }));
   const platform = vi.fn(async () => ({ restaurants: [saved, second], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
   const api = { platform, renewal: vi.fn(), publish, existingGrowCheckout: vi.fn(), ...platformMonitoringFixture() };
-  const view = (selected: string) => <RestaurantPlatformProvider api={api}>
+  const view = (selected: string) => <RestaurantPlatformProvider actorId="root" api={api}>
     <RestaurantPlatformScreen section="restaurants" selected={selected} />
   </RestaurantPlatformProvider>;
   const rendered = render(view("registra-a"));

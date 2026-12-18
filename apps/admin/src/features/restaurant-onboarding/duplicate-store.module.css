@@ -1,0 +1,7 @@
+.copy fieldset { margin: 0; padding: 1rem; border: 1px solid #ddd; border-radius: 1rem; min-width: 0; }
+.copy legend { font-weight: 700; }
+.copy p { margin: .6rem 0 1rem; font-size: .9rem; }
+.copy input[type="text"] { width: 100%; padding: .7rem; margin-top: .35rem; font: inherit; border: 1px solid #aaa; border-radius: .6rem; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; margin: 1rem 0; }
+.options label { display: flex; gap: .45rem; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }

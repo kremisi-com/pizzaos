@@ -28,14 +28,17 @@ test("la scheda scorre prima dell'elenco e ai bordi prosegue sulla pagina; su mo
   await row.click();
   const detail = page.getByRole("complementary", { name: "Scheda di modifica" });
   await expect.poll(() => detail.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
-  await detail.hover();
+  const panel = (await detail.boundingBox())!;
+  await page.mouse.move(panel.x + 24, panel.y + 80);
   const initialY = (await row.boundingBox())!.y;
   await page.mouse.wheel(0, 300);
   await expect.poll(() => detail.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect((await row.boundingBox())!.y).toBeCloseTo(initialY, 0);
   await detail.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  expect(await detail.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(720);
   await page.mouse.wheel(0, 600);
   await expect.poll(async () => (await row.boundingBox())!.y).toBeLessThan(initialY);
+  await expect.poll(() => detail.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(720);
   const scrolledY = (await row.boundingBox())!.y;
   await page.mouse.wheel(0, -100);
   await expect.poll(() => detail.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeGreaterThan(0);
@@ -43,6 +46,11 @@ test("la scheda scorre prima dell'elenco e ai bordi prosegue sulla pagina; su mo
   await detail.evaluate(element => { element.scrollTop = 0; });
   await page.mouse.wheel(0, -600);
   await expect.poll(async () => (await row.boundingBox())!.y).toBeGreaterThan(scrolledY);
+
+  const shortHeight = Math.ceil(panel.y) + 90;
+  await page.setViewportSize({ width: 1600, height: shortHeight });
+  await page.getByRole("main").evaluate(element => { element.scrollTop = 0; });
+  await expect.poll(() => detail.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(shortHeight);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => detail.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);

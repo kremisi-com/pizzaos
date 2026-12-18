@@ -23,6 +23,17 @@
   min-width: 0;
 }
 
+.contact {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.contact :is(button, a) {
+  max-width: 100%;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .eyebrow {
   width: max-content;
   max-width: 100%;

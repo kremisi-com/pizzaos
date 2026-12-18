@@ -58,7 +58,7 @@
         },
         {
           "path": "services/checkout-api/src/http-app.ts",
-          "digest": "887a4e5dffdddb93da9dda8a5f71b2dbdaec3ecb8c172a458a00fa0994f58a4b"
+          "digest": "2bc29e2de2742596530d4d664e7560e7a50fa4e38cd2a46704748001ff5b8ece"
         },
         {
           "path": "services/checkout-api/src/ingredient-removal.ts",
@@ -78,7 +78,7 @@
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "53b2d37e577f9b3592ceed9f862c45786e1702c484762780d1d4e5b2288c4c1d"
+          "digest": "f735db61b66f18adc257a7658a60d5aa0971c7ba35f8650e98bd1f1634411909"
         },
         {
           "path": "services/checkout-api/src/product-dose.ts",

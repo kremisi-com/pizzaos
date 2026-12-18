@@ -13,7 +13,7 @@ const unavailable = async (): Promise<never> => { throw new Error("Unexpected ec
 function service(): OrderingService {
   return { session: unavailable, stores: unavailable, catalog: unavailable, quote: vi.fn(unavailable), checkout: vi.fn(unavailable), operatorQuote: unavailable, operatorOrder: unavailable, operatorContact: unavailable, recoverOperatorOrder: unavailable,
     additionQuote: unavailable, additions: unavailable, orders: unavailable, reconcile: unavailable, action: unavailable,
-    notes: unavailable, searchStoreAddresses: unavailable, saveStore: unavailable, invite: unavailable, tick: unavailable, reconcileJob: unavailable };
+    notes: unavailable, searchStoreAddresses: unavailable, duplicateStore: unavailable, saveStore: unavailable, invite: unavailable, tick: unavailable, reconcileJob: unavailable };
 }
 const apps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); });

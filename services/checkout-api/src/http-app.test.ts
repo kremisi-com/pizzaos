@@ -26,7 +26,7 @@ function fakeService(): OrderingService {
     action: unavailable,
     notes: unavailable,
     searchStoreAddresses: unavailable,
-    saveStore: unavailable,
+    duplicateStore: unavailable, saveStore: unavailable,
     invite: unavailable,
     tick: vi.fn(async () => undefined),
     reconcileJob: unavailable,
@@ -66,6 +66,14 @@ describe("individual ordering HTTP boundary", () => {
     const orders = await app.inject({ method: "GET", url: "/v1/pilot/orders" });
     expect(orders.statusCode).toBe(401);
     expect(orders.json()).toMatchObject({ code: "unauthorized", message: expect.any(String) });
+  });
+
+  it("nega la duplicazione dal proxy cliente anche con una sessione valida", async () => {
+    const app = buildOrderingApp({ service: fakeService(), customerOrigin: "https://cliente.example", authenticate: async () => customer });
+    openApps.push(app);
+    const response = await app.inject({ method: "POST", url: "/v1/pilot/stores/store-a/duplicate",
+      headers: { "x-pizzaos-origin": "https://cliente.example" }, payload: { mode: "preview" } });
+    expect(response.statusCode).toBe(403);
   });
 
   it("uses authenticated identity without trusting impersonation headers", async () => {

@@ -55,6 +55,7 @@ import { storeConfigurationVersion } from "./store-configuration-version";
 import { validStoredLogo } from "./store-logo-image";
 import type { JobOutcome } from "./jobs/contract";
 import { paymentRetryDelay } from "./jobs/retry";
+import { duplicateStore } from "./store-duplication";
 import { readOrdering } from "./ordering-read";
 import { orderingCommercialRevision, scopedAvailability, selectionAt } from "./ordering-scope";
 import { orderingSelectionError } from "./ordering-selection";
@@ -1069,7 +1070,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const instant = now().getTime();
     if (initializeCalendar) ensureCalendar(state, store, instant);
     const operatorView = !customerSurface && member(state, actor, store.id);
-    const { siteVisibility, operationalSettings, ...visible } = copy(store);
+    const { siteVisibility, operationalSettings, pendingCopySetup, ...visible } = copy(store);
+    void pendingCopySetup;
     void operationalSettings;
     if (operatorView) {
       const operatorStore = { ...visible, ingredients: inventoryWithDoses(visible), reservedIngredients: ingredientsReserved(state, store.id), openingHours: store.orderSchedule?.days.map(day => ({
@@ -1687,6 +1689,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (existing?.operationalSettings) saved.operationalSettings = existing.operationalSettings;
         if (existing?.siteVisibility) saved.siteVisibility = existing.siteVisibility;
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
+        delete saved.pendingCopySetup;
+        if (existing?.pendingCopySetup && (!saved.address || !saved.orderingSubdomain)) {
+          if (saved.acceptingOrders) fail("invalid_input", "Conferma indirizzo e sottodominio prima di aprire gli ordini.");
+          saved.pendingCopySetup = true;
+        }
         delete saved.protectedOrderDates;
         delete saved.configurationRevision;
         delete saved.reservedIngredients;
@@ -2039,6 +2046,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           return transact(state => {
             const store = getStore(state, input.storeId);
             operator(state, user, store.id);
+            if (store.pendingCopySetup) fail("invalid_input", "Conferma indirizzo e sottodominio prima di aprire gli ordini.");
             if (store.acceptingOrders || storeConfigurationVersion(store) !== input.configurationRevision || store.menu?.id !== input.menuId) {
               fail("revision_conflict", "La configurazione o il menu pubblicato è cambiato. Ripeti la verifica anonima.");
             }
@@ -2525,6 +2533,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       } catch (error) {
         throw new OrderingError("service_unavailable", "Ricerca indirizzi non disponibile.", { cause: error });
       }
+    },
+    async duplicateStore(actor, storeId, input) {
+      const user = authenticated(actor);
+      if (!isSuper(user)) fail("forbidden", "Solo il SuperAdmin può duplicare una sede.");
+      return duplicateStore(options.repository, user.id, storeId, input, now());
     },
     saveStore: saveStoreConfiguration,
     async invite(actor, storeId, invitedEmail) {

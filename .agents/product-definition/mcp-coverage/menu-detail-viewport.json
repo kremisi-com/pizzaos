@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Scorrimento della scheda di modifica Menu",
+      "reason": "La misura dello spazio visibile e lo scorrimento riguardano solo il pannello admin e non introducono operazioni sui dati.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-draft-editor.tsx",
+          "digest": "b46c4b354a136d2a9baff928441ec679bbe41ac03fca60b00f49890902814456"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/operational-catalog.module.css",
+          "digest": "3e2b6e462b37976e62a6303d272fd5ccb8face2f65b769569e667071980d9189"
+        }
+      ]
+    }
+  ]
+}

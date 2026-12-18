@@ -6,7 +6,7 @@ import { resolveOperationalHost } from "./operational-host";
 export type OperationalAccess = "allowed" | "anonymous" | "denied" | "unavailable";
 export type OperationalIdentity =
   | { access: "anonymous" | "unavailable" }
-  | { access: "allowed" | "denied"; superadmin: boolean; storeIds: string[] };
+  | { access: "allowed" | "denied"; actorId: string; superadmin: boolean; storeIds: string[] };
 
 /** Ask the authoritative service for access to this area, without caching identity. */
 export async function getOperationalAccess(surface: OperationalSurface, cookieHeader: string, origin: string): Promise<OperationalAccess> {
@@ -32,6 +32,6 @@ export async function getOperationalIdentity(surface: OperationalSurface, cookie
       || !("email" in data.actor) || typeof data.actor.email !== "string") return { access: "unavailable" };
     if (surface === "admin" && (!("superadmin" in data) || typeof data.superadmin !== "boolean")) return { access: "unavailable" };
     const superadmin = surface === "admin" && "superadmin" in data && data.superadmin === true;
-    return { access: data.storeIds.length > 0 || superadmin ? "allowed" : "denied", superadmin, storeIds: data.storeIds };
+    return { access: data.storeIds.length > 0 || superadmin ? "allowed" : "denied", actorId: data.actor.id, superadmin, storeIds: data.storeIds };
   } catch { return { access: "unavailable" }; }
 }

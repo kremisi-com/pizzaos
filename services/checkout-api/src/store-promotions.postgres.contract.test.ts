@@ -42,10 +42,87 @@ async function setup() {
   const restarted = createPromotionsOrderingServices({ ...options, repository: secondRepository });
   const checkoutInput = async (selected = cart()) => ({ cart: selected, fingerprint: (await first.service.quote(selected, customer)).fingerprint,
     phone: "+393331234567", method: "cash" as const, idempotencyKey: randomUUID() });
-  return { ...first, options, checkoutInput, restarted, a: createStorePromotionsService(options), b: createStorePromotionsService({ ...options, repository: secondRepository }) };
+  return { pool: pools[0], ...first, options, checkoutInput, restarted, a: createStorePromotionsService(options), b: createStorePromotionsService({ ...options, repository: secondRepository }) };
 }
 
 describe("promozioni con persistenza per entità e due pool PostgreSQL", () => {
+  it("rifiuta copie obsolete e dipendenze incoerenti e permette una sede vuota", async () => {
+    const f = await setup();
+    const preview = await f.service.duplicateStore(root, "store-a", { mode: "preview" });
+    if (preview.status !== "preview") throw Error("Anteprima assente");
+    const options = { menu: false, photos: false, promotions: false, schedule: false, delivery: false, branding: false };
+    const input = { mode: "apply" as const, requestId: randomUUID(), revision: preview.revision, name: "Vuota", options };
+    await expect(f.service.duplicateStore(root, "store-a", { ...input, options: { ...options, photos: true } }))
+      .rejects.toMatchObject({ code: "invalid_input" });
+    await f.options.repository.transact(state => {
+      state.stores["store-a"].products[0].name = "Nuovo nome";
+    }, { kind: "store", operation: "save", storeId: "store-a" });
+    await expect(f.service.duplicateStore(root, "store-a", input)).rejects.toMatchObject({ code: "revision_conflict" });
+    const updated = await f.service.duplicateStore(root, "store-a", { mode: "preview" });
+    if (updated.status !== "preview") throw Error("Anteprima assente");
+    const result = await f.service.duplicateStore(root, "store-a", { ...input, revision: updated.revision });
+    if (result.status !== "created") throw Error("Copia assente");
+    const empty: Awaited<ReturnType<typeof f.service.catalog>> = JSON.parse(JSON.stringify(await f.service.catalog(result.storeId, root)));
+    for (const orderingSubdomain of [undefined, "copia"]) {
+      await expect(f.service.saveStore(root, { ...empty, ...(orderingSubdomain ? { orderingSubdomain } : {}), acceptingOrders: true }))
+        .rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("indirizzo e sottodominio") });
+    }
+    const { products, ingredients, menu, ...profile } = empty;
+    expect({ products, ingredients, menu }).toEqual({ products: [], ingredients: [], menu: undefined });
+    expect(profile).not.toHaveProperty("pendingCopySetup");
+    const configured = await f.service.profile?.save(root, { ...profile, orderingSubdomain: "copia" });
+    expect(configured).toMatchObject({ orderingSubdomain: "copia", acceptingOrders: false });
+    expect(empty).toMatchObject({
+      name: "Vuota", acceptingOrders: false, products: [], ingredients: [], deliveryBands: []
+    });
+  });
+
+  it("duplica una sola volta tra pool, separando foto, offerte, scorte e accessi", async () => {
+    const f = await setup();
+    await f.options.repository.transact(state => {
+      const source = state.stores["store-a"];
+      source.contactEmail = "private@example.test";
+      source.orderingSubdomain = "original";
+      source.products[0].imageId = "photo";
+      source.menu = { id: "original", name: "Menu", sections: [{ id: "s", name: "Pizze", productIds: ["a","b","cent"] }] };
+    }, { kind: "store", operation: "save", storeId: "store-a" });
+    const offer = await f.a.create(operator, "store-a", { requestId: "create-offer-pg" });
+    const saved = await f.a.save(operator, "store-a", offer.id, { changes: {
+      title: { expected: offer.draft.title, value: "Offerta" }, productId: { expected: offer.draft.productId, value: "a" },
+      offer: { expected: offer.draft.offer, value: { kind: "price", value: 800 } }
+    } });
+    await f.a.publish(operator, "store-a", offer.id, { revision: saved.revision });
+    const preview = await f.service.duplicateStore(root, "store-a", { mode: "preview" });
+    if (preview.status !== "preview") throw Error("Anteprima assente");
+    const requestId = randomUUID();
+    const input = { mode: "apply" as const, requestId, revision: preview.revision, name: "Nuova",
+      options: { menu: true, photos: true, promotions: true, schedule: true, delivery: true, branding: false } };
+    const status = { mode: "status" as const, requestId };
+    await expect(f.service.duplicateStore(operator, "store-a", input)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(f.service.duplicateStore(root, "store-a", input)).rejects.toMatchObject({ code: "revision_conflict" });
+    expect(await f.restarted.service.duplicateStore(root, "store-a", status)).toEqual({ status: "absent" });
+    await f.pool.query("INSERT INTO ordering_menu_images(store_id,id,type,bytes) VALUES ('store-a','photo','image/png',$1)", [Buffer.from("photo")]);
+    const [one, two] = await Promise.all([f.service, f.restarted.service].map(service => service.duplicateStore(root, "store-a", input)));
+    expect(one).toEqual(two);
+    if (one.status !== "created") throw Error("Copia assente");
+    const { storeId } = one;
+    expect(await f.restarted.service.duplicateStore(root, "store-a", status)).toEqual(one);
+    await expect(f.service.duplicateStore(root, "store-a", { ...input, name: "Diversa" })).rejects.toMatchObject({ code: "revision_conflict" });
+    const copy = await f.restarted.service.catalog(storeId, root);
+    expect(copy).toMatchObject({ name: "Nuova", acceptingOrders: false, ingredients: [{ id: "dough", stock: null }] });
+    expect(copy.orderingSubdomain).toBeUndefined();
+    expect(copy.contactEmail).toBeUndefined();
+    expect(copy.menu?.id).not.toBe("original");
+    const photo = copy.products[0].imageId;
+    expect(photo).not.toBe("photo");
+    expect((await f.pool.query("SELECT bytes FROM ordering_menu_images WHERE store_id=$1 AND id=$2", [storeId, photo])).rows).toEqual([{ bytes: Buffer.from("photo") }]);
+    const promos = await f.b.adminList(root, storeId);
+    expect(promos.items[0].id).not.toBe(offer.id);
+    expect(promos.items[0].published?.productId).toBe("a");
+    await expect(f.b.adminList(operator, storeId)).rejects.toMatchObject({ code: "forbidden" });
+    expect((await f.service.catalog("store-a", root)).ingredients[0].stock).toBe(1000);
+  });
+
   it("preserva campi indipendenti, rifiuta una precondizione superata e recupera snapshot dopo cambio pool", async () => {
     const f = await setup(); const created = await f.a.create(operator, "store-a", { requestId: "create-offer-pg" });
     await Promise.all([

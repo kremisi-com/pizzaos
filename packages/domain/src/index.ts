@@ -2,6 +2,7 @@ export * from "./measure";
 export * from "./model";
 export * from "./client-api-contracts";
 export * from "./individual-ordering";
+export * from "./store-duplication";
 export * from "./operational-board";
 export * from "./meal-staffing";
 export * from "./assisted-cart";
