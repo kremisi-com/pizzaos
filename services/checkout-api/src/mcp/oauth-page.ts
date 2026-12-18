@@ -89,6 +89,29 @@ form {
   border-top: 1px solid var(--pizzaos-color-border);
 }
 .store { grid-column: 1 / -1; display: grid; gap: 8px; }
+.editorial {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 8px;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: var(--pizzaos-radius-control);
+  background: var(--pizzaos-color-background);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.editorial input {
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--pizzaos-color-primary);
+  cursor: pointer;
+}
+.editorial:hover, .editorial:has(:checked) { border-color: var(--pizzaos-color-primary); }
+.editorial:has(:focus-visible) { outline: 2px solid var(--pizzaos-color-focus); outline-offset: 3px; }
 select {
   min-height: 48px;
   padding: 10px 12px;
@@ -167,7 +190,7 @@ export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { i
     ${policy}
     <form method="post">
       ${selector}
-      ${editorial ? '<label class="store"><input type="checkbox" name="editorial" value="allow"> Consenti a Codex di leggere, modificare e pubblicare i contenuti della landing, inclusi i piani e le immagini.</label>' : ""}
+      ${editorial ? '<label class="editorial"><input type="checkbox" name="editorial" value="allow"><span>Consenti a Codex di leggere, modificare e pubblicare i contenuti della landing, inclusi i piani e le immagini.</span></label>' : ""}
       <button type="submit" name="decision" value="allow">Consenti</button>
       <button type="submit" name="decision" value="deny"${stores ? " formnovalidate" : ""}>Annulla</button>
     </form>`);

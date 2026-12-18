@@ -43,6 +43,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
   let actorId: string;
   let operator = true;
   let superadmin = false;
+  let service: OrderingService;
 
   beforeAll(async () => {
     admin = new Pool({ connectionString: databaseUrl });
@@ -62,7 +63,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       googleClientId: "test-google-id", googleClientSecret: "test-google-secret", smtpUrl: "smtp://127.0.0.1:0"
     });
     const unexpected = async (): Promise<never> => { throw new Error("Operazione ordinazione inattesa durante il collaudo OAuth."); };
-    const service: OrderingService = {
+    service = {
       session: async actor => ({ actor, superadmin, storeIds: operator ? ["roma"] : [] }),
       stores: async () => [], catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected, additionQuote: unexpected,
       additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected,
@@ -227,7 +228,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
         const interaction = await login(dest(start));
         const consent = interaction.status === 200 ? dest(start) : dest(await login(dest(interaction)));
         const html = await (interaction.status === 200 ? interaction : await login(consent)).text();
-        expect(html).toContain('type="checkbox" name="editorial" value="allow">');
+        expect(html).toContain('<label class="editorial"><input type="checkbox" name="editorial" value="allow"><span>Consenti a Codex');
         const body = new URLSearchParams({ decision: "allow" });
         if (optIn) body.set("editorial", "allow");
         const accepted = await login(consent, { method: "POST", headers: { origin: issuer }, body });
@@ -297,13 +298,34 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     expect((await exchange({ grant_type: "refresh_token", refresh_token: refreshed.refresh_token })).status).toBe(400);
   });
 
+  it("mostra la scadenza anche se la richiesta scade dopo la verifica iniziale", async () => {
+    const login = browser(await seedSession());
+    const consent = await authorize(login);
+    const session = service.session;
+    vi.spyOn(service, "session").mockImplementationOnce(async actor => {
+      await pool.query("UPDATE pizzaos_mcp_oauth_records SET expires_at=now() WHERE kind='Interaction' AND id=$1", [consent.split("/").pop()]);
+      return session(actor);
+    });
+    const response = await login(consent, {
+      method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow" })
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get("location")).toBeNull();
+    expect(await response.text()).toContain('<h1 id="page-title">La richiesta di collegamento è scaduta.</h1>');
+  });
+
   it("mostra una pagina PizzaOS per richieste non valide o scadute", async () => {
     const login = browser();
     const invalid = await login(`/oauth/mcp/authorize?${new URLSearchParams({ ...baseAuthorize, client_id: "client-sconosciuto" })}`);
-    const expired = await login("/oauth/mcp/interaction/fixture_interazione_scaduta");
+    const path = "/oauth/mcp/interaction/fixture_interazione_scaduta";
+    const expired = await login(path);
+    const submitted = await login(path, {
+      method: "POST", headers: { origin: issuer }, body: new URLSearchParams({ decision: "allow", editorial: "allow" })
+    });
     for (const [response, message] of [
       [invalid, "Richiesta di collegamento non valida o scaduta."],
-      [expired, "La richiesta di collegamento è scaduta."]
+      [expired, "La richiesta di collegamento è scaduta."],
+      [submitted, "La richiesta di collegamento è scaduta."]
     ] as const) {
       expect(response.status).toBe(400);
       expect(response.headers.get("content-type")).toContain("text/html");

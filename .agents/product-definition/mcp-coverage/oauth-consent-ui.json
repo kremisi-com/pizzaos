@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "coverage": "panel",
+      "feature": "Consenso OAuth MCP",
+      "reason": "La scelta editoriale e la pagina di scadenza restano nel browser dell’utente. Nessun tool può confermare il consenso.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "db57bd821c45d8f7d79c6969421054d7c1b390709f0a4a0f9e08ed7b02d25137"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "f2112206cb1932a1d278620aae57eed580f70a52a217a7adb2dfa7083ff9a346"
+        }
+      ],
+      "tools": []
+    }
+  ]
+}
