@@ -1,5 +1,5 @@
 import type { IndividualApi, MenuAdminApi, StoreAddressApi, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi, InventoryApi, StoreProfileApi, OperationalBoardApi } from "@pizzaos/domain";
-import { STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
+import { inventoryFormats, type QuantitySuggestion, type MenuWorkspace, STORE_HEADER_MAX_DIMENSION } from "@pizzaos/domain";
 import type { OrderComposerApi } from "../../features/orders";
 import { optimizeStoreLogo } from "./optimize-store-logo";
 
@@ -75,6 +75,11 @@ export function createIndividualApi(): IndividualApi & StoreAddressApi & MenuAdm
     additionQuote: (orderId, lines) => request(`/orders/${id(orderId)}/additions/quote`, "POST", { lines }),
     additions: (orderId, input) => request(`/orders/${id(orderId)}/additions`, "POST", input),
     searchStoreAddresses: (storeId, query) => request(`/stores/${id(storeId)}/address-search`, "POST", { query }),
+    suggestQuantities: async (storeId, ingredientIds) => {
+      const workspace = await request<MenuWorkspace>(menu(storeId));
+      const rows = await request<QuantitySuggestion[]>(`/stores/${id(storeId)}/inventory/quantity-suggestions`, "POST", { ingredientIds });
+      return rows.map(row => ({ ...row, formats: inventoryFormats([workspace.published, ...workspace.drafts], row.ingredientId) }));
+    },
     suggestAllergens: (storeId, ingredientIds) => request(`/stores/${id(storeId)}/inventory/allergen-suggestions`, "POST", { ingredientIds }),
     saveInventory: (storeId, mutation) => request(`/stores/${id(storeId)}/inventory`, "PUT", mutation),
     saveProfile: (store, addressConfirmation) => request(`/stores/${id(store.id)}/profile`, "PUT", {

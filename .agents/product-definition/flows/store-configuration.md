@@ -226,3 +226,13 @@ In Magazzino scorta e quantità condividono l’unità selezionata e accettano f
 La dose è unica per ingrediente, compresi extra e pani dedicati. Una rimozione vale zero, un’aggiunta una porzione ulteriore. Gli impasti per formato mantengono le proprie dosi. Sui dati precedenti si usa la quantità nota più frequente nelle ricette pubblicate, considerando una volta ogni extra abilitato e pane dedicato. A parità prevale la prima incontrata. Se mancano valori noti, il campo resta vuoto. Per le voci precedenti ancora prive di quantità, la prima pubblicazione con dati noti inizializza la dose. Una dose svuotata esplicitamente resta vuota. Le riserve già accettate restano invariate.
 
 Il servizio applica il batch dell’operatore nella transazione di sede con valore e unità attesi. Omissione conserva, null svuota. Un conflitto annulla tutto. Il cambio unità richiede revisione corrente, assenza di riserve e conversione esatta fra unità compatibili. Il salvataggio automatico conserva le modifiche indipendenti e riconcilia risposte incerte prima del nuovo tentativo. Prove in inventory-writes.contract.test.ts, stock-policy.test.ts, inventory-filters.test.tsx e inventory-measures.spec.ts.
+
+### Unità e Quantità AI
+
+Accanto ad Allergeni AI, l’operatore seleziona gli ingredienti e genera proposte di unità e quantità per prodotto. Prima di confermare può correggerle e deve verificare ogni riga da salvare. Una modifica revoca la verifica. Le stime incerte restano da verificare manualmente. Chiudere prima della conferma lascia invariato il magazzino.
+
+Se cambia unità, la scorta positiva viene convertita esattamente quando possibile. Tra dimensioni diverse l’operatore deve inserirla nella nuova unità. Scorta zero e non tracciata restano distinte. Riserve attive, conversione imprecisa o conflitto impediscono il cambio per tutto il lotto. A parità di unità una modifica indipendente alla scorta resta valida. Dopo una risposta persa si rilegge la sede prima di riprovare. La dose per formato degli impasti resta separata.
+
+Copertura locale in inventory-ai.spec.ts con proposte simulate, inventory-ai.test.tsx, reviewed-quantity.test.ts e inventory-writes.contract.test.ts.
+
+Quando cambia la dimensione dell’unità di un impasto, le dosi note dei formati del pubblicato e delle bozze sono modificabili prima della conferma. La proposta deriva dalla dose AI per prodotto e dal rapporto tra la dose del formato e la precedente dose per prodotto. In assenza di quest’ultima si assume un pezzo di riferimento per gli impasti a pezzi, altrimenti si propone la dose AI. La conferma richiede tutti i formati interessati con ID menu e formato, valore atteso e nuova dose positiva. Anche il pane da impasto pizza segue il formato predefinito.

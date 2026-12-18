@@ -47,13 +47,23 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
   if (!Array.isArray(value.updates) || value.updates.length > 1000 || !Array.isArray(value.creations) || value.creations.length > 1000) invalid("Modifiche del Magazzino non valide.");
   const updated = new Set<string>(); const created = new Set<string>();
   for (const update of value.updates) {
-    fields(update, ["ingredientId", "changes", "expectedUnit", "expectedName"], ["ingredientId", "changes"], invalid);
+    fields(update, ["ingredientId", "changes", "expectedUnit", "expectedName", "formats"], ["ingredientId", "changes"], invalid);
     if (Object.hasOwn(update, "expectedName")) name(update.expectedName, invalid);
     id(update.ingredientId, invalid);
     if (update.expectedUnit !== undefined && !isMeasureUnit(update.expectedUnit)) invalid("Unità non valida.");
     if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
     updated.add(update.ingredientId);
     fields(update.changes, ["name", "stock", "productDose", "food", "extra", "preparation", "unit"], [], invalid);
+    if (update.formats !== undefined) {
+      if (!Array.isArray(update.formats) || !update.changes.unit || !update.changes.productDose) invalid("Formati non validi.");
+      for (const entry of update.formats) {
+        const keys = ["menuId", "formatId", "expected", "value"];
+        fields(entry, keys, keys, invalid);
+        id(entry.menuId, invalid);
+        id(entry.formatId, invalid);
+        if (!isQuantity(entry.expected) || !entry.expected || !isQuantity(entry.value) || !entry.value) invalid("Dose non valida.");
+      }
+    }
     if (!Object.keys(update.changes).length) invalid("Nessun campo ingrediente da modificare.");
     for (const [key, change] of Object.entries(update.changes)) {
       fields(change, ["expected", "value"], ["expected", "value"], invalid);

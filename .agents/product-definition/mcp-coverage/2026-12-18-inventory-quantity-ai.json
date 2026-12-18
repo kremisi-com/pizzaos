@@ -1,0 +1,73 @@
+{
+  "decisions": [
+    {
+      "feature": "Unità e Quantità AI",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/individual-api.ts",
+          "digest": "fcac2acc99f70b58423b0523306ede510b1ce5c3dee05f0ee09bbf7ad8860b4e"
+        },
+        {
+          "path": "apps/admin/src/composition/api/reviewed-save.ts",
+          "digest": "b7e5425c511187405ba4bc1c44295ac1c704b83626815463f8fe86a0cc1cf6c0"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "9c8cf4f7f370857c2e06626eacbd84a23881a93ce5d343a99166f1ceb0ccfe8b"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-ai-dialog.tsx",
+          "digest": "9922c9f317a66caa6378280bfccbdd0642aaf83c3998f7dc3cbb6e6d4a89d3a8"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/quantity-review.tsx",
+          "digest": "d7246da9b549b2dc17865e73767b8f7e2b76685f69aab3d013850cd3d9e21686"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "112ede073077bd247160f127d0fd84b71d6ba4ad3e20b12026cf38e0dc156213"
+        },
+        {
+          "path": "packages/domain/src/inventory.ts",
+          "digest": "4b6ad221df7df7f049ae2daa6f61c5680f696563569a2fec0d1be75f368bff06"
+        },
+        {
+          "path": "services/checkout-api/src/allergen-suggestions.ts",
+          "digest": "de1ab6cb968097c6a18eeccf0594abd8fb70a55ba356d675c484d1f7f9fe876e"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "c8b57e368dad3798bd218dfb086b03f50f0c77705f35278aa06aeee0e27282b4"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-suggestions.ts",
+          "digest": "7cd4fc3665b69163338d59b4efea12fe069ff7c586dcd04a8f7f7eeff5a4a399"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-unit.ts",
+          "digest": "7873cd9f1f0535635a69fd0a8631e74c55048ef0da937382a3881b6217f7b259"
+        },
+        {
+          "path": "services/checkout-api/src/inventory.ts",
+          "digest": "8732ef2312d2edbb7550a7b0155d771ff147d26eff683d2e7cbc028ff257a102"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "bb778e84e8ec85b404bc686ed105c9ea9b59dd414285fa00fc199161faa01666"
+        },
+        {
+          "path": "services/checkout-api/src/quantity-suggestions.ts",
+          "digest": "9c5d3f555c38d58ab7bb83c95f1d713043568de7b5753b26b0534ba7b200b8bd"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "3d23b38233adde760d92d0d89ce11a9f69721afca3ad79f484f2362b6c627853"
+        }
+      ],
+      "tools": [],
+      "coverage": "panel",
+      "reason": "Percorso riservato al pannello Magazzino con confronto, modifica e verifica esplicita di dosi, scorte e formati da parte dell’operatore. Nessun nuovo strumento MCP."
+    }
+  ],
+  "schemaVersion": 1
+}

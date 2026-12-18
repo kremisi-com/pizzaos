@@ -1,4 +1,4 @@
-import { changeInventoryUnit } from "./inventory-unit";
+import { applyUnitChange } from "./inventory-unit";
 import { inventoryPlan, type InventoryInput } from "./inventory-import";
 import { addQuantity, compatibleUnits, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
 import { checkEdit, withoutOrder, extraProduction, editImpact, applyOperatorEdit } from "./operator-edit";
@@ -2006,10 +2006,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (mutation.expectedRevision !== storeConfigurationVersion(store)) fail("revision_conflict", "Magazzino modificato. Rileggi prima di cambiare unità.");
             const current = copy(workspace(state, store));
             for (const update of changes) {
-              if (update.changes.stock || update.changes.productDose || update.changes.extra) invalid("Salva il cambio di unità separatamente.");
               if (reserved[update.ingredientId] > 0) fail("inventory_changed", "Ingrediente riservato da ordini in corso.");
-              const unit = update.changes.unit!;
-              changeInventoryUnit(ingredients.find(item => item.id === update.ingredientId)!, unit.expected, unit.value, [current.published, ...current.drafts], invalid);
+              applyUnitChange(ingredients.find(item => item.id === update.ingredientId)!, update, [current.published, ...current.drafts], invalid);
             }
             const { products, ...published } = current.published;
             saved.products = products;

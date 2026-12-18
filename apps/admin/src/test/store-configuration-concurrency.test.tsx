@@ -83,7 +83,7 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
   });
   const api: IndividualApi & InventoryApi & StoreProfileApi = {
     session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma", ...otherStores.map(store => store.id)] }),
-    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile, suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
+    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile, suggestQuantities: async () => [], suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);
