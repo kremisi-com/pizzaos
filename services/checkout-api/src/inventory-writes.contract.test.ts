@@ -281,3 +281,21 @@ describe.skipIf(!database)('Magazzino: PostgreSQL reale con due pool indipendent
     } finally { await Promise.all([first.end(), second.end()]); await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await admin.end(); }
   });
 });
+
+it("applica la dose corrente ai nuovi ordini e conserva le riserve precedenti", async () => {
+  const f = await setup();
+  const dose = (expected: number | null, value: number | null) => f.service.inventory!.save(operator, "roma", {
+    updates: [{ ingredientId: "farina", changes: { productDose: { expected, value } } }], creations: []
+  });
+  await place(f);
+  await Promise.all([dose(1, 2.5), f.save(stock(20, 19))]);
+  await place(f);
+  expect((await f.read()).reservedIngredients).toMatchObject({ farina: 3.5 });
+  expect((await f.read()).ingredients[0]).toMatchObject({ stock: 19, productDose: 2.5 });
+  await expect(dose(1, 4)).rejects.toMatchObject({ code: "revision_conflict" });
+  for (const value of [0, -1, 0.0001]) await expect(dose(2.5, value)).rejects.toMatchObject({ code: "invalid_input" });
+  await dose(2.5, null);
+  await place(f);
+  expect((await f.read()).reservedIngredients).toMatchObject({ farina: 3.5 });
+  expect(await f.service.catalog("roma", customer)).not.toHaveProperty("reservedIngredients");
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { DoseField } from "../../dose-field";
+import { InventoryQuantities } from "./inventory-quantities";
 import { compatibleUnits, isMeasureUnit, measureUnits } from "@pizzaos/domain";
 import { createDefaultWeeklyOrderSchedule, isOrderingSubdomain } from "@pizzaos/domain";
 import type { InventoryApi, InventoryMutation, IndividualProduct, IndividualStore, StoreAddressApi, StoreAddressCandidate, StoreLogoApi, StoreHeaderApi, IngredientRemovalApi } from "@pizzaos/domain";
@@ -322,13 +322,12 @@ function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, s
               if (!isMeasureUnit(unit)) return;
               const from = ingredient.unit ?? "pz";
               if (!compatibleUnits(from, unit) && store.ingredients.some(item => item.id === ingredient.id)) {
-                const doses = draft.products.flatMap(product => [product.ingredients, ...product.options.map(option => option.ingredients)]
-                  .filter(recipe => Object.hasOwn(recipe, ingredient.id)).map(recipe => product.name + " " + (recipe[ingredient.id] ?? "—")));
-                if (!window.confirm([`${ingredient.name} · ${from} → ${unit}`, "Giacenza e dosi, incluse bozze ed extra, manterranno gli stessi numeri.", ...doses].join("\n"))) return;
+                if (!window.confirm([`${ingredient.name} · ${from} → ${unit}`, "Giacenza e dosi, incluse bozze ed extra, manterranno gli stessi numeri."].join("\n"))) return;
               }
               update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item, unit } : item), true);
             }}>{measureUnits.map(unit => <option key={unit}>{unit}</option>)}</select></label>
-          <label>Scorta {ingredient.name || index + 1}<input type="number" min="0" step="0.001" placeholder="Da verificare" value={ingredient.stock ?? ""} onChange={event => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, stock: event.target.value === "" ? null : Number(event.target.value) } : item))} /></label>
+          <InventoryQuantities ingredient={ingredient} reserved={draft.reservedIngredients?.[ingredient.id] ?? 0}
+            index={index} onChange={change => update("ingredients", draft.ingredients.map((item, i) => i === index ? { ...item, ...change } : item))} />
           <button className={styles.secondary} type="button" disabled={automatic && Boolean(ingredientRemovalApi) && (unsaved || queued)}
             onClick={() => {
               if (automatic && ingredientRemovalApi) setRemovingIngredientId(ingredient.id);
@@ -355,16 +354,12 @@ function StoreConfigurationForm({ generateAllergens, planningHref, onPlanning, s
             onChange={event => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
               extra: { ...item.extra, enabled: true, dose: item.extra?.dose ?? null, priceCents: event.target.value === "" ? null : Math.round(Number(event.target.value) * 100) }
             } : item))} /></label>
-          <DoseField label={`Dose per aggiunta ${ingredient.name || index + 1}`} unit={ingredient.unit} value={ingredient.extra.dose}
-            onChange={dose => update("ingredients", draft.ingredients.map(item => item.id === ingredient.id ? { ...item,
-              extra: { ...item.extra, enabled: true, priceCents: item.extra?.priceCents ?? null, dose }
-            } : item))} />
         </div>}
         <MenuFoodFields food={ingredient.food} onChange={food => update("ingredients", draft.ingredients.map(item =>
           item.id === ingredient.id ? { ...item, food } : item))} />
       </div>)}<button className={styles.secondary} type="button" onClick={() => {
         setInventoryFilters(initialInventoryFilters);
-        update("ingredients", [...draft.ingredients, { id: crypto.randomUUID(), name: "", stock: 0, food: { contains: [], mayContain: [] } }]);
+        update("ingredients", [...draft.ingredients, { id: crypto.randomUUID(), name: "", stock: 0, productDose: null, food: { contains: [], mayContain: [] } }]);
       }}>Aggiungi ingrediente</button>
     </fieldset></>}
 

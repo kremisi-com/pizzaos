@@ -17,21 +17,17 @@ function RecipeEditor() {
 }
 
 describe("Ingredienti importati nell’editor", () => {
-  it("mantiene il riferimento senza inventare la dose e consente di confermarla", () => {
+  it("mantiene il riferimento senza inventare la dose", () => {
     render(<RecipeEditor />);
-    const dose = screen.getByRole("spinbutton", { name: "Unità di Pesto di Pra’ senza aglio" });
-    expect(dose).toHaveValue(null);
-    expect(dose).toHaveAttribute("placeholder", "Da verificare");
-    fireEvent.change(dose, { target: { value: "3" } });
-    expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('"pesto":3');
-    fireEvent.change(dose, { target: { value: "" } });
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(screen.getByText(ingredients[0].name)).toBeVisible();
     expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('"pesto":null');
   });
 
   it("seleziona dal magazzino ingredienti distinti anche con scorta sconosciuta", () => {
     render(<RecipeEditor />);
     fireEvent.change(screen.getByRole("combobox", { name: "Aggiungi ingrediente a Ricetta importata" }), { target: { value: "gialli" } });
-    expect(screen.getByRole("spinbutton", { name: "Unità di Datterini gialli" })).toHaveValue(null);
+    expect(screen.getByText("Datterini gialli")).toBeVisible();
     expect(screen.getByRole("option", { name: "Datterini rossi" })).toBeVisible();
     expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('"gialli":null');
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi Datterini gialli da Ricetta importata" }));

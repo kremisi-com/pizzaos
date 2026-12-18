@@ -152,7 +152,7 @@ describe("preparazione degli ingredienti nell'interfaccia", () => {
     expect(current().ingredientPreparation?.pesto).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Seleziona ingredienti per Ricetta base" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Pesto" }));
-    expect(current().ingredients.pesto).toBe(1);
+    expect(current().ingredients.pesto).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Preparazione di Pesto" }));
     expect(within(screen.getByRole("menu", { name: "Preparazione di Pesto" }))
       .getByRole("menuitemradio", { name: "In cottura" })).toHaveAttribute("aria-checked", "true");

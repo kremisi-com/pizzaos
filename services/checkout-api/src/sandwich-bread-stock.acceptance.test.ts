@@ -29,9 +29,9 @@ function fixture(standardStock = 10, behavior: "disable" | "hide" = "disable") {
   let serial = 0;
   let state: OrderingState = { stores: { roma: { id: "roma", name: "Roma", acceptingOrders: true, latitude: 0, longitude: 0, deliveryBands: [], products: [], outOfStockBehavior: behavior,
     slots: [{ id: "pranzo", startsAt: "2030-01-01T13:00:00Z", capacity: 30 }], ingredients: [
-      { id: "pane", name: "Pane", stock: standardStock, food: { contains: ["Glutine"], mayContain: [] } },
-      { id: "sesamo", name: "Sesamo", stock: 10, food: { contains: ["Sesamo"], mayContain: [] } },
-      { id: "ripieno", name: "Ripieno", stock: 10, food: { contains: [], mayContain: [] } }
+      { id: "pane", name: "Pane", productDose: 1, stock: standardStock, food: { contains: ["Glutine"], mayContain: [] } },
+      { id: "sesamo", name: "Sesamo", productDose: 1, stock: 10, food: { contains: ["Sesamo"], mayContain: [] } },
+      { id: "ripieno", name: "Ripieno", productDose: 2, stock: 10, food: { contains: [], mayContain: [] } }
     ] } }, memberships: [{ storeId: "roma", email: "operator@example.test" }], orders: {}, idempotency: {}, events: [], cursor: 0 };
   const repository: OrderingRepository = { async transact(work) { const next = structuredClone(state); const result = await work(next); state = next; return structuredClone(result); } };
   const diagnostics = createDiagnostics({ level: "silent" });

@@ -85,15 +85,9 @@ describe("Catalogo pizza nel pannello", () => {
     for (const name of ["Impasti", "Basi", "Formati", "Topping consentiti e ingredienti inclusi"]) {
       expect(editor.queryByRole("group", { name })).toBeNull();
     }
-    const dose = editor.getByLabelText("Unità di Olive");
-    expect(dose).toHaveValue(1);
-    fireEvent.change(editor.getByLabelText("Unità della dose · Unità di Olive"), { target: { value: "g" } });
-    fireEvent.change(dose, { target: { value: "100" } });
-    expect(editor.getByLabelText("Unità di Olive")).toBe(dose);
-    expect(dose).toHaveValue(100);
-    const changed = current().pizzaCatalog!;
-    expect(changed.tastes[0].includedToppingIds).not.toContain("olive");
-    expect(changed.toppings.find(item => item.id === changed.tastes[0].includedToppingIds[0])?.ingredients).toEqual({ olive: 0.1 });
+    expect(editor.queryByLabelText("Unità di Olive")).toBeNull();
+    expect(editor.queryByText("Unità della dose")).toBeNull();
+    expect(current().pizzaCatalog!.tastes[0].includedToppingIds).toContain("olive");
     fireEvent.click(editor.getByLabelText("Disponibile per l’ordinazione"));
     fireEvent.click(editor.getByRole("button", { name: "Seleziona abbinamenti consigliati" }));
     fireEvent.click(within(editor.getByRole("group", { name: "Abbinamenti consigliati" })).getByLabelText("Simple"));
@@ -105,7 +99,7 @@ describe("Catalogo pizza nel pannello", () => {
     const taste = current().pizzaCatalog!.tastes[0];
     expect(taste).toMatchObject({ available: false, pairingProductIds: ["simple"],
       doughIds: entry.doughIds, baseIds: entry.baseIds, formatIds: entry.formatIds, toppingIds: entry.toppingIds,
-      includedToppingIds: changed.tastes[0].includedToppingIds, previewImages: candidate.pizzaCatalog!.tastes[0].previewImages });
+      includedToppingIds: ["olive"], previewImages: candidate.pizzaCatalog!.tastes[0].previewImages });
     fireEvent.change(editor.getByLabelText("Impasto consigliato"), { target: { value: "classico" } });
     expect(current().pizzaCatalog!.tastes[0].recommendedDoughId).toBe("classico");
     expect(taste.imageId).toBeUndefined();
@@ -175,7 +169,7 @@ describe("Catalogo pizza nel pannello", () => {
     expect(baseIngredient).toBeChecked();
     fireEvent.click(editor.getByRole("checkbox", { name: "Olive" }));
     expect(current().pizzaCatalog!.tastes[0].includedToppingIds).toHaveLength(2);
-    expect(current().pizzaCatalog!.toppings.find(item => Object.hasOwn(item.ingredients, "olive"))?.ingredients).toEqual({ olive: 1 });
+    expect(current().pizzaCatalog!.toppings.find(item => Object.hasOwn(item.ingredients, "olive"))?.ingredients).toEqual({ olive: null });
     expect(current().pizzaCatalog!.bases).toEqual([]);
     expect(current().pizzaCatalog!.toppings.find(item => Object.hasOwn(item.ingredients, "farina"))?.ingredients).toEqual({ farina: 2 });
     fireEvent.click(baseIngredient);

@@ -75,6 +75,7 @@ const cart = { type: "object", additionalProperties: false, required: ["storeId"
 const foodLabels = { type: "array", maxItems: 32, uniqueItems: true, items: { type: "string", minLength: 1, maxLength: 100 } };
 const food = { type: "object", additionalProperties: false, required: ["contains", "mayContain"], properties: { contains: foodLabels, mayContain: foodLabels } };
 const store = { type: "object", additionalProperties: false, required: ["id", "name", "latitude", "longitude", "acceptingOrders", "deliveryBands", "ingredients", "products", "slots"], properties: {
+  reservedIngredients: { type: "object", additionalProperties: { type: "number", minimum: 0 } },
   configurationRevision: { type: "string", pattern: "^[a-f0-9]{64}$" },
   logoImageId: { anyOf: [text, { type: "null" }] },
   headerImageId: { anyOf: [text, { type: "null" }] },
@@ -104,7 +105,7 @@ const store = { type: "object", additionalProperties: false, required: ["id", "n
   timeZone: { type: "string", minLength: 1, maxLength: 100 },
   id: text, name: text, contactEmail: { anyOf: [{ type: "string", format: "email", maxLength: 254 }, { const: "" }] }, contactPhone: { type: "string", maxLength: 100 }, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }, acceptingOrders: { type: "boolean" },
   deliveryBands: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["upToKm", "feeCents", "minimumCents"], properties: { upToKm: { type: "number", minimum: 0, maximum: 1000 }, feeCents: cents, minimumCents: cents } } },
-  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, unit: { enum: ["kg", "g", "L", "ml", "pz"] }, stock: { type: ["number", "null"], minimum: 0, maximum: 100000000 }, food, preparation: {},
+  ingredients: { type: "array", maxItems: 1000, items: { type: "object", additionalProperties: false, required: ["id", "name", "stock"], properties: { id: text, name: text, unit: { enum: ["kg", "g", "L", "ml", "pz"] }, productDose: { type: ["number", "null"], minimum: 0.001, maximum: 100000000 }, stock: { type: ["number", "null"], minimum: 0, maximum: 100000000 }, food, preparation: {},
     extra: { type: "object", additionalProperties: false, required: ["enabled", "priceCents", "dose"], properties: {
       enabled: { type: "boolean" }, priceCents: { type: ["integer", "null"], minimum: 0, maximum: 100000000 },
       dose: { type: ["number", "null"], minimum: 0.001, maximum: 100000000 },

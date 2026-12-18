@@ -162,17 +162,17 @@ test("Magazzino e formula libera arrivano al preventivo con impasto ed extra sce
     for (const { name, price } of additions) {
       await admin.getByRole("checkbox", { name: `Possibile extra ${name}`, exact: true }).check();
       await admin.getByLabel(`Prezzo extra ${name} in euro`, { exact: true }).fill(price);
-      await admin.getByLabel(`Dose per aggiunta ${name}`, { exact: true }).fill("2");
+      await admin.getByLabel(`Quantità necessaria per prodotto ${name}`, { exact: true }).fill("2");
     }
-    await admin.getByLabel(`Dose per aggiunta ${additions.at(-1)!.name}`, { exact: true }).press("Tab");
+    await admin.getByLabel(`Quantità necessaria per prodotto ${additions.at(-1)!.name}`, { exact: true }).press("Tab");
     await expect(admin.getByRole("button", { name: "Salva configurazione", exact: true })).toHaveCount(0);
     await expect.poll(async () => {
       const saved = await (await operator.request.get(`${adminOrigin}/api/pilot/v1/pilot/stores/roma`)).json() as IndividualStore;
-      return additions.map(({ id }) => saved.ingredients.find(ingredient => ingredient.id === id)?.extra);
-    }).toEqual(additions.map(({ price }) => ({ enabled: true, priceCents: Number(price) * 100, dose: 2 })));
+      return additions.map(({ id }) => saved.ingredients.find(ingredient => ingredient.id === id));
+    }).toMatchObject(additions.map(({ price }) => ({ productDose: 2, extra: { enabled: true, priceCents: Number(price) * 100 } })));
     const updatedStore = await (await operator.request.get(`${adminOrigin}/api/pilot/v1/pilot/stores/roma`)).json() as IndividualStore;
     for (const { id, price } of additions) {
-      expect(updatedStore.ingredients.find(ingredient => ingredient.id === id)?.extra).toEqual({ enabled: true, priceCents: Number(price) * 100, dose: 2 });
+      expect(updatedStore.ingredients.find(ingredient => ingredient.id === id)).toMatchObject({ productDose: 2, extra: { enabled: true, priceCents: Number(price) * 100 } });
     }
 
     const candidate = structuredClone(draft);

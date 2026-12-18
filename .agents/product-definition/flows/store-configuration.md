@@ -218,3 +218,11 @@ La posizione si conserva modificando prezzo/dose o disabilitando/riabilitando l�
 ## Orari e zone del pilota tramite MCP
 
 L’operatore può salvare il calendario settimanale con capacità e le fasce di distanza insieme tramite `store_profile_save` mentre la sede ha gli ordini sospesi. Il writer del profilo controlla permessi della sede, revisione di configurazione e revisione del calendario. Conserva il campo omesso. Una lista di zone vuota rimuove la consegna. Giornate duplicate, orari sovrapposti, distanze non ordinate e revisioni superate rifiutano tutto il salvataggio. Dopo una risposta persa, `store_read` conferma i valori persistiti. Un conflitto richiede una nuova lettura e una decisione sulla modifica, conservando fino ad allora la precondizione originale. [Prova MCP](../../../services/checkout-api/src/mcp-sandbox-configuration.contract.test.ts).
+
+## Quantità necessaria per prodotto
+
+In Magazzino scorta e quantità condividono l’unità selezionata e accettano fino a tre decimali. Per dose positiva e scorta nota, «Scorta disponibile per circa X prodotti» indica le porzioni intere sulla giacenza meno le riserve attive della sede al momento della lettura, minimo zero. Non costituisce una garanzia per il carrello. Scorta o dose vuota nascondono la stima. I consumi ignoti restano non tracciati. Zero segue la policy della sede.
+
+La dose è unica per ingrediente, compresi extra e pani dedicati. Una rimozione vale zero, un’aggiunta una porzione ulteriore. Gli impasti per formato mantengono le proprie dosi. Sui dati precedenti si usa la quantità nota più frequente nelle ricette pubblicate, considerando una volta ogni extra abilitato e pane dedicato. A parità prevale la prima incontrata. Nessun dato lascia il campo vuoto. Le riserve già accettate restano invariate.
+
+Il servizio applica il batch dell’operatore nella transazione di sede con valore e unità attesi. Omissione conserva, null svuota. Un conflitto annulla tutto. Il cambio unità richiede revisione corrente, assenza di riserve e conversione esatta fra unità compatibili. Il salvataggio automatico conserva le modifiche indipendenti e riconcilia risposte incerte prima del nuovo tentativo. Prove in inventory-writes.contract.test.ts, stock-policy.test.ts, inventory-filters.test.tsx e inventory-measures.spec.ts.

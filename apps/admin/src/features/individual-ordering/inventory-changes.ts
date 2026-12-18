@@ -35,6 +35,8 @@ export function inventoryChanges(original: IndividualStore, draft: IndividualSto
     const name = difference(before.name, ingredient.name);
     const unit = difference(before.unit ?? "pz", ingredient.unit ?? "pz");
     if (unit) changes.unit = unit;
+    const productDose = difference(before.productDose ?? null, ingredient.productDose ?? null);
+    if (productDose) changes.productDose = productDose;
     const stock = difference(before.stock, ingredient.stock);
     const preparation = difference(before.preparation ?? "in_cooking", ingredient.preparation ?? "in_cooking");
     const food = difference(before.food ?? emptyFood, ingredient.food ?? emptyFood);
@@ -44,7 +46,7 @@ export function inventoryChanges(original: IndividualStore, draft: IndividualSto
     if (preparation) changes.preparation = preparation;
     if (food) changes.food = food;
     if (extra) changes.extra = extra;
-    if (Object.keys(changes).length) updates.push({ ingredientId: ingredient.id, ...(before.unit && before.unit !== "pz" && (stock || extra) ? { expectedUnit: before.unit } : {}), changes });
+    if (Object.keys(changes).length) updates.push({ ingredientId: ingredient.id, ...(before.unit && before.unit !== "pz" && (stock || productDose || extra) ? { expectedUnit: before.unit } : {}), changes });
     if (ingredient.extra?.order !== undefined && before.extra?.order !== ingredient.extra.order) {
       extraOrder.push({ ingredientId: ingredient.id, expected: before.extra?.order ?? null, value: ingredient.extra.order });
     }
@@ -68,10 +70,12 @@ export function rebaseIngredients(local: readonly IndividualIngredient[], submit
     }
     if (!before) { result.push(ingredient); continue; }
     const next = { ...canonical };
-    if (before.unit !== canonical.unit && (ingredient.stock !== before.stock || !sameStoreValue(ingredient.extra, before.extra))) throw storeConflict();
+    if (before.unit !== canonical.unit && (ingredient.stock !== before.stock || ingredient.productDose !== before.productDose || !sameStoreValue(ingredient.extra, before.extra))) throw storeConflict();
     const unit = rebaseStoreValue(ingredient.unit ?? "pz", before.unit ?? "pz", canonical.unit ?? "pz");
     if (unit !== (canonical.unit ?? "pz")) next.unit = unit;
     next.name = rebaseStoreValue(ingredient.name, before.name, canonical.name);
+    const dose = rebaseStoreValue(ingredient.productDose ?? null, before.productDose ?? null, canonical.productDose ?? null);
+    if (dose !== (canonical.productDose ?? null)) next.productDose = dose;
     next.stock = rebaseStoreValue(ingredient.stock, before.stock, canonical.stock);
     const preparation = rebaseStoreValue(ingredient.preparation ?? "in_cooking", before.preparation ?? "in_cooking", canonical.preparation ?? "in_cooking");
     if (preparation !== (canonical.preparation ?? "in_cooking")) next.preparation = preparation;

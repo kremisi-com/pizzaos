@@ -66,3 +66,24 @@ describe('Magazzino: preparazione e recupero della bozza', () => {
     expect(inventoryChanges(saved, rebased)).toEqual({ updates: [{ ingredientId: 'bufala', changes: { stock: { expected: 10, value: 12 } } }], creations: [] });
   });
 });
+
+it("conserva una dose accodata, riconcilia la risposta persa e blocca dosi o unità concorrenti", () => {
+  const submitted = store();
+  Object.assign(submitted.ingredients[0], { unit: "kg", productDose: 0.1 });
+  const queued = structuredClone(submitted);
+  queued.ingredients[0].productDose = 0.15;
+  const saved = structuredClone(submitted);
+  saved.ingredients[0].stock = 8;
+  const rebased = { ...saved, ingredients: rebaseIngredients(queued.ingredients, submitted.ingredients, saved.ingredients) };
+  expect(rebased.ingredients[0]).toMatchObject({ stock: 8, productDose: 0.15 });
+  expect(inventoryChanges(saved, rebased).updates).toEqual([
+    { ingredientId: "bufala", expectedUnit: "kg", changes: { productDose: { expected: 0.1, value: 0.15 } } }
+  ]);
+  expect(reconcileStoreChanges(rebased, submitted, queued, true).kind).toBe("confirmed");
+  saved.ingredients[0].productDose = 0.2;
+  expect(() => rebaseIngredients(queued.ingredients, submitted.ingredients, saved.ingredients)).toThrow();
+  saved.ingredients[0].unit = "g";
+  saved.ingredients[0].productDose = 0.15;
+  expect(reconcileStoreChanges(saved, submitted, queued, true).kind).toBe("conflict");
+  expect(() => rebaseIngredients(queued.ingredients, submitted.ingredients, saved.ingredients)).toThrow();
+});

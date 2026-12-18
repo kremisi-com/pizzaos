@@ -79,10 +79,10 @@ describe("Magazzino: ordine extra", () => {
     fireEvent.blur(screen.getByLabelText("Prezzo extra Mozzarella in euro"));
     await waitFor(() => expect(reloaded.onSave).toHaveBeenCalledTimes(1));
     expect(reloaded.onSave.mock.lastCall?.[0].ingredients[0].extra).toMatchObject({ order: 1, priceCents: 200 });
-    fireEvent.change(screen.getByLabelText("Dose per aggiunta Mozzarella"), { target: { value: "5" } });
-    fireEvent.blur(screen.getByLabelText("Dose per aggiunta Mozzarella"));
+    fireEvent.change(screen.getByLabelText("Quantità necessaria per prodotto Mozzarella"), { target: { value: "5" } });
+    fireEvent.blur(screen.getByLabelText("Quantità necessaria per prodotto Mozzarella"));
     await waitFor(() => expect(reloaded.onSave).toHaveBeenCalledTimes(2));
-    expect(reloaded.onSave.mock.lastCall?.[0].ingredients[0].extra).toMatchObject({ order: 1, dose: 5 });
+    expect(reloaded.onSave.mock.lastCall?.[0].ingredients[0]).toMatchObject({ productDose: 5, extra: { order: 1 } });
     expect(names(open().dialog)).toEqual(["Olive", "Mozzarella"]);
   });
 

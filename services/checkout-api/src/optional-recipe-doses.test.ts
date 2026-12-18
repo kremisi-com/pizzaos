@@ -41,6 +41,16 @@ async function publish(f: ReturnType<typeof setup>, products = f.state().stores.
   return f.service.menu.publish(operator, "store", saved.revision, draft.id);
 }
 
+it("sceglie la dose più frequente e conserva il valore anche dopo un cambio del menu", async () => {
+  const f = setup(100);
+  const store = f.state().stores.store;
+  store.products = [10, 25, 25].map((ingredient, i) => ({ ...store.products[0], id: "p" + i, ingredients: { ingredient } }));
+  expect((await f.service.catalog("store", operator)).ingredients[0].productDose).toBe(25);
+  await publish(f, [store.products[0]]);
+  expect((await f.service.catalog("store", operator)).ingredients[0].productDose).toBe(25);
+  expect((await f.service.catalog("store", customer)).products[0].maxAvailable).toBe(4);
+});
+
 describe("dosi facoltative nel servizio autorevole", () => {
   it.each([
     { mode: "componenti", priceCents: 100 }, { mode: "formato", priceCents: 100 },
@@ -140,7 +150,7 @@ describe("dosi facoltative nel servizio autorevole", () => {
   it("prenota e consuma solo le dosi note e impedisce la sovraprenotazione concorrente", async () => {
     const f = setup(1, "disable");
     const store = await f.service.catalog("store", operator);
-    await f.service.saveStore(operator, { ...store, ingredients: [...store.ingredients, { id: "tracked", name: "Mozzarella", stock: 2 }] });
+    await f.service.saveStore(operator, { ...store, ingredients: [...store.ingredients, { id: "tracked", name: "Mozzarella", stock: 2, productDose: 2 }] });
     const products = f.state().stores.store.products.map(product => ({ ...product, ingredients: { ingredient: null, tracked: 2 } }));
     await publish(f, products);
     const results = await Promise.allSettled([order(f.service, "first"), order(f.service, "second")]);
@@ -154,8 +164,9 @@ describe("dosi facoltative nel servizio autorevole", () => {
     expect(f.state().stores.store.ingredients.find(ingredient => ingredient.id === "tracked")!.stock).toBe(0);
   });
 
-  it("il contributo ignoto dello stesso ingrediente prevale sul contributo noto al consumo", async () => {
+  it("la dose unica ignota prevale sui valori storici di ricetta ed extra", async () => {
     const f = setup(1, "disable");
+    f.state().stores.store.ingredients[0].productDose = null;
     const products = f.state().stores.store.products.map(product => ({ ...product, ingredients: { ingredient: 5 },
       options: [{ id: "extra", name: "Extra", priceCents: 100, ingredients: { ingredient: null } }],
     }));
@@ -187,13 +198,18 @@ describe("dosi facoltative nel servizio autorevole", () => {
 
   it("una dose null resta ordinabile quando una ricetta nota ha riservato tutta la scorta positiva", async () => {
     const f = setup(1, "disable");
+    f.state().stores.store.ingredients[0].productDose = 1;
     const ordinary = f.state().stores.store.products[0];
     await publish(f, [ordinary, { ...ordinary, id: "known", ingredients: { ingredient: 1 } }]);
     const knownCart = { ...cart, lines: [{ ...cart.lines[0], productId: "known" }] };
     const knownQuote = await f.service.quote(knownCart, customer);
     await f.service.checkout(customer, { cart: knownCart, fingerprint: knownQuote.fingerprint, phone: "3331234567", method: "cash", idempotencyKey: "known" });
-    expect((await f.service.catalog("store")).products.find(product => product.id === ordinary.id)?.available).toBe(true);
+    expect((await f.service.catalog("store")).products.find(product => product.id === ordinary.id)?.available).toBe(false);
     await expect(f.service.quote(knownCart, customer)).rejects.toThrow();
+    await f.service.inventory!.save(operator, "store", { creations: [], updates: [
+      { ingredientId: "ingredient", changes: { productDose: { expected: 1, value: null } } }
+    ] });
+    expect((await f.service.catalog("store")).products.find(product => product.id === ordinary.id)?.available).toBe(true);
     const { order: placed } = await order(f.service, "unknown-after-known");
     for (const action of ["accept", "prepare", "ready", "complete"] as const) await f.service.action(operator, placed.id, { action });
     expect(f.state().stores.store.ingredients[0].stock).toBe(1);

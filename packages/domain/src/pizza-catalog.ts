@@ -32,7 +32,7 @@ export function syncPizzaInventory(draft: MenuDraft, ingredients: readonly Indiv
   const catalog = draft.pizzaCatalog;
   if (!catalog) return draft;
   const eligible = ingredients.filter(item => item.extra?.enabled).sort(compareInventoryExtras);
-  const inventorySignature = JSON.stringify(eligible.map(item => [item.id, item.name, item.extra, item.food ?? null]));
+  const inventorySignature = JSON.stringify(eligible.map(item => [item.id, item.name, item.productDose === undefined ? item.extra : { ...item.extra, dose: item.productDose }, item.food ?? null]));
   const allocatedIds = new Set(catalog.toppings.map(item => item.id));
   const generated = eligible.map(item => {
     const previous = catalog.toppings.find(topping => topping.inventoryIngredientId === item.id && topping.id.length <= 100);
@@ -42,7 +42,7 @@ export function syncPizzaInventory(draft: MenuDraft, ingredients: readonly Indiv
     if (!previous) while (allocatedIds.has(id)) id = `${stem}:${++suffix}`;
     allocatedIds.add(id);
     return { id, name: item.name, description: "", priceCents: item.extra?.priceCents ?? 0,
-      available: true, ingredients: { [item.id]: item.extra?.dose ?? null },
+      available: true, ingredients: { [item.id]: item.productDose === undefined ? item.extra?.dose ?? null : item.productDose },
       ...(item.food ? { food: copyFood(item.food) } : {}), category: "Extra", inventoryIngredientId: item.id };
   });
   const activeIds = generated.map(item => item.id);

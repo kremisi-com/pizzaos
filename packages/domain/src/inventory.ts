@@ -9,6 +9,8 @@ export interface IngredientChanges {
   unit?: ExpectedChange<import("./measure").MeasureUnit>;
   preparation?: ExpectedChange<import("./ingredient-preparation").IngredientPreparation>;
   name?: ExpectedChange<string>;
+  /** Positive in expectedUnit, null clears tracking, omission preserves. */
+  productDose?: ExpectedChange<number | null>;
   stock?: ExpectedChange<number | null>;
   food?: ExpectedChange<MenuFoodInformation>;
   extra?: ExpectedChange<InventoryExtraDetails | null>;

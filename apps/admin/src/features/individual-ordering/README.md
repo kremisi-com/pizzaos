@@ -57,3 +57,7 @@ Il Magazzino descrive solo i cambiamenti intenzionali per ingrediente/campo (`in
 Profilo e Magazzino usano il lifecycle pubblico di [`autosave`](../autosave/README.md). L’adapter locale possiede revisioni, token indirizzo, diff e rebase di sede/ingredienti. Un campo cambiato sia nella bozza accodata sia nella risposta remota ferma la coda senza assumere nuovi expected; metadati come la revisione del calendario non sono modifiche utente. Il successo viene notificato quando la bozza è coerente con il canonico, dopo il rebase.
 
 Una mutazione con risposta di trasporto incerta conserva bozza e tentativo originale. Riprova o una nuova modifica leggono prima il catalogo: valori desiderati già presenti confermano senza una seconda scrittura; expected ancora presenti consentono il reinvio; dati incompatibili mantengono il conflitto. Creazione sede e rimozione guidata mantengono i propri percorsi espliciti.
+
+## Quantità necessaria per prodotto
+
+Magazzino gestisce `IndividualIngredient.productDose` insieme alla scorta nella stessa unità. Ogni utilizzo, anche come extra o pane dedicato, usa la dose corrente. Solo gli impasti per formato restano indipendenti. Le quantità storiche di ricette ed extra servono per inizializzare il valore più frequente. Il Menu gestisce i riferimenti e la preparazione. La stima operatore usa le porzioni intere al netto delle riserve della sede. La modifica tramite `InventoryApi` richiede valore e unità attesi, null disattiva il consumo e omissione conserva. Gli ordini già riservati mantengono le quantità originarie.

@@ -52,7 +52,7 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
   }));
   const extras = ingredients.filter(item => item.extra?.enabled).sort(compareInventoryExtras).map(item => ({
     id: optionId("extra", item.id), name: item.name, priceCents: item.extra?.priceCents ?? 0,
-    ingredients: { [item.id]: item.extra?.dose ?? null },
+    ingredients: { [item.id]: item.productDose === undefined ? item.extra?.dose ?? null : item.productDose },
     ...(item.food ? { food: structuredClone(item.food) } : {}), available: item.stock !== 0
   }));
   const active = catalog && catalog.mode !== "none";
@@ -62,7 +62,7 @@ export function materializeSandwich(product: IndividualProduct, ingredients: rea
   const format = pizzaCatalog?.formats.find(item => item.id === pizzaCatalog.defaults?.formatId);
   const breads = active ? source.map(item => {
     const ingredient = inventory.get(item.inventoryIngredientId ?? "");
-    const dose = catalog?.mode !== "pizza" ? ("dose" in item && item.dose !== undefined ? item.dose : 1) : ingredient && format?.doughQuantities && Object.hasOwn(format.doughQuantities, ingredient.id)
+    const dose = catalog?.mode !== "pizza" ? (ingredient?.productDose !== undefined ? ingredient.productDose : "dose" in item && item.dose !== undefined ? item.dose : 1) : ingredient && format?.doughQuantities && Object.hasOwn(format.doughQuantities, ingredient.id)
       ? format.doughQuantities[ingredient.id] : format?.doughQuantity ?? null;
     return { id: optionId(`bread:${catalog?.mode}`, item.id), name: item.name, ...(item.description ? { description: item.description } : {}),
       priceCents: item.priceCents - (standard?.priceCents ?? 0), available: item.available && Boolean(ingredient),

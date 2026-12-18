@@ -20,6 +20,9 @@ function whole(value: unknown, minimum: number, invalid: Reject): void {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > 100000000) invalid("Valore del Magazzino non valido.");
 }
 function stock(value: unknown, invalid: Reject): void { if (value !== null && !isQuantity(value)) invalid("Scorta non valida."); }
+export function validateProductDose(value: unknown, invalid: Reject): void {
+  if (value !== null && (!isQuantity(value) || value <= 0)) invalid("Dose non valida.");
+}
 function extra(value: unknown, invalid: Reject, withOrder = false): void {
   if (value === null && !withOrder) return;
   fields(value, ["enabled", "priceCents", "dose", ...(withOrder ? ["order"] : [])], ["enabled", "priceCents", "dose"], invalid);
@@ -29,7 +32,8 @@ function extra(value: unknown, invalid: Reject, withOrder = false): void {
   if (Object.hasOwn(value, "order")) whole(value.order, 0, invalid);
 }
 function ingredient(value: unknown, invalid: Reject): void {
-  fields(value, ["id", "name", "stock", "food", "extra", "preparation", "unit"], ["id", "name", "stock"], invalid);
+  fields(value, ["id", "name", "stock", "productDose", "food", "extra", "preparation", "unit"], ["id", "name", "stock"], invalid);
+  if (Object.hasOwn(value, "productDose")) validateProductDose(value.productDose, invalid);
   if (value.unit !== undefined && !isMeasureUnit(value.unit)) invalid("Unità non valida.");
   id(value.id, invalid); name(value.name, invalid); stock(value.stock, invalid);
   if (Object.hasOwn(value, "food")) validateMenuFood(value.food, invalid);
@@ -49,12 +53,13 @@ export function validateInventoryMutation(value: unknown, invalid: Reject): asse
     if (update.expectedUnit !== undefined && !isMeasureUnit(update.expectedUnit)) invalid("Unità non valida.");
     if (updated.has(update.ingredientId)) invalid("Ingrediente duplicato.");
     updated.add(update.ingredientId);
-    fields(update.changes, ["name", "stock", "food", "extra", "preparation", "unit"], [], invalid);
+    fields(update.changes, ["name", "stock", "productDose", "food", "extra", "preparation", "unit"], [], invalid);
     if (!Object.keys(update.changes).length) invalid("Nessun campo ingrediente da modificare.");
     for (const [key, change] of Object.entries(update.changes)) {
       fields(change, ["expected", "value"], ["expected", "value"], invalid);
       for (const item of [change.expected, change.value]) {
         if (key === "name") name(item, invalid);
+        else if (key === "productDose") validateProductDose(item, invalid);
         else if (key === "stock") stock(item, invalid);
         else if (key === "unit") { if (!isMeasureUnit(item)) invalid("Unità non valida."); }
         else if (key === "food") validateMenuFood(item, invalid);
@@ -94,7 +99,7 @@ export function applyInventoryMutation(current: IndividualIngredient[], mutation
     const item = get(update.ingredientId);
     if (update.expectedName !== undefined && item.name !== update.expectedName) conflict("Il nome dell'ingrediente è cambiato.");
     const changes = update.changes;
-    if ((changes.stock || changes.extra) && (item.unit ?? "pz") !== (update.expectedUnit ?? "pz")) conflict("Unità modificata.");
+    if ((changes.stock || changes.productDose || changes.extra) && (item.unit ?? "pz") !== (update.expectedUnit ?? "pz")) conflict("Unità modificata.");
     if (changes.unit) {
       if ((item.unit ?? "pz") !== changes.unit.expected) conflict("Unità modificata.");
       item.unit = changes.unit.value;
@@ -106,6 +111,10 @@ export function applyInventoryMutation(current: IndividualIngredient[], mutation
     if (changes.name) {
       if (item.name !== changes.name.expected) conflict("Il nome dell'ingrediente è cambiato.");
       item.name = changes.name.value;
+    }
+    if (changes.productDose) {
+      if ((item.productDose ?? null) !== changes.productDose.expected) conflict("La quantità necessaria per prodotto è cambiata.");
+      item.productDose = changes.productDose.value;
     }
     if (changes.stock) {
       if (item.stock !== changes.stock.expected) conflict("La scorta dell'ingrediente è cambiata.");
