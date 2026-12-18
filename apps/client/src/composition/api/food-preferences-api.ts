@@ -2,7 +2,12 @@ import type { FoodPreferences, FoodPreferencesApi } from "@pizzaos/domain";
 
 const path = "/api/pilot/v1/pilot/food-preferences";
 
-export function createFoodPreferencesApi(): FoodPreferencesApi {
+// Keep personal preferences dormant pending privacy and provider review.
+const foodPreferencesEnabled = false;
+
+export function createFoodPreferencesApi(): FoodPreferencesApi | undefined {
+  if (!foodPreferencesEnabled) return undefined;
+
   async function request(preferences?: FoodPreferences): Promise<FoodPreferences> {
     const response = await fetch(path, preferences ? {
       method: "PUT",

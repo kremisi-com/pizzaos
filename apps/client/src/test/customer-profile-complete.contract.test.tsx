@@ -151,13 +151,14 @@ describe("profilo mobile completo: contratto indipendente", () => {
     expect(f.verificationRequests).toHaveLength(1);
   });
 
-  it("presenta le sette sezioni indipendenti e conserva preferenze alimentari, fedeltà e logout", async () => {
+  it("presenta sei sezioni indipendenti e conserva fedeltà e logout senza preferenze alimentari", async () => {
     fixture(); renderDom(<FoodProfileShell />); await ready();
-    for (const name of ["Dati personali", "Allergeni e preferenze", "Fedeltà e vantaggi", "Abbonamento", "Notifiche e comunicazioni", "Dati di fatturazione", "Accesso e account"]) {
+    for (const name of ["Dati personali", "Fedeltà e vantaggi", "Abbonamento", "Notifiche e comunicazioni", "Dati di fatturazione", "Accesso e account"]) {
       expect([...document.querySelectorAll("summary")].some(element => element.textContent?.includes(name)), name).toBe(true);
     }
-    openSection("Allergeni e preferenze"); openSection("Fedeltà e vantaggi"); openSection("Accesso e account");
-    expect(screen.getByText("Preferenze alimentari esistenti")).toBeTruthy();
+    openSection("Fedeltà e vantaggi"); openSection("Accesso e account");
+    expect(screen.queryByText("Preferenze alimentari esistenti")).toBeNull();
+    expect(document.getElementById("preferenze-alimentari")).toBeNull();
     expect(await screen.findByText("Punti disponibili")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
     expect(document.querySelectorAll("details[open]").length).toBeGreaterThanOrEqual(2);

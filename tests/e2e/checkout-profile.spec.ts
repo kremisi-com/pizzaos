@@ -104,36 +104,35 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
 });
 
 
-test("intolleranze: pillole inizialmente spente, salvataggio e cancellazione", async ({ page, context }) => {
+test("preferenze personali sospese anche con dati salvati, senza letture o modifiche dal client", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
-  await page.goto(`${origin}/ordina/profilo?sede=roma`);
-  await page.locator("#preferenze-alimentari > summary").click();
-  const panel = page.locator("#preferenze-alimentari");
-  const gluten = panel.getByRole("button", { name: "Glutine", exact: true });
-  const save = panel.getByRole("button", { name: "Salva", exact: true });
-  const clear = panel.getByRole("button", { name: "Cancella", exact: true });
-  await expect(gluten).toBeEnabled();
-  await expect(panel.getByRole("checkbox")).toHaveCount(0);
-  await expect(panel.locator('button[aria-pressed="false"]')).toHaveCount(15);
-  for (const width of [320, 390, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    const left = (await save.boundingBox())!; const right = (await clear.boundingBox())!;
-    expect(Math.abs(left.width - right.width)).toBeLessThan(1);
-    expect(Math.abs(left.y - right.y)).toBeLessThan(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await panel.screenshot({ path: `test-results/checkout-profile/intolleranze-${width}.png` });
+  const endpoint = `${base}/food-preferences`;
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().startsWith(endpoint)) requests.push(request.method());
+  });
+  const previous = await context.request.get(endpoint);
+  expect(previous.ok()).toBe(true);
+  const original: unknown = await previous.json();
+  const headers = { origin };
+  try {
+    expect((await context.request.put(endpoint, { headers, data: { avoid: ["Glutine"] } })).ok()).toBe(true);
+    await page.goto(`${origin}/ordina/profilo?sede=roma#preferenze-alimentari`);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.getByText("Dati personali", { exact: true })).toBeVisible();
+      await expect(page.locator("#preferenze-alimentari")).toHaveCount(0);
+      await expect(page.getByText("Allergeni e preferenze", { exact: true })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.goto(`${origin}/ordina?sede=roma`);
+    await page.getByLabel("Scegli la sede").selectOption({ label: "Roma" });
+    await expect(page.getByRole("button", { name: "Aggiungi Pizza", exact: true })).toBeVisible();
+    expect(requests).toEqual([]);
+    expect(await (await context.request.get(endpoint)).json()).toEqual({ avoid: ["Glutine"] });
+  } finally {
+    expect((await context.request.put(endpoint, { headers, data: original })).ok()).toBe(true);
   }
-  await gluten.click(); await expect(gluten).toHaveAttribute("aria-pressed", "true");
-  await gluten.click(); await expect(gluten).toHaveAttribute("aria-pressed", "false");
-  await gluten.focus(); await page.keyboard.press("Space");
-  await expect(gluten).toHaveAttribute("aria-pressed", "true");
-  await save.click(); await expect(panel.getByRole("status")).toHaveText("Preferenze salvate.");
-  await page.reload(); await page.locator("#preferenze-alimentari > summary").click();
-  await expect(gluten).toHaveAttribute("aria-pressed", "true");
-  await clear.click(); await expect(gluten).toHaveAttribute("aria-pressed", "false");
-  await page.reload(); await page.locator("#preferenze-alimentari > summary").click();
-  await expect(gluten).toBeEnabled();
-  await expect(panel.locator('button[aria-pressed="false"]')).toHaveCount(15);
 });
 
 for (const channel of ["sms", "whatsapp"] as const) {
