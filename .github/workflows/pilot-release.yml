@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pizzaos-pilot-release' || github.run_id }}
@@ -27,15 +28,18 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       scope: ${{ steps.plan.outputs.scope }}
+      verified: ${{ steps.plan.outputs.verified }}
     steps:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.before }}
           SCOPE: ${{ needs.changes.outputs.scope }}
+          VERIFIED: ${{ needs.changes.outputs.verified }}
         run: |
           previous=$(gh api 'repos/kremisi-com/pizzaos/actions/workflows/pilot-release.yml/runs?branch=main&status=success&per_page=1' --jq '.workflow_runs[0].head_sha')
           if [[ "$previous" != "$BASE" || "$GITHUB_EVENT_NAME" != push ]]; then SCOPE=full; fi
+          if [[ "$SCOPE" != full ]]; then echo "verified=$VERIFIED" >> "$GITHUB_OUTPUT"; fi
           echo "scope=$SCOPE" >> "$GITHUB_OUTPUT"
   web:
     if: github.ref == 'refs/heads/main'
@@ -43,6 +47,7 @@ jobs:
     uses: ./.github/workflows/pilot-web.yml
     with:
       scope: ${{ needs.plan.outputs.scope }}
+      verified: ${{ needs.plan.outputs.verified }}
 
   verify:
     if: github.ref == 'refs/heads/main'
@@ -50,9 +55,11 @@ jobs:
     uses: ./.github/workflows/pilot-api.yml
     with:
       scope: ${{ needs.plan.outputs.scope }}
+      verified: ${{ needs.plan.outputs.verified }}
 
   migrate:
     needs: [verify, web, plan]
+    if: needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-latest
     environment: Production
     env:
@@ -71,7 +78,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Riconcilia lo stato del pilota prima di migrare
         run: node scripts/pilot-release-command.mjs preflight
@@ -91,7 +97,12 @@ jobs:
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
 
   release:
-    needs: [migrate, plan]
+    needs: [migrate, plan, verify, web]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.verify.result == 'success' &&
+      needs.web.result == 'success' &&
+      ((needs.plan.outputs.scope == 'full' && needs.migrate.result == 'success') ||
+       (needs.plan.outputs.scope != 'full' && needs.migrate.result == 'skipped'))
     runs-on: ubuntu-latest
     environment: Production
     env:
@@ -110,11 +121,16 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: npm install --global vercel@68.6.0
       - run: mkdir -p .codex
+      - if: needs.plan.outputs.scope != 'full'
+        run: node scripts/pilot-release-command.mjs preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       - name: Simula le build frontend evitabili
+        if: needs.plan.outputs.scope == 'full'
         continue-on-error: true
         timeout-minutes: 1
         run: node scripts/pilot-frontend-build-dry-run.mjs
@@ -143,3 +159,17 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
+      - name: Misura i tempi dalla PR alla verifica online
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          finished=$(date +%s)
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merge_commit_sha == "'"$GITHUB_SHA"'" and .base.ref == "main") | [.created_at, .merged_at] | @tsv')
+          read -r opened merged <<< "$pr"
+          test -n "$opened" && test -n "$merged" || exit 1
+          start=$(date -d "$opened" +%s)
+          integration=$(date -d "$merged" +%s)
+          echo "Ambito $RELEASE_SCOPE. PR e coda $((integration-start)) s. Rilascio e verifica online $((finished-integration)) s. Totale $((finished-start)) s." >> "$GITHUB_STEP_SUMMARY"
