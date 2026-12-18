@@ -4,6 +4,16 @@ import { expect, test } from "@playwright/test";
 const basePort = Number(process.env.PIZZAOS_LANDING_TEST_BASE ?? 3900);
 if (!Number.isInteger(basePort) || basePort < 1024 || basePort > 65531) throw new Error("Porta di test non valida.");
 
+// Compila le route Next in parallelo prima di misurare le interazioni.
+// Le GET non inviano il modulo e non rilasciano pass.
+test.beforeAll(async ({ request }) => {
+  await Promise.all([
+    request.get(`http://127.0.0.1:${basePort + 1}/poc`, { maxRedirects: 0 }),
+    request.get(`http://127.0.0.1:${basePort + 2}/poc`, { maxRedirects: 0 }),
+    request.get(`http://127.0.0.1:${basePort + 3}/api/demo-request`),
+  ]);
+});
+
 test("la landing apre entrambi i POC dopo il modulo senza password", async ({
   page,
   context,
@@ -115,6 +125,33 @@ test("la cucina completa una fascia, suggerisce la successiva e riparte", async 
   await expect(scene).not.toContainText("Consigliato");
 });
 
+test("la sezione AI entra una volta allo scorrimento", async ({ page, context }) => {
+  await context.route(
+    (url) => !url.hostname.endsWith(".localhost"),
+    (route) => route.abort(),
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(`http://landing.localhost:${basePort + 3}`);
+  const content = page.locator("#ai > .limit");
+  await expect(content).toHaveCSS("opacity", "0");
+  await content.evaluate((element) => {
+    element.addEventListener("transitionrun", (event) => {
+      if (event.target === element && event instanceof TransitionEvent &&
+          event.propertyName === "opacity") {
+        element.setAttribute("data-entries", String(Number(element.getAttribute("data-entries")) + 1));
+      }
+    });
+  });
+  await content.scrollIntoViewIfNeeded();
+  await expect(content).toHaveCSS("opacity", "1");
+  await expect(content).toHaveAttribute("data-entries", "1");
+  await page.locator("#hero").scrollIntoViewIfNeeded();
+  await expect(content).not.toBeInViewport();
+  await content.scrollIntoViewIfNeeded();
+  await expect(content).toHaveCSS("opacity", "1");
+  await expect(content).toHaveAttribute("data-entries", "1");
+});
+
 test("la home mostra la capacità statica e apre il confronto su una pagina dedicata", async ({
   page,
   context,
@@ -132,6 +169,8 @@ test("la home mostra la capacità statica e apre il confronto su una pagina dedi
   await expect(capacity).toContainText("30/30");
   await expect(capacity).toContainText("18/30");
   await expect(capacity).toContainText("Consigliato✓");
+  await expect(page.locator("#ai > .limit")).toHaveCSS("opacity", "1");
+  await expect(page.locator("#ai > .limit")).toHaveCSS("transition-duration", "0s");
   await expect(page.locator("#ai .chat")).toHaveCount(2);
   await expect(page.locator("#piani .cards article")).toHaveCount(3);
   await expect(page.locator("table")).toHaveCount(0);

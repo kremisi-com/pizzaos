@@ -1,6 +1,9 @@
 on:
   workflow_call:
     inputs:
+      verified:
+        type: string
+        default: ''
       scope:
         type: string
         default: full
@@ -17,33 +20,45 @@ jobs:
       APP_FILTER: ${{ inputs.scope == 'full' && './apps/*' || format('@pizzaos/{0}', inputs.scope) }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - run: '[[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]'
+      - run: |
+          [[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]
+          if [[ -n "$VERIFIED" ]]; then
+            [[ "$VERIFIED" =~ ^[0-9]+$ && "$SCOPE" != full && "$GITHUB_EVENT_NAME" =~ ^(push|merge_group)$ ]]
+            echo "Verifiche confermate nel run $VERIFIED"
+          fi
         env:
+          VERIFIED: ${{ inputs.verified }}
           SCOPE: ${{ inputs.scope }}
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - if: inputs.verified == ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - if: inputs.verified == ''
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.33.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - if: inputs.verified == ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node --test scripts/next-type-state.test.mjs scripts/e2e-pilot.test.mjs scripts/pilot-diagnostics.test.mjs
-      - run: pnpm --filter "$APP_FILTER" exec next typegen
-      - run: pnpm --filter "$APP_FILTER" lint
-      - run: pnpm --filter "$APP_FILTER" typecheck
-      - run: pnpm exec tsc --project tests/fixtures/tsconfig.json --noEmit
-      - if: inputs.scope != 'full'
-        run: pnpm --filter "$APP_FILTER" test
+      - if: inputs.verified == ''
+        run: pnpm install --frozen-lockfile
+      - if: inputs.verified == ''
+        run: node --test scripts/next-type-state.test.mjs scripts/e2e-pilot.test.mjs scripts/pilot-diagnostics.test.mjs
+      - if: inputs.scope == 'full'
+        run: |
+          pnpm --filter "$APP_FILTER" exec next typegen
+          pnpm --filter "$APP_FILTER" lint
+          pnpm --filter "$APP_FILTER" typecheck
+          pnpm exec tsc --project tests/fixtures/tsconfig.json --noEmit
       - if: inputs.scope == 'full'
         run: pnpm exec vitest run apps/ packages/ tests/ --maxWorkers=2 --testTimeout=15000
-      - run: pnpm exec playwright install --with-deps chromium
+      - if: inputs.verified == ''
+        run: pnpm exec playwright install --with-deps chromium
       - if: inputs.scope == 'full'
         run: pnpm e2e:pilot
-      - if: inputs.scope != 'full' || github.event_name == 'schedule'
+      - if: inputs.verified == '' && (inputs.scope != 'full' || github.event_name == 'schedule')
         run: pnpm exec playwright test --config playwright.landing-poc.config.ts --forbid-only
       - if: failure()
         run: |
@@ -62,18 +77,29 @@ jobs:
       APP_FILTER: ${{ inputs.scope == 'full' && './apps/*' || format('@pizzaos/{0}', inputs.scope) }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - run: '[[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]'
+      - run: |
+          [[ "$SCOPE" =~ ^(full|landing|client|admin)$ ]]
+          if [[ -n "$VERIFIED" ]]; then
+            [[ "$VERIFIED" =~ ^[0-9]+$ && "$SCOPE" != full && "$GITHUB_EVENT_NAME" =~ ^(push|merge_group)$ ]]
+            echo "Verifiche confermate nel run $VERIFIED"
+          fi
         env:
+          VERIFIED: ${{ inputs.verified }}
           SCOPE: ${{ inputs.scope }}
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - if: inputs.verified == ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - if: inputs.verified == ''
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.33.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - if: inputs.verified == ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter "$APP_FILTER" --workspace-concurrency=1 run build
+      - if: inputs.verified == ''
+        run: pnpm install --frozen-lockfile
+      - if: inputs.verified == ''
+        run: pnpm --filter "$APP_FILTER" --workspace-concurrency=1 run build

@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify, scope } from "./change-scope.mjs";
@@ -46,4 +48,36 @@ test("ammette solo valori di prova pertinenti, senza ridurre il numero di asserz
   assert.equal(classify([css, entry({ bottom: 21 })]), "landing");
   for (const patch of [{ orders: [] }, { delays: [] }, { bottom: -1 }, { skip: true }])
     assert.equal(classify([css, entry(patch)]), "full");
+});
+
+test("il diff Git della PR #34 seleziona la landing, inclusa la decisione MCP", () => {
+  const base = "1db40d80917d02f67a4515e1bb835e5024c7924f";
+  const head = "1b1aadeafeed4e5a663adf74f034475f4dff7526";
+  assert.equal(scope(base, head), "landing");
+  assert.equal(scope(head, base), "full");
+  const path = "apps/landing/src/features/showcase/showcase.tsx";
+  const show = (rev, file) => execFileSync("git", ["show", rev + ":" + file], { encoding: "utf8" });
+  const component = { ...css, path, before: show(base, path), source: show(head, path) };
+  const manifest = ".agents/product-definition/mcp-coverage/landing-ai-entry.json";
+  const record = { mode: "100644", oldMode: "000000", status: "A", path: manifest, source: show(head, manifest) };
+  const update = source => {
+    const data = JSON.parse(record.source);
+    data.decisions[0].changes[0].digest = createHash("sha256").update(source).digest("hex");
+    return classify([{ ...component, source }, { ...record, source: JSON.stringify(data) }]);
+  };
+  assert.equal(classify([component]), "full");
+  assert.equal(classify([component, { ...record, source: "{}" }]), "full");
+  assert.equal(classify([component, { ...record, source: record.source.replace("d6cf56a8", "00000000") }]), "full");
+  assert.equal(update(component.source.replace("delay={40}", 'delay={140}')), "landing");
+  for (const [from, to] of [
+    ["delay={40}", "delay={fetch(url)}"], ["delay={40}", "delay={5000}"],
+    ["<Content ", "<Content hidden "], ["<Content ", "<Content onClick={submit} "],
+    ["? MotionReveal", "? Other"], ["onClick={() =>", "onClick={async () =>"],
+    ["href={", "href={target || "], ["../home/components/motion-reveal", "./other"],
+    ["const Content", "fetch(url); const Content"], ["Grow", "Altro"]
+  ]) {
+    assert.ok(component.source.includes(from), from);
+    assert.equal(update(component.source.replace(from, to)), "full", from);
+  }
+  assert.equal(classify([component, record, { ...css, path: ".github/workflows/scope.yml" }]), "full");
 });

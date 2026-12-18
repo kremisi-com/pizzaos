@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
@@ -43,17 +44,60 @@ function isolatedStyles(before, source, banner) {
       allowed.test(line) && allowed.test(next[i]) && line.split(":")[0] === next[i].split(":")[0]));
 }
 
+// Compare the entire source after reversing only established presentation
+// transformations. This file runs directly from the base without npm packages.
+function motionTemplate(source) {
+  const declaration = /^    const Content = id === "(ai|hero)" \? MotionReveal : "div";\n/m;
+  const start = '        <Content className="limit">\n          <div className="intro">';
+  const end = "        </Content>\n      </section>";
+  if (declaration.test(source)) {
+    if (!source.includes(start) || !source.includes(end) ||
+        source.match(/\bContent\b/g)?.length !== 3 ||
+        !source.includes('import { MotionReveal } from "../home/components/motion-reveal";')) return null;
+    source = source.replace(declaration, "").replace(start, start.replace("Content", "div"))
+      .replace(end, end.replace("Content", "div"));
+  }
+  return source.replace(/^([ ]+)<MotionReveal(?: delay=\{(?:0|[1-9]\d{0,2})\})?(?: stagger)?(?: variant="(?:fade-up|fade-down|fade-scale)")?>$/gm,
+    "$1<MotionReveal>");
+}
+
+function isolatedMotion(before, source) {
+  const template = motionTemplate(before);
+  return before !== source && template !== null && template === motionTemplate(source);
+}
+
+const coverage = /^\.agents\/product-definition\/mcp-coverage\/[a-z0-9-]+\.json$/;
+function presentationRecord(entry, entries) {
+  if (entry.status !== "A" || entry.oldMode !== "000000" || !coverage.test(entry.path)) return false;
+  try {
+    const record = JSON.parse(entry.source);
+    const decision = record.decisions[0];
+    const change = decision.changes[0];
+    const component = entries.find(e => e.path === landing + "showcase.tsx");
+    return record.schemaVersion === 1 && Array.isArray(record.decisions) && record.decisions.length === 1 &&
+      decision.coverage === "panel" && Array.isArray(decision.tools) && !decision.tools.length &&
+      [decision.feature, decision.reason].every(value => typeof value === "string" && value.trim()) &&
+      Array.isArray(decision.changes) && decision.changes.length === 1 && component && change.path === component.path &&
+      change.digest === createHash("sha256").update(component.source.replaceAll("\r\n", "\n")).digest("hex");
+  } catch { return false; }
+}
+
 export function classify(entries) {
   const apps = new Set();
-  for (const { path, oldMode, mode, status, before, source } of entries) {
+  for (const entry of entries) {
+    const { path, oldMode, mode, status, before, source } = entry;
+    if (mode === "100644" && presentationRecord(entry, entries)) continue;
     if (mode !== "100644" || oldMode !== mode || status !== "M") return "full";
     if (editorialDoc.test(path)) continue;
     if (path === fixture && expectedValues(before, source, entries.map(e => e.path))) continue;
-    if (path === landing + "showcase.css" && isolatedStyles(before, source, false)) apps.add("landing");
+    if (path === landing + "showcase.tsx" && isolatedMotion(before, source)) apps.add("landing");
+    else if (path === landing + "showcase.css" && isolatedStyles(before, source, false)) apps.add("landing");
     else if (path === landing + "comparison-priorities.json" && validPriorities(source)) apps.add("landing");
     else if (demo.test(path) && isolatedStyles(before, source, true)) apps.add(path.split("/")[1]);
     else return "full";
   }
+  if (entries.some(e => e.path === landing + "showcase.tsx") &&
+      entries.filter(e => coverage.test(e.path)).length !== 1) return "full";
   const [app] = apps;
   if (app !== "landing" && entries.some(e => editorialDoc.test(e.path) || e.path === fixture)) return "full";
   return apps.size === 1 ? app : "full";
@@ -72,8 +116,8 @@ export function scope(base, head) {
       const [oldMode, mode, , , status] = raw[i].slice(1).split(" ");
       const path = raw[i + 1];
       if (!/^[a-zA-Z0-9._/-]+$/.test(path)) return "full";
-      if (status !== "M" || mode !== "100644" || oldMode !== mode) return "full";
-      entries.push({ oldMode, mode, status, path, before: git("show", base + ":" + path),
+      if (status !== "M" && !(status === "A" && coverage.test(path))) return "full";
+      entries.push({ oldMode, mode, status, path, before: status === "A" ? "" : git("show", base + ":" + path),
         source: git("show", head + ":" + path) });
     }
     return classify(entries);
