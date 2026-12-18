@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Note operative e istruzioni di consegna",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "Le note restano nei flussi autorizzati di ordine e consegna. Nessuna lettura dei testi tramite strumenti AI. La sospensione della pulizia richiede il gestore tecnico e non è esposta a MCP.",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/orders/components/composer-line.tsx",
+          "digest": "55ba5e7db5e7039efa114fbcf67b0a9ae092e7f4cbfeae9e447d9454c6dc643f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-composer.tsx",
+          "digest": "140d7e41f015183a75f702a9f56a009dafb97e8903fee8057ce5e0a70ee0a726"
+        },
+        {
+          "path": "apps/client/src/composition/shared-cart-bootstrap.ts",
+          "digest": "cba0853115cda177ede67ed3f3b9452c70446befdb3078385ab7057d46ececc0"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/individual-cart.tsx",
+          "digest": "be81fc8633446d8fa4a54f6bd22b8be6ba0f1bc5b9b437419d90ea357bf205c6"
+        },
+        {
+          "path": "apps/client/src/features/checkout/components/checkout-screen.tsx",
+          "digest": "4ba52766f3a71c1687686bc5d625cf4a886f599d0340ea94b6c174f96f8e53dc"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/box-configuration-dialog.tsx",
+          "digest": "34ad69e0bd6808e12f3b9378e76ef0c113ae93db14cb56ef21f7f0552f1e9f85"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/live-pizza-editor.tsx",
+          "digest": "439ba00de9b41c4983e19910a7051d458e1e51a19d1e59009d1f53a9723992f3"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/meal-choice-dialog.tsx",
+          "digest": "0d4b12572376c0bd2b40d661b4bd9f7ab0a7a686e1007ca068ee23c2c5cafb28"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/meal-configuration-dialog.tsx",
+          "digest": "a6af19669284c0df6132d360c6e17def8e00ffed343fcf414674a4099bde6d8c"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/product-detail-screen.tsx",
+          "digest": "6e228d4a082e7a8f3a0cfd6b07e85c32b0de13fe74d391d45639992c89c1a7c8"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "d790ef7f60596fa3c857ddf6d09bc636b804b458f239b2a2a00933ef496296bf"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "6bad69c9e3cdc819e5a60b65449482fb49bc591192a6bc63a78622a5c9539dc9"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "d495501972275c83934791f42faff54b9c846840ffc3aa0f7b1d6938d4d8600a"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "97778b892e36c3970457444f8257eb767b85a6466d41c0cbd0b3931887f726ec"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/draft.ts",
+          "digest": "7d42fcc119a0a16e2edd82bf7a02408c0d8aefa45d9a8eabd7be09cbec9fa520"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "11e598b88e78a30775a9870a5a74ff1e47695b492e267cf8d70a00f3dd1719f8"
+        },
+        {
+          "path": "packages/domain/src/group-ordering.ts",
+          "digest": "32984d119ef666c63a7eb19abb10b9a383b7366faca3fe29b826eafc5448b20f"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "8df5daab7f0707cb5e994ef224c34c1142e513bc451dd8c5e062a57999d9c473"
+        },
+        {
+          "path": "packages/ui/src/index.tsx",
+          "digest": "d2ae3e3ef84d227e1c8caadd831ef0411f5bf390ef558badea1c7abe45f9533b"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "95b2967d248475281b555da7e8132c41965437827f495aec78f6e90d0ef2f6aa"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "a335c1655db9469aaded4f5f54ffafa49c978249cc3b9ee539e7fc99b7d43c58"
+        },
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "970feb82fcff2344452bc709b0e7fc1201ef789923c4cf018db970c8561ba409"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/note-retention.ts",
+          "digest": "13f9510c6de814a5acfd57e873bf8a4e7225d7663732d744e757a159e20b1200"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/order-note-hold.ts",
+          "digest": "5598134505fc117be3709796accf68b966ced978e1c086adb2826df0fd24fd6e"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/projections.ts",
+          "digest": "4fab2dccfe46ab66e2f62c4cd0c9d020bf3b62ceff5541aab73284eeff2a9a92"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "dd7f1260c36afa01285f02a4f2902d817e04245491ca202c4e43f00d3ad50df2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/schema.ts",
+          "digest": "0a3b0898ef31e90a839cf8347deb87097e2101b92691fa6ab17422286212b1f4"
+        },
+        {
+          "path": "services/checkout-api/src/group-fingerprint.ts",
+          "digest": "4f5741414bde08e08b0ffb01bdbeb7e4c934aaf4e76817dc6d0577dd7586af34"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "249d674e12817e4144803e3ddc6ccf7ffd031818bfaef152faa29ff80732eca4"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-validation.ts",
+          "digest": "a5600fd4e16d552ccb6be1d236610087bdb3c1415d8fba69d766223aba178fd9"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "2f30b0ec33f9963c5ab7ea5778b6ca955063c4fe2a3187d79d9391544c0466ac"
+        },
+        {
+          "path": "services/checkout-api/src/manage-note-hold.ts",
+          "digest": "4bbc6385d628ff2aebf52b97eb7a92239b4691f1af530f21878d759d34eb6911"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "cb67cee2f50921f8a728c28a4dfdc3215ffb26f4742efbe28c2162fa57b1dc89"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/snapshot.ts",
+          "digest": "f0efb14d2e325832c3d92fe8fdef8f8d2fb3b909654e5e094219c319504d0aab"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "4d9508bb6dd198938678ee33f67b7ccb3698544d656265d97681730b07bcfb06"
+        },
+        {
+          "path": "services/checkout-api/src/purge-order-notes.ts",
+          "digest": "9a103c3b56ed7beb3d24fe7bb98878ced6e024fa91045b45eed4cf2465146bbb"
+        }
+      ]
+    }
+  ]
+}
