@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { orderNoteHold } from './entity-ordering-storage/order-note-hold';
+import { purgeOrderNotes } from './entity-ordering-storage/note-retention';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualOrder, IndividualStore } from '@pizzaos/domain';
@@ -234,6 +236,99 @@ describe('writer commerciale canonico per entità', () => {
     const retry = await request(b.service, bob, cart('A', 'product-1', 'slot-2'));
     expect((await b.service.checkout(bob, retry)).order.cart.slotId).toBe('slot-2');
   }, 15000);
+
+  it('dopo la pulizia il gruppo recupera il risultato originale senza rigenerare note', async () => {
+    const { a, b, pools } = await setup();
+    const access = { actor: customer('host') };
+    const group = await a.groups.create(access, { storeId: 'A', lines: [{ ...line(), notes: 'CANARY-person' }], idempotencyKey: 'privacy-group' });
+    const closed = await a.groups.close(access, group.id, { revision: group.revision });
+    const fulfillment = { mode: 'pickup' as const, slotId: 'slot-1', notes: 'CANARY-fulfillment' };
+    const quote = await a.groups.quote(access, group.id, { revision: closed.revision, fulfillment });
+    const input = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: '+390000000000', method: 'cash' as const, idempotencyKey: 'privacy-checkout' };
+    const { order } = await a.groups.checkout(access, group.id, input);
+    await complete(a.service, order.id);
+    await pools[0]!.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '169 hours'");
+    expect(await purgeOrderNotes(pools[0]!)).toBe(1);
+    const recovered = await b.groups.recover(access, group.id);
+    expect(recovered.order.id).toBe(order.id);
+    for (const field of ['production', 'operatorEdits', 'operationalSequence', 'riderMinutes']) expect(recovered.order).not.toHaveProperty(field);
+    expect(JSON.stringify(recovered)).not.toContain('CANARY');
+    expect((await b.groups.checkout(access, group.id, input)).order.id).toBe(order.id);
+    await expect(b.groups.checkout(access, group.id, { ...input, phone: '+390000000001' })).rejects.toThrow();
+    expect((await pools[1]!.query("SELECT namespace FROM ordering_entity_records WHERE document::text LIKE '%CANARY-%'")).rows).toEqual([]);
+  });
+
+  it('un rimborso tardivo segue il vecchio ordine senza cancellare il nuovo carrello del gruppo', async () => {
+    const { a, pools } = await setup();
+    const pool = pools[0]!, alice = customer('alice');
+    const { order } = await a.service.checkout(alice, await request(a.service, alice));
+    await complete(a.service, order.id);
+    await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '169 hours'");
+    await pool.query("UPDATE ordering_entity_order_index SET group_id='reopened' WHERE id=$1", [order.id]);
+    for (const [id, orderId] of [['previous', order.id], ['active', null]]) {
+      const notification = id + ':refunded:1';
+      for (const [namespace, link, value] of [
+        ['ordering-group-payment', orderId, { id, orderId, quotedLines: [{ notes: id }] }],
+        ['ordering-groupPaymentNotifications', null, { id: notification, lines: [{ notes: id }] }],
+        ['ordering-operationalEmails-messages', 'reopened', { orderId: 'reopened', key: JSON.stringify(['group', notification, 'refund_succeeded', 1]), subject: 'Rimborso', text: id }]
+      ] as const) {
+        await pool.query(`INSERT INTO ordering_entity_records(namespace,id,version,group_id,order_id,document)
+          VALUES ($1,$2,1,'reopened',$3,$4)`, [namespace, id, link, JSON.stringify({ value })]);
+      }
+    }
+    await purgeOrderNotes(pool);
+    const rows = await pool.query("SELECT id,document->'value' AS data FROM ordering_entity_records WHERE group_id='reopened'");
+    for (const row of rows.rows) {
+      const text = row.data.text ?? row.data.quotedLines?.[0].notes ?? row.data.lines[0].notes;
+      expect(text).toBe(row.id === 'active' ? 'active' : row.data.text ? 'Rimborso' : '');
+    }
+  });
+
+  it('preserva bozze attive e contestazioni, cancella copie alla scadenza senza ripristino al retry', async () => {
+    const { a, b, pools, payment } = await setup();
+    const pool = pools[0]!, alice = customer('alice');
+    const input = await request(a.service, alice, { ...cart(), notes: 'CANARY-original', lines: [{ ...line(), notes: 'CANARY-line' }] });
+    const { order } = await a.service.checkout(alice, input);
+    await a.service.notes(alice, order.id, 'Senza olive');
+    const copies = async () => (await pool.query("SELECT namespace FROM ordering_entity_records WHERE document::text LIKE '%CANARY-%'")).rows.map(row => row.namespace);
+    expect(await copies()).toEqual(['ordering-orders']);
+    expect(await purgeOrderNotes(pool)).toBe(0);
+    await complete(a.service, order.id);
+    expect(await purgeOrderNotes(pool)).toBe(0);
+    const edit = (notes: string, instructions: string[], requestIds: string[] = []) => ({
+      previous: { lines: [{ productId: 'product-1', notes, composition: { choices: [{ name: 'Senza olive' }] } }] },
+      production: { work: [{ requestIds, items: [{ id: order.id + ':0', productId: 'product-1', instructions }] }] }
+    });
+    const edits = [
+      edit('CANARY-line', ['CANARY-line', 'Senza olive'], ['ready:first']),
+      edit('Senza olive', ['Senza olive', 'Senza olive']),
+      edit('', ['Senza olive']),
+      edit('', ['CANARY-line', 'Senza olive'], ['ready:first'])
+    ];
+    await pool.query(`UPDATE ordering_entity_records SET document=jsonb_set(document,'{value,operatorEdits}', $2::jsonb)
+      WHERE namespace='ordering-orders' AND order_id=$1`, [order.id, JSON.stringify(edits)]);
+    await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '168 hours'");
+    const key = { storeId: 'A', orderId: order.id };
+    await expect(orderNoteHold(pool, { ...key, storeId: 'B', action: 'hold' })).rejects.toThrow();
+    const held = await orderNoteHold(pool, { ...key, action: 'hold' });
+    expect(held?.heldAt).toBeTruthy();
+    await expect(orderNoteHold(pool, { ...key, action: 'release', expectedHeldAt: '2020-01-01' })).rejects.toThrow();
+    expect(await purgeOrderNotes(pool)).toBe(0);
+    expect(await copies()).toEqual(['ordering-orders']);
+    await orderNoteHold(pool, { ...key, action: 'release', expectedHeldAt: held!.heldAt! });
+    expect(await purgeOrderNotes(pools[1]!)).toBe(1);
+    expect(await purgeOrderNotes(pool)).toBe(0);
+    await expect(orderNoteHold(pool, { ...key, action: 'hold' })).rejects.toThrow();
+    const replay = await b.service.checkout(alice, input);
+    expect(replay.order).toMatchObject({ id: order.id, status: 'completed', notes: '', quote: { totalCents: order.quote.totalCents } });
+    expect(await copies()).toEqual([]);
+    expect(replay.order).not.toHaveProperty('operatorEdits');
+    const history = await pool.query("SELECT document#>'{value,operatorEdits}' AS edits FROM ordering_entity_records WHERE namespace='ordering-orders' AND order_id=$1", [order.id]);
+    expect(history.rows[0].edits).toHaveLength(4);
+    for (const version of history.rows[0].edits) expect(version.production.work[0].items[0].instructions).toEqual(['Senza olive']);
+    expect(payment.create).not.toHaveBeenCalled();
+    expect(payment.refund).not.toHaveBeenCalled();
+  });
 
   it('doppio invio e restart recuperano lo stesso ordine; payload diverso stessa chiave confligge', async () => {
     const { a, b, pools, payment } = await setup(); const alice = customer('alice');

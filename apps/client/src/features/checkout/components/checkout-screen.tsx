@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteWarning, OrderNoteInput } from "@pizzaos/ui";
 import type { ClientSeed } from "@pizzaos/mock-data";
 import type { OrderContact, OrderFulfillment } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
@@ -392,7 +393,7 @@ export function CheckoutScreen(props: CheckoutScreenProps): ReactElement
               <p className={styles.metaCopy}>Consegna a {formatAddress(seed.customer.deliveryAddresses.find((address) => address.id === seed.customer.defaultDeliveryAddressId))}</p>
               <div><label className={styles.fieldLabel} htmlFor="checkout-doorbell">Citofono</label><input id="checkout-doorbell" className={styles.textInput} value={doorbell} onChange={(event) => setDoorbell(event.target.value)} /></div>
               <div><label className={styles.fieldLabel} htmlFor="checkout-floor">Piano</label><input id="checkout-floor" className={styles.textInput} value={floor} onChange={(event) => setFloor(event.target.value)} /></div>
-              <div><label className={styles.fieldLabel} htmlFor="checkout-delivery-note">Note per la consegna</label><input id="checkout-delivery-note" className={styles.textInput} value={deliveryNote} onChange={(event) => setDeliveryNote(event.target.value)} /></div>
+              <div><label className={styles.fieldLabel} htmlFor="checkout-delivery-note">Note per la consegna</label><OrderNoteInput id="checkout-delivery-note" className={styles.textInput} value={deliveryNote} onChange={(event) => setDeliveryNote(event.target.value)} /><OrderNoteWarning /></div>
             </div>
           ) : <p className={styles.metaCopy}>Ritiro presso {seed.store.displayName}; nessun costo di consegna.</p>}
         </div>

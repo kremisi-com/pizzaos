@@ -67,7 +67,7 @@ const line = { type: "object", additionalProperties: false, required: ["productI
 } };
 const cart = { type: "object", additionalProperties: false, required: ["storeId", "lines", "mode", "slotId", "notes"], properties: {
   storeId: text, priceToken: { type: "string", minLength: 36, maxLength: 36 }, lines: { type: "array", minItems: 1, maxItems: 100, items: line },
-  mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, flexibleSlotId: text, notes,
+  mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, flexibleSlotId: text, notes, deliveryInstructions: { type: "string", maxLength: 500 },
   benefits: { type: "object", additionalProperties: false, required: ["couponCodes", "redeemReward"], properties: { couponCodes: { type: "array", maxItems: 10, items: { type: "string" } }, redeemReward: { type: "boolean" } } },
   address: { type: "object", additionalProperties: false, required: ["text", "latitude", "longitude"], properties: {
     text, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }
@@ -298,9 +298,9 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const rawCart = input.cart;
     if (!rawCart || typeof rawCart !== "object" || Array.isArray(rawCart)) return invalid();
     const cartInput = rawCart as Record<string, unknown>;
-    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "flexibleSlotId", "notes", "address", "benefits", "priceToken"].includes(key))) return invalid();
+    if (Object.keys(cartInput).some(key => !["storeId", "lines", "mode", "slotId", "flexibleSlotId", "notes", "deliveryInstructions", "address", "benefits", "priceToken"].includes(key))) return invalid();
     if (cartInput.priceToken !== undefined && typeof cartInput.priceToken !== "string") return invalid();
-    if (typeof cartInput.storeId !== "string" || typeof cartInput.notes !== "string" || typeof cartInput.mode !== "string" || (cartInput.slotId !== null && typeof cartInput.slotId !== "string")) return invalid();
+    if (cartInput.deliveryInstructions !== undefined && typeof cartInput.deliveryInstructions !== "string" || typeof cartInput.storeId !== "string" || typeof cartInput.notes !== "string" || typeof cartInput.mode !== "string" || (cartInput.slotId !== null && typeof cartInput.slotId !== "string")) return invalid();
     if (cartInput.flexibleSlotId !== undefined && (typeof cartInput.flexibleSlotId !== "string" || !cartInput.flexibleSlotId.trim() || cartInput.slotId === null)) return invalid();
     if (staff && ((input.confirmWork !== undefined && typeof input.confirmWork !== "boolean") ||
         (input.settledDifferenceCents !== undefined && !Number.isSafeInteger(input.settledDifferenceCents)) ||

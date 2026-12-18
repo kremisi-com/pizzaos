@@ -234,6 +234,9 @@ describe("contratto della vista carrello individuale", () => {
     renderDom(<IndividualOrderingScreen api={api} view="cart" />);
     await domScreen.findByText(/non disponibile|esaurito/i);
     expect((domScreen.getByLabelText("Note per Margherita") as HTMLInputElement).value).toBe("Ben cotta");
+    const warning = "Non inserire dati sanitari o informazioni relative ad allergie.";
+    expect(domScreen.getAllByText(warning).length).toBeGreaterThan(0);
+    expect(domScreen.getByLabelText("Note per Margherita").getAttribute("aria-description")).toBe(warning);
     expect(domScreen.getAllByText(/Olive/).length).toBeGreaterThan(0);
     domFireEvent.click(domScreen.getByRole("button", { name: /^Rimuovi(?: Margherita)?$/i }));
     await domWaitFor(() => expect(persistedCart().lines).toEqual([]));

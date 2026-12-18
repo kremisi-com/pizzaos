@@ -1,3 +1,4 @@
+import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {
   catalogStepRules, isCatalogBundle, mealDoughOptions, mealRemovableIngredientIds,
   type IndividualLine, type IndividualProduct, type IndividualStore, type MealSelection
@@ -55,7 +56,7 @@ function BundleOptions({ product, store, line, update }: Props) {
             return <label key={id}><input type="checkbox" checked={removed.includes(id)}
               onChange={event => replace(i, { removedIngredientIds: event.target.checked ? [...removed, id] : removed.filter(value => value !== id) })} /> Senza {name}</label>;
           })}
-          <label>Note<input value={choice.notes} onChange={event => replace(i, { notes: event.target.value })} /></label>
+          <OrderNoteLabel>Note<OrderNoteInput value={choice.notes} onChange={event => replace(i, { notes: event.target.value })} /></OrderNoteLabel>
         </div>;
       })}
     </div>;
@@ -101,6 +102,6 @@ export function ComposerLine(props: Props & { remove: () => void; price?: number
       <button type="button" onClick={remove}>Rimuovi</button>
     </div>
     {isCatalogBundle(product) ? <BundleOptions {...props} /> : <Options {...props} />}
-    <label>Note<input value={line.notes} onChange={event => update({ ...line, notes: event.target.value })} /></label>
+    <OrderNoteLabel>Note<OrderNoteInput value={line.notes} onChange={event => update({ ...line, notes: event.target.value })} /></OrderNoteLabel>
   </article>;
 }

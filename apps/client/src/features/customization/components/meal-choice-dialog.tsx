@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { mealDoughOptions, mealIncludedDoughOptionId, mealRemovableIngredientIds, menuAllergenKey, productType } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
@@ -119,9 +120,9 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
         </CollapsibleSection>
       </div>}
       <section className={styles.noteSection}>
-        <label className={styles.noteField}><span className={styles.noteLabel}>Note per la cucina</span>
-          <textarea className={styles.noteTextarea} value={selection.notes} maxLength={1000} rows={4} disabled={orderingDisabled}
-            onChange={event => setDraft(current => ({ ...current, selection: { ...current.selection, notes: event.target.value } }))} /></label>
+        <OrderNoteLabel className={styles.noteField}><span className={styles.noteLabel}>Note per la cucina</span>
+          <OrderNoteTextarea className={styles.noteTextarea} value={selection.notes} maxLength={1000} rows={4} disabled={orderingDisabled}
+            onChange={event => setDraft(current => ({ ...current, selection: { ...current.selection, notes: event.target.value } }))} /></OrderNoteLabel>
       </section>
       <div className={styles.stickyCtaWrapper}>
         <button type="button" className={styles.stickyCtaButton} disabled={!canSave}

@@ -19,10 +19,8 @@ export function emailText(order: IndividualOrder, title: string, date: string, t
         ...(line.composition?.mealSteps?.map(step => [
           `${step.name}: ${(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}${step.productName}${step.priceCents ? ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents * (step.quantity ?? 1))})` : ""}`,
           step.composition.ingredients.length ? `Ingredienti: ${step.composition.ingredients.join(", ")}` : "",
-          ...step.composition.choices.map(choice => choice.name),
-          step.notes ? `Note cucina: ${step.notes}` : ""
-        ].filter(Boolean).join("\n")) ?? []),
-        line.notes ? `Note prodotto / partecipante: ${line.notes}` : ""
+          ...step.composition.choices.map(choice => choice.name)
+        ].filter(Boolean).join("\n")) ?? [])
       ].filter(Boolean).join("\n");
     }),
     `Subtotale lordo prodotti: ${money(gross)}`];
@@ -35,7 +33,6 @@ export function emailText(order: IndividualOrder, title: string, date: string, t
   if (order.settlement) lines.push(`Quote già pagate: ${money(order.settlement.prepaidCents)}`, `Contanti ancora dovuti: ${money(order.settlement.cashDueCents)}`);
   if (refund) lines.push(`Importo rimborso — ${refund.scope}: ${money(refund.amountCents)}`);
   if (order.cart.address) lines.push(`Indirizzo: ${order.cart.address.text}`);
-  if (order.notes) lines.push(`Note ordine: ${order.notes}`);
   if (order.status === "cancelled" || title.startsWith("Rimborso")) lines.push("Gli eventuali rimborsi seguono lo stato del pagamento: l'accredito non è immediato e dipende dai tempi del gestore.");
   lines.push("Consulta l'app PizzaOS per lo stato aggiornato del tuo ordine.");
   return lines.join("\n");
@@ -49,8 +46,7 @@ export function groupPaymentEmailText(notification: GroupPaymentNotification, ti
     ...notification.lines.map(line => [
       `${line.quantity} × ${line.name}`,
       ...(line.composition?.choices.map(choice => `${choice.quantity} × ${choice.name}`) ?? []),
-      ...(line.composition?.mealSteps?.map(step => `${step.name}: ${(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}${step.productName}${step.notes ? ` · ${step.notes}` : ""}`) ?? []),
-      line.notes ? `Note: ${line.notes}` : ""
+      ...(line.composition?.mealSteps?.map(step => `${step.name}: ${(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}${step.productName}`) ?? [])
     ].filter(Boolean).join("\n")),
     notification.status === "paid" ? "La quota è pagata. Il creatore conferma l'ordine completo." : "Consulta PizzaOS per lo stato del rimborso. I tempi di accredito dipendono dal gestore del pagamento."
   ].join("\n");

@@ -708,3 +708,20 @@ export function BottomNavigation(props: BottomNavigationProps): ReactElement
     </nav>
   );
 }
+
+const orderNoteWarning = "Non inserire dati sanitari o informazioni relative ad allergie.";
+export function OrderNoteLabel(props: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return <><label {...props} /><OrderNoteWarning /></>;
+}
+
+export function OrderNoteWarning() {
+  return <small aria-hidden="true" style={{ display: "block", fontSize: "0.8rem", lineHeight: 1.35, fontWeight: 400 }}>{orderNoteWarning}</small>;
+}
+
+export function OrderNoteInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} aria-description={orderNoteWarning} />;
+}
+
+export function OrderNoteTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} aria-description={orderNoteWarning} />;
+}

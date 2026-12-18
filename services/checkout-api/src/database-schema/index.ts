@@ -51,7 +51,7 @@ function permissions(table: string): string[] {
     "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"].includes(table)) {
     return ["SELECT", "INSERT", "UPDATE"];
   }
-  if (table === "ordering_storage_control" || table === "warehouse_source_state" || table === "analytics_store_brands") return ["SELECT"];
+  if (table === "order_note_holds" || table === "ordering_storage_control" || table === "warehouse_source_state" || table === "analytics_store_brands") return ["SELECT"];
   if (table === "analytics_price_proposals") return ["SELECT", "INSERT", "UPDATE"];
   if (table === "warehouse_export_outbox") return ["INSERT"];
   return ["SELECT", "INSERT", "UPDATE", "DELETE"];
@@ -113,7 +113,7 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
     if (!(await connection.query<{ allowed: boolean }>("SELECT has_sequence_privilege($1,$2,'USAGE') AND has_sequence_privilege($1,$2,'SELECT') AS allowed",
       [applicationRole, qualified(sequence)])).rows[0]?.allowed) throw failure();
   }
-  for (const table of ["phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"]) {
+  for (const table of ["order_note_holds", "phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"]) {
     const forbidden = permissions(table).length === 1 ? ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]
       : ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
     const excess = await connection.query<{ forbidden: boolean }>(`SELECT EXISTS (
@@ -151,7 +151,7 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
       }
       for (const table of Object.keys(schemaContract).filter(table => !table.startsWith("ordering_entity_")
         && !["ordering_storage_control", "realtime_entity_state", "realtime_entity_values", "realtime_entity_grant_sources"].includes(table))) {
-        if (["phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) {
+        if (["order_note_holds", "phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) {
           await connection.query(`REVOKE ALL ON TABLE ${quote(table)} FROM ${role}`);
         }
         await connection.query(`GRANT ${permissions(table).join(",")} ON TABLE ${quote(table)} TO ${role}`);

@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { fulfillmentWindow } from "@pizzaos/domain";
 
@@ -473,7 +474,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (order.submittedAt && order.status !== "cancelled") { setConfirmationOrder(order); setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
       setResumeOrderId(null);
       if (submitted.input && JSON.stringify(copyIndividualCart(cartRef.current)) === JSON.stringify(submitted.input.cart)) {
-        changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined });
+        changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined });
       }
       forgetAttempt();
     } else if (order.payment === "failed") forgetAttempt();
@@ -622,7 +623,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     busy={priceControlsBusy} noticesOnly={view === "cart"} error={actionFailure?.message}
     onRenew={() => void changePrices("renew")}
     onReview={change => { if (change.lineIndex !== undefined) void changePrices("review", change.lineIndex); }}
-    onClear={view === "cart" ? undefined : () => changeCart({ ...cartRef.current, lines: [], notes: "", benefits: undefined })}
+    onClear={view === "cart" ? undefined : () => changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined })}
     onRetry={priceReadFailed ? requestPricingRefresh : undefined}
     reviewLink={view === "checkout" ? "/ordina/carrello" : undefined} />;
   const expiresAt = priceView?.expiresAt;
@@ -700,19 +701,21 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
             {line.promotionActivationId && storePromotionsApi && <PromotionLineEditor api={storePromotionsApi} storeId={cart.storeId} line={line} avoid={preferences.avoid} onSave={next => replaceLine(index, next)} />}
             {!line.promotionActivationId && store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor store={store} product={product} line={line} avoid={preferences.avoid}
               onSave={next => replaceLine(index, next)} />}
-            <label>Note per {name}<input maxLength={500} value={line.notes} onChange={event => replaceLine(index, { ...line, notes: event.target.value })} /></label></li>;
+            <OrderNoteLabel>Note per {name}<OrderNoteInput maxLength={500} value={line.notes} onChange={event => replaceLine(index, { ...line, notes: event.target.value })} /></OrderNoteLabel></li>;
         })}</ul>}
         {cartCount > 0 && <a className={styles.checkoutJump} href="#checkout-ordine" aria-expanded={checkoutOpen} aria-controls="checkout-ordine" onClick={event => { event.preventDefault(); setCheckoutOpen(true); checkoutRef.current?.focus(); }}>Vai a consegna e pagamento</a>}
       </section>}{checkoutOpen && <section ref={checkoutRef} tabIndex={-1} className={styles.card} id="checkout-ordine" aria-labelledby="checkout-title">
         <h2 id="checkout-title">Consegna e pagamento</h2>
-        <label>Modalità<select aria-label="Modalità" value={cart.mode} onChange={event => changeCart({ ...cart, mode: event.target.value === "delivery" ? "delivery" : "pickup", address: undefined })}><option value="pickup">Ritiro in pizzeria</option><option value="delivery">Consegna a domicilio</option></select></label>
+        <label>Modalità<select aria-label="Modalità" value={cart.mode} onChange={event => changeCart({ ...cart, mode: event.target.value === "delivery" ? "delivery" : "pickup", deliveryInstructions: undefined, address: undefined })}><option value="pickup">Ritiro in pizzeria</option><option value="delivery">Consegna a domicilio</option></select></label>
         {cart.mode === "delivery" && <fieldset><legend>Dove consegniamo?</legend>
           <DeliveryAddressField key={cart.storeId} storeId={cart.storeId} address={cart.address} search={api.searchDeliveryAddresses}
             locate={api.locateDeliveryAddress} disabled={busy} onChange={address => changeCart({ ...cart, address })} />
         </fieldset>}
         <OrderSlotSelect store={store} value={cart.slotId} onChange={slotId => changeCart({ ...cart, slotId, flexibleSlotId: undefined })}
           onFocus={() => setCatalogReload(current => current + 1)} />
-        <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => changeCart({ ...cart, notes: event.target.value })} /></label>
+        <OrderNoteLabel>Note per l&apos;ordine<OrderNoteTextarea maxLength={1000} value={cart.notes} onChange={event => changeCart({ ...cart, notes: event.target.value })} /></OrderNoteLabel>
+        {cart.mode === "delivery" && <OrderNoteLabel>Istruzioni per la consegna<OrderNoteTextarea maxLength={500} value={cart.deliveryInstructions ?? ""}
+            onChange={event => changeCart({ ...cart, deliveryInstructions: event.target.value })} /></OrderNoteLabel>}
         {promotionsApi && session?.actor && <PromotionSelectionPanel api={promotionsApi} storeId={cart.storeId} selection={cart.benefits} disabled={busy || unresolved || !!attempt} refreshVersion={refreshVersion + benefitsRefresh} onChange={benefits => changeCart({ ...cart, benefits })} onTermsChange={invalidatePromotionQuote} />}
         <button type="button" disabled={busy || pricesBlocked || !cart.lines.length || !store?.acceptingOrders || unresolved || (cart.mode === "delivery" && !hasDeliveryPoint(cart.address))} onClick={() => void verifyQuote()}>Verifica disponibilità e totale</button>
         {quote && !pricesBlocked && <div className={styles.summary}><h3>Riepilogo da confermare</h3>{quote.lines.map((line, index) => <div className={styles.quoteLine} key={`${line.productId}-${index}`}>
@@ -750,7 +753,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
             {Boolean(line.composition?.choices.length) && <p className={styles.small}>{line.composition?.choices.map(choice => `${choice.quantity > 1 ? `${choice.quantity} × ` : ""}${choice.name}`).join(", ")}</p>}
         </li>)}</ul>
         {order.status === "awaiting_customer" && <p className={styles.notice}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
-        {["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <div><label>Note ordine {order.id}<textarea maxLength={1000} value={editedNotes[order.id] ?? order.notes} onChange={event => setEditedNotes(current => ({ ...current, [order.id]: event.target.value }))} /></label><button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "notes")}>Aggiorna note</button></div>}
+        {["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <div><OrderNoteLabel>Note ordine {order.id}<OrderNoteTextarea maxLength={1000} value={editedNotes[order.id] ?? order.notes} onChange={event => setEditedNotes(current => ({ ...current, [order.id]: event.target.value }))} /></OrderNoteLabel><button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "notes")}>Aggiorna note</button></div>}
         <IndividualAdditions api={api} order={order} avoid={preferences.avoid} onChanged={async () => { await reloadOrders(); }} />
         <div className={styles.actions}>
           {order.status === "pending_payment" && order.payment !== "failed" && <><button type="button" disabled={busy} onClick={() => void recover(order, false)}>Verifica pagamento</button>{order.payment === "requires_action" && (view === "menu" ? <a className={styles.linkButton} href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a> : <button type="button" disabled={busy} onClick={() => { setCheckoutOpen(true); setMethod("card"); setResumeOrderId(order.id); setNotice("Completa i dati della carta nel pagamento sicuro e premi Riprendi pagamento."); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Completa pagamento esistente</button>)}</>}

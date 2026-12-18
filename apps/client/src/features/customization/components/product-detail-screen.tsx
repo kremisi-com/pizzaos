@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import type { ClientProductCustomization, Product, ProductAllergen } from "@pizzaos/domain";
 import type { ClientSeed } from "@pizzaos/mock-data";
 import { Badge, Dialog } from "@pizzaos/ui";
@@ -375,9 +376,9 @@ export function ProductDetailScreen(props: ProductDetailScreenProps): ReactEleme
             </p>
           </div>
         </div>
-        <label className={styles.noteField}>
+        <OrderNoteLabel className={styles.noteField}>
           <span className={styles.noteLabel}>Messaggio opzionale</span>
-          <textarea
+          <OrderNoteTextarea
             className={styles.noteTextarea}
             name="customer-note"
             placeholder="Es. taglia a spicchi piccoli, metti poca mozzarella"
@@ -386,7 +387,7 @@ export function ProductDetailScreen(props: ProductDetailScreenProps): ReactEleme
             maxLength={180}
             rows={4}
           />
-        </label>
+        </OrderNoteLabel>
       </section>
 
       {/* ── Sticky CTA ── */}

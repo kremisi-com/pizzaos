@@ -88,7 +88,7 @@ describe("Sentry reporter acceptance without network", () => {
   it("keeps arbitrary fields outside the reporter event payload", async () => {
     const reporter = await createSentryReporter({ SENTRY_DSN: "https://private-key@example.invalid/1" });
     const source = Object.assign(event(), {
-      body: { email: "customer-private-secret" }, query: "token=query-private-secret",
+      body: { email: "customer-private-secret", notes: "order-private-secret", deliveryInstructions: "rider-private-secret", lines: [{ notes: "line-private-secret" }] }, query: "token=query-private-secret",
       headers: { cookie: "cookie-private-secret", authorization: "Bearer token-private-secret" },
       message: "message-private-secret",
     });

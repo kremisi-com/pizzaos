@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {
   fulfillmentWindow, type DeliveryAddressSuggestion, type IndividualCart, type IndividualDeliveryAddress,
   type IndividualLine, type IndividualOrder, type IndividualQuote, type IndividualStore,
@@ -67,6 +68,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
   const [address, setAddress] = useState<IndividualDeliveryAddress | undefined>(editing?.cart.address);
   const [suggestions, setSuggestions] = useState<DeliveryAddressSuggestion[]>([]);
   const [addressError, setAddressError] = useState("");
+  const [deliveryInstructions, setDeliveryInstructions] = useState(editing?.cart.deliveryInstructions ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [lines, setLines] = useState<IndividualLine[]>(editing?.cart.lines ?? []);
   const [slotId, setSlotId] = useState(original?.slotId ?? "");
@@ -76,8 +78,8 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState<OperatorOrderInput>();
   const [preview, setPreview] = useState<{ request: OperatorOrderPreview; quote?: IndividualQuote; error?: string }>();
-  const dirty = editing ? (lines !== editing.cart.lines || notes !== editing.notes || slotId !== original?.slotId || address !== editing.cart.address)
-    : !!(lines.length || name || phone || notes || addressQuery || external);
+  const dirty = editing ? (lines !== editing.cart.lines || deliveryInstructions !== (editing.cart.deliveryInstructions ?? "") || notes !== editing.notes || slotId !== original?.slotId || address !== editing.cart.address)
+    : !!(lines.length || name || phone || notes || deliveryInstructions || addressQuery || external);
   useUnsavedChanges(dirty || pending || !!uncertain);
   useEffect(() => {
     alive.current = true;
@@ -104,10 +106,10 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
     return {
       surface,
       ...(editing && { edit: { orderId: editing.id, expectedRevision: editing.revision } }),
-      cart: { storeId: store.id, mode, lines, notes, slotId: selectedId, ...(mode === "delivery" && { address }),
+      cart: { storeId: store.id, mode, lines, notes, slotId: selectedId, ...(mode === "delivery" && { address, deliveryInstructions }),
         ...(editing?.cart.flexibleSlotId && original?.slotId === selectedId && { flexibleSlotId: editing.cart.flexibleSlotId }) }
     };
-  }, [store.id, surface, selectedId, mode, lines, notes, address, editing, original?.slotId]);
+  }, [store.id, surface, selectedId, mode, lines, notes, deliveryInstructions, address, editing, original?.slotId]);
   const current = preview?.request === request ? preview : undefined;
   const quote = current?.quote;
   const [acknowledging, setAcknowledging] = useState<IndividualQuote>();
@@ -261,7 +263,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
         <div className={styles.row}>
           {contactError && <p role="alert">{contactError}</p>}
           {(["pickup", "delivery"] as const).map(value => <button key={value} disabled={!!editing} type="button" aria-pressed={mode === value}
-            onClick={() => { setMode(value); setSlotId(""); }}>{value === "pickup" ? "Ritiro" : "Consegna"}</button>)}
+            onClick={() => { setMode(value); if (value === "pickup") setDeliveryInstructions(""); setSlotId(""); }}>{value === "pickup" ? "Ritiro" : "Consegna"}</button>)}
           {surface === "orders" && <select aria-label="Data" value={day ?? ""} onChange={event => { setSelectedDate(event.target.value); setSlotId(""); }}>
             {dates.map(value => <option key={value} value={value}>{value.split("-").reverse().join("/")}</option>)}
           </select>}
@@ -292,7 +294,8 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
             price={quote?.lines[index]?.unitCents} update={next => setLines(old => old.map((item, i) => i === index ? next : item))} />
             : <button key={index} onClick={remove} type="button">Rimuovi</button>;
         })}
-        <label>Note ordine<input value={notes} onChange={event => setNotes(event.target.value)} /></label>
+        <OrderNoteLabel>Note ordine<OrderNoteInput value={notes} onChange={event => setNotes(event.target.value)} /></OrderNoteLabel>
+        {mode === "delivery" && <OrderNoteLabel>Istruzioni per la consegna<OrderNoteInput maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></OrderNoteLabel>}
         {!editing && <label><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)} /> Pagamento elettronico esterno</label>}
       </section>
     </fieldset>

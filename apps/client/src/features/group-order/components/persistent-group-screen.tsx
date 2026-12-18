@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { PizzaLoading } from "@/features/loading";
 import Link from "next/link";
@@ -122,8 +123,8 @@ function LineNote({ title, personName, value, disabled, onSave }: { title: strin
     }
     serverValue.current = value;
   }, [value]);
-  return <label>Note per {title}<input aria-label={`Note per ${title} di ${personName}`} maxLength={500} value={draft} disabled={disabled}
-    onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></label>;
+  return <OrderNoteLabel>Note per {title}<OrderNoteInput aria-label={`Note per ${title} di ${personName}`} maxLength={500} value={draft} disabled={disabled}
+    onChange={event => { draftRef.current = event.target.value; setDraft(event.target.value); }} onBlur={() => { if (draftRef.current !== value) onSave(draftRef.current); }} /></OrderNoteLabel>;
 }
 
 function ParticipantChoices({ person, store, editable, busy, avoid, onReplace, onRemove, storePromotionsApi, issues = [], lineAmounts }: {

@@ -17,10 +17,10 @@ function store(id: string): IndividualStore {
 
 function order(id = "ready", storeId = "a"): IndividualOrder {
   return { id, storeId, customerId: "customer-secret", contact: { name: "Destinatario", email: "private@example.test", phone: "3331234567" },
-    cart: { storeId, lines: [], mode: "delivery", slotId: null, notes: "", address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 } },
+    cart: { storeId, lines: [], mode: "delivery", slotId: null, notes: "privata", deliveryInstructions: id === "ready" ? "Citofono 3" : undefined, address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 } },
     quote: { fingerprint: "secret-fingerprint", subtotalCents: 1000, deliveryCents: 200, totalCents: 1200, slotId: "slot", slotStartsAt: "2026-11-05T18:00:00.000Z",
       lines: [{ productId: "pizza", name: "Margherita", quantity: 2, unitCents: 500, optionIds: [], notes: "" }] },
-    status: "ready", payment: "cash_due", method: "cash", notes: "Citofono 3", createdAt: "2026-11-05T12:00:00.000Z", submittedAt: null,
+    status: "ready", payment: "cash_due", method: "cash", notes: "cucina", createdAt: "2026-11-05T12:00:00.000Z", submittedAt: null,
     acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false, unavailableProductIds: [], providerIntentId: "provider-secret", refundId: "refund-secret", refundAttempt: 0, revision: 1 };
 }
 
@@ -113,7 +113,8 @@ describe("delivery public service", () => {
       slotStartsAt: "2026-11-05T18:12:34.567Z", slotEndsAt: "2026-11-05T18:27:45.678Z",
       address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, contact: { name: "Destinatario", phone: "3331234567" },
       notes: "Citofono 3", items: [{ name: "Margherita", quantity: 2 }], cashDueCents: 1200, issue: null });
-    expect(JSON.stringify(deliveries)).not.toMatch(/private@example|customer-secret|provider-secret|refund-secret|fingerprint|Farina|refund_pending/);
+    expect(deliveries.find(item => item.orderId === "travelling")?.notes).toBe("");
+    expect(JSON.stringify(deliveries)).not.toMatch(/privata|cucina|private@example|customer-secret|provider-secret|refund-secret|fingerprint|Farina|refund_pending/);
     if (!ready) throw new Error("Fixture consegna mancante");
     ready.contact.name = "Mutato"; ready.address.text = "Altro indirizzo"; ready.items.length = 0;
     ready.storeLocation.longitude = 0;

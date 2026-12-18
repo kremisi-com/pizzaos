@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import { PizzaLoading } from "@/features/loading";
 import Link from "next/link";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
@@ -75,7 +76,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
             {line.promotionActivationId && storePromotionsApi && <PromotionLineEditor api={storePromotionsApi} storeId={cart.storeId} line={line} disabled={disabled} avoid={avoid} onSave={next => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? next : item) })} />}
             {!line.promotionActivationId && store && product && (product.options.length > 0 || product.meal || line.optionIds.length > 0 || Boolean(line.selections?.length)) && <MenuLineEditor className={styles.removeButton} store={store} product={product} line={line} avoid={avoid} disabled={disabled}
               onSave={next => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? next : item) })} />}
-            <label>Note per {name}<input maxLength={500} disabled={disabled} value={line.notes} onChange={event => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? { ...item, notes: event.target.value } : item) })} /></label>
+            <OrderNoteLabel>Note per {name}<OrderNoteInput maxLength={500} disabled={disabled} value={line.notes} onChange={event => onChange({ ...cart, lines: cart.lines.map((item, i) => i === index ? { ...item, notes: event.target.value } : item) })} /></OrderNoteLabel>
           </CartProductRow>;
         })}
       </section>
@@ -84,7 +85,7 @@ export function IndividualCartScreen({ cart, store, avoid, disabled, onChange, m
         <div className={styles.summaryGrid}><p>{modification ? "Da aggiungere" : "Subtotale"}</p><p>{subtotal === null ? "—" : money(subtotal)}</p></div>
         <p className={styles.heroCopy}>{modification ? "L'ordine originale resta invariato finché l'eventuale pagamento aggiuntivo non è confermato." : "Consegna, disponibilità e totale saranno verificati al checkout."}</p>
         {!modification && <div className={styles.summaryActions}>
-          <button className={styles.clearCartButton} type="button" disabled={disabled} onClick={() => onChange({ ...cart, lines: [], notes: "", benefits: undefined })}>Svuota carrello</button>
+          <button className={styles.clearCartButton} type="button" disabled={disabled} onClick={() => onChange({ ...cart, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined })}>Svuota carrello</button>
         </div>}
       </section>
       <OrderActionDock label={modification ? "Da aggiungere" : "Totale stimato"} amount={subtotal}>

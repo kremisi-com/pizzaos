@@ -219,7 +219,7 @@ function toRiderDelivery(state: DeliveryOrderingState, order: IndividualOrder & 
     ...(window.slotEndsAt === undefined ? {} : { slotEndsAt: window.slotEndsAt }),
     address: { text: address.text, latitude: address.latitude, longitude: address.longitude },
     contact: { name: order.contact.name, phone: order.contact.phone },
-    notes: order.notes,
+    notes: order.cart.deliveryInstructions ?? "",
     items: order.quote.lines.map(line => ({ name: line.name, quantity: line.quantity })),
     ...(order.operator && order.payment === "cash_due" ? { collectionRevision: order.revision } : {}),
     cashDueCents: order.settlement?.cashDueCents ?? (order.method === "cash" && order.payment === "cash_due" ? order.quote.totalCents : 0),

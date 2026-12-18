@@ -66,7 +66,7 @@ async function fixture(proxyAllowed = true) {
   registerPilotExtensionRoutes(app, { analytics: runtime.analytics, delivery: runtime.delivery, authenticate });
   openApps.push(app);
   const readyOrder = async (method: IndividualCheckout["method"] = "cash", storeId = "roma") => {
-    const cart: IndividualCart = { storeId, mode: "delivery", slotId: "soon", notes: "Citofono 3",
+    const cart: IndividualCart = { storeId, mode: "delivery", slotId: "soon", notes: "Solo cucina", deliveryInstructions: "Citofono 3",
       address: { text: "Via Roma 1", latitude: 41.9, longitude: 12.5 }, lines: [{ productId: "pizza", quantity: 2, optionIds: [], notes: "" }] };
     const quote = await runtime.service.quote(cart);
     const { order } = await runtime.service.checkout(customer, { cart, fingerprint: quote.fingerprint, phone: "3331234567", method, idempotencyKey: `checkout-${++checkoutSequence}` });

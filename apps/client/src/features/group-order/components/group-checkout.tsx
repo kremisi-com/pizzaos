@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import type { GroupFulfillment, GroupQuote, GroupSnapshot, IndividualApi, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
 import { OrderActionDock } from "../../cart";
@@ -91,7 +92,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
       <section className={styles.section} aria-label="Consegna e ritiro">
         <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={fulfillment.mode} disabled={frozen}
           options={[{ value: "pickup", label: "Ritiro in pizzeria" }, { value: "delivery", label: "Consegna a domicilio" }]}
-          onChange={mode => onFulfillment({ ...fulfillment, mode, address: undefined })} />
+          onChange={mode => onFulfillment({ ...fulfillment, mode, deliveryInstructions: undefined, address: undefined })} />
         {fulfillment.mode === "delivery" && <div className={styles.address}>
           <DeliveryAddressField key={group.id} storeId={group.storeId} address={fulfillment.address} search={individualApi.searchDeliveryAddresses}
             locate={individualApi.locateDeliveryAddress} disabled={frozen} onChange={address => onFulfillment({ ...fulfillment, address })} />
@@ -99,8 +100,10 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
         <fieldset className={styles.fields} disabled={frozen}>
           <OrderSlotSelect service={fulfillment.mode} store={store} advice={preview ?? quote?.quote.planningAdvice} value={fulfillment.slotId} flexibleSlotId={fulfillment.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onFulfillment({ ...fulfillment, slotId, flexibleSlotId })} />
-          <label>Note per l&apos;ordine<textarea maxLength={1000} value={fulfillment.notes}
-            onChange={event => onFulfillment({ ...fulfillment, notes: event.target.value })} /></label>
+          <OrderNoteLabel>Note per l&apos;ordine<OrderNoteTextarea maxLength={1000} value={fulfillment.notes}
+            onChange={event => onFulfillment({ ...fulfillment, notes: event.target.value })} /></OrderNoteLabel>
+            {fulfillment.mode === "delivery" && <OrderNoteLabel>Istruzioni per la consegna<OrderNoteTextarea maxLength={500} value={fulfillment.deliveryInstructions ?? ""}
+            onChange={event => onFulfillment({ ...fulfillment, deliveryInstructions: event.target.value })} /></OrderNoteLabel>}
         </fieldset>
       </section>
       {session?.actor && <>

@@ -183,7 +183,7 @@ describe("Tipi prodotto e Menu autorevole HTTP", () => {
     const order = checkout.json<{ order: IndividualOrder }>().order;
     expect(order.cart.lines[0].mealSelections).toEqual(expect.arrayContaining(value.lines[0].mealSelections!));
     const email = emailText(order, "Ricevuta", "2030-01-01T12:00:00Z", "Europe/Rome");
-    expect(email).toContain("Portata"); expect(email).toContain("panino"); expect(email).toContain("Ben caldo");
+    expect(email).toContain("Portata"); expect(email).toContain("panino"); expect(email).not.toContain("Ben caldo");
     for (const action of ["accept", "prepare", "ready", "complete"]) {
       const response = await f.request("POST", `${base}/orders/${order.id}/actions`, { action }, true);
       expect(response.statusCode, response.body).toBe(200);

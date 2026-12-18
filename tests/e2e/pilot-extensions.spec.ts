@@ -35,6 +35,8 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     await page.getByRole("radio", { name: "Consegna a domicilio", exact: true }).check();
     await page.getByLabel("Indirizzo completo", { exact: true }).fill("Via del Pilota 7");
     await page.getByRole("option", { name: address.text, exact: true }).click();
+    await page.getByLabel("Note per l’ordine").or(page.getByLabel("Note per l'ordine")).fill("CANARY-cucina");
+    await page.getByLabel("Istruzioni per la consegna").fill("CANARY-citofono");
     await page.getByRole("radio", { name: "Contanti al ritiro o alla consegna", exact: true }).check();
     const submitted = page.waitForResponse(response => response.url().endsWith("/v1/pilot/checkouts") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Conferma e invia ordine" }).click();
@@ -75,8 +77,8 @@ test("operator enables a rider, resolves a delivery issue and completes one cano
     const riderList = await riderContext.request.get(`${adminApi}/rider/deliveries`);
     expect(riderList.ok()).toBe(true);
     const dto = (await riderList.json() as RiderDelivery[]).find(item => item.orderId === order.id);
-    expect(dto).toMatchObject({ cashDueCents: 1000, address: { text: address.text } });
-    expect(await riderList.text()).not.toMatch(/customerId|providerIntentId|refundId|alice@example.test|fingerprint|"stock"/);
+    expect(dto).toMatchObject({ cashDueCents: 1000, notes: "CANARY-citofono", address: { text: address.text } });
+    expect(await riderList.text()).not.toMatch(/CANARY-cucina|customerId|providerIntentId|refundId|alice@example.test|fingerprint|"stock"/);
     const rawAction = await riderContext.request.post(`${adminApi}/orders/${order.id}/actions`, { headers: { origin: adminOrigin }, data: { action: "dispatch" } });
     expect(rawAction.status()).toBe(403);
     expect((await riderContext.request.get(`${adminApi}/stores/roma/analytics?period=today`)).status()).toBe(403);

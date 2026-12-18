@@ -100,7 +100,7 @@ La distanza in linea d'aria e le stime sulle fasce sono condivise con l'area rid
 - La prima assegnazione funziona anche quando la lettura per entità ha caricato soltanto i rider: le raccolte mancanti di assegnazioni/problemi vengono inizializzate localmente senza cancellare quelle persistite. Regressione PostgreSQL nel [test completamento e recensioni](../../../services/checkout-api/src/review-request.postgres.test.ts).
 - Il rider segnala un problema con nota non vuota (massimo 2.000 caratteri) solo su consegna propria in corso. L'ordine resta in consegna; partenza/completamento sono bloccati finché l'operatore riassegna, anche allo stesso rider per un nuovo tentativo, oppure annulla secondo il flusso canonico.
 - Riassegnazione fra lettura e azione: il vecchio rider perde accesso; il servizio ricontrolla l'assegnazione nella transazione di avanzamento. Il problema non completa l'ordine e ripetere la stessa nota non duplica eventi.
-- Rider non può accettare/annullare, rimborsare, cambiare note cliente o configurare la sede. Riceve nome/telefono, indirizzo, note, articoli e contanti dovuti; non email cliente, identificativi Stripe o dati di magazzino.
+- Rider non può accettare/annullare, rimborsare, cambiare note cliente o configurare la sede. Riceve nome, telefono, indirizzo, istruzioni di consegna, articoli e contanti dovuti. Sono esclusi note di cucina, email cliente, identificativi Stripe e dati di magazzino.
 - Rete interrotta o errore provider: mostrare stato autorevole e retry consentiti. Un rimborso fallito non significa ordine riaperto o rimborso già accreditato.
 - Una riconnessione riallinea i dati dal servizio. Revoca e riassegnazione rimuovono i dati non più autorizzati; il rider autenticato può osservare la propria futura attivazione senza interrogazioni periodiche. Il segnale trasporta solo scope opaco, topic e revisione, non contatti o dettagli ordine.
 
@@ -141,3 +141,7 @@ Modifiche su revisione corrente durante accettazione e preparazione. Dopo l’av
 Quando la modifica rende pronta una consegna, la stessa transazione valuta il carico dei rider e registra assegnazione e notifiche. La partenza si conferma dalla webapp rider sul carico aggiornato. Dopo la partenza rileggere la revisione per registrare il mezzo di incasso alla consegna. Con pianificazione attiva servono turni nominativi per l'assegnazione automatica. La proposta in Analytics cambia solo il numero previsto per servizio.
 
 [Contratti HTTP](../../../services/checkout-api/src/operational-board.http.contract.test.ts) e [capacità](../../../services/checkout-api/src/operator-capacity.contract.test.ts).
+
+## Note e consegna
+
+Al banco come sul sito le istruzioni per la consegna sono distinte dalle note di cucina. La proiezione rider usa esclusivamente le istruzioni esplicite nel campo `notes`. In assenza del campo, anche sugli ordini precedenti, mostra testo vuoto. Le note prodotto, portata e ordine restano fuori dalla proiezione. La contestazione è gestita dal gestore della piattaforma senza comandi in Admin.

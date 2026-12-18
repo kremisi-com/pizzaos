@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { CartPriceView, IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -143,7 +144,7 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
       <section className={styles.section} aria-label="Consegna e ritiro">
         <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={cart.mode} disabled={frozen}
           options={[{ value: "pickup", label: "Ritiro in pizzeria" }, { value: "delivery", label: "Consegna a domicilio" }]}
-          onChange={mode => onChange({ ...cart, mode, address: undefined })} />
+          onChange={mode => onChange({ ...cart, mode, deliveryInstructions: undefined, address: undefined })} />
         {cart.mode === "delivery" && <div className={styles.address}>
           <DeliveryAddressField key={cart.storeId} storeId={cart.storeId} address={cart.address} search={api.searchDeliveryAddresses}
             locate={api.locateDeliveryAddress} disabled={frozen} onChange={address => onChange({ ...cart, address })} />
@@ -151,7 +152,9 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
         <fieldset className={styles.fields} disabled={frozen}>
           <OrderSlotSelect service={cart.mode} store={store} advice={preview ?? quote?.planningAdvice} value={cart.slotId} flexibleSlotId={cart.flexibleSlotId} detailed
             onChange={(slotId, flexibleSlotId) => onChange({ ...cart, slotId, flexibleSlotId })} onFocus={onCatalogRefresh} />
-          <label>Note per l&apos;ordine<textarea maxLength={1000} value={cart.notes} onChange={event => onChange({ ...cart, notes: event.target.value })} /></label>
+          <OrderNoteLabel>Note per l&apos;ordine<OrderNoteTextarea maxLength={1000} value={cart.notes} onChange={event => onChange({ ...cart, notes: event.target.value })} /></OrderNoteLabel>
+          {cart.mode === "delivery" && <OrderNoteLabel>Istruzioni per la consegna<OrderNoteTextarea maxLength={500} value={cart.deliveryInstructions ?? ""}
+            onChange={event => onChange({ ...cart, deliveryInstructions: event.target.value })} /></OrderNoteLabel>}
         </fieldset>
       </section>
 

@@ -14,6 +14,7 @@ import { selectionAt } from "../ordering-scope";
 export type { OperationalEmailMessage, OperationalEmailSender, OperationalEmailOptions, OperationalEmailService } from "./contract";
 export { createSmtpOperationalEmailSender, readOperationalEmailConfiguration } from "./smtp";
 interface RecordEntry extends OperationalEmailDelivery {
+  excludesOrderNotes?: true;
   storeId: string; key: string; sequence: number; subject: string; text: string; messageId: string;
   queuePosition?: number;
   claim: string | null; leaseUntil: string | null;
@@ -47,7 +48,7 @@ function enqueue(state: State, order: IndividualOrder, event: OperationalEmailEv
   const hash = createHash("sha256").update(key).digest("hex");
   const sequence = nextSequence(state, order.id, order.contact.email);
   const record: RecordEntry = { id: `email-${hash}`, key, storeId: order.storeId, orderId: order.id, event,
-    recipient: order.contact.email.trim().toLowerCase(), subject: `${titles[event]} · ${order.id}`, text: emailText(order, titles[event], date, state.stores[order.storeId].timeZone ?? "Europe/Rome", refund), messageId: `<${hash}@pizzaos.invalid>`,
+    recipient: order.contact.email.trim().toLowerCase(), subject: `${titles[event]} · ${order.id}`, excludesOrderNotes: true, text: emailText(order, titles[event], date, state.stores[order.storeId].timeZone ?? "Europe/Rome", refund), messageId: `<${hash}@pizzaos.invalid>`,
     sequence, ...(state.__context ? { queuePosition: sequence } : {}), status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
   outbox.messages.push(record); changed(state, record, date);
 }
@@ -61,7 +62,7 @@ function journal(state: State, previous: Map<string, IndividualOrder>, date: str
     const sequence = nextSequence(state, notification.groupId, notification.payer.email);
     const record: RecordEntry = { id: `email-${hash}`, key, storeId: notification.storeId, orderId: notification.groupId, event,
       recipient: notification.payer.email.trim().toLowerCase(), subject: `${titles[event]} · ${notification.groupId}`,
-      text: groupPaymentEmailText(notification, titles[event], state.stores[notification.storeId].timeZone ?? "Europe/Rome"), messageId: `<${hash}@pizzaos.invalid>`,
+      excludesOrderNotes: true, text: groupPaymentEmailText(notification, titles[event], state.stores[notification.storeId].timeZone ?? "Europe/Rome"), messageId: `<${hash}@pizzaos.invalid>`,
       sequence, ...(state.__context ? { queuePosition: sequence } : {}), status: "pending", attempts: 0, createdAt: date, updatedAt: date, sentAt: null, nextAttemptAt: null, lastError: null, claim: null, leaseUntil: null };
     outbox.messages.push(record); changed(state, record, date);
   }
@@ -159,7 +160,9 @@ export function createOperationalEmailServices(options: OrderingServiceOptions &
           try {
             const allowed = email.allowRecipient ? await email.allowRecipient(record.recipient) : mode !== "test" || recipients.has(record.recipient);
             if (!allowed) error = "recipient_not_allowed";
-            else await email.sender.send({ to: record.recipient, from: email.from, messageId: record.messageId, subject: record.subject, text: record.text });
+            else await email.sender.send({ to: record.recipient, from: email.from, messageId: record.messageId, subject: record.subject,
+              // Older snapshots can contain arbitrary multiline notes. Never try to parse them out.
+              text: record.excludesOrderNotes ? record.text : record.subject });
           }
           catch (cause) { error = "smtp_unavailable"; failure = cause; }
         }

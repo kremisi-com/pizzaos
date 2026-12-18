@@ -21,7 +21,9 @@ describe("Dot per gli operatori", () => {
   it("riusa l'analisi e invia soltanto la vista aggregata del quesito", async () => {
     const transport = vi.fn<typeof fetch>(async () => answer());
     const analyze = createWarehouseAssistant({ key: "test-key", model: "test-model", transport });
-    await expect(analyze?.("products", overview)).resolves.toMatchObject({ text: "Sono state vendute due Margherite.", updatedAt: overview.updatedAt });
+    const contaminated = { ...overview, notes: "private-order", deliveryInstructions: "private-rider",
+      products: overview.products.map(product => ({ ...product, notes: "private-line" })) };
+    await expect(analyze?.("products", contaminated)).resolves.toMatchObject({ text: "Sono state vendute due Margherite.", updatedAt: overview.updatedAt });
     await analyze?.("products", { ...overview, updatedAt: "2026-12-11T12:05:00Z" });
     expect(transport).toHaveBeenCalledTimes(1);
     const [url, options] = transport.mock.calls[0];
@@ -29,7 +31,7 @@ describe("Dot per gli operatori", () => {
     expect(url).toBe("https://api.openai.com/v1/responses");
     expect(request.store).toBe(false);
     expect(JSON.parse(request.input).report).toEqual([{ seat: 1, name: "Margherita", quantity: 2 }]);
-    for (const hidden of ["proposal-secret", "private-store-key", "private-product-id"]) expect(request.input).not.toContain(hidden);
+    for (const hidden of ["proposal-secret", "private-store-key", "private-product-id", "private-order", "private-line", "private-rider"]) expect(request.input).not.toContain(hidden);
   });
 
   it("rifiuta dati scaduti e consente di riprovare un errore temporaneo del provider", async () => {

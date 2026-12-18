@@ -43,7 +43,7 @@ export interface GroupPaymentResult {
   stripeAccount?: string;
   authenticationRequired?: boolean;
 }
-export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "address" | "benefits">;
+export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "deliveryInstructions" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
 export interface GroupCheckout {
   revision: number; fingerprint: string; fulfillment: GroupFulfillment;

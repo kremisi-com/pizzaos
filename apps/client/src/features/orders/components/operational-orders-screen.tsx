@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteWarning, OrderNoteTextarea } from "@pizzaos/ui";
 import { PizzaLoading } from "@/features/loading";
 import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { CustomerDeliveryTrackingApi, CustomerTipApi, IndividualApi, IndividualOrder, IndividualSession, IndividualStore, OrderPushApi } from "@pizzaos/domain";
@@ -207,8 +208,8 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
       {order.additions?.filter(addition => ["refund_pending", "refund_failed", "refunded"].includes(addition.payment)).map(addition =>
         <p key={addition.id}>Rimborso aggiunta {money(addition.deltaCents)}: {paymentLabels[addition.payment]}</p>)}
       {order.status === "awaiting_customer" && <p className={styles.message}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
-      {editable ? <div className={styles.notes}><label htmlFor={`note-${order.id}`}>Note ordine {order.id}</label><textarea id={`note-${order.id}`} maxLength={1000} disabled={busy} value={notes[order.id] ?? order.notes}
-        onChange={event => setNotes(current => ({ ...current, [order.id]: event.target.value }))} />
+      {editable ? <div className={styles.notes}><label htmlFor={`note-${order.id}`}>Note ordine {order.id}</label><OrderNoteTextarea id={`note-${order.id}`} maxLength={1000} disabled={busy} value={notes[order.id] ?? order.notes}
+        onChange={event => setNotes(current => ({ ...current, [order.id]: event.target.value }))} /><OrderNoteWarning />
         <div className={styles.editActions}><Button variant="secondary" disabled={busy} onClick={() => {
           const submitted = notes[order.id] ?? order.notes;
           void run(async () => {

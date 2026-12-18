@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { catalogStepRules, isCatalogAlternative, mealChoiceAvailable, mealRemovableIngredientIds, menuAllergenKey, resolveMealComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
@@ -158,9 +159,9 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
       <ProductPairings store={store} product={product} disabled={orderingDisabled} onChoose={onChoosePairing} />
       <section className={styles.noteSection} aria-labelledby={`${title}-notes`}>
         <h2 id={`${title}-notes`} className={styles.noteTitle}>Note per la cucina</h2>
-        <label className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
-          <textarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
-            onChange={event => setNotes(event.target.value)} /></label>
+        <OrderNoteLabel className={styles.noteField}><span className={styles.noteLabel}>Messaggio opzionale</span>
+          <OrderNoteTextarea className={styles.noteTextarea} value={notes} maxLength={500} rows={4} disabled={orderingDisabled}
+            onChange={event => setNotes(event.target.value)} /></OrderNoteLabel>
       </section>
     </div></div>
       <div className={`${styles.stickyCtaWrapper} ${box.cta}`} aria-live="polite">
