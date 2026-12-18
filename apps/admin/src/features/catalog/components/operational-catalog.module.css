@@ -434,7 +434,7 @@
   padding-bottom: 2rem;
   position: sticky;
   top: 1rem;
-  max-height: calc(var(--menu-detail-space, 100dvh) - 2rem);
+  max-height: calc(var(--menu-detail-space, 100dvh - 1rem) - 1rem);
   overflow-y: auto;
   overscroll-behavior-y: auto;
 }

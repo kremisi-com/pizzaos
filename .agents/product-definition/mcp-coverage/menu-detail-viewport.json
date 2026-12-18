@@ -9,11 +9,11 @@
       "changes": [
         {
           "path": "apps/admin/src/features/catalog/components/menu-draft-editor.tsx",
-          "digest": "7313e0cbd9ec7af419f6495fe3587f6e50ff55c01e34f983ef68150779aeecb0"
+          "digest": "b46c4b354a136d2a9baff928441ec679bbe41ac03fca60b00f49890902814456"
         },
         {
           "path": "apps/admin/src/features/catalog/components/operational-catalog.module.css",
-          "digest": "1d2a57be49b01513dafb9dee30c157bd5af09e7d7d3c4da77d02b902dc706e06"
+          "digest": "3e2b6e462b37976e62a6303d272fd5ccb8face2f65b769569e667071980d9189"
         }
       ]
     }
