@@ -9,7 +9,7 @@
         },
         {
           "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
-          "digest": "0af3cbf00af7dd48f112587d0622dd64aab03fa1520edacc10509473b6bec395"
+          "digest": "05de365261ce2757cd4a8a3dbfcaf3d2a6692c735f6cdbfc7e2086bbc35789a8"
         },
         {
           "path": "apps/client/src/features/individual-ordering/checkout-attempt.ts",

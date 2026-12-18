@@ -560,7 +560,13 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const ownPayment = own?.payment ?? group?.payments?.find(payment => payment.participantId === own?.id && payment.status !== "refunded" && payment.status !== "failed");
   const ownLocked = lockedPayment(ownPayment);
   const shareNeedsRecovery = Boolean(ownPayment && ["requires_action", "processing"].includes(ownPayment.status));
-  const changedSharePayment = sharePriceChange && ownPayment?.id === sharePriceChange.payment.id && shareNeedsRecovery ? sharePriceChange : null;
+  // The command can return the reserved payment before the snapshot includes it.
+  // A newer snapshot or a terminal record supersedes that provisional result.
+  const changedCharge = sharePriceChange && (ownPayment
+    ?? group?.payments?.find(payment => payment.id === sharePriceChange.payment.id)
+    ?? (group?.id === sharePriceChange.group.id && group.revision === sharePriceChange.group.revision ? sharePriceChange.payment : undefined));
+  const changedSharePayment = changedCharge && changedCharge.id === sharePriceChange?.payment.id
+    && changedCharge.status === "requires_action" ? sharePriceChange : null;
   useEffect(() => {
     if (!group || busy || !window.location.hash.startsWith("#ritorno-satispay=")) return;
     const reference = new URLSearchParams(window.location.hash.slice(1)).get("ritorno-satispay");
