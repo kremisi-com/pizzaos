@@ -97,7 +97,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/note-retention.ts",
-          "digest": "a35eda8541c96df1808750565c5d0cb70457db0211b949af9e15f97a3f0fccb4"
+          "digest": "de74ac34700c85b6a896825eb278f0ff2c6b2e43487229e4c917080959e6d43e"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/order-note-hold.ts",
