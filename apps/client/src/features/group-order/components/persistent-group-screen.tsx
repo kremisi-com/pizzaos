@@ -490,7 +490,10 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   async function confirmChangedShare() {
     if (!changedSharePayment || !groupRef.current) return;
     const currentId = groupRef.current.id;
-    await confirmShare(changedSharePayment);
+    // Another tab can already have completed the authorization for this attempt.
+    if (changedCharge?.status === "requires_action" && changedSharePayment.group.revision === groupRef.current.revision) {
+      await confirmShare(changedSharePayment);
+    }
     if (!identityMounted.current || currentId !== activeIdRef.current) return;
     const next = await api.reconcileShare(currentId, changedSharePayment.payment.id);
     applyGroup(next.group); setChangedSharePayment(null);
