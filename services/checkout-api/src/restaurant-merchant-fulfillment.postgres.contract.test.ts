@@ -1,5 +1,6 @@
 import { phoneVerificationSchemaSql } from "./phone-verification";
 // @vitest-environment node
+import { buildOrderingApp } from "./http-app";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
@@ -308,6 +309,29 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
     } finally { await fixture.close(); }
   });
 
+  it("lega la scelta Satispay alla prenotazione individuale sul conto della sede", async () => {
+    const fixture = await setup();
+    try {
+      const service = fixture.runtime(fixture.writer);
+      const alice = customer("alice");
+      const value = cart("managed");
+      const input: IndividualCheckout = { cart: value, method: "card", wallet: "satispay", fingerprint: (await service.quote(value, alice)).fingerprint, phone: "+390000000000", idempotencyKey: randomUUID() };
+      const app = buildOrderingApp({ service, authenticate: async () => alice });
+      const response = await app.inject({ method: "POST", url: "/v1/pilot/checkouts", payload: input,
+        headers: { origin: "https://pizza.test", "x-pizzaos-origin": "https://pizza.test" } });
+      await app.close();
+      expect(response.statusCode).toBe(200);
+      const result = response.json<Awaited<ReturnType<typeof service.checkout>>>();
+      expect(result).toMatchObject({ order: { wallet: "satispay" }, stripeAccount: merchant });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledWith(expect.objectContaining({ payment_method_types: ["satispay"] }), expect.objectContaining({ stripeAccount: merchant }));
+      const restarted = fixture.runtime(fixture.other);
+      await expect(restarted.checkout(alice, { ...input, wallet: undefined })).rejects.toMatchObject({ code: "idempotency_conflict" });
+      fixture.settle();
+      expect((await restarted.reconcile(alice, result.order.id)).order).toMatchObject({ wallet: "satispay", payment: "paid" });
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+    } finally { await fixture.close(); }
+  });
+
   it("mantiene gli ordini ammessi e blocca una nuova richiesta con preventivo già ottenuto", async () => {
     const fixture = await setup();
     try {
@@ -347,7 +371,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
     } finally { await fixture.close(); }
   });
 
-  it("riconcilia la quota di gruppo sul conto originale e rifiuta nuovi addebiti dopo la restrizione", async () => {
+  it.each([undefined, "satispay"] as const)("riconcilia la quota sul conto originale e rifiuta nuovi addebiti dopo la restrizione (%s)", async wallet => {
     const fixture = await setup();
     try {
       const groups = fixture.groups(fixture.writer);
@@ -357,8 +381,10 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       const lines = cart("managed").lines;
       const firstGroup = await groups.create(alice, { storeId: "managed", lines, idempotencyKey: "alice-create" });
       const secondGroup = await groups.create(bob, { storeId: "managed", lines, idempotencyKey: "bob-create" });
-      const pending = await groups.payShare(alice, firstGroup.id, { revision: firstGroup.revision, idempotencyKey: "alice-pay" });
+      const pending = await groups.payShare(alice, firstGroup.id, { revision: firstGroup.revision, idempotencyKey: "alice-pay", wallet });
       expect(pending).toMatchObject({ clientSecret: "buyer-action-secret", stripeAccount: merchant });
+      expect(pending.payment.wallet).toBe(wallet);
+      expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledWith(expect.objectContaining({ payment_method_types: [wallet ?? "card"] }), expect.anything());
       expect(fixture.stripe.paymentIntents.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ stripeAccount: merchant }));
 
       await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false WHERE store_id='managed'");

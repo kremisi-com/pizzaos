@@ -4,6 +4,13 @@ import { resolveClientHost } from "./src/composition/ordering-host";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith("/ordina/") && request.nextUrl.searchParams.has("payment_intent_client_secret")) {
+    const clean = request.nextUrl.clone();
+    clean.search = "";
+    const reference = request.nextUrl.searchParams.get("tentativo");
+    if (reference) clean.hash = "ritorno-satispay=" + encodeURIComponent(reference);
+    return NextResponse.redirect(clean, { headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
+  }
   const routedHeaders = new Headers(request.headers);
   routedHeaders.delete("x-pizzaos-private-order-page");
   if (["/ordina/ordini", "/ordina/checkout", "/accesso", "/accesso/telefono"].includes(pathname)) {

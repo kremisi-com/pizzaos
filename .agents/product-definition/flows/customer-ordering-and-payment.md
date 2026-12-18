@@ -47,6 +47,14 @@ Il sito di una nuova sede diventa raggiungibile dopo la pubblicazione esplicita.
 
 Gli addebiti delle nuove sedi sono diretti sul loro account Stripe. Il tentativo conserva il conto selezionato al momento della riserva. Lettura, annullamento, riconciliazione e rimborso usano lo stesso conto anche dopo un cambio di stato del collegamento. Il browser inizializza Stripe.js per il conto della sede e controlla che corrisponda alla risposta di pagamento prima di confermare. Gli ordini delle sedi pilota continuano a usare l’account Stripe di origine.
 
+### Satispay per gli ordini individuali
+
+Il checkout offre Satispay accanto alla carta solo con conto Connect della sede, pagamenti online disponibili, capability `satispay_payments` attiva e totale tra 0,50 e 999.999,99 EUR. Una verifica non riuscita nasconde il wallet. Il pilota La Pizza Speciale richiede il collegamento della sede tramite il percorso di adozione esistente e l’abilitazione Stripe. Non si sposta l’incasso sulla piattaforma.
+
+Nel contratto HTTP il canale online storico `method: "card"` con `wallet: "satispay"` riserva esclusivamente Satispay. Omettendo il wallet resta la carta. Il servizio vincola la scelta alla chiave idempotente. Il ritorno non prova il pagamento. Il client elimina i parametri Stripe prima di mostrare la pagina, recupera il tentativo dell’utente e consente di riprenderlo. Un rifiuto mantiene la bozza. Conferme, annullamenti e rimborsi seguono l’intento originale anche a browser chiuso. I [rimborsi Satispay](https://docs.stripe.com/payments/satispay) totali o parziali vanno richiesti entro 180 giorni, possono richiedere fino a cinque minuti e non sono revocabili. Restano in attesa fino alla verifica del provider.
+
+Prove locali con Stripe simulato in `restaurant-merchant-fulfillment.postgres.contract.test.ts`, `stripe-connect-payment-scope.contract.test.ts`, `operational-checkout-payment.test.tsx` e `satispay-return.test.ts`. Verificare separatamente capability, passaggio al wallet, ritorno, abbandono e rimborso in sandbox e abilitazione del conto reale. Nessuna estensione a modifiche, saldo di gruppo, abbonamenti o mance.
+
 ## Percorso approvato
 
 Il percorso operativo usa un solo carrello per identità e sede. Creazione o ingresso nel gruppo rendono condiviso il carrello; uscita o annullamento riportano a un individuale vuoto secondo le [regole del gruppo](group-ordering.md#uscita-annullamento-e-riordino-carrello-unico). Non esistono un draft individuale sospeso e un condiviso selezionabili in parallelo. Un riordino durante un gruppo aggiunge, dopo conferma, le scelte al proprio contributo modificabile. Le richieste economiche individuali da una scheda obsoleta vengono rifiutate prima dell’invio se il contesto è diventato condiviso.

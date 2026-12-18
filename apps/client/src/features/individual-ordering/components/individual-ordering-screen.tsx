@@ -117,9 +117,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
-  const [preferredMethod, setMethod] = useState<"card" | "cash">("cash");
+  const [preferredMethod, setMethod] = useState<"card" | "cash" | "satispay">("cash");
   const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
-  const method = cashAllowed ? preferredMethod : "card";
+  const method = preferredMethod === "satispay" ? "card" : cashAllowed ? preferredMethod : "card";
+  const acceptsSatispay = liveStore?.acceptsSatispay && liveStore.checkoutCard === store?.checkoutCard && liveStore.id === store?.id;
+  const wallet = preferredMethod === "satispay" && acceptsSatispay && quote && quote.totalCents >= 50 && quote.totalCents <= 99_999_999 ? "satispay" : undefined;
   const [error, setError] = useState("");
   const [availabilityFailure, setAvailabilityFailure] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<{ value: IndividualAvailability; request: number; refresh: number } | null>(null);
@@ -486,7 +488,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       return;
     }
     if (view !== "checkout") {
-      const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
+      const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, ...(wallet ? { wallet } : {}), idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
       await submitAttempt(submitted, true); return;
     }
@@ -503,7 +505,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         setError(next.totalCents !== quote.totalCents ? "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo."
           : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
       }
-      const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, idempotencyKey: crypto.randomUUID() };
+      const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, ...(wallet ? { wallet } : {}), idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
       await submitAttempt(submitted, true);
     } catch (failure) {
@@ -536,7 +538,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (completePayment && result.clientSecret && submitted.input.method === "card") {
         try {
           if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-          await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
+          await confirmPayment.current(result.clientSecret, ...(result.order.wallet ? [{ wallet: result.order.wallet, reference: result.order.id, stripeAccount: result.stripeAccount, authenticationRequired: result.authenticationRequired }] as const : result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
         }
         catch (failure) { setError(errorText(failure)); }
       }
@@ -546,7 +548,8 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       clearSubmittedCart(settled.order, known);
       await reloadOrders();
       setCatalogReload(current => current + 1);
-      setNotice(settled.order.status === "pending_payment" ? "Il tentativo è stato salvato. Verifica il pagamento qui sotto." : "Ordine inviato. Il ristorante deve ancora accettarlo.");
+      if (settled.order.payment === "failed" || settled.order.status === "cancelled") setNotice("Il pagamento non è riuscito.");
+      else setNotice(settled.order.status === "pending_payment" ? "Il tentativo è stato salvato. Verifica il pagamento qui sotto." : "Ordine inviato. Il ristorante deve ancora accettarlo.");
     } catch (failure) {
       if (!screenMounted.current) return;
       reportAvailability(failure);
@@ -572,7 +575,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!screenMounted.current) return;
       if (completePayment && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-        await confirmPayment.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
+        await confirmPayment.current(result.clientSecret, ...(result.order.wallet ? [{ wallet: result.order.wallet, reference: result.order.id, stripeAccount: result.stripeAccount, authenticationRequired: result.authenticationRequired }] as const : result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
         if (!screenMounted.current) return;
         result = await api.reconcile(order.id);
       }
@@ -584,6 +587,14 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     } catch (failure) { if (!screenMounted.current) return; setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
     finally { setConfirmingPayment(false); setBusy(false); }
   }
+  useEffect(() => {
+    if (view !== "checkout" || !ordersReady || busy || !window.location.hash.startsWith("#ritorno-satispay=")) return;
+    const reference = new URLSearchParams(window.location.hash.slice(1)).get("ritorno-satispay");
+    const returned = orders.find(item => item.wallet && item.id === reference && (!attempt || attempt.orderId === item.id));
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (returned) void recover(returned, false);
+  });
+
   async function orderAction(order: IndividualOrder, action: "cancel" | "notes") {
     setBusy(true); setError(""); setOutsideDeliveryArea(false);
     try {
@@ -663,7 +674,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}
-        phone={phone} method={method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
+        phone={phone} acceptsSatispay={acceptsSatispay} method={wallet ?? method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
         onChange={changeCart} onMethod={setMethod} onVerify={() => setQuoteRetry(value => value + 1)} onSend={() => void sendOrder()}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
@@ -731,7 +742,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {orders.length === 0 && <p>Non hai ancora inviato ordini.</p>}
       {orders.map(order => <article id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${styles.order} ${order.status === "awaiting_customer" ? styles.waiting : ""}`}><div className={styles.headingRow}><div><p className={styles.small}>Ordine {order.id}</p><h3>{statusLabels[order.status]}</h3></div><strong>{money(order.quote.totalCents)}</strong></div>
         <OrderTimeline status={order.status} mode={order.cart.mode} />
-        <p>{paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {confirmedOrderWindow(order)}</p>
+        <p>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {confirmedOrderWindow(order)}</p>
         {order.acceptanceDeadline && order.status === "awaiting_acceptance" && <p>Risposta del ristorante entro le {new Date(order.acceptanceDeadline).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</p>}
         <ul>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
           {line.quantity} × {line.name}{line.notes ? ` — ${line.notes}` : ""}

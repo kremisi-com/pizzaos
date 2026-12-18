@@ -1022,7 +1022,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       let remote: ProviderPayment;
       try {
         remote = original.providerIntentId ? await options.payments.read(original.providerIntentId)
-          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}`, reservedAt: original.createdAt, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
+          : await options.payments.create({ orderId: original.id, totalCents: original.settlement?.remainingCents ?? original.quote.totalCents, key: `payment:${original.id}`, ...(original.wallet ? { wallet: original.wallet } : {}), reservedAt: original.createdAt, ...(original.stripeAccount ? { stripeAccount: original.stripeAccount } : {}) });
       } catch (error) {
         options.diagnostics?.report(error, { operation: "payment", orderId, storeId: original.storeId, provider: "stripe", code: record(error) && error.definitive === true ? "payment_declined" : "payment_uncertain", category: record(error) && error.definitive === true ? "expected" : "dependency" });
         if (!original.providerIntentId && record(error) && error.definitive === true) {
@@ -1066,6 +1066,11 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }
     }
   }
+  async function paymentAvailability(store: IndividualStore) {
+    if (store.acceptingCards && store.checkoutCard && await options.payments.acceptsSatispay?.(store.checkoutCard)) store.acceptsSatispay = true;
+    return store;
+  }
+
   function visibleStore(state: State, store: OrderingState["stores"][string], actor?: IndividualActor | null, initializeCalendar = true, customerSurface = false): IndividualStore {
     const instant = now().getTime();
     if (initializeCalendar) ensureCalendar(state, store, instant);
@@ -1391,9 +1396,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Checkout non valido.");
       validCart(input.cart); text(input.phone, 100); text(input.fingerprint, 200); text(input.idempotencyKey, 200);
-      if (input.method !== "card" && input.method !== "cash") fail("invalid_input", "Metodo pagamento non valido.");
-      if (Object.keys(input).some(key => options.priceQuote ? !["cart", "phone", "fingerprint", "method", "idempotencyKey"].includes(key) : /coupon|reward|subscription|group/i.test(key))) fail("invalid_input", "Campi checkout non validi.");
-      const request = { cart: cleanCart(input.cart), phone: input.phone.trim(), fingerprint: input.fingerprint, method: input.method };
+      if ((input.method !== "card" && input.method !== "cash") || (input.wallet !== undefined && (input.wallet !== "satispay" || input.method !== "card" || context))) fail("invalid_input", "Metodo pagamento non valido.");
+      if (Object.keys(input).some(key => options.priceQuote ? !["cart", "phone", "fingerprint", "method", "wallet", "idempotencyKey"].includes(key) : /coupon|reward|subscription|group/i.test(key))) fail("invalid_input", "Campi checkout non validi.");
+      const request = { cart: cleanCart(input.cart), phone: input.phone.trim(), fingerprint: input.fingerprint, method: input.method, ...(input.wallet ? { wallet: input.wallet } : {}) };
       const requestHash = hash(request); const key = JSON.stringify([user.id, input.idempotencyKey]);
       const lookupSelection: OrderingSelection = { kind: "checkout", operation: "lookup", storeId: input.cart.storeId,
         actorId: user.id, actorEmail: user.email, requests: [{ collection: "idempotency", key }] };
@@ -1441,6 +1446,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const onlineRequired = canonical.quote.cashAllowed === false;
         if (input.method === "cash" && onlineRequired && remainingCents > 0) fail("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
         const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, remainingCents > 0 ? input.method : undefined);
+        if (input.wallet && (!stripeAccount || remainingCents < 50 || remainingCents > 99_999_999)) invalid("Metodo pagamento non valido.");
         if (input.method === "card" && remainingCents > 0 && context?.prepaidStripeAccounts?.some(account => account !== (stripeAccount ?? null))) {
           fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
         }
@@ -1453,7 +1459,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const created: IndividualOrder = {
           id: createdOrderId, storeId: input.cart.storeId, customerId: user.id, cart: request.cart, quote,
           contact: { name: user.name, email: user.email, phone: request.phone },
-          status: "pending_payment", payment: input.method === "cash" && remainingCents > 0 ? "cash_due" : "processing", method: input.method,
+          status: "pending_payment", payment: input.method === "cash" && remainingCents > 0 ? "cash_due" : "processing", method: input.method, ...(input.wallet ? { wallet: input.wallet } : {}),
           ...(context ? { settlement: { groupId: context.groupId, prepaidCents: context.prepaidCents, remainingCents, paidCents: context.prepaidCents, cashDueCents: input.method === "cash" ? remainingCents : 0, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 } } : {}),
           notes: input.cart.notes, createdAt, submittedAt: null, acceptanceDeadline: null,
           reservationExpiresAt: new Date(now().getTime() + reservationMs).toISOString(), reservationReleased: false,
@@ -2342,8 +2348,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     async stores(actor) { return readCatalog(undefined, state => Object.values(state.stores)
       .filter(store => (!store.siteVisibility?.hidden && state.__context?.restaurantAccess?.[store.id]?.published !== false) || member(state, actor, store.id))
       .map(store => visibleStore(state, store, actor))); },
-    async catalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor)); },
-    async customerCatalog(storeId, actor) { return readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor, true, true)); },
+    async catalog(storeId, actor) { return paymentAvailability(await readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor))); },
+    async customerCatalog(storeId, actor) { return paymentAvailability(await readCatalog([storeId], state => visibleStore(state, getStore(state, storeId), actor, true, true))); },
     async menuTelemetryCatalog(storeId) {
       return read(state => {
         const { id, menu, orderingSubdomain, products, timeZone } = visibleStore(state, getStore(state, storeId), null, false, true);

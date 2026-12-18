@@ -129,6 +129,27 @@ afterEach(() => {
 });
 
 describe("quota personale durante aggiornamenti concorrenti", () => {
+  it("offre Satispay per la quota e riconcilia al rientro solo la quota selezionata", async () => {
+    const { api, individualApi } = ports();
+    const available = { ...store, checkoutCard: "acct_sede", acceptsSatispay: true };
+    vi.mocked(individualApi.catalog).mockResolvedValue(available);
+    const walletPayment = { ...payment, wallet: "satispay" as const, stripeAccount: "acct_sede" };
+    const pending = snapshot(walletPayment, 3);
+    vi.mocked(api.payShare).mockResolvedValue({ group: pending, payment: walletPayment });
+    const first = render(<PersistentGroupScreen api={api} individualApi={individualApi} initialGroup={initial} view="cart" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
+    fireEvent.change(await screen.findByLabelText("Come paghi?"), { target: { value: "satispay" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma pagamento quota" }));
+    await waitFor(() => expect(api.payShare).toHaveBeenCalledWith("group", expect.objectContaining({ wallet: "satispay" })));
+    first.unmount();
+    const returned = ports(pending);
+    window.history.replaceState(null, "", "/ordina/carrello#ritorno-satispay=same-share");
+    render(<PersistentGroupScreen api={returned.api} individualApi={returned.individualApi} initialGroup={pending} view="cart" />);
+    await waitFor(() => expect(returned.api.reconcileShare).toHaveBeenCalledWith("group", "same-share"));
+    expect(returned.api.payShare).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("");
+  });
+
   it("conserva i campi quando una read già in volo espone la quota prima della risposta payShare", async () => {
     const { api, individualApi } = ports();
     const reading = deferred<GroupSnapshot>();

@@ -23,7 +23,8 @@ interface IndividualCheckoutProps {
   preview?: import("@pizzaos/domain").IndividualQuote["planningAdvice"];
   quote: IndividualQuote | null;
   phone: string;
-  method: "cash" | "card";
+  acceptsSatispay?: boolean;
+  method: "cash" | "card" | "satispay";
   busy: boolean;
   confirmingPayment: boolean;
   verifying: boolean;
@@ -40,7 +41,7 @@ interface IndividualCheckoutProps {
   promotionsApi?: PromotionsApi;
   refreshVersion: number;
   onChange: (cart: IndividualCart) => void;
-  onMethod: (method: "cash" | "card") => void;
+  onMethod: (method: "cash" | "card" | "satispay") => void;
   onVerify: (cart?: IndividualCart) => void;
   onSend: () => void;
   onRecoverAttempt: () => void;
@@ -56,7 +57,7 @@ interface IndividualCheckoutProps {
 }
 
 /** Dedicated operational checkout; the ordering screen retains payment and attempt ownership. */
-export function IndividualCheckout({ preview, api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
+export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store, session, quote, phone, method, busy, confirmingPayment, verifying, cardReady, error, availability, availabilityError = false, onCorrectAvailability, couponError, outsideDeliveryArea = false,
   unresolved, attempt, pendingOrder, promotionsApi, refreshVersion, onChange, onMethod, onVerify, onSend,
   onRecoverAttempt, onRecoverPayment, onCardReady, onCatalogRefresh, onPromotionTermsChange, readyForSubmission = true, contextReady = true,
   pricing, pricesBlocked = false, lineAmounts }: IndividualCheckoutProps) {
@@ -76,8 +77,9 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
   const recovering = Boolean(attempt || pendingOrder);
   const retainedCard = useRef(false);
   useEffect(() => { if (quote && !busy && !recovering) retainedCard.current = quote.totalCents > 0; }, [quote, busy, recovering]);
+  const wallet = pendingOrder ? pendingOrder.wallet : attempt?.input ? attempt.input.wallet : method === "satispay" ? "satispay" : undefined;
   const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
-    : method === "card" && (quote ? quote.totalCents > 0 : retainedCard.current));
+    : method !== "cash" && (quote ? quote.totalCents > 0 : retainedCard.current));
   const cardUnavailable = !recovering && !busy && store?.acceptingCards === false;
   const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
   const belowMinimum = !cashAllowed && Boolean(quote && quote.totalCents > 0 && quote.totalCents < 50);
@@ -170,12 +172,12 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
 
     {session?.actor && (confirmingPayment || hasLines || pendingOrder || attempt?.input?.method === "card") && <section className={styles.section} aria-label="Pagamento">
       {!recovering && <>{(cashAllowed || quote?.totalCents !== 0) && <CheckoutChoices label="Come paghi?" value={method} disabled={frozen}
-        options={[...(cashAllowed ? [{ value: "cash" as const, label: "Contanti al ritiro o alla consegna" }] : []), { value: "card", label: "Carta", disabled: cardUnavailable || belowMinimum }]}
+        options={[...(cashAllowed ? [{ value: "cash" as const, label: "Contanti al ritiro o alla consegna" }] : []), { value: "card", label: "Carta", disabled: cardUnavailable || belowMinimum }, ...(acceptsSatispay && quote && quote.totalCents >= 50 && quote.totalCents <= 99_999_999 ? [{ value: "satispay" as const, label: "Satispay", disabled: cardUnavailable }] : [])]}
         onChange={onMethod} />}
         {!cashAllowed && quote?.totalCents !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}</>}
       {pendingOrder && <h2>Pagamento da completare</h2>}
-      {needsCard && !cardUnavailable && !belowMinimum && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
-      <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
+      {needsCard && !cardUnavailable && !belowMinimum && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields wallet={wallet} onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
+      <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso {wallet ? "su Satispay" : "della carta"} viene avviato automaticamente.</p>
     </section>}
 
     {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} focusOnChange={false} />}
@@ -199,14 +201,14 @@ export function IndividualCheckout({ preview, api, cart, store, session, quote, 
       message={<span id={helpId} className={outsideDeliveryArea && !busy ? styles.errorMessage : undefined}>{busy || verifying ? "Verifica dell'ordine in corso…" : availability ? "Correggi i prodotti indicati per continuare." : error || reason || "Riepilogo verificato. Puoi confermare l'ordine."}</span>}>
       {pendingOrder ? <button type="button" className={styles.primary} disabled={busy || (pendingOrder.payment === "requires_action" && !cardReady)}
         aria-describedby={helpId} onClick={() => onRecoverPayment(pendingOrder.payment === "requires_action")}>
-        {busy ? "Verifica in corso…" : pendingOrder.payment === "requires_action" ? "Riprendi pagamento esistente" : "Verifica pagamento"}
+        {busy ? "Verifica in corso…" : pendingOrder.payment === "requires_action" ? wallet ? "Riprendi pagamento" : "Riprendi pagamento esistente" : "Verifica pagamento"}
       </button> : attempt ? canRecoverAttempt
         ? <button type="button" className={styles.primary} disabled={busy} aria-describedby={helpId} onClick={onRecoverAttempt}>Recupera tentativo ordine</button>
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href={`/accesso?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`} aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
             : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
-                {busy ? "Verifica in corso…" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
+                {busy ? "Verifica in corso…" : method !== "cash" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

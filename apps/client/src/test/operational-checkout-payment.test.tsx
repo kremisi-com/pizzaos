@@ -12,7 +12,7 @@ const provider = vi.hoisted(() =>
 {
   const confirmCardPayment = vi.fn(async () => ({ paymentIntent: { id: "pi_checkout", status: "succeeded" } }));
   const card = { id: "card_checkout" };
-  return { confirmCardPayment, card, stripe: { confirmCardPayment }, elements: { getElement: () => card } };
+  return { confirmCardPayment, card, stripe: { confirmCardPayment, confirmPayment: vi.fn(async () => ({})) }, elements: { getElement: () => card } };
 });
 
 vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: vi.fn(async () => ({})) }));
@@ -52,9 +52,10 @@ function copy<Value>(value: Value): Value
   return JSON.parse(JSON.stringify(value)) as Value;
 }
 
-function paymentFixture(recoverExisting: boolean)
+function paymentFixture(recoverExisting: boolean, satispay = false)
 {
   const order: IndividualOrder = {
+    ...(satispay ? { wallet: "satispay", stripeAccount: "acct_pizza" } : {}),
     id: "ordine-carta", storeId: store.id, customerId: actor.id,
     cart: copy(cart), quote: copy(quote), method: "card",
     contact: { name: actor.name, email: actor.email, phone: PHONE },
@@ -75,7 +76,7 @@ function paymentFixture(recoverExisting: boolean)
     state.confirmed = true;
     return { paymentIntent: { id: "pi_checkout", status: "succeeded" } };
   });
-  const checkout = vi.fn<IndividualApi["checkout"]>(async () => ({ order: copy(order), clientSecret: CLIENT_SECRET }));
+  const checkout = vi.fn<IndividualApi["checkout"]>(async () => ({ order: copy(order), clientSecret: CLIENT_SECRET, stripeAccount: order.stripeAccount }));
   const reconcile = vi.fn<IndividualApi["reconcile"]>(async () => ({
     order: currentOrder(),
     ...(state.confirmed ? {} : { clientSecret: CLIENT_SECRET })
@@ -83,7 +84,7 @@ function paymentFixture(recoverExisting: boolean)
   const orders = vi.fn<IndividualApi["orders"]>(async () => recoverExisting ? [currentOrder()] : []);
   const api: IndividualApi = {
     session: async () => ({ actor, superadmin: false, storeIds: [] }),
-    stores: async () => [copy(store)], catalog: async () => copy(store),
+    stores: async () => [copy(store)], catalog: async () => satispay ? { ...copy(store), checkoutCard: "acct_pizza", acceptsSatispay: true } : copy(store),
     quote: vi.fn(async () => copy(quote)), checkout, reconcile, orders,
     action: async () => { throw new Error("Azione non prevista"); },
     notes: async () => { throw new Error("Modifica non prevista"); },
@@ -126,6 +127,52 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_test_checkout");
   });
   afterEach(() => { cleanupDom(); vi.unstubAllEnvs(); });
+
+  it("conferma Satispay senza carta e non tratta il ritorno come prova di incasso", async () => {
+    const fake = paymentFixture(false, true);
+    seedDraft(false);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+    domFireEvent.click(await domScreen.findByRole("radio", { name: "Satispay" }, { timeout: 4000 }));
+    const button = await domScreen.findByRole("button", { name: /Conferma e paga.*16,00/ });
+    await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    domFireEvent.click(button);
+    await domWaitFor(() => expect(provider.stripe.confirmPayment).toHaveBeenCalledWith({
+      clientSecret: CLIENT_SECRET, confirmParams: {
+        payment_method_data: expect.objectContaining({ type: "satispay" }),
+        return_url: window.location.origin + window.location.pathname + "?tentativo=ordine-carta"
+      }
+    }));
+    expect(provider.confirmCardPayment).not.toHaveBeenCalled();
+    expect(fake.checkout).toHaveBeenCalledWith(expect.objectContaining({ wallet: "satispay" }));
+    expect(JSON.stringify(window.localStorage)).not.toContain(CLIENT_SECRET);
+    cleanupDom();
+    const returned = paymentFixture(true, true);
+    window.history.replaceState(null, "", "/ordina/checkout#ritorno-satispay=ordine-carta");
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={returned.api} view="checkout" />);
+    await domWaitFor(() => expect(returned.reconcile).toHaveBeenCalledWith("ordine-carta"));
+    expect(returned.checkout).not.toHaveBeenCalled();
+    expect(domScreen.queryByText("Pagato con Satispay")).toBeNull();
+    expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("una revoca del wallet conserva il carrello e non annuncia un ordine inviato", async () => {
+    const fake = paymentFixture(false, true);
+    const original = fake.checkout.getMockImplementation()!;
+    fake.checkout.mockImplementation(async input => {
+      const { order } = await original(input);
+      return { order: { ...order, status: "cancelled", payment: "failed" } };
+    });
+    seedDraft(false);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+    domFireEvent.click(await domScreen.findByRole("radio", { name: "Satispay" }, { timeout: 4000 }));
+    const button = await domScreen.findByRole("button", { name: /Conferma e paga.*16,00/ });
+    await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    domFireEvent.click(button);
+    await domScreen.findByText(/Il pagamento non è riuscito/);
+    expect(domScreen.queryByText(/Ordine inviato/)).toBeNull();
+    expect(provider.stripe.confirmPayment).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem("pizzaos.individual-cart.v1")).toContain(cart.lines[0].productId);
+  });
 
   it("conferma la carta con il clientSecret dell'unico ordine creato e riconcilia il pagamento", async () =>
   {

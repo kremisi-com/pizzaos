@@ -17,7 +17,7 @@ export interface GroupCreate { storeId: string; lines: IndividualLine[]; fulfill
 export interface GroupSharePayment {
   id: string; participantId: string; amountCents: number;
   status: "processing" | "requires_action" | "failed" | "paid" | "refund_pending" | "refunded" | "refund_failed";
-  canRefund?: boolean; own?: boolean; participantName?: string; method?: "card" | "cash";
+  wallet?: "satispay"; canRefund?: boolean; own?: boolean; participantName?: string; method?: "card" | "cash";
   stripeAccount?: string;
 }
 export interface GroupParticipant {
@@ -71,7 +71,7 @@ export interface GroupOrderingApi {
   quote(id: string, input: { revision: number; fulfillment: GroupFulfillment }): Promise<GroupQuote>;
   checkout(id: string, input: GroupCheckout): Promise<IndividualCheckoutResult>;
   recover(id: string): Promise<IndividualCheckoutResult>;
-  payShare(id: string, input: { revision: number; idempotencyKey: string }): Promise<GroupPaymentResult>;
+  payShare(id: string, input: { wallet?: "satispay"; revision: number; idempotencyKey: string }): Promise<GroupPaymentResult>;
   reconcileShare(id: string, paymentId: string): Promise<GroupPaymentResult>;
   refundShare(id: string, input: { paymentId: string; idempotencyKey: string }): Promise<GroupSnapshot>;
 }

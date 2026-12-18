@@ -51,7 +51,8 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
     let active = true;
     const token = new URLSearchParams(window.location.hash.slice(1)).get("invito") ?? undefined;
     setError(""); setBusy(true);
-    const management = Boolean(groupId && new URLSearchParams(window.location.search).get("gestione") === "1");
+    const returned = window.location.hash.startsWith("#ritorno-satispay=") ? window.location.hash : "";
+    const management = Boolean(groupId && (returned || new URLSearchParams(window.location.search).get("gestione") === "1"));
     const changedIdentity = openingEpoch.current !== epoch;
     openingEpoch.current = epoch;
     if (changedIdentity) setCurrentGroup(null);
@@ -63,7 +64,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
       if (!active) return;
       openedGroupId.current = group.id; setInvitationEpoch(epoch);
       setConfirmation(null); setConflict(null); setInvitation({ token, group });
-      window.history.replaceState(null, "", `/ordina/gruppo/${encodeURIComponent(group.id)}${management ? "?gestione=1" : ""}`);
+      window.history.replaceState(null, "", `/ordina/gruppo/${encodeURIComponent(group.id)}${management ? "?gestione=1" : ""}${returned}`);
     }).catch(failure => {
       if (!active) return;
       if (failure instanceof SharedCartTransferConfirmation) setConfirmation(failure);
