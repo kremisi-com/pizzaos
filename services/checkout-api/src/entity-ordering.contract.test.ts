@@ -268,6 +268,9 @@ describe('writer commerciale canonico per entità', () => {
     expect(await purgeOrderNotes(pool)).toBe(0);
     await complete(a.service, order.id);
     expect(await purgeOrderNotes(pool)).toBe(0);
+    await pool.query(`UPDATE ordering_entity_records SET document=jsonb_set(document,'{value,operatorEdits}',
+      '[{"production":{"work":[{"items":[{"instructions":["CANARY-line","Senza olive"]}]}]}}]'::jsonb)
+      WHERE namespace='ordering-orders' AND order_id=$1`, [order.id]);
     await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '168 hours'");
     const key = { storeId: 'A', orderId: order.id };
     await expect(orderNoteHold(pool, { ...key, storeId: 'B', action: 'hold' })).rejects.toThrow();
@@ -283,6 +286,7 @@ describe('writer commerciale canonico per entità', () => {
     const replay = await b.service.checkout(alice, input);
     expect(replay.order).toMatchObject({ id: order.id, status: 'completed', notes: '', quote: { totalCents: order.quote.totalCents } });
     expect(await copies()).toEqual([]);
+    expect(JSON.stringify(replay.order)).toContain('Senza olive');
     expect(payment.create).not.toHaveBeenCalled();
     expect(payment.refund).not.toHaveBeenCalled();
   });
