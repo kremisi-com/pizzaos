@@ -1,4 +1,5 @@
 import {snapshotOven} from "../oven-capacity";
+import { operationalOrderView } from "../operational-board";
 import { hash, stable } from "../group-fingerprint";
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GroupCheckout, GroupContext, GroupCreate, GroupFulfillment, GroupOperationalOrder, GroupOrderingApi, GroupParticipant, GroupPaymentResult, GroupQuote, GroupSharePayment, GroupSnapshot, IndividualActor, IndividualCart, IndividualCheckoutResult, IndividualLine } from "@pizzaos/domain";
@@ -432,7 +433,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     const closed = await work(groupId, (group, state) => {
       const order = group.orderId && state.orders[group.orderId];
       if (group.frozen?.inputDigest && order && order.settlement?.groupId === groupId
-        && (order.status === "completed" || order.status === "cancelled")) return structuredClone(order);
+        && (order.status === "completed" || order.status === "cancelled")) return operationalOrderView(structuredClone(order));
     });
     if (closed) return { order: closed };
     const frozen = await work(groupId, group => {

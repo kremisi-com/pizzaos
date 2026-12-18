@@ -1,3 +1,4 @@
+import type { ProductionOrder } from "../ordering-contract";
 import { hash } from "../group-fingerprint";
 import type { Pool, PoolClient } from "pg";
 import type { JsonDocument, JsonValue } from "../persistence";
@@ -7,28 +8,63 @@ type Row = { namespace: string; id: string; document: JsonDocument };
 
 // Only order-owned documents. The keys can occur inside meals, frozen checkout
 // snapshots, quoted lines, additions and participant payment notifications.
-function collectNotes(value: JsonValue, notes: Set<string>) {
-  if (!value || typeof value !== "object") return;
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "notes" && typeof child === "string" && child) notes.add(child);
-    else collectNotes(child, notes);
+// Production writes free text as a prefix followed by structured choices.
+// Match the actual line and meal step, never delete choices just because
+// another note happens to contain their name.
+function scrubProduction(order: ProductionOrder) {
+  let changed = false;
+  const versions = [...(order.operatorEdits ?? []).map(edit => ({ quote: edit.previous, production: edit.production })), order];
+  for (const version of versions) {
+    for (const work of version.production?.work ?? []) for (const item of work.items) {
+      const [index, stepIndex] = item.id.slice(order.id.length + 1).split(":").map(Number);
+      // Finished batches can be retained across operator edits.
+      const candidates = versions.flatMap(({ quote }) => {
+        const line = quote.lines[index];
+        const step = line?.composition?.mealSteps?.[stepIndex];
+        if (!line || (step?.productId ?? line.productId) !== item.productId) return [];
+        const prefix = [line.notes, step?.notes].filter(Boolean);
+        return prefix.every((text, i) => item.instructions[i] === text) ? [prefix.length] : [];
+      });
+      const length = Math.max(0, ...candidates);
+      if (length) {
+        item.instructions.splice(0, length);
+        changed = true;
+      }
+    }
   }
+  return changed;
 }
 
-function erase(value: JsonValue, notes: Set<string>): boolean {
+function object(value: JsonValue): JsonDocument {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Missing snapshot");
+  return value;
+}
+
+// A reopened group can contain refunds for a previous order. Notification
+// IDs are paymentId:status:attempt. Legacy email keys wrap that same ID.
+function belongsToTarget(row: Row, target: Target, owners: Map<string, string | null>) {
+  const value = object(row.document.value);
+  const owner = (id: string) => owners.get(id.split(":").slice(0, -2).join(":"));
+  if (row.namespace === "ordering-group-payment") return value.orderId === target.order_id || (!value.orderId && target.current_group);
+  if (row.namespace === "ordering-groupPaymentNotifications") return (owner(String(value.id)) ?? (target.current_group ? target.order_id : null)) === target.order_id;
+  if (row.namespace === "ordering-operationalEmails-messages" && value.orderId === target.group_id) {
+    const key: unknown = JSON.parse(String(value.key));
+    if (!Array.isArray(key) || key[0] !== "group") return false;
+    return (owner(String(key[1])) ?? (target.current_group ? target.order_id : null)) === target.order_id;
+  }
+  return true;
+}
+
+function erase(value: JsonValue): boolean {
   if (!value || typeof value !== "object") return false;
   let changed = false;
   if (Array.isArray(value)) {
-    for (const child of value) if (erase(child, notes)) changed = true;
+    for (const child of value) if (erase(child)) changed = true;
   } else {
     for (const [key, child] of Object.entries(value)) {
       if (key === "deliveryInstructions") { delete value[key]; changed = true; }
       else if (key === "notes" && typeof child === "string" && child.length) { value[key] = ""; changed = true; }
-      else if (key === "instructions" && Array.isArray(child)) {
-        const kept = child.filter(item => typeof item !== "string" || !notes.has(item));
-        if (kept.length !== child.length) { value[key] = kept; changed = true; }
-      }
-      else if (erase(child, notes)) changed = true;
+      else if (erase(child)) changed = true;
     }
   }
   return changed;
@@ -42,15 +78,20 @@ async function clean(connection: PoolClient, target: Target) {
     WHERE (store_id IS NULL OR store_id=$1) AND (
       (order_id=$2 AND namespace IN ('ordering-orders','ordering-addition','ordering-offerActivations','ordering-groupCheckouts','ordering-group-payment','ordering-operationalEmails-messages'))
       OR ($3::text IS NOT NULL AND (
-        (group_id=$3 AND namespace IN ('ordering-groups','ordering-participant','ordering-groupPaymentNotifications'))
-        OR (group_id=$3 AND namespace='ordering-group-payment' AND order_id IS NULL)
+        (group_id=$3 AND namespace IN ('ordering-groupPaymentNotifications','ordering-group-payment'))
+        OR ($4 AND group_id=$3 AND namespace IN ('ordering-groups','ordering-participant'))
         OR (order_id=$3 AND namespace='ordering-operationalEmails-messages')
-      ))) FOR UPDATE`, [store_id, order_id, current_group ? group_id : null]);
+      ))) FOR UPDATE`, [store_id, order_id, group_id, Boolean(current_group)]);
   if (!rows.rows.some(row => row.namespace === "ordering-orders")) throw new Error("Missing canonical order");
-  const notes = new Set<string>();
-  for (const row of rows.rows) collectNotes(row.document.value, notes);
+  const owners = new Map<string, string | null>();
+  for (const row of rows.rows) if (row.namespace === "ordering-group-payment") {
+    const payment = object(row.document.value);
+    owners.set(String(payment.id), typeof payment.orderId === "string" ? payment.orderId : null);
+  }
   for (const row of rows.rows) {
+    if (!belongsToTarget(row, target, owners)) continue;
     const value = row.document.value;
+    const productionChanged = row.namespace === "ordering-orders" && scrubProduction(value as unknown as ProductionOrder);
     if (row.namespace === "ordering-groups" && value && typeof value === "object" && !Array.isArray(value)) {
       const frozen = value.frozen;
       if (frozen && typeof frozen === "object" && !Array.isArray(frozen)) frozen.inputDigest ??= hash(frozen.input);
@@ -59,7 +100,7 @@ async function clean(connection: PoolClient, target: Target) {
       if (!value || typeof value !== "object" || Array.isArray(value) || value.excludesOrderNotes === true) continue;
       value.text = value.subject;
       value.excludesOrderNotes = true;
-    } else if (!erase(value, notes)) continue;
+    } else if (!erase(value) && !productionChanged) continue;
     await connection.query(`UPDATE ordering_entity_records SET document=$3::jsonb,version=version+1
       WHERE namespace=$1 AND id=$2`, [row.namespace, row.id, JSON.stringify(row.document)]);
   }

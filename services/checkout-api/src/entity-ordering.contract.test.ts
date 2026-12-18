@@ -251,10 +251,37 @@ describe('writer commerciale canonico per entità', () => {
     expect(await purgeOrderNotes(pools[0]!)).toBe(1);
     const recovered = await b.groups.recover(access, group.id);
     expect(recovered.order.id).toBe(order.id);
+    for (const field of ['production', 'operatorEdits', 'operationalSequence', 'riderMinutes']) expect(recovered.order).not.toHaveProperty(field);
     expect(JSON.stringify(recovered)).not.toContain('CANARY');
     expect((await b.groups.checkout(access, group.id, input)).order.id).toBe(order.id);
     await expect(b.groups.checkout(access, group.id, { ...input, phone: '+390000000001' })).rejects.toThrow();
     expect((await pools[1]!.query("SELECT namespace FROM ordering_entity_records WHERE document::text LIKE '%CANARY-%'")).rows).toEqual([]);
+  });
+
+  it('un rimborso tardivo segue il vecchio ordine senza cancellare il nuovo carrello del gruppo', async () => {
+    const { a, pools } = await setup();
+    const pool = pools[0]!, alice = customer('alice');
+    const { order } = await a.service.checkout(alice, await request(a.service, alice));
+    await complete(a.service, order.id);
+    await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '169 hours'");
+    await pool.query("UPDATE ordering_entity_order_index SET group_id='reopened' WHERE id=$1", [order.id]);
+    for (const [id, orderId] of [['previous', order.id], ['active', null]]) {
+      const notification = id + ':refunded:1';
+      for (const [namespace, link, value] of [
+        ['ordering-group-payment', orderId, { id, orderId, quotedLines: [{ notes: id }] }],
+        ['ordering-groupPaymentNotifications', null, { id: notification, lines: [{ notes: id }] }],
+        ['ordering-operationalEmails-messages', 'reopened', { orderId: 'reopened', key: JSON.stringify(['group', notification, 'refund_succeeded', 1]), subject: 'Rimborso', text: id }]
+      ] as const) {
+        await pool.query(`INSERT INTO ordering_entity_records(namespace,id,version,group_id,order_id,document)
+          VALUES ($1,$2,1,'reopened',$3,$4)`, [namespace, id, link, JSON.stringify({ value })]);
+      }
+    }
+    await purgeOrderNotes(pool);
+    const rows = await pool.query("SELECT id,document->'value' AS data FROM ordering_entity_records WHERE group_id='reopened'");
+    for (const row of rows.rows) {
+      const text = row.data.text ?? row.data.quotedLines?.[0].notes ?? row.data.lines[0].notes;
+      expect(text).toBe(row.id === 'active' ? 'active' : row.data.text ? 'Rimborso' : '');
+    }
   });
 
   it('preserva bozze attive e contestazioni, cancella copie alla scadenza senza ripristino al retry', async () => {
@@ -262,14 +289,16 @@ describe('writer commerciale canonico per entità', () => {
     const pool = pools[0]!, alice = customer('alice');
     const input = await request(a.service, alice, { ...cart(), notes: 'CANARY-original', lines: [{ ...line(), notes: 'CANARY-line' }] });
     const { order } = await a.service.checkout(alice, input);
-    await a.service.notes(alice, order.id, 'CANARY-edited');
+    await a.service.notes(alice, order.id, 'Senza olive');
     const copies = async () => (await pool.query("SELECT namespace FROM ordering_entity_records WHERE document::text LIKE '%CANARY-%'")).rows.map(row => row.namespace);
     expect(await copies()).toEqual(['ordering-orders']);
     expect(await purgeOrderNotes(pool)).toBe(0);
     await complete(a.service, order.id);
     expect(await purgeOrderNotes(pool)).toBe(0);
     await pool.query(`UPDATE ordering_entity_records SET document=jsonb_set(document,'{value,operatorEdits}',
-      '[{"production":{"work":[{"items":[{"instructions":["CANARY-line","Senza olive"]}]}]}}]'::jsonb)
+      jsonb_build_array(jsonb_build_object('previous',document#>'{value,quote}','production',
+        jsonb_build_object('work',jsonb_build_array(jsonb_build_object('items',jsonb_build_array(
+          jsonb_build_object('id',order_id||':0','productId','product-1','instructions',jsonb_build_array('CANARY-line','Senza olive')))))))))
       WHERE namespace='ordering-orders' AND order_id=$1`, [order.id]);
     await pool.query("UPDATE ordering_entity_note_retention SET closed_at=now()-interval '168 hours'");
     const key = { storeId: 'A', orderId: order.id };
@@ -286,7 +315,9 @@ describe('writer commerciale canonico per entità', () => {
     const replay = await b.service.checkout(alice, input);
     expect(replay.order).toMatchObject({ id: order.id, status: 'completed', notes: '', quote: { totalCents: order.quote.totalCents } });
     expect(await copies()).toEqual([]);
-    expect(JSON.stringify(replay.order)).toContain('Senza olive');
+    expect(replay.order).not.toHaveProperty('operatorEdits');
+    const history = await pool.query("SELECT document#>'{value,operatorEdits,0,production,work,0,items,0,instructions}' AS instructions FROM ordering_entity_records WHERE namespace='ordering-orders' AND order_id=$1", [order.id]);
+    expect(history.rows[0].instructions).toEqual(['Senza olive']);
     expect(payment.create).not.toHaveBeenCalled();
     expect(payment.refund).not.toHaveBeenCalled();
   });
