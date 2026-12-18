@@ -205,6 +205,20 @@ function OrderCard({ row, work, activeGroups, now, time, busy, onOpen, onWork, o
   onReschedule(): void;
 }) {
   const { order } = row;
+  const addedLines = order.additions?.reduce((count, addition) =>
+    count + (addition.applied ? addition.lines.length : 0), 0) ?? 0;
+  const groupLines = order.settlement ? order.quote.lines.length - addedLines : 0;
+
+  function cardNote(note: string, lineIndex: number) {
+    // Solo le righe originali del gruppo ricevono il prefisso generato dal checkout.
+    if (lineIndex < groupLines && order.quote.lines[lineIndex]?.notes === note && note.startsWith("Per ")) {
+      const separator = note.indexOf(" · ");
+      if (separator < 0) return null;
+      note = note.slice(separator + 3);
+    }
+    return note && <span className={styles.note}>{note}</span>;
+  }
+
   const window = fulfillmentWindow(order);
   const start = nextStart(work);
   const urgent = row.risk === "late" || Number.isFinite(start) && start <= now;
@@ -237,7 +251,8 @@ function OrderCard({ row, work, activeGroups, now, time, busy, onOpen, onWork, o
       </div>
       <ul className={styles.items}>{task.items.map(item => <li key={item.id}>
         <strong>{item.quantity} × {item.name}</strong>
-        {item.instructions.map((note, index) => <span className={styles.note} key={index}>{note}</span>)}
+        {item.instructions.length > 0 && cardNote(item.instructions[0], Number(item.id.slice(order.id.length + 1).split(":")[0]))}
+        {item.instructions.slice(1).map((note, index) => <span className={styles.note} key={index}>{note}</span>)}
       </li>)}</ul>
       {activeWork && task.state !== "ready" && <button type="button"
         className={task.state === "pending" && task.startAt && Date.parse(task.startAt) <= now ? styles.primary : styles.button}
@@ -248,7 +263,7 @@ function OrderCard({ row, work, activeGroups, now, time, busy, onOpen, onWork, o
       <p className={styles.badge}>{statusLabels[order.status]}</p>
       <ul className={styles.items}>{order.quote.lines.map((line, index) => <li key={`${line.productId}:${index}`}>
         <strong>{line.quantity} × {line.name}</strong>
-        {line.notes && <span className={styles.note}>{line.notes}</span>}
+        {cardNote(line.notes, index)}
       </li>)}</ul>
     </>}
     {work.length > 0 && row.work.length > work.length && <p className={styles.otherWork}>

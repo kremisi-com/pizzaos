@@ -22,6 +22,8 @@ Il rimborso della singola quota richiede conferma in un modal con importo; Annul
 
 ## Visualizzazione Operativa
 
+Solo nelle schede della bacheca, `OrderCard` omette il destinatario dalle note delle righe originali di gruppo. Il dettaglio usa la nota completa.
+
 `OrderAudio` osserva le comande del piano prima dei filtri e usa Web Audio per avvisare una volta per nuovo ID. Il controllo accanto all'orologio conserva il silenzioso per sede nel browser. Il primo piano è silenzioso anche al rientro nella vista.
 
 L’[Onboarding manuale](../../../../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo) presenta lo stesso `OperationalRules` nel Profilo della sede. Le quattro schede condividono la bozza. `RulePanel` permette di confermare localmente o annullare una singola modifica. La configurazione guidata accompagna il gestore nelle stesse schede. Restano invariati bozza, salvataggio esplicito, controlli di conflitto e contratto operativo.

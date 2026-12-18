@@ -59,6 +59,36 @@ function card(index: number, name: string, startAt = shortTime, status: Individu
   };
 }
 
+test("le schede di gruppo omettono il destinatario e conservano le istruzioni e il dettaglio", async ({ context, page }) => {
+  const group = card(0, "Alice");
+  group.order.settlement = { groupId: "g", prepaidCents: 0, remainingCents: 800, paidCents: 0,
+    cashDueCents: 800, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 };
+  ["Per Alice · Ben cotta · Tagliata", "Per Marco"].forEach((note, index) => {
+    group.order.quote.lines[index].notes = note;
+    group.work[index].items[0].id = `145:${index}`;
+    group.work[index].items[0].instructions = [note];
+  });
+  group.work[0].items[0].instructions.push("Per favore senza sale");
+  const plain = card(1, "Giulia");
+  plain.work = [];
+  plain.order.quote.lines[0].notes = "Per il viaggio";
+  const board: OperationalBoard = { serverTime, timeZone: "Europe/Rome", version: "v", runs: [], orders: [group, plain] };
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: admin }]);
+  await page.route("**/v1/pilot/stores/roma/operational-board", route => route.fulfill({ json: board }));
+  for (const withWork of [true, false]) {
+    if (!withWork) group.work = [];
+    await page.goto(`${admin}${boardUrl}?sede=roma`);
+    const ticket = page.getByRole("article", { name: "Ordine #145" });
+    await expect(ticket.getByText("1 × Acqua")).toBeVisible();
+    await expect(ticket.getByText("Ben cotta · Tagliata", { exact: true })).toBeVisible();
+    await expect(ticket).not.toContainText(/Per Alice|Per Marco/);
+    if (withWork) await expect(ticket.getByText("Per favore senza sale")).toBeVisible();
+    await expect(page.getByText("Per il viaggio")).toBeVisible();
+    await ticket.getByRole("button", { name: /#145/ }).click();
+    await expect(page.getByText("Per Alice · Ben cotta · Tagliata", { exact: true })).toBeVisible();
+  }
+});
+
 test("Ordini apre la vista della sede, mostra otto comande e filtra reparti e avvii futuri", async ({ context, page }) => {
   const board: OperationalBoard = {
     serverTime, timeZone: "Europe/Rome", version: "piano-1", runs: [],
