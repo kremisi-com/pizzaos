@@ -83,7 +83,7 @@ function httpFixture(authenticatedActor: IndividualActor | null = actor) {
   const ordering: OrderingService = {
     session: unexpected, stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected,
     orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, additionQuote: unexpected,
-    additions: unexpected, searchStoreAddresses: unexpected, saveStore: unexpected, invite: unexpected,
+    additions: unexpected, searchStoreAddresses: unexpected, duplicateStore: unexpected, saveStore: unexpected, invite: unexpected,
     tick: unexpected, reconcileJob: unexpected
   };
   const authenticate = async () => authenticatedActor;

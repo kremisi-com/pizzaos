@@ -3,7 +3,7 @@ import type { MonthlyEvaluation, MonthlyOrderingContext, MonthlyPeriod } from ".
 
 /** Server-only selection of entities; absence never means "load the whole system". */
 export interface OrderingRequestSelection {
-  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests" | "demoMenuReceipts" | "inventoryReceipts" | "cartPriceWindows";
+  collection: "idempotency" | "additionIdempotency" | "groupAdditionRefundRequests" | "groupJoins" | "groupTransfers" | "groupTransitions" | "groupRefundRequests" | "demoMenuReceipts" | "inventoryReceipts" | "storeCopyReceipts" | "cartPriceWindows";
   key: string;
 }
 export interface OrderingCreatedEntity {
@@ -42,7 +42,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility"; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
+  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
   | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
@@ -116,6 +116,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  storeCopyImages?: { sourceId: string; targetId: string }[];
   staffingOwner?: boolean;
   monthlyAward?: MonthlyOrderingContext;
   readonly classificationCustomerLinked?: boolean;

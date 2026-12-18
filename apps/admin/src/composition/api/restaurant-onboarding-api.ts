@@ -1,5 +1,5 @@
 import type {
-  RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
+  StoreCopyRequest, StoreCopyResult, RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
   RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
   PlatformAiUsage, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
   RestaurantRegistrationView, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
@@ -14,9 +14,9 @@ export class RestaurantOnboardingApiError extends Error {
   }
 }
 
-async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal, base = basePath): Promise<T> {
   try {
-    const response = await fetch(`${basePath}${path}`, {
+    const response = await fetch(`${base}${path}`, {
       method, signal, cache: "no-store", credentials: "same-origin",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body)
@@ -41,6 +41,8 @@ function invoicePath(storeId: string, invoiceId: string) {
 }
 
 export const restaurantOnboardingApi = {
+  duplicateStore: (storeId: string, input: StoreCopyRequest) =>
+    request<StoreCopyResult>(`${storePath(storeId)}/duplicate`, "POST", input, undefined, "/api/pilot/v1/pilot"),
   aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
   siteVisibility: (storeId: string, input: RestaurantSiteVisibilityChange) =>
     request<RestaurantSiteVisibility>(`${storePath(storeId)}/site-visibility`, "PATCH", input),

@@ -198,6 +198,10 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     }
     return authenticate(request);
   }
+  app.post<{ Params: { id: string }; Body: import("@pizzaos/domain").StoreCopyRequest }>("/v1/pilot/stores/:id/duplicate", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return service.duplicateStore(await authenticateOperator(request), request.params.id, request.body);
+  });
   if (service.operationalBoard) registerOperationalBoardRoutes(app, service.operationalBoard, authenticateOperator);
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerCustomerClassificationRoutes(app, { service, authenticate });

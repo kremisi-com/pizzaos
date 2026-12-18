@@ -1,3 +1,4 @@
+import { OrderingError } from "./ordering-error";
 import type { Pool, PoolClient } from "pg";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import type { OrderingContext, OrderingSelection } from "./ordering-selection";
@@ -74,6 +75,15 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
         const after = cloneOrderingValue({ ...materialized.state }, hooks);
         const afterContext = cloneOrderingValue(materialized.context, hooks);
         Object.defineProperty(after, "__context", { value: afterContext, enumerable: false });
+        if (selection.kind === "store" && selection.operation === "duplicate" && afterContext.storeCopyImages?.length) {
+          const images = afterContext.storeCopyImages;
+          const copied = await connection.query(`INSERT INTO ordering_menu_images (store_id,id,type,bytes)
+            SELECT $2, mapping.target, image.type, image.bytes
+            FROM unnest($3::text[], $4::text[]) AS mapping(source,target)
+            JOIN ordering_menu_images image ON image.store_id=$1 AND image.id=mapping.source`,
+          [selection.sourceStoreId, selection.storeId, images.map(image => image.sourceId), images.map(image => image.targetId)]);
+          if (copied.rowCount !== images.length) throw new OrderingError("revision_conflict", "Immagini mancanti. Verifica la sede originale.");
+        }
         const committed = { ...materialized, state: after, context: afterContext };
         const plan = await applyOrderingWrite(sql, committed, before, after, resources, hooks);
         if (selection.kind === "pricing" && selection.operation === "cart-prices" && plan.changes.some(change => change.after?.ref.namespace === "ordering-cartPriceWindows")) {
