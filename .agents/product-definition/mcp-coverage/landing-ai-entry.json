@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ingresso della sezione AI nella landing",
+      "reason": "La transizione riguarda solo la presentazione della pagina pubblica. La gestione dei contenuti resta nel CMS con le azioni editoriali già disponibili.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "d6cf56a8ed370fd50410b7a2caa43018f7f0d8ce8e9772f560a1604bf5bdb431"
+        }
+      ]
+    }
+  ]
+}
