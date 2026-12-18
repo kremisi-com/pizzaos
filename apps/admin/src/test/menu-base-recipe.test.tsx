@@ -17,17 +17,17 @@ function Editor() {
 
 it("seleziona più ingredienti ricercabili preservando le dosi, senza duplicati", () => {
   render(<Editor />);
-  expect(screen.getByLabelText("Unità di Pomodoro")).toHaveValue(3);
+  expect(screen.queryByLabelText("Unità di Pomodoro")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Seleziona ingredienti per Ricetta base" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "OLI" } });
   expect(screen.queryByRole("checkbox", { name: "Pomodoro" })).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "Olive" }));
-  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"mancante":null,"olive":1}');
+  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"mancante":null,"olive":null}');
   fireEvent.click(screen.getByRole("checkbox", { name: "Olive" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Olive" }));
-  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"mancante":null,"olive":1}');
+  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"mancante":null,"olive":null}');
   fireEvent.click(screen.getByRole("button", { name: "Rimuovi Ingrediente da verificare da Ricetta base" }));
-  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"olive":1}');
+  expect(screen.getByLabelText("Ricetta salvata")).toHaveTextContent('{"pomodoro":3,"olive":null}');
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "inesistente" } });
   expect(screen.getByText("Nessun ingrediente corrisponde alla ricerca.")).toBeVisible();
 });

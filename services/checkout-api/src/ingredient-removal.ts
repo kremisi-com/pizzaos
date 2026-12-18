@@ -8,7 +8,7 @@ interface Target {
   apply(replacementId: string | null): void;
 }
 
-type ConvertDose = (value: number, replacement: string) => number;
+type ConvertDose = (value: number, replacement: string, dough?: boolean) => number | null;
 
 function replaceIds(ids: string[] | undefined, ingredientId: string, replacementId: string | null) {
   return ids && [...new Set(ids.flatMap(id => id !== ingredientId ? [id] : replacementId === null ? [] : [replacementId]))];
@@ -86,7 +86,7 @@ function menuTargets(menu: MenuDraft, published: boolean, ingredientId: string, 
                 const doses = format.doughQuantities ?? {};
                 const dose = Object.hasOwn(doses, ingredientId) ? doses[ingredientId] : format.doughQuantity;
                 if (dose !== undefined && !Object.hasOwn(doses, replacementId)) {
-                  const converted = dose === null ? null : convert(dose, replacementId);
+                  const converted = dose === null ? null : convert(dose, replacementId, true);
                   if (converted !== format.doughQuantity) format.doughQuantities = { ...doses, [replacementId]: converted };
                 }
               }

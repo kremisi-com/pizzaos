@@ -54,6 +54,12 @@
 .deliveryBandRow > button { margin-bottom: 12px; }
 .deliveryBandRow input, .deliveryBandRow > button { box-sizing: border-box; height: 46px; }
 .ingredientRow { align-items: flex-end; }
+.ingredientRow label:nth-child(2) { flex: 0.55; min-width: 135px; }
+.ingredientRow label:nth-child(4) { flex: 1.2; min-width: 235px; }
+.measuredQuantity { position: relative; display: block; }
+.measuredQuantity input[type="number"] { padding-right: 48px; }
+.measuredQuantity > span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.stockEstimate { order: 1; flex-basis: 100%; }
 .ingredientRow > button { margin-bottom: 12px; }
 .ingredientTools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 24px; }
 .ingredientUsage { min-width: 0; max-width: 100%; margin: 12px 0; font-size: .86rem; }

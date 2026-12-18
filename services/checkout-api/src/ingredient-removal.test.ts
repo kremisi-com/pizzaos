@@ -66,6 +66,26 @@ describe("eliminazione ingrediente: contratto pubblico del servizio", () => {
     expect(saved.products[0].options[0]).toMatchObject({ name: "Extra", priceCents: 100, ingredients: replacement ? { zucchine: null, sale: 1 } : { sale: 1 } });
     expect(saved.products[0].options[0].ingredients).not.toHaveProperty("pomodoro");
   });
+  it("sostituisce in kg anche una vecchia dose in grammi non convertibile", async () => {
+    const f = fixture();
+    f.mutate(state => {
+      Object.assign(state.stores.roma.ingredients[0], { unit: "g" });
+      Object.assign(state.stores.roma.ingredients[1], { unit: "kg", productDose: 0.1 });
+      state.stores.roma.products[0].ingredients = { pomodoro: 0.5 };
+    });
+    await f.remove("zucchine");
+    expect(f.snapshot().stores.roma.products[0].ingredients).toEqual({ zucchine: 0.1 });
+  });
+  it("fissa la dose del sostituto prima di trasferire i riferimenti", async () => {
+    const f = fixture();
+    f.mutate(state => {
+      for (const id of ["uno", "due"]) state.stores.roma.products.push({
+        ...product(id), ingredients: { pomodoro: 10 }, options: []
+      });
+    });
+    await f.remove("zucchine");
+    expect(f.snapshot().stores.roma.ingredients.find(item => item.id === "zucchine")?.productDose).toBe(3);
+  });
   it("rimuove da pubblicato e tutte le bozze salvate, comprese quelle non attive", async () => {
     const f = fixture();
     for (const id of ["pranzo", "sera"]) {
@@ -169,8 +189,8 @@ describe("eliminazione ingrediente: contratto pubblico del servizio", () => {
     const after = await f.service.menu.workspace(operator, "roma");
     for (const menu of [after.published, ...after.drafts].filter(menu => menu.id === draft.id)) {
       expect(menu.products.find(item => item.id === "mista")?.ingredients).toEqual({ zucchine: 3, ...(residual ? { sale: 1 } : {}) });
-      expect(menu.products.find(item => item.id === "semplice")?.ingredients).toEqual({ zucchine: 2, ...(residual ? { sale: 1 } : {}) });
-      expect(menu.pizzaCatalog?.toppings.find(item => item.id === "rosso")?.ingredients).toEqual({ zucchine: 2, ...(residual ? { sale: 1 } : {}) });
+      expect(menu.products.find(item => item.id === "semplice")?.ingredients).toEqual({ zucchine: 3, ...(residual ? { sale: 1 } : {}) });
+      expect(menu.pizzaCatalog?.toppings.find(item => item.id === "rosso")?.ingredients).toEqual({ zucchine: 3, ...(residual ? { sale: 1 } : {}) });
     }
     const snapshot = f.snapshot();
     expect(() => planOrderingWrite(snapshot, snapshot)).not.toThrow();

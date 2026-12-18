@@ -201,7 +201,7 @@ describe("catalogo pizza autorevole via HTTP", () => {
   it("applica subito prezzo e dose correnti, conservando il controllo della bozza obsoleta", async () => {
     const f = fixture();
     const store = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    store.ingredients.find(({ id }) => id === "latte")!.extra = { enabled: true, priceCents: 300, dose: 2 };
+    Object.assign(store.ingredients.find(({ id }) => id === "latte")!, { productDose: 2, extra: { enabled: true, priceCents: 300, dose: 2 } });
     expect((await f.request("PUT", "/v1/pilot/stores/roma", { ...store })).statusCode).toBe(200);
     const saved = await f.save(inventoryDraft());
     expect(saved.statusCode, saved.body).toBe(200);
@@ -216,7 +216,7 @@ describe("catalogo pizza autorevole via HTTP", () => {
     expect((await f.save(candidate)).statusCode).toBe(200);
 
     const changed = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    changed.ingredients.find(({ id }) => id === "latte")!.extra = { enabled: true, priceCents: 500, dose: 4 };
+    Object.assign(changed.ingredients.find(({ id }) => id === "latte")!, { productDose: 4, extra: { enabled: true, priceCents: 500, dose: 4 } });
     expect((await f.request("PUT", "/v1/pilot/stores/roma", { ...changed })).statusCode).toBe(200);
     expect((await f.quote(active, choices)).json<IndividualQuote>().totalCents).toBe(1200);
     const blocked = await f.publish(candidate.id);
@@ -516,7 +516,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect(quote.statusCode, quote.body).toBe(200);
     expect(quote.json<IndividualQuote>().lines[0].unitCents).toBe(600);
     const current = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
-    const changed = await f.request("PUT", "/v1/pilot/stores/roma", { ...current, ingredients: current.ingredients.map((ingredient) => ingredient.id === "farina" ? { ...ingredient, stock: 1 } : ingredient) });
+    const changed = await f.request("PUT", "/v1/pilot/stores/roma", { ...current, ingredients: current.ingredients.map((ingredient) => ingredient.id === "farina" ? { ...ingredient, productDose: 2, stock: 1 } : ingredient) });
     expect(changed.statusCode, changed.body).toBe(200);
     expect((await f.quote(product)).statusCode).toBe(409);
   });
@@ -566,7 +566,7 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     const current = (await f.request("GET", "/v1/pilot/stores/roma")).json<IndividualStore>();
     const response = await f.request("PUT", "/v1/pilot/stores/roma", {
       ...current,
-      ingredients: current.ingredients.map((ingredient) => ingredient.id === "latte" ? { ...ingredient, stock, extra } : ingredient)
+      ingredients: current.ingredients.map((ingredient) => ingredient.id === "latte" ? { ...ingredient, stock, extra, productDose: extra.dose } : ingredient)
     });
     expect(response.statusCode, response.body).toBe(200);
   }
@@ -644,13 +644,13 @@ describe("classificazione ed extra comuni: contratto HTTP indipendente", () => {
     expect(quote.statusCode, quote.body).toBe(200);
     expect(quote.json<IndividualQuote>().lines[0].unitCents).toBe(750);
 
-    await configureLatte(f, { enabled: true, priceCents: 150, dose: 2 }, 2);
+    await configureLatte(f, { enabled: true, priceCents: 150, dose: 2 }, 3);
     const insufficient = await f.quote(pizza, selections);
     expect(insufficient.statusCode, insufficient.body).toBe(409);
-    await configureLatte(f, { enabled: true, priceCents: 150, dose: 2 }, 3);
+    await configureLatte(f, { enabled: true, priceCents: 150, dose: 2 }, 4);
     expect((await f.quote(pizza, selections)).statusCode).toBe(200);
 
-    await configureLatte(f, { enabled: false, priceCents: 150, dose: 2 }, 1);
+    await configureLatte(f, { enabled: false, priceCents: 150, dose: 2 }, 2);
     const activeQuote = await f.quote(pizza);
     expect(activeQuote.statusCode, activeQuote.body).toBe(200);
     const withoutExtra = { ...saved.json<MenuWorkspace>().drafts.find((entry) => entry.id === candidate.id)!, id: "pizza-senza-extra" };

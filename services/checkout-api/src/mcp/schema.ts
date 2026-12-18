@@ -44,7 +44,7 @@ const food = z.strictObject({ contains: z.array(z.string()), mayContain: z.array
 const preparation = z.enum(["in_cooking", "post_cooking", "separate"]);
 const extra = z.strictObject({ enabled: z.boolean(), priceCents: money.nullable(), dose: z.number().positive().nullable(), order: revision.optional() });
 export const ingredient = z.strictObject({
-  id, name: z.string().max(200), unit: z.enum(["kg", "g", "L", "ml", "pz"]).optional(), stock: z.number().nonnegative().nullable(),
+  id, name: z.string().max(200), unit: z.enum(["kg", "g", "L", "ml", "pz"]).optional(), stock: z.number().nonnegative().nullable(), productDose: z.number().positive().nullable().optional(),
   food: food.optional(), preparation: preparation.optional(), extra: extra.optional()
 });
 const option = z.looseObject({

@@ -128,7 +128,7 @@ Pilot extensions are public through this package entry point: `PilotAnalyticsApi
 
 `PizzaCatalog.defaults` applica standard e alternative comuni tramite `applyPizzaDefaults`. `customEnabled=false` conserva formule e collocazione sorgente ma esclude i prodotti proiettati. `PizzaFormula.extraOffer` definisce quota e percentuale senza deduzioni dal nome; `offer` legge le vecchie regole.
 
-`IndividualIngredient.extra` contiene abilitazione, prezzo e dose per aggiunta (null resta da verificare). `syncPizzaInventory` copia gli extra abilitati su tutti i gusti e le formule, indipendentemente dai precedenti flag `inventoryExtras` e `customEnabled`, con riferimenti espliciti e firma commerciale indipendente dalle scorte. Mantiene separate le ricette incluse dalle dosi degli extra. I prodotti ordinari non ereditano aggiunte. Pubblicazione e disponibilità restano responsabilità del servizio.
+`IndividualIngredient.extra` contiene abilitazione e prezzo. La dose per aggiunta coincide con productDose. `syncPizzaInventory` copia gli extra abilitati su tutti i gusti e le formule, indipendentemente dai precedenti flag `inventoryExtras` e `customEnabled`, con riferimenti espliciti e firma commerciale indipendente dalle scorte.  I prodotti ordinari non ereditano aggiunte. Pubblicazione e disponibilità restano responsabilità del servizio.
 
 Il tipo prodotto si sceglie una volta alla creazione e il servizio rifiuta riclassificazioni. Il port pubblico non espone più la conversione precedente; i test costruiscono direttamente il tipo richiesto. `PizzaTaste.customizations` conserva le scelte specifiche precedenti; le forme comuni in `menu-choice-types.ts` evitano dipendenze circolari fra identità pizza e contratti di ordinazione. Tutti i contratti restano esportati da `@pizzaos/domain`. [Specifiche e casi limite](../../.agents/product-definition/flows/menu-ordering.md).
 
@@ -177,3 +177,7 @@ Lo snapshot di una pizza nelle Box/Menu omette i metadati alimentari rimossi dai
 Le integrazioni telefoniche espongono phoneProvider, requisiti per modalità ed eventuale store. La scheda si modifica con l’ID opaco del registro. PhoneVerificationStart.storeId identifica il checkout, come nella lettura customer-contact. Il profilo omette la sede. La prova salvata resta associata all’account.
 
 RiderLoad, RiderAvailabilityChange e RiderDeparture descrivono il carico per sede, la disponibilità versionata e la conferma delle tappe selezionate dalla webapp rider.
+
+## Quantità necessaria per prodotto
+
+Magazzino gestisce `IndividualIngredient.productDose` insieme alla scorta nella stessa unità. Ogni utilizzo, anche come extra o pane dedicato, usa la dose corrente. Solo gli impasti per formato restano indipendenti. Le quantità storiche di ricette ed extra servono per inizializzare il valore più frequente. Il Menu gestisce i riferimenti e la preparazione. La stima operatore usa le porzioni intere al netto delle riserve della sede. La modifica tramite `InventoryApi` richiede valore e unità attesi, null disattiva il consumo e omissione conserva. Gli ordini già riservati mantengono le quantità originarie.

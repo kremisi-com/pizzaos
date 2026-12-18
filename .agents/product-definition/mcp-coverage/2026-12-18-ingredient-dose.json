@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Quantità necessaria per prodotto",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/catalog-form-fields.tsx",
+          "digest": "a62dd2798369f13f641668de2a18202271e119e2fdec48447619442307913c32"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-pizza-panels.tsx",
+          "digest": "0639b0ede4f1a4259d6d04cd7f23f3a1598cdc44d1c8e4ba763bb83bbca2a620"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-sandwich-panel.tsx",
+          "digest": "c3ec09add8ec20cf2dc1cbda5873180e3fc302fd1b3b894aa6792f8472a36c80"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/individual-operations.module.css",
+          "digest": "900a5cc38c532912819256c4b5ecc2e009f697267eee8986ed257d3501e1306b"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/inventory-quantities.tsx",
+          "digest": "d7e8eef485ae5abfc34691ac9231dceaa6784eea7233082932fdb9d68a9f9f27"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "a2581c16c7a23c3bf8976ba2de075db2016e3193253fcff5829d5f2931833cda"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/inventory-changes.ts",
+          "digest": "9cfbcb8bba741fa3e08e9650f690da02cdb689cee29e4494fc7dfaec7074166d"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/inventory-filters.ts",
+          "digest": "1585c068fadb4ef19fb30978d768c1361b975eb10c1d26bfd5be2e256ea92ce6"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/store-draft.ts",
+          "digest": "82b4bc17969ae67c29d9c9fc5929d2bfe29e98c4db3aa1a56ffc4b4c94150929"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "10800dadb02e6075f670e0527f070e8c20d2a51ef2177de8984d19b867597bc1"
+        },
+        {
+          "path": "packages/domain/src/inventory.ts",
+          "digest": "d73a9a075ab8a918ff639598a570867d0fea14af071c037e5c2d2c60edec6e9f"
+        },
+        {
+          "path": "packages/domain/src/pizza-catalog.ts",
+          "digest": "d8d62545f932e976a006958d8c16cb26bc2fbe9878724a62727ca2b2e893d7be"
+        },
+        {
+          "path": "packages/domain/src/product-types.ts",
+          "digest": "e812e20dd753476a2eb558c7a55a975354e4e6aa12859fab3cac973d56b936ae"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "2bc29e2de2742596530d4d664e7560e7a50fa4e38cd2a46704748001ff5b8ece"
+        },
+        {
+          "path": "services/checkout-api/src/ingredient-removal.ts",
+          "digest": "b04c1c258c26344bed25220f616c3d0bf256e21eba2fb696a69136223d2c7cf3"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-extras.ts",
+          "digest": "9f6f220080f0a46841d96ec109fda79bfc8a0cac80789a3fca1eb5c6d9c29eab"
+        },
+        {
+          "path": "services/checkout-api/src/inventory-unit.ts",
+          "digest": "ae101332d584e76d0efe329817a6d436ddd2e552c027c03c8f720ee47bd1c62e"
+        },
+        {
+          "path": "services/checkout-api/src/inventory.ts",
+          "digest": "12ada05bca35d5f01b3b2b85fd648323af5cb6fd297754eb6e8720917674ff70"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "f735db61b66f18adc257a7658a60d5aa0971c7ba35f8650e98bd1f1634411909"
+        },
+        {
+          "path": "services/checkout-api/src/product-dose.ts",
+          "digest": "5d6016787576efd52b710262985ee2128fcf916f76518c4aa9119ba0b8c1f4e7"
+        },
+        {
+          "path": "services/checkout-api/src/store-configuration-version.ts",
+          "digest": "0140e1319af178e96a4699b85220cad938986b331c39baf69835838d0fe34834"
+        },
+        {
+          "path": "services/checkout-api/src/store-profile.ts",
+          "digest": "0ec60f1f3964cf3fefeab0ef57476958b4a26ddda2ccad3776430110b5840d7c"
+        }
+      ],
+      "reason": "Magazzino gestisce la dose e la stima netta con la revisione dell’operatore. Il catalogo cliente e gli ordini MCP usano lo stesso calcolo del servizio senza esporre giacenze o dosi.",
+      "coverage": "panel",
+      "tools": []
+    },
+    {
+      "feature": "Quantità necessaria per prodotto",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/schema.ts",
+          "digest": "0ec93cea64ce43c741d9acc993872e0fe1a4ee30564a46d11506aa3f59d90e4f"
+        }
+      ],
+      "reason": "L’importazione degli ingredienti accetta la dose comune nelle nuove voci, soggetta alla stessa convalida del Magazzino.",
+      "coverage": "exposed",
+      "tools": [
+        "menu_import_preview",
+        "menu_import_apply"
+      ]
+    }
+  ]
+}

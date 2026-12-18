@@ -68,6 +68,6 @@ export function matchesInventoryFilters(ingredient: IndividualIngredient, filter
   if (filters.stock === "out" && ingredient.stock !== 0 || filters.stock === "available" && !(ingredient.stock !== null && ingredient.stock > 0)
     || filters.stock === "untracked" && ingredient.stock !== null) return false;
   if (filters.extra === "enabled" && !ingredient.extra?.enabled || filters.extra === "disabled" && ingredient.extra?.enabled) return false;
-  if (filters.extra === "incomplete" && (!ingredient.extra?.enabled || ingredient.extra.priceCents !== null && ingredient.extra.dose !== null)) return false;
+  if (filters.extra === "incomplete" && (!ingredient.extra?.enabled || ingredient.extra.priceCents !== null && ingredient.productDose != null)) return false;
   return !filters.duplicates || duplicates.has(ingredient.id);
 }

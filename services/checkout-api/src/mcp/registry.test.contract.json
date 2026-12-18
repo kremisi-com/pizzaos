@@ -5,8 +5,8 @@
     "Abbonamenti, pagamenti, coupon, campagne e statistiche"
   ],
   "publicContracts": {
-    "packages/domain/src/individual-ordering.ts": "c0a7c21e0cfb699d76f6a4291973c5592d4791e488017d100f413cf429c5dcb3",
-    "packages/domain/src/inventory.ts": "d0622d1cd9ca2da91a25d5d29be380ed089d14ec7eb8d9a9d35702bcf392c611",
+    "packages/domain/src/individual-ordering.ts": "10800dadb02e6075f670e0527f070e8c20d2a51ef2177de8984d19b867597bc1",
+    "packages/domain/src/inventory.ts": "d73a9a075ab8a918ff639598a570867d0fea14af071c037e5c2d2c60edec6e9f",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
@@ -33,8 +33,8 @@
     "inventory_import_status": "949934e723c82867db50ce8a4b21979152fa00953d839a98aa32da8f1249a6a9",
     "inventory_read": "2e06ebe93e4659f88b99304fcac33cfc4ae16d725a1156ec3692d7b0aeb8e585",
     "inventory_set_stock": "d0f68db9113a87a962b6a1537a42e48d3ea408c54cff71338fa0b0748cabb1fb",
-    "menu_import_apply": "8a31ad5cebae820a0ebfbbd1db20f1a216eb4884f14b147cd48ebf75a04b0ff1",
-    "menu_import_preview": "551941ddc2aff6cf1aeb02dcd02022c8ec1e37774edf4578c688c863c11572b8",
+    "menu_import_apply": "a1181405dea57a69dd916f7cd1df80a19377d1a3faeedd6bb4663c4f60419e47",
+    "menu_import_preview": "36f2e2c1af00b9afcdc6dc3c75f7339a55328636f07cbc58e282d62e8040cc76",
     "menu_import_status": "6ec10d6003c4cbb19f105d6d4822e8ca7b2bec7a3b1279facbd679beeebce0b5",
     "menu_photo_apply": "f043b89c684892d817ef62a660e297da1dbad8d0cb85469bdaee6d6ced98a26e",
     "menu_publication_preview": "218599009ace6cbb9d1f7110bc7dd4655f17c0157fd5fca27a0280d8d30dd98f",

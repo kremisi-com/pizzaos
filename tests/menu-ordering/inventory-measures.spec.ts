@@ -13,6 +13,11 @@ test("converte la scorta e la dose nel magazzino e le conserva alla riapertura",
   let response = save();
   await unit.selectOption("kg");
   expect((await response).ok()).toBe(true);
+  const dose = page.getByLabel("Quantità necessaria per prodotto Impasto", { exact: true });
+  await dose.fill("0.1");
+  response = save();
+  await dose.blur();
+  expect((await response).ok()).toBe(true);
   await stock.fill("4.125");
   response = save();
   await stock.blur();
@@ -23,5 +28,7 @@ test("converte la scorta e la dose nel magazzino e le conserva alla riapertura",
   await expect(stock).toHaveValue("4125");
   await page.reload();
   await expect(unit).toHaveValue("g");
+  await expect(dose).toHaveValue("100");
+  await expect(page.getByText("Scorta disponibile per circa 41 prodotti", { exact: true })).toBeVisible();
   await expect(stock).toHaveValue("4125");
 });

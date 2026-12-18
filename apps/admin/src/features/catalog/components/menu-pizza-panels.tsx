@@ -61,12 +61,12 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
       removeIngredient(ingredient.id);
       return;
     }
-    const existing = candidates.find(item => item.ingredients[ingredient.id] === 1);
+    const existing = candidates[0];
     const preferredId = `ingredient:${ingredient.id}`;
     const id = existing?.id ?? (catalog.toppings.some(item => item.id === preferredId) ? `ingredient:${crypto.randomUUID()}` : preferredId);
     const nextCatalog = existing ? catalog : { ...catalog, toppings: [...catalog.toppings, {
       id, name: ingredient.name, description: "", priceCents: ingredient.extra?.priceCents ?? 0,
-      available: true, category: "Extra", ingredients: { [ingredient.id]: 1 }, food: ingredient.food
+      available: true, category: "Extra", ingredients: { [ingredient.id]: ingredient.productDose ?? null }, food: ingredient.food
     }] };
     update({ includedToppingIds: checked ? [...taste.includedToppingIds, id] : taste.includedToppingIds.filter(value => value !== id) }, nextCatalog);
   }
@@ -91,21 +91,6 @@ export function PizzaTastePanel({ storeId, draft, taste, ingredients, onChange, 
           onChange={value => update({ ingredientPreparation: { ...taste.ingredientPreparation, [id]: value } })}
           removeLabel={`Rimuovi ${name} dagli ingredienti`} onRemove={() => removeIngredient(id)} />;
       }))}</div>}
-      {included.flatMap((item, position) => Object.entries(item.ingredients).map(([id, value]) => {
-        const ingredient = ingredients.find(entry => entry.id === id);
-        return <div key={taste.id + ":" + position + ":" + id} className={styles.row}>
-          <DoseField label={`Unità di ${ingredient?.name ?? item.name}`} unit={ingredient?.unit} value={value}
-            onChange={dose => {
-              const shared = item.inventoryIngredientId || catalog.formulas.some(entry => entry.includedToppingIds?.includes(item.id)) || catalog.tastes.some(other => other.id !== taste.id && other.includedToppingIds.includes(item.id))
-                || [...catalog.tastes, ...catalog.formulas].some(entry => entry.toppingIds.includes(item.id));
-              const nextId = shared ? "recipe:" + crypto.randomUUID() : item.id;
-              const next = { ...item, id: nextId, ingredients: { ...item.ingredients, [id]: dose } };
-              if (shared) delete next.inventoryIngredientId;
-              update({ includedToppingIds: taste.includedToppingIds.map(key => key === item.id ? nextId : key) },
-                { ...catalog, toppings: shared ? [...catalog.toppings, next] : catalog.toppings.map(entry => entry.id === item.id ? next : entry) });
-            }} />
-        </div>;
-      }))}
       {open && <div className={styles.ingredientOptions}>
         <label><span className={styles.screenReaderOnly}>Cerca ingrediente</span><input type="search" placeholder="Cerca ingrediente…" value={search} onChange={event => setSearch(event.target.value)} /></label>
         {ingredients.filter(item => item.name.toLocaleLowerCase("it-IT").includes(search.toLocaleLowerCase("it-IT"))).map(ingredient => {

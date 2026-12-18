@@ -1,6 +1,6 @@
 import { changeInventoryUnit } from "./inventory-unit";
 import { inventoryPlan, type InventoryInput } from "./inventory-import";
-import { addQuantity, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
+import { addQuantity, compatibleUnits, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
 import { checkEdit, withoutOrder, extraProduction, editImpact, applyOperatorEdit } from "./operator-edit";
 import type { OperatorOrderInput, OperatorOrderPreview } from "@pizzaos/domain";
 import { lookupOperatorContact } from "./operator-contact";
@@ -12,7 +12,7 @@ import type { DeliveryOrderingState } from "./delivery/delivery-service";
 import { rebalanceReady, assignReadyOrder, createOperationalBoardService, operationalOrderView } from "./operational-board";
 import { isStoreClientPalette } from "./store-client-palette";
 import { activationIn, activatedProducts, activePublicOffer, cartOfferPrincipals, offerCollection, offerPublicationImpact, promotionBasePrice, suspendInvalidOffers, validateOfferLines } from "./store-promotions/state";
-import { applyInventoryMutation, validateInventoryMutation } from "./inventory";
+import { applyInventoryMutation, validateInventoryMutation, validateProductDose } from "./inventory";
 import { preparationIngredientIds, validateIngredientPreparation } from "./ingredient-preparation";
 import { applyPublishedSuggestions, validatePublishedSuggestions } from "./published-product-suggestions";
 import { ensureMenuChangesApplied, updateMenuSource } from "./published-menu";
@@ -25,6 +25,7 @@ import { assertIndividualCartState } from "./group/group-service";
 import { applyPriceCatalog, linePrices, lockedLinePrice, newPriceWindow, priceTokenValid, priceView, priceWindowKey, PRICE_EXTENSION_MS, rememberFirstOffer, reviewPriceLine } from "./cart-prices";
 import type { PriceCatalog, PriceWindow } from "./cart-prices";
 import { applyOperatorDispatch, readOperatorDispatch } from "./delivery/delivery-service";
+import { inventoryWithDoses, withProductDoses } from "./product-dose";
 import { inventoryExtraProducts } from "./inventory-extras";
 import { catalogBundleAvailable } from "./catalog-bundle-availability";
 import { normalizeProductTypes, validateImmutableProductTypes, validateMealSelections, validateProductType } from "./product-types";
@@ -179,6 +180,7 @@ export function validateStoreConfiguration(store: IndividualStore, allowIncomple
   for (const ingredient of store.ingredients) {
     if (!record(ingredient)) fail("invalid_input", "Ingrediente non valido.");
     identifier(ingredient.id); text(ingredient.name); if (ingredient.stock !== null && !isQuantity(ingredient.stock)) invalid("Scorta non valida.");
+    if (ingredient.productDose !== undefined) validateProductDose(ingredient.productDose, invalid);
     if (ingredient.unit !== undefined && !isMeasureUnit(ingredient.unit)) invalid("Unità non valida.");
     if (ingredient.preparation !== undefined && !isIngredientPreparation(ingredient.preparation)) invalid("Preparazione ingrediente non valida.");
     if (ingredient.food !== undefined) validateMenuFood(ingredient.food, invalid);
@@ -426,6 +428,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     validateDraftHeader(input, invalid);
     if (input.id === current.published.id) invalid("Duplica il menu pubblicato per modificarlo.");
     validateImmutableProductTypes(input, current, invalid);
+    store = { ...store, ingredients: inventoryWithDoses(store) };
     let draft = preparePizzaMenu(input, new Set(store.ingredients.map(item => item.id)), invalid, false, store.ingredients);
     draft = prepareSandwichMenu(draft, store.ingredients, invalid);
     validateStoreConfiguration({ ...store, products: draft.products }, true);
@@ -435,6 +438,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     return draft;
   }
   function preparePublishedDraft(store: IndividualStore, input: MenuDraft) {
+    store = { ...store, ingredients: inventoryWithDoses(store) };
     let draft = preparePizzaMenu(input, new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
     draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
     validateStoreConfiguration({ ...store, products: draft.products });
@@ -569,7 +573,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (grant && containsGoldenProduct(store.products, grant.products.map(product => product.id))) {
         fail("product_unavailable", "Un prodotto del carrello non è disponibile. Controlla le tue scelte.");
       }
-      const configuredProducts = activatedProducts(state, storeId, line, products);
+      const configuredProducts = grant ? withProductDoses(store, activatedProducts(state, storeId, line, products)) : products;
       const product = configuredProducts.find(item => item.id === line.productId);
       if (!product?.available || !grant && standalone && !standalone.has(product.id)) {
         availabilityLine.unavailable = true;
@@ -1070,7 +1074,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     void pendingCopySetup;
     void operationalSettings;
     if (operatorView) {
-      const operatorStore = { ...visible, openingHours: store.orderSchedule?.days.map(day => ({
+      const operatorStore = { ...visible, ingredients: inventoryWithDoses(visible), reservedIngredients: ingredientsReserved(state, store.id), openingHours: store.orderSchedule?.days.map(day => ({
         weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
       })), configurationRevision: storeConfigurationVersion(store) };
       return store.orderSchedule ? {
@@ -1692,6 +1696,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         delete saved.protectedOrderDates;
         delete saved.configurationRevision;
+        delete saved.reservedIngredients;
         delete saved.openingHours;
         state.stores[input.id] = saved;
         if (existing && !existing.menu && JSON.stringify(existing.products) !== JSON.stringify(saved.products)) {
@@ -1987,7 +1992,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return transact(state => {
           const store = getStore(state, storeId);
           operator(state, user, storeId);
-          const ingredients = applyInventoryMutation(store.ingredients, mutation, invalid,
+          const ingredients = applyInventoryMutation(inventoryWithDoses(store), mutation, invalid,
             message => fail("revision_conflict", message), message => fail("not_found", message));
           const reserved = ingredientsReserved(state, storeId);
           for (const ingredient of ingredients) {
@@ -2001,7 +2006,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (mutation.expectedRevision !== storeConfigurationVersion(store)) fail("revision_conflict", "Magazzino modificato. Rileggi prima di cambiare unità.");
             const current = copy(workspace(state, store));
             for (const update of changes) {
-              if (update.changes.stock || update.changes.extra) invalid("Salva il cambio di unità separatamente.");
+              if (update.changes.stock || update.changes.productDose || update.changes.extra) invalid("Salva il cambio di unità separatamente.");
               if (reserved[update.ingredientId] > 0) fail("inventory_changed", "Ingrediente riservato da ordini in corso.");
               const unit = update.changes.unit!;
               changeInventoryUnit(ingredients.find(item => item.id === update.ingredientId)!, unit.expected, unit.value, [current.published, ...current.drafts], invalid);
@@ -2096,9 +2101,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if ((ingredientsReserved(state, storeId)[ingredientId] ?? 0) > 0) {
             fail("inventory_changed", "L’ingrediente è impegnato in ordini in corso. Completa o annulla gli ordini prima di eliminarlo.");
           }
-          const sources = ingredientRemovalSources(current, ingredientId, (value, replacementId) => {
+          const inventory = inventoryWithDoses(store);
+          const sources = ingredientRemovalSources(current, ingredientId, (value, replacementId, dough) => {
             const from = plan.ingredient.unit ?? "pz";
-            const to = store.ingredients.find(item => item.id === replacementId)?.unit ?? "pz";
+            const replacement = inventory.find(item => item.id === replacementId);
+            const to = replacement?.unit ?? "pz";
+            if (!dough && compatibleUnits(from, to)) return replacement?.productDose ?? null;
             return convertQuantity(value, from, to) ?? invalid("Scegli un sostituto con unità compatibile e dose rappresentabile.");
           });
           const choices = new Map<string, string | null>();
@@ -2119,7 +2127,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
             if (replacementId === null && target.view.replacementOnly) invalid("Gli impasti richiedono un ingrediente sostitutivo.");
             target.apply(replacementId);
           }
-          const ingredients = store.ingredients.filter(item => item.id !== ingredientId);
+          const ingredients = inventory.filter(item => item.id !== ingredientId);
           const ids = new Set(ingredients.map(item => item.id));
           const next = { ...store, ingredients };
           const menus = sources.menus.map((menu, index) => {
@@ -2214,7 +2222,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const source = updateMenuSource(current.published, mutation);
           validateDraftHeader(source, invalid);
           validateImmutableProductTypes(source, current, invalid);
-          const synchronized = preparePizzaMenu(source, new Set(store.ingredients.map(item => item.id)), invalid, false, store.ingredients);
+          const synchronized = preparePizzaMenu(source, new Set(store.ingredients.map(item => item.id)), invalid, false, inventoryWithDoses(store));
           const next = preparePublishedDraft(store, synchronized);
           ensureMenuChangesApplied(next, mutation);
           const previousCatalog = current.published.pizzaCatalog;
@@ -2225,8 +2233,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const { products, ...published } = next;
           const impact = offerPublicationImpact(state, storeId, published.id, { menu: published, products });
           if (impact.promotions.length) invalid(`Correggi o sospendi le promozioni prima di salvare il menu: ${impact.promotions.map(item => item.title).join(", ")}.`);
+          store.ingredients = inventoryWithDoses(store);
           store.menu = copy(published);
           store.products = copy(products);
+          store.ingredients = inventoryWithDoses(store);
           saveMenuWorkspace(state, storeId, current, current.drafts);
           return copy(workspace(state, store));
         }, { kind: "store", operation: "update-published", storeId, actorId: actor?.id, actorEmail: actor?.email });
@@ -2264,7 +2274,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           operator(state, actor, storeId); identifier(draftId);
           const store = getStore(state, storeId); const current = workspace(state, store); menuRevision(current, revision);
           let draft = current.drafts.find(item => item.id === draftId); if (!draft) fail("not_found", "Bozza del menu non trovata.");
-          draft = preparePizzaMenu(syncPizzaInventory(draft, store.ingredients), new Set(store.ingredients.map(item => item.id)), invalid, true, store.ingredients);
+          const inventory = inventoryWithDoses(store);
+          draft = preparePizzaMenu(syncPizzaInventory(draft, inventory), new Set(inventory.map(item => item.id)), invalid, true, inventory);
           draft = prepareSandwichMenu(draft, store.ingredients, invalid, true);
           return offerPublicationImpact(state, storeId, draftId, { menu: draft, products: normalizeProductTypes(draft, store.ingredients).products });
         }, { kind: "store", operation: "workspace", storeId, actorId: actor?.id, actorEmail: actor?.email });
@@ -2283,8 +2294,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           const { products, ...menu } = copy(draft);
           const impact = offerPublicationImpact(state, storeId, draftId, { menu, products });
           if ((impact.promotions.length > 0 || promotionRevision !== undefined) && promotionRevision !== impact.promotionRevision) fail("revision_conflict", "Le promozioni coinvolte sono cambiate: riapri la conferma di pubblicazione.");
+          store.ingredients = inventoryWithDoses(store);
           store.menu = menu;
           store.products = products;
+          store.ingredients = inventoryWithDoses(store);
           suspendInvalidOffers(state, storeId);
           const drafts = current.drafts.filter(item => item.id !== draftId);
           if (current.published.products.length) drafts.push(current.published);

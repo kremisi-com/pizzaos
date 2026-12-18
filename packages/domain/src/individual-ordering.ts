@@ -23,7 +23,7 @@ export interface IndividualAvailability {
 /** null means stock is not tracked; zero means explicitly exhausted. */
 export interface IndividualIngredient {
   unit?: import("./measure").MeasureUnit;
-  id: string; name: string; stock: number | null; food?: MenuFoodInformation;
+  id: string; name: string; stock: number | null; productDose?: number | null; food?: MenuFoodInformation;
   preparation?: import("./ingredient-preparation").IngredientPreparation;
   /** Current warehouse extra configuration, projected into the public menu without publication.
    * order is a nonnegative integer; omitted positions follow configured positions, with ID as tie-breaker. */
@@ -167,6 +167,8 @@ export interface IndividualStore {
   timeZone?: string;
   contactEmail?: string; contactPhone?: string;
   deliveryBands: { upToKm: number; feeCents: number; minimumCents: number }[];
+  /** Operator-only snapshot, excluded from configuration writes. */
+  reservedIngredients?: Record<string, number>;
   ingredients: IndividualIngredient[]; products: IndividualProduct[]; slots: IndividualSlot[];
   /** Operator-only settings. Omit when updating other settings. */
   /** Read-only checkout projection. No staffing or other customer data. */

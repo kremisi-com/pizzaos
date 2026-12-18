@@ -17,9 +17,9 @@ test("salva gli extra del Magazzino quando il campo perde il focus", async ({ co
   const enabled = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
   await page.getByLabel("Possibile extra Impasto", { exact: true }).check();
   expect((await enabled).ok()).toBe(true);
-  for (const label of ["Prezzo extra Impasto in euro", "Dose per aggiunta Impasto"]) {
+  for (const label of ["Prezzo extra Impasto in euro", "Quantità necessaria per prodotto Impasto"]) {
     const field = page.getByLabel(label, { exact: true });
-    await field.fill("1");
+    await field.fill(label.startsWith("Prezzo") ? "1" : "2");
     const savedExtra = page.waitForResponse(response => response.request().method() === "PUT" && response.url().endsWith("/stores/roma/inventory"));
     await page.getByRole("heading", { name: "Magazzino ingredienti", exact: true }).click();
     const response = await savedExtra;
@@ -27,7 +27,8 @@ test("salva gli extra del Magazzino quando il campo perde il focus", async ({ co
   }
   await page.reload();
   await expect(page.getByLabel("Prezzo extra Impasto in euro", { exact: true })).toHaveValue("1");
-  await expect(page.getByLabel("Dose per aggiunta Impasto", { exact: true })).toHaveValue("1");
+  await expect(page.getByLabel("Quantità necessaria per prodotto Impasto", { exact: true })).toHaveValue("2");
+  await expect(page.getByText("Scorta disponibile per circa 7 prodotti", { exact: true })).toBeVisible();
 });
 
 test("mostra subito gli extra con scorta ignota o positiva e nasconde lo zero", async ({ browser, context, page }) => {

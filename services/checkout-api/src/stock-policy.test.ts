@@ -60,6 +60,19 @@ describe("politica delle scorte", () => {
     await expect(service.quote(cart, customer)).rejects.toThrow();
   });
 
+  it("converte la dose unica anche quando dosi obsolete non sono rappresentabili", async () => {
+    const { service, state } = setup(1000);
+    Object.assign(state().stores.store.ingredients[0], { unit: "g", productDose: 100, extra: { enabled: true, dose: 0.5, priceCents: 50 } });
+    state().stores.store.products[0].ingredients.ingredient = 0.5;
+    const current = await service.catalog("store", operator);
+    const saved = await service.inventory!.save(operator, "store", {
+      expectedRevision: current.configurationRevision, creations: [],
+      updates: [{ ingredientId: "ingredient", changes: { unit: { expected: "g", value: "kg" } } }]
+    });
+    expect(saved.ingredients[0]).toMatchObject({ stock: 1, productDose: 0.1, unit: "kg" });
+    expect(saved.products[0].ingredients.ingredient).toBe(0.1);
+  });
+
   it("converte giacenza e dosi insieme e blocca una conversione con riserve", async () => {
     const { service, state } = setup(4);
     state().stores.store.ingredients[0].unit = "kg";

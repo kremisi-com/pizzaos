@@ -187,3 +187,18 @@ describe("filtri magazzino", () => {
     expect(screen.getByLabelText("Disponibilità")).toHaveValue("all");
   });
 });
+
+it("stima porzioni intere al netto delle riserve e mostra la stessa unità per entrambi i campi", () => {
+  const store = fixture();
+  store.reservedIngredients = { used: 0.1 };
+  Object.assign(store.ingredients[1], { unit: "kg", stock: 0.4, productDose: 0.1 });
+  setup(store);
+  const dose = screen.getByLabelText("Quantità necessaria per prodotto POMODORO");
+  expect(dose.parentElement).toHaveTextContent("kg");
+  expect(screen.getByLabelText("Scorta POMODORO").parentElement).toHaveTextContent("kg");
+  expect(screen.getByText(/Scorta disponibile per circa/)).toHaveTextContent("3 prodotti");
+  fireEvent.change(dose, { target: { value: "0.2" } });
+  expect(screen.getByText(/Scorta disponibile per circa/)).toHaveTextContent("1 prodotto");
+  fireEvent.change(dose, { target: { value: "" } });
+  expect(screen.queryByText(/Scorta disponibile per circa/)).toBeNull();
+});

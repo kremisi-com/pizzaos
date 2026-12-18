@@ -8,7 +8,7 @@ export function withIngredientFood(store: IndividualStore): IndividualStore {
 }
 
 function metadata(key: keyof IndividualStore, store: IndividualStore): boolean {
-  return ["configurationRevision", "protectedOrderDates", "openingHours"].includes(key) || key === "slots" && Boolean(store.orderSchedule);
+  return ["reservedIngredients", "configurationRevision", "protectedOrderDates", "openingHours"].includes(key) || key === "slots" && Boolean(store.orderSchedule);
 }
 
 function field(store: IndividualStore, key: keyof IndividualStore): unknown {
@@ -43,10 +43,14 @@ export function reconcileStoreChanges(current: IndividualStore, original: Indivi
     const mutation = inventoryChanges(original, draft);
     for (const update of mutation.updates) {
       const item = current.ingredients.find(ingredient => ingredient.id === update.ingredientId);
-      for (const key of ["name", "stock", "unit", "preparation", "food", "extra"] as const) {
+      for (const key of ["name", "stock", "productDose", "unit", "preparation", "food", "extra"] as const) {
         const change = update.changes[key];
         if (!change) continue;
         let value: unknown = item?.[key];
+        if (key === "productDose" && item) {
+          if ((item.unit ?? "pz") !== (update.expectedUnit ?? "pz")) return { kind: "conflict", error: storeConflict() };
+          value ??= null;
+        }
         if (key === "unit" && item) value ??= "pz";
         if (key === "preparation" && item) value ??= "in_cooking";
         if (key === "food" && item) value ??= { contains: [], mayContain: [] };
