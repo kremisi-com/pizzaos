@@ -14,7 +14,7 @@
         },
         {
           "path": "apps/admin/src/features/catalog/components/menu-sandwich-panel.tsx",
-          "digest": "f676a2558f3adf54a02f64915a4f7b37cb2f76fb59dd1698d15f1a6cbe7959e3"
+          "digest": "c3ec09add8ec20cf2dc1cbda5873180e3fc302fd1b3b894aa6792f8472a36c80"
         },
         {
           "path": "apps/admin/src/features/individual-ordering/components/individual-operations.module.css",
@@ -78,11 +78,11 @@
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "a18cb3fd6ca5b64d8232cfd99584dbf093f72be3852398eb880c3cda9ef712a3"
+          "digest": "53b2d37e577f9b3592ceed9f862c45786e1702c484762780d1d4e5b2288c4c1d"
         },
         {
           "path": "services/checkout-api/src/product-dose.ts",
-          "digest": "10e80ca5b164b82234ad81680d4d9091b6e0c70f1eed6e2f9acb854a920835dc"
+          "digest": "5d6016787576efd52b710262985ee2128fcf916f76518c4aa9119ba0b8c1f4e7"
         },
         {
           "path": "services/checkout-api/src/store-configuration-version.ts",

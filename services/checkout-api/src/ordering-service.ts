@@ -2228,6 +2228,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           store.ingredients = inventoryWithDoses(store);
           store.menu = copy(published);
           store.products = copy(products);
+          store.ingredients = inventoryWithDoses(store);
           saveMenuWorkspace(state, storeId, current, current.drafts);
           return copy(workspace(state, store));
         }, { kind: "store", operation: "update-published", storeId, actorId: actor?.id, actorEmail: actor?.email });
@@ -2288,6 +2289,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           store.ingredients = inventoryWithDoses(store);
           store.menu = menu;
           store.products = products;
+          store.ingredients = inventoryWithDoses(store);
           suspendInvalidOffers(state, storeId);
           const drafts = current.drafts.filter(item => item.id !== draftId);
           if (current.published.products.length) drafts.push(current.published);

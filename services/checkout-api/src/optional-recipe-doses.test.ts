@@ -41,6 +41,15 @@ async function publish(f: ReturnType<typeof setup>, products = f.state().stores.
   return f.service.menu.publish(operator, "store", saved.revision, draft.id);
 }
 
+it("inizializza le voci precedenti senza dosi al primo menu e rispetta null esplicito", async () => {
+  const f = setup(100);
+  const store = f.state().stores.store;
+  store.ingredients.push({ id: "salsa", name: "Salsa", stock: 5, productDose: null });
+  await publish(f, [{ ...store.products[0], ingredients: { ingredient: 10, salsa: 1 } }]);
+  const current = await f.service.catalog("store", operator);
+  expect(current.ingredients.map(item => item.productDose)).toEqual([10, null]);
+});
+
 it("sceglie la dose più frequente e conserva il valore anche dopo un cambio del menu", async () => {
   const f = setup(100);
   const store = f.state().stores.store;
@@ -178,13 +187,14 @@ describe("dosi facoltative nel servizio autorevole", () => {
     expect(f.state().stores.store.ingredients[0].stock).toBe(1);
   });
 
-  it.each([null, 5])("il prodotto legacy combina dose base %s ed extra dello stesso ingrediente senza consumo fittizio", async baseDose => {
-    const f = setup(1, "disable");
+  it.each([null, 5])("il prodotto legacy con dose base %s e aggiunta usa due volte la dose nota", async baseDose => {
+    const f = setup(11, "disable");
     const store = await f.service.catalog("store", operator);
     await f.service.saveStore(operator, { ...store, products: store.products.map(product => ({
       ...product, ingredients: { ingredient: baseDose },
       options: [{ id: "extra", name: "Extra", priceCents: 100, ingredients: { ingredient: baseDose === null ? 5 : null } }],
     })) });
+    expect((await f.service.catalog("store", operator)).ingredients[0].productDose).toBe(5);
     expect((await f.service.catalog("store", operator)).products[0].groups).toBeUndefined();
     const selected = { ...cart, lines: [{ ...cart.lines[0], optionIds: ["extra"] }] };
     const quote = await f.service.quote(selected, customer);

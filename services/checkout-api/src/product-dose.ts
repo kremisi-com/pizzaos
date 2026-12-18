@@ -32,7 +32,7 @@ export function inventoryWithDoses(store: IndividualStore): IndividualIngredient
     if (item.extra?.enabled) observe({ [item.id]: item.extra.dose });
     const doses = counts.get(item.id);
     const productDose = doses ? [...doses].sort((a, b) => b[1] - a[1])[0][0] : null;
-    return { ...item, productDose };
+    return productDose === null ? item : { ...item, productDose };
   });
 }
 

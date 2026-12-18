@@ -52,7 +52,7 @@ export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }:
         <label>Descrizione pane<textarea maxLength={1000} value={bread.description}
           onChange={event => changeBread(bread.id, { description: event.target.value })} /></label>
         <InventoryComponentSelect name={bread.name} value={bread.inventoryIngredientId} ingredients={ingredients}
-          onChange={inventoryIngredientId => changeBread(bread.id, { inventoryIngredientId: inventoryIngredientId ?? "" })} />
+          onChange={inventoryIngredientId => changeBread(bread.id, { inventoryIngredientId: inventoryIngredientId ?? "", dose: ingredients.find(item => item.id === inventoryIngredientId)?.productDose ?? null })} />
         <label className={styles.check}><input type="checkbox" checked={bread.available}
           onChange={event => changeBread(bread.id, { available: event.target.checked })} />Disponibile</label>
         <Button type="button" variant="ghost" aria-label={`Rimuovi pane ${bread.name}`} onClick={() => update({ ...catalog,
@@ -62,7 +62,7 @@ export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }:
       </div>)}
       <Button type="button" variant="ghost" onClick={() => {
         const bread: SandwichBread = { id: crypto.randomUUID(), name: "Nuovo pane", description: "", priceCents: standard?.priceCents ?? 0,
-          available: true, inventoryIngredientId: "" };
+          available: true, inventoryIngredientId: "", dose: null };
         update({ ...catalog, breads: [...catalog.breads, bread], standardBreadId: catalog.standardBreadId || bread.id });
       }}>+ Aggiungi pane</Button>
       <p className={styles.small}>Una unità di Magazzino per il pane selezionato. Il prezzo del panino comprende il pane standard; le alternative applicano la differenza.</p>
