@@ -124,6 +124,29 @@ export function MenuDraftEditor({ draft: sourceDraft, storeId, ingredients, onCh
   }
   const detail = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
+    const panel = detail.current;
+    const main = panel?.closest("main");
+    const workspace = panel?.parentElement;
+    if (!panel || !main || !workspace || typeof ResizeObserver === "undefined") return;
+
+    // The header can still be visible before the panel reaches its sticky position.
+    const measure = () => {
+      const bounds = main.getBoundingClientRect();
+      const remaining = bounds.bottom - Math.max(bounds.top, workspace.getBoundingClientRect().top);
+      panel.style.setProperty("--menu-detail-space", `${remaining}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    const catalog = panel.closest(`.${styles.catalogPage}`);
+    if (catalog) observer.observe(catalog);
+    main.addEventListener("scroll", measure);
+    measure();
+    return () => {
+      main.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+  useLayoutEffect(() => {
     if (!initialProductId) return;
     detail.current?.focus();
     detail.current?.scrollIntoView?.({ block: "start" });
