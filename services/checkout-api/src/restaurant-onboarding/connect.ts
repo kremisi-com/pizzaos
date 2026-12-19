@@ -38,6 +38,37 @@ async function saveAccount(connection: PoolClient, row: RegistrationRow, account
 
 const creationWindow = 23 * 60 * 60 * 1000;
 const firstAttemptLease = 30_000; // Longer than the transaction timeout.
+const correctedPrefix = "create:transfers:";
+
+async function createAccount(stripe: Stripe, row: RegistrationRow, environment: RestaurantStripeConfiguration["environment"]) {
+  const corrected = row.oauth_state?.startsWith(correctedPrefix);
+  if (corrected && environment !== "test") throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
+  const idempotencyKey = corrected ? `pizzaos-connect-transfers:${row.id}` : `pizzaos-connect-account:${row.id}`;
+  const params: Stripe.AccountCreateParams = {
+    email: row.owner_email, country: "IT",
+    controller: { losses: { payments: "stripe" }, fees: { payer: "account" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
+    capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+    business_profile: { name: row.details.restaurantName },
+    metadata: { pizzaosRegistration: row.id }
+  };
+  try {
+    return await stripe.accounts.create(params, { idempotencyKey });
+  } catch (conflict) {
+    if (corrected || environment !== "test" || !(conflict instanceof Stripe.errors.StripeIdempotencyError)
+      || conflict.statusCode !== 400) throw conflict;
+    // A mismatch alone says nothing about whether the original request succeeded.
+    // Reproduce its exact body under the same key before considering a new one.
+    try {
+      return await stripe.accounts.create({ ...params, capabilities: { card_payments: { requested: true } } }, { idempotencyKey });
+    } catch (original) {
+      if (original instanceof Stripe.errors.StripeInvalidRequestError && original.statusCode === 400 &&
+        original.headers?.["idempotent-replayed"] === "true" &&
+        original.message === "Accounts do not currently support `card_payments` without `transfers`.") return null;
+      // Do not let a failed replay clear the reservation as a fresh validation failure.
+      throw conflict;
+    }
+  }
+}
 
 export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined, integrations?: PlatformIntegrationService) {
   function configured() {
@@ -83,30 +114,31 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
         return { registration: row.id, reservation: creating ? row.oauth_state : attempt };
       });
       if (start.url) return { url: start.url };
-      const result = await inTransaction(pool, async connection => {
+      const resolveAccount = (reservation: string | null | undefined) => inTransaction(pool, async connection => {
         const row = await lockStore(connection, actor, storeId);
         const { rows: [clock] } = await connection.query<{ now: Date }>("SELECT clock_timestamp() AS now");
         const remaining = (row.oauth_expires_at?.getTime() ?? 0) - clock.now.getTime();
-        const first = row.oauth_state === attempt;
+        const first = row.oauth_state === attempt || row.oauth_state === correctedPrefix + attempt;
         const firstWindow = remaining > creationWindow - firstAttemptLease;
         // Only the original request can rule out a prior ambiguous create.
         if (row.id !== start.registration || (!row.connect_account_id &&
-          (row.oauth_state !== start.reservation || remaining <= 0 || first !== firstWindow))) {
+          (row.oauth_state !== reservation || remaining <= 0 || first !== firstWindow))) {
           throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
         }
         let account: Stripe.Account;
         if (row.connect_account_id) account = await stripe.accounts.retrieve(row.connect_account_id);
         else {
           try {
-            account = await stripe.accounts.create({
-              email: row.owner_email, country: "IT",
-              controller: { losses: { payments: "stripe" }, fees: { payer: "account" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
-              capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-              business_profile: { name: row.details.restaurantName },
-              metadata: { pizzaosRegistration: row.id }
-            }, { idempotencyKey: `pizzaos-connect-account:${row.id}` });
+            const created = await createAccount(stripe, row, configuration?.environment);
+            if (!created) {
+              // Commit the choice before the corrected POST, including on a lost response.
+              const next = correctedPrefix + reservation;
+              await connection.query("UPDATE pizzaos_restaurant_onboarding SET oauth_state=$2 WHERE id=$1", [row.id, next]);
+              return { next };
+            }
+            account = created;
           } catch (error) {
-            if (!first || !(error instanceof Stripe.errors.StripeInvalidRequestError)
+            if (row.oauth_state !== attempt || !(error instanceof Stripe.errors.StripeInvalidRequestError)
               || error.statusCode !== 400) throw error;
             await connection.query("UPDATE pizzaos_restaurant_onboarding SET oauth_state=NULL,oauth_expires_at=NULL WHERE id=$1", [row.id]);
             return { error };
@@ -126,7 +158,10 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
         await saveAccount(connection, row, account);
         return { accountId: account.id };
       });
+      const initial = await resolveAccount(start.reservation);
+      const result = initial.next ? await resolveAccount(initial.next) : initial;
       if (result.error) throw result.error;
+      if (!result.accountId) throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
       const link = await stripe.accountLinks.create({ account: result.accountId, type: "account_onboarding", refresh_url: path, return_url: path });
       return { url: link.url };
     },

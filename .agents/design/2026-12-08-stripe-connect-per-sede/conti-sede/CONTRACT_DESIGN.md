@@ -37,3 +37,9 @@ Accettazione critica con Stripe simulato e PostgreSQL locale. Un nuovo conto tes
 ### Dipendenza della capacità carta
 
 Regressione critica rilevata su Stripe Acacia nel pilota. La creazione deve richiedere insieme card_payments e transfers. Verificare il corpo HTTP effettivo anche dopo un rifiuto 400 e un nuovo tentativo sulla stessa sede. Nessun movimento di fondi, nuovo endpoint di pagamento, aggiornamento del conto esistente o cambio della chiave di idempotenza. Satispay resta una richiesta separata in test.
+
+### Ripresa dopo il rifiuto della richiesta senza transfers
+
+Rischio critico per la creazione di conti. Si mantiene POST connect new del titolare di una sede predisposta. Solo per sandbox senza conto, entro la prenotazione e sotto lock, dopo il conflitto di idempotenza Stripe sui parametri correnti si verifica la risposta della richiesta precedente con parametri originari e medesima chiave. Se ritorna un conto si usa solo quello. Se Stripe conferma l'esatto 400 per transfers mancante con `Idempotent-Replayed: true`, registrare in modo durevole il passaggio a una sola chiave corretta prima di usarla. Nessun reset della scadenza. Nessun passaggio per errori diversi, risposte incerte, scadenza o produzione.
+
+Accettazione pubblica con Stripe simulato. Il titolare già bloccato riprende dalla sede senza intervento manuale. Un timeout durante il recupero non autorizza una nuova chiave. Una risposta persa dopo la creazione corretta permette di riprendere solo con quella chiave. Doppio clic e cambio di titolare non consentono sostituzioni. OAuth, conti esistenti, capacità facoltativa e incassi restano invariati.
