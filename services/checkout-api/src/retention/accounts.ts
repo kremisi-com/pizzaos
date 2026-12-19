@@ -102,7 +102,7 @@ export async function notify(pool: Pool, notices: Notice[], mail?: OperationalEm
     if (mail.allowRecipient && !await mail.allowRecipient(email)) continue;
     await mail.sender.send({ to: email, from: mail.from, messageId: "<" + claim + "@pizzaos.invalid>",
       subject: "Il tuo account PizzaOS è inattivo",
-      text: "Se vuoi mantenere il tuo account, accedi a PizzaOS entro 30 giorni. In caso contrario potremo cancellarlo dopo 24 mesi di inattività. Per assistenza scrivi a info@kremisi.com." });
+      text: "Se vuoi mantenere il tuo account, accedi a PizzaOS entro 30 giorni. In caso contrario potremo cancellarlo dopo 24 mesi di inattività. Per assistenza scrivi a info@pizzaos.app." });
     confirmed += (await pool.query(`UPDATE customer_retention SET warned_at=clock_timestamp()
       WHERE user_id=$1 AND warning_id=$2 AND warned_at IS NULL AND NOT held
         AND EXISTS (SELECT FROM users WHERE id=$1 AND email=$3)`, [id, claim, email])).rowCount ?? 0;

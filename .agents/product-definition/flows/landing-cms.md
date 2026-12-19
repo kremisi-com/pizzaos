@@ -29,3 +29,9 @@ Le quote di verifiche 50, 200 e 500 e i crediti foto sono configurazione commerc
 Il [contratto MCP](../../../services/checkout-api/mcp-pilot.md#accesso-editoriale-della-landing) consente al superadmin con consenso specifico di leggere e modificare bozza, immagini, storico e pubblicazione. Esclude contatti commerciali, note, autori e metriche. Non ereditano il privilegio le sessioni precedenti, Claude, ChatGPT o il client cliente. Riconnettere Codex con consenso esplicito. La perdita del ruolo o della sessione nega l'accesso.
 
 Il servizio conserva revisioni e semantica del pannello. Campi disgiunti si fondono, conflitti sullo stesso campo e riordini concorrenti richiedono confronto. Ripristinare una versione non la pubblica. Prima di pubblicare confrontare tutte le differenze, incluse bozze di altri editor. In caso di timeout rileggere, mantenere la modifica locale e non riprovare con precondizioni aggiornate implicitamente. Prove in site-cms.contract.test.ts, mcp-oauth.contract.test.ts e mcp/registry.contract.test.ts. La verifica locale non certifica il collegamento OAuth reale.
+
+## Recapito pubblico di PizzaOS
+
+Nel footer compare PizzaOS. Il contatto iniziale e quello di riserva delle FAQ usano info@pizzaos.app, anche nel collegamento email. Lo stesso recapito serve per l’assistenza negli avvisi di inattività. Una pubblicazione personalizzata resta autorevole. Verificare che il sito pubblico non esponga marchio, indirizzo o link di Kremisi. Il servizio di recapito interno e i destinatari dei moduli restano separati.
+
+Prima del passaggio verificare la ricezione del nuovo indirizzo. Il superadmin modifica solo contact.email tramite il CMS, con snapshot atteso. Verificare l’anteprima e pubblicare soltanto la modifica autorizzata con entrambe le revisioni attese. Se ci sono modifiche altrui non pubblicarle. Su errore o risposta incerta rileggere bozza e pubblicazione prima di riprovare. Non riscrivere lo storico.

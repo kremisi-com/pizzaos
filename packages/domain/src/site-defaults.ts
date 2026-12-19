@@ -819,7 +819,7 @@ export const defaultSiteContent: SiteContent = {
         "Hai sette giorni di tolleranza prima della sospensione. Puoi recuperare i dati della sede per 90 giorni dalla fine del servizio.",
     },
   ],
-  contact: { email: "info@kremisi.com", phone: "+393517444749", whatsapp: "+393517444749", socials: [] },
+  contact: { email: "info@pizzaos.app", phone: "+393517444749", whatsapp: "+393517444749", socials: [] },
   seo: {
     title: "PizzaOS | Gestionale per pizzerie e ordini online",
     description: "Dall’ordine online alla consegna, tieni sotto controllo il lavoro di tutta la squadra.",

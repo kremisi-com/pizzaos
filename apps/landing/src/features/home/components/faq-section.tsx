@@ -24,8 +24,8 @@ const CONTACTS = [
   {
     icon: <MailIcon />,
     title: "Email",
-    text: "Inviaci una email info@kremisi.com",
-    href: "mailto:info@kremisi.com",
+    text: "Inviaci una email info@pizzaos.app",
+    href: "mailto:info@pizzaos.app",
   },
 ] satisfies readonly {
   readonly icon: ReactElement;
