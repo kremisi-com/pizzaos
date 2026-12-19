@@ -351,7 +351,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         if (!currentEditor()) return current;
         const next = mergeStoreChanges(current, original, draft);
         const profile = { ...next };
-        for (const field of ["ingredients", "products", "menu"]) Reflect.deleteProperty(profile, field);
+        for (const field of ["ingredients", "products", "menu", "cashAllowed"]) Reflect.deleteProperty(profile, field);
         saved = await api.saveProfile(profile, addressConfirmation);
       }
       if (!currentEditor()) {

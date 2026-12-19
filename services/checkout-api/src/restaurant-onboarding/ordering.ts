@@ -28,7 +28,7 @@ export function restaurantPublication(
     // Keep these checks aligned with the conditional UPDATE in synchronizeRestaurantStore.
     if (row.subscription_status !== "active" || row.first_failure_at
       || !row.billing_allowed_until || row.billing_allowed_until <= now) blockers.push("billing");
-    if (!row.connect_ready) blockers.push("stripe");
+    if (store.cashAllowed === false && !(row.connect_ready && row.connect_account_id)) blockers.push("stripe");
     blockers.push(...missingStoreRequirements(store));
   }
   if (!orderingDomain) blockers.push("ordering_domain");
@@ -72,7 +72,8 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
   }
   const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=$2
     WHERE store_id=$1 AND provisioned AND (paid_initial OR commercial IS NOT NULL) AND subscription_status='active'
-      AND first_failure_at IS NULL AND billing_allowed_until>$2 AND connect_ready AND published_at IS NULL`,
-    [storeId, now]);
+      AND first_failure_at IS NULL AND billing_allowed_until>$2 AND published_at IS NULL
+      AND ($3::boolean OR (connect_ready AND NULLIF(connect_account_id, '') IS NOT NULL))`,
+    [storeId, now, saved.cashAllowed !== false]);
   if (updated.rowCount !== 1) throw new OrderingError("revision_conflict", "La sede non è pronta per la pubblicazione. Ricarica e verifica i requisiti.");
 }

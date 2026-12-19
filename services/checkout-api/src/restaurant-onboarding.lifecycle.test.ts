@@ -331,7 +331,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(send).toHaveBeenCalledTimes(2);
   expect(creates).toHaveLength(0);
   expect(await port.store(superadmin, storeId)).toMatchObject({
-    publication: { status: "blocked", blockers: ["stripe", "address", "menu"] },
+    publication: { status: "blocked", blockers: ["address", "menu"] },
     invoices: [{ id: "in_first", issuedAt: new Date((now - 3600) * 1000).toISOString() }]
   });
   await onboarding.billingWebhook(stripeEvent("invoice.updated", draftInvoice));
@@ -505,7 +505,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 20));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "grace", graceEndsAt: new Date((now - 60 + 7 * 86400) * 1000).toISOString() });
   expect(await port.store(superadmin, storeId)).toMatchObject({
-    publication: { status: "blocked", blockers: ["billing", "stripe", "address", "menu"] },
+    publication: { status: "blocked", blockers: ["billing", "address", "menu"] },
     invoices: expect.arrayContaining([
       expect.objectContaining({ id: "in_renewal", issuedAt: new Date((now - 60) * 1000).toISOString() })
     ])
@@ -626,6 +626,12 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(second.registration?.storeId).not.toBe(trialId);
   expect((await port.registration(owner, trial.requestId)).registration?.storeId).toBe(trialId);
   expect((await port.registration(foreignOwner, trial.requestId)).registration).toBeNull();
+  expect(await ordering.catalog(trialId, owner)).toMatchObject({ acceptingOrders: false });
+  expect((await pool.query(`SELECT paid_initial, customer_id, subscription_id, connect_account_id,
+    (period_ends_at AT TIME ZONE 'UTC') = ((commercial->>'startedAt')::timestamptz AT TIME ZONE 'UTC') + interval '2 months' AS two_months
+    FROM pizzaos_restaurant_onboarding WHERE store_id=$1`, [trialId])).rows).toEqual([
+    { paid_initial: false, customer_id: null, subscription_id: null, connect_account_id: null, two_months: true }
+  ]);
   const started = await port.store(owner, trialId);
   expect(started).toMatchObject({ invoices: [], commercial: { method: "trial", plan: "essential" } });
   const revision = started.commercial?.revision ?? "";

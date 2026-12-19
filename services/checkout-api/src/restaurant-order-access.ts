@@ -49,6 +49,9 @@ export function requireRestaurantOrderAccess(state: OrderingState, storeId: stri
   if (state.stores[storeId]?.siteVisibility?.hidden || access?.open === false) {
     throw new OrderingError("ordering_suspended", "La sede non accetta nuovi ordini in questo momento.");
   }
+  if (method === "cash" && state.stores[storeId]?.cashAllowed === false) {
+    throw new OrderingError("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
+  }
   if (!access) return undefined;
   if (method === "card") {
     if (!access.card || !access.stripeAccount) {

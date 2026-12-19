@@ -768,7 +768,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     const details = { ...(override ? { operatorWarning: override.warning } : {}), ...(store.orderSchedule?.services?{ovenUnits:load}:{}), subtotalCents, deliveryCents, totalCents, slotId: slot.id, slotStartsAt: slot.startsAt,
       ...(slot.endsAt ? { slotEndsAt: slot.endsAt, ...(slot.timeZone !== undefined ? { slotTimeZone: slot.timeZone } : {}) } : {}), lines };
     const guarantee = individualWindow ?? context?.priceWindow;
-    return { quote: { ...details, recipeRevision, ...(advice ? { planningAdvice: advice } : {}), ...(rules.blacklist ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
+    return { quote: { ...details, recipeRevision, ...(advice ? { planningAdvice: advice } : {}), ...(rules.blacklist || store.cashAllowed === false ? { cashAllowed: false } : {}), fingerprint: hash({ cart: cleanCart(cart), details, recipe, ...(store.menu && !guarantee ? { menu: store.menu.id } : {}),
       ...(override ? { impact: override.impact } : {}), ...(guarantee ? { priceWindow: [guarantee.expiresAt, guarantee.extended, guarantee.reviewed] } : {}) }) }, recipe: trackedRecipe(recipe, store) };
   }
   function submitted(order: IndividualOrder) {
@@ -1108,6 +1108,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (restaurantAccess) {
       if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");
       publicStore.acceptingOrders &&= restaurantAccess.open;
+      delete publicStore.acceptsSatispay;
       publicStore.checkoutCard = restaurantAccess.stripeAccount;
       publicStore.acceptingCards = restaurantAccess.open && restaurantAccess.card;
     }
@@ -1702,6 +1703,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (existing) protectCalendarChanges(state, existing, next, instant, occupiedStartsAt);
         const saved: OrderingState["stores"][string] = copy(next);
+        // Cash eligibility is not writable through store or profile configuration.
+        if (existing?.cashAllowed === undefined) delete saved.cashAllowed;
+        else saved.cashAllowed = existing.cashAllowed;
         delete saved.siteVisibility;
         delete saved.plannedWindows;
         delete saved.operationalSettings;
@@ -1819,7 +1823,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           }
         }
         if (original.method === "cash" && quote.totalCents > original.quote.totalCents &&
-            individualClassification(state, storeId, original.customerId).blacklist)
+            (store.cashAllowed === false || individualClassification(state, storeId, original.customerId).blacklist))
           fail("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
         quote.editImpact = editImpact(original, quote);
         quote.fingerprint = hash([original.id, original.revision, quote.fingerprint, quote.editImpact]);
@@ -1880,6 +1884,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           state.idempotency[request.key] = { hash: digest, orderId };
           return operationalOrderView(copy(original));
         }
+        if (!external && quote.totalCents > 0) requireRestaurantOrderAccess(state, storeId, "cash");
         if (Object.hasOwn(state.orders, orderId)) fail("service_unavailable", "Identificatore ordine già esistente.");
         const createdAt = now().toISOString();
         const order: IndividualOrder = {

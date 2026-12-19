@@ -452,6 +452,17 @@ describe("operational transitions, waiting and refunds", () => {
     expect((await f.repository.snapshot()).stores.roma.ingredients[0].stock).toBe(19);
   });
 
+  it("blocca il saldo telefonico in contanti disabilitato dopo il preventivo e conserva l’incasso esterno", async () => {
+    const f = await fixture();
+    const preview = { surface: "orders" as const, cart: cart() };
+    const { fingerprint } = await f.service.operatorQuote(operator, preview);
+    const input = { ...preview, fingerprint, channel: "phone" as const, idempotencyKey: "phone-cash" };
+    await f.repository.transact(state => { state.stores.roma.cashAllowed = false; });
+    await expect(f.service.operatorOrder(operator, input)).rejects.toMatchObject({ code: "online_payment_required" });
+    await expect(f.service.operatorOrder(operator, { ...input, collectedExternally: true, idempotencyKey: "phone-external" }))
+      .resolves.toMatchObject({ method: "external", payment: "paid" });
+  });
+
   it("requires a revision-bound full external return before cancellation and records it exactly once", async () => {
     const f = await fixture();
     const preview = { surface: "orders" as const, cart: cart() };

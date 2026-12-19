@@ -14,6 +14,12 @@ Il listino pubblicato determina piano e durata di ogni nuova prova. La richiesta
 
 Le azioni POST `/stores/:id/commercial` richiedono revisione attesa. Titolare per piano e disdetta sul bonifico. Super admin per proroga, prezzo e conferma incasso. La ricevuta del bonifico registra l’incasso interno senza emettere un documento fiscale Stripe. Un’azione concorrente perde il confronto di revisione. Rileggere stato, periodo e documenti prima di riprovare con una nuova conferma. La transizione alla carta passa da POST `/stores/:id/commercial/checkout` alla fine della prova e conserva il prezzo della sede. La creazione del cliente Stripe impedisce il bonifico concorrente anche in caso di esito incerto. Solo il webhook applica la prima fattura saldata. Per i limiti di copertura vedere il flusso di prodotto.
 
+## Produzione e pubblicazione
+
+La registrazione pubblica usa la prova del listino. Per Grow diretto il titolare autenticato usa PUT `/registration` e POST `/registration/checkout` nel percorso assistito. È prevista una registrazione diretta per titolare. Il webhook del primo pagamento confermato abilita il provisioning. La conversione demo gestisce separatamente i dati da trasferire. Nessun pagamento simulato in produzione.
+
+POST `/stores/:id/publish` è riservato al super admin. La prima pubblicazione assegna il sottodominio e sospende gli ordini nella stessa transazione. Sono necessari sede predisposta, stato di abbonamento attivo senza insoluto e autorizzazione economica non scaduta, dominio, indirizzo e menu visibile. I contanti sono ammessi per omissione. Se `cashAllowed` è falso serve Connect pronto con identificativo di conto. Il checkout applica anche i vincoli del cliente e dell'ordine. Dopo un esito incerto rileggere il dettaglio. Ripetere il nome già assegnato conserva l'eventuale apertura successiva. Un altro nome genera conflitto.
+
 ## Configurazione sandbox
 
 1. Applicare la migrazione PostgreSQL della release prima di avviare API e worker. Con `PIZZAOS_ENVIRONMENT=test`, impostare `PIZZAOS_ONBOARDING_ORIGIN` sull'origine HTTPS esatta già ammessa da `PIZZAOS_ALLOWED_ORIGINS`. L'app admin usa la stessa origine.
