@@ -10,6 +10,34 @@ La copia contiene solo il pubblicato. Non trasferisce contatti, accessi, storico
 
 Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test.ts` e `restaurant-onboarding-ui.contract.test.tsx`. La duplicazione è riservata al pannello.
 
+## Conversione demo commerciale
+
+Il pannello SuperAdmin può ricevere un elenco commerciale distinto dal pilota,
+filtrabile per ambiente e stato. La classificazione del deploy non abilita la
+conversione. T024 non è verificato e il runtime resta privo di adattatore.
+Non ci sono conversioni reali disponibili.
+
+Da una demo sandbox il SuperAdmin seleziona i gruppi di **Duplica sede** e
+verifica l'anteprima, inclusi account di produzione verificato e indirizzo.
+La conferma registra la verifica manuale di titolarità. Le promozioni selezionate
+richiedono un controllo esplicito. La nuova sede ha ordini sospesi e indirizzo
+da riconfermare. Valgono le esclusioni della duplicazione. La demo non cambia.
+Se la sede risulta già registrata dallo stesso titolare, si registra solo il
+collegamento, senza importare contenuti o modificare la prova. Registrazioni
+in preparazione, dati ambigui e conflitti richiedono una nuova verifica.
+
+POST `/v1/pilot/restaurant-onboarding/platform/demos/:id/transfer` usa il
+contratto `DemoTransferRequest`. Revisione e ricevuta vincolano soggetto,
+sorgente, destinazione e scelta. Dopo risposta incerta rileggere l'esito
+prima di riprovare con la stessa richiesta. Il contratto transazionale
+richiede la stessa riserva di indirizzo di registrazione e un'installazione
+atomica con media, verifica e ricevuta. Solo pannello, nessuna azione MCP.
+
+Le prove `demo-transfer*.test.*` usano attestazioni e persistenza di prova.
+Prima di qualsiasi abilitazione servono T024 verificato, sorgente autenticata
+con media isolati, archivio di produzione per installazione e ricevute,
+verifica indipendente dei permessi in entrambi gli ambienti e collaudo online.
+
 ## Registrazione, canone e configurazione
 
 1. Il titolare apre il link diretto `/registrazione` sull'host admin e verifica l'email con Google o magic link. Invia nome, cognome, telefono, nome e indirizzo della pizzeria. Lo stesso account ritrova la propria registrazione dopo un nuovo accesso. Ogni registrazione e ogni canone corrispondono a una sede, anche quando il medesimo titolare ne gestisce più di una.

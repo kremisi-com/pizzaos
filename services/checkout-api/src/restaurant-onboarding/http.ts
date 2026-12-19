@@ -9,6 +9,7 @@ import type {
 import { OrderingError } from "../ordering-service";
 
 export interface RestaurantOnboardingPort {
+  transfer?(actor: IndividualActor, demoId: string, raw: unknown): Promise<import("@pizzaos/domain").DemoTransferResult>;
   registration(actor: IndividualActor, trialId?: string): Promise<RestaurantRegistrationView>;
   saveRegistration(actor: IndividualActor, input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
   trial(actor: IndividualActor, input: RestaurantTrial): Promise<RestaurantRegistrationView>;
@@ -207,6 +208,11 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       async request => onboarding.existingGrowCheckout(await actor(request), request.params.id));
     routes.get<{ Querystring: { from?: string; to?: string } }>("/platform", { schema: { querystring: strict({ from: textField(10), to: textField(10) }) } },
       async request => onboarding.platform(await actor(request), request.query));
+    routes.post<{ Params: { id: string } }>("/platform/demos/:id/transfer", async request => {
+      const current = await actor(request);
+      if (!onboarding.transfer) throw new OrderingError("service_unavailable", "Trasferimento non disponibile");
+      return onboarding.transfer(current, request.params.id, request.body);
+    });
     routes.get("/platform/ai-usage", async request => onboarding.aiUsage(await actor(request)));
     routes.patch<{ Params: { id: string } }>("/stores/:id/site-visibility", async request => {
       const current = await actor(request);

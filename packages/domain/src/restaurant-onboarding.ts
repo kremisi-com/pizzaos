@@ -181,6 +181,7 @@ export interface RestaurantStoreOverview {
 }
 
 export interface RestaurantPlatformOverview {
+  commercialStores?: import("./store-duplication").CommercialStore[];
   restaurants: RestaurantStoreOverview[];
   collectedCents: number;
   outstandingCents: number;
