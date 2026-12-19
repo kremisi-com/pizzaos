@@ -15,11 +15,11 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
-          "digest": "b02093c20d2a0ee5c96923d291cc4004e55bc746dec157e47ae30a5b37d650b2"
+          "digest": "70f60ef6f9266af60bd7c9a16710d6ba1b08bbdda818b9edddf05e5f6441d571"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
-          "digest": "82952bcba518076d531f9c1d79c04ff77111e860eaeebda669379517e0db0a9e"
+          "digest": "9dc69c2ceb16d933569a1d838ebbff559cea482eb27837d66225425b231dd6b4"
         },
         {
           "path": "services/checkout-api/src/restaurant-order-access.ts",

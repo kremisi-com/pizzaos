@@ -351,13 +351,22 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
       expect(await platform.store(operator, "managed")).toMatchObject({ canPublish: true });
       await expect(platform.publish(alice, "managed", "forno")).rejects.toMatchObject({ code: "forbidden" });
-      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=now()");
+      for (const end of [null, new Date(now.getTime() - 1)]) {
+        await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=$1", [end]);
+        expect(await platform.store(operator, "managed")).toMatchObject({
+          canPublish: false, publication: { status: "blocked", blockers: ["billing"] }
+        });
+        await expect(publish()).rejects.toMatchObject({ code: "revision_conflict" });
+      }
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=billing_allowed_until, billing_allowed_until=now()");
       await expect(publish()).rejects.toMatchObject({ code: "revision_conflict" });
       await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=period_ends_at");
       await publish();
       expect(await service.catalog("managed", alice)).toMatchObject({ acceptingOrders: false, acceptingCards: false });
       const profile = await service.catalog("managed", operator);
       await service.saveStore(operator, { ...profile, acceptingOrders: true });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=$1, billing_allowed_until=$2",
+        [new Date(now.getTime() - 1), new Date(now.getTime() + 7 * 86400000)]);
       await publish();
       expect(await service.catalog("managed", alice)).toMatchObject({ acceptingOrders: true, acceptingCards: false });
       const value = cart("managed");

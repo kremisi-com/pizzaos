@@ -642,6 +642,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await pool.query(`UPDATE pizzaos_restaurant_onboarding SET period_ends_at=now()-interval '1 day',
     billing_allowed_until=now()+interval '6 days' WHERE store_id=$1`, [trialId]);
   expect((await port.store(owner, trialId)).billingStatus).toBe("grace");
+  expect((await port.store(superadmin, trialId)).publication?.blockers).toContain("billing");
   const pay = () => port.commercial(superadmin, trialId, { action: "wire", revision: changed, cents: 9900 });
   const outcomes = await Promise.allSettled([pay(), pay()]);
   expect(outcomes.filter(result => result.status === "fulfilled")).toHaveLength(1);
