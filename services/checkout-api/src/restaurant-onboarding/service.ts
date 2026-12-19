@@ -1,3 +1,5 @@
+import { inviteToConnect, invitationView } from "./connect-invitation";
+import type { OperationalEmailOptions } from "../operational-emails";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type Stripe from "stripe";
@@ -63,6 +65,7 @@ export function createRestaurantOnboarding(options: {
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
   orderingDomain?: string; repository: OrderingRepository; ordering: OrderingService; superadminEmails: string[];
   integrations?: PlatformIntegrationService;
+  email?: OperationalEmailOptions;
 }) {
   const { pool, stripe, configuration, ordering, repository } = options;
   const billing = createRestaurantBilling(pool, stripe, configuration, options.integrations);
@@ -105,6 +108,7 @@ export function createRestaurantOnboarding(options: {
       graceEndsAt: canManage && (row?.first_failure_at || status === "grace" || status === "suspended") ? iso(row?.billing_allowed_until) : null,
       publishedAt: iso(row?.published_at), subdomain: store?.orderingSubdomain ?? null, canManage,
       canPublish: publication.status === "ready",
+      ...(superadminView && row && store && configuration ? { connectInvitation: invitationView(row) } : {}),
       ...(superadminView ? { publication, canStartExistingGrowCheckout: Boolean(configuration
         && row?.adopting_existing_store && row.provisioned && !row.paid_initial) } : {}),
       invoices
@@ -205,6 +209,10 @@ export function createRestaurantOnboarding(options: {
         throw new OrderingError("revision_conflict", "Questa sede non richiede un nuovo pagamento.");
       }
       return billing.checkout(row.owner_id, row.id);
+    },
+    async inviteStripe(actor, storeId, expectedRevision) {
+      superadmin(actor);
+      return inviteToConnect(pool, storeId, expectedRevision, configuration?.adminOrigin, options.email);
     },
     async platform(actor, range) {
       superadmin(actor);

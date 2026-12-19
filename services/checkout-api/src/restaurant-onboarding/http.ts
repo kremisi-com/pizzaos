@@ -15,6 +15,7 @@ export interface RestaurantOnboardingPort {
   commercial(actor: IndividualActor, storeId: string, input: RestaurantCommercialChange): Promise<string>;
   trialCheckout(actor: IndividualActor, storeId: string, revision: string): Promise<{ url: string }>;
   checkout(actor: IndividualActor): Promise<{ url: string }>;
+  inviteStripe(actor: IndividualActor, storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
   aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
@@ -197,6 +198,11 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
     routes.post<{ Params: { id: string } }>("/stores/:id/commercial/checkout", async request =>
       onboarding.trialCheckout(await actor(request), identifier(request.params.id), identifier(fields(request.body, ["revision"]).revision)));
     routes.post("/registration/checkout", async request => onboarding.checkout(await actor(request)));
+    routes.post<{ Params: { id: string } }>("/stores/:id/connect/invite", async request => {
+      const current = await actor(request);
+      const { expectedRevision } = fields(request.body, ["expectedRevision"]);
+      return onboarding.inviteStripe(current, identifier(request.params.id), identifier(expectedRevision));
+    });
     routes.post<{ Params: { id: string } }>("/stores/:id/grow/checkout",
       async request => onboarding.existingGrowCheckout(await actor(request), request.params.id));
     routes.get<{ Querystring: { from?: string; to?: string } }>("/platform", { schema: { querystring: strict({ from: textField(10), to: textField(10) }) } },

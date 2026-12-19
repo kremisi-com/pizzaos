@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getOperationalAccess, getOperationalIdentity, type OperationalIdentity } from "./operational-access";
 import { resolveOperationalHost, type OperationalSurface } from "./operational-host";
-import { SignOutButton } from "../features/identity/components/sign-in-screen";
+import { SignInScreen, SignOutButton } from "../features/identity/components/sign-in-screen";
 import styles from "./pilot-extensions.module.css";
 import { OperationalServiceError } from "./operational-service-error";
 import { hasRestaurantRegistration } from "./restaurant-registration-access";
@@ -15,10 +15,11 @@ export async function getRequestOperationalHost() {
 }
 
 /** Page access is checked independently of middleware; APIs enforce their own permissions. */
-export async function OperationalPage({ surface, children, storeId, section, createStore = false, requireStoreAccess = false }: {
+export async function OperationalPage({ surface, children, storeId, section, returnTo, createStore = false, requireStoreAccess = false }: {
   surface: OperationalSurface;
   children: ReactNode | ((identity: Extract<OperationalIdentity, { storeIds: string[] }>) => ReactNode);
   storeId?: string;
+  returnTo?: string;
   section?: "operations" | "platform";
   createStore?: boolean;
   requireStoreAccess?: boolean;
@@ -40,6 +41,7 @@ export async function OperationalPage({ surface, children, storeId, section, cre
     && await getOperationalAccess("rider", cookieHeader, host.origin) === "allowed") redirect("/rider");
   if (access === "denied" && section === "operations" && await hasRestaurantRegistration(cookieHeader, host.origin)) redirect("/registrazione");
   const label = surface === "rider" ? "rider" : "ristorante";
+  if (access === "anonymous" && surface === "admin" && returnTo) return <SignInScreen returnTo={returnTo} />;
   if (access === "anonymous") return <main className={styles.panels}><h1>Accesso {label}</h1><p>Accedi con l&apos;email abilitata per questa area.</p><a href={surface === "rider" ? "/accesso?area=rider" : "/accesso"}>Accedi con Google o email</a></main>;
   if (access === "denied") return <main className={styles.panels}><h1>Accesso non abilitato</h1><p>Il tuo account non è abilitato per l&apos;area {label}. Contatta il ristorante o l&apos;amministratore PizzaOS.</p><SignOutButton allowDemo={surface === "admin"} /></main>;
   return <OperationalServiceError />;

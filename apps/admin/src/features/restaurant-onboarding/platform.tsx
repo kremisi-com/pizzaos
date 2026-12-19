@@ -14,6 +14,7 @@ import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions {
+  inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
@@ -67,7 +68,7 @@ type Change =
   | ({ kind: "site" } & RestaurantSiteVisibilityChange)
   | { kind: "publish"; subdomain: string };
 
-type Feedback = { message: string; error: boolean };
+type Feedback = { message: string; error: boolean; previousAttempt?: string | null };
 type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean; confirmedRevision?: string };
 
 function matchesChange(row: RestaurantStoreOverview | undefined, change: Change) {
@@ -168,6 +169,30 @@ function usePlatformState(api: PlatformActions, actorId: string) {
     }
   }
 
+  async function inviteStripe(row: RestaurantStoreOverview) {
+    const invitation = row.connectInvitation;
+    if (!row.storeId || !invitation || reading || readError || writing.current || pendingCheck.current) return;
+    const key = rowKey(row);
+    writing.current = true;
+    setBusy(true);
+    let message = "Invio da verificare";
+    try {
+      await api.inviteStripe(row.storeId, invitation.revision);
+    } catch (failure) {
+      if (failure instanceof Error && "status" in failure && typeof failure.status === "number"
+        && failure.status >= 400 && failure.status < 500) message = "Invio non riuscito";
+    } finally {
+      writing.current = false;
+      if (alive.current) {
+        // Only a new persisted receipt can confirm this operation. A webhook
+        // changes the store revision even if the email never left the browser.
+        setFeedback(previous => ({ ...previous, [key]: { message, error: true, previousAttempt: invitation.attemptId } }));
+        refresh();
+        setBusy(false);
+      }
+    }
+  }
+
   async function startGrowCheckout(row: RestaurantStoreOverview, isCurrent: () => boolean) {
     const storeId = row.storeId;
     if (!storeId || !row.canStartExistingGrowCheckout || reading || readError || writing.current || pendingCheck.current) return;
@@ -189,7 +214,7 @@ function usePlatformState(api: PlatformActions, actorId: string) {
     }
   }
 
-  return { actorId, api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, startGrowCheckout };
+  return { actorId, api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
@@ -298,14 +323,18 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
 }
 
 function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
-  const { actorId, api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, startGrowCheckout } = usePlatform();
+  const { actorId, api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, inviteStripe, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
   const [siteConfirmation, setSiteConfirmation] = useState<string | null>(null);
   const key = rowKey(detail);
   const subdomain = drafts[key] ?? detail.subdomain ?? "";
-  const result = feedback[key];
+  const invitation = detail.connectInvitation;
+  const previous = feedback[key];
+  const result = previous?.previousAttempt === undefined || (
+    previous.previousAttempt === invitation?.attemptId && !reading && !busy && !readError
+  ) ? previous : undefined;
   const disabled = busy || reading || Boolean(readError);
   const changed = confirmation !== null && confirmation.expected !== detail.renews;
 
@@ -333,6 +362,15 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
       {detail.publication.blockers.map(blocker => <li key={blocker}>{publicationLabels[blocker]}</li>)}
     </ul>}
     {result?.message && <p className={result.error ? styles.error : undefined} role={result.error ? "alert" : "status"}>{result.message}</p>}
+    {invitation && detail.connectStatus && ["not_connected", "action_required", "restricted"].includes(detail.connectStatus) && <>
+      {invitation.status && result?.previousAttempt === undefined && !busy && !reading && !readError && <p role="status">
+        {invitation.status === "sent" ? "Invito inviato" : invitation.status === "failed" ? "Invio non riuscito" : "Invio da verificare"}
+      </p>}
+      <Button type="button" variant="secondary" disabled={disabled || invitation.status === "uncertain"}
+        onClick={() => void inviteStripe(detail)}>
+        Invita a configurare Stripe
+      </Button>
+    </>}
     {detail.siteVisibility && (siteConfirmation === null
       ? <Button type="button" variant="secondary" disabled={disabled} onClick={() => {
         const visibility = detail.siteVisibility;

@@ -1,0 +1,81 @@
+{
+  "decisions": [
+    {
+      "reason": "Il superadmin invita il titolare dal dettaglio della sede. Accesso personale e consenso Stripe restano nel pannello. Nessun invio via MCP.",
+      "coverage": "panel",
+      "feature": "Invito del titolare a configurare Stripe",
+      "changes": [
+        {
+          "path": "apps/admin/app/operazioni/[section]/page.tsx",
+          "digest": "323d522ec15224c9f0c6d97d26714ba191c75daf2a294378245ef4bc65803c69"
+        },
+        {
+          "path": "apps/admin/app/operazioni/operations.tsx",
+          "digest": "c3d602465a3b9583f586c7b31b1dcf307088f02bdf06129118d6f75edf9a0bd3"
+        },
+        {
+          "path": "apps/admin/app/operazioni/page.tsx",
+          "digest": "1360849a73df76597c0c8caedb158c9372e4f35f1152c3c8eec066c8fe89e00e"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "1565759987cbbb0304c3839b6affdb577f80763d4801561b633deb05c5026ea7"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-page.tsx",
+          "digest": "8556be20ad7293533a3f3b58b62b192d5d76845be0096c9c1cb9f7b0a6872135"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "c66d2055d4dc23c1055e7dd8a514a9c6112d823cbae052f8f906d2b32d70771e"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "f3331bc731fa0bb07db2f4e36247c12096e80081d8f1036a8c7420d211bd43af"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "05f1624a198a557db8e3026fb78127860a62858b95c984eebeae912cec896bbf"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "a17e81ecf439b366fa88e68d72d22b3befde8d9a1c2a41bcb3f58cc89ed8f4c3"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/index.ts",
+          "digest": "d9ba2c7f50d2979b696223823772fed585049460be714240bdec5b3dc9f2dd02"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/smtp.ts",
+          "digest": "28ed978538814e9a45dea033437eac2f1ecae134d12edfbc085b29409e975233"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect-invitation.ts",
+          "digest": "aadea9e8b29f4f6be941d6aee4545a42ff2219179ec9c0dcd587cf49a91c0af5"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "7186d70221662ecc328cdacbed166b05546b51a6119f48b8d7ba553ba1cc2062"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/repository.ts",
+          "digest": "2ab6fe4dedce9f00768af94d8bed8d0009f8434ca4f57c8f97b7107e888d64e2"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "74642d8300e62f404bfd01f5e2e2dba16242aa943697f5d41a0aa0ee91f32445"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "32ed60bc416975267f572359a6eae53dc289bab6eb31d1ec581fdb65b25bd1e6"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "a6d6ad8f6272d817d14114c838fe3dcb0432ff7f9b6f1e5967e4bf7983d4dac9"
+        }
+      ],
+      "tools": []
+    }
+  ],
+  "schemaVersion": 1
+}

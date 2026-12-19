@@ -315,9 +315,33 @@ function platformMonitoringFixture() {
     aiUsage: vi.fn(async () => ({
       month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0
     })),
-    duplicateStore: vi.fn(), siteVisibility: vi.fn()
+    inviteStripe: vi.fn(), duplicateStore: vi.fn(), siteVisibility: vi.fn()
   };
 }
+
+it("riconcilia l'invito Stripe dopo una risposta persa senza ripetere l'invio", async () => {
+  let detail: RestaurantStoreOverview = { ...store, connectStatus: "not_connected", connectInvitation: { status: null, attemptId: null, revision: "r1" } };
+  const platform = vi.fn(async () => ({ restaurants: [detail], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const inviteStripe = vi.fn(async () => {
+    detail = detail.connectInvitation?.attemptId
+      ? { ...detail, connectStatus: "action_required", connectInvitation: { ...detail.connectInvitation, revision: "r3" } }
+      : { ...detail, connectInvitation: { status: "sent", attemptId: "attempt", revision: "r2" } };
+    throw new Error("Risposta persa");
+  });
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(),
+    ...platformMonitoringFixture(), inviteStripe }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  const invite = await screen.findByRole("button", { name: "Invita a configurare Stripe" });
+  fireEvent.click(invite);
+  fireEvent.click(invite);
+  await screen.findByText("Invito inviato");
+  expect(inviteStripe).toHaveBeenCalledOnce();
+  expect(inviteStripe).toHaveBeenCalledWith(store.storeId, "r1");
+  fireEvent.click(invite);
+  await screen.findByText("Invio da verificare");
+  expect(screen.queryByText("Invito inviato")).toBeNull();
+});
 
 it("riconcilia una copia senza ripetere la scrittura dopo la perdita della risposta", async () => {
   const platform = vi.fn(async () => ({ restaurants: [store], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));

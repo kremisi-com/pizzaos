@@ -374,6 +374,33 @@ test("admin discards address results for an edited search and can still save a l
 });
 
 
+test("l'invito Stripe mantiene la sede all'accesso e non avvia il collegamento da solo", async ({ page, context }) => {
+  const destination = "/operazioni/integrazioni?sede=roma";
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/connect")) writes.push(request.url());
+  });
+  await page.goto(adminOrigin + destination + "&returnTo=https://example.invalid");
+  for (const provider of ["google", "nodemailer"]) {
+    await expect(page.locator(`form[action$="/signin/${provider}"] input[name="callbackUrl"]`)).toHaveValue(destination);
+  }
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.goto(adminOrigin + "/operazioni/integrazioni?sede=inesistente");
+  await expect(page).toHaveURL(adminOrigin + "/operazioni/ordini");
+  await page.goto(adminOrigin + destination + "&sede=altra");
+  await expect(page).toHaveURL(adminOrigin + "/operazioni/ordini");
+  // The server authorized Roma, but browser access has changed in the meantime.
+  await page.route("**/api/pilot/v1/pilot/session", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), storeIds: ["altra"] } });
+  });
+  await page.route("**/api/pilot/v1/pilot/stores", route => route.fulfill({ json: [{ id: "altra", name: "Altra" }] }));
+  await page.goto(adminOrigin + destination);
+  await expect(page.getByText("Nessuna sede assegnata.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stripe per gli ordini" })).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 test("Integrazioni avvia entrambi i percorsi Stripe per la sede del titolare", async ({ page, context }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   const store = adminOrigin + "/api/pilot/v1/pilot/restaurant-onboarding/stores/roma";
@@ -417,6 +444,25 @@ test("admin sidebar restores every section and the active store after reload", a
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
   const missing = await page.goto(`${adminOrigin}/operazioni/inesistente`);
   expect(missing?.status()).toBe(404);
+});
+
+test("il superadmin invita il titolare dalla sede senza inviare un indirizzo dal browser", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const writes: unknown[] = [];
+  await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {
+    restaurants: [{ storeId: "roma", registrationId: "reg-roma", name: "Roma", email: "owner@example.test", invoices: [],
+      connectStatus: "not_connected", connectInvitation: writes.length
+        ? { status: "sent", attemptId: "a1", revision: "r2" } : { status: null, attemptId: null, revision: "r1" } }],
+    collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
+  } }));
+  await page.route("**/restaurant-onboarding/stores/roma/connect/invite", route => {
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: "sent" } });
+  });
+  await page.goto(adminOrigin + "/piattaforma/pizzerie?pizzeria=reg-roma");
+  await page.getByRole("button", { name: "Invita a configurare Stripe" }).click();
+  await expect(page.getByText("Invito inviato", { exact: true })).toBeVisible();
+  expect(writes).toEqual([{ expectedRevision: "r1" }]);
 });
 
 test("il superadmin salva la modalità telefono della sola sede selezionata", async ({ context, page }) => {

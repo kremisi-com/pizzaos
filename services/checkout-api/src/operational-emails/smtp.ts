@@ -4,6 +4,9 @@ import { createConnection, type Socket } from "node:net";
 import type { OperationalEmailOptions, OperationalEmailSender } from "./contract";
 import { validFrom, validRecipient } from "./validation";
 
+/** SMTP could not accept this message. Other errors may mean a lost ACK. */
+export class EmailNotSubmittedError extends Error {}
+
 export function createSmtpOperationalEmailSender(options: { smtpUrl: string; from: string; localOnly?: boolean; sendTimeoutMs?: number }): OperationalEmailSender {
   let url: URL;
   try { url = new URL(options.smtpUrl); } catch { throw new Error("Configurazione email non valida: OPERATIONAL_SMTP_URL"); }
@@ -17,7 +20,8 @@ export function createSmtpOperationalEmailSender(options: { smtpUrl: string; fro
   const active = new Set<() => void>(); let closed = false;
   return {
     async send(message) {
-      if (closed || !validRecipient(message.to) || !validFrom(message.from) || (options.localOnly && !message.to.toLowerCase().endsWith(".test"))) throw new Error("Invio email non disponibile.");
+      if (closed || !validRecipient(message.to) || !validFrom(message.from) || (options.localOnly && !message.to.toLowerCase().endsWith(".test"))) throw new EmailNotSubmittedError("Invio email non disponibile.");
+      let connectedToServer = false;
       let socket: Socket | undefined; let cancelled = false; let timer: ReturnType<typeof setTimeout> | undefined;
       let rejectDeadline: (error: Error) => void = () => {};
       const cancel = () => { cancelled = true; socket?.destroy(); rejectDeadline(new Error("Invio email temporaneamente non disponibile.")); };
@@ -33,7 +37,7 @@ export function createSmtpOperationalEmailSender(options: { smtpUrl: string; fro
           // peer that sends endless partial replies, through TLS upgrades as well.
           const connection = createConnection({ host, port }); socket = connection;
           const fail = (error: Error) => { connection.removeListener("connect", connected); callback(error, undefined); };
-          const connected = () => { connection.removeListener("error", fail); callback(null, { connection }); };
+          const connected = () => { connectedToServer = true; connection.removeListener("error", fail); callback(null, { connection }); };
           connection.once("error", fail); connection.once("connect", connected);
         }
       };
@@ -43,7 +47,13 @@ export function createSmtpOperationalEmailSender(options: { smtpUrl: string; fro
         const deadline = new Promise<never>((_resolve, reject) => { rejectDeadline = reject; timer = setTimeout(cancel, timeout); });
         const result = await Promise.race([transport.sendMail({ from: message.from, to: message.to, subject: message.subject, text: message.text, messageId: message.messageId }), deadline]);
         if (!result.accepted.some((recipient: string | { address: string }) => (typeof recipient === "string" ? recipient : recipient.address).toLowerCase() === message.to.toLowerCase())) throw new Error("recipient");
-      } catch { throw new Error("Invio email temporaneamente non disponibile."); }
+      } catch (error) {
+        const command = error instanceof Error && "command" in error ? error.command : undefined;
+        if (!connectedToServer || command === "RCPT TO" || command === "MAIL FROM" || (typeof command === "string" && /^AUTH(?: |$)/.test(command))) {
+          throw new EmailNotSubmittedError("Invio email temporaneamente non disponibile.");
+        }
+        throw new Error("Invio email temporaneamente non disponibile.");
+      }
       finally { if (timer) clearTimeout(timer); active.delete(cancel); socket?.destroy(); transport.close(); }
     },
     close() { closed = true; for (const cancel of active) cancel(); }
