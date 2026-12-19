@@ -61,7 +61,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
 }
 
 /** Reading never renews the seven-day lifetime. Malformed and expired drafts are discarded. */
-export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem">, now = new Date()): IndividualCart | null {
+export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "setItem">>, now = new Date()): IndividualCart | null {
   try {
     const raw = storage.getItem(KEY);
     if (!raw) return null;
@@ -75,6 +75,8 @@ export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeIt
     if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) {
       delete draft.cart.address;
       storage.removeItem(KEY);
+      // Persist only the sanitized draft, without restarting its seven-day clock.
+      try { storage.setItem?.(KEY, JSON.stringify(draft)); } catch { /* Keep the cart in memory. */ }
     }
     return normalizeImportedCartReferences(draft.cart);
   } catch {

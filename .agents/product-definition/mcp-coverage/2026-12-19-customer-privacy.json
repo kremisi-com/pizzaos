@@ -41,7 +41,7 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/draft.ts",
-          "digest": "21fa7b4b719b91025941ae8b1bb34eefda2ec0f9881941d1e0821b06c33def7b"
+          "digest": "d74a9203e320e8ed4f5d919e032560aa88e0130b6363a86f5825cc37fe5afb44"
         },
         {
           "path": "packages/domain/src/customer-profile.ts",

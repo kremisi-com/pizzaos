@@ -14,6 +14,8 @@ it("drops a stale delivery point without changing the product lines or granting 
   const later = new Date(now.getTime() + day);
   expect(readIndividualDraft(storage, later)?.lines).toEqual(cart.lines);
   expect(raw).not.toContain("latitude");
+  expect(readIndividualDraft(storage, later)?.lines).toEqual(cart.lines);
+  expect(readIndividualDraft(storage, new Date(now.getTime() + 7 * day))).toBeNull();
   writeIndividualDraft(storage, cart, later);
   expect(raw).not.toContain("latitude");
   raw = JSON.stringify({ version: 1, updatedAt: now.toISOString(), cart: { ...cart, address: { ...cart.address, coordinatesAt: undefined } } });
