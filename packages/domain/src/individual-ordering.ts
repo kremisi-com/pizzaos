@@ -155,6 +155,7 @@ export interface IndividualStore {
   configurationRevision?: string;
   orderingSubdomain?: string;
   /** Connected-account identifier for Stripe.js, exposed only by the customer catalog. */
+  simulatedCard?: true;
   checkoutCard?: string | null;
   acceptsSatispay?: boolean;
   /** Omission preserves legacy platform checkout behavior. */
@@ -296,6 +297,8 @@ export interface OperatorOrderInput extends OperatorOrderPreview {
   idempotencyKey: string;
 }
 export interface IndividualOrder {
+  /** Server-owned provenance, retained across store payment configuration changes. */
+  simulatedCard?: true;
   externalReturn?: { actorId: string; amountCents: number; expectedRevision: number; returnedAt: string };
   operator?: { actorId: string; channel: OperatorOrderInput["channel"]; confirmOverride?: true };
   /** Confirmed operational window after a reschedule. Original quote stays immutable. */
@@ -318,6 +321,7 @@ export function fulfillmentWindow(order: Pick<IndividualOrder, "quote" | "fulfil
   return order.fulfillmentWindow ?? order.quote;
 }
 export interface IndividualCheckout {
+  simulation?: "paid" | "declined";
   cart: IndividualCart; fingerprint: string; phone: string; wallet?: "satispay"; method: "card" | "cash";
   /** Reused for retries of identical input; never replaced after an uncertain result. */
   idempotencyKey: string;

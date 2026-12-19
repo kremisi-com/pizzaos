@@ -36,7 +36,7 @@ export function recordCustomerMembershipUses(state: OrderingState, previous: Map
   const ledger = (state as MembershipOrderingState).customerMemberships;
   for (const order of Object.values(state.orders)) {
     const benefit = order.quote.promotions?.membership;
-    if (!benefit) continue;
+    if (!benefit || order.simulatedCard) continue;
     const member = ledger?.[customerMembershipKey(order.customerId, order.storeId)];
     if (!member || member.id !== benefit.id) {
       // Old completed orders remain immutable even after the customer buys another plan.

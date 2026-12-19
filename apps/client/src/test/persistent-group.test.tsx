@@ -208,6 +208,33 @@ describe("carrello condiviso persistente", () => {
     expect(api.checkout).toHaveBeenCalledTimes(1);
   });
 
+  it("simula il saldo senza aprire Stripe", async () => {
+    const { api, individualApi } = ports();
+    vi.mocked(individualApi.catalog).mockResolvedValue({ ...store, acceptingCards: false, simulatedCard: true });
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    await screen.findByLabelText("Riepilogo da confermare");
+    fireEvent.click(screen.getByRole("radio", { name: "Carta" }));
+    expect(screen.queryByLabelText("Dati carta sicuri")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Simula pagamento" }));
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledWith("group", expect.objectContaining({ simulation: "paid" })));
+  });
+
+  it("annulla e rifiuta una quota simulata senza Stripe", async () => {
+    const group: GroupSnapshot = { ...initial, role: "participant" };
+    const { api, individualApi } = ports(group);
+    vi.mocked(individualApi.catalog).mockResolvedValue({ ...store, acceptingCards: false, simulatedCard: true });
+    vi.mocked(api.payShare).mockResolvedValue({ group, payment: { id: "share", participantId: "alice", amountCents: 800, status: "failed", simulatedCard: true } });
+    render(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="group" view="cart" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Annulla" }));
+    expect(api.payShare).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Paga la mia quota" }));
+    expect(screen.queryByLabelText("Dati carta sicuri")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Simula rifiuto" }));
+    await waitFor(() => expect(api.payShare).toHaveBeenCalledWith("group", expect.objectContaining({ simulation: "declined", expectedCents: 800 })));
+    expect(api.reconcileShare).not.toHaveBeenCalled();
+  });
+
   it("accorpa le modifiche e conserva campi carta e focus durante il riepilogo automatico", async () => {
     const { api, individualApi } = ports();
     const baseline = await api.quote("group", { revision: 2, fulfillment: { mode: "pickup", slotId: null, notes: "" } });

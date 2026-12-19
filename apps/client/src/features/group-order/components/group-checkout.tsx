@@ -42,7 +42,7 @@ interface GroupCheckoutProps {
   onFulfillment: (next: GroupFulfillment) => void;
   onMethod: (value: "cash" | "card") => void;
   onVerify: () => void;
-  onSubmit: () => void;
+  onSubmit: (simulation?: "paid" | "declined") => void;
   onRecover: () => void;
   onCardReady: (confirm: ConfirmIndividualPayment | null) => void;
   onTermsChange: () => void;
@@ -58,7 +58,8 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
   const belowCardMinimum = remaining !== null && remaining > 0 && remaining < 50;
   const cashAllowed = quote?.quote.cashAllowed !== false;
-  const cardUnavailable = store?.acceptingCards === false && !pending && !busy;
+  const simulated = store?.simulatedCard && method === "card" && remaining !== 0;
+  const cardUnavailable = !store?.simulatedCard && store?.acceptingCards === false && !pending && !busy;
   const estimatedRemaining = estimate === null ? null : Math.max(0, estimate - prepaidCents);
   const timingIncomplete = fulfillment.slotId === "" || fulfillment.flexibleSlotId === "";
   const verifyBlocked = frozen || pricesBlocked || !hasLines || !store?.acceptingOrders || timingIncomplete ||
@@ -85,7 +86,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
   else if (!quote) reason = "Verifica in corso…";
   else if (method === "card" && belowCardMinimum) reason = cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €.";
   else if (method === "card" && remaining !== 0 && cardUnavailable) reason = cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile.";
-  else if (method === "card" && remaining !== 0 && !cardReady) reason = cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.";
+  else if (method === "card" && remaining !== 0 && !simulated && !cardReady) reason = cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.";
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
@@ -125,7 +126,10 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
             onChange={onMethod} />}
           {!cashAllowed && remaining !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}
           {belowCardMinimum && <p className={styles.small}>{cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €."}</p>}
-          {showCard && !cardUnavailable && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={store?.checkoutCard ?? undefined} /></div>}
+          {simulated ? <><p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
+            <button type="button" disabled={verifyBlocked || !canConfirm || belowCardMinimum || pending} onClick={() => onSubmit("declined")}>Simula rifiuto</button>
+            {!busy && !pending && <a href="/ordina/carrello">Annulla</a>}
+          </> : showCard && !cardUnavailable && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={store?.checkoutCard ?? undefined} /></div>}
           <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>
         </section>
       </>}
@@ -153,7 +157,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
             : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && (belowCardMinimum || remaining !== 0 && cardUnavailable)}
-                aria-describedby={`${id}-next-step`} onClick={onSubmit}>{method === "card" && (cashAllowed || remaining !== 0) ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
+                aria-describedby={`${id}-next-step`} onClick={() => onSubmit(simulated ? "paid" : undefined)}>{simulated ? "Simula pagamento" : method === "card" && (cashAllowed || remaining !== 0) ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }

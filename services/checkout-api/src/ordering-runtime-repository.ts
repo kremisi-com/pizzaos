@@ -16,12 +16,12 @@ import { recordAnalyticsPriceConfirmation } from "./analytics-warehouse/price-pr
 import { assertNewCheckoutContacts } from "./phone-verification/ordering";
 
 /** Common authoritative composition for HTTP, durable steps, and explicit maintenance writers. */
-export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = [], captureAnalytics = false) {
+export function createOrderingRuntimeRepository(pool: Pool, admission: DurableAdmission, superadminEmails: readonly string[] = [], captureAnalytics = false, demoStores?: ReadonlySet<string>) {
   const jobs = createRuntimeJobHooks({ admission });
   const reviewRequests = createReviewRequestOrderHook({ admit: createCustomerEngagementAdmission() });
   const monthlyAwards = createCustomerOfMonthOrderingHooks();
   return withOrderPush(createEntityOrderingRepository(pool, { async enrichContext(connection, state, context, write) {
-    await loadRestaurantOrderAccess(connection, state, context, write);
+    await loadRestaurantOrderAccess(connection, state, context, write, demoStores);
     await monthlyAwards.enrichContext(connection, state, context, write);
   }, async beforeCommit(connection, context) {
     await assertNewCheckoutContacts(connection, context);

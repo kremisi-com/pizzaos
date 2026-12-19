@@ -121,6 +121,7 @@ export interface OrderingContext {
   monthlyAward?: MonthlyOrderingContext;
   readonly classificationCustomerLinked?: boolean;
   selection: OrderingSelection;
+  simulatedCardStores?: ReadonlySet<string>;
   restaurantAccess?: Readonly<Record<string, RestaurantOrderAccess>>;
   loadedOrderIds: ReadonlySet<string>;
   loadedGroupIds: ReadonlySet<string>;

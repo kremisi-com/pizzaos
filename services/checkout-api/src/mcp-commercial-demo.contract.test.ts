@@ -1,4 +1,6 @@
 // @vitest-environment node
+import Stripe from "stripe";
+import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { z } from "zod";
 // Independent acceptance tests for the commercial-demo requirements and tool contract.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -10,7 +12,7 @@ import { Pool } from "pg";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDeliveryService, isRiderProgressAllowed } from "./delivery/delivery-service";
-import { loadRestaurantOrderAccess } from "./restaurant-order-access";
+import { loadRestaurantOrderAccess, simulateCards } from "./restaurant-order-access";
 import { createDiagnostics } from "./diagnostics";
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { buildOrderingApp } from "./http-app";
@@ -21,7 +23,9 @@ import { registerPizzaOsMcp } from "./mcp/http";
 import { createPostgresMenuImages } from "./menu-images";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
 import { createOrderingService } from "./ordering-service";
-import { customer, memoryRepository, operator, outsider, root, store, TestPayments } from "./promotions/promotions.test-fixture";
+import { commercialDemoStores } from "./commercial-demo";
+import { createGroupOrderingService } from "./group/group-service";
+import { cart as individualCart, customer, otherCustomer, memoryRepository, operator, outsider, root, store, TestPayments } from "./promotions/promotions.test-fixture";
 import { createStorePromotionsService } from "./store-promotions";
 
 type ToolResult = Awaited<ReturnType<Client["callTool"]>>;
@@ -347,6 +351,174 @@ async function postgresRepositories() {
 }
 
 describe("contratto commerciale PizzaOS tramite client MCP", () => {
+  it("non ricrea il saldo simulato dopo rimborso a residuo zero", async () => {
+    const { pool } = await postgresRepositories();
+    const ids = new Set(["store-a"]);
+    const repository = createEntityOrderingRepository(pool, {
+      enrichContext: (connection, state, context, write) => loadRestaurantOrderAccess(connection, state, context, write, ids)
+    });
+    const payments = new TestPayments();
+    payments.failCreate = payments.failCancel = payments.failRead = true;
+    const now = () => new Date("2030-01-01T10:00:00Z");
+    const ordering = createOrderingService({ repository, payments, superadminEmails: [root.email], now });
+    const groups = createGroupOrderingService({ repository, ordering, payments, now });
+    await ordering.saveStore(root, store("store-a"));
+    const host = { actor: customer, capability: "host-browser" };
+    const created = await groups.create(host, { storeId: "store-a", lines: individualCart().lines, idempotencyKey: "create" });
+    const paid = await groups.payShare(host, created.id, { revision: created.revision, idempotencyKey: "share", simulation: "paid", expectedCents: 2000 });
+    const fulfillment = { mode: "pickup" as const, slotId: "slot", notes: "" };
+    const quote = await groups.quote(host, created.id, { revision: paid.group.revision, fulfillment });
+    expect(quote.remainingCents).toBe(0);
+    const result = await groups.checkout(host, created.id, { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "+393331234567", method: "card", idempotencyKey: "zero" });
+    expect(result.order.simulatedCard).toBe(true);
+    await groups.refund(root, created.id, { paymentId: paid.payment.id, idempotencyKey: "refund" });
+    await groups.recover(host, created.id);
+    const [order] = await groups.operations(root, "store-a");
+    expect(order.payments).toHaveLength(1);
+    expect(order.payments[0].status).toBe("refunded");
+    expect(payments.creates).toEqual([]);
+  });
+
+  it("simula quota, saldo, ripristino degli anticipi e rimborso senza provider", async () => {
+    const { pool } = await postgresRepositories();
+    const ids = new Set(["store-a"]);
+    const repository = createEntityOrderingRepository(pool, {
+      enrichContext: (connection, state, context, write) => loadRestaurantOrderAccess(connection, state, context, write, ids)
+    });
+    const payments = new TestPayments();
+    payments.failCreate = payments.failCancel = payments.failRead = true;
+    const now = () => new Date("2030-01-01T10:00:00Z");
+    const ordering = createOrderingService({ repository, payments, superadminEmails: [root.email], now });
+    const groups = createGroupOrderingService({ repository, ordering, payments, now });
+    await ordering.saveStore(root, store("store-a"));
+    const host = { actor: customer, capability: "host-browser" };
+    const guest = { actor: otherCustomer, capability: "guest-browser" };
+    const { lines } = individualCart();
+    const created = await groups.create(host, { storeId: "store-a", lines, idempotencyKey: "create" });
+    const id = created.id;
+    const joined = await groups.join(guest, id, { inviteToken: created.inviteToken!, lines: [{ ...lines[0], productId: "b" }], idempotencyKey: "join" });
+    expect(joined.prices?.catalog?.simulatedCard).toBe(true);
+    const request = { revision: joined.revision, idempotencyKey: "share", simulation: "paid" as const, expectedCents: 800 };
+    await expect(groups.payShare(guest, id, { ...request, expectedCents: 799 })).rejects.toMatchObject({ statusCode: 409 });
+    const failed = await groups.payShare(guest, id, { ...request, simulation: "declined", idempotencyKey: "decline" });
+    expect(failed.payment.status).toBe("failed");
+    request.revision = failed.group.revision;
+    const paid = await groups.payShare(guest, id, request);
+    expect(paid.payment).toMatchObject({ simulatedCard: true, status: "paid", amountCents: 800 });
+    expect((await groups.payShare(guest, id, request)).payment.id).toBe(paid.payment.id);
+    await expect(groups.payShare(guest, id, { ...request, simulation: "declined" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+    const fulfillment = { mode: "delivery" as const, slotId: "slot", notes: "", address: { text: "Via Roma 10", latitude: 45, longitude: 9 } };
+    async function checkout(simulation: "paid" | "declined") {
+      const current = await groups.read(host, id);
+      const quote = await groups.quote(host, id, { revision: current.revision, fulfillment });
+      expect(quote.prepaidCents).toBe(800);
+      const input = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "+393331234567", method: "card" as const, simulation, idempotencyKey: simulation };
+      const receipt = await groups.checkout(host, id, input);
+      if (simulation === "declined") {
+        expect((await groups.checkout(host, id, input)).order.id).toBe(receipt.order.id);
+        await expect(groups.checkout(host, id, { ...input, simulation: "paid" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+      }
+      return receipt;
+    }
+    // Hold A before reserve. A second request observes the mode change and reopens the group.
+    const original = ordering.group!.checkout;
+    let resume!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    const waiting = new Promise<void>(resolve => { entered = resolve; });
+    ordering.group!.checkout = async (...args) => {
+      ordering.group!.checkout = original;
+      entered();
+      await gate;
+      return original(...args);
+    };
+    const delayed = checkout("paid");
+    await waiting;
+    ids.clear();
+    await expect(groups.recover(host, id)).rejects.toMatchObject({ statusCode: 409 });
+    ids.add("store-a");
+    resume();
+    await expect(delayed).rejects.toMatchObject({ code: "invalid_transition" });
+    expect((await checkout("declined")).order.payment).toBe("failed");
+    const result = await checkout("paid");
+    expect(result.order).toMatchObject({ simulatedCard: true, payment: "paid", settlement: { prepaidCents: 800, paidCents: result.order.quote.totalCents } });
+    const partial = await groups.refund(root, id, { paymentId: paid.payment.id, idempotencyKey: "partial" });
+    expect(partial.payments.find(p => p.id === paid.payment.id)?.status).toBe("refunded");
+    const full = await groups.refund(root, id, { idempotencyKey: "full" });
+    expect((await ordering.orders(customer)).find(order => order.id === result.order.id)?.payment).toBe("refunded");
+    expect(full.payments.every(p => p.status === "refunded" || p.status === "failed")).toBe(true);
+    expect(payments.creates).toEqual([]);
+  });
+
+  it("isola le carte simulate, riconcilia gli esiti e completa la consegna senza Stripe", async () => {
+    const { pool } = await postgresRepositories();
+    const env = { PIZZAOS_RELEASE_TARGET: "sandbox", PIZZAOS_ENVIRONMENT: "test", PIZZAOS_COMMERCIAL_DEMO_STORE_IDS: "store-a" };
+    for (const override of [{ PIZZAOS_ENVIRONMENT: "production" }, { PIZZAOS_RELEASE_TARGET: "pilot" },
+      { PIZZAOS_RELEASE_TARGET: undefined }, { PIZZAOS_COMMERCIAL_DEMO_STORE_IDS: "" }]) {
+      expect((await commercialDemoStores({ ...env, ...override }, pool)).size).toBe(0);
+    }
+    const ids = await commercialDemoStores(env, pool);
+    const registration = { connect_account_id: null, connect_status: "not_connected", oauth_state: null, connect_ready: false };
+    expect(simulateCards(ids, "store-a", registration)).toBe(true);
+    expect(simulateCards(ids, "store-a", { ...registration, oauth_state: "create:pending" })).toBe(false);
+    expect(simulateCards(ids, "store-a", { ...registration, connect_account_id: "acct_test" })).toBe(false);
+    const repository = createEntityOrderingRepository(pool, {
+      enrichContext: (connection, state, context, write) => loadRestaurantOrderAccess(connection, state, context, write, ids)
+    });
+    const payments = new TestPayments();
+    payments.failCreate = payments.failCancel = payments.failRead = true;
+    const service = createOrderingService({ repository, payments, superadminEmails: [root.email], now: () => new Date("2030-01-01T10:00:00Z") });
+    for (const id of ["store-a", "store-b"]) await service.saveStore(root, store(id));
+    expect(await service.catalog("store-a")).toMatchObject({ simulatedCard: true, acceptingCards: false });
+    expect((await service.catalog("store-b")).simulatedCard).toBeUndefined();
+    const cart = individualCart({ mode: "delivery", address: { text: "Via Roma 10", latitude: 45, longitude: 9 } });
+    const quote = await service.quote(cart, customer);
+    const input = { cart, fingerprint: quote.fingerprint, phone: "+393331234567", method: "card" as const, idempotencyKey: randomUUID() };
+    await expect(service.checkout(customer, input)).rejects.toMatchObject({ code: "payment_method_unavailable" });
+    const app = buildOrderingApp({ service, authenticate: async () => customer });
+    dispose.push(() => app.close());
+    const submit = (body: object) => app.inject({ method: "POST", url: "/v1/pilot/checkouts", payload: body });
+    expect((await submit({ ...input, simulation: "paid", cardNumber: "forbidden" })).statusCode).toBe(400);
+    expect((await submit({ ...input, simulation: null })).statusCode).toBe(400);
+    const response = await submit({ ...input, simulation: "declined" });
+    expect(response.statusCode).toBe(200);
+    const rejected = response.json<import("@pizzaos/domain").IndividualCheckoutResult>();
+    expect(rejected.clientSecret).toBeUndefined();
+    expect(rejected.order).toMatchObject({ status: "cancelled", payment: "failed", reservationReleased: true });
+    await service.reconcile(customer, rejected.order.id);
+    await expect(service.checkout(customer, { ...input, simulation: "paid" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+    const paid = { ...input, simulation: "paid" as const, idempotencyKey: randomUUID() };
+    const [first, retry] = await Promise.all([service.checkout(customer, paid), service.checkout(customer, paid)]);
+    expect(first.order.id).toBe(retry.order.id);
+    const { order } = first;
+    expect(order).toMatchObject({ simulatedCard: true, payment: "paid", status: "awaiting_acceptance", providerIntentId: null });
+    expect((await service.checkout(customer, paid)).order.id).toBe(order.id);
+    for (const action of ["accept", "prepare", "ready", "dispatch", "complete"] as const) {
+      await service.action(root, order.id, action === "dispatch" ? { action, riderId: null, expectedAssignment: null } : { action });
+    }
+    expect((await service.reconcile(customer, order.id)).order.status).toBe("completed");
+    const another = await service.checkout(customer, { ...paid, idempotencyKey: randomUUID() });
+    await service.invite(root, "store-a", operator.email);
+    await pool.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned,adopting_existing_store)
+      VALUES('demo-owner',$1,$2,'{}','store-a',true,true)`, [operator.id, operator.email]);
+    const { port } = createRestaurantOnboarding({ pool, repository, ordering: service, demoStores: ids,
+      superadminEmails: [root.email], stripe: new Stripe("sk_test_fixture"), configuration: {
+        environment: "test", adminOrigin: "https://admin.example.test", priceId: "price_fixture",
+        connectClientId: "ca_fixture", connectWebhookSecret: "whsec_fixture"
+      } });
+    expect(await port.store(operator, "store-a")).toMatchObject({ simulatedCard: true, canManage: true, connectStatus: "not_connected" });
+    await expect(port.connect(outsider, "store-a", "existing")).rejects.toMatchObject({ code: "forbidden" });
+    expect((await port.connect(operator, "store-a", "existing")).url).toContain("connect.stripe.com");
+    expect((await service.catalog("store-a")).simulatedCard).toBeUndefined();
+    await expect(service.checkout(customer, { ...input, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "payment_method_unavailable" });
+    await pool.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id='acct_test',connect_ready=true,connect_status='ready',oauth_state=NULL WHERE store_id='store-a'");
+    expect(await service.catalog("store-a")).toMatchObject({ checkoutCard: "acct_test", acceptingCards: true });
+    await expect(service.checkout(customer, { ...paid, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "payment_method_unavailable" });
+    await service.action(customer, another.order.id, { action: "cancel" });
+    expect((await service.reconcile(customer, another.order.id)).order).toMatchObject({ payment: "refunded", refundId: null });
+    expect(payments.creates).toEqual([]);
+  }, 30_000);
+
   it("apre il pilota e completa una consegna di test con lo storage PostgreSQL", async () => {
     const { pool } = await postgresRepositories();
     const repository = createEntityOrderingRepository(pool, { enrichContext: loadRestaurantOrderAccess });

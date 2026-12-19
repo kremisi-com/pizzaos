@@ -7,6 +7,7 @@ import { createWebPushSender, readOrderPushConfiguration } from "./order-push/se
 import { Pool } from "pg";
 import Stripe from "stripe";
 import { createOrderingAuth } from "./auth-runtime";
+import { commercialDemoStores } from "./commercial-demo";
 import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { isOrderingTestDatabase } from "./entity-ordering-repository";
 import { createStripeOrderingPayments } from "./stripe-payments";
@@ -46,7 +47,8 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   integrationPool.on("error", error => { reporting.report(error, { operation: "integration_policy_database", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
     const admission = createWorkflowAdmission();
-    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true");
+    const demoStores = await commercialDemoStores(env, pool);
+    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true", demoStores);
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
@@ -117,7 +119,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       monthlyAwards: createCustomerOfMonthGateway(repository),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
+    return { demoStores,pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
       async close() {
         try { marketingSender.close(); await email.sender?.close?.(); }
         finally { await Promise.all([pool.end(), integrationPool.end()]); }

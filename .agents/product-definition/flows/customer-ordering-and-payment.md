@@ -372,3 +372,13 @@ La [manutenzione](../../../services/checkout-api/README.md#conservazione-dei-dat
 Per la consegna, la selezione dell’indirizzo conserva il momento della ricerca anche nel gruppo e al banco. Quando le coordinate mancano o hanno raggiunto 14 giorni occorre una nuova ricerca. Alla lettura di un carrello locale la bozza perde il punto scaduto, mantenendo prodotti e scadenza originaria anche al ricaricamento. Il retry di un ordine già accettato mantiene l’esito originale. La manutenzione giornaliera rimuove le coordinate dal tredicesimo giorno o se la data è ignota, conservando il testo e rinviando gli ordini in corso con i relativi gruppi alla chiusura.
 
 Per i link ai PDF prima della raccolta dei dati e la selezione del documento della sede valgono le [regole delle informative clienti](customer-profile.md#informative-clienti).
+
+## Simulazione delle carte nelle demo commerciali
+
+Il cliente di una sede già aperta e classificata dal server come demo sandbox può provare la carta senza un conto Stripe della sede. Il checkout individuale indica la simulazione e non monta campi carta. Annulla torna al carrello prima di impegnare risorse. Un rifiuto lascia il carrello disponibile e libera la prenotazione. Un successo porta l’ordine in attesa di accettazione. Lo storico e il dettaglio operativo distinguono il pagamento e il rimborso simulati. La consegna segue le transizioni ordinarie. Nessun invio di email, push, richieste di recensione o premi derivanti dall’ordine simulato.
+
+Solo il titolare associato può avviare il collaudo facoltativo da Integrazioni. Con Connect in corso la simulazione non sostituisce un conto non ancora pronto. Dopo il collegamento le nuove carte usano il conto Stripe sandbox della sede. Le prove esplicite tramite MCP continuano a richiedere la riconciliazione del provider. Gli ordini già pagati mantengono il proprio circuito anche a rimborso o dopo il cambio di modalità. Restano invariati i requisiti di abilitazione della sede.
+
+Il servizio rifiuta una modalità superata alla conferma. Una risposta incerta conserva la richiesta con la chiave e l’esito originali. Alla ripresa, la rilettura e il recupero idempotente impediscono un secondo ordine. [Configurazione e contratto](../../../services/checkout-api/README.md#carte-simulate-nelle-demo-commerciali)
+
+Le aggiunte e le mance che aprirebbero Stripe sono disabilitate sugli ordini simulati. Per quote e saldo si applica il [flusso di gruppo](group-ordering.md#carte-simulate-nelle-demo-commerciali).

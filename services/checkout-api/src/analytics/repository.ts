@@ -17,7 +17,7 @@ export function withPilotAnalytics(repository: OrderingRepository, now: () => Da
           }
         }
         const changed = Object.values(state.orders).filter((order) =>
-          (order.status === "completed" || order.status === "cancelled") && previous.get(order.id) !== order.status
+          !order.simulatedCard && (order.status === "completed" || order.status === "cancelled") && previous.get(order.id) !== order.status
         );
         if (changed.length === 0) return value;
         const instant = now();

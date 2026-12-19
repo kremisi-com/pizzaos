@@ -69,7 +69,7 @@ export async function tipOrder(sql: Sql, actor: IndividualActor, orderId: string
     LEFT JOIN ordering_entity_records a ON a.namespace='ordering-delivery-assignments' AND a.id=o.id
     LEFT JOIN ordering_entity_records r ON r.namespace='ordering-delivery-riders'
       AND r.id=a.document->'value'->>'riderId' AND r.store_id=o.store_id
-    WHERE o.id=$1 AND o.customer_id=$2`, [orderId, actor.id]);
+    WHERE o.id=$1 AND o.customer_id=$2 AND canonical.document->'value'->>'simulatedCard' IS DISTINCT FROM 'true'`, [orderId, actor.id]);
   if (!rows[0]) throw tipMissing();
   return rows[0];
 }

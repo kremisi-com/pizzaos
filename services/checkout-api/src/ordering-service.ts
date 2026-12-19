@@ -781,6 +781,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     if (order.status === "cancelled") return;
     order.status = "cancelled"; release(order);
     if (order.settlement) { order.settlement.cashDueCents = 0; if (order.settlement.paidCents > 0) { order.payment = "refund_pending"; order.refundAttempt = Math.max(1, order.refundAttempt); } }
+    if (order.simulatedCard && order.payment === "paid" && !order.providerIntentId) {
+      order.payment = "refunded";
+      order.refundAttempt = 1;
+    }
     if (order.method === "card" && order.payment === "paid" && order.providerIntentId) { order.payment = "refund_pending"; order.refundAttempt = Math.max(1, order.refundAttempt); }
     for (const addition of order.additions ?? []) {
       if (addition.method === "card" && addition.payment === "paid") { addition.payment = "refund_pending"; addition.refundAttempt = Math.max(1, addition.refundAttempt); }
@@ -1027,7 +1031,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return { order: copy(order), cancellationConfirmed: providerCancellationConfirmed(state, order.providerIntentId) };
       }, { kind: "order", operation: "reconcile", orderId });
       const original = snapshot.order;
-      if (original.method === "cash" || (original.payment === "paid" && !original.providerIntentId) || ((original.settlement?.remainingCents ?? original.quote.totalCents) === 0 && !original.providerIntentId) || ["refunded", "refund_failed"].includes(original.payment)) return { order: original };
+      if (original.simulatedCard || original.method === "cash" || (original.payment === "paid" && !original.providerIntentId) || ((original.settlement?.remainingCents ?? original.quote.totalCents) === 0 && !original.providerIntentId) || ["refunded", "refund_failed"].includes(original.payment)) return { order: original };
       if (original.payment === "failed" && snapshot.cancellationConfirmed && !forceRead) return { order: original };
       if (original.payment === "refund_pending") {
         await refundOrder(orderId); return { order: await transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "reconcile", orderId }) };
@@ -1111,6 +1115,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       delete publicStore.acceptsSatispay;
       publicStore.checkoutCard = restaurantAccess.stripeAccount;
       publicStore.acceptingCards = restaurantAccess.open && restaurantAccess.card;
+    }
+    delete publicStore.simulatedCard;
+    if (state.__context?.simulatedCardStores?.has(store.id)) {
+      if (restaurantAccess?.open !== false) publicStore.simulatedCard = true;
+      publicStore.acceptingCards = false;
+      delete publicStore.acceptsSatispay;
+      delete publicStore.checkoutCard;
     }
     delete publicStore.configurationRevision;
     publicStore.openingHours = store.orderSchedule?.days.map(day => ({
@@ -1337,7 +1348,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (operatorDispatch) return read(state => copy(getOrder(state, orderId)), { kind: "order", operation: "read", orderId, actorId: user.id, actorEmail: user.email });
       return transact(state => copy(getOrder(state, orderId)), { kind: "order", operation: "transition", orderId, action: input.action, actorId: user.id, actorEmail: user.email });
   }
-  const groupCallbacks: { refundOrder?: (orderId: string) => Promise<void> } = {};
+  const groupCallbacks: Partial<Parameters<GroupOrderingCapability["attach"]>[0]> = {};
   function groupCashAllowed(state: State, storeId: string, context: GroupCanonicalContext, quote: IndividualQuote, actor: IndividualActor): boolean {
     if (individualClassification(state, storeId, actor.id).blacklist) return false;
     return !context.lineCustomerIds?.some((customerId, index) => {
@@ -1411,8 +1422,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       if (!record(input)) fail("invalid_input", "Checkout non valido.");
       validCart(input.cart); text(input.phone, 100); text(input.fingerprint, 200); text(input.idempotencyKey, 200);
       if ((input.method !== "card" && input.method !== "cash") || (input.wallet !== undefined && (input.wallet !== "satispay" || input.method !== "card" || context))) fail("invalid_input", "Metodo pagamento non valido.");
-      if (Object.keys(input).some(key => options.priceQuote ? !["cart", "phone", "fingerprint", "method", "wallet", "idempotencyKey"].includes(key) : /coupon|reward|subscription|group/i.test(key))) fail("invalid_input", "Campi checkout non validi.");
-      const request = { cart: cleanCart(input.cart), phone: input.phone.trim(), fingerprint: input.fingerprint, method: input.method, ...(input.wallet ? { wallet: input.wallet } : {}) };
+      if (input.simulation !== undefined && (input.method !== "card" || input.wallet || sandboxCaller
+        || !["paid", "declined"].includes(input.simulation))) invalid("Metodo pagamento non valido.");
+      if (Object.keys(input).some(key => options.priceQuote ? !["cart", "phone", "fingerprint", "method", "wallet", "simulation", "idempotencyKey"].includes(key) : /coupon|reward|subscription|group/i.test(key))) fail("invalid_input", "Campi checkout non validi.");
+      const request = { cart: cleanCart(input.cart), phone: input.phone.trim(), fingerprint: input.fingerprint, method: input.method, ...(input.simulation ? { simulation: input.simulation } : {}), ...(input.wallet ? { wallet: input.wallet } : {}) };
       const requestHash = hash(request); const key = JSON.stringify([user.id, input.idempotencyKey]);
       const lookupSelection: OrderingSelection = { kind: "checkout", operation: "lookup", storeId: input.cart.storeId,
         actorId: user.id, actorEmail: user.email, requests: [{ collection: "idempotency", key }] };
@@ -1444,6 +1457,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           if (previous.hash !== requestHash) fail("idempotency_conflict", "Questa chiave è già stata usata per un ordine diverso.");
           return copy(getOrder(state, previous.orderId));
         }
+        if (context && !groupCallbacks.currentAttempt?.(state, context.groupId, input.idempotencyKey)) {
+          fail("invalid_transition", "Recupera il tentativo già in corso.");
+        }
         if (!context) {
           validateOfferLines(state, input.cart.storeId, input.cart.lines, [`actor:${user.id}`, ...cartOfferPrincipals(input.cart)]);
           assertIndividualCartState(state, { actor: user }, input.cart.storeId);
@@ -1459,7 +1475,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         const remainingCents = quote.totalCents - (context?.prepaidCents ?? 0);
         const onlineRequired = canonical.quote.cashAllowed === false;
         if (input.method === "cash" && onlineRequired && remainingCents > 0) fail("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
-        const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, remainingCents > 0 ? input.method : undefined);
+        const demo = !sandboxCaller && state.__context?.simulatedCardStores?.has(input.cart.storeId) === true;
+        const simulate = demo && input.method === "card" && remainingCents > 0;
+        if (context && (context.simulatedPrepaidCents ?? 0) !== (demo ? context.prepaidCents : 0)) {
+          fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
+        }
+        if (simulate !== Boolean(input.simulation)) fail("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
+        const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, !simulate && remainingCents > 0 ? input.method : undefined);
         if (input.wallet && (!stripeAccount || remainingCents < 50 || remainingCents > 99_999_999)) invalid("Metodo pagamento non valido.");
         if (input.method === "card" && remainingCents > 0 && context?.prepaidStripeAccounts?.some(account => account !== (stripeAccount ?? null))) {
           fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
@@ -1491,7 +1513,19 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         state.orders[created.id] = created; reservations(state)[created.id] = { ingredients: recipe, slotId: quote.slotId };
         state.idempotency[key] = { hash: requestHash, orderId: created.id };
         if (context) { state.groupCheckouts ??= {}; state.groupCheckouts[created.id] = copy(context); for (const reservationId of context.reservationIds) delete state.groupReservations?.[reservationId]; }
-        if (input.method === "cash" || remainingCents === 0) { if (remainingCents === 0 || input.method === "card") created.payment = "paid"; if (created.settlement && input.method === "card") created.settlement.paidCents += remainingCents; submitted(created); }
+        if (simulate || context?.simulatedPrepaidCents) created.simulatedCard = true;
+        if (simulate) {
+          if (input.simulation === "paid") {
+            created.payment = "paid";
+            if (created.settlement) created.settlement.paidCents += remainingCents;
+            submitted(created);
+          } else {
+            created.payment = "failed";
+            created.status = "cancelled";
+            if (created.settlement) restorePrepaid(state, created);
+            release(created);
+          }
+        } else if (input.method === "cash" || remainingCents === 0) { if (remainingCents === 0 || input.method === "card") created.payment = "paid"; if (created.settlement && input.method === "card") created.settlement.paidCents += remainingCents; submitted(created); }
         changed(created);
         return copy(created);
       }, checkoutSelection);
@@ -1528,7 +1562,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, { kind: "order", operation: "refund", orderId, actorId: actor.id, actorEmail: actor.email, requests: [{ collection: "groupAdditionRefundRequests", key: hash([actor.id, idempotencyKey]) }] });
       for (const additionId of ids) await refundAddition(orderId, additionId);
     },
-    attach: callbacks => { groupCallbacks.refundOrder = callbacks.refundOrder; }
+    attach: callbacks => { Object.assign(groupCallbacks, callbacks); }
   };
   function workspace(state: State, store: IndividualStore): MenuWorkspace {
     const saved = state.menuDrafts?.[store.id];
@@ -2460,7 +2494,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       await expireOrder(orderId);
       return transact(state => {
         const order = getOrder(state, orderId); customerBeforePreparation(actor, order);
-        if (order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
+        if (order.simulatedCard || order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
         requireRestaurantOrderAccess(state, order.storeId, order.method);
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica.");
         return copy(additionQuoteIn(state, order, lines).result);
@@ -2504,7 +2538,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (deadlineExpired(order)) return null;
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);
-        if (order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
+        if (order.simulatedCard || order.method === "external") fail("invalid_transition", "Ordine non modificabile.");
         const stripeAccount = requireRestaurantOrderAccess(state, order.storeId, order.method);
         verifyReservationPlan(state, recipe);
         if (input.fingerprint !== result.fingerprint) fail("price_changed", "Il prezzo dell'aggiunta è cambiato: riconferma il riepilogo.");

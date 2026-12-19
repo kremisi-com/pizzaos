@@ -102,6 +102,7 @@ export interface GroupCanonicalContext {
   priceWindow?: PriceWindow;
   priceParticipants?: string[];
   lineCustomerIds?: (string | null)[];
+  simulatedPrepaidCents?: number;
   /** Original merchant accounts of paid shares; null identifies historical platform charges. */
   prepaidStripeAccounts?: (string | null)[];
 }
@@ -115,7 +116,7 @@ export interface GroupOrderingCapability {
   checkout(actor: IndividualActor, input: IndividualCheckout, context: GroupCanonicalContext): Promise<IndividualCheckoutResult>;
   authorizeOperator(state: OrderingState, actor: IndividualActor | null, storeId: string): void;
   refundAdditions(actor: IndividualActor, orderId: string, cashReturned: boolean, idempotencyKey: string): Promise<void>;
-  attach(callbacks: { refundOrder: (orderId: string) => Promise<void> }): void;
+  attach(callbacks: { currentAttempt: (state: OrderingState, groupId: string, key: string) => boolean; refundOrder: (orderId: string) => Promise<void> }): void;
 }
 export interface SandboxActivation {
   storeId: string;

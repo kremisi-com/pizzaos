@@ -82,10 +82,11 @@ export function StoreStripePanel({ overview, reading, error, onRefresh, isSupera
     {interrupted && status !== "ready" && <p role="status">Collegamento Stripe interrotto. Puoi riprendere da qui.</p>}
     {(error || stripe.error) && <p className={styles.error} role="alert">{error || stripe.error}</p>}
     {reading && <p role="status">Aggiornamento dello stato Stripe…</p>}
-    {overview && !status && <p>Collegamento Stripe gestito per la sede pilota.</p>}
+    {overview?.simulatedCard && <p>Carte simulate attive.{canConnect && status === "not_connected" && " Puoi collegare Stripe sandbox per provare il pagamento con Stripe."}</p>}
+    {overview && !overview.simulatedCard && !status && <p>Collegamento Stripe gestito per la sede pilota.</p>}
     {status && <>
       <p><strong>{stripeLabels[status]}</strong></p>
-      <p>{stripeDescriptions[status]}</p>
+      {!overview?.simulatedCard && <p>{stripeDescriptions[status]}</p>}
       {canConnect && status === "not_connected" && <div className={styles.actions}>
         <Button type="button" disabled={stripe.pending || reading || Boolean(error)} onClick={() => void stripe.launch(() => onConnect("existing"))}>Collega un conto esistente</Button>
         <Button type="button" variant="secondary" disabled={stripe.pending || reading || Boolean(error)} onClick={() => void stripe.launch(() => onConnect("new"))}>Apri un conto Stripe</Button>

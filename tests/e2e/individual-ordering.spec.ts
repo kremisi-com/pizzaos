@@ -529,3 +529,51 @@ test("operator creates an accepted counter order without email or phone and relo
   await expect(detail.getByRole("link", { name: "Scrivi email" })).toHaveCount(0);
   await expect(detail.getByRole("link", { name: "Apri WhatsApp" })).toHaveCount(0);
 });
+
+test("commercial demo card stays internal on cancellation and recovery", async ({ context, page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const stripeRequests: string[] = [];
+  await page.route(/https:\/\/[^/]*stripe\.com\//, route => {
+    stripeRequests.push(route.request().url());
+    return route.abort();
+  });
+  let catalogsInFlight = 0;
+  const demo = (store: IndividualStore) => ({ ...store, acceptingCards: false, simulatedCard: true });
+  await page.route(/\/v1\/pilot\/stores(\/roma(\/cart-prices)?)?(\?.*)?$/, async route => {
+    catalogsInFlight++;
+    try {
+      const response = await route.fetch();
+      const data = await response.json();
+      const json = Array.isArray(data) ? data.map(demo) : data.catalog ? { ...data, catalog: demo(data.catalog) } : demo(data);
+      await route.fulfill({ response, json });
+    } finally { catalogsInFlight--; }
+  });
+  const requests: unknown[] = [];
+  await page.route("**/v1/pilot/checkouts", route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ status: 503, json: { code: "unavailable", message: "Invio temporaneamente non disponibile." } });
+  });
+  await page.goto(clientOrigin + "/ordina");
+  await page.getByLabel("Scegli la sede").selectOption("roma");
+  await page.getByRole("button", { name: "Aggiungi Pizza", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
+  await page.goto(clientOrigin + "/ordina/checkout");
+  await page.getByRole("radio", { name: "Carta", exact: true }).check();
+  await expect(page.getByText(/Pagamento carta simulato/)).toBeVisible();
+  await page.getByRole("link", { name: "Annulla", exact: true }).click();
+  await expect(page).toHaveURL(/\/ordina\/carrello/);
+  expect(requests).toEqual([]);
+  await page.goto(clientOrigin + "/ordina/checkout");
+  await page.getByRole("radio", { name: "Carta", exact: true }).check();
+  await page.getByRole("button", { name: "Simula pagamento" }).click();
+  await expect(page.getByRole("button", { name: "Recupera tentativo ordine" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Recupera tentativo ordine" }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[0]).toMatchObject({ method: "card", simulation: "paid" });
+  expect(requests[1]).toEqual(requests[0]);
+  await expect(page.getByRole("button", { name: "Recupera tentativo ordine" })).toBeEnabled();
+  await expect.poll(() => catalogsInFlight).toBe(0);
+  expect(stripeRequests).toEqual([]);
+});

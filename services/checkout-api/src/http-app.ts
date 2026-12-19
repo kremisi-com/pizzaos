@@ -293,7 +293,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     const staff = request.routeOptions.url?.startsWith("/v1/pilot/operator/");
     const allowed = staff ? request.routeOptions.url?.endsWith("/quote") ? ["cart", "surface", "edit"]
       : ["cart", "surface", "edit", "confirmWork", "settledDifferenceCents", "channel", "name", "phone", "collectedExternally", "confirmOverride", "fingerprint", "idempotencyKey"]
-      : request.routeOptions.url === "/v1/pilot/quote" ? ["cart"] : ["cart", "fingerprint", "phone", "method", "wallet", "idempotencyKey"];
+      : request.routeOptions.url === "/v1/pilot/quote" ? ["cart"] : ["cart", "fingerprint", "phone", "method", "wallet", "simulation", "idempotencyKey"];
     if (Object.keys(input).some(key => !allowed.includes(key))) return invalid();
     const rawCart = input.cart;
     if (!rawCart || typeof rawCart !== "object" || Array.isArray(rawCart)) return invalid();
@@ -335,7 +335,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     await options.beforeIndividualCart?.(request, request.body.cart, actor);
     return service.quote(request.body.cart, actor);
   });
-  app.post<{ Body: IndividualCheckout }>("/v1/pilot/checkouts", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "fingerprint", "phone", "method", "idempotencyKey"], additionalProperties: false, properties: { cart, fingerprint: text, phone: text, wallet: { enum: ["satispay"] }, method: { enum: ["card", "cash"] }, idempotencyKey: text } } } }, async request => {
+  app.post<{ Body: IndividualCheckout }>("/v1/pilot/checkouts", { preValidation: rawEconomicInput, schema: { body: { type: "object", required: ["cart", "fingerprint", "phone", "method", "idempotencyKey"], additionalProperties: false, properties: { cart, fingerprint: text, phone: text, simulation: { enum: ["paid", "declined"] }, wallet: { enum: ["satispay"] }, method: { enum: ["card", "cash"] }, idempotencyKey: text } } } }, async request => {
     const actor = await options.authenticate(request);
     attachOfferPrincipals(request.body.cart, offerPrincipals({ actor, capability: offerGuestCapability(request) }));
     await options.beforeIndividualCart?.(request, request.body.cart, actor);

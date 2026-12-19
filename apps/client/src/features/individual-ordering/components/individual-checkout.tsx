@@ -45,7 +45,7 @@ interface IndividualCheckoutProps {
   onChange: (cart: IndividualCart) => void;
   onMethod: (method: "cash" | "card" | "satispay") => void;
   onVerify: (cart?: IndividualCart) => void;
-  onSend: () => void;
+  onSend: (simulation?: "paid" | "declined") => void;
   onRecoverAttempt: () => void;
   onRecoverPayment: (complete: boolean) => void;
   onCardReady: (confirm: ConfirmIndividualPayment | null) => void;
@@ -80,9 +80,10 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
   const retainedCard = useRef(false);
   useEffect(() => { if (quote && !busy && !recovering) retainedCard.current = quote.totalCents > 0; }, [quote, busy, recovering]);
   const wallet = pendingOrder ? pendingOrder.wallet : attempt?.input ? attempt.input.wallet : method === "satispay" ? "satispay" : undefined;
-  const needsCard = confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
-    : method !== "cash" && (quote ? quote.totalCents > 0 : retainedCard.current));
-  const cardUnavailable = !recovering && !busy && store?.acceptingCards === false;
+  const simulated = !pendingOrder && (attempt?.input ? !!attempt.input.simulation : store?.simulatedCard && method === "card" && quote?.totalCents !== 0);
+  const needsCard = !simulated && (confirmingPayment || (pendingOrder ? pendingOrder.payment === "requires_action"
+    : method !== "cash" && (quote ? quote.totalCents > 0 : retainedCard.current)));
+  const cardUnavailable = !recovering && !busy && !store?.simulatedCard && store?.acceptingCards === false;
   const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
   const belowMinimum = !cashAllowed && Boolean(quote && quote.totalCents > 0 && quote.totalCents < 50);
   const amount = pendingOrder?.quote.totalCents ?? (attempt ? null : quote?.totalCents ?? estimate);
@@ -181,8 +182,15 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
         onChange={onMethod} />}
         {!cashAllowed && quote?.totalCents !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}</>}
       {pendingOrder && <h2>Pagamento da completare</h2>}
+      {simulated && <>
+        <p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
+        {!recovering && <>
+          <button type="button" className={styles.secondary} disabled={verifyBlocked || confirmBlocked} onClick={() => onSend("declined")}>Simula rifiuto</button>
+          {!busy && <Link className={styles.secondary} href="/ordina/carrello">Annulla</Link>}
+        </>}
+      </>}
       {needsCard && !cardUnavailable && !belowMinimum && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields wallet={wallet} onReady={onCardReady} stripeAccount={pendingOrder?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>}
-      <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso {wallet ? "su Satispay" : "della carta"} viene avviato automaticamente.</p>
+      {!simulated && <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso {wallet ? "su Satispay" : "della carta"} viene avviato automaticamente.</p>}
     </section>}
 
     {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} focusOnChange={false} />}
@@ -212,8 +220,8 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
         : <a className={styles.primary} href={attempt.input ? "/accesso" : "/ordina#i-tuoi-ordini"}>{attempt.input ? "Accedi per completare l'ordine" : "I tuoi ordini"}</a>
         : unresolved ? <a className={styles.primary} href="/ordina#i-tuoi-ordini">I tuoi ordini</a>
           : !session?.actor ? <a className={styles.primary} href={`/accesso?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`} aria-describedby={helpId}>Accedi per completare l&apos;ordine</a>
-            : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={onSend}>
-                {busy ? "Verifica in corso…" : method !== "cash" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
+            : <button type="button" className={styles.primary} disabled={verifyBlocked || confirmBlocked} aria-describedby={helpId} onClick={() => onSend(simulated ? "paid" : undefined)}>
+                {busy ? "Verifica in corso…" : simulated ? "Simula pagamento" : method !== "cash" && (cashAllowed || quote?.totalCents !== 0) ? quote ? `Conferma e paga ${money(quote.totalCents)}` : "Conferma e paga" : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;
 }
