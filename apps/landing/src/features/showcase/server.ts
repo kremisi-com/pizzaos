@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { defaultSiteContent, type SiteSnapshot } from "@pizzaos/domain";
-import { landingDestinations } from "./destinations";
+import { deployedDestinations } from "./destinations";
 
 export function siteCredential() {
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
@@ -12,7 +12,7 @@ export function siteCredential() {
 }
 export const siteService = () =>
   siteCredential() &&
-  landingDestinations(process.env).api;
+  deployedDestinations().api;
 export function serviceHeaders() {
   return { "x-pizzaos-origin": getOrigins().cms, "x-pizzaos-proxy-secret": siteCredential() };
 }
@@ -42,7 +42,7 @@ export const readSite = cache(async (): Promise<SiteSnapshot> => {
 });
 
 export function getOrigins() {
-  const { admin, client, cms, registration } = landingDestinations(process.env);
+  const { admin, client, cms, registration } = deployedDestinations();
   return { admin, client, cms, registration };
 }
 

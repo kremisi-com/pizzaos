@@ -4,7 +4,11 @@ import type { Metadata, Viewport } from "next";
 
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import "./globals.css";
+import { deployedDestinations } from "../src/features/showcase/destinations";
 import { landingMetadata, landingViewport } from "./seo";
+
+// Next loads the layout while collecting page data, before aliases can move.
+if (process.env.VERCEL_ENV === "production") deployedDestinations();
 
 export const metadata: Metadata = landingMetadata;
 export const viewport: Viewport = landingViewport;

@@ -1,0 +1,29 @@
+{
+  "decisions": [
+    {
+      "tools": [],
+      "reason": "Le origini pubbliche sono parte del rilascio del pilota e non sono una preferenza modificabile da operatori o clienti.",
+      "coverage": "deferred",
+      "feature": "T024 - verifica della landing in build",
+      "changes": [
+        {
+          "path": "apps/landing/app/layout.tsx",
+          "digest": "9c1a55ceff5d802d3f063d75d03c98999547ff06e1f83c18a3541fb7f28a1317"
+        },
+        {
+          "path": "apps/landing/src/features/home/demo-handoff.ts",
+          "digest": "ab59fe2f9430f57dcbf7a0dc4c25e7eacc2fa87d976031985066f4aa88403c1d"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/destinations.ts",
+          "digest": "08f39efb6a7197cdd48cff1ceb9901bac2c6ab67fca84df5ac3d7036b35c6b81"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "991ff45adc036375c0dcaf41f93eb9a621ce482c6ef182c94ed29d44fd0b01c7"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}

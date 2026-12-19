@@ -2,6 +2,17 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Inline only public routing values in the Vercel production artifact.
+  // Never serialize the entire environment or credentials into the bundle.
+  ...(process.env.VERCEL_ENV === "production" ? {
+    env: {
+      PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET ?? "",
+      PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT ?? "",
+      PIZZAOS_SERVICE_URL: process.env.PIZZAOS_SERVICE_URL ?? "",
+      LINK_ADMIN: process.env.LINK_ADMIN ?? "",
+      LINK_CLIENT: process.env.LINK_CLIENT ?? "",
+    },
+  } : {}),
   distDir: process.env.PIZZAOS_BUILD_DIRECTORY ?? ".next",
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: [

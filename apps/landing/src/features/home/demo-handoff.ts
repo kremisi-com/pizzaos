@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { createDemoSuccessLinks } from "./demo-links";
+import { deployedDestinations } from "../showcase/destinations";
 
 export interface DemoHandoff {
   readonly action: string;
@@ -12,10 +12,10 @@ export interface DemoAccess {
 }
 
 /** Called by the landing server after the existing lead submission succeeds. */
-export function createDemoAccess(env: NodeJS.ProcessEnv = process.env): DemoAccess | undefined {
-  const secret = env["PIZZAOS_DEMO_HANDOFF_SECRET"]?.trim();
+export function createDemoAccess(): DemoAccess | undefined {
+  const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   if (!secret || secret.length < 32) return undefined;
-  const links = createDemoSuccessLinks({ clientHref: env["LINK_CLIENT"], adminHref: env["LINK_ADMIN"] });
+  const links = deployedDestinations();
   const expires = Date.now() + 10 * 60 * 1000;
   const grant = (href: string): DemoHandoff => {
     const { origin } = new URL(href);
@@ -23,5 +23,5 @@ export function createDemoAccess(env: NodeJS.ProcessEnv = process.env): DemoAcce
     const signature = createHmac("sha256", secret).update(claim).digest("base64url");
     return { action: new URL("/api/pilot/auth/demo/handoff", origin).href, pass: `${claim}.${signature}` };
   };
-  return { client: grant(links[0].href), admin: grant(links[1].href) };
+  return { client: grant(links.client), admin: grant(links.admin) };
 }

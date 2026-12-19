@@ -6,6 +6,17 @@ function requireBinding(ok) {
   if (!ok) throw new Error("Ambiente di rilascio non verificabile.");
 }
 
+// Pin non-secret destinations for this deployment only, including server rendering.
+export function pilotLandingArgs() {
+  return [
+    "PIZZAOS_RELEASE_TARGET=pilot",
+    "PIZZAOS_ENVIRONMENT=test",
+    "PIZZAOS_SERVICE_URL=https://api.pizzaos.app",
+    "LINK_ADMIN=https://admin.pizzaos.app/poc",
+    "LINK_CLIENT=https://client.pizzaos.app/poc",
+  ].flatMap(pair => ["--build-env", pair, "--env", pair]);
+}
+
 export function assertPilot(env) {
   requireBinding(env.PIZZAOS_RELEASE_TARGET === "pilot" &&
     env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" &&
