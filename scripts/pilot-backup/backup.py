@@ -3,6 +3,8 @@ import hashlib
 import os
 import re
 import sys
+import subprocess
+from psycopg import OperationalError
 from datetime import date, datetime, timedelta, timezone
 
 import boto3
@@ -106,9 +108,23 @@ def main():
     print("verified", day, len(content), publish(client, day, content))
 
 
+def failure_category(error):
+    # Deliberately map to fixed labels. Provider errors can contain customer or connection data.
+    stage = "export" if isinstance(error, subprocess.CalledProcessError) else "connection"
+    if not isinstance(error, (subprocess.CalledProcessError, OperationalError)):
+        return type(error).__name__
+    detail = str(error.stderr if stage == "export" else error).lower()
+    for pattern, category in (("certificate", "tls"), ("ssl error", "tls"), ("password", "auth"),
+                              ("permission denied", "permissions"), ("timeout", "timeout"),
+                              ("snapshot", "snapshot"), ("resolve", "dns")):
+        if pattern in detail:
+            return stage + "_" + category
+    return stage + "_failed"
+
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        print("backup_failed", type(error).__name__, file=sys.stderr)
+        print("backup_failed", failure_category(error), file=sys.stderr)
         sys.exit(1)

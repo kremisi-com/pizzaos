@@ -22,3 +22,9 @@ GitHub Actions usa timezone Europe/Rome. La seconda esecuzione controlla integri
 La revisione generale ha richiesto la verifica del digest indipendente, della continuità del calendario e delle sequenze. La revisione specialistica ha richiesto l’esclusione dei log Docker e l’isolamento senza rete, volumi host o daemon remoto. Correzioni riesaminate, nessun blocco residuo rilevato. Tredici test locali superati. Il collaudo aggiuntivo della fixture applicativa PostgreSQL 18 ha verificato 76 tabelle, 509 vincoli e 6 sequenze. L’esecuzione su R2 e il recupero del pilota richiedono riscontri separati.
 
 La copertura MCP resta esclusa per manutenzione con credenziali tecniche. Nessun cambiamento ai contratti degli strumenti del prodotto.
+
+## Correzione del collegamento al database
+
+Rischio critico. Il primo avvio e il secondo tentativo del run 50477040672 hanno riportato OperationalError prima del caricamento. L’immagine PostgreSQL non contiene un archivio CA di sistema. Accettazione indipendente per i due client PostgreSQL, entrambi con verifica completa di catena e nome DNS anche in assenza dei certificati di sistema, rifiuto di un certificato estraneo, nessuna stampa di credenziali o errori grezzi. Un errore non produce un oggetto né disattiva la verifica. La verifica live richiede una copia riletta e un ripristino isolato.
+
+La prima eccezione è del client Python. Non basta per stabilirne la causa. Il controllo TLS senza autorità attendibili sullo stesso endpoint ha rifiutato il certificato, quello con il pacchetto CA ha negoziato TLS 1.3. Verifiche locali superate con 14 test e un ripristino della fixture a 76 tabelle. Revisione generale e specialistica senza blocchi residui.

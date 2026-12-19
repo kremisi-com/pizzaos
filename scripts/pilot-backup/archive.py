@@ -8,6 +8,7 @@ import tarfile
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+import certifi
 from psycopg import connect
 from psycopg.conninfo import conninfo_to_dict
 
@@ -30,7 +31,7 @@ def source(url):
                                  "sslmode", "channel_binding", "connect_timeout"}):
         raise ValueError("Unexpected source")
     return dict(host=HOST, dbname=DATABASE, user=options["user"], password=options["password"],
-                port=5432, sslmode="verify-full", sslrootcert="system", connect_timeout=15)
+                port=5432, sslmode="verify-full", sslrootcert=certifi.where(), connect_timeout=15)
 
 
 def run(args, data=None, env=None):
@@ -98,7 +99,11 @@ def capture(url, recipient):
     options = source(url)
     env = {"PG" + key.upper(): str(value) for key, value in options.items()}
     env["PGDATABASE"] = env.pop("PGDBNAME")
-    command = ["docker", "run", "--rm", "--log-driver=none"]
+    # The runner and the PostgreSQL image can have different or missing trust stores.
+    # Only public trust roots cross the filesystem boundary, never the recovery key.
+    env["PGSSLROOTCERT"] = "/pizzaos-ca.pem"
+    command = ["docker", "run", "--rm", "--log-driver=none", "--mount",
+               f"type=bind,src={options['sslrootcert']},dst=/pizzaos-ca.pem,readonly"]
     for key in env:
         command.extend(["--env", key])
     command.extend([IMAGE,

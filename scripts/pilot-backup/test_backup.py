@@ -111,6 +111,12 @@ class BackupTests(unittest.TestCase):
                 archive.capture(url, "unused")
             command = run.call_args.args[0]
             self.assertIn("--log-driver=none", command)
+            client = archive.source(url)
+            self.assertTrue(Path(client["sslrootcert"]).is_file())
+            self.assertEqual(client["sslmode"], "verify-full")
+            self.assertEqual(run.call_args.kwargs["env"]["PGSSLMODE"], "verify-full")
+            self.assertEqual(run.call_args.kwargs["env"]["PGSSLROOTCERT"], "/pizzaos-ca.pem")
+            self.assertIn(f"type=bind,src={client['sslrootcert']},dst=/pizzaos-ca.pem,readonly", command)
             self.assertNotIn("fakevalue", " ".join(command))
 
     def test_remote_docker_is_not_inherited(self):
@@ -122,3 +128,9 @@ class BackupTests(unittest.TestCase):
             self.assertIn(command[2], ("npipe:////./pipe/docker_engine", "unix:///var/run/docker.sock"))
             self.assertNotIn("DOCKER_HOST", run.call_args.kwargs["env"])
             self.assertNotIn("DOCKER_CONTEXT", run.call_args.kwargs["env"])
+
+    def test_errors_are_classified_without_secrets(self):
+        message = "certificate verify failed: private customer data"
+        self.assertEqual(backup.failure_category(backup.OperationalError(message)), "connection_tls")
+        self.assertEqual(backup.failure_category(
+            archive.subprocess.CalledProcessError(1, ["docker"], stderr=message.encode())), "export_tls")
