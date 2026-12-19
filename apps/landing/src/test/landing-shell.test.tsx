@@ -307,11 +307,11 @@ describe("landing shell", () => {
     });
 
     it("renders the FAQ section from the supplied screen", () => {
-        const initial = renderToString(createElement(FaqSection, { contact: defaultSiteContent.contact }));
+        const initial = renderToString(<FaqSection contact={defaultSiteContent.contact} />);
         expect(initial).toContain("mailto:info@pizzaos.app");
-        const custom = renderToString(createElement(FaqSection, {
-            contact: { ...defaultSiteContent.contact, email: "redazione@example.com" },
-        }));
+        const custom = renderToString(
+            <FaqSection contact={{ ...defaultSiteContent.contact, email: "redazione@example.com" }} />,
+        );
         expect(custom).toContain("mailto:redazione@example.com");
         expect(custom).not.toContain("info@pizzaos.app");
         const markup = renderToString(createElement(FaqSection));
