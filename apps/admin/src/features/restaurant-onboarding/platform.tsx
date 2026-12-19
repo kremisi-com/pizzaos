@@ -7,13 +7,14 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { CommercialControls, type CommercialActions } from "./commercial-controls";
+import { CommercialDirectory, type TransferActions } from "./demo-transfer";
 import { DuplicateStore, type CopyActions } from "./duplicate-store";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
-export interface PlatformActions extends CommercialActions, CopyActions {
+export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
@@ -427,6 +428,7 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
 }
 
 function Restaurants({ view, selected }: { view: RestaurantPlatformOverview; selected: string }) {
+  const { actorId, api, refresh, busy, reading, readError } = usePlatform();
   const [query, setQuery] = useState("");
   const [billing, setBilling] = useState("");
   const [connect, setConnect] = useState("");
@@ -464,6 +466,8 @@ function Restaurants({ view, selected }: { view: RestaurantPlatformOverview; sel
           {Object.entries(stripeLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
         </select></label>
       </div>
+      {view.commercialStores && <CommercialDirectory rows={view.commercialStores} api={api} actorId={actorId}
+        disabled={Boolean(busy || reading || readError)} refresh={refresh} query={normalized} />}
       <RestaurantsTable rows={rows} selected={selected} />
     </section>
     {detail && <RestaurantDetail key={rowKey(detail)} detail={detail} />}

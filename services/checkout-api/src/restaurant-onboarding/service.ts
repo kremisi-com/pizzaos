@@ -1,3 +1,4 @@
+import { transferDemo, type TransferAdapter } from "./demo-transfer";
 import { inviteToConnect, invitationView } from "./connect-invitation";
 import type { OperationalEmailOptions } from "../operational-emails";
 import { randomUUID } from "node:crypto";
@@ -62,6 +63,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 }
 
 export function createRestaurantOnboarding(options: {
+  transfers?: TransferAdapter;
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
   orderingDomain?: string; repository: OrderingRepository; ordering: OrderingService; superadminEmails: string[];
   integrations?: PlatformIntegrationService;
@@ -127,6 +129,10 @@ export function createRestaurantOnboarding(options: {
     };
   }
   const port: RestaurantOnboardingPort = {
+    async transfer(actor, demoId, input) {
+      superadmin(actor);
+      return transferDemo(options.transfers, actor.id, demoId, input);
+    },
     async registration(actor, trialId) {
       const row = trialId ? await inTransaction(pool, async connection => {
         await connection.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["trial-request:" + trialId]);
@@ -245,6 +251,7 @@ export function createRestaurantOnboarding(options: {
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
+        commercialStores: await options.transfers?.directory(actor.id),
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
           && row.period_ends_at > now && row.period_ends_at <= renewThrough && billingStatus(billingState(row), now) === "active").length };
     },

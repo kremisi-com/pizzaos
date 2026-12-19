@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect.ts",
+          "digest": "8492c3940faad13efe177ec0cf1bf5da0f7a84e966f44d6ae07183e350789279"
+        }
+      ],
+      "coverage": "panel",
+      "reason": "Il titolare avvia il collegamento in Integrazioni. La verifica della risposta Acacia completa è gestita dal servizio senza operazioni MCP.",
+      "feature": "Creazione del conto Stripe"
+    }
+  ]
+}

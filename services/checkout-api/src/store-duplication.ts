@@ -20,11 +20,11 @@ const inputSchema = z.discriminatedUnion("mode", [
     })
   })
 ]);
-function hash(value: unknown) {
+export function hash(value: unknown) {
   return createHash("sha256").update(canonicalEntityDocument({ value })).digest("hex");
 }
 
-function snapshot(state: OfferOrderingState, id: string) {
+export function snapshot(state: OfferOrderingState, id: string) {
   if (!Object.hasOwn(state.stores, id)) throw new OrderingError("not_found", "Sede originale non trovata.");
   const source = state.stores[id];
   const offers = state.storeOffers?.[id];
@@ -44,17 +44,15 @@ function snapshot(state: OfferOrderingState, id: string) {
     logoCrop: source.logoCrop, clientPalette: source.clientPalette, headerImageId: source.headerImageId,
     items, homeOrder: offers?.homeOrder ?? []
   };
-  return { ...structuredClone(content), revision: hash(JSON.parse(JSON.stringify(content))) };
+  return { sourceId: id, ...structuredClone(content), revision: hash(JSON.parse(JSON.stringify(content))) };
 }
 
 type Source = ReturnType<typeof snapshot>;
 type Apply = Extract<z.infer<typeof inputSchema>, { mode: "apply" }>;
 
-function createCopy(state: OfferOrderingState, id: string, input: Apply, source: Source, now: Date) {
+export function projectCopy(id: string, input: Pick<Apply, "name" | "options">, source: Source, now: Date) {
+  let offers: import("./store-promotions/state").OfferCollection | undefined;
   const { options } = input;
-  if (Object.hasOwn(state.stores, id) || Object.hasOwn(state.storeOffers ?? {}, id)) {
-    throw new OrderingError("revision_conflict", "Sede di destinazione già presente.");
-  }
   const images = new Map<string, string>();
   function image(key: string) {
     const next = images.get(key) ?? randomUUID();
@@ -113,11 +111,20 @@ function createCopy(state: OfferOrderingState, id: string, input: Apply, source:
         draft: structuredClone(published), published };
     });
     const homeOrder = source.homeOrder.flatMap(key => ids.get(key) ?? []);
-    (state.storeOffers ??= {})[id] = { storeId: id, items, homeOrder, requests: {} };
+    offers = { storeId: id, items, homeOrder, requests: {} };
   }
-  if (images.size) {
+  return { target, offers, media: Array.from(images, ([sourceId, targetId]) => ({ sourceId, targetId })) };
+}
+
+function createCopy(state: OfferOrderingState, id: string, input: Apply, source: Source, now: Date) {
+  if (Object.hasOwn(state.stores, id) || Object.hasOwn(state.storeOffers ?? {}, id)) {
+    throw new OrderingError("revision_conflict", "Sede di destinazione già presente.");
+  }
+  const { target, offers, media } = projectCopy(id, input, source, now);
+  if (offers) (state.storeOffers ??= {})[id] = offers;
+  if (media.length) {
     if (!state.__context) throw new OrderingError("service_unavailable", "Copia delle immagini non disponibile.");
-    state.__context.storeCopyImages = Array.from(images, ([sourceId, targetId]) => ({ sourceId, targetId }));
+    state.__context.storeCopyImages = media;
   }
   state.stores[id] = target;
 }

@@ -10,11 +10,39 @@ La copia contiene solo il pubblicato. Non trasferisce contatti, accessi, storico
 
 Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test.ts` e `restaurant-onboarding-ui.contract.test.tsx`. La duplicazione è riservata al pannello.
 
+## Conversione demo commerciale
+
+Il pannello SuperAdmin può ricevere un elenco commerciale distinto dal pilota,
+filtrabile per ambiente e stato. La classificazione del deploy non abilita la
+conversione. T024 non è verificato e il runtime resta privo di adattatore.
+Non ci sono conversioni reali disponibili.
+
+Da una demo sandbox il SuperAdmin seleziona i gruppi di **Duplica sede** e
+verifica l'anteprima, inclusi account di produzione verificato e indirizzo.
+La conferma registra la verifica manuale di titolarità. Le promozioni selezionate
+richiedono un controllo esplicito. La nuova sede ha ordini sospesi e indirizzo
+da riconfermare. Valgono le esclusioni della duplicazione. La demo non cambia.
+Se la sede risulta già registrata dallo stesso titolare, si registra solo il
+collegamento, senza importare contenuti o modificare la prova. Registrazioni
+in preparazione, dati ambigui e conflitti richiedono una nuova verifica.
+
+POST `/v1/pilot/restaurant-onboarding/platform/demos/:id/transfer` usa il
+contratto `DemoTransferRequest`. Revisione e ricevuta vincolano soggetto,
+sorgente, destinazione e scelta. Dopo risposta incerta rileggere l'esito
+prima di riprovare con la stessa richiesta. Il contratto transazionale
+richiede la stessa riserva di indirizzo di registrazione e un'installazione
+atomica con media, verifica e ricevuta. Solo pannello, nessuna azione MCP.
+
+Le prove `demo-transfer*.test.*` usano attestazioni e persistenza di prova.
+Prima di qualsiasi abilitazione servono T024 verificato, sorgente autenticata
+con media isolati, archivio di produzione per installazione e ricevute,
+verifica indipendente dei permessi in entrambi gli ambienti e collaudo online.
+
 ## Registrazione, canone e configurazione
 
 1. Il titolare apre il link diretto `/registrazione` sull'host admin e verifica l'email con Google o magic link. Invia nome, cognome, telefono, nome e indirizzo della pizzeria. Lo stesso account ritrova la propria registrazione dopo un nuovo accesso. Ogni registrazione e ogni canone corrispondono a una sede, anche quando il medesimo titolare ne gestisce più di una.
 2. Sceglie Essential o Grow alle condizioni pubblicate nel CMS. Complete resta in lista d’attesa. La registrazione della sede dà accesso alla prova senza carta e concede il permesso operativo al titolare. Durata iniziale di due mesi di calendario dalla registrazione della sede, con giorno ridotto all’ultimo disponibile in UTC. Il titolare configura la sede e conferma la posizione tramite il Profilo.
-3. In **Integrazioni** il titolare avvia su Stripe un conto nuovo o autorizza un conto esistente compatibile. In sandbox, anche per la sede pilota adottata, il nuovo conto richiede le carte insieme alla capacità Stripe transfers necessaria e poi Satispay. La richiesta non movimenta denaro. Carte, addebiti e accrediti abilitati bastano per gli incassi con carta anche quando Satispay è in verifica o indisponibile. Il checkout verifica separatamente Satispay sul conto della sede. Il consenso OAuth per un conto Standard compatibile non ne modifica le capacità. Le richieste di verifica e i dati bancari restano su Stripe. Un codice OAuth già scambiato non si riutilizza nemmeno dopo un errore. Un link interrotto si rigenera sullo stesso conto. Un esito di creazione incerto blocca il cambio di percorso fino alla riconciliazione. In sandbox il titolare può riprendere anche dopo il rifiuto per transfers mancante. Il servizio verifica l'esito originale con Stripe prima di cambiare la chiave e conserva la scadenza della prenotazione. Il titolare può riprendere la verifica. Gli stati riflettono i dati confermati del conto. Il collegamento già associato alla sede può essere ripreso sullo stesso conto. Un conto assegnato a un'altra sede richiede un intervento di assistenza. Le email operative restano consultabili nella stessa pagina.
+3. In **Integrazioni** il titolare avvia su Stripe un conto nuovo o autorizza un conto esistente compatibile. In sandbox, anche per la sede pilota adottata, il nuovo conto richiede le carte insieme alla capacità Stripe transfers necessaria e poi Satispay. La richiesta non movimenta denaro. Carte, addebiti e accrediti abilitati bastano per gli incassi con carta anche quando Satispay è in verifica o indisponibile. Il checkout verifica separatamente Satispay sul conto della sede. Il consenso OAuth per un conto Standard compatibile non ne modifica le capacità. Le richieste di verifica e i dati bancari restano su Stripe. Un codice OAuth già scambiato non si riutilizza nemmeno dopo un errore. Un link interrotto si rigenera sullo stesso conto. Un esito di creazione incerto blocca il cambio di percorso fino alla riconciliazione. In sandbox il titolare può riprendere anche dopo il rifiuto per transfers mancante. Il servizio verifica con Stripe il rifiuto originale, anche nella forma completa con il collegamento alla documentazione sulle carte, prima di cambiare la chiave e conserva la scadenza della prenotazione. Il titolare può riprendere la verifica. Gli stati riflettono i dati confermati del conto. Il collegamento già associato alla sede può essere ripreso sullo stesso conto. Un conto assegnato a un'altra sede richiede un intervento di assistenza. Le email operative restano consultabili nella stessa pagina.
 4. Il super admin pubblica con un sottodominio disponibile, autorizzazione commerciale valida per la sede, indirizzo confermato e almeno un prodotto disponibile in una categoria visibile del menu pubblicato. La pubblicazione esplicita autorizza i contanti di default anche senza Connect. Se la sede esclude i contanti serve il conto della sede pronto. Restano validi i divieti per cliente e ordine. Carte e Satispay richiedono comunque il conto idoneo e le rispettive abilitazioni.
 5. La prima pubblicazione lascia gli ordini sospesi. L'operatore li attiva separatamente, con i controlli di configurazione e disponibilità. Dopo una risposta incerta il super admin rilegge la sede. Ripetere lo stesso sottodominio conserva lo stato operativo corrente. Il test PostgreSQL restaurant-merchant-fulfillment.postgres.contract.test.ts verifica pubblicazione concorrente, canone, apertura e tentativi di pagamento.
 
