@@ -333,12 +333,12 @@ describe("salvataggio configurazione dalla bozza operatore", () => {
     window.history.replaceState(null, "", "/operazioni/profilo");
     const f = fixture();
     const name = await domScreen.findByLabelText<HTMLInputElement>("Nome sede");
-    f.change({ ingredients: [{ id: "farina", name: "Farina", stock: 9 }], configurationRevision: "remote", contactPhone: "0612345" });
+    f.change({ ingredients: [{ id: "farina", name: "Farina", stock: 9 }], cashAllowed: false, configurationRevision: "remote", contactPhone: "0612345" });
     domFireEvent.change(name, { target: { value: "Roma Centro" } });
     domFireEvent.blur(name);
     await domWaitFor(() => expect(f.saveProfile).toHaveBeenCalledTimes(1));
     expect(f.saveProfile.mock.lastCall?.[0]).toMatchObject({ name: "Roma Centro", configurationRevision: "remote", contactPhone: "0612345" });
-    for (const field of ["ingredients", "products", "menu"]) expect(f.saveProfile.mock.lastCall?.[0]).not.toHaveProperty(field);
+    for (const field of ["ingredients", "products", "menu", "cashAllowed"]) expect(f.saveProfile.mock.lastCall?.[0]).not.toHaveProperty(field);
     await domScreen.findByText("Configurazione salvata.");
     expect(f.snapshot().ingredients[0].stock).toBe(9);
     expect(f.saveInventory).not.toHaveBeenCalled();

@@ -312,6 +312,7 @@ export function createRestaurantOnboarding(options: {
           if (store.orderingSubdomain === subdomain) return;
           if (store.orderingSubdomain) throw new OrderingError("revision_conflict", "La sede ha già un sottodominio.");
           store.orderingSubdomain = subdomain;
+          store.acceptingOrders = false;
         }, { kind: "store", operation: "save", storeId, actorId: actor.id, actorEmail: actor.email, restaurantOnboarding: "publish" });
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "23505") {

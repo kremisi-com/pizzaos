@@ -48,7 +48,7 @@ function cart(storeId: string): IndividualCart {
   return { storeId, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: "slot", notes: "" };
 }
 
-async function setup(published = true, adoption = false) {
+async function setup(published = true, adoption = false, cashAllowed?: boolean) {
   const schema = `merchant_fulfillment_${randomUUID().replaceAll("-", "")}`;
   const admin = new Pool({ connectionString: database, connectionTimeoutMillis: 2000 });
   const pools = [0, 1].map(() => new Pool({ connectionString: database, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 }));
@@ -61,6 +61,7 @@ async function setup(published = true, adoption = false) {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     await writer.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
     const managed = store("managed");
+    if (cashAllowed !== undefined) managed.cashAllowed = cashAllowed;
     if (!published) {
       managed.address = "Via Roma 12, Roma";
       managed.menu = { id: "menu-pizza", name: "Menu", sections: [{ id: "pizzas", name: "Pizze", productIds: ["pizza"] }] };
@@ -258,7 +259,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
   });
 
   it("rende visibile la pizzeria preparata solo dopo pubblicazione esplicita e atomica", async () => {
-    const fixture = await setup(false);
+    const fixture = await setup(false, false, false);
     try {
       const domain = "pizzaos.example.test";
       const adminOrigin = `https://admin.${domain}`;
@@ -272,6 +273,13 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       const withoutDomain = open(fixture.other);
       const publicSites = { domain, origins: [adminOrigin], repository: fixture.repository(fixture.other) };
       const storeProfile = await fixture.runtime(fixture.writer).catalog("managed", operator);
+      const profile = { ...storeProfile };
+      for (const field of ["products", "ingredients", "menu", "cashAllowed", "siteVisibility", "operationalSettings", "plannedWindows"]) {
+        Reflect.deleteProperty(profile, field);
+      }
+      const profilePort = fixture.runtime(fixture.writer).profile;
+      if (!profilePort) throw new Error("Profilo non disponibile.");
+      expect(await profilePort.save(operator, profile)).toMatchObject({ cashAllowed: false });
       await expect(fixture.runtime(fixture.writer).saveStore(operator, { ...storeProfile, orderingSubdomain: "forno-bypass" })).rejects.toBeInstanceOf(Error);
       expect(await findOrderingSite(publicSites, "forno-bypass")).toBeNull();
       expect((await platform.platform(operator, {})).restaurants).toEqual(expect.arrayContaining([
@@ -315,9 +323,60 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
         storeId: "managed", publishedAt: expect.any(String), canPublish: false, publication: { status: "published", blockers: [] }
       });
       expect(await findOrderingSite(publicSites, publication.subdomain!)).toMatchObject({ storeId: "managed" });
+      const service = fixture.runtime(fixture.writer);
+      const current = await service.catalog("managed", operator);
+      await service.saveStore(operator, { ...current, acceptingOrders: true, cashAllowed: true });
+      const alice = customer("alice");
+      const value = cart("managed");
+      const quote = await service.quote(value, alice);
+      expect(quote.cashAllowed).toBe(false);
+      await expect(service.checkout(alice, { cart: value, fingerprint: quote.fingerprint, phone: "+390000000000",
+        method: "cash", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "online_payment_required" });
       const losingName = publication.subdomain === "forno-uno" ? "forno-due" : "forno-uno";
       expect(await findOrderingSite(publicSites, losingName)).toBeNull();
       expect(await secondPlatform.store(operator, "managed")).toMatchObject({ subdomain: publication.subdomain, publishedAt: publication.publishedAt });
+    } finally { await fixture.close(); }
+  });
+
+  it("pubblica senza Connect, lascia sospesi gli ordini e ammette solo contanti dopo apertura", async () => {
+    const fixture = await setup(false);
+    try {
+      const service = fixture.runtime(fixture.writer);
+      const platform = createRestaurantOnboarding({
+        pool: fixture.writer, stripe: fixture.stripe as unknown as Stripe, repository: fixture.repository(fixture.writer),
+        ordering: service, superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test"
+      }).port;
+      const alice = customer("alice");
+      const publish = () => platform.publish(operator, "managed", "forno");
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
+      expect(await platform.store(operator, "managed")).toMatchObject({ canPublish: true });
+      await expect(platform.publish(alice, "managed", "forno")).rejects.toMatchObject({ code: "forbidden" });
+      for (const end of [null, new Date(now.getTime() - 1)]) {
+        await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=$1", [end]);
+        expect(await platform.store(operator, "managed")).toMatchObject({
+          canPublish: false, publication: { status: "blocked", blockers: ["billing"] }
+        });
+        await expect(publish()).rejects.toMatchObject({ code: "revision_conflict" });
+      }
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=billing_allowed_until, billing_allowed_until=now()");
+      await expect(publish()).rejects.toMatchObject({ code: "revision_conflict" });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=period_ends_at");
+      await publish();
+      expect(await service.catalog("managed", alice)).toMatchObject({ acceptingOrders: false, acceptingCards: false });
+      const profile = await service.catalog("managed", operator);
+      await service.saveStore(operator, { ...profile, acceptingOrders: true });
+      await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=$1, billing_allowed_until=$2",
+        [new Date(now.getTime() - 1), new Date(now.getTime() + 7 * 86400000)]);
+      await publish();
+      expect(await service.catalog("managed", alice)).toMatchObject({ acceptingOrders: true, acceptingCards: false });
+      const value = cart("managed");
+      const input = { cart: value, fingerprint: (await service.quote(value, alice)).fingerprint, phone: "+390000000000" };
+      for (const wallet of [undefined, "satispay"] as const) {
+        await expect(service.checkout(alice, { ...input, method: "card", wallet, idempotencyKey: randomUUID() }))
+          .rejects.toMatchObject({ code: "payment_method_unavailable" });
+      }
+      expect(fixture.stripe.paymentIntents.create).not.toHaveBeenCalled();
+      expect((await service.checkout(alice, { ...input, method: "cash", idempotencyKey: randomUUID() })).order.payment).toBe("cash_due");
     } finally { await fixture.close(); }
   });
 
