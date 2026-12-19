@@ -104,15 +104,7 @@ export function Footer({
         {/* Bottom bar */}
         <div className={styles.bottom}>
           <span className={styles.copyright}>
-            © {year}{" "}
-            <a
-              href="https://kremisi.com"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Kremisi
-            </a>
-            . Tutti i diritti riservati.
+            © {year} PizzaOS. Tutti i diritti riservati.
           </span>
           <div className={styles.legalLinks} aria-label="Link legali">
             {Object.values(POLICY_LINKS).map((link) => (

@@ -1,3 +1,4 @@
+import { defaultSiteContent } from "@pizzaos/domain";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -51,6 +52,8 @@ describe("landing shell", () => {
         const markup = renderToString(
             createElement(Footer, { onRequestDemo: () => undefined }),
         );
+        expect(markup).toContain("PizzaOS. Tutti i diritti riservati.");
+        expect(markup).not.toMatch(/kremisi/i);
 
         expect(markup).toContain('href="#soluzione-completa"');
         expect(markup).toContain('href="#gestione-ordini"');
@@ -304,6 +307,13 @@ describe("landing shell", () => {
     });
 
     it("renders the FAQ section from the supplied screen", () => {
+        const initial = renderToString(createElement(FaqSection, { contact: defaultSiteContent.contact }));
+        expect(initial).toContain("mailto:info@pizzaos.app");
+        const custom = renderToString(createElement(FaqSection, {
+            contact: { ...defaultSiteContent.contact, email: "redazione@example.com" },
+        }));
+        expect(custom).toContain("mailto:redazione@example.com");
+        expect(custom).not.toContain("info@pizzaos.app");
         const markup = renderToString(createElement(FaqSection));
 
         expect(markup).toContain('id="faq"');
@@ -315,7 +325,8 @@ describe("landing shell", () => {
         expect(markup).toContain("+39 351 744 4749");
         expect(markup).toContain("WhatsApp");
         expect(markup).toContain("Email");
-        expect(markup).toContain("info@kremisi.com");
+        expect(markup).toContain("mailto:info@pizzaos.app");
+        expect(markup).not.toMatch(/kremisi/i);
         expect(markup).toContain("Email o telefono");
         expect(markup).toContain("Nome completo");
         expect(markup).toContain("Messaggio");

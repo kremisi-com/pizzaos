@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Recapito pubblico di PizzaOS",
+      "coverage": "exposed",
+      "tools": [
+        "site_read",
+        "site_save",
+        "site_publish"
+      ],
+      "reason": "Il superadmin gestisce il contatto pubblicato tramite il contratto editoriale esistente. Nessun nuovo accesso alle caselle o alle credenziali.",
+      "changes": [
+        {
+          "path": "apps/landing/src/features/home/components/faq-section.tsx",
+          "digest": "25b3458b11ec332eaa3a11d23954d28e0dfe8ac4bb0556d6efe26b410ee9faab"
+        },
+        {
+          "path": "packages/domain/src/site-defaults.ts",
+          "digest": "c9d362694f0431171c6c580a7ccc9b46a729fd2c37b012f75c346669d396a884"
+        }
+      ]
+    },
+    {
+      "feature": "Firma del sito e assistenza per inattività",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "Il marchio e il recapito del messaggio automatico sono testi fissi senza nuove operazioni.",
+      "changes": [
+        {
+          "path": "apps/landing/src/features/home/components/footer.tsx",
+          "digest": "b783c9a7a6bb03c4a7d35f1c7d1f6d575638255986e0b8c9e1b551d6e20f2990"
+        },
+        {
+          "path": "services/checkout-api/src/retention/accounts.ts",
+          "digest": "1bfcfbae90b038f56a02dab41a08931f49c34f502d510891db8cbd34ae70ad4d"
+        }
+      ]
+    }
+  ]
+}

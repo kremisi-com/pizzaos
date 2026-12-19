@@ -93,6 +93,7 @@ it("starts unknown activity today, protects operators and cancels warning on log
   await db.query(`INSERT INTO sessions("userId",expires,"sessionToken") VALUES(1,now()+interval '1 day','session')`);
   expect((await db.query("SELECT warned_at,warning_id FROM customer_retention WHERE user_id=1")).rows[0]).toEqual({ warned_at: null, warning_id: null });
   expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining("Per assistenza scrivi a info@pizzaos.app.") }));
 });
 
 it("requires both deadlines, never replays an uncertain email and removes only eligible profiles", async () => {
