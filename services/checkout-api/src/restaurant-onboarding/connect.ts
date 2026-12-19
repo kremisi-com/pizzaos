@@ -39,6 +39,8 @@ async function saveAccount(connection: PoolClient, row: RegistrationRow, account
 const creationWindow = 23 * 60 * 60 * 1000;
 const firstAttemptLease = 30_000; // Longer than the transaction timeout.
 const correctedPrefix = "create:transfers:";
+const missingTransfers = "Accounts do not currently support `card_payments` without `transfers`.";
+const missingTransfersAcacia = missingTransfers + " Please visit https://stripe.com/docs/connect/account-capabilities#card-payments for more details.";
 
 async function createAccount(stripe: Stripe, row: RegistrationRow, environment: RestaurantStripeConfiguration["environment"]) {
   const corrected = row.oauth_state?.startsWith(correctedPrefix);
@@ -63,7 +65,7 @@ async function createAccount(stripe: Stripe, row: RegistrationRow, environment: 
     } catch (original) {
       if (original instanceof Stripe.errors.StripeInvalidRequestError && original.statusCode === 400 &&
         original.headers?.["idempotent-replayed"] === "true" &&
-        original.message === "Accounts do not currently support `card_payments` without `transfers`.") return null;
+        (original.message === missingTransfers || original.message === missingTransfersAcacia)) return null;
       // Do not let a failed replay clear the reservation as a fresh validation failure.
       throw conflict;
     }

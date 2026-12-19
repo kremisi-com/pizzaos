@@ -22,6 +22,8 @@ it("riconcilia la richiesta Acacia prima di cambiare chiave e conserva la scelta
   const key = "pizzaos-connect-account:reg";
   const attempts: [string, boolean][] = [];
   const account = { id: "acct_original", object: "account", details_submitted: false };
+  const shortMessage = "Accounts do not currently support `card_payments` without `transfers`.";
+  const workbenchMessage = "Accounts do not currently support `card_payments` without `transfers`. Please visit https://stripe.com/docs/connect/account-capabilities#card-payments for more details.";
   let original = "unknown";
   let corrected = "lost";
   let committedKey: string | undefined;
@@ -48,14 +50,12 @@ it("riconcilia la richiesta Acacia prima di cambiare chiave e conserva la scelta
       reply.raw.destroy();
       return;
     }
-    if (id === key && (original === "rejected" || original === "unconfirmed")) {
-      if (original === "rejected") reply.header("Idempotent-Replayed", "true");
-      return reply.status(400).send({ error: { type: "invalid_request_error",
-        message: "Accounts do not currently support `card_payments` without `transfers`." } });
-    }
-    if (id === key && original === "other") {
-      reply.header("Idempotent-Replayed", "true");
-      return reply.status(400).send({ error: { type: "invalid_request_error", message: "Other validation" } });
+    if (id === key && ["rejected", "short", "unconfirmed", "other", "wrongType"].includes(original)) {
+      if (original !== "unconfirmed") reply.header("Idempotent-Replayed", "true");
+      const message = original === "short" ? shortMessage : original === "other" ? workbenchMessage + " Other validation" : workbenchMessage;
+      return reply.status(400).send({ error: {
+        type: original === "wrongType" ? "idempotency_error" : "invalid_request_error", message
+      } });
     }
     if (id === key && original === "success" || id === committedKey && corrected === "success") return account;
     return reply.status(500).send({ error: { type: "api_error", message: "Unknown" } });
@@ -77,7 +77,7 @@ it("riconcilia la richiesta Acacia prima di cambiare chiave e conserva la scelta
     }).connect(user, "store", mode);
     await expect(connect("production")).rejects.toThrow("Parameters changed");
     expect(attempts.splice(0)).toEqual([[key, true]]);
-    for (original of ["unknown", "other", "timeout", "unconfirmed"]) {
+    for (original of ["unknown", "other", "timeout", "unconfirmed", "wrongType"]) {
       await expect(connect()).rejects.toThrow("Parameters changed");
       expect(attempts.splice(0, 2)).toEqual([[key, true], [key, false]]);
       // The SDK may retry a socket reset even with maxNetworkRetries set to zero.
@@ -117,7 +117,7 @@ it("riconcilia la richiesta Acacia prima di cambiare chiave e conserva la scelta
     expect((await pool.query("SELECT connect_account_id FROM pizzaos_restaurant_onboarding")).rows[0].connect_account_id).toBe(account.id);
     // A fresh reservation and two concurrent clicks must create only once.
     await pool.query("UPDATE pizzaos_restaurant_onboarding SET connect_account_id=NULL WHERE id='reg'");
-    original = "rejected";
+    original = "short";
     const results = await Promise.allSettled([connect(), connect()]);
     expect(results.some(result => result.status === "fulfilled")).toBe(true);
     expect(attempts).toEqual([[key, true], [key, false], [next, true]]);
