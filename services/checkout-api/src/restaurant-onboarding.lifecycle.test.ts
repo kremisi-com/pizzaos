@@ -215,11 +215,13 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   let rejectCreate = true;
   let uncertain = true;
   fake.post("/v1/accounts", async (request, reply) => {
+    expect(request.body).toBeInstanceOf(URLSearchParams);
+    const form = new URLSearchParams(String(request.body));
+    expect(form.get("capabilities[card_payments][requested]")).toBe("true");
+    expect(form.get("capabilities[transfers][requested]")).toBe("true");
     if (rejectCreate) return reply.status(400).send({ error: { type: "invalid_request_error", message: "Invalid" } });
     creates.push(String(request.headers["idempotency-key"]));
     if (uncertain) return reply.status(500).send({ error: { type: "api_error", message: "Uncertain" } });
-    expect(request.body).toBeInstanceOf(URLSearchParams);
-    expect(String(request.body)).toContain("capabilities%5Bcard_payments%5D%5Brequested%5D=true");
     return account();
   });
   fake.post("/v1/accounts/acct_fixture/capabilities/satispay_payments", async (request, reply) => {

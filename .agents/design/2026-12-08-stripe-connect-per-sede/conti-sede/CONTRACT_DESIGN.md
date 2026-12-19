@@ -33,3 +33,7 @@ Checkout API autorizza solo il titolare della sede provisionata, inclusa la sede
 Per new la creazione è riservata sulla registrazione sotto lock prima della chiamata esterna. Lo stato temporaneo della procedura è esclusivo con OAuth. Dopo una risposta incerta si rilegge la sede e si usa solo la stessa chiave entro la finestra di idempotenza, oltre si blocca per riconciliazione. Il salvataggio atomico di conto, stato, fine procedura ed eventuale attivazione precede il link. Un errore del link o un doppio clic non crea un secondo conto. Le risposte tardive non cambiano la sede selezionata.
 
 Accettazione critica con Stripe simulato e PostgreSQL locale. Un nuovo conto test richiede carte e Satispay prima del link, anche sulla sede adottata. Il rifiuto della capacità facoltativa lascia proseguire le carte. Stripe raccoglie i requisiti. Carte attive con addebiti e accrediti abilitati bastano per ready, Satispay richiede conferma separata al pagamento. Un collaboratore, un callback ripetuto e un tentativo di sostituzione non devono modificare il collegamento.
+
+### Dipendenza della capacità carta
+
+Regressione critica rilevata su Stripe Acacia nel pilota. La creazione deve richiedere insieme card_payments e transfers. Verificare il corpo HTTP effettivo anche dopo un rifiuto 400 e un nuovo tentativo sulla stessa sede. Nessun movimento di fondi, nuovo endpoint di pagamento, aggiornamento del conto esistente o cambio della chiave di idempotenza. Satispay resta una richiesta separata in test.

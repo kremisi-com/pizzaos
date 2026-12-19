@@ -101,7 +101,7 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
             account = await stripe.accounts.create({
               email: row.owner_email, country: "IT",
               controller: { losses: { payments: "stripe" }, fees: { payer: "account" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
-              capabilities: { card_payments: { requested: true } },
+              capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
               business_profile: { name: row.details.restaurantName },
               metadata: { pizzaosRegistration: row.id }
             }, { idempotencyKey: `pizzaos-connect-account:${row.id}` });

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "changes": [
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect.ts",
+          "digest": "9420ade8c883f757225562ce70f9f6e17acf78ddf12c58c6ffef1025c2dfe827"
+        }
+      ],
+      "coverage": "panel",
+      "feature": "Creazione del conto Stripe",
+      "reason": "Il titolare avvia il collegamento in Integrazioni. La dipendenza della capacità carta è gestita dal servizio senza operazioni MCP.",
+      "tools": []
+    }
+  ]
+}
