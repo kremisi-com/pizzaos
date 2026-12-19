@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Informative per i clienti",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "Lettura di PDF pubblici dal client senza nuove operazioni sui dati personali o sui gruppi.",
+      "changes": [
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "ecf496e9e3853effaaed36784a8c4afa89dae433c3d05ab8e060474d0dc018c9"
+        },
+        {
+          "path": "apps/client/src/composition/group-ordering-shell.tsx",
+          "digest": "5921e314636115877bf46bd39f002238ad80b8a554ef94a2c941770d9577551c"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "d66a1b1dd437f2f3c6574194f900e52643013ec98213cc27be773a5380f05471"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "4070d3b3f7cb03f668c629832a59f976781db2bd6ddee051cb69c4452a9f7ee4"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/contact-completion-screen.tsx",
+          "digest": "bd98a37317aa8e7a1f7864bcb26f438a67ec81442668d7aed9fcf0a84327c9e1"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/sign-in-screen.tsx",
+          "digest": "056b27923c0f6a58c3f201ef489834c60d227705144b9b3f0c8ce4d46578133c"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "782e9583d82f8df8daebb8f6e6a15fa2124377e6af4d0afab702f6dfce0881c9"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "bca26508fe6ae5e96633fe88dc4b9b51450792f62f900862cc1c8f3ac463684e"
+        },
+        {
+          "path": "apps/client/src/features/privacy/index.tsx",
+          "digest": "147a95e40ceefe4b078986574b4abbe9d9fd18d1ed68a58c6db386d72f48128f"
+        },
+        {
+          "path": "apps/client/src/features/privacy/privacy.module.css",
+          "digest": "8f47b4ed79759ac1bc25d432987e982c20cc0c3e7ce5d5fb80644ccfbb00906b"
+        }
+      ]
+    }
+  ]
+}

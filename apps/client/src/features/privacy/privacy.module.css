@@ -1,0 +1,18 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-block: .5rem;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--pizzaos-color-foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

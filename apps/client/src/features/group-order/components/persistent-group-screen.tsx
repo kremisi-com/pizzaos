@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { PizzaLoading } from "@/features/loading";
@@ -671,6 +672,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     {!session && sessionLoading && <p role="status" className={styles.srOnly}>Verifica dell’accesso…</p>}
     {(connection || updatesConnection) && <div role="status" className={styles.small}>{connection || updatesConnection}{connection && (!group || !store) && <button type="button" disabled={busy} onClick={() => void run(async () => { await refresh(); setConnection(""); })}>Riprova</button>}</div>}
 
+    {group && view !== "checkout" && <PrivacyLinks storeId={group.storeId} />}
     {group && <>
       {group.prices && hasPriceGuarantee && active && group.role !== "visitor" && !pending && <CartPrices prices={group.prices} expired={priceExpired}
         busy={busy || !contextReady}

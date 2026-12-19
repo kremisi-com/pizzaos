@@ -21,11 +21,11 @@
         },
         {
           "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
-          "digest": "2f554c0aa7494c6da6aa89b6729e912cec40c103dc7230a49b4cb5f407f78035"
+          "digest": "c01e99d62530f45e098c6ca5ece0febe304e3ede13a30d5ab186ec4641f6f128"
         },
         {
           "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
-          "digest": "68086ce3e284d8d730dc56dec56b3471cab07d29acd33ce4194e81abe3f27c81"
+          "digest": "6479767e588059936c350368e4306e8d88f2e1123069e6479e7f9f12bfcc1cb3"
         },
         {
           "path": "apps/client/src/features/individual-ordering/checkout-attempt.ts",
@@ -33,11 +33,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
-          "digest": "c26d01c88584ba8dbd184ed377ffbf319ef2ccf185869e5e4ab97c24340a44d7"
+          "digest": "f1c7ea776da63deccb6859e9cbf47753211a378ceb4e39bbcb1a1034134313a0"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "728140fd7ecf1eff02b431c79fe763d06d84b369ec5b2ba85720d1e02d122040"
+          "digest": "c73b9a26c02cf7017836c11471a398d64347eccb0dde252c9a01b7ec66c636b1"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/order-modification-screen.tsx",

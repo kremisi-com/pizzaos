@@ -371,6 +371,8 @@ La [manutenzione](../../../services/checkout-api/README.md#conservazione-dei-dat
 
 Per la consegna, la selezione dell’indirizzo conserva il momento della ricerca anche nel gruppo e al banco. Quando le coordinate mancano o hanno raggiunto 14 giorni occorre una nuova ricerca. Alla lettura di un carrello locale la bozza perde il punto scaduto, mantenendo prodotti e scadenza originaria anche al ricaricamento. Il retry di un ordine già accettato mantiene l’esito originale. La manutenzione giornaliera rimuove le coordinate dal tredicesimo giorno o se la data è ignota, conservando il testo e rinviando gli ordini in corso con i relativi gruppi alla chiusura.
 
+Per i link ai PDF prima della raccolta dei dati e la selezione del documento della sede valgono le [regole delle informative clienti](customer-profile.md#informative-clienti).
+
 ## Simulazione delle carte nelle demo commerciali
 
 Il cliente di una sede già aperta e classificata dal server come demo sandbox può provare la carta senza un conto Stripe della sede. Il checkout individuale indica la simulazione e non monta campi carta. Annulla torna al carrello prima di impegnare risorse. Un rifiuto lascia il carrello disponibile e libera la prenotazione. Un successo porta l’ordine in attesa di accettazione. Lo storico e il dettaglio operativo distinguono il pagamento e il rimborso simulati. La consegna segue le transizioni ordinarie. Nessun invio di email, push, richieste di recensione o premi derivanti dall’ordine simulato.

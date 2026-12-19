@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import { useEffect, useState } from "react";
 import { BRAND_ASSETS } from "@pizzaos/brand";
@@ -58,6 +59,7 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
   </div>;
   return <div className={styles.page}><a href={returnTo}>← Torna a PizzaOS</a><section className={styles.card}><div className={styles.brand} style={{ backgroundColor: store?.logoBackgroundColor ?? undefined }}><StoreLogo store={store} width={172} height={43} /></div>
     <h1>{verification ? "Controlla la tua email" : "Accedi e continua"}</h1>
+    <PrivacyLinks storeId={store?.id} />
     {verification ? <><p>Ti abbiamo inviato un link per accedere. Aprilo sullo stesso dispositivo per ritrovare il carrello.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href="/accesso">Richiedi un altro link</a></> : <>
       <p>Usa Google oppure ricevi un link sicuro via email. Il carrello resta su questo dispositivo.</p>
       {!demoEmail && <label className={styles.declaration}><input type="checkbox" checked={adult}

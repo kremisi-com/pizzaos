@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { CartPriceView, IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
@@ -121,6 +122,7 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
+    <PrivacyLinks storeId={store?.id === cart.storeId ? store.id : undefined} />
     {!recovering && pricing}
 
     {availability && !recovering && <section className={`${styles.section} ${styles.availability}`} role="alert" aria-label="Prodotti da correggere">

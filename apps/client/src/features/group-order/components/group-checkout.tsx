@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import type { GroupFulfillment, GroupQuote, GroupSnapshot, IndividualApi, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
@@ -89,6 +90,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
+    <PrivacyLinks storeId={group.storeId} />
     {hasLines && <>
       <section className={styles.section} aria-label="Consegna e ritiro">
         <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={fulfillment.mode} disabled={frozen}

@@ -186,3 +186,7 @@ Verifica browser isolata: `pnpm exec playwright test --config playwright.custome
 ## Informazioni del locale
 
 `/ordina/informazioni?sede=<id>` mostra i dati pubblici della sede tramite `IndividualApi`, anche agli ospiti. `store-information-shell.tsx` seleziona la sede e gestisce caricamento/errori; `src/features/store-information` presenta contatti, mappa, calendario settimanale e informazioni configurate nell'admin. `OrderingCover` espone il punto di domanda a sinistra del profilo quando riceve una sede reale. [Comportamento e casi limite](../../.agents/product-definition/flows/store-configuration.md#informazioni-pubbliche-del-locale).
+
+## Informative clienti
+
+I PDF in public/privacy sono accessibili senza autenticazione. Il componente PrivacyLinks associa il documento della sede solo al suo identificativo verificato. Vedi [informative clienti](../../.agents/product-definition/flows/customer-profile.md#informative-clienti).

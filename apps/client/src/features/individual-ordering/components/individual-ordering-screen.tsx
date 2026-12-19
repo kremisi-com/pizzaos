@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { fulfillmentWindow } from "@pizzaos/domain";
@@ -743,6 +744,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
         {unresolved && <p className={styles.notice}>Hai un pagamento da verificare. Recuperalo nei tuoi ordini prima di inviarne un altro.</p>}
       </section>}</div>}</fieldset>}
+      {view !== "checkout" && <PrivacyLinks storeId={store?.id} />}
       {view === "menu" && <MenuCartEntry count={cartCount} />}
       {cartCount > 0 && view === "all" && <div className={styles.mobileCart}><a href="#il-tuo-ordine">Carrello · {cartCount} {cartCount === 1 ? "articolo" : "articoli"}</a></div>}
     </>}
