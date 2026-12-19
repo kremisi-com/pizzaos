@@ -50,6 +50,10 @@ const server = createServer((request, response) => {
     });
     return;
   }
+  if (path === "/v1/pilot/rider/stores/roma/load" && role === "rider" && request.method === "GET" && origin === "http://rider.localhost:3202") {
+    json({ storeId: "roma", riderId: role, storeName: store.name, version: "v1", orderIds: [], availabilityVersion: null });
+    return;
+  }
   if (path === "/v1/pilot/rider/deliveries" && role === "rider") { json([]); return; }
   if (path === "/v1/pilot/stores" && (role === "operator" || role === "superadmin")) { json([store]); return; }
   response.writeHead(403); json({ code: "forbidden", message: "Accesso non consentito." });

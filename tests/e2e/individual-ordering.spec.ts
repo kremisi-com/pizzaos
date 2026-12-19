@@ -157,7 +157,7 @@ test("delivery requires a selected street number and sends its point to the quot
 });
 
 test("delivery reuses an older cart and recovers the original checkout request", async ({ context, page }) => {
-  const savedAddress = { text: "Via Verdi 10, Roma", latitude: 41.91, longitude: 12.51 };
+  const savedAddress = { text: "Via Verdi 10, Roma", latitude: 41.91, longitude: 12.51, coordinatesAt: Date.now() - 86400000 };
   const draft: IndividualDraft = {
     version: 1,
     updatedAt: new Date().toISOString(),

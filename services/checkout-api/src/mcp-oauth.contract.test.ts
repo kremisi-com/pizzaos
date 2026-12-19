@@ -50,7 +50,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     await admin.query(`CREATE SCHEMA "${schema}"`);
     pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
     await pool.query(await databaseSchemaSql());
-    const account = await pool.query<{ id: number }>("INSERT INTO users(name,email) VALUES('Operatore','mcp-test@example.test') RETURNING id");
+    const account = await pool.query<{ id: number }>("INSERT INTO users(name,email,adult_declared_at) VALUES('Operatore','mcp-test@example.test',now()) RETURNING id");
     actorId = String(account.rows[0].id);
   });
 

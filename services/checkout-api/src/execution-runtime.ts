@@ -83,7 +83,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
       operationalRoadTimes: routesApiKey ? createOperationalRoadTimes(routesApiKey) : undefined,
-      requireServiceCalendar: true, demand:checkoutDemand(pool,scheduleDemandExpiry,config.authSecret),
+      requireCoordinateTime: !!config.googleMapsApiKey, requireServiceCalendar: true, demand:checkoutDemand(pool,scheduleDemandExpiry,config.authSecret),
       checkoutRoads: routesApiKey ? checkoutRoads(pool,routesApiKey,Number(env.CHECKOUT_ROUTES_DAILY_ELEMENTS ?? 500)) : undefined,
       storeGeocoding: config.geoapifyApiKey ? createGeoapifyStoreGeocoder(config.geoapifyApiKey, config.authSecret) : undefined });
     const { service } = operational;
@@ -95,7 +95,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
         ? operational.offers.generationContext(actor, storeId, draftId.slice(6), productId)
         : loadMenuImageContext(service, actor, storeId, draftId, productId),
       provider: createOpenAIImageProvider(env.OPENAI_API_KEY ?? ""), admit: createImageGenerationAdmission() });
-    const groups = createGroupOrderingService({ repository: operational.repository, ordering: service, payments, diagnostics: reporting });
+    const groups = createGroupOrderingService({ requireCoordinateTime: !!config.googleMapsApiKey, repository: operational.repository, ordering: service, payments, diagnostics: reporting });
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,
       orderingDomain: config.orderingDomain, orderingAuthOrigin: config.orderingAuthOrigin,
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,

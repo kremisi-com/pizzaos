@@ -1,3 +1,4 @@
+import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, PromotionSelection } from "@pizzaos/domain";
 
 const KEY = "pizzaos.individual-cart.v1";
@@ -60,7 +61,7 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
 }
 
 /** Reading never renews the seven-day lifetime. Malformed and expired drafts are discarded. */
-export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem">, now = new Date()): IndividualCart | null {
+export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "setItem">>, now = new Date()): IndividualCart | null {
   try {
     const raw = storage.getItem(KEY);
     if (!raw) return null;
@@ -70,6 +71,12 @@ export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeIt
       || now.getTime() - updatedAt >= MAX_AGE || !isIndividualCart(draft.cart)) {
       storage.removeItem(KEY);
       return null;
+    }
+    if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) {
+      delete draft.cart.address;
+      storage.removeItem(KEY);
+      // Persist only the sanitized draft, without restarting its seven-day clock.
+      try { storage.setItem?.(KEY, JSON.stringify(draft)); } catch { /* Keep the cart in memory. */ }
     }
     return normalizeImportedCartReferences(draft.cart);
   } catch {
@@ -96,6 +103,7 @@ export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial
   if (storage.getItem?.("pizzaos.order-modification.v1")) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
   if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
   const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
+  if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) delete draft.cart.address;
   storage.setItem(KEY, JSON.stringify(draft));
 }
 
@@ -123,6 +131,6 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
     ...(cart.priceToken !== undefined ? { priceToken: cart.priceToken } : {}),
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),
-    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
+    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude, ...(cart.address.coordinatesAt === undefined ? {} : { coordinatesAt: cart.address.coordinatesAt }) } } : {})
   };
 }

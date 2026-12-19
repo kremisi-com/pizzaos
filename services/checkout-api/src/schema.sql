@@ -67,6 +67,7 @@ create table if not exists verification_token (
   primary key(identifier, token)
 );
 -- Start the inactivity clock conservatively for accounts without reliable history.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS adult_declared_at timestamptz;
 CREATE TABLE IF NOT EXISTS customer_retention (
   user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   active_at timestamptz NOT NULL DEFAULT clock_timestamp(),

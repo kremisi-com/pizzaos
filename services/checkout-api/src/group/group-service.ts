@@ -1,3 +1,4 @@
+import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import {snapshotOven} from "../oven-capacity";
 import { operationalOrderView } from "../operational-board";
 import { hash, stable } from "../group-fingerprint";
@@ -151,7 +152,12 @@ export function validateGroupInput(operation: keyof GroupOrderingApi | "refund",
   else if (operation === "recover" || operation === "reconcileShare") shape(value, []);
 }
 
-export function createGroupOrderingService(options: { repository: OrderingRepository; ordering: OrderingService; payments?: OrderingPayments; now?: () => Date; id?: () => string; token?: () => string; diagnostics?: Diagnostics }): GroupOrderingService {
+export function createGroupOrderingService(options: { requireCoordinateTime?: boolean; repository: OrderingRepository; ordering: OrderingService; payments?: OrderingPayments; now?: () => Date; id?: () => string; token?: () => string; diagnostics?: Diagnostics }): GroupOrderingService {
+  function checkCoordinateAge(value?: { address?: { coordinatesAt?: number } }) {
+    const point = value?.address;
+    if (point && (options.requireCoordinateTime || point.coordinatesAt !== undefined) &&
+        !currentDeliveryCoordinates(point.coordinatesAt, now().getTime())) invalid();
+  }
   const repository: OrderingRepository = { read: options.repository.read?.bind(options.repository), transact: (work, selection) => options.repository.transact(async (state, context) => {
     const previous = new Set(Object.keys(state.orders)); const result = await work(state, context); reconcileOfferUsage(state, previous); return result;
   }, selection) };
@@ -555,6 +561,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         scope(access); if (!Object.hasOwn(state.stores, input.storeId)) fail("not_found", 404, "Sede non disponibile.");
         const previous = Object.values(records(state)).find(group => group.storeId === input.storeId && group.creationKey === input.idempotencyKey && member(group, access)?.host);
         if (previous) { if (previous.creationHash !== hash(input)) fail("idempotency_conflict", 409, "Questa richiesta crea già un altro carrello."); return snapshot(state, previous, access); }
+        checkCoordinateAge(input.fulfillment);
         requireRestaurantOrderAccess(state, input.storeId);
         ensureCurrent(state, access, input.storeId);
         assertPublicLines(state, input.storeId, input.lines);
@@ -722,6 +729,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
     },
     quote: async (access, groupId, input) => {
       validateGroupInput("quote", input);
+      checkCoordinateAge(input.fulfillment);
       const prepare=capability().prepareRoads;
       const roads=prepare && input.fulfillment.mode==="delivery" ? await prepare(await work(groupId,group=>{
         requireHost(group,access);if(!access.actor)fail("unauthorized",401,"Accedi per confermare l'ordine.");editable(group);expected(group,input.revision);
@@ -745,6 +753,7 @@ export function createGroupOrderingService(options: { repository: OrderingReposi
         ensureCurrent(state, access, group.storeId, group.id);
         bindIdentity(state, group, access);
         if (group.frozen) { if ((group.frozen.inputDigest ?? hash(group.frozen.input)) !== hash(input)) fail("idempotency_conflict", 409, "Recupera il tentativo già in corso."); return; }
+        checkCoordinateAge(input.fulfillment);
         editable(group); expected(group, input.revision);
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");

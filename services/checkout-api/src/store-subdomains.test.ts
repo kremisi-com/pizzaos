@@ -22,7 +22,7 @@ vi.mock("pg", async importOriginal => {
         }
         if (sql.startsWith("select * from users")) {
           const user = [owner, operator].find(actor => actor.id === args[0]);
-          return user ? { rowCount: 1, rows: [user] } : { rowCount: 0, rows: [] };
+          return user ? { rowCount: 1, rows: [{ ...user, adult_declared_at: new Date() }] } : { rowCount: 0, rows: [] };
         }
         throw new Error(`Unexpected query in test: ${sql}`);
       }
@@ -337,9 +337,12 @@ describe("sottodomini di ordinazione per sede", () => {
     expect(csrf.statusCode).toBe(200);
     const setCookies = csrf.headers["set-cookie"];
     const cookie = (Array.isArray(setCookies) ? setCookies : [setCookies]).filter(Boolean).map(value => String(value).split(";", 1)[0]).join("; ");
-    const signIn = await app.inject({ method: "POST", url: `${path}/signin/google`, headers: {
+    const start = (declaration: Record<string, string>) => app.inject({ method: "POST", url: `${path}/signin/google`, headers: {
       ...headers(siteOrigin), cookie, "content-type": "application/x-www-form-urlencoded"
-    }, payload: new URLSearchParams({ csrfToken: csrf.json<{ csrfToken: string }>().csrfToken, callbackUrl: `${siteOrigin}/ordina` }).toString() });
+    }, payload: new URLSearchParams({ csrfToken: csrf.json<{ csrfToken: string }>().csrfToken, callbackUrl: `${siteOrigin}/ordina`, ...declaration }).toString() });
+    expect((await start({})).statusCode).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+    const signIn = await start({ adult: "1" });
     expect(signIn.statusCode).toBe(302);
     const google = new URL(String(signIn.headers.location));
     expect(google.origin).toBe("https://accounts.google.com");

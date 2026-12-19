@@ -130,8 +130,8 @@ export function DeliveryAddressField({ storeId, address, search, locate, onChang
     setResult(null);
     if (suggestion.kind === "address") {
       setText("");
-      const { text, latitude, longitude } = suggestion;
-      onChange({ text, latitude, longitude });
+      const { text, latitude, longitude, coordinatesAt } = suggestion;
+      onChange({ text, latitude, longitude, ...(coordinatesAt ? { coordinatesAt } : {}) });
       return;
     }
     setText(suggestion.text);

@@ -185,18 +185,22 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
 
   it("la directory corregge la nascita con precondizione originale e non ripropone coupon personali come template", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
-    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "1990-02-28", communications: { email: true, push: false } };
-    vi.mocked(f.api.customers).mockResolvedValue([customer]);
-    vi.mocked(f.api.correctBirthDate).mockResolvedValue({ ...customer, birthDate: "1990-03-01" });
+    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "28/02", communications: { email: true, push: false } };
+    vi.mocked(f.api.customers).mockResolvedValue([customer, { ...customer, id: "bob", name: "Bob", email: "bob@example.test", birthDate: null }]);
+    vi.mocked(f.api.correctBirthDate).mockResolvedValue({ ...customer, birthDate: "01/03" });
     const classification = { classification: vi.fn(async () => ({ tags: [], customers: {} })), saveClassification: vi.fn(), saveTag: vi.fn() };
     const template = { id: "coupon-a", code: "PUBBLICO", active: true, kind: "fixed" as const, value: 100, startsAt: null, endsAt: null, minimumCents: 0, productIds: [], globalLimit: null, perCustomerLimit: null, revision: 1 };
     const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, coupons: [template, { ...template, id: "private-a", code: "PERSONALE", customerIds: ["alice"] }], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
     renderDom(<AdminToastProvider><UnsavedChangesProvider><CustomersPanel api={f.api} classification={classification} promotionsApi={promotionsApi} storeId="store-a" refreshVersion={0} /></UnsavedChangesProvider></AdminToastProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Gestisci Bob" }));
+    await screen.findByRole("heading", { name: "Bob" });
+    expect(screen.queryByLabelText("Compleanno (GG/MM)")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Conferma correzione" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Gestisci Alice" }));
-    const birth = screen.getByLabelText("Data di nascita del cliente"); fireEvent.change(birth, { target: { value: "1990-03-01" } });
+    const birth = screen.getByLabelText("Compleanno (GG/MM)"); fireEvent.change(birth, { target: { value: "01/03" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma correzione" }));
-    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { expected: "1990-02-28", value: "1990-03-01" }));
-    await screen.findByText("01/03/1990");
+    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { expected: "28/02", value: "01/03" }));
+    await screen.findByText("01/03");
     const coupons = screen.getByLabelText<HTMLSelectElement>("Coupon da assegnare al cliente");
     expect([...coupons.options].map(option => option.value)).toEqual(["", "coupon-a"]);
   });

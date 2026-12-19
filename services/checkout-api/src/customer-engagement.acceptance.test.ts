@@ -11,7 +11,7 @@ const bob: IndividualActor = { id: "bob", name: "Bob", email: "bob@example.test"
 const admin: IndividualActor = { id: "operator", name: "Operatore", email: "operator@example.test" };
 function fixture(birthDate: string | null = null) {
   let time = new Date("2027-02-28T12:00:00Z");
-  const profile: CustomerAccountProfile = { name: alice.name, email: alice.email, phone: "3331111111", birthDate, billing: null };
+  const profile: CustomerAccountProfile = { name: alice.name, email: alice.email, phone: "3331111111", birthDate, birthdayStores: birthDate ? ["store-a"] : [], billing: null };
   const profiles = createCustomerProfileService({ repository: createMemoryCustomerProfiles({ alice: profile }), now: () => time });
   const outcomes: ("sent" | "rejected" | "uncertain")[] = [];
   const reconciled: ("sent" | "rejected" | "uncertain")[] = [];
@@ -126,8 +126,25 @@ describe("comunicazioni e campagne: contratto indipendente", () => {
     expect(f.admit).toHaveBeenCalledTimes(1);
   });
 
+  it("il consenso marketing non rende visibile il compleanno né abilita il beneficio per una sede non autorizzata", async () => {
+    const f = fixture();
+    await f.profiles.save(alice, { birthDate: { expected: null, value: "28/02" }, birthdayForPizzaOS: { expected: false, value: true }, birthdayStores: { expected: [], value: ["store-b"] } });
+    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true }, push: { expected: false, value: true } });
+    const initial = await f.service.birthday(admin, "store-a");
+    await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Compleanno", body: "Il beneficio di compleanno", couponId: "birthday-coupon", daysBefore: 0, daysAfter: 2 });
+    const entry = async () => (await f.service.customers(admin, "store-a")).find(item => item.id === alice.id);
+    expect(await entry()).toMatchObject({ birthDate: null });
+    await f.service.runBirthdays("store-a");
+    expect(f.coupons.assign).not.toHaveBeenCalled();
+    expect(f.sender.send).not.toHaveBeenCalled();
+    await f.profiles.save(alice, { birthdayStores: { expected: ["store-b"], value: ["store-b", "store-a"] } });
+    expect(await entry()).toMatchObject({ birthDate: "28/02" });
+    await f.service.runBirthdays("store-a");
+    expect(f.assigned.size).toBe(1);
+  });
+
   it("assegna il compleanno del 29 febbraio il 28 negli anni non bisestili, una sola volta", async () => {
-    const f = fixture("2000-02-29");
+    const f = fixture("29/02");
     await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Compleanno", body: "Il beneficio di compleanno", couponId: "birthday-coupon", daysBefore: 0, daysAfter: 2 });
@@ -141,7 +158,7 @@ describe("comunicazioni e campagne: contratto indipendente", () => {
   });
 
   it("iscrizione tardiva assegna dentro la finestra senza allungarla, nessun beneficio senza canale", async () => {
-    const f = fixture("1990-02-28");
+    const f = fixture("28/02");
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Compleanno", body: "Il beneficio di compleanno", couponId: "birthday-coupon", daysBefore: 1, daysAfter: 2 });
     await f.service.runBirthdays("store-a");

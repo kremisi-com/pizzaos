@@ -15,7 +15,7 @@ const store: IndividualStore = { id: "availability-store", name: "Sede", latitud
     { id: "dessert", name: "Dolce", description: "", priceCents: 600, available: true, allergens: [], ingredients: {}, options: [] }
   ] };
 const draft: IndividualCart = { storeId: store.id, mode: "delivery", slotId: "slot", notes: "Citofonare",
-  address: { text: "Via Roma 1", latitude: 45, longitude: 9 }, benefits: { couponCodes: [], redeemReward: false },
+  address: { coordinatesAt: Date.now(), text: "Via Roma 1", latitude: 45, longitude: 9 }, benefits: { couponCodes: [], redeemReward: false },
   lines: [
     { productId: "sacher", quantity: 2, optionIds: [], notes: "Per prima" },
     { productId: "dessert", quantity: 4, optionIds: [], notes: "Per seconda" }
@@ -111,7 +111,7 @@ describe("explicit quantity corrections at checkout", () => {
     const fake = fixture(); open(fake);
     const remove = await domScreen.findByRole("button", { name: "Rimuovi 1 Sacher" }, { timeout: 5000 });
     const otherTab: IndividualCart = { ...draft, mode: "delivery", slotId: null, notes: "Orario e note aggiornati",
-      address: { text: "Via Milano 2", latitude: 45.01, longitude: 9.01 },
+      address: { coordinatesAt: Date.now(), text: "Via Milano 2", latitude: 45.01, longitude: 9.01 },
       benefits: { couponCodes: ["NUOVO"], redeemReward: false } };
     localStorage.setItem(key, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), cart: otherTab }));
     domFireEvent.click(remove);

@@ -215,6 +215,7 @@ export interface OrderingServiceOptions {
   storeGeocoding?: StoreAddressGeocoder;
   /** Activates the weekly calendar for existing stores when serving operational traffic. */
   activateOrderCalendar?: boolean;
+  requireCoordinateTime?: boolean;
   requireServiceCalendar?: boolean;
   demand?: import("./checkout-demand").Demand;
   checkoutRoads?: import("./checkout-roads").CheckoutRoads;

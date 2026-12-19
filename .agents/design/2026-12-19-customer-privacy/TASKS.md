@@ -1,0 +1,4 @@
+- [x] **identity**: dichiarazione 18+ nei flussi cliente
+- [x] **profile**: data ridotta e consensi
+- [x] **delivery**: scadenza delle coordinate
+- [x] **retention**: autorizzazioni, avvisi e cancellazioni

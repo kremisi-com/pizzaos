@@ -98,13 +98,14 @@ export async function notify(pool: Pool, notices: Notice[], mail?: OperationalEm
   if (!mail?.sender || !mail.from) return 0;
   let confirmed = 0;
   for (const { id, email, claim } of notices) {
-    if (!(await pool.query("SELECT FROM customer_retention WHERE user_id=$1 AND warning_id=$2 AND NOT held AND warned_at IS NULL", [id, claim])).rowCount) continue;
+    if (!(await pool.query("SELECT FROM customer_retention t JOIN users u ON u.id=t.user_id WHERE t.user_id=$1 AND t.warning_id=$2 AND NOT t.held AND t.warned_at IS NULL AND u.email=$3", [id, claim, email])).rowCount) continue;
     if (mail.allowRecipient && !await mail.allowRecipient(email)) continue;
     await mail.sender.send({ to: email, from: mail.from, messageId: "<" + claim + "@pizzaos.invalid>",
       subject: "Il tuo account PizzaOS è inattivo",
       text: "Se vuoi mantenere il tuo account, accedi a PizzaOS entro 30 giorni. In caso contrario potremo cancellarlo dopo 24 mesi di inattività. Per assistenza scrivi a info@kremisi.com." });
     confirmed += (await pool.query(`UPDATE customer_retention SET warned_at=clock_timestamp()
-      WHERE user_id=$1 AND warning_id=$2 AND warned_at IS NULL AND NOT held`, [id, claim])).rowCount ?? 0;
+      WHERE user_id=$1 AND warning_id=$2 AND warned_at IS NULL AND NOT held
+        AND EXISTS (SELECT FROM users WHERE id=$1 AND email=$3)`, [id, claim, email])).rowCount ?? 0;
   }
   return confirmed;
 }

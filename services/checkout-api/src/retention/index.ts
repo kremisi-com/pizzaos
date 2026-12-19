@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { accounts, notify, type Options } from "./accounts";
+import { expireCoordinates } from "./coordinates";
 import { expireGroups } from "./records";
 import { expireOrders } from "./orders";
 import { expireCoupons, expireLogs } from "./logs";
@@ -27,7 +28,7 @@ export async function maintain(pool: Pool, options: Options) {
           ON CONFLICT DO NOTHING`);
       }
       const stats = options.request ? {} : { ...await expireLogs(db, apply), groups: await expireGroups(db, apply),
-        coupons: await expireCoupons(db, apply), ...await expireOrders(db, apply) };
+        coordinates: await expireCoordinates(db, apply), coupons: await expireCoupons(db, apply), ...await expireOrders(db, apply) };
       const { counts, notices } = await accounts(db, options);
       if (apply && control.rows[0].rollback_open && (counts.accounts || Object.values(stats).some(Boolean))) {
         await db.query("INSERT INTO ordering_entity_write_receipts DEFAULT VALUES");

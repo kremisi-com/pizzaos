@@ -433,7 +433,7 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
 describe("compleanno: beneficio immediato e orario messaggio", () => {
   it("assegna prima dell'orario, invia al prossimo orario nella finestra e non duplica il beneficio", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "1990-12-04" }, confirmBirthDate: true });
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
     await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
@@ -445,9 +445,39 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
     expect(f.sender.send.mock.calls[0]?.[0].title).toBe("Buon compleanno");
   });
 
+  it("blocca il messaggio già programmato se il cliente sposta il compleanno fuori dalla finestra", async () => {
+    const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a", "store-b"] } });
+    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    const initial = await f.service.birthday(admin, "store-a");
+    await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
+    await f.service.runBirthdays("store-a");
+    const admission = f.options.admit.mock.calls.find(([, id]) => id.startsWith("birthday:"));
+    expect(admission).toBeTruthy();
+    await f.options.profiles.save(alice, { birthDate: { expected: "04/12", value: "01/10" } });
+    f.setTime("2026-12-04T09:00:00Z"); await f.service.dispatch("store-a", admission![1]);
+    expect(f.sender.send).not.toHaveBeenCalled();
+    expect(await f.service.preferences(alice, "store-a")).toEqual({ email: true, push: false });
+  });
+
+  it("blocca il messaggio già programmato se il cliente revoca il compleanno per la sede mantenendo il marketing", async () => {
+    const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a", "store-b"] } });
+    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    const initial = await f.service.birthday(admin, "store-a");
+    await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
+    await f.service.runBirthdays("store-a");
+    const admission = f.options.admit.mock.calls.find(([, id]) => id.startsWith("birthday:"));
+    expect(admission).toBeTruthy();
+    await f.options.profiles.save(alice, { birthdayStores: { expected: ["store-a", "store-b"], value: ["store-b"] } });
+    f.setTime("2026-12-04T09:00:00Z"); await f.service.dispatch("store-a", admission![1]);
+    expect(f.sender.send).not.toHaveBeenCalled();
+    expect(await f.service.preferences(alice, "store-a")).toEqual({ email: true, push: false });
+  });
+
   it("disattivazione e nuovo orario non modificano il messaggio già programmato all'orario personalizzato", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "1990-12-04" }, confirmBirthDate: true });
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
     await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
     await f.service.saveAutomation(admin, "store-a", { birthdaySendTime: { expected: "10:00", value: "14:15" } });
     const initial = await f.service.birthday(admin, "store-a");
@@ -467,7 +497,7 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
 
   it("esecuzione dopo la finestra salta il messaggio conservando il coupon già assegnato", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "1990-12-04" }, confirmBirthDate: true });
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
     await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 0 });
@@ -476,6 +506,26 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
     expect(admission).toBeTruthy();
     f.setTime("2026-12-05T09:00:00Z"); await f.service.dispatch("store-a", admission![1]);
     expect(f.sender.send).not.toHaveBeenCalled(); expect(f.coupons.assign).toHaveBeenCalledTimes(1);
+    expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ type: "birthday", status: "skipped" }));
+  });
+  it("un rifiuto riconciliato dopo la scadenza non attiva il secondo canale", async () => {
+    const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
+    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
+    await f.service.savePreferences(alice, "store-a", { push: { expected: false, value: true }, email: { expected: false, value: true } });
+    const initial = await f.service.birthday(admin, "store-a");
+    await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 0 });
+    await f.service.runBirthdays("store-a"); expect(f.coupons.assign).toHaveBeenCalledTimes(1);
+    const admission = f.options.admit.mock.calls.find(([, id]) => id.startsWith("birthday:"));
+    expect(admission).toBeTruthy();
+    f.setTime(admission![2]);
+    f.sender.send.mockRejectedValueOnce(new Error("Risposta persa"));
+    await f.service.dispatch("store-a", admission![1]);
+    expect(f.sender.send).toHaveBeenCalledTimes(1);
+    f.sender.reconcile.mockResolvedValueOnce("rejected");
+    f.setTime("2026-12-05T09:00:00Z");
+    await f.service.dispatch("store-a", admission![1]);
+    expect(f.sender.reconcile).toHaveBeenCalledTimes(1);
+    expect(f.sender.send).toHaveBeenCalledTimes(1);
     expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ type: "birthday", status: "skipped" }));
   });
 });

@@ -29,6 +29,7 @@ export function createFieldEditor<T extends object>(read: () => Promise<T>, writ
       if (sent && pending && equivalent(pending.expected, sent.expected)) queued[key] = { expected: next[key], value: pending.value };
       if (sent && equivalent(value[key], sent.value) || !sent && equivalent(value[key], baseline[key])) value[key] = next[key];
     }
+    generation++; // Ignore reads started before this confirmed write.
     baseline = next; active = null;
     update({ value, status: equivalent(value, next) ? "saved" : "dirty", error: "" });
   }
