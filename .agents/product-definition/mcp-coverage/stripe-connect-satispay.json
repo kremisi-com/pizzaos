@@ -1,0 +1,21 @@
+{
+  "decisions": [
+    {
+      "feature": "Stripe Connect per sede",
+      "coverage": "panel",
+      "reason": "Il titolare avvia da Integrazioni la procedura ospitata da Stripe e concede personalmente il consenso OAuth. Nessun collegamento tramite MCP.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect.ts",
+          "digest": "903d0940f08d32f5f1bb48535aec97b074dbdab1d21d81221185b45cfffe0494"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/repository.ts",
+          "digest": "ae731d1b6c41d98beea7862f23fc23e7eac401192d7351ebdc9e84c205cb3d10"
+        }
+      ],
+      "tools": []
+    }
+  ],
+  "schemaVersion": 1
+}

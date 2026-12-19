@@ -374,6 +374,23 @@ test("admin discards address results for an edited search and can still save a l
 });
 
 
+test("Integrazioni avvia entrambi i percorsi Stripe per la sede del titolare", async ({ page, context }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const store = adminOrigin + "/api/pilot/v1/pilot/restaurant-onboarding/stores/roma";
+  await page.route(store, route => route.fulfill({ json: {
+    storeId: "roma", name: "Roma", canManage: true, connectStatus: "not_connected", invoices: []
+  } }));
+  await page.route(store + "/connect", route => route.fulfill({
+    json: { url: "https://connect.stripe.com/" + route.request().postDataJSON().mode }
+  }));
+  await page.route("https://connect.stripe.com/**", route => route.fulfill({ body: "Stripe" }));
+  for (const [name, mode] of [["Apri un conto Stripe", "new"], ["Collega un conto esistente", "existing"]]) {
+    await page.goto(adminOrigin + "/operazioni/integrazioni?sede=roma");
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page).toHaveURL("https://connect.stripe.com/" + mode);
+  }
+});
+
 test("admin sidebar restores every section and the active store after reload", async ({ page, context }) => {
   test.setTimeout(120_000);
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);

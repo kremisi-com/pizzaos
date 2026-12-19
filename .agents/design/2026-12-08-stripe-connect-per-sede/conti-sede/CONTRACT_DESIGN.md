@@ -25,3 +25,11 @@ interface StoreStripeAdminApi {
 ```
 
 Il team PizzaOS può cambiare l’abilitazione. Un gestore autorizzato usa il link solo per una sede abilitata. Revoca dei permessi o cambio di sede richiedono una verifica nuova. Un conto non pronto restituisce il relativo stato, anche dopo il ritorno da Stripe. Ruoli non autorizzati ricevono un errore di accesso e una revisione incompatibile produce conflitto. I comandi richiedono tutti i campi, con valori nulli rifiutati. Il link è effimero e leggibile solo dal richiedente autenticato. Nessun account ID arbitrario è accettato dal normale avvio Admin.
+
+## Integrazioni e sandbox
+
+Checkout API autorizza solo il titolare della sede provisionata, inclusa la sede pilota adottata. POST stores/:id/connect riceve new o existing e restituisce un URL temporaneo. Per existing il consenso OAuth Standard richiede ambiente corretto, read_write e stato monouso del titolare. Nessun aggiornamento automatico delle capacità dei conti esistenti. Un altro conto non può sostituire quello salvato.
+
+Per new la creazione è riservata sulla registrazione sotto lock prima della chiamata esterna. Lo stato temporaneo della procedura è esclusivo con OAuth. Dopo una risposta incerta si rilegge la sede e si usa solo la stessa chiave entro la finestra di idempotenza, oltre si blocca per riconciliazione. Il salvataggio atomico di conto, stato, fine procedura ed eventuale attivazione precede il link. Un errore del link o un doppio clic non crea un secondo conto. Le risposte tardive non cambiano la sede selezionata.
+
+Accettazione critica con Stripe simulato e PostgreSQL locale. Un nuovo conto test richiede carte e Satispay prima del link, anche sulla sede adottata. Il rifiuto della capacità facoltativa lascia proseguire le carte. Stripe raccoglie i requisiti. Carte attive con addebiti e accrediti abilitati bastano per ready, Satispay richiede conferma separata al pagamento. Un collaboratore, un callback ripetuto e un tentativo di sostituzione non devono modificare il collegamento.

@@ -31,6 +31,7 @@ export interface RegistrationRow extends QueryResultRow {
   connect_account_id: string | null;
   connect_ready: boolean;
   connect_status: RestaurantConnectStatus;
+  oauth_state: string | null;
   oauth_expires_at: Date | null;
   published_at: Date | null;
 }
