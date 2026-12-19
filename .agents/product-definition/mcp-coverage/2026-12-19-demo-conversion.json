@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "reason": "Riservata al SuperAdmin nel pannello per verifica manuale della titolarità e delle promozioni. Adattatore commerciale disattivato in attesa di T024.",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "9caacc983d19573f9eed3eea8dd7a6eb17af5a849fc92b2184ad9c0d9c56bcdc"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/demo-transfer.tsx",
+          "digest": "1154645e812ada2a4067399c21e0166a88da69df06fb3f00bddefd458997662c"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.tsx",
+          "digest": "cd42ba83aa9d0932635f62342cb00a40185e03bd3cebf31df82f0135b8097fce"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "698da45c294968becb8699ed14219df67cc46a3279a9d9f804e8643620d2ec49"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "8f3fde51c30b500039a92b34e8e57ef96ab2e41873c5a566bfd268cbe69f9f17"
+        },
+        {
+          "path": "packages/domain/src/store-duplication.ts",
+          "digest": "c778d44759eba02b72be786746ea21fdd1eac6d7eaf0705a97d178c62a5b282d"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/demo-transfer.ts",
+          "digest": "5ffb75ba356c1b28c6a618e10b553c9365d7a85ca016ebf2dc857cafab448750"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "056d70c4e83ea1369ca4f7e1a32a3a95cfe770c291e15d4395bf6cf85ff18413"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "a2086c8cf48c16d9aa2990266040d8e7778ab0d7bd975e415c184826e37c3afb"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-transaction.ts",
+          "digest": "cf2021257d6606d57d2e80bfbf43756f20cbd8158c961c799cf818dab519b080"
+        },
+        {
+          "path": "services/checkout-api/src/store-duplication.ts",
+          "digest": "dcf0e66034a4d881155ea750f7e40aa43663122d67575a94f8474361d4b438a3"
+        }
+      ],
+      "tools": [],
+      "coverage": "panel",
+      "feature": "Conversione demo commerciale"
+    }
+  ]
+}

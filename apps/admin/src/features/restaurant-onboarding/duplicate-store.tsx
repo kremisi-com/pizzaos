@@ -8,7 +8,7 @@ export interface CopyActions {
   duplicateStore(storeId: string, input: StoreCopyRequest): Promise<StoreCopyResult>;
 }
 type Apply = Extract<StoreCopyRequest, { mode: "apply" }>;
-const choices = [
+export const choices = [
   ["menu", "Menu e prezzi"], ["photos", "Foto"], ["promotions", "Promozioni"],
   ["schedule", "Orari e capacità"], ["delivery", "Zone di consegna"], ["branding", "Logo e colori"]
 ] as const;

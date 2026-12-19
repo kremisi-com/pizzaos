@@ -1,5 +1,5 @@
 import type {
-  StoreCopyRequest, StoreCopyResult, RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
+  DemoTransferRequest, DemoTransferResult, StoreCopyRequest, StoreCopyResult, RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
   RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
   PlatformAiUsage, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
   RestaurantRegistrationView, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
@@ -41,6 +41,8 @@ function invoicePath(storeId: string, invoiceId: string) {
 }
 
 export const restaurantOnboardingApi = {
+  transferDemo: (id: string, input: DemoTransferRequest) =>
+    request<DemoTransferResult>(`/platform/demos/${encodeURIComponent(id)}/transfer`, "POST", input),
   duplicateStore: (storeId: string, input: StoreCopyRequest) =>
     request<StoreCopyResult>(`${storePath(storeId)}/duplicate`, "POST", input, undefined, "/api/pilot/v1/pilot"),
   aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
