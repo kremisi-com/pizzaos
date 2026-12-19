@@ -180,7 +180,11 @@ export interface IndividualStore {
 }
 export type IndividualLineKind = "product" | "pizza_taste" | "pizza_formula";
 export interface IndividualLine { promotionActivationId?: string; kind?: IndividualLineKind; productId: string; quantity: number; optionIds: string[]; notes: string; selections?: MenuSelection[]; mealSelections?: import("./product-type-contracts").MealSelection[]; }
-export interface IndividualDeliveryAddress { text: string; latitude: number; longitude: number; }
+export interface IndividualDeliveryAddress { text: string; latitude: number; longitude: number; coordinatesAt?: number; }
+/** Acquisition time is never renewed by copying a cart. Missing times on persisted rows are legacy. */
+export function currentDeliveryCoordinates(at: unknown, now = Date.now()): boolean {
+  return typeof at === "number" && Number.isSafeInteger(at) && at > 0 && at <= now && now - at < 14 * 86400000;
+}
 export const DELIVERY_ADDRESS_QUERY_MIN_LENGTH = 3;
 export const DELIVERY_ADDRESS_QUERY_MAX_LENGTH = 200;
 export type DeliveryAddressSuggestion =

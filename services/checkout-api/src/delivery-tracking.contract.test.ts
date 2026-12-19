@@ -125,7 +125,7 @@ describe.skipIf(!database)("contratto HTTP del tracking consegne su PostgreSQL",
 
   async function login(name: string): Promise<Session> {
     const email = `${randomUUID()}@example.test`;
-    const result = await pools[0].query<{ id: string }>("INSERT INTO users(name,email) VALUES ($1,$2) RETURNING id::text", [name, email]);
+    const result = await pools[0].query<{ id: string }>("INSERT INTO users(name,email,adult_declared_at) VALUES ($1,$2,now()) RETURNING id::text", [name, email]);
     await pools[0].query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES ($1,$2,'legacy')", [result.rows[0].id, "+393331234567"]);
     return sessionFor({ id: result.rows[0].id, email, name });
   }

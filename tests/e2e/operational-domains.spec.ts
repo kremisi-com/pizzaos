@@ -101,6 +101,7 @@ test("dedicated homes and login ignore area and external callback overrides", as
     await page.goto(`${origin}/accesso?area=${origin === admin ? "rider" : "admin"}&callbackUrl=https://evil.example`);
     await expect(page).toHaveTitle(origin === rider ? "PizzaOS Rider" : "PizzaOS Admin");
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Dichiaro di avere almeno 18 anni" })).toHaveCount(0);
     const form = page.locator('form[action="/api/pilot/auth/signin/google"]');
     await expect(form.locator('input[name="callbackUrl"]')).toHaveValue(callback);
     await expect(page.getByText(/carrello/i)).toHaveCount(0);

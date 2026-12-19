@@ -1,3 +1,4 @@
+import { validBirthday } from "@pizzaos/domain";
 import type { CustomerBilling, CustomerFieldChange, CustomerAccountProfile, CustomerProfileMutation, IndividualActor, PhoneVerificationChannel } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
@@ -5,8 +6,21 @@ import { OrderingError } from "../ordering-service";
 import { consumePhoneVerification, normalizePhone } from "../phone-verification";
 
 export const customerProfileSchemaSql = `
-CREATE TABLE IF NOT EXISTS customer_profiles(customer_id text PRIMARY KEY,birth_date date,billing jsonb);
-CREATE TABLE IF NOT EXISTS customer_profile_audit(id bigserial PRIMARY KEY,customer_id text NOT NULL,actor_id text NOT NULL,store_id text,previous_birth_date date,birth_date date,created_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_profiles(customer_id text PRIMARY KEY,birth_date text,billing jsonb);
+CREATE TABLE IF NOT EXISTS customer_profile_audit(id bigserial PRIMARY KEY,customer_id text NOT NULL,actor_id text NOT NULL,store_id text,previous_birth_date text,birth_date text,created_at timestamptz NOT NULL);
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM pg_attribute WHERE attrelid='customer_profiles'::regclass AND attname='birth_date' AND atttypid='date'::regtype) THEN
+    ALTER TABLE customer_profiles ALTER COLUMN birth_date TYPE text USING to_char(birth_date,'DD/MM');
+  END IF;
+  IF EXISTS (SELECT FROM pg_attribute WHERE attrelid='customer_profile_audit'::regclass AND attname='birth_date' AND atttypid='date'::regtype) THEN
+    ALTER TABLE customer_profile_audit
+      ALTER COLUMN previous_birth_date TYPE text USING to_char(previous_birth_date,'DD/MM'),
+      ALTER COLUMN birth_date TYPE text USING to_char(birth_date,'DD/MM');
+  END IF;
+END $$;
+ALTER TABLE customer_profiles ADD COLUMN IF NOT EXISTS birthday_platform boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS birthday_stores text[] NOT NULL DEFAULT '{}';
+ALTER TABLE customer_profile_audit ADD COLUMN IF NOT EXISTS birthday_grants jsonb;
 `;
 export interface CustomerProfileAudit { actorId: string; storeId: string | null; previousBirthDate: string | null; birthDate: string | null; at: string; }
 export interface CustomerProfileDocument { profile: CustomerAccountProfile; audit: CustomerProfileAudit[]; phoneVerification?: { id?: string; expected: string; value: string }; }
@@ -40,9 +54,9 @@ function change(value: unknown): asserts value is CustomerFieldChange<unknown> {
 function text(value: unknown, required = true, max = 100): asserts value is string {
   if (typeof value !== "string" || value.length > max || required && !value.trim()) failure("invalid_input", "Controlla i dati del profilo.");
 }
-function birth(value: unknown, now: Date): asserts value is string | null {
+function birth(value: unknown): asserts value is string | null {
   if (value === null) return;
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(`${value}T00:00:00Z`)) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value || value > now.toISOString().slice(0, 10)) failure("invalid_input", "Inserisci una data di nascita valida.");
+  if (!validBirthday(value)) failure("invalid_input", "Inserisci una data di nascita valida.");
 }
 function billing(value: unknown): asserts value is CustomerBilling | null {
   if (value === null) return;
@@ -56,13 +70,20 @@ function apply<T>(current: T, input: CustomerFieldChange<T>): T {
   if (stable(current) !== stable(input.expected)) failure("revision_conflict", "Il dato è cambiato altrove. Le tue modifiche sono conservate.");
   return structuredClone(input.value);
 }
-function mutation(value: unknown, now: Date): CustomerProfileMutation {
-  if (!plain(value) || !Object.keys(value).some(key => ["name", "phone", "birthDate", "billing"].includes(key)) || Object.keys(value).some(key => !["name", "phone", "birthDate", "confirmBirthDate", "billing", "phoneVerificationId"].includes(key)) || value.confirmBirthDate !== undefined && typeof value.confirmBirthDate !== "boolean"
+function mutation(value: unknown): CustomerProfileMutation {
+  if (!plain(value) || !Object.keys(value).some(key => ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"].includes(key)) || Object.keys(value).some(key => !["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing", "phoneVerificationId"].includes(key))
     || value.phoneVerificationId !== undefined && (typeof value.phoneVerificationId !== "string" || value.phoneVerificationId.length > 200 || !value.phone)) failure("invalid_input", "Modifica del profilo non valida.");
-  for (const key of ["name", "phone", "birthDate", "billing"] as const) {
+  for (const key of ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"] as const) {
     const field = value[key]; if (field === undefined) continue; change(field);
     if (key === "name" || key === "phone") { text(field.expected, false); text(field.value); }
-    else if (key === "birthDate") { birth(field.expected, now); birth(field.value, now); }
+    else if (key === "birthDate") { birth(field.expected); birth(field.value); }
+    else if (key === "birthdayStores" || key === "birthdayForPizzaOS") {
+      for (const item of [field.expected, field.value]) {
+        if (key === "birthdayForPizzaOS" ? typeof item !== "boolean" :
+          !Array.isArray(item) || item.length > 500 || new Set(item).size !== item.length ||
+          item.some(id => typeof id !== "string" || !id.trim() || id.length > 200)) failure("invalid_input", "Modifica del profilo non valida.");
+      }
+    }
     else { billing(field.expected); billing(field.value); }
   }
   return value as CustomerProfileMutation;
@@ -73,7 +94,7 @@ export function createCustomerProfileService(options: CustomerProfileOptions): C
     get: async actor => { const customer = user(actor); return options.repository.read(customer.id, customer); },
     async save(actor: IndividualActor | null, raw: CustomerProfileMutation) {
       const customer = user(actor);
-      const input = mutation(raw, now());
+      const input = mutation(raw);
       const saved = await options.repository.transact(customer.id, customer, document => {
         const profile = document.profile;
         if (input.name) profile.name = apply(profile.name, { ...input.name, value: input.name.value.trim() });
@@ -87,23 +108,35 @@ export function createCustomerProfileService(options: CustomerProfileOptions): C
           }
         }
         if (input.billing) profile.billing = apply(profile.billing, input.billing);
-        if (input.birthDate) {
-          if (profile.birthDate !== null && profile.birthDate !== input.birthDate.value) failure("forbidden", "La data confermata può essere corretta dalla pizzeria.");
-          if (profile.birthDate === null && input.birthDate.value !== null && !input.confirmBirthDate) failure("invalid_input", "Conferma la data di nascita prima di salvarla.");
+        if (input.birthDate || input.birthdayForPizzaOS || input.birthdayStores) {
           const previousBirthDate = profile.birthDate;
-          profile.birthDate = apply(profile.birthDate, input.birthDate);
-          if (previousBirthDate !== profile.birthDate) document.audit.push({ actorId: customer.id, storeId: null, previousBirthDate, birthDate: profile.birthDate, at: now().toISOString() });
+          const previousGrants = stable([profile.birthdayForPizzaOS ?? false, profile.birthdayStores ?? []]);
+          if (input.birthdayForPizzaOS) profile.birthdayForPizzaOS = apply(profile.birthdayForPizzaOS ?? false, input.birthdayForPizzaOS);
+          if (input.birthdayStores) profile.birthdayStores = apply(profile.birthdayStores ?? [], input.birthdayStores);
+          if (input.birthDate) profile.birthDate = apply(previousBirthDate, input.birthDate);
+          const granted = profile.birthdayForPizzaOS || profile.birthdayStores?.length;
+          if (input.birthDate?.value === null) {
+            if (granted) failure("revision_conflict", "Il dato è cambiato altrove. Le tue modifiche sono conservate.");
+            profile.birthdayForPizzaOS = false;
+            profile.birthdayStores = [];
+          } else if (granted && !profile.birthDate || !granted && input.birthDate?.value) {
+            failure("invalid_input", "Modifica del profilo non valida.");
+          } else if (!granted) profile.birthDate = null;
+          if (previousBirthDate !== profile.birthDate || previousGrants !== stable([profile.birthdayForPizzaOS ?? false, profile.birthdayStores ?? []])) {
+            document.audit.push({ actorId: customer.id, storeId: null, previousBirthDate, birthDate: profile.birthDate, at: now().toISOString() });
+          }
         }
         return structuredClone(profile);
       });
-      if (input.birthDate) await options.onBirthDateChanged?.(customer.id);
+      if (input.birthDate || input.birthdayForPizzaOS || input.birthdayStores) await options.onBirthDateChanged?.(customer.id);
       return saved;
     },
     async correctBirthDate(actor, storeId, customerId, input) {
-      const operator = user(actor); change(input); birth(input.expected, now()); birth(input.value, now());
+      const operator = user(actor); change(input); birth(input.expected); birth(input.value);
       if (!options.authorizeCorrection) failure("forbidden", "Non puoi correggere questo profilo.");
       const saved = await options.repository.transact(customerId, { id: customerId, name: "", email: "" }, async document => {
         await options.authorizeCorrection?.(operator, storeId, customerId);
+        if (!document.profile.birthDate || !document.profile.birthdayStores?.includes(storeId) || !input.value) failure("forbidden", "Non puoi correggere questo profilo.");
         const previousBirthDate = document.profile.birthDate;
         document.profile.birthDate = apply(previousBirthDate, input);
         if (previousBirthDate !== document.profile.birthDate) document.audit.push({ actorId: operator.id, storeId, previousBirthDate, birthDate: document.profile.birthDate, at: now().toISOString() });
@@ -127,9 +160,9 @@ export function createMemoryCustomerProfiles(initial: Record<string, CustomerAcc
   };
 }
 async function load(connection: Pick<PoolClient, "query">, id: string, fallback: IndividualActor, emailAccessEnabled: boolean): Promise<CustomerAccountProfile> {
-  const saved = await connection.query<{ name: string | null; email: string; phone: string | null; phoneVerificationStatus: "legacy" | "verified" | "missing" | null; birthDate: string | null; billing: CustomerBilling | null; accessMethods: "google"[] }>(`SELECT u.name,u.email,c.phone,c.verification_status AS "phoneVerificationStatus",p.birth_date::text AS "birthDate",p.billing,ARRAY(SELECT DISTINCT a.provider FROM accounts a WHERE a."userId"=u.id AND a.provider='google') AS "accessMethods" FROM users u LEFT JOIN customer_profiles p ON p.customer_id=u.id::text LEFT JOIN customer_ordering_contacts c ON c.customer_id=u.id::text WHERE u.id::text=$1`, [id]);
+  const saved = await connection.query<{ name: string | null; email: string; phone: string | null; phoneVerificationStatus: "legacy" | "verified" | "missing" | null; birthdayForPizzaOS: boolean; birthdayStores: string[]; birthDate: string | null; billing: CustomerBilling | null; accessMethods: "google"[] }>(`SELECT u.name,u.email,c.phone,c.verification_status AS "phoneVerificationStatus",p.birth_date AS "birthDate",p.birthday_platform AS "birthdayForPizzaOS",p.birthday_stores AS "birthdayStores",p.billing,ARRAY(SELECT DISTINCT a.provider FROM accounts a WHERE a."userId"=u.id AND a.provider='google') AS "accessMethods" FROM users u LEFT JOIN customer_profiles p ON p.customer_id=u.id::text LEFT JOIN customer_ordering_contacts c ON c.customer_id=u.id::text WHERE u.id::text=$1`, [id]);
   const row = saved.rows[0]; if (!row) failure("not_found", "Account non disponibile.");
-  return { name: row.name ?? fallback.name, email: row.email, phone: row.phone ?? "", phoneVerificationStatus: row.phoneVerificationStatus ?? "missing", birthDate: row.birthDate ?? null, billing: row.billing ?? null, accessMethods: [...row.accessMethods, ...(emailAccessEnabled ? ["email" as const] : [])] };
+  return { name: row.name ?? fallback.name, email: row.email, phone: row.phone ?? "", phoneVerificationStatus: row.phoneVerificationStatus ?? "missing", birthDate: row.birthDate ?? null, birthdayForPizzaOS: row.birthdayForPizzaOS ?? false, birthdayStores: row.birthdayStores ?? [], billing: row.billing ?? null, accessMethods: [...row.accessMethods, ...(emailAccessEnabled ? ["email" as const] : [])] };
 }
 export function createPostgresCustomerProfiles(pool: Pool, options: { environment: "test" | "production"; emailAccessEnabled?: boolean; superadminEmails?: string[]; phoneVerificationChannels?: () => Promise<PhoneVerificationChannel[]>; now?: () => Date }): CustomerProfileRepository {
   return {
@@ -174,8 +207,8 @@ export function createPostgresCustomerProfiles(pool: Pool, options: { environmen
         }
         await connection.query("UPDATE users SET name=$2 WHERE id::text=$1", [id, document.profile.name]);
         if (document.profile.phone) await connection.query("INSERT INTO customer_ordering_contacts(customer_id,phone,verification_status) VALUES($1,$2,$3) ON CONFLICT(customer_id) DO UPDATE SET phone=EXCLUDED.phone,verification_status=EXCLUDED.verification_status", [id, document.profile.phone, document.profile.phoneVerificationStatus ?? "missing"]);
-        await connection.query("INSERT INTO customer_profiles(customer_id,birth_date,billing) VALUES($1,$2,$3::jsonb) ON CONFLICT(customer_id) DO UPDATE SET birth_date=EXCLUDED.birth_date,billing=EXCLUDED.billing", [id, document.profile.birthDate, document.profile.billing === null ? null : JSON.stringify(document.profile.billing)]);
-        for (const audit of document.audit) await connection.query("INSERT INTO customer_profile_audit(customer_id,actor_id,store_id,previous_birth_date,birth_date,created_at) VALUES($1,$2,$3,$4,$5,$6)", [id, audit.actorId, audit.storeId, audit.previousBirthDate, audit.birthDate, audit.at]);
+        await connection.query("INSERT INTO customer_profiles(customer_id,birth_date,billing,birthday_platform,birthday_stores) VALUES($1,$2,$3::jsonb,$4,$5) ON CONFLICT(customer_id) DO UPDATE SET birth_date=EXCLUDED.birth_date,billing=EXCLUDED.billing,birthday_platform=EXCLUDED.birthday_platform,birthday_stores=EXCLUDED.birthday_stores", [id, document.profile.birthDate, document.profile.billing === null ? null : JSON.stringify(document.profile.billing), document.profile.birthdayForPizzaOS ?? false, document.profile.birthdayStores ?? []]);
+        for (const audit of document.audit) await connection.query("INSERT INTO customer_profile_audit(customer_id,actor_id,store_id,previous_birth_date,birth_date,created_at,birthday_grants) VALUES($1,$2,$3,$4,$5,$6,$7)", [id, audit.actorId, audit.storeId, audit.previousBirthDate, audit.birthDate, audit.at, JSON.stringify({ platform: document.profile.birthdayForPizzaOS ?? false, stores: document.profile.birthdayStores ?? [] })]);
         if (stable(document.profile) !== before) await connection.query("INSERT INTO realtime_revisions(scope_kind,scope_id,topic,value_hash) VALUES('customer',$1,'access','customer-profile') ON CONFLICT(scope_kind,scope_id,topic) DO UPDATE SET revision=realtime_revisions.revision+1,value_hash='customer-profile'", [id]);
         await connection.query("COMMIT"); return result;
       } catch (error) { await connection.query("ROLLBACK"); throw error; } finally { connection.release(); }

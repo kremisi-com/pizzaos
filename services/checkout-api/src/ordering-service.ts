@@ -1,3 +1,4 @@
+import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import { applyUnitChange } from "./inventory-unit";
 import { inventoryPlan, type InventoryInput } from "./inventory-import";
 import { addQuantity, compatibleUnits, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
@@ -255,7 +256,8 @@ function validCart(value: IndividualCart): void {
   }
   if (value.mode === "delivery") {
     if (!record(value.address)) fail("invalid_input", "Inserisci l'indirizzo di consegna.");
-    if (Object.keys(value.address).some(key => !["text", "latitude", "longitude"].includes(key))) fail("invalid_input", "Indirizzo non valido.");
+    if (Object.keys(value.address).some(key => !["text", "latitude", "longitude", "coordinatesAt"].includes(key))) fail("invalid_input", "Indirizzo non valido.");
+    if (value.address.coordinatesAt !== undefined && !Number.isSafeInteger(value.address.coordinatesAt)) fail("invalid_input", "Indirizzo non valido.");
     text(value.address.text, 1000); coordinate(value.address.latitude, 90); coordinate(value.address.longitude, 180);
   }
 }
@@ -276,7 +278,7 @@ function cleanCart(cart: IndividualCart): IndividualCart {
           ...(doughOptionId !== undefined ? { doughOptionId } : {}),
           ...(quantity !== undefined ? { quantity } : {}) })) } : {}) })),
     ...(cart.benefits && (cart.benefits.couponCodes.length || cart.benefits.redeemReward) ? { benefits: normalizePromotionSelection(cart.benefits) } : {}),
-    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
+    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude, ...(cart.address.coordinatesAt === undefined ? {} : { coordinatesAt: cart.address.coordinatesAt }) } } : {})
   };
 }
 function describeFood(product: IndividualProduct, store: IndividualStore): IndividualProduct {
@@ -390,7 +392,12 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   const superadmins = new Set(options.superadminEmails.map(value => email(value)));
   const transact = <T>(work: (state: State) => T | Promise<T>, selection: OrderingSelection) => options.repository.transact(state => work(state), selectionAt(selection, now));
   const read = <T>(work: (state: State) => T | Promise<T>, selection: OrderingSelection) => readOrdering(options.repository, work, selectionAt(selection, now));
+  function checkCoordinateAge(cart: IndividualCart) {
+    if (cart.mode === "delivery" && cart.address && (options.requireCoordinateTime || cart.address.coordinatesAt !== undefined)
+        && !currentDeliveryCoordinates(cart.address.coordinatesAt, now().getTime())) fail("invalid_input", "Indirizzo non valido.");
+  }
   async function prepareRoads(cart:IndividualCart) {
+    checkCoordinateAge(cart);
     if(!options.checkoutRoads || cart.mode!=="delivery" || !cart.address)return;
     const origin=await read(state=>{
       const store=getStore(state,cart.storeId);
@@ -663,6 +670,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
   function quoteIn(state: State, cart: IndividualCart, reservedSlot?: Omit<IndividualSlot, "capacity">, context?: GroupCanonicalContext, actorId?: string, advise = false, roads?:OperationalRoadTime, operatorPreview = false, frozen?: {quote: IndividualQuote; recipe: Record<string, number>}): { quote: IndividualQuote; recipe: Record<string, number> } {
     validCart(cart);
+    if (!reservedSlot) checkCoordinateAge(cart);
     const store = getStore(state, cart.storeId);
     if(!reservedSlot && options.requireServiceCalendar && !store.orderSchedule?.services)fail("slot_unavailable","La sede deve configurare gli orari di servizio.");
     const individualWindow = cart.priceToken ? state.cartPriceWindows?.[priceWindowKey(cart.storeId, cart.priceToken)] : undefined;
@@ -1911,7 +1919,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       text(phone, 100);
       return read(state => {
         operator(state, user, storeId);
-        return lookupOperatorContact(Object.values(state.orders), storeId, phone, now());
+        return lookupOperatorContact(Object.values(state.orders), storeId, phone, now(), options.requireCoordinateTime);
       }, { kind: "orders", operation: "history", storeId, actorId: user.id, actorEmail: user.email });
     },
     async recoverOperatorOrder(actor, storeId, token) {

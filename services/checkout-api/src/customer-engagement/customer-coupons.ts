@@ -80,7 +80,7 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
         });
       }, { kind: "promotions", operation: "wallet", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, at: now().toISOString() });
     },
-    async assign(actor, storeId, couponId, customerId, requestId, window) {
+    async assign(actor, storeId, couponId, customerId, requestId, window, birthday) {
       const digest = createHash("sha256").update(JSON.stringify([storeId, customerId, requestId])).digest("hex"); const id = `assigned-${digest}`;
       await options.repository.transact((state: CouponState) => {
         operator(state, actor, storeId);
@@ -91,7 +91,7 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
         const clone: PromotionCoupon = { ...structuredClone(template), id, code: `${template.code.slice(0, 25)}_${digest.slice(0, 16).toUpperCase()}`, public: false, customerIds: [customerId], revision: 0, ...(window ?? {}) };
         if (!state.promotions) throw new OrderingError("service_unavailable", "Promozioni temporaneamente non disponibili.");
         state.promotions.coupons[storeId] = [...list, clone];
-      }, { kind: "promotions", operation: "save-coupon", storeId, couponId, actorId: actor.id, actorEmail: actor.email, at: now().toISOString() });
+      }, { kind: "promotions", operation: "save-coupon", storeId, couponId, ...(birthday ? { birthday, customerId } : {}), actorId: actor.id, actorEmail: actor.email, at: now().toISOString() });
     }
   };
 }

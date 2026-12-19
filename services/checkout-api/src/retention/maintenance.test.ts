@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { migrateDatabase } from "../database-schema";
+import { readOperationalEmailConfiguration } from "../operational-emails";
 import { maintain } from "./index";
 
 const database = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
@@ -30,6 +31,54 @@ async function record(namespace: string, id: string, value: unknown, order?: str
 async function read(id: string) {
   return (await db.query("SELECT document->'value' v FROM ordering_entity_records WHERE id=$1", [id])).rows[0]?.v;
 }
+
+it("purges legacy and expired points across copies without removing text, live deliveries or new points", async () => {
+  const point = { text: "via A", latitude: 45, longitude: 9 };
+  const expired = { ...point, coordinatesAt: Date.now() - 14 * 86400000 };
+  const recent = { ...point, coordinatesAt: Date.now() - 86400000 };
+  await db.query(`INSERT INTO ordering_entity_order_index(id,store_id,customer_id,status,payment,group_id)
+    VALUES ('o','a','1','completed','paid','g'),('active','a','2','out_for_delivery','cash_due',NULL);
+    INSERT INTO ordering_entity_group_index(id,store_id,status,order_id) VALUES('g','a','submitted','o')`);
+  await record("orders","o",{ cart: { address: point }, contact: { phone: "123" } }, "o");
+  await record("groups","g",{ frozen: { input: { address: expired } }, fulfillment: { address: expired } }, "o", "g");
+  await record("orders","active",{ cart: { address: expired } }, "active");
+  await record("groups","new",{ fulfillment: { address: recent } });
+  expect(await run(false)).toMatchObject({ coordinates: 2 });
+  expect((await read("o")).cart.address).toEqual(point);
+  expect(await run()).toMatchObject({ coordinates: 2 });
+  expect(await read("o")).toEqual({ cart: { address: { text: "via A" } }, contact: { phone: "123" } });
+  expect((await read("g")).frozen.inputDigest).toHaveLength(64);
+  expect(JSON.stringify(await read("g"))).not.toMatch(/latitude|longitude|coordinatesAt/);
+  expect((await read("active")).cart.address).toEqual(expired);
+  expect((await read("new")).fulfillment.address).toEqual(recent);
+  expect(await run()).toMatchObject({ coordinates: 0 });
+  await db.query("UPDATE ordering_entity_order_index SET status='completed' WHERE id='active'");
+  expect(await run()).toMatchObject({ coordinates: 1 });
+});
+
+it("limits notices to the exact test list and invalidates late confirmation after an email change", async () => {
+  await db.query(`INSERT INTO users(email) VALUES('ok@example.com'),('no@example.com');
+    UPDATE customer_retention SET active_at=now()-interval '25 months'`);
+  const send = vi.fn(async () => { await db.query("UPDATE users SET email='new@example.com' WHERE id=1"); });
+  const mail = { ...readOperationalEmailConfiguration({ PIZZAOS_ENVIRONMENT: "test", OPERATIONAL_EMAIL_MODE: "test",
+    OPERATIONAL_EMAIL_FROM: "sender@example.com", OPERATIONAL_EMAIL_TEST_RECIPIENTS: "ok@example.com" }), sender: { send } };
+  expect(await maintain(db, { ...options, mail: { ...mail, mode: "test_open" } })).toMatchObject({ configurationMissing: 2 });
+  expect(await maintain(db, { ...options, mail: { ...mail, testRecipients: [] } })).toMatchObject({ configurationMissing: 2 });
+  expect(send).not.toHaveBeenCalled();
+  expect(await maintain(db, { ...options, mail })).toMatchObject({ confirmed: 0, configurationMissing: 1 });
+  expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ to: "ok@example.com" }));
+  expect((await db.query("SELECT FROM customer_retention WHERE warned_at IS NOT NULL OR warning_id IS NOT NULL")).rowCount).toBe(0);
+});
+
+it("erases the profile, birthday authorizations and their history on a confirmed deletion", async () => {
+  await db.query(`INSERT INTO users(email) VALUES('remove@example.com');
+    INSERT INTO customer_profiles(customer_id,birth_date,birthday_platform,birthday_stores) VALUES('1','29/02',true,'{a}');
+    INSERT INTO customer_profile_audit(customer_id, actor_id, birth_date,created_at) VALUES ('1','1','29/02',now())`);
+  const request = { userId: 1, email: "remove@example.com" };
+  expect(await maintain(db,{ ...options, request })).toMatchObject({ accounts: 1 });
+  expect((await db.query("SELECT FROM customer_profiles UNION ALL SELECT FROM customer_profile_audit")).rowCount).toBe(0);
+  expect(await maintain(db,{ ...options, request })).toMatchObject({ accounts: 0 });
+});
 
 it("starts unknown activity today, protects operators and cancels warning on login", async () => {
   await db.query(`INSERT INTO users(email) VALUES('customer@example.com'),('root@example.com'),('rider@example.com'),('hold@example.com'),('new@example.com');

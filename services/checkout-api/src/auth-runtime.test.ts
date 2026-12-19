@@ -12,8 +12,10 @@ import { buildOrderingApp } from "./http-app";
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL;
 if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test") throw new Error("Auth tests require the dedicated pizzaos_individual_test database.");
 const origin = "https://app.example.it";
+const staffOrigins = ["https://admin.example.it", "https://rider.example.it"];
 const proxySecret = "only-a-local-test-proxy-secret";
-const trusted = { "x-pizzaos-origin": origin, "x-pizzaos-proxy-secret": proxySecret, origin };
+const proxyHeaders = (host: string) => ({ "x-pizzaos-origin": host, "x-pizzaos-proxy-secret": proxySecret, origin: host });
+const trusted = proxyHeaders(origin);
 const unexpected = async (): Promise<never> => { throw new Error("Unexpected ordering operation during auth acceptance test"); };
 function orderingPort(): OrderingService {
   return { session: async (actor) => ({ actor, superadmin: false, storeIds: [] }), stores: unexpected, catalog: unexpected, quote: unexpected, checkout: unexpected, operatorQuote: unexpected, operatorOrder: unexpected, operatorContact: unexpected, recoverOperatorOrder: unexpected, additionQuote: unexpected, additions: unexpected, orders: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, searchStoreAddresses: unexpected, duplicateStore: unexpected, saveStore: unexpected, invite: unexpected, tick: unexpected, reconcileJob: unexpected };
@@ -65,10 +67,10 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     await new Promise<void>((resolve) => smtp.listen(0, "127.0.0.1", resolve));
     const address = smtp.address();
     if (!address || typeof address === "string") throw new Error("Missing local SMTP address");
-    auth = createOrderingAuth({ pool, secret: "local-test-auth-secret-at-least-thirty-two-characters", proxySecret, origins: [origin], googleClientId: "local-test-google-client", googleClientSecret: "local-test-google-secret", smtpUrl: `smtp://127.0.0.1:${address.port}`, emailFrom: "PizzaOS <ordini@example.it>" });
+    auth = createOrderingAuth({ pool, secret: "local-test-auth-secret-at-least-thirty-two-characters", proxySecret, origins: [origin, ...staffOrigins], googleClientId: "local-test-google-client", googleClientSecret: "local-test-google-secret", smtpUrl: `smtp://127.0.0.1:${address.port}`, emailFrom: "PizzaOS <ordini@example.it>" });
     app = buildOrderingApp({ service: orderingPort(), ...auth });
   });
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   afterAll(async () => {
     await app?.close();
     for (const socket of sockets) socket.destroy();
@@ -76,13 +78,20 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     await pool?.end();
   });
 
-  async function magicLink(email: string): Promise<string> {
+  async function startSignIn(provider: string, email: string, host: string, adult?: string) {
+    const headers = proxyHeaders(host);
     const cookies = new CookieJar();
-    const csrf = await app.inject({ method: "GET", url: "/api/pilot/auth/csrf", headers: trusted });
+    const csrf = await app.inject({ method: "GET", url: "/api/pilot/auth/csrf", headers });
     expect(csrf.statusCode).toBe(200); cookies.absorb(csrf.headers["set-cookie"]);
     const csrfBody: { csrfToken: string } = csrf.json();
+    const payload = new URLSearchParams({ csrfToken: csrfBody.csrfToken, callbackUrl: `${host}/ordina` });
+    if (provider === "nodemailer") payload.set("email", email);
+    if (adult !== undefined) payload.set("adult", adult);
+    return app.inject({ method: "POST", url: `/api/pilot/auth/signin/${provider}`, headers: { ...headers, cookie: cookies.header, "content-type": "application/x-www-form-urlencoded" }, payload: payload.toString() });
+  }
+  async function magicLink(email: string, host = origin): Promise<string> {
     const before = delivered.length;
-    const signin = await app.inject({ method: "POST", url: "/api/pilot/auth/signin/nodemailer", headers: { ...trusted, cookie: cookies.header, "content-type": "application/x-www-form-urlencoded" }, payload: new URLSearchParams({ csrfToken: csrfBody.csrfToken, email, callbackUrl: `${origin}/ordina` }).toString() });
+    const signin = await startSignIn("nodemailer", email, host, host === origin ? "1" : undefined);
     expect(signin.statusCode).toBeGreaterThanOrEqual(200); expect(signin.statusCode).toBeLessThan(400);
     expect(delivered.length).toBe(before + 1);
     const decoded = delivered.at(-1)!.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
@@ -100,9 +109,49 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     expect(auth.authorizeProxy(request({}))).toBe(false);
   });
 
+  it("rejects noncanonical sign-in paths before creating provider state", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/pilot/auth//signin/google", headers: trusted });
+    expect(response.statusCode).toBe(403);
+  });
+
+  for (const provider of ["google", "nodemailer"]) {
+    it.each([undefined, "0", "false"])(`rejects ${provider} before contacting the provider with adult=%s`, async adult => {
+      const before = delivered.length;
+      const providerRequest = vi.fn(unexpected);
+      vi.stubGlobal("fetch", providerRequest);
+      const response = await startSignIn(provider, `missing-${randomUUID()}@example.it`, origin, adult);
+      expect(response.statusCode).toBe(403);
+      expect(response.headers.location).toBeUndefined();
+      expect(providerRequest).not.toHaveBeenCalled();
+      expect(delivered).toHaveLength(before);
+    });
+  }
+
+  it.each(staffOrigins)("keeps %s login independent from customer declarations", async host => {
+    const email = `staff-${randomUUID()}@example.it`;
+    const link = await magicLink(email, host);
+    const headers = proxyHeaders(host);
+    const callback = await app.inject({ method: "GET", url: callbackPath(link), headers });
+    const cookies = new CookieJar(); cookies.absorb(callback.headers["set-cookie"]);
+    const session = await app.inject({ method: "GET", url: "/v1/pilot/session", headers: { ...headers, cookie: cookies.header } });
+    expect(session.json()).toMatchObject({ actor: { email } });
+    const customer = await app.inject({ method: "GET", url: "/v1/pilot/session", headers: { ...trusted, cookie: `${cookies.header}; adult=1` } });
+    expect(customer.json()).toMatchObject({ actor: null });
+    expect((await pool.query("SELECT adult_declared_at FROM users WHERE email=$1", [email])).rows).toEqual([{ adult_declared_at: null }]);
+  });
+
+  it("does not register a customer from a valid staff link with a self-asserted flag", async () => {
+    const email = `unapproved-${randomUUID()}@example.it`;
+    const link = await magicLink(email, staffOrigins[0]);
+    const callback = await app.inject({ method: "GET", url: `${callbackPath(link)}&adult=1`, headers: { ...trusted, cookie: "adult=1" } });
+    expect(String(callback.headers["set-cookie"])).not.toMatch(/session-token=[^;]/i);
+    expect((await pool.query("SELECT id FROM users WHERE email=$1", [email])).rows).toEqual([]);
+  });
+
   it("delivers a real one-time magic link, creates HttpOnly session and resolves authenticated identity", async () => {
     const email = `magic-${randomUUID()}@example.it`;
     const link = await magicLink(email);
+    expect((await pool.query("SELECT id FROM users WHERE email=$1", [email])).rows).toEqual([]);
     const callback = await app.inject({ method: "GET", url: callbackPath(link), headers: trusted });
     expect(callback.statusCode).toBeGreaterThanOrEqual(300); expect(callback.statusCode).toBeLessThan(400);
     const setCookies = callback.headers["set-cookie"];
@@ -111,6 +160,7 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     const session = await app.inject({ method: "GET", url: "/v1/pilot/session", headers: { ...trusted, cookie: cookies.header } });
     expect(session.statusCode).toBe(200);
     expect(session.json()).toMatchObject({ actor: { id: expect.any(String), email }, superadmin: false });
+    expect((await pool.query("SELECT adult_declared_at FROM users WHERE email=$1", [email])).rows).toEqual([{ adult_declared_at: expect.any(Date) }]);
     const replay = await app.inject({ method: "GET", url: callbackPath(link), headers: trusted });
     const replayCookies = new CookieJar(); replayCookies.absorb(replay.headers["set-cookie"]);
     const replaySession = await app.inject({ method: "GET", url: "/v1/pilot/session", headers: { ...trusted, cookie: replayCookies.header } });

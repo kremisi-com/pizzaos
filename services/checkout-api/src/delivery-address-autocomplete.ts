@@ -22,7 +22,7 @@ function deliveryPoint(text: string, value: unknown): IndividualDeliveryAddress 
   const latitude = location?.latitude, longitude = location?.longitude;
   if (typeof latitude !== "number" || !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
     typeof longitude !== "number" || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return;
-  return { text, latitude, longitude };
+  return { text, latitude, longitude, coordinatesAt: Date.now() };
 }
 
 /** Google Places stays server-side; callers keep the existing delivery-point contract. */

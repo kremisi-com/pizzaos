@@ -14,7 +14,7 @@ export interface CustomerCouponGateway {
   lastCompleted?(storeId: string): Promise<{ customerId: string; orderId: string; completedAt: string }[]>;
   assignAutomatic?(input: { storeId: string; couponId: string; customerId: string; requestId: string; validityDays: number; expectedLastCompletedOrderId?: string; channel?: "email" | "push" }): Promise<CustomerCoupon | null>;
   list(actor: IndividualActor, storeId: string): Promise<CustomerCoupon[]>;
-  assign(actor: IndividualActor, storeId: string, couponId: string, customerId: string, requestId: string, window?: { startsAt: string; endsAt: string }): Promise<void>;
+  assign(actor: IndividualActor, storeId: string, couponId: string, customerId: string, requestId: string, window?: { startsAt: string; endsAt: string }, birthday?: string): Promise<void>;
 }
 export interface CustomerCampaignSender {
   send(input: { storeId: string; customer: IndividualActor; channel: "email" | "push"; title: string; body: string; key: string; promotion?: { id: string; url: string } }): Promise<"sent" | "rejected" | "uncertain">;

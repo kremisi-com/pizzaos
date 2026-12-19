@@ -1,3 +1,4 @@
+import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, PromotionSelection } from "@pizzaos/domain";
 
 const KEY = "pizzaos.individual-cart.v1";
@@ -71,6 +72,10 @@ export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeIt
       storage.removeItem(KEY);
       return null;
     }
+    if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) {
+      delete draft.cart.address;
+      storage.removeItem(KEY);
+    }
     return normalizeImportedCartReferences(draft.cart);
   } catch {
     try { storage.removeItem(KEY); } catch { /* Storage may be unavailable in private browsing. */ }
@@ -96,6 +101,7 @@ export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial
   if (storage.getItem?.("pizzaos.order-modification.v1")) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
   if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
   const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
+  if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) delete draft.cart.address;
   storage.setItem(KEY, JSON.stringify(draft));
 }
 
@@ -123,6 +129,6 @@ export function copyIndividualCart(cart: IndividualCart): IndividualCart {
     ...(cart.priceToken !== undefined ? { priceToken: cart.priceToken } : {}),
     ...(cart.flexibleSlotId !== undefined ? { flexibleSlotId: cart.flexibleSlotId } : {}),
     ...(cart.benefits ? { benefits: { couponCodes: [...cart.benefits.couponCodes], redeemReward: cart.benefits.redeemReward } } : {}),
-    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude } } : {})
+    ...(cart.mode === "delivery" && cart.address ? { address: { text: cart.address.text, latitude: cart.address.latitude, longitude: cart.address.longitude, ...(cart.address.coordinatesAt === undefined ? {} : { coordinatesAt: cart.address.coordinatesAt }) } } : {})
   };
 }

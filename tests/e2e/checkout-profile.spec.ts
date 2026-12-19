@@ -16,7 +16,7 @@ test("telefono dopo accesso, checkout senza campo e modifica dal profilo", async
   await expect(page).toHaveURL(/\/accesso\/telefono/);
   await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("+393331234567");
   await page.getByRole("button", { name: "Salva telefono", exact: true }).click();
-  await expect(page).toHaveURL(/\/ordina\/checkout$/);
+  await expect(page).toHaveURL(/\/ordina\/checkout\?sede=roma$/);
   await expect(page.getByText(/3331234567/)).toBeVisible();
   const promotions = page.getByRole("region", { name: "Coupon e fedeltà", exact: true });
   await expect(promotions.getByLabel("Codici coupon")).toBeVisible();
@@ -67,10 +67,11 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
   const name = page.getByRole("textbox", { name: "Nome", exact: true });
   await name.fill("Bob aggiornato"); await name.blur();
   await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3337654321");
-  await page.getByLabel("Data di nascita", { exact: true }).fill("1990-02-28");
+  await page.getByLabel("Compleanno (GG/MM)", { exact: true }).fill("28/02");
+  await page.getByLabel("Autorizzo PizzaOS a usare il mio compleanno").check();
   expect((await (await page.request.get(`${base}/customer-profile`)).json()).birthDate).toBeNull();
   await page.getByRole("button", { name: "Conferma nuovi dati", exact: true }).click();
-  await expect(page.getByLabel("Data di nascita", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Compleanno (GG/MM)", { exact: true })).toHaveValue("28/02");
   await page.locator("#fatturazione > summary").click();
   for (const [label, value] of [["Nome e cognome", "Bob aggiornato"], ["Codice fiscale", "RSSLCU80A01H501A"], ["Indirizzo", "Via Roma 1"], ["CAP", "00100"], ["Comune", "Roma"], ["Provincia", "RM"]]) {
     const input = page.getByRole("textbox", { name: label, exact: true }); await input.fill(value); await input.blur();
@@ -93,7 +94,7 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
     await expect(page.getByText("PROFILO", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Copia codice", exact: true }).first().click();
     await expect(page.getByText("Codice copiato.", { exact: true })).toBeVisible();
-    expect(await (await page.request.get(`${base}/customer-profile`)).json()).toMatchObject({ name: "Bob aggiornato", birthDate: "1990-02-28", billing: { city: "Roma" } });
+    expect(await (await page.request.get(`${base}/customer-profile`)).json()).toMatchObject({ name: "Bob aggiornato", birthDate: "28/02", billing: { city: "Roma" } });
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -175,8 +176,8 @@ for (const channel of ["sms", "whatsapp"] as const) {
     await page.goto(`${origin}/accesso/telefono?ritorno=%2Fordina`);
     const phone = page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true });
     await phone.fill("333 222 2222");
-    await page.getByRole("combobox").selectOption(channel);
-    await page.getByRole("button", { name: /^Invia.*codice$/i }).click();
+    if (channel === "sms") await page.getByRole("button", { name: "Non ho WhatsApp" }).click();
+    await page.getByRole("button", { name: channel === "sms" ? "Ricevi il codice via SMS" : "Ricevi il codice su WhatsApp" }).click();
     const code = page.getByLabel("Codice di verifica", { exact: true });
     await expect(code).toBeVisible();
     expect(sends).toHaveLength(1);
@@ -238,9 +239,8 @@ test("profilo: verifica il candidato e conferma nome e telefono con una sola pro
   await page.goto(`${origin}/ordina/profilo?sede=roma`);
   await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Alice aggiornata");
   await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill(canonicalPhone);
-  await page.getByRole("combobox").selectOption("whatsapp");
   expect(writes).toHaveLength(0);
-  await page.getByRole("button", { name: /^Invia.*codice$/i }).click();
+  await page.getByRole("button", { name: "Ricevi il codice su WhatsApp" }).click();
   await page.getByLabel("Codice di verifica", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Verifica codice", exact: true }).click();
   await expect(page.getByRole("button", { name: "Verifica codice", exact: true })).toHaveCount(0);

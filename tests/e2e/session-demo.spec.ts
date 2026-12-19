@@ -10,6 +10,7 @@ async function signInDemo(page: Page, origin: string) {
   await page.goto(`${origin}/poc`);
   await expect(page.getByRole("heading", { name: "Accedi alla demo PizzaOS" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continua con Google" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Dichiaro di avere almeno 18 anni" })).toHaveCount(0);
   const password = page.getByLabel(/password/i);
   await expect(password).toBeVisible();
   await password.fill(demoPassword);
@@ -20,6 +21,28 @@ async function signInDemo(page: Page, origin: string) {
   const mode = await page.request.get(`${origin}/api/pilot/auth/mode`);
   expect(mode.status()).toBe(200);
   expect(await mode.json()).toEqual({ mode: "demo" });
+}
+
+for (const [provider, button] of [["google", "Continua con Google"], ["nodemailer", "Inviami un link di accesso"]] as const) {
+  test(`client: ${provider} requires an adult declaration only at sign-in`, async ({ page }) => {
+    const adult = page.getByRole("checkbox", { name: "Dichiaro di avere almeno 18 anni" });
+    await page.goto(`${clientOrigin}/ordina`);
+    await expect(page.getByRole("heading", { name: "La tua prossima pizza." })).toBeVisible();
+    await expect(adult).toHaveCount(0);
+    const endpoint = `${clientOrigin}/api/pilot/auth/signin/${provider}`;
+    await page.route(endpoint, route => route.fulfill({ status: 204 }));
+    await page.goto(`${clientOrigin}/accesso`);
+    await page.getByLabel("La tua email").fill("cliente@example.test");
+    const submit = page.getByRole("button", { name: button });
+    await expect(adult).not.toBeChecked();
+    await expect(submit).toBeDisabled();
+    await adult.check();
+    const submitted = page.waitForRequest(endpoint);
+    await submit.click();
+    const request = await submitted;
+    expect(request.method()).toBe("POST");
+    expect(new URLSearchParams(request.postData() ?? "").getAll("adult")).toEqual(["1"]);
+  });
 }
 
 for (const surface of surfaces) {

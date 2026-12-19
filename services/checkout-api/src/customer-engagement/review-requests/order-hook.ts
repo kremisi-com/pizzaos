@@ -40,6 +40,16 @@ function transactionRepository(connection: Pick<PoolClient, "query">): Engagemen
 export function createReviewRequestOrderHook(options: { admit: ReviewRequestOptions["admit"]; admissionTimeoutMs?: number }) {
   return async (connection: Pick<PoolClient, "query">, context: { before: OrderingState; after: OrderingState; now: Date }): Promise<void> => {
     const selection = context.after.__context?.selection;
+    if (selection?.kind === "promotions" && selection.operation === "save-coupon" && selection.birthday) {
+      const preferenceId = JSON.stringify([selection.storeId, selection.customerId]);
+      await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
+      const allowed = await connection.query(`SELECT 1 FROM customer_profiles p
+        JOIN customer_engagement_documents d ON d.kind='preferences' AND d.id=$1
+        WHERE p.customer_id=$2 AND p.birth_date=$3 AND $4=ANY(p.birthday_stores)
+          AND (d.document#>>'{preferences,email}'='true' OR d.document#>>'{preferences,push}'='true') FOR SHARE OF p`,
+        [preferenceId, selection.customerId, selection.birthday, selection.storeId]);
+      if (!allowed.rowCount) throw new EngagementConsentChangedError();
+    }
     if (selection?.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId && selection.marketingChannel) {
       const preferenceId = JSON.stringify([selection.storeId, selection.customerId]);
       await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);

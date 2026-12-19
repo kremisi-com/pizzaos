@@ -13,7 +13,7 @@ function fixture(verificationEnabled = false) {
   const state: {
     profile: CustomerAccountProfile; preferences: Record<string, CustomerCommunicationPreferences>; guest: boolean;
     patchGate: Promise<void> | null; readGate: Promise<void> | null; lostResponse: boolean; forceConflict: boolean; profileReads: number;
-  } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: null, billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
+  } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: null, birthdayStores: [], birthdayForPizzaOS: false, billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
   if (verificationEnabled) {
     state.profile.phoneVerificationChannels = ["sms", "whatsapp"];
     state.profile.phoneVerificationStatus = "legacy";
@@ -46,12 +46,12 @@ function fixture(verificationEnabled = false) {
       if (state.forceConflict) { state.profile.name = "Nome remoto"; return reply({ code: "revision_conflict", message: "Il profilo è stato modificato altrove." }, 409); }
       if (!body || typeof body !== "object") throw new Error("Invalid mutation");
       const changes = body as Record<string, unknown>;
-      for (const key of ["name", "phone", "birthDate", "billing"] as const) {
+      for (const key of ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"] as const) {
         const change = changes[key]; if (change === undefined) continue;
         if (!change || typeof change !== "object" || !("expected" in change) || !("value" in change)) throw new Error("Expected/value required");
         if (JSON.stringify(state.profile[key]) !== JSON.stringify(change.expected) && JSON.stringify(state.profile[key]) !== JSON.stringify(change.value)) return reply({ code: "revision_conflict", message: "Dato modificato altrove." }, 409);
       }
-      for (const key of ["name", "phone", "birthDate", "billing"] as const) {
+      for (const key of ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"] as const) {
         const change = changes[key]; if (change && typeof change === "object" && "value" in change) Object.assign(state.profile, { [key]: change.value });
       }
       if (state.lostResponse) { state.lostResponse = false; throw new TypeError("Network response lost after commit"); }
@@ -269,23 +269,75 @@ describe("profilo mobile completo: contratto indipendente", () => {
     expect(calls.slice(firstWrite + 1).some(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
-  it("non salva la nascita al blur e richiede una conferma prima di bloccarla", async () => {
+  it("conferma il compleanno con consenso separato per sede e permette successive modifiche", async () => {
     const f = fixture(); renderDom(<FoodProfileShell />); await ready();
     const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    const birth = screen.getByLabelText<HTMLInputElement>(/Data di nascita/i);
+    const birth = screen.getByLabelText<HTMLInputElement>("Compleanno (GG/MM)");
     expect(birth.readOnly).toBe(false);
+    const platform = screen.getByLabelText<HTMLInputElement>("Autorizzo PizzaOS a usare il mio compleanno");
+    const store = screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno");
+    expect(platform.checked).toBe(false);
+    expect(store.checked).toBe(false);
     fireEvent.change(name, { target: { value: "Alice compleanno" } });
-    fireEvent.change(birth, { target: { value: "1990-02-28" } }); fireEvent.blur(birth);
+    fireEvent.change(birth, { target: { value: "29/02" } }); fireEvent.blur(birth); fireEvent.click(store);
     expect(f.state.profile.birthDate).toBeNull();
     expect(f.writes).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(f.state.profile.birthDate).toBe("1990-02-28"));
-    expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice compleanno" }, birthDate: { expected: null, value: "1990-02-28" }, confirmBirthDate: true }]);
-    expect(screen.getByLabelText<HTMLInputElement>(/Data di nascita/i).readOnly).toBe(true);
+    await waitFor(() => expect(f.state.profile.birthDate).toBe("29/02"));
+    expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice compleanno" }, birthDate: { expected: null, value: "29/02" }, birthdayStores: { expected: [], value: ["store-a"] } }]);
+    expect(screen.getByLabelText<HTMLInputElement>("Compleanno (GG/MM)").readOnly).toBe(false);
     fireEvent.change(name, { target: { value: "Alice dopo conferma" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.profile.name).toBe("Alice dopo conferma"));
     expect(f.writes[1]).toEqual({ name: { expected: "Alice compleanno", value: "Alice dopo conferma" } });
+  });
+
+  it("corregge il giorno con consenso PizzaOS senza iscrivere la sede o abilitare il marketing", async () => {
+    const f = fixture();
+    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayForPizzaOS: true };
+    renderDom(<FoodProfileShell />); await ready();
+    expect(screen.getByLabelText<HTMLInputElement>("Autorizzo PizzaOS a usare il mio compleanno").checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno").checked).toBe(false);
+    fireEvent.change(screen.getByLabelText("Compleanno (GG/MM)"), { target: { value: "01/03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.state.profile.birthDate).toBe("01/03"));
+    expect(f.writes).toEqual([{ birthDate: { expected: "29/02", value: "01/03" } }]);
+    expect(f.fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/customer-communications") && init?.method === "PATCH")).toBe(false);
+  });
+
+  it("al cambio sede mostra il consenso corretto e riconcilia la risposta persa senza perdere l'altra sede", async () => {
+    const f = fixture();
+    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayStores: ["store-a"] };
+    renderDom(<FoodProfileShell />); await ready();
+    const store = () => screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno");
+    expect(store().checked).toBe(true);
+    fireEvent.change(screen.getByRole("combobox", { name: "Sede" }), { target: { value: "store-b" } });
+    await waitFor(() => expect(store().checked).toBe(false));
+    fireEvent.click(store());
+    f.state.lostResponse = true;
+    const before = f.state.profileReads;
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: /Riprova/i }).length > 0 || f.state.profileReads > before).toBe(true));
+    const retry = screen.queryAllByRole("button", { name: /Riprova/i })[0]; if (retry) fireEvent.click(retry);
+    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(before));
+    expect(f.writes).toEqual([{ birthdayStores: { expected: ["store-a"], value: ["store-a", "store-b"] } }]);
+    expect(store().checked).toBe(true);
+  });
+
+  it("non ripristina il consenso revocato quando una lettura precedente arriva dopo la conferma", async () => {
+    const f = fixture();
+    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayForPizzaOS: true, birthdayStores: ["store-a"] };
+    renderDom(<FoodProfileShell />); await ready();
+    const gate = deferred(); f.state.readGate = gate.promise;
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(1));
+    const platform = screen.getByRole<HTMLInputElement>("checkbox", { name: "Autorizzo PizzaOS a usare il mio compleanno" });
+    fireEvent.click(platform);
+    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
+    await waitFor(() => expect(f.state.profile.birthdayForPizzaOS).toBe(false));
+    gate.release();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(platform.checked).toBe(false);
   });
 
   it("una rilettura tardiva dopo focus non sostituisce una bozza personale iniziata nel frattempo", async () => {

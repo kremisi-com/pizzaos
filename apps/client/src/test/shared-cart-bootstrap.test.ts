@@ -4,7 +4,7 @@ import { openSharedCart, readSharedCartStoreId, resetIndividualCart, SharedCartT
 import { readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
 
 const store: IndividualStore = { id: "store", name: "Sede", latitude: 45, longitude: 9, acceptingOrders: true, ingredients: [], products: [], slots: [], deliveryBands: [] };
-const cart: IndividualCart = { storeId: "store", mode: "delivery", slotId: "evening", flexibleSlotId: "later", notes: "Citofono 3", address: { text: "Via Roma 1", latitude: 45, longitude: 9 }, benefits: { couponCodes: ["CENA"], redeemReward: false },
+const cart: IndividualCart = { storeId: "store", mode: "delivery", slotId: "evening", flexibleSlotId: "later", notes: "Citofono 3", address: { text: "Via Roma 1", latitude: 45, longitude: 9, coordinatesAt: Date.now() }, benefits: { couponCodes: ["CENA"], redeemReward: false },
   lines: [{ productId: "pizza", quantity: 2, optionIds: ["olive"], notes: "Ben cotta", selections: [{ optionId: "basil", quantity: 2 }] }] };
 const group: GroupSnapshot = { id: "group", name: "Basilico Vivace", storeId: "store", role: "host", participantId: "host", revision: 1, status: "open", inviteToken: "invitation", participants: [{ id: "host", name: "Basilico Allegro", host: true, lines: cart.lines }] };
 const unexpected = async (): Promise<never> => { throw new Error("Unexpected call"); };

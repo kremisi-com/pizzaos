@@ -70,7 +70,7 @@ const cart = { type: "object", additionalProperties: false, required: ["storeId"
   mode: { enum: ["pickup", "delivery"] }, slotId: { anyOf: [text, { type: "null" }] }, flexibleSlotId: text, notes, deliveryInstructions: { type: "string", maxLength: 500 },
   benefits: { type: "object", additionalProperties: false, required: ["couponCodes", "redeemReward"], properties: { couponCodes: { type: "array", maxItems: 10, items: { type: "string" } }, redeemReward: { type: "boolean" } } },
   address: { type: "object", additionalProperties: false, required: ["text", "latitude", "longitude"], properties: {
-    text, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }
+    text, coordinatesAt: { type: "integer", minimum: 1 }, latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 }
   } }
 } };
 const foodLabels = { type: "array", maxItems: 32, uniqueItems: true, items: { type: "string", minLength: 1, maxLength: 100 } };
@@ -319,7 +319,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (cartInput.address !== undefined) {
       if (!cartInput.address || typeof cartInput.address !== "object" || Array.isArray(cartInput.address)) return invalid();
       const address = cartInput.address as Record<string, unknown>;
-      if (Object.keys(address).some(key => !["text", "latitude", "longitude"].includes(key)) || typeof address.text !== "string" || typeof address.latitude !== "number" || typeof address.longitude !== "number") return invalid();
+      if (Object.keys(address).some(key => !["text", "latitude", "longitude", "coordinatesAt"].includes(key)) || typeof address.text !== "string" || typeof address.latitude !== "number" || typeof address.longitude !== "number") return invalid();
     }
   }
   app.post<{ Params: { id: string }; Body: import("@pizzaos/domain").CartPriceRequest }>("/v1/pilot/stores/:id/cart-prices", async (request, reply) => {

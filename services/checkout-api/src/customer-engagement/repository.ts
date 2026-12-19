@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS customer_engagement_document_lookup ON customer_engag
 `;
 /** Each document is one preference, campaign, annual benefit or birthday configuration. */
 export interface EngagementWriteGuard {
-  storeId: string; operator?: IndividualActor; customerId?: string; channel?: "email" | "push" | "any";
+  storeId: string; operator?: IndividualActor; customerId?: string; birthday?: string; channel?: "email" | "push" | "any";
   promotion?: { id: string; at(): Date };
   configurations?: { kind: string; value: object; initial?: object }[];
 }
@@ -101,6 +101,9 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
           ...(guard.promotion ? [mapRef("storeOffers", guard.storeId), mapRef("stores", guard.storeId)] : [])
         ] : [];
         await acquireOrderingResources(connection, refs.map(ref => ({ ref, mode: "shared" })));
+        if (guard?.birthday && !(await connection.query(
+          "SELECT 1 FROM customer_profiles WHERE customer_id=$1 AND birth_date=$3 AND $2=ANY(birthday_stores) FOR SHARE",
+          [guard.customerId, guard.storeId, guard.birthday])).rowCount) throw new EngagementConsentChangedError();
         if (guard?.operator) {
           const email = guard.operator.email.trim().toLowerCase();
           const privileged = options.superadminEmails?.some(candidate => candidate.trim().toLowerCase() === email);

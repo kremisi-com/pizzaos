@@ -51,11 +51,37 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
     if (!knownOrigin(origin)) throw new Error("Origine non consentita.");
     return origin;
   }
-  function config(origin: string): AuthConfig {
+  // Tenant orders and their Google redirect proxy must use the same provider secret.
+  const customerSecret = createHmac("sha256", options.secret).update("pizzaos:customer-adult:v1").digest("hex");
+  function customerOrigin(origin: string) {
+    return tenantOrigin(origin) || origin === options.orderingAuthOrigin ||
+      (!options.orderingAuthOrigin && !/^(?:admin|rider)\./.test(new URL(origin).hostname) &&
+        !/^http:\/\/(?:127\.0\.0\.1|localhost):3002$/.test(origin));
+  }
+  function config(origin: string, requireAdult = customerOrigin(origin)): AuthConfig {
+    const customer = customerOrigin(origin);
+    const guardedAdapter: NonNullable<AuthConfig["adapter"]> = {
+      ...adapter,
+      async getSessionAndUser(token) {
+        const pair = await adapter.getSessionAndUser?.(token);
+        if (!pair || requireAdult && !("adult_declared_at" in pair.user && pair.user.adult_declared_at)) return null;
+        return pair;
+      },
+      ...(customer ? {
+        async createSession({ userId, sessionToken, expires }: { userId: string; sessionToken: string; expires: Date }) {
+          const saved = await options.pool.query(
+            `WITH declared AS (UPDATE users SET adult_declared_at=clock_timestamp() WHERE id=$1 RETURNING id)
+             INSERT INTO sessions ("userId",expires,"sessionToken") SELECT id,$2,$3 FROM declared
+             RETURNING "sessionToken","userId",expires`, [userId, expires, sessionToken]);
+          if (!saved.rowCount) throw new Error("Per continuare devi essere maggiorenne");
+          return { userId, sessionToken, expires };
+        }
+      } : {})
+    };
     const proxyOrigin = options.orderingDomain && options.orderingAuthOrigin;
     const googleRedirectProxy = proxyOrigin && (origin === proxyOrigin || tenantOrigin(origin)) ? `${proxyOrigin}/api/pilot/auth` : undefined;
     return {
-      secret: options.secret, adapter, basePath: "/api/pilot/auth", trustHost: true,
+      secret: customer ? customerSecret : options.secret, adapter: guardedAdapter, basePath: "/api/pilot/auth", trustHost: true,
       useSecureCookies: origin.startsWith("https:"),
       session: { strategy: "database", maxAge: 30 * 24 * 60 * 60 },
       pages: { signIn: "/accesso", verifyRequest: "/accesso?verifica=1", error: "/accesso" },
@@ -132,6 +158,13 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const webRequest = new Request(new URL(request.url, origin), { method: request.method, headers, body });
       const path = new URL(webRequest.url).pathname;
       const tenant = tenantOrigin(origin);
+      if (path.includes("//")) return Response.json({ code: "forbidden", message: "Per continuare devi essere maggiorenne" }, { status: 403 });
+      if (customerOrigin(origin) && request.method === "POST" && /^\/api\/pilot\/auth\/signin(?:\/|$)/.test(path)) {
+        const values = new URLSearchParams(body).getAll("adult");
+        if (values.length !== 1 || values[0] !== "1") {
+          return Response.json({ code: "forbidden", message: "Per continuare devi essere maggiorenne" }, { status: 403 });
+        }
+      }
       if (tenant && path.startsWith("/api/pilot/auth/demo")) {
         if (request.method === "GET" && path === "/api/pilot/auth/demo") {
           return Response.json({ enabled: false, active: false }, { headers: { "cache-control": "no-store" } });
@@ -152,7 +185,9 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
     async authenticate(request: FastifyRequest): Promise<IndividualActor | null> {
       const origin = originOf(request);
       if (!tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin)) throw Object.assign(new Error("La demo non può accedere alle operazioni reali."), { statusCode: 403, code: "demo_session" });
-      const response = await Auth(new Request(`${origin}/api/pilot/auth/session`, { headers: { cookie: typeof request.headers.cookie === "string" ? request.headers.cookie : "" } }), config(origin));
+      const route = request.routeOptions?.url ?? "";
+      const purchase = /^\/v1\/pilot\/(checkouts|groups|orders\/:id\/additions)(?:\/|$)/.test(route);
+      const response = await Auth(new Request(`${origin}/api/pilot/auth/session`, { headers: { cookie: typeof request.headers.cookie === "string" ? request.headers.cookie : "" } }), config(origin, purchase || customerOrigin(origin)));
       const session: unknown = await response.json();
       if (!session || typeof session !== "object" || !("user" in session)) return null;
       const user = session.user;

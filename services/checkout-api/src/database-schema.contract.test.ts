@@ -201,13 +201,26 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
       expect((await owner.query("SELECT to_regclass($1) IS NOT NULL AS installed", [relation])).rows[0].installed).toBe(true);
     }
   }, 20000);
+  it("rimuove l'anno da profilo e correzioni esistenti senza presumere consensi", async () => {
+    const { owner } = await setup();
+    await owner.query(`
+      CREATE TABLE customer_profiles(customer_id text PRIMARY KEY,birth_date date,billing jsonb);
+      CREATE TABLE customer_profile_audit(id bigserial PRIMARY KEY,customer_id text NOT NULL,actor_id text NOT NULL,store_id text,previous_birth_date date,birth_date date,created_at timestamptz NOT NULL);
+      INSERT INTO customer_profiles(customer_id,birth_date) VALUES('legacy','2000-02-29');
+      INSERT INTO customer_profile_audit(customer_id,actor_id,previous_birth_date,birth_date,created_at)
+        VALUES('legacy','operator','1999-03-01','2000-02-29',now());
+    `);
+    await migrateDatabase(owner, { applicationRole });
+    expect((await owner.query("SELECT birth_date,birthday_platform,birthday_stores FROM customer_profiles")).rows).toEqual([{ birth_date: "29/02", birthday_platform: false, birthday_stores: [] }]);
+    expect((await owner.query("SELECT previous_birth_date,birth_date FROM customer_profile_audit")).rows).toEqual([{ previous_birth_date: "01/03", birth_date: "29/02" }]);
+  }, 20000);
   it("ripete la migrazione senza cambiare dati o selezionare un writer diverso", async () => {
     const { owner } = await installed();
-    await owner.query("INSERT INTO customer_profiles(customer_id,birth_date,billing) VALUES('preserved','1990-02-28',$1)", [JSON.stringify({ recipient: "Preserved" })]);
+    await owner.query("INSERT INTO customer_profiles(customer_id,birth_date,billing,birthday_stores) VALUES('preserved','28/02',$1,ARRAY['store-a'])", [JSON.stringify({ recipient: "Preserved" })]);
     await owner.query("UPDATE ordering_storage_control SET mode='entities',writes_paused=true WHERE id=1");
     const before = (await owner.query("SELECT * FROM ordering_storage_control")).rows;
     await migrateDatabase(owner, { applicationRole });
-    expect((await owner.query("SELECT customer_id,birth_date::text,billing FROM customer_profiles")).rows).toEqual([{ customer_id: "preserved", birth_date: "1990-02-28", billing: { recipient: "Preserved" } }]);
+    expect((await owner.query("SELECT customer_id,birth_date,billing,birthday_stores FROM customer_profiles")).rows).toEqual([{ customer_id: "preserved", birth_date: "28/02", birthday_stores: ["store-a"], billing: { recipient: "Preserved" } }]);
     expect((await owner.query("SELECT * FROM ordering_storage_control")).rows).toEqual(before);
   }, 20000);
   it("serializza due migrazioni concorrenti dello stesso schema", async () => {
@@ -279,7 +292,7 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
   }, 20000);
   it("rifiuta un tipo incompatibile già presente", async () => {
     const { owner } = await installed();
-    await owner.query("ALTER TABLE customer_profiles ALTER COLUMN birth_date TYPE text");
+    await owner.query("ALTER TABLE customer_profiles ALTER COLUMN birth_date TYPE varchar(10)");
     await expect(verifyDatabaseSchema(owner, { applicationRole })).rejects.toBeInstanceOf(Error);
   }, 20000);
   it("rifiuta un indice richiesto mancante", async () => {
@@ -311,7 +324,7 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
   }, 20000);
   it("annulla il DDL precedente se la verifica scopre una tabella incompatibile", async () => {
     const { owner } = await setup();
-    await owner.query("CREATE TABLE customer_profiles(customer_id text PRIMARY KEY,birth_date text,billing jsonb)");
+    await owner.query("CREATE TABLE customer_profiles(customer_id text PRIMARY KEY,birth_date varchar(10),billing jsonb)");
     await owner.query("INSERT INTO customer_profiles(customer_id,birth_date) VALUES('preserved','legacy')");
     const before = await catalog(owner);
     await expect(migrateDatabase(owner, { applicationRole })).rejects.toBeInstanceOf(Error);

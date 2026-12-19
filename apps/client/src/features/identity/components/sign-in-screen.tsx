@@ -14,6 +14,7 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
   const [csrf, setCsrf] = useState("");
   const [verification, setVerification] = useState(false);
   const [error, setError] = useState("");
+  const [adult, setAdult] = useState(false);
   const [email, setEmail] = useState("");
   const [demoCsrf, setDemoCsrf] = useState("");
   const [demoEnabled, setDemoEnabled] = useState<boolean | null>(null);
@@ -59,13 +60,15 @@ export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: 
     <h1>{verification ? "Controlla la tua email" : "Accedi e continua"}</h1>
     {verification ? <><p>Ti abbiamo inviato un link per accedere. Aprilo sullo stesso dispositivo per ritrovare il carrello.</p><p>Se non arriva, controlla la cartella spam oppure richiedi un nuovo link.</p><a href="/accesso">Richiedi un altro link</a></> : <>
       <p>Usa Google oppure ricevi un link sicuro via email. Il carrello resta su questo dispositivo.</p>
-      <form method="post" action="/api/pilot/auth/signin/google"><input type="hidden" name="csrfToken" value={csrf} /><input type="hidden" name="callbackUrl" value={contactReturnTo} /><button disabled={!csrf} type="submit">Continua con Google</button></form>
+      {!demoEmail && <label className={styles.declaration}><input type="checkbox" checked={adult}
+        onChange={event => setAdult(event.target.checked)} />Dichiaro di avere almeno 18 anni</label>}
+      <form method="post" action="/api/pilot/auth/signin/google"><input type="hidden" name="adult" value={adult ? "1" : "0"} /><input type="hidden" name="csrfToken" value={csrf} /><input type="hidden" name="callbackUrl" value={contactReturnTo} /><button disabled={!csrf || !adult || demoEmail} type="submit">Continua con Google</button></form>
       <div className={styles.divider}>oppure</div>
       <form method="post" action={demoEmail ? "/api/pilot/auth/demo" : "/api/pilot/auth/signin/nodemailer"}>
-        <input type="hidden" name="csrfToken" value={demoEmail ? demoCsrf : csrf} /><input type="hidden" name="callbackUrl" value={demoEmail ? returnTo : contactReturnTo} />
+        {!demoEmail && <input type="hidden" name="adult" value={adult ? "1" : "0"} />}<input type="hidden" name="csrfToken" value={demoEmail ? demoCsrf : csrf} /><input type="hidden" name="callbackUrl" value={demoEmail ? returnTo : contactReturnTo} />
         <label>La tua email<input type="email" autoComplete="email" required name="email" placeholder="nome@esempio.it" value={email} onChange={event => setEmail(event.target.value)} /></label>
         {demoEmail && <><label>Password demo<input type="password" autoComplete="current-password" required name="password" /></label><p>{demoEnabled ? "Accederai alla demo con dati fittizi e operazioni simulate." : "La demo non è disponibile al momento."}</p></>}
-        <button disabled={demoEmail ? !demoEnabled || !demoCsrf : !csrf} type="submit">{demoEmail ? "Entra nella demo" : "Inviami un link di accesso"}</button>
+        <button disabled={demoEmail ? !demoEnabled || !demoCsrf : !csrf || !adult} type="submit">{demoEmail ? "Entra nella demo" : "Inviami un link di accesso"}</button>
       </form>
       {demoEnabled && !demoEmail && <p>Per provare la demo, usa poc@pizzaos.app e la password dedicata.</p>}
     </>}{error && <p className={styles.error} role="alert">{error}</p>}

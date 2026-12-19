@@ -6,15 +6,23 @@ export interface CustomerBilling {
   kind: "private" | "company"; name: string; taxCode: string; vatNumber: string;
   address: string; postalCode: string; city: string; province: string; recipientCode: string; pec: string;
 }
+export function validBirthday(value: unknown): value is string {
+  const match = typeof value === "string" && /^(\d{2})\/(\d{2})$/.exec(value);
+  return !!match && new Date(Date.UTC(2000, Number(match[2]) - 1, Number(match[1])))
+    .toISOString().slice(5, 10) === match[2] + "-" + match[1];
+}
 export interface CustomerAccountProfile {
   name: string; email: string; phone: string; birthDate: string | null; billing: CustomerBilling | null;
+  /** DD/MM only. Grants are independent of promotional channels. */
+  birthdayForPizzaOS?: boolean; birthdayStores?: string[];
   accessMethods?: ("google" | "email")[];
   phoneVerificationStatus?: "legacy" | "verified" | "missing";
   phoneVerificationChannels?: import("./phone-verification").PhoneVerificationChannel[];
 }
 export interface CustomerProfileMutation {
   name?: CustomerFieldChange<string>; phone?: CustomerFieldChange<string>;
-  birthDate?: CustomerFieldChange<string | null>; confirmBirthDate?: boolean;
+  birthDate?: CustomerFieldChange<string | null>; birthdayForPizzaOS?: CustomerFieldChange<boolean>;
+  birthdayStores?: CustomerFieldChange<string[]>;
   billing?: CustomerFieldChange<CustomerBilling | null>;
   phoneVerificationId?: string;
 }

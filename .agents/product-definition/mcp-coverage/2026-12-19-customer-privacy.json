@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Riservatezza del profilo e della consegna",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "La dichiarazione e le autorizzazioni richiedono la scelta diretta del cliente. La correzione riservata alla sede, gli avvisi e la pulizia delle coordinate non introducono accessi MCP ai dati personali.",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/customer-marketing/customer-directory.tsx",
+          "digest": "2fee8766a85dc9355b85163b33c67376febcd437beffc470cbf2ecd67c2ceed7"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-composer.tsx",
+          "digest": "6a4049f362ab90a34a9d6f65d516ff980c36ee46281f23453d4d115674d81d21"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "de8306f0119e20021d32f9d2f66d5e8041ef9d1135799162e318e8ee94d29832"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/account-panels.tsx",
+          "digest": "7bafdd93ae89d5ac4c421340a0044e3e82fc4efb62b532473a3fdd0707528783"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/autosave.ts",
+          "digest": "c41e1a7ba861b116e436fddac1f05802eb2de1aa9e74013e27352255162e7f0d"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/sign-in-screen.tsx",
+          "digest": "b9963b061aa3c745a84f2c44ae166f828e68b583a5ca536bf970a69e50553787"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/sign-in.module.css",
+          "digest": "dbc4e4569df9232771273224e93d81b178da5934b4c84f5d2db398e37b41c560"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/delivery-address-field.tsx",
+          "digest": "ac568b035031e59e81b5bf9655c5a06628f53ac890a0285127b88205c7d1ed55"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/draft.ts",
+          "digest": "21fa7b4b719b91025941ae8b1bb34eefda2ec0f9881941d1e0821b06c33def7b"
+        },
+        {
+          "path": "packages/domain/src/customer-profile.ts",
+          "digest": "b3531e2d6772ff37aec2333c62e5b8b21e806b928a1dec2a0abfed992ee64aa4"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "7183208c1846cf14b8f7b1aec26b33acbd3dee580f7972971a7977c8dbc9712c"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "b6216e5117fbff6c4ea14b478ab165f29a049e1eb67ec06f4fd24389848da242"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/contract.ts",
+          "digest": "a1f90d65ecad5c712ed46550f9f468c923e50811a5bbc77b645fd259874ed770"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "9776ee412703b2481da62409f9a41641e7c9ff80cb8dc21f3b948f13ed19a195"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/index.ts",
+          "digest": "81e3023ac4762c719fa8f1c237003a63da2d81235649c519d3f547c8ab6583c4"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/repository.ts",
+          "digest": "9379e803555b396590ee9e1494bde36d72b0f342d9e69ea89114346fda30c732"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/review-requests/order-hook.ts",
+          "digest": "0ea940e6a023896f73a7e92e57a0e1b55995cf73fa26911849d120bfafc221d2"
+        },
+        {
+          "path": "services/checkout-api/src/customer-profile/index.ts",
+          "digest": "b315d393c35738273b2d57a8f5115d27521ef9e67d4adb87fb4ef4c10e2444b1"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "6c1c77523a9344a569c24270665aea1032941405d0f0c0cc561fc3c05ba611ba"
+        },
+        {
+          "path": "services/checkout-api/src/delivery-address-autocomplete.ts",
+          "digest": "61dbd9e57421a3293ed6ff1af6c0ebe1c53f4c75121af4470b45a5a3c215a57f"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "fb748be84b2b92dc2265b7fb595c9817a9f3659ecfcc47db7ef1a689073e1499"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "bb714078cfdd3e59605473a007c1035e3296c263340bafc2e45aa660f428e09c"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-validation.ts",
+          "digest": "115b2dcd4a5b3c8a5b5889547e8c1dd7ac1d2054a9363b513cbb5c6daf7ed0b6"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "d219b6c154c3a62ecd8205d374e65730ac2b3d69a1290d837b78770f713706f7"
+        },
+        {
+          "path": "services/checkout-api/src/operator-contact.ts",
+          "digest": "1793e31be5f6a805b133d3894a4576e1e68af6a74868f263e83820abf1e9317e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "b3c39420da0c18f13bd0a30863f107791fc1c4ac6093e3577f2ff4753a48cb6b"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "2ef1f0dc87b509b5813474a0d8ae5c7f1cb8892ce144dc4c4a4e87d62d3fbcb2"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "4fb16c791f0d1880b586fd68749987bb9d78aede402c59ea5a0d534f552f1d81"
+        },
+        {
+          "path": "services/checkout-api/src/retention/accounts.ts",
+          "digest": "6f9fc39c7c6d160ead302a3f40ad9974ffffe159037ac130b509461f547698e5"
+        },
+        {
+          "path": "services/checkout-api/src/retention/coordinates.ts",
+          "digest": "8452c87d629c4a5b8e16707ae3e39ffe411c5e904a2e291b1fb569d067cc4f05"
+        },
+        {
+          "path": "services/checkout-api/src/retention/index.ts",
+          "digest": "c73362b5267acbdf8739f5e6961ce167c5103d6a6d089b6ef840a51967f44eaa"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "2a5e866bb0912e75482c686e8aadd039b40cf4bd3941e14ee58b18f664739ba5"
+        }
+      ]
+    }
+  ]
+}

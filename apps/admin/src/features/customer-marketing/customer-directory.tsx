@@ -1,5 +1,6 @@
 "use client";
 
+import { validBirthday } from "@pizzaos/domain";
 import type { CustomerClassification, CustomerClassificationApi, CustomerClassificationWorkspace, CustomerDirectoryEntry, CustomerMarketingApi, PromotionCoupon } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAdminToast } from "../notifications";
@@ -17,7 +18,7 @@ function BirthDateCorrection({ api, storeId, customer, onUpdated }: {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const editor = useCommercialDraft(initial, {
     keys: ["birthDate"], hasIdentity: () => true,
-    valid: value => value.birthDate === null || /^\d{4}-\d{2}-\d{2}$/.test(value.birthDate),
+    valid: value => validBirthday(value.birthDate),
     command: (baseline, draft) => ({ expected: baseline.birthDate, value: draft.birthDate }),
     save: async change => {
       const saved = await api.correctBirthDate(storeId, customer.id, change);
@@ -29,7 +30,7 @@ function BirthDateCorrection({ api, storeId, customer, onUpdated }: {
       return remote ? { revision: 0, birthDate: remote.birthDate } : null;
     }
   });
-  return <section><label>Data di nascita del cliente<input type="date" value={editor.snapshot.draft.birthDate ?? ""} onChange={event => editor.change("birthDate", event.target.value || null)} /></label>
+  return <section><label>Compleanno (GG/MM)<input type="text" maxLength={5} value={editor.snapshot.draft.birthDate ?? ""} onChange={event => editor.change("birthDate", event.target.value || null)} /></label>
     <button type="button" disabled={!editor.snapshot.hasUnsavedChanges || editor.snapshot.state === "saving" || editor.snapshot.state === "conflict" || editor.snapshot.state === "uncertain"} onClick={() => {
       if (window.confirm("Confermi la correzione della data di nascita? La modifica viene registrata sul profilo del cliente.")) editor.flush();
     }}>Conferma correzione</button>
@@ -88,14 +89,14 @@ export function CustomerDirectory({ api, storeId, customers, coupons, onUpdated,
         {workspace.tags.map(tag => <option key={tag.id} value={`tag:${tag.id}`}>{tag.name}</option>)}
       </select></label></div>}
     {!shown.length ? <p>{customers.length ? "Nessun cliente corrisponde alla ricerca." : "Nessun cliente collegato alla sede."}</p> : <div className={styles.table}><table><thead><tr><th>Cliente</th><th>Contatti</th><th>Nascita</th><th>Comunicazioni</th>{workspace && <th>Liste e tag</th>}<th>Azioni</th></tr></thead><tbody>
-      {shown.map(customer => <tr key={customer.id}><td>{customer.name}</td><td>{customer.email}<br />{customer.phone || "—"}</td><td>{customer.birthDate ? new Intl.DateTimeFormat("it-IT", { timeZone: "UTC" }).format(new Date(`${customer.birthDate}T00:00:00Z`)) : "—"}</td><td>{[customer.communications.email && "Email", customer.communications.push && "Push"].filter(Boolean).join(", ") || "Disattivate"}</td>
+      {shown.map(customer => <tr key={customer.id}><td>{customer.name}</td><td>{customer.email}<br />{customer.phone || "—"}</td><td>{customer.birthDate ?? "—"}</td><td>{[customer.communications.email && "Email", customer.communications.push && "Push"].filter(Boolean).join(", ") || "Disattivate"}</td>
         {workspace && <td>{[rules(customer.id).blacklist && "Blacklist", rules(customer.id).goldenlist && "Goldenlist", ...workspace.tags.filter(tag => rules(customer.id).tagIds.includes(tag.id)).map(tag => tag.name)].filter(Boolean).join(", ") || "—"}</td>}
         <td><button type="button" className={styles.secondary} disabled={busy || Boolean(pendingAssignment.current)} onClick={() => choose(customer.id)}>Gestisci {customer.name}</button></td></tr>)}
     </tbody></table></div>}
     {selected && <div className={styles.card}><h3>{selected.name}</h3><div className={styles.columns}>
       {classification && workspace && <CustomerRulesEditor key={`classification:${selected.id}`} api={classification} storeId={storeId}
         customerId={selected.id} value={rules(selected.id)} tags={workspace.tags} onSaved={value => onClassified?.(selected.id, value)} />}
-      <BirthDateCorrection key={selected.id} api={api} storeId={storeId} customer={selected} onUpdated={onUpdated} />
+      {selected.birthDate && <BirthDateCorrection key={selected.id} api={api} storeId={storeId} customer={selected} onUpdated={onUpdated} />}
       <section><label>Coupon da assegnare al cliente<select aria-label="Coupon da assegnare al cliente" value={couponId} disabled={busy || Boolean(pendingAssignment.current)} onChange={event => setCouponId(event.target.value)}><option value="">Seleziona coupon</option>{coupons.map(coupon => <option key={coupon.id} value={coupon.id}>{coupon.code}</option>)}</select></label>
         <button type="button" disabled={busy || !couponId} onClick={() => void assign()}>{pendingAssignment.current ? "Verifica e riprova assegnazione" : "Assegna coupon"}</button></section>
     </div></div>}

@@ -10,15 +10,15 @@ Per il collaudo, **Accesso e account** contiene «posizione rider simulata». Lo
 
 `/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sei sezioni indipendenti, espandibili contemporaneamente: Dati personali, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
 
-Nome e telefono sono modificabili; la nascita è modificabile solo finché non è impostata. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono e nascita cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
+Nome e telefono sono modificabili; il compleanno è facoltativo e modificabile. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono, compleanno e autorizzazioni cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
 
-La nascita resta facoltativa: è possibile confermare nome e telefono lasciandola vuota. La caption spiega il buono regalo annuale, subordinato alla promozione compleanno attiva nella sede e al consenso promozionale. La prima nascita confermata è bloccata; durante una scrittura il suo input è temporaneamente disabilitato. Il pulsante rimane disponibile dopo la conferma della nascita per aggiornare nome e telefono.
+Il campo Compleanno (GG/MM) non contiene l’anno. Consensi separati per PizzaOS e per ciascuna pizzeria, distinti dal marketing. La revoca finale elimina la data. Cancellarla esplicitamente revoca le autorizzazioni con precondizione, senza sovrascrivere una nuova scelta concorrente. Non si presume alcun consenso dai valori storici.
 
 Errori o conflitti conservano le bozze e usano Riprova per la riconciliazione; modifiche successive confermate durante una scrittura entrano in coda, quelle non confermate restano bozze. Un campo indipendente aggiornato altrove non viene riscritto; un conflitto su uno dei campi inviati rifiuta l’intera conferma, senza salvataggi parziali.
 
-Copertura locale: `apps/client/src/test/customer-profile-complete.contract.test.tsx` (campi indipendenti e in conflitto, coda, bozze non confermate, risposta persa, letture tardive e smontaggio) e `tests/e2e/checkout-profile.spec.ts` (persistenza, nascita bloccata e layout mobile). Nessuna prova online implicita.
+Copertura locale: `apps/client/src/test/customer-profile-complete.contract.test.tsx` (campi indipendenti e in conflitto, coda, bozze non confermate, risposta persa, letture tardive e smontaggio) e `tests/e2e/checkout-profile.spec.ts` (persistenza, compleanno facoltativo e layout mobile). Nessuna prova online implicita.
 
-Il telefono è condiviso con il completamento dopo login e i prossimi ordini. La nascita completa, anno incluso, è facoltativa e richiede prima conferma esplicita. Successivamente l'operatore di una sede collegata può correggerla con precondizione e audit. Il gestore può leggere solo clienti della sede con ordine, piano o comunicazioni attive; la nascita fornita è consultabile anche per future analisi, senza introdurre nuove dashboard.
+Il telefono è condiviso con il completamento dopo login e i prossimi ordini. Solo una sede collegata e autorizzata vede la data e può correggerla, con precondizione, verifica al commit e audit. Il cambio di sede non trasferisce il consenso.
 
 Rubrica fiscale unica privata/azienda. Privato: nome/cognome, codice fiscale e indirizzo italiano. Azienda: ragione sociale, partita IVA, codice fiscale se diverso, indirizzo e codice destinatario/PEC. Salvataggio automatico dei dati completi; rimozione esplicita. Nessuna richiesta, emissione o consegna di documenti fiscali.
 
@@ -32,7 +32,7 @@ L'uscita dalla pagina con modifiche o richieste non riconciliate richiede confer
 
 ## Clienti della sede e tag marketing
 
-La directory si apre da **Clienti**. Il gestore cerca per nome, email o telefono e filtra per lista o tag. La scheda cliente include correzione della nascita e assegnazione dei coupon personali. I clienti già classificati rimangono in directory per consentire la rimozione dell'assegnazione anche dopo la revoca delle comunicazioni.
+La directory si apre da **Clienti**. Il gestore cerca per nome, email o telefono e filtra per lista o tag. La scheda cliente include correzione del compleanno autorizzato e assegnazione dei coupon personali. I clienti già classificati rimangono in directory per consentire la rimozione dell'assegnazione anche dopo la revoca delle comunicazioni.
 
 Il gestore crea, rinomina e rimuove i tag della sede. La rinomina conserva le associazioni e la rimozione le cancella. In Marketing i tag e la Goldenlist filtrano la selezione esplicita dei destinatari. L'anteprima e l'invio usano le selezioni già previste e i consensi vengono ricontrollati prima dell'invio.
 
@@ -64,7 +64,7 @@ Campagne manuali admin: bozza autosalvata, destinatari tutti idonei o selezionat
 
 Ruolo operatore e preferenza del canale sono ricontrollati sotto lock nella stessa transazione del claim. Il claim confermato è il confine di ammissione dell'invio: una revoca precedente lo impedisce, una successiva riguarda i claim futuri e non ritira una richiesta già ammessa al provider. Le chiamate esterne restano fuori dai lock; la finalizzazione registra l'esito senza richiedere che il vecchio operatore sia ancora abilitato.
 
-Compleanno configurabile per sede: coupon, titolo/testo e giorni prima/dopo. Richiede nascita e almeno un canale attivo, massimo un beneficio cliente/sede/anno. Il 29 febbraio diventa 28 febbraio negli anni non bisestili. Iscrizione o nascita aggiunta dentro la finestra assegna subito senza proroga. Correzioni/retry non duplicano beneficio o invio. Scansione Workflow alla mezzanotte locale della sede, rispettando DST, e recupero dopo attivazione/nascita. Il messaggio compleanno segue l'orario configurato, al prossimo istante utile dentro la finestra; il beneficio resta assegnato subito. Segmentazione avanzata esclusa; recupero inattività nel relativo incremento sotto.
+Compleanno configurabile per sede: coupon, titolo/testo e giorni prima/dopo. Richiede autorizzazione compleanno alla sede e almeno un canale attivo, massimo un beneficio cliente/sede/anno. Il 29 febbraio diventa 28 febbraio negli anni non bisestili. Iscrizione o nascita aggiunta dentro la finestra assegna subito senza proroga. Correzioni/retry non duplicano beneficio o invio. Scansione Workflow alla mezzanotte locale della sede, rispettando DST, e recupero dopo attivazione/nascita. Il messaggio compleanno segue l'orario configurato, al prossimo istante utile dentro la finestra; il beneficio resta assegnato subito. Segmentazione avanzata esclusa; recupero inattività nel relativo incremento sotto.
 
 ### Campagne collegate alle promozioni
 

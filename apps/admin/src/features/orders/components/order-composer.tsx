@@ -284,7 +284,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
           {addressError && <p role="alert">{addressError}</p>}
           {suggestions.map((item, index) => <button type="button" key={index} onClick={() => {
             setAddressQuery(item.text); setSuggestions([]);
-            if (item.kind === "address") setAddress({ text: item.text, latitude: item.latitude, longitude: item.longitude });
+            if (item.kind === "address") setAddress({ text: item.text, latitude: item.latitude, longitude: item.longitude, ...(item.coordinatesAt ? { coordinatesAt: item.coordinatesAt } : {}) });
           }}>{item.text}</button>)}
         </div>}
         {!group && lines.map((line, index) => {

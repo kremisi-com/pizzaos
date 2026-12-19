@@ -46,7 +46,9 @@ export function fulfillment(value: unknown): asserts value is GroupFulfillment {
   if (value.slotId !== null) identifier(value.slotId);
   if (value.flexibleSlotId !== undefined) { identifier(value.flexibleSlotId); if (value.slotId === null) invalid(); }
   if (value.address !== undefined) {
-    shape(value.address, ["text", "latitude", "longitude"]); text(value.address.text, 500);
+    shape(value.address, ["text", "latitude", "longitude"], ["coordinatesAt"]);
+    if (value.address.coordinatesAt !== undefined && !Number.isSafeInteger(value.address.coordinatesAt)) invalid();
+    text(value.address.text, 500);
     if (typeof value.address.latitude !== "number" || !Number.isFinite(value.address.latitude) || Math.abs(value.address.latitude) > 90 || typeof value.address.longitude !== "number" || !Number.isFinite(value.address.longitude) || Math.abs(value.address.longitude) > 180) invalid();
   } else if (value.mode === "delivery") invalid();
 }

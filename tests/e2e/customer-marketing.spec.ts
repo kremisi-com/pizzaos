@@ -16,7 +16,7 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
     const profileResponse = await customer.request.get(endpoint("/customer-profile"));
     expect(profileResponse.ok()).toBe(true);
     const profile = await profileResponse.json() as CustomerAccountProfile;
-    const birthResponse = await customer.request.patch(endpoint("/customer-profile"), { headers: { origin }, data: { birthDate: { expected: profile.birthDate, value: "1990-02-28" }, confirmBirthDate: true } });
+    const birthResponse = await customer.request.patch(endpoint("/customer-profile"), { headers: { origin }, data: { birthDate: { expected: profile.birthDate, value: "28/02" }, birthdayStores: { expected: profile.birthdayStores ?? [], value: ["roma"] } } });
     expect(birthResponse.ok(), `${birthResponse.status()} ${await birthResponse.text()}`).toBe(true);
     const preferencesResponse = await customer.request.patch(endpoint("/stores/roma/customer-communications"), { headers: { origin }, data: { email: { expected: false, value: true } } });
     expect(preferencesResponse.ok(), `${preferencesResponse.status()} ${await preferencesResponse.text()}`).toBe(true);
@@ -118,9 +118,9 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
       const state = await classification();
       return state.customers.alice;
     }).toMatchObject({ blacklist: true, goldenlist: true, tagIds: [expect.any(String)] });
-    await page.getByLabel("Data di nascita del cliente", { exact: true }).fill("1990-03-01");
+    await page.getByLabel("Compleanno (GG/MM)", { exact: true }).fill("01/03");
     await page.getByRole("button", { name: "Conferma correzione", exact: true }).click();
-    await expect.poll(async () => ((await (await customer.request.get(endpoint("/customer-profile"))).json()) as CustomerAccountProfile).birthDate).toBe("1990-03-01");
+    await expect.poll(async () => ((await (await customer.request.get(endpoint("/customer-profile"))).json()) as CustomerAccountProfile).birthDate).toBe("01/03");
     await page.getByLabel("Coupon da assegnare al cliente", { exact: true }).selectOption(coupon!.id);
     await page.getByRole("button", { name: "Assegna coupon", exact: true }).click();
     await expect.poll(async () => {

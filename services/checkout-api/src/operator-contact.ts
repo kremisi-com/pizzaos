@@ -1,3 +1,4 @@
+import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualDeliveryAddress, IndividualOrder } from "@pizzaos/domain";
 import { OrderingError } from "./ordering-error";
 import { normalizePhone } from "./phone-number";
@@ -29,7 +30,7 @@ function phoneKey(value: string) {
 
 /** Derive a local projection without copying order records into the marketing directory. */
 export function lookupOperatorContact(
-  orders: Iterable<IndividualOrder>, storeId: string, phone: string, now: Date
+  orders: Iterable<IndividualOrder>, storeId: string, phone: string, now: Date, requireCoordinateTime = false
 ): OperatorContact | null {
   const number = normalizePhone(phone);
   const matches: IndividualOrder[] = [];
@@ -57,11 +58,12 @@ export function lookupOperatorContact(
     if (name && label && name.toLocaleLowerCase("it") !== label.toLocaleLowerCase("it")) return null;
     name ||= label;
     const address = order.cart.address;
-    if (order.cart.mode === "delivery" && address) {
+    if (order.cart.mode === "delivery" && address && Number.isFinite(address.latitude) && Number.isFinite(address.longitude)
+      && ((!requireCoordinateTime && address.coordinatesAt === undefined) || currentDeliveryCoordinates(address.coordinatesAt, now.getTime()))) {
       if (order.operator && !label) unnamedGuestAddress = true;
       const { text, latitude, longitude } = address;
       const key = text.trim().toLocaleLowerCase("it");
-      if (key && !addresses.has(key)) addresses.set(key, { text, latitude, longitude });
+      if (key && !addresses.has(key)) addresses.set(key, { text, latitude, longitude, ...(address.coordinatesAt ? { coordinatesAt: address.coordinatesAt } : {}) });
     }
   }
   if (unnamedGuestAddress && addresses.size > 1) return null;

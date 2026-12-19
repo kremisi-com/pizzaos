@@ -118,6 +118,20 @@ async function fixture(configuration = store()) {
 }
 
 describe("authoritative catalog and quotation", () => {
+  it("allows recovery of an existing order but no new use of a delivery point after expiry", async () => {
+    const f = await fixture();
+    const service = createOrderingService({ ...f.options, requireCoordinateTime: true });
+    const point = { text: "Via A", latitude: 41.9, longitude: 12.5 };
+    await expect(service.quote(cart({ mode: "delivery", address: point }))).rejects.toMatchObject({ code: "invalid_input" });
+    const delivery = cart({ mode: "delivery", address: { ...point, coordinatesAt: origin - 14 * 86400000 + 60000 } });
+    const input = await f.input(delivery);
+    const first = await service.checkout(alice, input);
+    f.setTime(2);
+    expect((await service.checkout(alice, input)).order.id).toBe(first.order.id);
+    await expect(service.checkout(alice, { ...input, idempotencyKey: "second" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(service.quote(delivery)).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await service.operatorContact(operator, delivery.storeId, input.phone))?.addresses ?? []).toEqual([]);
+  });
   it("prices every selected option per item and chooses the first available future ASAP slot", async () => {
     const f = await fixture();
     const quote = await f.service.quote(cart({ slotId: null, lines: [{ productId: "pizza", quantity: 2, optionIds: ["extra"], notes: "" }] }));

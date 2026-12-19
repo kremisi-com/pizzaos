@@ -23,7 +23,7 @@ it("finds Via Manzoni in Gallarate with a store bias and resolves only complete 
   vi.stubGlobal("fetch", fetchGoogle);
   await expect(createGoogleAddressAutocomplete("test-key").search("Via Manzoni 5 Gallarate", store)).resolves.toEqual([
     { kind: "street", text: "Via Alessandro Manzoni, Gallarate" },
-    { kind: "address", text: address().formattedAddress, latitude: 45.659, longitude: 8.794 }
+    { kind: "address", text: address().formattedAddress, latitude: 45.659, longitude: 8.794, coordinatesAt: expect.any(Number) }
   ]);
   expect(fetchGoogle).toHaveBeenCalledTimes(2);
   const [url, init] = fetchGoogle.mock.calls[0];
@@ -72,7 +72,7 @@ it("reverse geocodes a position to a complete address and returns the civic poin
   vi.stubGlobal("fetch", fetchGoogle);
   const locate = createGoogleDeliveryAddressLocation("test-key");
   await expect(locate({ latitude: 45.66, longitude: 8.79 })).resolves.toEqual({
-    text: address().formattedAddress, latitude: 45.659, longitude: 8.794
+    text: address().formattedAddress, latitude: 45.659, longitude: 8.794, coordinatesAt: expect.any(Number)
   });
   const [url, init] = fetchGoogle.mock.calls[0];
   expect(url.origin + url.pathname).toBe("https://geocode.googleapis.com/v4/geocode/location");

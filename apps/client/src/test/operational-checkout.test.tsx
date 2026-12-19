@@ -145,7 +145,7 @@ describe("checkout operativo con verifica implicita", () => {
     HTMLElement.prototype.scrollIntoView = scroll;
     try {
       fake.quote.mockRejectedValueOnce({ code: "outside_delivery_area" });
-      await openCheckout(fake, { ...cart, mode: "delivery", address: { text: "Via Roma 10", latitude: 46, longitude: 10 } });
+      await openCheckout(fake, { ...cart, mode: "delivery", address: { text: "Via Roma 10", latitude: 46, longitude: 10, coordinatesAt: Date.now() } });
       await domWaitFor(() => expect(document.activeElement).toBe(domScreen.getByRole("group", { name: "Modalità" })));
       expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: "start" }));
       expect((domScreen.getByRole("radio", { name: "Consegna a domicilio" }) as HTMLInputElement).checked).toBe(true);
