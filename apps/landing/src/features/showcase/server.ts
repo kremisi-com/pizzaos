@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { defaultSiteContent, type SiteSnapshot } from "@pizzaos/domain";
-import { createDemoSuccessLinks } from "../home/demo-links";
+import { landingDestinations } from "./destinations";
 
 export function siteCredential() {
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
@@ -12,10 +12,9 @@ export function siteCredential() {
 }
 export const siteService = () =>
   siteCredential() &&
-  (process.env.PIZZAOS_SERVICE_URL ||
-    (process.env.VERCEL_ENV === "production" ? "https://api.pizzaos.app" : undefined));
+  landingDestinations(process.env).api;
 export function serviceHeaders() {
-  return { "x-pizzaos-origin": getOrigins().admin, "x-pizzaos-proxy-secret": siteCredential() };
+  return { "x-pizzaos-origin": getOrigins().cms, "x-pizzaos-proxy-secret": siteCredential() };
 }
 
 export const readSite = cache(async (): Promise<SiteSnapshot> => {
@@ -43,11 +42,8 @@ export const readSite = cache(async (): Promise<SiteSnapshot> => {
 });
 
 export function getOrigins() {
-  const [client, admin] = createDemoSuccessLinks({
-    clientHref: process.env.LINK_CLIENT,
-    adminHref: process.env.LINK_ADMIN,
-  });
-  return { client: new URL(client.href).origin, admin: new URL(admin.href).origin };
+  const { admin, client, cms, registration } = landingDestinations(process.env);
+  return { admin, client, cms, registration };
 }
 
 export async function siteMetadata(catalog: boolean, comparison = false): Promise<Metadata> {

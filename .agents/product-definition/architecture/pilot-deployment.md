@@ -63,3 +63,46 @@ Il [workflow di rilascio](../../../.github/workflows/pilot-release.yml) richiede
 Le verifiche online sono registrate nel documento del servizio, inclusi mapping degli host, Google, cookie e permessi, flusso contanti/consegna, Stripe sandbox e riavvio. Il [verbale client](../../../services/checkout-api/online-client-verification.md) documenta Stripe Elements/3DS e tre email Delivered per quella prova. Il 23 novembre le email operative sono passate a `test_open` nel solo pilota: l'allowlist iniziale non è l'ultima modalità registrata. Prima dell'attivazione commerciale completare prove su dispositivi fisici distinti e controlli tra sedi e ambienti della versione candidata. D16/D31 e i criteri della roadmap restano aperti.
 
 Fonti tecniche: README delle applicazioni e del servizio; [Vercel monorepos](https://vercel.com/docs/monorepos) per i progetti frontend separati. Le scelte di prodotto sono registrate in [decisions.md](../decisions.md).
+
+## T024 — contratto di separazione
+
+Il pilota tecnico resta l’unico rilascio attivo. Il workflow fissa PIZZAOS_RELEASE_TARGET=pilot,
+il database e la modalità test prima di preflight, stage e publish. Il progetto landing
+riceve anche il target in build. Il nome Production del contesto GitHub resta riservato
+al pilota esistente. Non riutilizzarlo per gli altri rilasci.
+
+Il contratto pubblico di @pizzaos/domain classifica solo configurazioni server esplicite.
+PIZZAOS_RELEASE_TARGET vale pilot o sandbox con PIZZAOS_ENVIRONMENT=test, production
+con PIZZAOS_ENVIRONMENT=production. Mancanze e combinazioni diverse danno null.
+commercialReleaseEnabled è falso anche con target valido. La futura conversione
+può avere origine solo in sandbox e destinazione production. Nessun accesso
+incrociato ai database o riuso di sessioni. Copiare i media autorizzati con nuovi
+identificativi e permessi nel deposito di destinazione.
+
+### Preflight commerciale offline
+
+Usare Node 24 dalla radice con un target esplicito e lo SHA completo. Esempio locale
+con input JSON su stdin, senza URL di connessione, token o segreti.
+
+    node scripts/commercial-release.mjs sandbox <sha>
+    node scripts/commercial-release.mjs production <sha>
+
+Lo schema eseguibile e i casi sintetici sono in scripts/release-isolation.test.mjs.
+inventory contiene pilot, sandbox e production con host DNS canonici, ID fisici
+delle risorse e impronte SHA-256 di credenziali ad alta entropia. Usare ID stabili
+dei provider, non alias o nomi delle variabili. observed descrive la candidata
+redatta, inclusi profilo effettivo, modalità dei provider, origini e cookie host-only.
+L’inventario approvato e la rilevazione devono provenire da fonti indipendenti.
+La CLI confronta i dati forniti, non certifica la loro provenienza. Un errore
+blocca il piano. Anche un confronto riuscito restituisce enabled=false.
+Nessuna migrazione, pubblicazione, invio o chiamata remota.
+
+Prima di attivare occorrono binding approvati e verifiche reali per ciascun progetto,
+ruoli database e migrazioni limitati al branch, bucket e CDN separati, sessioni e OAuth
+vincolati all’host, chiavi e webhook Stripe della modalità corretta, notifiche sandbox
+disabilitate, analytics e tag separati. La modalità Stripe test indica il solo
+provider ammesso per l’integrazione facoltativa, non abilita Stripe nelle demo.
+Sostituire i tag pilota e separare il segreto CMS dalla firma demo prima di aprire
+la landing operativa. Verificare anche la configurazione effettiva dei runtime,
+le autorizzazioni della pipeline, il recupero del ledger e gli smoke per target.
+Nessuna di queste verifiche cloud è sostituita dal confronto offline.

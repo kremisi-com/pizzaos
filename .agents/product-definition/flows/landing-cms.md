@@ -35,3 +35,13 @@ Il servizio conserva revisioni e semantica del pannello. Campi disgiunti si fond
 Nel footer compare PizzaOS. Il contatto iniziale e quello di riserva delle FAQ usano info@pizzaos.app, anche nel collegamento email. Lo stesso recapito serve per l’assistenza negli avvisi di inattività. Una pubblicazione personalizzata resta autorevole. Verificare che il sito pubblico non esponga marchio, indirizzo o link di Kremisi. Il servizio di recapito interno e i destinatari dei moduli restano separati.
 
 Prima del passaggio verificare la ricezione del nuovo indirizzo. Il superadmin modifica solo contact.email tramite il CMS, con snapshot atteso. Verificare l’anteprima e pubblicare soltanto la modifica autorizzata con entrambe le revisioni attese. Se ci sono modifiche altrui non pubblicarle. Su errore o risposta incerta rileggere bozza e pubblicazione prima di riprovare. Non riscrivere lo storico.
+
+### T024 — destinazioni
+
+Sul pilota la registrazione di collaudo resta disponibile su admin.pizzaos.app.
+La landing operativa richiede un binding di produzione approvato per registrazione
+e anteprima CMS. I link demo sono separati e non determinano l’autorità di registrazione.
+Una richiesta di dimostrazione resta un lead. Nessuna iscrizione automatica da demo.
+La landing commerciale resta bloccata in assenza di attivazione. Prove locali
+in destinations.test.ts, showcase.test.tsx e scripts/release-isolation.test.mjs.
+[Contratto e limiti del preflight](../architecture/pilot-deployment.md#t024--contratto-di-separazione).

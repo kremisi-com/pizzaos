@@ -33,7 +33,7 @@ describe("landing pubblicata", () => {
       content.sections.find(s => s.id === "capacity")!.visible = platform;
       const home = (catalog: boolean) => renderToString(
         <Showcase content={content} preview={false} catalog={catalog}
-          origins={{ admin: "https://admin.example", client: "https://client.example" }}
+          origins={{ registration: "https://register.example", cms: "https://admin.example", admin: "https://admin.example", client: "https://client.example" }}
           seed="fixed" campaignQuery="" attribution={{ revision: 1, assignments: [] }} />);
       const html = home(false);
       expect(html.includes('id="capacity"')).toBe(story);
@@ -82,7 +82,7 @@ describe("landing pubblicata", () => {
         content={content}
         preview={false}
         catalog={false}
-        origins={{ admin: "https://admin.example", client: "https://client.example" }}
+        origins={{ registration: "https://register.example", cms: "https://admin.example", admin: "https://admin.example", client: "https://client.example" }}
         seed="fixed"
         campaignQuery=""
         attribution={{ revision: 1, assignments: [] }}
@@ -102,7 +102,7 @@ describe("landing pubblicata", () => {
         content={content}
         preview={false}
         catalog={false}
-        origins={{ admin: "https://admin.example", client: "https://client.example" }}
+        origins={{ registration: "https://register.example", cms: "https://admin.example", admin: "https://admin.example", client: "https://client.example" }}
         seed="fixed"
         campaignQuery=""
         attribution={{ revision: 1, assignments: [] }}
@@ -114,6 +114,16 @@ describe("landing pubblicata", () => {
     expect(button).toBeLessThan(section.indexOf('aria-label="Indicatori gestione catene"'));
     expect(html.split(chains.cta)).toHaveLength(2);
   });
+  it("mantiene l’anteprima mentre si digita un link", () => {
+    const content = structuredClone(defaultSiteContent);
+    Object.assign(content.sections.find((s) => s.id === "hero")!, { original: false, href: "https://" });
+    const admin = "https://admin.example";
+    expect(() => renderToString(
+      <Showcase content={content} preview catalog={false}
+        origins={{ registration: admin, cms: admin, admin, client: "https://client.example" }}
+        seed="fixed" campaignQuery="" attribution={{ revision: 1, assignments: [] }} />,
+    )).not.toThrow();
+  });
   it("calcola gli extra solo sul trasferito senza nascondere le perdite", () => {
     expect(savings([100, 20, 25, 50, 99, 1, 1])).toBe(51);
     expect(savings([100, 20, 25, 0, 49, 1, 1])).toBe(-49);
@@ -121,6 +131,9 @@ describe("landing pubblicata", () => {
   it("mostra risparmio prima dei prezzi e non vende Complete", () => {
     const content = structuredClone(defaultSiteContent);
     content.sections.find((s) => s.id === "chains")!.visible = false;
+    Object.assign(content.sections.find((s) => s.id === "hero")!, {
+      original: false, href: "https://admin.example/path/../%72egistrazione/?plan=grow", cta: "",
+    });
     content.contact.phone="+390123456789";
     content.contact.whatsapp="+399876543210";
     const html = renderToString(
@@ -129,6 +142,8 @@ describe("landing pubblicata", () => {
         preview: false,
         catalog: false,
         origins: {
+          registration: "https://register.example",
+          cms: "https://cms.example",
           admin: "https://admin.example",
           client: "https://client.example",
         },
@@ -146,7 +161,9 @@ describe("landing pubblicata", () => {
       html.indexOf('id="pricing"'),
     );
     expect(html).not.toContain('id="gestione-catene"');
-    expect(html).toContain("/registrazione?plan=grow");
+    expect(html).toContain("https://register.example/registrazione?plan=grow");
+    expect(html).not.toContain("https://admin.example/");
+    expect(html).toContain("%22cta%22%3A%22hero%22");
     expect(html).not.toContain("/registrazione?plan=complete");
     expect(html).toContain("Iscriviti alla lista d’attesa");
   });

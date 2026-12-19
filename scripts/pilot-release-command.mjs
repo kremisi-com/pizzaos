@@ -1,3 +1,4 @@
+import { assertPilot } from "./release-isolation.mjs";
 import { scope } from "./change-scope.mjs";
 import { spawn } from "node:child_process";
 import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
@@ -83,7 +84,11 @@ const ports = {
     // Vercel's real runtime credentials; the API build verifies its own schema.
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
       "--meta", `pizzaosRelease=${release}`, "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
-      "--meta", "githubCommitRepo=pizzaos", ...buildEnvironment, ...runtimeEnvironment], project);
+      "--meta", "githubCommitRepo=pizzaos",
+      "--env", "PIZZAOS_RELEASE_TARGET=pilot",
+      ...(project.name === "pizzaos-landing" ? ["--env", "PIZZAOS_ENVIRONMENT=test",
+        "--build-env", "PIZZAOS_RELEASE_TARGET=pilot", "--build-env", "PIZZAOS_ENVIRONMENT=test"] : []),
+      ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");
     const staged = await inspect(new URL(url).hostname);
@@ -121,6 +126,7 @@ async function lastVerified(phase) {
 try {
   if (!process.env.VERCEL_TOKEN || !process.env.GH_TOKEN || !process.env.GITHUB_SHA
     || process.env.GITHUB_REF !== "refs/heads/main") throw new Error("Configurazione CI mancante.");
+  assertPilot(process.env);
   const phase = process.argv[2];
   const app = process.env.RELEASE_SCOPE;
   ports.previous = process.env.RECONCILED_BASELINE && process.env.GITHUB_EVENT_NAME === "workflow_dispatch"
