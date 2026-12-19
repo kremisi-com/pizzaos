@@ -1,0 +1,17 @@
+{
+  "decisions": [
+    {
+      "tools": [],
+      "coverage": "panel",
+      "feature": "Creazione del conto Stripe",
+      "reason": "Il titolare avvia il collegamento in Integrazioni. La ripresa dopo il rifiuto per transfers mancante è gestita dal servizio senza operazioni MCP.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/connect.ts",
+          "digest": "69234f6b95ef371ee7aaf70514f386a3fe16a6ea8093f99af83df88d8e21611a"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}
