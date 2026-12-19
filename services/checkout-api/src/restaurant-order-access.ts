@@ -62,6 +62,9 @@ export function requireRestaurantOrderAccess(state: OrderingState, storeId: stri
     && state.__context.selection.kind !== "checkout") {
     throw new OrderingError("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
   }
+  if (method === "cash" && state.stores[storeId]?.cashAllowed === false) {
+    throw new OrderingError("online_payment_required", "Per questo ordine è richiesto il pagamento online.");
+  }
   if (!access) return undefined;
   if (method === "card") {
     if (!access.card || !access.stripeAccount) {

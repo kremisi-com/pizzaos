@@ -125,7 +125,7 @@
         },
         {
           "path": "services/checkout-api/src/ordering-service.ts",
-          "digest": "0f0c36de71a7766bd7dc2599d60f2bc1b7dca3549aa9cd6963159331371077df"
+          "digest": "c9a605ff1c7ae6acb1186f6dc30a0df14ffc9b0f10267bf5ffb0aecf0022c560"
         },
         {
           "path": "services/checkout-api/src/promotions/index.ts",
@@ -133,11 +133,11 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
-          "digest": "3f1f62932ff95db1e375b27501974891aec0210eb194575caf7c1175d879239f"
+          "digest": "ff342d482d95e39c84003fae816327e9d8db622ba2a5f84ac7130d9229cac4f8"
         },
         {
           "path": "services/checkout-api/src/restaurant-order-access.ts",
-          "digest": "ecc08553c882196be911595a399d2a60ecf67fb2a966c42568ce8b738533c572"
+          "digest": "7ae99b1d59230f3671d0c6abb5f51e3124d100233eea5a83e8b814bdf0e4de21"
         },
         {
           "path": "services/checkout-api/src/runtime.ts",

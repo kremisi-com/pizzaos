@@ -1,0 +1,33 @@
+{
+  "decisions": [
+    {
+      "tools": [],
+      "reason": "Il super admin pubblica dal pannello. Profilo e checkout applicano i vincoli della sede senza aggiungere operazioni MCP.",
+      "coverage": "panel",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "84290375f25c508d64c08fe9c93325f63684a47fa34da08e58e3e7ff28c6a4dd"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "6247fb8044422c2099976d78689d0571f52f22ce7f3e851fa5f7a7197b6f556c"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
+          "digest": "70f60ef6f9266af60bd7c9a16710d6ba1b08bbdda818b9edddf05e5f6441d571"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "9dc69c2ceb16d933569a1d838ebbff559cea482eb27837d66225425b231dd6b4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "be340cc3b50cf0c0ccf32c9824b2b7a30fe987f009f07a1cf7cf18658adeb48c"
+        }
+      ],
+      "feature": "Pubblicazione della sede con contanti"
+    }
+  ],
+  "schemaVersion": 1
+}
