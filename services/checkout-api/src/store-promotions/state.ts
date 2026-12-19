@@ -189,7 +189,7 @@ export function reconcileOfferUsage(state: OfferOrderingState, previousOrderIds:
     }
   }
   for (const order of Object.values(state.orders)) {
-    if (previousOrderIds.has(order.id)) continue;
+    if (order.simulatedCard || previousOrderIds.has(order.id)) continue;
     const seen = new Set<string>();
     for (const line of order.cart.lines) {
       const grant = activationIn(state, order.storeId, line); if (!grant) continue;

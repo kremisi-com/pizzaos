@@ -165,6 +165,13 @@ it("continues from confirmed payment to the same restaurant's Stripe setup", asy
     .toBe("/operazioni/integrazioni?sede=sede-a");
 });
 
+it("mostra le carte simulate e lascia Connect facoltativo al titolare", () => {
+  render(<StoreStripePanel overview={{ ...store, simulatedCard: true, connectStatus: "not_connected" }} reading={false}
+    error="" isSuperadmin={false} onRefresh={vi.fn()} onConnect={vi.fn()} />);
+  expect(screen.getByText(/Carte simulate attive/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Collega un conto esistente" })).toBeTruthy();
+});
+
 it("keeps the restaurant Stripe connection separate from native subscription and invoice actions", async () => {
   const shared = { overview: { ...store, connectStatus: "not_connected" as const }, reading: false, error: "", isSuperadmin: false, onRefresh: vi.fn() };
   const stripe = render(<StoreStripePanel {...shared} onConnect={vi.fn()} />);

@@ -176,7 +176,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   function details(order: IndividualOrder, open = false) {
     const contact = stores.find(store => store.id === order.storeId);
     const editable = ["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status);
-    const additions = (["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)
+    const additions = !order.simulatedCard && (["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status)
       || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)))
       ? renderAdditions?.(order, readOrders) : null;
     const needsCard = (order.status === "pending_payment" && order.payment === "requires_action")
@@ -184,7 +184,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
     const effectiveWindow = fulfillmentWindow(order);
   return <div className={styles.details}>
       <p>Codice Ordine:<br />{order.id}</p>
-      <p>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
+      <p>{order.simulatedCard && order.payment === "refunded" ? "Rimborso simulato" : order.simulatedCard && order.payment === "paid" ? "Pagamento simulato" : order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
       <p>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(effectiveWindow.slotStartsAt, effectiveWindow.slotEndsAt, effectiveWindow.slotTimeZone)}</p>
       {order.cart.mode === "delivery" && order.cart.address && <p>{order.cart.address.text}</p>}
       {open && trackingApi && session?.actor?.id === order.customerId && order.status === "out_for_delivery"
@@ -203,7 +203,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
       </li>)}</ul>
       <PromotionSummary quote={order.quote} />
       {!order.quote.promotions && order.quote.deliveryCents > 0 && <p>Consegna: {money(order.quote.deliveryCents)}</p>}
-      {open && tipApi && session?.actor?.id === order.customerId && order.status === "completed" && order.cart.mode === "delivery"
+      {open && !order.simulatedCard && tipApi && session?.actor?.id === order.customerId && order.status === "completed" && order.cart.mode === "delivery"
         && <DeliveryTip key={`${order.customerId}:${order.id}`} api={tipApi} orderId={order.id} />}
       {order.additions?.filter(addition => ["refund_pending", "refund_failed", "refunded"].includes(addition.payment)).map(addition =>
         <p key={addition.id}>Rimborso aggiunta {money(addition.deltaCents)}: {paymentLabels[addition.payment]}</p>)}
@@ -240,7 +240,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   if (!loaded && !error) return <PizzaLoading label="Caricamento degli ordini…" />;
   const active = orders.filter(order => !archived(order));
   const history = orders.filter(archived);
-  const notificationOrder = active.find(order => order.submittedAt && order.status !== "pending_payment");
+  const notificationOrder = active.find(order => !order.simulatedCard && order.submittedAt && order.status !== "pending_payment");
   return <section className={`${poc.screen} ${styles.screen}`} aria-labelledby="customer-orders-title">
     <header className={poc.header}><div className={poc.headerTopRow}>
       <a href="/ordina" className={poc.backLink}>← Home</a>
@@ -293,7 +293,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
               <div className={poc.historyItemInner}><div className={poc.historyItemLeft}>
                 <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span></div>
                 <p className={poc.historyItemProducts}>{order.quote.lines.map(line => `${line.quantity} × ${line.name}`).join(", ")}</p>
-                <p className={poc.historyItemMeta}>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
+                <p className={poc.historyItemMeta}>{order.simulatedCard && order.payment === "refunded" ? "Rimborso simulato" : order.simulatedCard && order.payment === "paid" ? "Pagamento simulato" : order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>
               </div><div className={poc.historyItemRight}><p className={poc.historyItemTotal}>{money(order.quote.totalCents)}</p>
                 <Badge tone={order.status === "cancelled" ? "warning" : "neutral"}>{statusLabels[order.status]}</Badge>
               </div></div>

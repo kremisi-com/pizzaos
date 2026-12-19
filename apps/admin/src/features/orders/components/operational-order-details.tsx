@@ -17,6 +17,8 @@ export const paymentLabels: Record<IndividualOrder["payment"], string> = {
 };
 export function paymentLabel(order: IndividualOrder): string {
   if (order.operator && order.quote.totalCents === 0) return money(0);
+  if (order.simulatedCard && order.payment === "refunded") return "Rimborso simulato";
+  if (order.simulatedCard && order.payment === "paid") return "Pagamento simulato";
   if (order.method === "external") {
     const status = order.payment === "paid" ? "Incassato" : paymentLabels[order.payment];
     return `Pagamento elettronico esterno · ${status}`;

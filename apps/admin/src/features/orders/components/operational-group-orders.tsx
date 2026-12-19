@@ -51,7 +51,7 @@ export function OperationalGroupPayments({ group, busy, onRefund }: {
       const cashConfirmed = payment.method !== "cash" || returnedCash.has(payment.id);
       return <li key={payment.id} className={styles.paymentRow}>
         <div><strong>{name} · {money(payment.amountCents)}</strong>
-          <p role={payment.status === "refund_failed" ? "alert" : undefined} className={payment.status === "refund_failed" ? styles.failed : styles.small}>{payment.method === "cash" && payment.status === "processing" ? "Contanti da incassare" : payment.method === "cash" && payment.status === "paid" ? "Contanti incassati" : paymentLabels[payment.status]}</p>
+          <p role={payment.status === "refund_failed" ? "alert" : undefined} className={payment.status === "refund_failed" ? styles.failed : styles.small}>{payment.method === "cash" && payment.status === "processing" ? "Contanti da incassare" : payment.method === "cash" && payment.status === "paid" ? "Contanti incassati" : payment.simulatedCard && payment.status === "paid" ? "Pagamento simulato" : payment.simulatedCard && payment.status === "refunded" ? "Rimborso simulato" : paymentLabels[payment.status]}</p>
           {payment.method === "cash" && refundable(payment) && <label className={styles.small}>
             <input type="checkbox" checked={returnedCash.has(payment.id)} disabled={busy} onChange={event => {
               const checked = event.target.checked;

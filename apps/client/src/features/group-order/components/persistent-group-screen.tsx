@@ -45,6 +45,11 @@ function publicGroupCatalog(store: IndividualStore): IndividualStore {
     })).filter(section => section.productIds.length > 0) } } : {})
   };
 }
+function paymentLabel(payment: GroupSharePayment) {
+  if (payment.simulatedCard && payment.status === "paid") return "Pagamento simulato";
+  if (payment.simulatedCard && payment.status === "refunded") return "Rimborso simulato";
+  return payment.wallet && payment.status === "paid" ? "Pagato con Satispay" : paymentLabels[payment.status];
+}
 const lockedPayment = (payment?: GroupSharePayment) => Boolean(payment && ["processing", "requires_action", "paid", "refund_pending", "refund_failed"].includes(payment.status));
 const productCount = (lines: IndividualLine[]) => {
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -434,8 +439,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       setResult(await individualApi.reconcile(next.order.id));
     }
     await refresh();
+    if (identityMounted.current && expectedGroupId === activeIdRef.current && next.order.simulatedCard && next.order.payment === "failed") setError(paymentLabels.failed);
   }
-  async function submit() {
+  async function submit(simulation?: GroupCheckoutInput["simulation"]) {
     const current = groupRef.current;
     if (!current || !quote || !phone.trim() || contact.loading || pricesBlocked) return;
     const request = ++quoteRequest.current;
@@ -456,7 +462,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
     }
     const input: GroupCheckoutInput = { revision: next.revision, fingerprint: next.quote.fingerprint, fulfillment: details,
-      phone, method, idempotencyKey: crypto.randomUUID() };
+      phone, method, ...(simulation ? { simulation } : {}), idempotencyKey: crypto.randomUUID() };
     setLocalPending(true);
     await acceptResult(await api.checkout(current.id, input), current.id);
   }
@@ -474,12 +480,18 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     else if (result.stripeAccount) await confirmPayment.current(result.clientSecret, { stripeAccount: result.stripeAccount });
     else await confirmPayment.current(result.clientSecret);
   }
-  async function payShare() {
+  async function payShare(simulation?: GroupCheckoutInput["simulation"]) {
     const current = groupRef.current;
-    if (!current || pricesBlocked) return;
+    if (!current || pricesBlocked || amount === null) return;
     shareAttempt.current ??= crypto.randomUUID();
-    const next = await api.payShare(current.id, { revision: current.revision, idempotencyKey: shareAttempt.current, ...(shareWallet ? { wallet: shareWallet } : {}) });
+    const next = await api.payShare(current.id, { revision: current.revision, idempotencyKey: shareAttempt.current, ...(simulation ? { simulation, expectedCents: amount } : shareWallet ? { wallet: shareWallet } : {}) });
     if (!identityMounted.current || current.id !== activeIdRef.current) return;
+    if (next.payment.simulatedCard) {
+      shareAttempt.current = null;
+      applyGroup(next.group);
+      if (next.payment.status === "failed") setError(paymentLabels.failed);
+      return;
+    }
     // Keep the current Elements mounted until its confirmation, including 3DS, completes.
     if (next.payment.amountCents !== amount) { applyGroup(next.group); setChangedSharePayment(next); return; }
     await confirmShare(next);
@@ -561,7 +573,8 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const host = group?.role === "host";
   const pending = localPending || Boolean(group?.checkoutPending);
   const own = group?.participants.find(person => person.id === group.participantId);
-  const ownPayment = own?.payment ?? group?.payments?.find(payment => payment.participantId === own?.id && payment.status !== "refunded" && payment.status !== "failed");
+  const ownPayment = own?.payment ?? group?.payments?.find(payment => payment.participantId === own?.id && payment.status !== "refunded" && payment.status !== "failed")
+    ?? group?.payments?.slice().reverse().find(payment => payment.own && payment.participantId === own?.id && payment.simulatedCard && payment.status === "refunded");
   const ownLocked = lockedPayment(ownPayment);
   const shareNeedsRecovery = Boolean(ownPayment && ["requires_action", "processing"].includes(ownPayment.status));
   // The command can return the reserved payment before the snapshot includes it.
@@ -590,7 +603,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const validQuote = quote && quote.revision === group?.revision && !pending && !pricesBlocked;
   const remaining = quote?.remainingCents ?? quote?.quote.totalCents ?? 0;
   const canConfirm = host && session?.actor && validQuote && phone.trim()
-    && (method === "cash" && cashAllowed || remaining === 0 || remaining >= 50 && cardReady);
+    && (method === "cash" && cashAllowed || remaining === 0 || remaining >= 50 && (store?.simulatedCard || cardReady));
   const amountsFor = (id: string) => group?.prices?.lineAmounts?.filter(item => item.participantId === id);
   const amount = ownPayment && ownLocked ? ownPayment.amountCents : estimate(own?.lines ?? [], store, own && amountsFor(own.id));
   const displayedShareAmount = changedSharePayment?.payment.amountCents ?? amount;
@@ -598,9 +611,9 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const groupEstimate = participantAmounts.every(value => value !== null) ? participantAmounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
   const prepaidCents = group?.participants.reduce((sum, person) => sum + (person.payment?.status === "paid" ? person.payment.amountCents : 0), 0) ?? 0;
   const ownCount = own?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
-  const acceptsSatispay = liveStore?.acceptsSatispay && liveStore.checkoutCard === store?.checkoutCard && liveStore.id === group?.storeId && amount !== null && amount >= 50 && amount <= 99_999_999;
+  const acceptsSatispay = !store?.simulatedCard && liveStore?.acceptsSatispay && liveStore.checkoutCard === store?.checkoutCard && liveStore.id === group?.storeId && amount !== null && amount >= 50 && amount <= 99_999_999;
   const shareWallet = acceptsSatispay ? selectedWallet : undefined;
-  const shareCardUnavailable = store?.acceptingCards === false;
+  const shareCardUnavailable = !store?.simulatedCard && store?.acceptingCards === false;
   const showShareFields = Boolean(session?.actor && (sharePaymentInFlight || changedSharePayment || shareNeedsRecovery
     || !shareCardUnavailable && showSharePayment && open && ownCount > 0 && !ownLocked && amount !== null && amount >= 50));
   const hasLines = Boolean(group?.participants.some(person => person.lines.length));
@@ -631,7 +644,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   };
 
   if (host && result?.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status) && group?.status !== "cancelled") {
-    return <OrderConfirmation orderId={result.order.id} storeId={result.order.storeId} accountId={session?.actor?.id}
+    return <OrderConfirmation simulatedCard={result.order.simulatedCard} orderId={result.order.id} storeId={result.order.storeId} accountId={session?.actor?.id}
       pushApi={pushApi} awaitingAcceptance={result.order.status === "awaiting_acceptance"} />;
   }
   if (leftGroup) return <main className={styles.page}><h1>Hai lasciato il gruppo</h1><p>Il tuo carrello è vuoto.</p><a className={styles.primaryLink} href="/ordina">Sfoglia il menu</a></main>;
@@ -676,7 +689,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
           {inviteCopied && <p role="status" className={styles.copyStatus}>Link copiato</p>}
         </section>}
         {group.participants.length > 0 && <section className={styles.people} aria-label="Partecipanti">{group.participants.map(person => <details className={styles.person} key={person.id}>
-          <summary><span className={styles.avatar} aria-hidden="true">{person.name.slice(0, 1).toLocaleUpperCase("it")}</span><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : person.lines.length ? productCount(person.lines) : "Sta scegliendo"}</small></span><span className={styles.chevron} aria-hidden="true">⌄</span></summary>
+          <summary><span className={styles.avatar} aria-hidden="true">{person.name.slice(0, 1).toLocaleUpperCase("it")}</span><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabel(person.payment) : person.lines.length ? productCount(person.lines) : "Sta scegliendo"}</small></span><span className={styles.chevron} aria-hidden="true">⌄</span></summary>
           <ParticipantChoices person={person} store={store} editable={false} busy={busy} avoid={preferences.avoid} onReplace={() => {}} lineAmounts={amountsFor(person.id)} />
         </details>)}</section>}
       </>}
@@ -709,7 +722,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       {view === "share" && group.status === "cancelled" && <div className={styles.notice}><p>Gruppo annullato. I rimborsi restano consultabili in questa pagina.</p>{host && group.payments?.some(payment => payment.status === "refund_failed") && <button type="button" disabled={busy} onClick={() => { transitionAttempt.current = null; cancelGroup(); }}>Ritenta i rimborsi</button>}<a href="/ordina">Sfoglia il menu</a></div>}
       {group.role === "visitor" && <p>Apri il link invito per entrare nel carrello condiviso.</p>}
       {group.payments?.some(payment => payment.own && payment.participantId !== own?.id) && <section className={styles.stack} aria-label="I tuoi pagamenti">
-        {group.payments.filter(payment => payment.own && payment.participantId !== own?.id).map(payment => <article key={payment.id}><p>{money(payment.amountCents)} · <span role="status">{paymentLabels[payment.status]}</span></p>
+        {group.payments.filter(payment => payment.own && payment.participantId !== own?.id).map(payment => <article key={payment.id}><p>{money(payment.amountCents)} · <span role="status">{paymentLabel(payment)}</span></p>
           {payment.canRefund && <button type="button" className={styles.secondary} disabled={busy || !contextReady} aria-haspopup="dialog" onClick={event => { refundTrigger.current = event.currentTarget; setRefund({ groupId: group.id, revision: group.revision, paymentId: payment.id }); }}>Rimborsa la mia quota</button>}
         </article>)}
       </section>}
@@ -728,7 +741,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
           {editingName && !session?.actor && <form className={styles.nameForm} onSubmit={event => { event.preventDefault(); void run(async () => { applyGroup(await api.rename(group.id, { name, revision: groupRef.current?.revision ?? group.revision })); setEditingName(false); }); }}><label>Nome<input maxLength={120} required value={name} onChange={event => setName(event.target.value)} /></label><button type="submit" disabled={busy || !name.trim()}>Salva nome</button></form>}
           <ParticipantChoices person={own} store={store} editable={editable(own)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === own.id) : []} onReplace={lines => void run(() => replace(own.id, lines))} lineAmounts={amountsFor(own.id)} />
           {displayedShareAmount !== null && <p className={styles.total}>La tua quota <strong>{money(displayedShareAmount)}</strong></p>}
-          {ownPayment && <p role="status">{(ownPayment.wallet && ownPayment.status === "paid" ? "Pagato con Satispay" : paymentLabels[ownPayment.status])}</p>}
+          {ownPayment && <p role="status">{paymentLabel(ownPayment)}</p>}
           {ownPayment?.canRefund && <button type="button" className={styles.secondary} disabled={busy || !contextReady} aria-haspopup="dialog" onClick={event => { refundTrigger.current = event.currentTarget; setRefund({ groupId: group.id, revision: group.revision, paymentId: ownPayment.id }); }}>Rimborsa la mia quota</button>}
           {open && own.lines.length > 0 && !ownLocked && <>
             {shareCardUnavailable ? <p className={styles.small}>La carta è temporaneamente indisponibile. La quota resta nel residuo dell’organizzatore.</p>
@@ -742,14 +755,18 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
               <select aria-label="Come paghi?" disabled={busy} value={shareWallet ?? "card"} onChange={event => {
                 setShareWallet(event.target.value === "satispay" ? "satispay" : undefined);
               }}><option value="card">Carta</option><option value="satispay">Satispay</option></select>}
-            <IndividualStripeFields wallet={changedSharePayment ? changedSharePayment.payment.wallet : shareNeedsRecovery ? ownPayment?.wallet : shareWallet} onReady={onCardReady} stripeAccount={changedSharePayment?.stripeAccount ?? ownPayment?.stripeAccount ?? store?.checkoutCard ?? undefined} />
+            {store?.simulatedCard && !shareNeedsRecovery && !changedSharePayment ? <>
+              <p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
+              <button type="button" disabled={busy || pending || pricesBlocked} onClick={() => void runSharePayment("pay", () => payShare("declined"))}>Simula rifiuto</button>
+              <button type="button" disabled={busy} onClick={() => setShowSharePayment(false)}>Annulla</button>
+            </> : <IndividualStripeFields wallet={changedSharePayment ? changedSharePayment.payment.wallet : shareNeedsRecovery ? ownPayment?.wallet : shareWallet} onReady={onCardReady} stripeAccount={changedSharePayment?.stripeAccount ?? ownPayment?.stripeAccount ?? store?.checkoutCard ?? undefined} />}
             {host && (sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
               : sharePaymentAction === "recover" && ownPayment ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>{ownPayment.wallet ? "Riprendi pagamento" : "Recupera pagamento quota"}</button>
-                : sharePaymentAction === "pay" && <button type="button" disabled={busy || pricesBlocked || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>)}
+                : sharePaymentAction === "pay" && <button type="button" disabled={busy || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>)}
           </div>}
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
-          <summary><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabels[person.payment.status] : "Non pagato"}</small></span><span aria-hidden="true">⌄</span></summary>
+          <summary><span className={styles.personName}>{person.name}<small>{person.payment ? paymentLabel(person.payment) : "Non pagato"}</small></span><span aria-hidden="true">⌄</span></summary>
           <ParticipantChoices person={person} store={store} editable={editable(person)} busy={busy || !contextReady} avoid={preferences.avoid} storePromotionsApi={storePromotionsApi} issues={showCartIssues ? cartReadiness.issues.filter(issue => issue.participantId === person.id) : []} onReplace={lines => void run(() => replace(person.id, lines))} lineAmounts={amountsFor(person.id)}
             onRemove={host && editable(person) ? () => void run(async () => applyGroup(await api.removeParticipant(group.id, { participantId: person.id, revision: groupRef.current?.revision ?? group.revision }))) : undefined} />
         </details>)}</section>
@@ -768,7 +785,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         </OrderActionDock>}
         {active && !host && own && ownCount > 0 && <OrderActionDock label="La tua quota" amount={displayedShareAmount}
           message={changedSharePayment ? <>Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>.</>
-            : ownPayment && ownLocked ? (ownPayment.wallet && ownPayment.status === "paid" ? "Pagato con Satispay" : paymentLabels[ownPayment.status])
+            : ownPayment && ownLocked ? paymentLabel(ownPayment)
               : amount !== null && amount < 50 ? "La quota resta nel residuo dell’organizzatore: il pagamento anticipato con carta richiede almeno 0,50 €."
                 : "L’organizzatore conferma un solo ordine e copre il residuo."}>
           {sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
@@ -778,7 +795,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
             : ownLocked && !sharePaymentInFlight ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
               : shareCardUnavailable || !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
                 : !session.actor ? <a href={signIn}>Accedi per pagare la tua quota</a>
-                  : showSharePayment ? <button type="button" disabled={busy || pending || pricesBlocked || !cardReady} onClick={() => void runSharePayment("pay", payShare)}>Conferma pagamento quota</button>
+                  : showSharePayment ? <button type="button" disabled={busy || pending || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>
                   : <button type="button" disabled={busy || pending || pricesBlocked || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
         </OrderActionDock>}
       </>}
@@ -789,7 +806,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
         phone={phone} method={method} busy={busy} pending={pending} error={errorRecovery === "cart" && cartReadiness.issues.length ? cartReadiness.issues.map(issue => `${issue.productName} · ${issue.participantName}: ${issue.reasons.join(". ")}`).join("; ") : error || contact.error} errorRecovery={error ? errorRecovery : null} outsideDeliveryArea={outsideDeliveryArea} cardReady={cardReady} canConfirm={Boolean(canConfirm)}
         signIn={signIn} promotionsApi={promotionsApi} individualApi={individualApi} refreshVersion={refreshVersion}
         onFulfillment={changeFulfillment} onMethod={setMethod} onCardReady={onCardReady} onTermsChange={invalidateQuote}
-        onVerify={() => setQuoteRetry(value => value + 1)} onSubmit={() => void run(submit)} onRecover={() => void run(recover)} />}
+        onVerify={() => setQuoteRetry(value => value + 1)} onSubmit={simulation => void run(() => submit(simulation))} onRecover={() => void run(recover)} />}
       {view === "checkout" && !host && <p>Solo l’organizzatore può confermare l’ordine e il residuo.</p>}
       {group.status === "submitted" && <section className={styles.notice}><p>{result?.order.payment === "requires_action" ? "Pagamento carta da completare nei tuoi ordini." : "Ordine di gruppo inviato."}</p>{host && <a href="/ordina/ordini">Apri i tuoi ordini</a>}</section>}
       {group.status === "cancelled" && <p role="status">Ordine di gruppo annullato. I rimborsi restano consultabili.</p>}

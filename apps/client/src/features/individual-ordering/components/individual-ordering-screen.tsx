@@ -479,17 +479,17 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       forgetAttempt();
     } else if (order.payment === "failed") forgetAttempt();
   }
-  async function sendOrder() {
+  async function sendOrder(simulation?: IndividualCheckout["simulation"]) {
     if (!currentCart() || !ordersReadyRef.current || sending.current || pricesBlocked
       || (priceView?.expiresAt && Date.parse(priceView.expiresAt) <= Date.now())) return;
     if (!quote || !session?.actor || !phone.trim() || contact.loading || busy || attemptRef.current) return;
     if (!cashAllowed && quote.totalCents > 0 && quote.totalCents < 50) { setError("Il pagamento online richiede almeno 0,50 €."); return; }
-    if (method === "card" && quote.totalCents > 0 && !confirmPayment.current) {
+    if (method === "card" && quote.totalCents > 0 && !simulation && !confirmPayment.current) {
       setError(cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.");
       return;
     }
     if (view !== "checkout") {
-      const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, ...(wallet ? { wallet } : {}), idempotencyKey: crypto.randomUUID() };
+      const input: IndividualCheckout = { cart, fingerprint: quote.fingerprint, phone, method, ...(wallet ? { wallet } : {}), ...(simulation ? { simulation } : {}), idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
       await submitAttempt(submitted, true); return;
     }
@@ -506,7 +506,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         setError(next.totalCents !== quote.totalCents ? "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo."
           : "Il riepilogo è cambiato. Controlla le scelte e conferma di nuovo."); return;
       }
-      const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, ...(wallet ? { wallet } : {}), idempotencyKey: crypto.randomUUID() };
+      const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, ...(wallet ? { wallet } : {}), ...(simulation ? { simulation } : {}), idempotencyKey: crypto.randomUUID() };
       const submitted = createCheckoutAttempt(session.actor.id, input); rememberAttempt(submitted);
       await submitAttempt(submitted, true);
     } catch (failure) {
@@ -634,7 +634,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   if (confirmation && view !== "all") {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
     return <OrderConfirmation orderId={confirmation} storeId={confirmationStoreId} accountId={session?.actor?.id}
-      pushApi={confirmedOrder?.status === "cancelled" ? undefined : pushApi}
+      simulatedCard={confirmedOrder?.simulatedCard} pushApi={confirmedOrder?.status === "cancelled" ? undefined : pushApi}
       awaitingAcceptance={confirmedOrder?.status === "awaiting_acceptance"} />;
   }
 
@@ -654,11 +654,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     {connection && <p className={styles.connection} role="status">{connection}</p>}
     {error && !(view === "checkout" && (couponError || availability)) && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || !ordersReady || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => { setCatalogReload(value => value + 1); void load(); }}>Riprova caricamento</button></div>}</div>}
     {confirmation && <section ref={confirmationRef} tabIndex={-1} className={styles.confirmation} aria-labelledby="conferma-ordine">
-      <div><h2 id="conferma-ordine">Ordine inviato</h2><p>Segui lo stato aggiornato nei tuoi ordini.</p></div>
+      <div><h2 id="conferma-ordine">Ordine inviato</h2>{confirmationOrder?.simulatedCard && <p>Pagamento simulato</p>}<p>Segui lo stato aggiornato nei tuoi ordini.</p></div>
       <a className={styles.linkButton} href={`/ordina/ordini#ordine-${encodeURIComponent(confirmation)}`}>Segui l&apos;ordine</a>
       <button type="button" className={styles.secondary} onClick={() => setConfirmation(null)}>Chiudi riepilogo</button>
     </section>}
-    {confirmation && pushApi && session?.actor && !orders.some(order => order.id === confirmation && order.status === "cancelled") && <OrderPushPrompt key={`${session.actor.id}-${confirmation}`} api={pushApi} accountId={session.actor.id} storeId={confirmationStoreId} orderId={confirmation} />}
+    {confirmation && !confirmationOrder?.simulatedCard && pushApi && session?.actor && !orders.some(order => order.id === confirmation && order.status === "cancelled") && <OrderPushPrompt key={`${session.actor.id}-${confirmation}`} api={pushApi} accountId={session.actor.id} storeId={confirmationStoreId} orderId={confirmation} />}
     {notice && <div className={styles.notice} role="status">{notice}</div>}
     {attempt && <aside className={styles.notice} aria-label="Tentativo ordine da recuperare"><p>L&apos;esito del tentativo precedente deve essere verificato prima di inviare un altro ordine. Il carrello attuale resta salvato.</p>
       {attempt.input && attempt.actorId === session?.actor?.id ? view !== "checkout" && <button type="button" disabled={busy} onClick={() => void submitAttempt(attempt, false)}>Recupera tentativo ordine</button>
@@ -677,7 +677,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         onCorrectAvailability={correctAvailability}
         phone={phone} acceptsSatispay={acceptsSatispay} method={wallet ?? method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
         attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
-        onChange={changeCart} onMethod={setMethod} onVerify={() => setQuoteRetry(value => value + 1)} onSend={() => void sendOrder()}
+        onChange={changeCart} onMethod={setMethod} onVerify={() => setQuoteRetry(value => value + 1)} onSend={simulation => void sendOrder(simulation)}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}
         onCardReady={onCardReady} onCatalogRefresh={() => setCatalogReload(current => current + 1)} onPromotionTermsChange={invalidatePromotionQuote} />}
@@ -728,11 +728,16 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
         {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href={`/accesso/telefono?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`}>Telefono per l&apos;ordine</a>}</p>
-          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}>{cashAllowed && <option value="cash">Contanti al ritiro o alla consegna</option>}<option value="card" disabled={store?.acceptingCards === false && quote?.totalCents !== 0}>Carta</option></select></label>
+          <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}>{cashAllowed && <option value="cash">Contanti al ritiro o alla consegna</option>}<option value="card" disabled={!store?.simulatedCard && store?.acceptingCards === false && quote?.totalCents !== 0}>Carta</option></select></label>
           {!cashAllowed && quote?.totalCents !== 0 && <p>Per questo ordine è richiesto il pagamento online.</p>}
-          {method === "card" && quote?.totalCents !== 0 && (store?.acceptingCards === false && !resumeOrderId ? <p>{cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile."}</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
+          {method === "card" && quote?.totalCents !== 0 && store?.simulatedCard && !resumeOrderId && <>
+            <p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
+            <button type="button" disabled={busy || !quote || unresolved || !!attempt} onClick={() => void sendOrder("declined")}>Simula rifiuto</button>
+            <button type="button" disabled={busy} onClick={() => setCheckoutOpen(false)}>Annulla</button>
+          </>}
+          {method === "card" && quote?.totalCents !== 0 && (!store?.simulatedCard || resumeOrderId) && (store?.acceptingCards === false && !resumeOrderId ? <p>{cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile."}</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote.totalCents > 0 && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || !cashAllowed && quote.totalCents < 50))} onClick={() => void sendOrder()}>{busy ? "Verifica in corso…" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote.totalCents > 0 && (!store?.simulatedCard && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) || !cashAllowed && quote.totalCents < 50))} onClick={() => void sendOrder(store?.simulatedCard && method === "card" && quote?.totalCents ? "paid" : undefined)}>{busy ? "Verifica in corso…" : store?.simulatedCard && method === "card" && quote?.totalCents ? "Simula pagamento" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
           {!cashAllowed && quote && quote.totalCents > 0 && quote.totalCents < 50 && <p role="status">Il pagamento online richiede almeno 0,50 €.</p>}
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}
@@ -745,7 +750,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       {orders.length === 0 && <p>Non hai ancora inviato ordini.</p>}
       {orders.map(order => <article id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${styles.order} ${order.status === "awaiting_customer" ? styles.waiting : ""}`}><div className={styles.headingRow}><div><p className={styles.small}>Ordine {order.id}</p><h3>{statusLabels[order.status]}</h3></div><strong>{money(order.quote.totalCents)}</strong></div>
         <OrderTimeline status={order.status} mode={order.cart.mode} />
-        <p>{order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {confirmedOrderWindow(order)}</p>
+        <p>{order.simulatedCard && order.payment === "refunded" ? "Rimborso simulato" : order.simulatedCard && order.payment === "paid" ? "Pagamento simulato" : order.wallet && order.payment === "paid" ? "Pagato con Satispay" : paymentLabels[order.payment]}</p>{order.additions?.filter(item => item.payment === "refund_pending" || item.payment === "refund_failed").map(item => <p key={item.id} className={styles.notice}>Rimborso aggiunta {money(item.deltaCents)}: {paymentLabels[item.payment]}</p>)}<p className={styles.small}>{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {confirmedOrderWindow(order)}</p>
         {order.acceptanceDeadline && order.status === "awaiting_acceptance" && <p>Risposta del ristorante entro le {new Date(order.acceptanceDeadline).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</p>}
         <ul>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
           {line.quantity} × {line.name}{line.notes ? ` — ${line.notes}` : ""}
@@ -754,7 +759,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         </li>)}</ul>
         {order.status === "awaiting_customer" && <p className={styles.notice}>Il ristorante ti contatta via email o WhatsApp per un prodotto indisponibile. L&apos;ordine resta in attesa della tua risposta.</p>}
         {["pending_payment", "awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <div><OrderNoteLabel>Note ordine {order.id}<OrderNoteTextarea maxLength={1000} value={editedNotes[order.id] ?? order.notes} onChange={event => setEditedNotes(current => ({ ...current, [order.id]: event.target.value }))} /></OrderNoteLabel><button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "notes")}>Aggiorna note</button></div>}
-        <IndividualAdditions api={api} order={order} avoid={preferences.avoid} onChanged={async () => { await reloadOrders(); }} />
+        {!order.simulatedCard && <IndividualAdditions api={api} order={order} avoid={preferences.avoid} onChanged={async () => { await reloadOrders(); }} />}
         <div className={styles.actions}>
           {order.status === "pending_payment" && order.payment !== "failed" && <><button type="button" disabled={busy} onClick={() => void recover(order, false)}>Verifica pagamento</button>{order.payment === "requires_action" && (view === "menu" ? <a className={styles.linkButton} href={`/ordina/checkout#ordine-${encodeURIComponent(order.id)}`}>Completa pagamento esistente</a> : <button type="button" disabled={busy} onClick={() => { setCheckoutOpen(true); setMethod("card"); setResumeOrderId(order.id); setNotice("Completa i dati della carta nel pagamento sicuro e premi Riprendi pagamento."); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Completa pagamento esistente</button>)}</>}
           {["awaiting_acceptance", "awaiting_customer"].includes(order.status) && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void orderAction(order, "cancel")}>Annulla ordine</button>}

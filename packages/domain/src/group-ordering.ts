@@ -15,6 +15,7 @@ export interface GroupPriceTransfer {
 
 export interface GroupCreate { storeId: string; lines: IndividualLine[]; fulfillment?: GroupFulfillment; idempotencyKey: string; priceToken?: string; }
 export interface GroupSharePayment {
+  simulatedCard?: true;
   id: string; participantId: string; amountCents: number;
   status: "processing" | "requires_action" | "failed" | "paid" | "refund_pending" | "refunded" | "refund_failed";
   wallet?: "satispay"; canRefund?: boolean; own?: boolean; participantName?: string; method?: "card" | "cash";
@@ -46,6 +47,7 @@ export interface GroupPaymentResult {
 export type GroupFulfillment = Pick<IndividualCart, "mode" | "slotId" | "flexibleSlotId" | "notes" | "deliveryInstructions" | "address" | "benefits">;
 export interface GroupQuote { revision: number; quote: IndividualQuote; prepaidCents?: number; remainingCents?: number; }
 export interface GroupCheckout {
+  simulation?: "paid" | "declined";
   revision: number; fingerprint: string; fulfillment: GroupFulfillment;
   phone: string; method: "card" | "cash"; idempotencyKey: string;
 }
@@ -71,7 +73,7 @@ export interface GroupOrderingApi {
   quote(id: string, input: { revision: number; fulfillment: GroupFulfillment }): Promise<GroupQuote>;
   checkout(id: string, input: GroupCheckout): Promise<IndividualCheckoutResult>;
   recover(id: string): Promise<IndividualCheckoutResult>;
-  payShare(id: string, input: { wallet?: "satispay"; revision: number; idempotencyKey: string }): Promise<GroupPaymentResult>;
+  payShare(id: string, input: { simulation?: "paid" | "declined"; expectedCents?: number; wallet?: "satispay"; revision: number; idempotencyKey: string }): Promise<GroupPaymentResult>;
   reconcileShare(id: string, paymentId: string): Promise<GroupPaymentResult>;
   refundShare(id: string, input: { paymentId: string; idempotencyKey: string }): Promise<GroupSnapshot>;
 }

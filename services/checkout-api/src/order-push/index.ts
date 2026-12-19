@@ -55,7 +55,7 @@ function storeExists(state: OrderingState, storeId: string): void {
 }
 function journal(state: OrderingState, before: Map<string, IndividualOrder>, subscribers: OrderPushSubscription[], date: string): void {
   for (const order of Object.values(state.orders)) {
-    if (order.operator) continue;
+    if (order.operator || order.simulatedCard) continue;
     const old = before.get(order.id);
     if (!old || !order.submittedAt) continue;
     const events: { key: string; title: string }[] = [];
@@ -100,7 +100,7 @@ export function withOrderPush(repository: OrderingRepository, now: () => Date = 
     for (const assignment of Object.values(delivery?.assignments ?? {})) {
       const order = state.orders[assignment.orderId];
       const old = previous[assignment.orderId];
-      if (!order || order.status !== "ready" || old?.riderId === assignment.riderId && old.assignedAt === assignment.assignedAt) continue;
+      if (!order || order.simulatedCard || order.status !== "ready" || old?.riderId === assignment.riderId && old.assignedAt === assignment.assignedAt) continue;
       for (const sub of subscribers) {
         if (!sub.active || sub.riderId !== assignment.riderId || sub.storeId !== order.storeId) continue;
         const key = JSON.stringify([sub.id, order.id, assignment.riderId, order.revision, assignment.assignedAt]);

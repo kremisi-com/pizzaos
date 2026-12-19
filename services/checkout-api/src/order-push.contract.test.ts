@@ -81,6 +81,29 @@ function fixture(config: typeof configuration | null = configuration) {
   };
 }
 
+it("non accoda push a cliente e rider per un pagamento simulato", async () => {
+  const f = fixture();
+  type State = import("./delivery/delivery-service").DeliveryOrderingState;
+  await f.memory.transact((state: State) => {
+    state.delivery = { riders: { r: { id: "r", storeId: store.id, active: true, name: buyer.name, email: buyer.email } }, assignments: {}, issues: {} };
+    const item = state.orders["push-order"];
+    item.simulatedCard = true;
+    item.method = "card";
+    item.payment = "paid";
+    item.cart.mode = "delivery";
+  });
+  await f.service.subscribe(context, store.id, subscription());
+  await f.service.subscribe({ ...context, rider: true }, store.id, subscription("rider"));
+  await f.transition("accepted");
+  await f.repository.transact((state: State) => {
+    const item = state.orders["push-order"];
+    item.status = "ready";
+    state.delivery!.assignments[item.id] = { orderId: item.id, riderId: "r", assignedAt: "2026-11-30T12:01:00Z" };
+  });
+  await f.transition("out_for_delivery");
+  expect((await f.memory.snapshot()).orderPush?.messages).toEqual([]);
+});
+
 it("avvisa il rider dopo l’assegnazione e scarta notifiche superate senza dati cliente", async () => {
   const f = fixture();
   const riderContext = { ...context, rider: true };

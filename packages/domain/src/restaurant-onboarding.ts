@@ -151,6 +151,7 @@ export interface PlatformAiUsage {
 }
 
 export interface RestaurantStoreOverview {
+  simulatedCard?: true;
   storeId: string | null;
   registrationId: string | null;
   name: string;

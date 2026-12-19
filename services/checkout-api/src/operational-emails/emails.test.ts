@@ -11,6 +11,23 @@ async function progress(f: Awaited<ReturnType<typeof fixture>>, id: string, acti
 }
 
 describe('email operative: eventi canonici e accesso', () => {
+  it('esclude ordini con carta simulata dalla coda anche a rimborso concluso', async () => {
+    const f = await fixture();
+    const wrapped = createOperationalEmailServices(f.options);
+    const { order } = await createPromotionsOrderingServices(f.options).service.checkout(buyer, {
+      cart: cart(), fingerprint: (await f.service.quote(cart(), buyer)).fingerprint, phone: '+393331234567', method: 'cash', idempotencyKey: 'fixture'
+    });
+    await f.repository.transact(state => { state.orders[order.id].submittedAt = null; });
+    await wrapped.repository.transact(state => {
+      Object.assign(state.orders[order.id], { simulatedCard: true, method: 'card', payment: 'paid', submittedAt: order.submittedAt });
+    });
+    await wrapped.service.action(root, order.id, { action: 'cancel' });
+    await wrapped.service.action(root, order.id, { action: 'cancel' });
+    const recovered = await wrapped.service.reconcile(buyer, order.id);
+    expect(recovered.order).toMatchObject({ payment: 'refunded', refundAttempt: 1, refundId: null });
+    expect(f.payments.refunds.size).toBe(0);
+    expect((await wrapped.emails.list(root, store.id)).messages).toEqual([]);
+  });
   it('attivare email su ordini già esistenti non produce backfill da letture o tick', async () => {
     const f = await fixture(); const legacy = createPromotionsOrderingServices(f.options);
     const draft = cart(); const quote = await legacy.service.quote(draft, buyer);

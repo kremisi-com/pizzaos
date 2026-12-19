@@ -12,7 +12,7 @@ interface CouponState extends OrderingState {
 function completed(state: CouponState, storeId: string) {
   const found = new Map<string, { customerId: string; orderId: string; completedAt: string }>();
   for (const order of Object.values(state.orders)) {
-    if (order.operator) continue;
+    if (order.operator || order.simulatedCard) continue;
     const entry = state.analytics?.entries[order.id];
     if (order.storeId !== storeId || order.status !== "completed" || entry?.status !== "completed" || !Number.isFinite(Date.parse(entry.occurredAt))) continue;
     const current = found.get(order.customerId);
@@ -73,7 +73,7 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
         return values.filter(coupon => coupon.customerIds?.includes(actor.id) || coupon.public && !coupon.customerIds?.length).map((coupon): CustomerCoupon => {
           const scope = state.__context?.benefitsByStore?.[storeId] ?? state.__context?.benefits;
           const usage = scope?.couponUsage[coupon.id];
-          const orders = Object.values(state.orders).filter(order => order.storeId === storeId && order.status !== "cancelled" && order.quote.promotions?.coupons.some(item => item.id === coupon.id));
+          const orders = Object.values(state.orders).filter(order => !order.simulatedCard && order.storeId === storeId && order.status !== "cancelled" && order.quote.promotions?.coupons.some(item => item.id === coupon.id));
           const global = usage ? usage.reserved + usage.consumed : orders.length;
           const personal = usage ? usage.personalReserved + usage.personalConsumed : orders.filter(order => order.customerId === actor.id).length;
           return { id: coupon.id, code: coupon.code, kind: coupon.kind, value: coupon.value, startsAt: coupon.startsAt, endsAt: coupon.endsAt, minimumCents: coupon.minimumCents, productIds: [...coupon.productIds], personal: Boolean(coupon.customerIds?.includes(actor.id)), available: coupon.active && (!coupon.startsAt || Date.parse(coupon.startsAt) <= now().getTime()) && (!coupon.endsAt || Date.parse(coupon.endsAt) > now().getTime()) && (coupon.globalLimit === null || global < coupon.globalLimit) && (coupon.perCustomerLimit === null || personal < coupon.perCustomerLimit) };

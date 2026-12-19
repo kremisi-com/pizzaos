@@ -1,4 +1,5 @@
 import { transferDemo, type TransferAdapter } from "./demo-transfer";
+import { simulateCards } from "../restaurant-order-access";
 import { inviteToConnect, invitationView } from "./connect-invitation";
 import type { OperationalEmailOptions } from "../operational-emails";
 import { randomUUID } from "node:crypto";
@@ -64,6 +65,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 
 export function createRestaurantOnboarding(options: {
   transfers?: TransferAdapter;
+  demoStores?: ReadonlySet<string>;
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
   orderingDomain?: string; repository: OrderingRepository; ordering: OrderingService; superadminEmails: string[];
   integrations?: PlatformIntegrationService;
@@ -96,6 +98,7 @@ export function createRestaurantOnboarding(options: {
       : row ? billingStatus(billingState(row), now) : null;
     const publication = restaurantPublication(row, store, options.orderingDomain, now);
     return {
+      ...(store && simulateCards(options.demoStores, store.id, row) ? { simulatedCard: true } : {}),
       storeId: store?.id ?? null, registrationId: row?.id ?? null,
       name: store?.name ?? row?.details.restaurantName ?? "",
       email: canManage ? row?.owner_email ?? null : null, billingStatus: status, connectStatus: row?.connect_status ?? null,

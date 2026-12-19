@@ -89,7 +89,7 @@ export async function projectOrder(connection: OrderingSql, orderId: string, ord
     await connection.query("INSERT INTO ordering_entity_slot_occupations(order_id,store_id,slot_id,starts_at,active) VALUES($1,$2,$3,$4,$5)", [orderId, storeId, slot.slot_id, slot.starts_at, active]);
     await slotDelta(connection, slot, 1);
   }
-  if (status !== "cancelled") for (const coupon of array(object(quote.promotions).coupons)) {
+  if (!order.simulatedCard && status !== "cancelled") for (const coupon of array(object(quote.promotions).coupons)) {
     const couponId = string(coupon.id); if (!couponId) continue;
     const row: CouponRow = { order_id: orderId, coupon_id: couponId, store_id: storeId, customer_id: customerId, state: status === "pending_payment" ? "reserved" : "consumed" };
     await connection.query("INSERT INTO ordering_entity_coupon_uses(order_id,coupon_id,store_id,customer_id,state) VALUES($1,$2,$3,$4,$5)", [orderId, couponId, storeId, customerId, row.state]);

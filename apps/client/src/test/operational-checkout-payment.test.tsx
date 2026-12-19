@@ -128,6 +128,25 @@ describe("checkout operativo: pagamento carta e recupero", () =>
   });
   afterEach(() => { cleanupDom(); vi.unstubAllEnvs(); });
 
+  it.each(["paid", "declined"] as const)("simula %s senza campi carta o chiavi Stripe", async simulation => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "");
+    const fake = paymentFixture(false);
+    fake.api.stores = async () => [{ ...store, acceptingCards: false, simulatedCard: true }];
+    fake.api.catalog = async () => ({ ...store, acceptingCards: false, simulatedCard: true });
+    fake.checkout.mockRejectedValueOnce(new Error("Risposta persa"));
+    seedDraft(false);
+    renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+    domFireEvent.click(await domScreen.findByRole("radio", { name: "Carta" }));
+    expect(await domScreen.findByText(/Pagamento carta simulato/)).toBeTruthy();
+    expect(domScreen.queryByRole("button", { name: "Inserisci carta di prova" })).toBeNull();
+    expect(domScreen.getByRole("link", { name: "Annulla" }).getAttribute("href")).toBe("/ordina/carrello");
+    const button = domScreen.getByRole("button", { name: simulation === "paid" ? "Simula pagamento" : "Simula rifiuto" });
+    await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    domFireEvent.click(button);
+    await domWaitFor(() => expect(fake.checkout).toHaveBeenCalledWith(expect.objectContaining({ simulation, method: "card" })));
+    expect(provider.confirmCardPayment).not.toHaveBeenCalled();
+  });
+
   it("conferma Satispay senza carta e non tratta il ritorno come prova di incasso", async () => {
     const fake = paymentFixture(false, true);
     seedDraft(false);

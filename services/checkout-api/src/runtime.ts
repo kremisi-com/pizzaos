@@ -79,7 +79,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       throw new Error("Configurazione del server MCP PizzaOS non valida.");
     }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
-    const onboarding = createRestaurantOnboarding({ pool, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
+    const onboarding = createRestaurantOnboarding({ pool, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
     const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
       let event: Stripe.Event;

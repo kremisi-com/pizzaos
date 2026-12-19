@@ -14,7 +14,7 @@ export interface IndividualCheckoutAttempt {
 export function createCheckoutAttempt(actorId: string, input: IndividualCheckout): IndividualCheckoutAttempt {
   return { key: input.idempotencyKey, actorId, input: {
     cart: copyIndividualCart(input.cart), fingerprint: input.fingerprint,
-    phone: input.phone, ...(input.wallet ? { wallet: input.wallet } : {}), method: input.method, idempotencyKey: input.idempotencyKey
+    phone: input.phone, ...(input.simulation ? { simulation: input.simulation } : {}), ...(input.wallet ? { wallet: input.wallet } : {}), method: input.method, idempotencyKey: input.idempotencyKey
   } };
 }
 
@@ -29,10 +29,12 @@ export function readCheckoutAttempt(storage: Pick<Storage, "getItem">): Individu
     || !("fingerprint" in input) || typeof input.fingerprint !== "string"
     || !("phone" in input) || typeof input.phone !== "string"
     || !("method" in input) || (input.method !== "cash" && input.method !== "card")
+    || ("simulation" in input && (input.method !== "card" || "wallet" in input || (input.simulation !== "paid" && input.simulation !== "declined")))
     || ("wallet" in input && (input.wallet !== "satispay" || input.method !== "card"))
     || !("idempotencyKey" in input) || input.idempotencyKey !== raw.key) return { key: raw.key };
   const attempt = createCheckoutAttempt(raw.actorId, {
     cart: input.cart, fingerprint: input.fingerprint, phone: input.phone,
+    ...("simulation" in input && (input.simulation === "paid" || input.simulation === "declined") ? { simulation: input.simulation } : {}),
     ...("wallet" in input ? { wallet: "satispay" as const } : {}), method: input.method, idempotencyKey: raw.key
   });
   if ("orderId" in raw && typeof raw.orderId === "string") attempt.orderId = raw.orderId;
