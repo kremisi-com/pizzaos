@@ -7,3 +7,4 @@ python-dateutil==4.0.0
 s3transfer==0.19.4
 tzdata==2026.6
 urllib3==2.8.1
+certifi==2026.11.20
