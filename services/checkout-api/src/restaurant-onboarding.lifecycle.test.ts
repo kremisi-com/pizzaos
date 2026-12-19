@@ -99,7 +99,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   let loseRenewalResponse = false;
   let accountLinkCreates = 0;
   const account = () => ({
-    object: "account", id: "acct_fixture", charges_enabled: allowCard, payouts_enabled: allowCard,
+    object: "account", type: "standard", id: "acct_fixture", charges_enabled: allowCard, payouts_enabled: allowCard,
     capabilities: { card_payments: allowCard ? "active" : "pending" }, details_submitted: true,
     requirements: { currently_due: [], pending_verification: allowCard ? [] : ["company.tax_id"] }
   });
@@ -210,9 +210,29 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   fake.get("/v1/invoices/in_draft", async () => draftInvoice);
   fake.get("/v1/invoices/in_expired", async () => expiredInvoice);
   fake.get("/v1/invoices/in_foreign", async () => foreignInvoice);
-  fake.post("/v1/accounts", async () => account());
+  const creates: string[] = [];
+  const capabilities: string[] = [];
+  let rejectCreate = true;
+  let uncertain = true;
+  fake.post("/v1/accounts", async (request, reply) => {
+    if (rejectCreate) return reply.status(400).send({ error: { type: "invalid_request_error", message: "Invalid" } });
+    creates.push(String(request.headers["idempotency-key"]));
+    if (uncertain) return reply.status(500).send({ error: { type: "api_error", message: "Uncertain" } });
+    expect(request.body).toBeInstanceOf(URLSearchParams);
+    expect(String(request.body)).toContain("capabilities%5Bcard_payments%5D%5Brequested%5D=true");
+    return account();
+  });
+  fake.post("/v1/accounts/acct_fixture/capabilities/satispay_payments", async (request, reply) => {
+    capabilities.push(String(request.body));
+    return reply.status(400).send({ error: { type: "invalid_request_error", message: "Unavailable" } });
+  });
+
+  fake.get("/v1/accounts/acct_other", async () => ({ ...account(), id: "acct_other" }));
   fake.get("/v1/accounts/acct_fixture", async () => account());
-  fake.post("/v1/account_links", async () => { accountLinkCreates++; return { url: "https://connect.stripe.com/setup/fixture" }; });
+  fake.post("/v1/account_links", async (_request, reply) => {
+    if (++accountLinkCreates === 1) return reply.status(400).send({ error: { type: "invalid_request_error", message: "Link" } });
+    return { url: "https://connect.stripe.com/setup/fixture" };
+  });
   const stripeBase = new URL(await fake.listen({ host: "127.0.0.1", port: 0 }));
   cleanup.push(() => fake.close());
   const stripe = new Stripe("sk_test_fixture", { host: stripeBase.hostname, port: Number(stripeBase.port), protocol: "http", maxNetworkRetries: 0 });
@@ -223,7 +243,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const ordering = createOrderingService({ repository, payments, superadminEmails: [superadmin.email] });
   const onboarding = createRestaurantOnboarding({ pool, stripe, repository, ordering, superadminEmails: [superadmin.email],
     orderingDomain: "example.test", configuration: { adminOrigin, priceId: "price_grow", connectClientId: "ca_fixture",
-      connectWebhookSecret: "whsec_fixture" } });
+      environment: "test", connectWebhookSecret: "whsec_fixture" } });
   const { port } = onboarding;
   const authenticate = async (request: FastifyRequest) =>
     [owner, collaborator, foreignOwner, superadmin].find(actor => actor.id === request.headers["x-test-actor"]) ?? null;
@@ -374,8 +394,29 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await expect(port.publish(superadmin, storeId, "la-pizzeria")).rejects.toMatchObject({ code: "revision_conflict" });
   await expect(port.connect(collaborator, storeId, "new")).rejects.toMatchObject({ code: "forbidden" });
 
+  await expect(port.connect(owner, storeId, "new")).rejects.toThrow("Invalid");
+  const refused = await Promise.allSettled([port.connect(owner, storeId, "new"), port.connect(owner, storeId, "new")]);
+  expect(refused.map(result => result.status)).toEqual(["rejected", "rejected"]);
+  rejectCreate = false;
+  const failed = new URL((await port.connect(owner, storeId, "existing")).url).searchParams.get("state") ?? "";
+  const failedToken = vi.spyOn(stripe.oauth, "token").mockResolvedValue({
+    livemode: false, stripe_user_id: "acct_missing", scope: "read_write"
+  });
+  await expect(onboarding.callback(owner, failed, "ac_failed")).rejects.toThrow();
+  await expect(onboarding.callback(owner, failed, "ac_failed")).rejects.toMatchObject({ code: "forbidden" });
+  expect(failedToken).toHaveBeenCalledTimes(1);
+  failedToken.mockRestore();
+  await expect(port.connect(owner, storeId, "new")).rejects.toThrow("Uncertain");
+  await expect(port.connect(owner, storeId, "existing")).rejects.toMatchObject({ code: "service_unavailable" });
+  await pool.query("UPDATE pizzaos_restaurant_onboarding SET oauth_expires_at=now()-interval '1 minute' WHERE store_id=$1", [storeId]);
+  await expect(port.connect(owner, storeId, "new")).rejects.toMatchObject({ code: "service_unavailable" });
+  await pool.query("UPDATE pizzaos_restaurant_onboarding SET oauth_expires_at=now()+interval '22 hours' WHERE store_id=$1", [storeId]);
+  uncertain = false;
+  await expect(port.connect(owner, storeId, "new")).rejects.toThrow("Link");
+  expect((await port.store(owner, storeId)).connectStatus).toBe("verifying");
   await expect(port.connect(owner, storeId, "new")).resolves.toEqual({ url: "https://connect.stripe.com/setup/fixture" });
-  await port.connect(owner, storeId, "new");
+  expect(creates).toEqual([expect.stringMatching(/^pizzaos-connect-account:/), creates[0]]);
+  expect(capabilities).toEqual(["requested=true"]);
   expect(accountLinkCreates).toBe(2);
   const authorization = new URL((await port.connect(owner, storeId, "existing")).url);
   expect(authorization.searchParams.get("client_id")).toBe("ca_fixture");
@@ -388,6 +429,9 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await expect(onboarding.callback(owner, state, "ac_fixture")).resolves.toBe(`/operazioni/integrazioni?sede=${storeId}`);
   await expect(onboarding.callback(owner, state, "ac_fixture")).rejects.toMatchObject({ code: "forbidden" });
   expect(exchange).toHaveBeenCalledTimes(1);
+  const replacement = new URL((await port.connect(owner, storeId, "existing")).url).searchParams.get("state") ?? "";
+  exchange.mockResolvedValueOnce({ livemode: false, stripe_user_id: "acct_other", scope: "read_write" });
+  await expect(onboarding.callback(owner, replacement, "ac_other")).rejects.toMatchObject({ code: "revision_conflict" });
   expect((await port.store(owner, storeId)).connectStatus).toBe("verifying");
   allowCard = true;
   await onboarding.connectWebhook(stripeEvent("account.updated", account(), now, true));

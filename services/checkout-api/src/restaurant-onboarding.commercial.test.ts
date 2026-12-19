@@ -27,7 +27,7 @@ it("sospende al termine esatto della tolleranza e richiede il conguaglio prima d
     adopting_existing_store: false, customer_id: null, checkout_id: null, subscription_id: null,
     subscription_status: "active", renews: true, period_ends_at: end, first_failure_at: null,
     billing_allowed_until: until, delinquent_invoice_id: null, paid_initial: true, connect_account_id: null,
-    connect_ready: false, connect_status: "not_connected", oauth_expires_at: null, published_at: null,
+    connect_ready: false, connect_status: "not_connected", oauth_state: null, oauth_expires_at: null, published_at: null,
     commercial: { ...terms, method: "wire" }
   };
   const latePayment = addMonths(end, 2);

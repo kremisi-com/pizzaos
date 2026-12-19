@@ -128,7 +128,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       const timestamp = Math.floor(Date.now() / 1000);
       const periodEnd = Math.max(timestamp, Math.floor(now.getTime() / 1000)) + 30 * 86400;
       const configuration = { adminOrigin: origin, priceId: "price_Grow", connectClientId: "ca_Connect",
-        connectWebhookSecret: "whsec_Connect" };
+        environment: "test" as const, connectWebhookSecret: "whsec_Connect" };
       const metadata = { pizzaosRegistration: signup };
       const subscription = {
         id: subscriptionId, object: "subscription", customer: customerId, status: "incomplete", current_period_end: periodEnd, cancel_at_period_end: false,
@@ -153,7 +153,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
         checkout: { sessions: { list: vi.fn(async () => ({ data: createSession.mock.calls.length ? [session] : [] })), create: createSession } },
         invoices: { retrieve: vi.fn(async () => firstInvoice) },
         subscriptions: { retrieve: vi.fn(async () => ({ ...subscription, latest_invoice: firstInvoice.id })) },
-        accounts: { create: vi.fn(async () => account), retrieve: vi.fn(async () => account) },
+        accounts: { updateCapability: vi.fn(), create: vi.fn(async () => account), retrieve: vi.fn(async () => account) },
         accountLinks: { create: vi.fn(async () => ({ url: "https://connect.stripe.com/setup/adopted" })) }
       } as unknown as Stripe;
       const event = (type: string, object: object, accountId?: string): Stripe.Event => ({
@@ -194,7 +194,19 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       expect(await port.store(legacyOwner, adoptedStore)).toMatchObject({ billingStatus: "pending", publishedAt: null });
       await expect(reserve("cash")).resolves.toMatchObject({ order: { storeId: adoptedStore, payment: "cash_due" } });
 
-      await port.connect(legacyOwner, adoptedStore, "new");
+      if (first === "Connect") {
+        const url = new URL((await port.connect(legacyOwner, adoptedStore, "existing")).url);
+        Object.assign(account, { type: "standard" });
+        Object.assign(stripe, { oauth: { token: async () => ({ stripe_user_id: adoptionAccount, livemode: false, scope: "read_write" }) } });
+        await onboarding.callback(legacyOwner, url.searchParams.get("state") ?? "", "ac_existing");
+        expect(stripe.accounts.create).not.toHaveBeenCalled();
+        expect(stripe.accounts.updateCapability).not.toHaveBeenCalled();
+      } else {
+        const attempts = await Promise.allSettled([port.connect(legacyOwner, adoptedStore, "new"), port.connect(legacyOwner, adoptedStore, "new")]);
+        expect(attempts).toContainEqual({ status: "fulfilled", value: { url: "https://connect.stripe.com/setup/adopted" } });
+        expect(stripe.accounts.create).toHaveBeenCalledTimes(1);
+        expect(stripe.accounts.updateCapability).toHaveBeenCalledWith(adoptionAccount, "satispay_payments", { requested: true }, expect.anything());
+      }
       const confirmPayment = async () => {
         subscription.status = "active";
         firstInvoice.status = "paid";

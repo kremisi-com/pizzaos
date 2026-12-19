@@ -36,10 +36,20 @@ async function saveAccount(connection: PoolClient, row: RegistrationRow, account
   }
 }
 
+const creationWindow = 23 * 60 * 60 * 1000;
+const firstAttemptLease = 30_000; // Longer than the transaction timeout.
+
 export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuration: RestaurantStripeConfiguration | undefined, integrations?: PlatformIntegrationService) {
   function configured() {
     if (!configuration) throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
     return configuration;
+  }
+
+  async function lockStore(connection: PoolClient, actor: IndividualActor, storeId: string) {
+    const row = await registrationBy(connection, "store_id", storeId);
+    if (!row?.provisioned || row.owner_id !== actor.id) throw new OrderingError("forbidden", "Solo il titolare può collegare Stripe.");
+    if (row.connect_ready) throw new OrderingError("revision_conflict", "Il conto Stripe è già operativo.");
+    return row;
   }
 
   return {
@@ -47,10 +57,14 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
       const { adminOrigin, connectClientId } = configured();
       await integrations?.admit("stripe", `connect:${actor.id}:${storeId}:${mode}`);
       const path = `${adminOrigin}${integrationPath(storeId)}`;
-      return inTransaction(pool, async connection => {
-        const row = await registrationBy(connection, "store_id", storeId);
-        if (!row?.provisioned || row.owner_id !== actor.id) throw new OrderingError("forbidden", "Solo il titolare può collegare Stripe.");
-        if (row.connect_ready) throw new OrderingError("revision_conflict", "Il conto Stripe è già operativo.");
+      const attempt = `create:${randomBytes(24).toString("hex")}`;
+      const start = await inTransaction(pool, async connection => {
+        const row = await lockStore(connection, actor, storeId);
+        // A creation reservation cannot match a SHA-256 OAuth state.
+        const creating = row.oauth_state?.startsWith("create:");
+        if (creating && (mode !== "new" || !row.oauth_expires_at || row.oauth_expires_at <= new Date())) {
+          throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
+        }
         if (mode === "existing") {
           const nonce = randomBytes(32).toString("base64url");
           await connection.query(`UPDATE pizzaos_restaurant_onboarding SET oauth_state=$2,oauth_expires_at=now()+interval '15 minutes'
@@ -62,24 +76,68 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
           }).toString();
           return { url: url.toString() };
         }
-        const account = row.connect_account_id ? await stripe.accounts.retrieve(row.connect_account_id) : await stripe.accounts.create({
-          email: row.owner_email, country: "IT",
-          controller: { losses: { payments: "stripe" }, fees: { payer: "account" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
-          capabilities: { card_payments: { requested: true } },
-          business_profile: { name: row.details.restaurantName },
-          metadata: { pizzaosRegistration: row.id }
-        }, { idempotencyKey: `pizzaos-connect-account:${row.id}` });
-        await saveAccount(connection, row, account);
-        const link = await stripe.accountLinks.create({ account: account.id, type: "account_onboarding", refresh_url: path, return_url: path });
-        return { url: link.url };
+        if (!row.connect_account_id && !creating) {
+          await connection.query(`UPDATE pizzaos_restaurant_onboarding SET oauth_state=$2,oauth_expires_at=clock_timestamp()+$3 * interval '1 millisecond'
+            WHERE id=$1`, [row.id, attempt, creationWindow]);
+        }
+        return { registration: row.id, reservation: creating ? row.oauth_state : attempt };
       });
+      if (start.url) return { url: start.url };
+      const result = await inTransaction(pool, async connection => {
+        const row = await lockStore(connection, actor, storeId);
+        const { rows: [clock] } = await connection.query<{ now: Date }>("SELECT clock_timestamp() AS now");
+        const remaining = (row.oauth_expires_at?.getTime() ?? 0) - clock.now.getTime();
+        const first = row.oauth_state === attempt;
+        const firstWindow = remaining > creationWindow - firstAttemptLease;
+        // Only the original request can rule out a prior ambiguous create.
+        if (row.id !== start.registration || (!row.connect_account_id &&
+          (row.oauth_state !== start.reservation || remaining <= 0 || first !== firstWindow))) {
+          throw new OrderingError("service_unavailable", "Collegamento Stripe non disponibile.");
+        }
+        let account: Stripe.Account;
+        if (row.connect_account_id) account = await stripe.accounts.retrieve(row.connect_account_id);
+        else {
+          try {
+            account = await stripe.accounts.create({
+              email: row.owner_email, country: "IT",
+              controller: { losses: { payments: "stripe" }, fees: { payer: "account" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
+              capabilities: { card_payments: { requested: true } },
+              business_profile: { name: row.details.restaurantName },
+              metadata: { pizzaosRegistration: row.id }
+            }, { idempotencyKey: `pizzaos-connect-account:${row.id}` });
+          } catch (error) {
+            if (!first || !(error instanceof Stripe.errors.StripeInvalidRequestError)
+              || error.statusCode !== 400) throw error;
+            await connection.query("UPDATE pizzaos_restaurant_onboarding SET oauth_state=NULL,oauth_expires_at=NULL WHERE id=$1", [row.id]);
+            return { error };
+          }
+        }
+        if (!row.connect_account_id && configuration?.environment === "test") {
+          // Keep the account creation payload stable for retries. Acacia's SDK
+          // accepts capability IDs here even when absent from AccountCreateParams.
+          try {
+            await stripe.accounts.updateCapability(account.id, "satispay_payments", { requested: true },
+              { idempotencyKey: `pizzaos-connect-satispay:${row.id}`, timeout: 3000, maxNetworkRetries: 0 });
+          } catch (error) {
+            // Satispay is optional. Checkout independently checks its actual status.
+            if (!(error instanceof Stripe.errors.StripeError)) throw error;
+          }
+        }
+        await saveAccount(connection, row, account);
+        return { accountId: account.id };
+      });
+      if (result.error) throw result.error;
+      const link = await stripe.accountLinks.create({ account: result.accountId, type: "account_onboarding", refresh_url: path, return_url: path });
+      return { url: link.url };
     },
     async callback(actor: IndividualActor, state: string, code?: string): Promise<string> {
       configured();
       if (!/^[\w-]{43}$/.test(state) || (code !== undefined && (!code.startsWith("ac_") || code.length > 200))) {
         throw new OrderingError("invalid_input", "Autorizzazione Stripe non valida.");
       }
-      return inTransaction(pool, async connection => {
+      // Commit consumption before exchange. Reusing an OAuth code revokes access.
+      const exchange = `exchange:${hash(state)}`;
+      const interrupted = await inTransaction(pool, async connection => {
         const row = await registrationBy(connection, "oauth_state", hash(state));
         if (!row || row.owner_id !== actor.id || !row.oauth_expires_at || row.oauth_expires_at <= new Date()) {
           throw new OrderingError("forbidden", "Autorizzazione Stripe scaduta. Riapri Integrazioni per riprovare.");
@@ -88,11 +146,24 @@ export function createRestaurantConnect(pool: Pool, stripe: Stripe, configuratio
           await connection.query("UPDATE pizzaos_restaurant_onboarding SET oauth_state=NULL,oauth_expires_at=NULL WHERE id=$1", [row.id]);
           return `${integrationPath(row.store_id)}&stripe=interrotto`;
         }
-        const authorization = await stripe.oauth.token({ grant_type: "authorization_code", code });
+        await connection.query("UPDATE pizzaos_restaurant_onboarding SET oauth_state=$2 WHERE id=$1", [row.id, exchange]);
+        return null;
+      });
+      if (interrupted) return interrupted;
+      return inTransaction(pool, async connection => {
+        const row = await registrationBy(connection, "oauth_state", exchange);
+        if (!row?.provisioned || row.owner_id !== actor.id || row.connect_ready || !row.oauth_expires_at || row.oauth_expires_at <= new Date() || !code) {
+          throw new OrderingError("forbidden", "Autorizzazione Stripe scaduta. Riapri Integrazioni per riprovare.");
+        }
+        const authorization = await stripe.oauth.token({ grant_type: "authorization_code", code }, { maxNetworkRetries: 0 });
         if (!authorization.stripe_user_id || authorization.livemode !== (configuration?.environment === "production") || authorization.scope !== "read_write") {
           throw new OrderingError("invalid_input", "Il conto Stripe non è idoneo. Verifica ambiente e permessi.");
         }
-        await saveAccount(connection, row, await stripe.accounts.retrieve(authorization.stripe_user_id));
+        const account = await stripe.accounts.retrieve(authorization.stripe_user_id);
+        if (account.id !== authorization.stripe_user_id || account.type !== "standard") {
+          throw new OrderingError("invalid_input", "Il conto Stripe non è idoneo. Verifica ambiente e permessi.");
+        }
+        await saveAccount(connection, row, account);
         return integrationPath(row.store_id);
       });
     },
