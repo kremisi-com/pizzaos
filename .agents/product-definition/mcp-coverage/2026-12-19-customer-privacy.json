@@ -81,7 +81,7 @@
         },
         {
           "path": "services/checkout-api/src/database-schema/contract.ts",
-          "digest": "6c1c77523a9344a569c24270665aea1032941405d0f0c0cc561fc3c05ba611ba"
+          "digest": "e4d060de910f22f1095ed75c867f8f36e40a5b6070cc33b294ed788cf6deb09f"
         },
         {
           "path": "services/checkout-api/src/delivery-address-autocomplete.ts",
