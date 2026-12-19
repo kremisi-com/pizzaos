@@ -77,7 +77,22 @@ Il vecchio piano di attesa del reset Free è [archiviato](../../.agents/archive/
 
 Correlare errori con la [diagnostica](observability.md). Un pagamento incerto si recupera sullo stesso tentativo; un rimborso fallito si ritenta dalla gestione ordine; email e job automatici non autorizzano duplicazioni manuali. Un conflitto configurazione richiede rilettura e revisione della bozza.
 
-Backup con ripristino provato, retention, alert recapitati, supporto e D16/D31 restano criteri aperti prima dell'uso commerciale. Il ripristino della connessione dopo una quota non è una prova di ripristino da backup.
+### T021 e T022
+
+Andrea è il referente tecnico per il primo servizio. Riceve regolarmente le email Sentry del team Kremisi. Restano le regole esistenti per errori nuovi, regressioni e alta priorità. La finestra di 30 minuti della regola per nuovi errori e regressioni limita le ripetizioni. Nessun nuovo monitor o controllo periodico su Neon. Un fermo totale o un ordine bloccato senza eccezioni possono passare inosservati.
+
+**Prima del servizio (T021)**. Confermare con la sede chi contattare, la copertura del turno e come fermare e riaprire gli ordini online. Verificare che Andrea possa consultare posta, Sentry, log e workflow Vercel dell’API e consumi Neon. Controllare ambiente, versione, destinatari, soglie e quote, inclusi i limiti di spesa e i periodi di attività inattesa del database dai contatori del provider. Verificare i 30 giorni previsti per la diagnostica e i metadati raccolti. Annotare le verifiche mancanti prima dell’apertura.
+
+**Durante il servizio**
+
+1. Prendere in carico anche le segnalazioni della sede senza attendere un’email. Annotare ora, ambiente e funzione coinvolta. Aprire l’evento Sentry se presente, controllare release, operazione e codice. Cercare nei log API per orario e `requestId` quando disponibile. Per un job consultare anche il relativo run. Tenere separati test e produzione.
+2. Verificare dal client e dall’admin cosa funziona e quali ordini la sede vede. Se ordini o incassi sono incerti, chiamare subito la sede, concordare la sospensione dei nuovi ordini online e confermarne l’effetto prima di accettare richieste alternative. Controllare gli ordini già acquisiti prima di trascriverli o prepararli di nuovo.
+3. Per indisponibilità controllare il rilascio Vercel, lo stato e le quote Neon. Un `/health` positivo da solo non prova l’accesso agli ordini. Per i pagamenti confrontare l’ordine con lo stesso tentativo nel conto Stripe corretto. Evitare nuovi addebiti o rimborsi finché l’esito è incerto. Per notifiche o job fermi verificare coda, scadenza, tentativi e stato canonico con la sede. Non rilanciare alla cieca né modificare il database a mano.
+4. Se il problema persiste, mantenere la sede informata e coinvolgere il supporto del servizio interessato con i soli riferimenti tecnici necessari. Prima della riapertura verificare il percorso coinvolto, riconciliare ordini, incassi e invii pendenti e ottenere conferma dalla sede. Registrare orari, impatto, intervento, esito e attività residue, senza contatti, note, dati di pagamento, credenziali o payload. Chiudere la segnalazione solo dopo la verifica.
+
+**Prova ancora da eseguire (T022)**. In test con dati fittizi seguire la [prova controllata](observability.md) e verificare che l’evento possa attivare la regola (nuovo errore o regressione fuori dalla finestra di deduplica). Andrea verifica email, ambiente e versione, ritrova l’errore nei log del processo che lo ha generato e simula con la sede presa in carico, intervento e ripristino. La prova locale da sola non verifica i log Vercel. Registrare SHA, orari di emissione, ricezione, presa in carico e recupero, verifica di assenza di dati personali ed eventuali lacune. Se manca un passaggio, lasciare aperta la prova. Il recapito abituale e le prove storiche non attestano questa esercitazione.
+
+Backup con ripristino provato, retention, prova di intervento, supporto e D16/D31 restano criteri aperti prima dell'uso commerciale. Il ripristino della connessione dopo una quota non è una prova di ripristino da backup.
 
 ## Writer per entità
 
