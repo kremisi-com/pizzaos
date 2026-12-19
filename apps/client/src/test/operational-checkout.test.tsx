@@ -101,12 +101,21 @@ describe("checkout operativo con verifica implicita", () => {
   beforeEach(() => { cleanupDom(); window.localStorage.clear(); vi.clearAllMocks(); });
   afterEach(() => cleanupDom());
 
+  it("mostra l’informativa della sede per il carrello del pilota", async () => {
+    const fake = checkoutFixture();
+    fake.state.catalog.id = "verifica-online";
+    await openCheckout(fake, { ...cart, storeId: fake.state.catalog.id });
+    expect(await domScreen.findByRole("link", { name: "Privacy La Pizza Speciale" })).toBeTruthy();
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
   it("aggiorna automaticamente il totale completo senza creare ordini", async () => {
     const fake = checkoutFixture();
     await openCheckout(fake); await ready();
     expect(domScreen.queryByRole("button", { name: /Verifica disponibilità|Verifica totale/ })).toBeNull();
     expect(domScreen.getAllByText(/19,00\s*€/).length).toBeGreaterThan(0);
     expect(fake.quote).toHaveBeenCalledWith(cart);
+    expect(domScreen.getByRole("link", { name: "Privacy Policy PizzaOS" }).getAttribute("href")).toBe("/privacy/pizzaos.pdf");
     expect(fake.checkout).not.toHaveBeenCalled();
   });
 

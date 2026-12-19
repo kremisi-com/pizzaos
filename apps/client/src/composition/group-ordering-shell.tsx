@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PersistentGroupScreen } from "../features/group-order/components/persistent-group-screen";
@@ -84,6 +85,7 @@ export function GroupOrderingShell({ groupId, storefront }: { groupId?: string; 
   if (confirmation) return <main className={styles.page}>
     <span className={styles.eyebrow}>Gruppo</span><h1>{confirmation.group.name}</h1>
     <p>Le tue scelte verranno aggiunte al gruppo. Quantità, personalizzazioni e note saranno conservate.</p>
+    <PrivacyLinks storeId={confirmation.group.storeId} />
     {confirmation.review && <TransferPriceChanges prices={confirmation.review.prices} />}
     <button type="button" disabled={busy || confirmation.review?.prices.some(price => price.after === null)} onClick={() => setConfirmed(confirmation)}>Entra nel gruppo</button>
     <a className={styles.backLink} href="/ordina">Resta nel carrello</a>

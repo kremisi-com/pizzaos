@@ -12,7 +12,7 @@ function fixture() {
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path === `${base}/session`) return response({ actor: { id: "alice", name: "Alice", email: "alice@example.test" }, superadmin: false, storeIds: [] });
-    if (path === `${base}/stores`) return response([{ id: "store-a", name: "Sede Centro" }, { id: "store-b", name: "Sede Nord" }]);
+    if (path === `${base}/stores`) return response([{ id: "store-a", name: "Sede Centro" }, { id: "verifica-online", name: "Sede Nord" }]);
     if (path === `${base}/customer-profile`) {
       if (init?.method === "PATCH") {
         if (state.failSave) return response({ code: "service_unavailable", message: "Salvataggio telefono non disponibile. Riprova." }, 503);
@@ -25,7 +25,7 @@ function fixture() {
     if (path.endsWith("/customer-coupons") || path.endsWith("/customer-plans") || path.endsWith("/offers/awards")) return response([]);
     if (path.endsWith("/customer-membership")) return response(null);
     if (path.endsWith("/customer-communications")) return response({ email: false, push: false });
-    if (/\/stores\/store-[ab]\/loyalty$/.test(path)) return response({ storeId: path.includes("store-b") ? "store-b" : "store-a", program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
+    if (/\/stores\/(store-a|verifica-online)\/loyalty$/.test(path)) return response({ storeId: path.includes("verifica-online") ? "verifica-online" : "store-a", program, balancePoints: 170, heldPoints: 20, availablePoints: 150, movements: [] });
     throw new Error(`Unexpected request: ${path}`);
   });
   vi.stubGlobal("fetch", fetcher);
@@ -36,15 +36,17 @@ afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); window.localStorage.clear
 describe("profilo contatto e fedeltà: contratto indipendente", () => {
   it("nasconde le preferenze e conserva il logout, legge il telefono salvato e il wallet della sede richiesta", async () => {
     const f = fixture();
-    window.history.replaceState(null, "", "/ordina/profilo?sede=store-b");
+    window.history.replaceState(null, "", "/ordina/profilo?sede=verifica-online");
     renderDom(<FoodProfileShell />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Telefono/ }).value).toBe("3331111111"));
+    expect(await screen.findByRole("link", { name: "Privacy La Pizza Speciale" })).toBeTruthy();
     expect(screen.queryByText("Preferenze alimentari")).toBeNull();
+    expect(screen.getByRole("link", { name: "Privacy Policy PizzaOS" }).getAttribute("href")).toBe("/privacy/pizzaos.pdf");
     expect(screen.getByRole("button", { name: "Effettua il log out" })).toBeTruthy();
     expect(screen.getAllByText("Saldo punti").length).toBeGreaterThan(0);
     expect(screen.getByText("Punti impegnati")).toBeTruthy();
     expect(screen.getByText("Punti disponibili")).toBeTruthy();
-    expect(f.fetcher.mock.calls.some(([path]) => String(path) === `${base}/stores/store-b/loyalty`)).toBe(true);
+    expect(f.fetcher.mock.calls.some(([path]) => String(path) === `${base}/stores/verifica-online/loyalty`)).toBe(true);
     expect(screen.queryByLabelText("Codici coupon")).toBeNull();
   });
 

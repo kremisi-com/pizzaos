@@ -6,6 +6,22 @@ const adminOrigin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:3302"
 const demoPassword = "session-demo-browser-password";
 const surfaces = [{ name: "client", origin: clientOrigin }, { name: "admin", origin: adminOrigin }];
 
+test("informative pubbliche senza autenticazione e accesso generico senza sede", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${clientOrigin}/accesso`);
+  const policy = page.getByRole("link", { name: "Privacy Policy PizzaOS" });
+  await expect(policy).toHaveAttribute("href", "/privacy/pizzaos.pdf");
+  await expect(policy).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "Privacy La Pizza Speciale" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (const name of ["pizzaos", "la-pizza-speciale"]) {
+    const response = await request.get(`${clientOrigin}/privacy/${name}.pdf`, { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/pdf");
+    expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  }
+});
+
 async function signInDemo(page: Page, origin: string) {
   await page.goto(`${origin}/poc`);
   await expect(page.getByRole("heading", { name: "Accedi alla demo PizzaOS" })).toBeVisible();

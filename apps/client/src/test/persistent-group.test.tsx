@@ -49,6 +49,16 @@ function ports(group: GroupSnapshot = initial) {
 }
 
 describe("carrello condiviso persistente", () => {
+  it("associa il PDF al gruppo della sede pilota", async () => {
+    const { api, individualApi } = ports({ ...initial, storeId: "verifica-online" });
+    const venue = { ...store, id: "verifica-online" };
+    vi.mocked(individualApi.catalog).mockResolvedValue(venue);
+    vi.mocked(individualApi.stores).mockResolvedValue([venue]);
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    expect(await screen.findByRole("link", { name: "Privacy La Pizza Speciale" })).toBeTruthy();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
   it("verifica il prezzo del primo prodotto anche se il gruppo vuoto espone già lo stato prezzi", async () => {
     const empty: GroupSnapshot = { ...initial,
       participants: initial.participants.map(person => ({ ...person, lines: [] })),
@@ -94,6 +104,7 @@ describe("carrello condiviso persistente", () => {
     expect(correction.getAttribute("href")).toBe("/ordina/carrello");
     expect(screen.queryByRole("button", { name: "Riprova caricamento" })).toBeNull();
     expect(screen.getByRole("button", { name: "Conferma e invia ordine" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("link", { name: "Privacy Policy PizzaOS" }).getAttribute("href")).toBe("/privacy/pizzaos.pdf");
     expect(api.quote).toHaveBeenCalledTimes(1);
     expect(api.replaceLines).not.toHaveBeenCalled();
     expect(api.checkout).not.toHaveBeenCalled();
