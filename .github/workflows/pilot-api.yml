@@ -92,7 +92,7 @@ jobs:
       - if: inputs.scope == 'full'
         run: pnpm --filter @pizzaos/checkout-api schema:contract:check
       - if: inputs.verified == ''
-        run: node --test scripts/change-scope.test.mjs scripts/verified-run.test.mjs scripts/pilot-release.test.mjs scripts/pilot-online.test.mjs scripts/pilot-frontend-build-dry-run.test.mjs
+        run: node --test scripts/change-scope.test.mjs scripts/verified-run.test.mjs scripts/release-isolation.test.mjs scripts/pilot-release.test.mjs scripts/pilot-online.test.mjs scripts/pilot-frontend-build-dry-run.test.mjs
       - if: inputs.scope == 'full'
         name: Installa lo schema della fixture PostgreSQL vuota
         run: pnpm --filter @pizzaos/checkout-api migrate

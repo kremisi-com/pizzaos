@@ -18,6 +18,7 @@ env:
   PIZZAOS_EXPECTED_DATABASE_HOST: ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech
   PIZZAOS_EXPECTED_DATABASE_NAME: pizzaos_test
   PIZZAOS_EXPECTED_ENVIRONMENT: test
+  PIZZAOS_RELEASE_TARGET: pilot
 
 jobs:
   changes:

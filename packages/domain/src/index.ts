@@ -1,3 +1,4 @@
+export * from "./release-target";
 export * from "./measure";
 export * from "./model";
 export * from "./client-api-contracts";

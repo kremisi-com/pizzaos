@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/src/features/showcase/destinations.ts",
+          "digest": "4c522ebb9c910423a08e78f3cb55b47457d260aaf1a6592657ee0bdd6551ed10"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "2e31d0e20ebb75351aea6c54cffe4e53c04e994ac2356416b8d3a2850b341710"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "7260e0bb3f30019e6e3b7b97b8e6f5f423efa2f3f8e5c3657b0666f41d84a212"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "7605fd378d129b6dea4809af6cb9c8768df8d2e45744f8729a8cf413556fbac1"
+        },
+        {
+          "path": "packages/domain/src/release-target.ts",
+          "digest": "3abe0e4843e175f3a87c89bf960272272ddec20ce60cdfc8de04797d450fe6b8"
+        }
+      ],
+      "coverage": "deferred",
+      "reason": "Il target dipende dal deploy verificato. La registrazione pubblica e il controllo della pipeline non sono azioni MCP di un operatore.",
+      "feature": "T024 - isolamento dei rilasci e origini landing"
+    }
+  ]
+}

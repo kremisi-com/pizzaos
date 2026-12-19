@@ -36,7 +36,7 @@ type Props = {
   preview: boolean;
   catalog: boolean;
   comparison?: boolean;
-  origins: { admin: string; client: string };
+  origins: { admin: string; client: string; registration: string; cms: string };
   attribution: SiteAttribution;
   seed: string;
   campaignQuery?: string;
@@ -65,14 +65,14 @@ export function Showcase({
       const receive = (e: MessageEvent) => {
         if (
           e.source === window.parent &&
-          e.origin === origins.admin &&
+          e.origin === origins.cms &&
           e.data?.type === "pizzaos:preview" &&
           Array.isArray(e.data.content?.sections)
         )
           setDraft(e.data.content);
       };
       window.addEventListener("message", receive);
-      window.parent.postMessage({ type: "pizzaos:ready" }, origins.admin);
+      window.parent.postMessage({ type: "pizzaos:ready" }, origins.cms);
       return () => window.removeEventListener("message", receive);
     }
     if (!counted.current && attribution.assignments.length) {
@@ -84,7 +84,7 @@ export function Showcase({
         (location.protocol === "https:" ? "; Secure" : "");
       record("view", attribution);
     }
-  }, [preview, origins.admin, attribution, seed, catalog]);
+  }, [preview, origins.cms, attribution, seed, catalog]);
 
   const data = draft ?? content;
   const { contact, plans } = data;
@@ -123,7 +123,7 @@ export function Showcase({
     return (
       <a
         className="action"
-        href={origins.admin + "/registrazione?" + query}
+        href={origins.registration + "/registrazione?" + query}
         onClick={() => click(cta, plan.id)}
       >
         {label}
@@ -138,6 +138,16 @@ export function Showcase({
         : s.id === "catalog"
           ? "Esplora tutte le funzionalità"
           : trial);
+    if (s.href && URL.canParse(s.href, origins.registration)) {
+      const url = new URL(s.href, origins.registration);
+      const path = url.pathname.replace(/%([a-f0-9]{2})/gi, (_, hex: string) =>
+        String.fromCharCode(parseInt(hex, 16)),
+      );
+      if (/^\/+registrazione\/*$/i.test(path)) {
+        const plan = plans.find((item) => item.id === url.searchParams.get("plan"));
+        return subscribe(plan ?? first, s.id, label);
+      }
+    }
     if (s.href || s.id === "catalog")
       return (
         <a
