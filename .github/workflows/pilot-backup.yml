@@ -1,0 +1,39 @@
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * *'
+      timezone: Europe/Rome
+    - cron: '17 6 * * *'
+      timezone: Europe/Rome
+permissions:
+  contents: read
+concurrency:
+  group: pilot-backup
+  queue: max
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.PILOT_BACKUP_ENABLED == 'true'
+    environment: Production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash scripts/pilot-backup/setup.sh
+      - if: github.event.schedule != '17 6 * * *'
+        run: python scripts/pilot-backup/backup.py
+        env:
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
+          PIZZAOS_MIGRATION_DATABASE_URL: ${{ secrets.PIZZAOS_MIGRATION_DATABASE_URL }}
+          BACKUP_RECIPIENT: ${{ secrets.BACKUP_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      - if: github.event.schedule == '17 6 * * *'
+        run: python scripts/pilot-backup/backup.py --check
+        env:
+          BACKUP_START: ${{ vars.BACKUP_START }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
