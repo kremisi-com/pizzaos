@@ -133,3 +133,9 @@ Checkout API avvia il conteggio per gli account privi di storico affidabile dall
 [Test PostgreSQL](../../../services/checkout-api/src/retention/maintenance.test.ts). Il percorso SMTP è provato con un simulatore. Restano separati l’esame marketing, i termini delle prove di consenso, i trattamenti esterni e i test di ripristino.
 
 Il [backup del pilota](../../../scripts/pilot-backup/README.md) è cifrato e ha scadenza a 14 giorni. Il ripristino di prova resta isolato. Senza evidenza di sospensioni, cancellazioni e revoche successive è vietata la riapertura. Una richiesta per un vecchio account non si estende al nuovo account con lo stesso indirizzo. [Prove](../../../scripts/pilot-backup/test_rehearsal.py).
+
+## Informative clienti
+
+Prima dell’accesso cliente e nel profilo è disponibile il PDF generale PizzaOS. La sede selezionata determina l’eventuale documento locale. Nel pilota La Pizza Speciale corrisponde a verifica-online. Nessuna corrispondenza per nome, indirizzo digitato o sede di un’altra scheda. Se manca una sede riconosciuta resta disponibile il documento generale. Un cambio sede aggiorna i link senza richiedere un consenso e senza modificare il profilo.
+
+Le informative devono aprirsi senza sessione, in una nuova scheda e senza trasmettere il referrer. Verificare che siano raggiungibili prima della conferma degli ordini individuali e di gruppo e che i documenti non siano scambiati. I PDF pubblicati appartengono al client. Per una nuova sede verificare la titolarità del documento e la corrispondenza dell’identificativo prima di aggiungerla.

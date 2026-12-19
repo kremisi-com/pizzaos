@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import type { CustomerMembership, IndividualActor, IndividualSession, IndividualStore, LoyaltyWallet } from "@pizzaos/domain";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -81,6 +82,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       if (communicationsPending && !window.confirm("Le preferenze della sede non sono ancora salvate. Cambiare sede e lasciare le modifiche locali?")) return;
       setStoreId(event.target.value); setMembership(null); setWallet(null); setCommunicationsPending(false);
     }}>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
+    <PrivacyLinks storeId={selectedStore?.id} />
     {storeName && <p className={styles.storeName}>{storeName}</p>}
     {storeError && <><p role="alert">{storeError}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento pizzeria</button></>}
     {storeId && <div className={styles.summary}>

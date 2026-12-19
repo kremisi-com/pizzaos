@@ -1,5 +1,6 @@
 "use client";
 
+import { PrivacyLinks } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import type { CustomerContactApi, IndividualApi, PhoneVerificationApi, PhoneVerificationChannel } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +74,7 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
 
   return <div className={styles.page}><section className={styles.card}>
     <h1>Telefono per l&apos;ordine</h1>
+    <PrivacyLinks />
     {state === "loading" && <PizzaLoading compact label="Caricamento telefono…" />}
     {state === "guest" && <a href={`/accesso?ritorno=${encodeURIComponent(returnTo)}`}>Accedi e continua</a>}
     {state === "missing" && <>
