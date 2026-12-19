@@ -12,7 +12,7 @@ import type { JobOutcome } from "../jobs/contract";
 import { orderingSelectionError } from "../ordering-selection";
 import { selectionAt } from "../ordering-scope";
 export type { OperationalEmailMessage, OperationalEmailSender, OperationalEmailOptions, OperationalEmailService } from "./contract";
-export { createSmtpOperationalEmailSender, readOperationalEmailConfiguration } from "./smtp";
+export { createSmtpOperationalEmailSender, readOperationalEmailConfiguration, EmailNotSubmittedError } from "./smtp";
 interface RecordEntry extends OperationalEmailDelivery {
   excludesOrderNotes?: true;
   storeId: string; key: string; sequence: number; subject: string; text: string; messageId: string;

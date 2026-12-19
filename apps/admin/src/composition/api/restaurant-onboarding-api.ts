@@ -55,6 +55,8 @@ export const restaurantOnboardingApi = {
   trialCheckout: (storeId: string, revision: string) =>
     request<{ url: string }>(`${storePath(storeId)}/commercial/checkout`, "POST", { revision }),
   checkout: () => request<{ url: string }>("/registration/checkout", "POST", {}),
+  inviteStripe: (storeId: string, expectedRevision: string) =>
+    request<{ status: "sent" | "uncertain" | "failed" }>(`${storePath(storeId)}/connect/invite`, "POST", { expectedRevision }),
   existingGrowCheckout: (storeId: string) => request<{ url: string }>(`${storePath(storeId)}/grow/checkout`, "POST", {}),
   platform: (from: string, to: string, signal?: AbortSignal) => {
     const query = new URLSearchParams();

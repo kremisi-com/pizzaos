@@ -79,6 +79,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const search = useAdminSearch();
   const parameters = new URLSearchParams(search);
   const requestedStoreId = parameters.get("sede") ?? "";
+  const explicitIntegration = tab === "integrations" && parameters.has("sede");
   const manualCreation = parameters.get("nuova") === "1";
   const requestedMenuId = parameters.get("menu");
   const requestedProductId = parameters.get("prodotto");
@@ -131,20 +132,20 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const catalogUpdates = refreshVersion + (topicVersions.catalog ?? 0) + (topicVersions.configuration ?? 0);
   const refresh = useCallback(() => setRefreshVersion(value => value + 1), []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
     const generation = ++loadGeneration.current;
-    setLoading(true);
-    setLoadError("");
+    if (!background) setLoading(true);
     try {
       const current = await api.session();
       const available = current.actor
         ? (await api.stores()).filter(item => current.superadmin || current.storeIds.includes(item.id))
         : [];
       if (!mounted.current || generation !== loadGeneration.current) return;
+      setLoadError("");
       setSession(current);
       setStores(available);
       const scoped = current.superadmin && requireSuperadminStore;
-      setStoreId(previous => scoped
+      setStoreId(previous => scoped || explicitIntegration
         ? (available.some(item => item.id === requestedStoreId) ? requestedStoreId : "")
         : resolveActiveStore(available, requestedStoreId || previous));
       if (scoped && manualCreation) setCreating(true);
@@ -156,7 +157,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     } finally {
       if (mounted.current && generation === loadGeneration.current) setLoading(false);
     }
-  }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation]);
+  }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation, explicitIntegration]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -243,13 +244,22 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
       return next;
     });
     if (!signals.length || signals.some(signal => signal.topic === "access")) {
+      if (explicitIntegration) {
+        void load(true);
+        return;
+      }
+      const generation = loadGeneration.current;
       void api.session().then(async identity => {
         const available = identity.actor ? (await api.stores()).filter(item => identity.superadmin || identity.storeIds.includes(item.id)) : [];
+        if (!mounted.current || generation !== loadGeneration.current) return;
         setSession(identity); setStores(available);
         setStoreId(previous => identity.superadmin && requireSuperadminStore
           ? (available.some(item => item.id === previous) ? previous : "")
           : resolveActiveStore(available, previous));
-      }).catch(() => { setStores([]); setStoreId(""); setCatalog(null); setQueue(null); });
+      }).catch(() => {
+        if (!mounted.current || generation !== loadGeneration.current) return;
+        setStores([]); setStoreId(""); setCatalog(null); setQueue(null);
+      });
     }
   });
   const connection = updateState === "live" ? "Aggiornamenti in tempo reale" : updateState === "connecting"
@@ -270,7 +280,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   function selectStore(id: string) {
     if (id === storeId || !confirmNavigation()) return;
     setStoreId(id);
-    if (session?.superadmin && requireSuperadminStore) setTab(tab, id);
+    if (explicitIntegration || session?.superadmin && requireSuperadminStore) setTab(tab, id);
     setCatalog(null);
     setQueue(null);
     setGroupQueue(null);
@@ -507,7 +517,8 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
           </div>
         </form>}
     </div>}
-    {storeId && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "customers" || tab === "integrations") &&
+    {storeId && (!explicitIntegration || (!loading && !loadError && parameters.getAll("sede").length === 1 && storeId === requestedStoreId))
+      && (tab === "delivery" || tab === "analytics" || tab === "marketing" || tab === "customers" || tab === "integrations") &&
       <PilotOperationalPanels key={storeId} tab={tab} storeId={storeId} store={store} stores={stores} orders={orders}
         refreshVersion={refreshVersion + (topicVersions[tab === "integrations" ? "emails" : tab === "marketing" || tab === "customers" ? "promotions" : tab === "delivery" ? "deliveries" : "analytics"] ?? 0) + (topicVersions.access ?? 0) + (tab === "customers" ? topicVersions.orders ?? 0 : 0)} onChanged={refresh} riderHref={riderHref}
         stripePanel={requireSuperadminStore && <StoreStripePanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}

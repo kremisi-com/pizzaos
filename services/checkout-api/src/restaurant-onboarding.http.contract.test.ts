@@ -69,6 +69,7 @@ async function setup() {
       if (!drafts.has(actor.id)) throw new OrderingError("revision_conflict", "Completa la registrazione.");
       return { url: "https://checkout.stripe.com/test" };
     }),
+    inviteStripe: vi.fn(),
     existingGrowCheckout: vi.fn(async (actor: IndividualActor, storeId: string) => {
       requireActor(actor, root);
       requireStore(storeId);

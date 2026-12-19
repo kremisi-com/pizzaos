@@ -243,7 +243,10 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   const unused = async (): Promise<never> => { throw new Error("Pagamento di ordine inatteso."); };
   const payments: OrderingPayments = { create: unused, read: unused, cancel: unused, refund: unused, readRefund: unused };
   const ordering = createOrderingService({ repository, payments, superadminEmails: [superadmin.email] });
+  const send = vi.fn(async () => {});
+  const allowRecipient = vi.fn(async (address: string) => address === owner.email);
   const onboarding = createRestaurantOnboarding({ pool, stripe, repository, ordering, superadminEmails: [superadmin.email],
+    email: { sender: { send }, from: "PizzaOS <admin@example.test>", allowRecipient },
     orderingDomain: "example.test", configuration: { adminOrigin, priceId: "price_grow", connectClientId: "ca_fixture",
       environment: "test", connectWebhookSecret: "whsec_fixture" } });
   const { port } = onboarding;
@@ -291,6 +294,42 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect((await ordering.session(owner)).storeIds).toEqual([storeId]);
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "active", connectStatus: "not_connected", invoices: [{ id: "in_first" }] });
   expect(await port.store(owner, storeId)).not.toHaveProperty("publication");
+  expect(await port.store(owner, storeId)).not.toHaveProperty("connectInvitation");
+  const readInvitation = async () => {
+    const invitation = (await port.platform(superadmin, {})).restaurants.find(row => row.storeId === storeId)?.connectInvitation;
+    if (!invitation) throw new Error("Invito mancante");
+    return invitation;
+  };
+  const invite = (expectedRevision: string) => inject(superadmin, "POST", "/connect/invite", { expectedRevision });
+  const initial = await readInvitation();
+  for (const actor of [owner, collaborator, foreignOwner]) {
+    expect((await inject(actor, "POST", "/connect/invite", { expectedRevision: initial.revision })).statusCode).toBe(403);
+  }
+  expect((await inject(superadmin, "POST", "/connect/invite", {
+    expectedRevision: initial.revision, email: collaborator.email
+  })).statusCode).toBe(400);
+  allowRecipient.mockResolvedValueOnce(false);
+  expect((await invite(initial.revision)).json()).toEqual({ status: "failed" });
+  expect(send).not.toHaveBeenCalled();
+  const denied = await readInvitation();
+  expect(denied.status).toBe("failed");
+  const concurrent = await Promise.all([invite(denied.revision), invite(denied.revision)]);
+  expect(concurrent.map(response => response.statusCode).sort()).toEqual([200, 409]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({
+    to: owner.email, subject: "Configura Stripe per La pizzeria",
+    text: `Accedi a PizzaOS come titolare di La pizzeria per aprire un conto Stripe o collegare quello che hai già. Se hai già iniziato, puoi riprendere da qui.\n\n${adminOrigin}/operazioni/integrazioni?sede=${storeId}`
+  }));
+  const sent = await readInvitation();
+  expect(sent.status).toBe("sent");
+  expect((await invite(denied.revision)).statusCode).toBe(409);
+  send.mockRejectedValueOnce(new Error("SMTP ACK lost"));
+  expect((await invite(sent.revision)).json()).toEqual({ status: "uncertain" });
+  const uncertainInvite = await readInvitation();
+  expect(uncertainInvite.status).toBe("uncertain");
+  expect((await invite(uncertainInvite.revision)).statusCode).toBe(409);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(creates).toHaveLength(0);
   expect(await port.store(superadmin, storeId)).toMatchObject({
     publication: { status: "blocked", blockers: ["stripe", "address", "menu"] },
     invoices: [{ id: "in_first", issuedAt: new Date((now - 3600) * 1000).toISOString() }]

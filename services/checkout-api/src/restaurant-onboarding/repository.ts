@@ -30,6 +30,7 @@ export interface RegistrationRow extends QueryResultRow {
   paid_initial: boolean;
   connect_account_id: string | null;
   connect_ready: boolean;
+  connect_invitation?: { id: string; recipient: string; status: "uncertain" | "sent" | "failed" } | null;
   connect_status: RestaurantConnectStatus;
   oauth_state: string | null;
   oauth_expires_at: Date | null;

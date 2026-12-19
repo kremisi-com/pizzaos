@@ -242,6 +242,14 @@ CREATE TABLE IF NOT EXISTS pizzaos_restaurant_onboarding (
   published_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_attribute WHERE attrelid='pizzaos_restaurant_onboarding'::regclass
+      AND attname='connect_invitation' AND NOT attisdropped
+  ) THEN
+    ALTER TABLE pizzaos_restaurant_onboarding ADD COLUMN IF NOT EXISTS connect_invitation jsonb;
+  END IF;
+END $$;
 -- Avoid taking ACCESS EXCLUSIVE for an installed column used by catalog reads.
 DO $$ BEGIN
   IF NOT EXISTS (

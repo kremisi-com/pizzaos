@@ -1,5 +1,11 @@
 # Onboarding e canone PizzaOS
 
+## Invito Stripe
+
+Dal dettaglio sede il superadmin può invitare il titolare registrato per un conto da collegare, completare o ripristinare. La richiesta POST `/stores/:id/connect/invite` accetta solo `expectedRevision` dall'ultima lettura della piattaforma. La revisione dipende dalla sede, dal titolare, dal recapito, dallo stato Stripe e dall'ultimo tentativo. Il servizio blocca la registrazione e riserva una sola spedizione per revisione. Applica la policy di Email operative anche in sandbox. L'indirizzo deve essere consentito nel pannello. Nessun parametro del link conferisce accesso.
+
+Il dettaglio mostra l'ultima ricevuta del titolare separatamente dallo stato Connect. `sent` indica accettazione SMTP. Per `failed` verificare configurazione, destinatari ammessi e disponibilità del server prima di un nuovo clic. Se manca la risposta HTTP, aggiornare il dettaglio. Con `uncertain` non reinviare. Usare il Message-ID `<connect-{attemptId}@pizzaos.app>` della ricevuta per verificare l'accettazione nei registri del provider. In assenza di conferma mantenere il blocco e coinvolgere l'assistenza. Il pannello non sblocca automaticamente gli esiti incerti. Il titolare può comunque aprire Integrazioni direttamente.
+
 Questo modulo gestisce registrazione, pagamenti Stripe Billing, titolarità, Stripe Connect e pubblicazione. I DTO sono esposti da `@pizzaos/domain`. Le API sono sotto `/v1/pilot/restaurant-onboarding` e usano sessione Auth.js e il proxy admin. [Flusso di prodotto](../../../../.agents/product-definition/flows/restaurant-onboarding.md).
 
 ## Prove e incassi

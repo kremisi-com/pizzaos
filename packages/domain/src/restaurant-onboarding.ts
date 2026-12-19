@@ -170,6 +170,13 @@ export interface RestaurantStoreOverview {
   commercial?: RestaurantCommercial;
   canManageBilling?: boolean;
   canStartExistingGrowCheckout?: boolean;
+  /** Superadmin only. POST connect/invite requires exactly this revision.
+   * An uncertain dispatch must be reconciled before another attempt. */
+  connectInvitation?: {
+    revision: string;
+    attemptId: string | null;
+    status: "uncertain" | "sent" | "failed" | null;
+  };
   invoices: RestaurantInvoice[];
 }
 
