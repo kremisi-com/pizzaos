@@ -1,4 +1,4 @@
-import { assertPilot } from "./release-isolation.mjs";
+import { assertPilot, pilotLandingArgs } from "./release-isolation.mjs";
 import { scope } from "./change-scope.mjs";
 import { spawn } from "node:child_process";
 import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
@@ -85,9 +85,7 @@ const ports = {
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
       "--meta", `pizzaosRelease=${release}`, "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
       "--meta", "githubCommitRepo=pizzaos",
-      "--env", "PIZZAOS_RELEASE_TARGET=pilot",
-      ...(project.name === "pizzaos-landing" ? ["--env", "PIZZAOS_ENVIRONMENT=test",
-        "--build-env", "PIZZAOS_RELEASE_TARGET=pilot", "--build-env", "PIZZAOS_ENVIRONMENT=test"] : []),
+      ...(project.name === "pizzaos-landing" ? pilotLandingArgs() : ["--env", "PIZZAOS_RELEASE_TARGET=pilot"]),
       ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");

@@ -106,3 +106,11 @@ Sostituire i tag pilota e separare il segreto CMS dalla firma demo prima di apri
 la landing operativa. Verificare anche la configurazione effettiva dei runtime,
 le autorizzazioni della pipeline, il recupero del ledger e gli smoke per target.
 Nessuna di queste verifiche cloud è sostituita dal confronto offline.
+
+Per evitare il guasto osservato nel run 50505427158 il comando fornisce le origini
+pubbliche canoniche del pilota alla build e al runtime della landing. La [landing](../../../apps/landing/src/features/showcase/README.md)
+verifica in build lo stesso profilo incorporato per registrazione, CMS e firma
+dei pass demo. La build si interrompe con valori incongruenti. Lo smoke sui
+domini pubblici resta necessario dopo la promozione. Nessun segreto va incorporato
+nella build. Il controllo della candidata protetta con accesso HTTP diretto
+resta fuori dal percorso automatico.

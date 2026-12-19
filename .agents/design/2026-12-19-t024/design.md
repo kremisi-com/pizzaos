@@ -32,3 +32,16 @@ credenziali, con un inventario indipendente. Verificare anche la separazione fra
 campi diversi e le modalità dei provider. Verifiche locali con dati sintetici,
 test negativi in CI. I riferimenti non provano lo stato remoto. Attivazione,
 raccolta attestazioni dai provider e verifica online richiedono lavoro separato.
+
+## Correzione del rilascio pilota
+
+Il run 50505427158 ha raggiunto i quattro target e il controllo della landing
+ha rifiutato la configurazione a runtime. Rischio critico. In presenza di link
+demo preesistenti non conformi il deploy pilota deve fornire le origini canoniche
+sia in build che a runtime, indipendentemente da quelle ereditate. La build
+Vercel deve fallire prima della promozione se la stessa verifica del server
+rifiuta il binding. Nessun fallback da un ambiente commerciale. Verificare
+l’invariante con fixture discordanti, build Next e smoke dei cinque domini.
+Ripristino autorizzato alla precedente versione verificata d8a4ede4,
+nove binding e cinque smoke riletti con successo. Nessuna modifica persistente
+alle variabili di progetto, allo schema o al DNS.

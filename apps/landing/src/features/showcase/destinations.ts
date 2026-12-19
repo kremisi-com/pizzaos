@@ -14,6 +14,19 @@ const pilot: Binding = {
 // Only reviewed deployment bindings can supply the registration and CMS authority.
 const approved: Partial<Record<"pilot" | "production", Binding>> = { pilot };
 
+// Literal reads are replaced by Next at compile time for hosted releases.
+export function deployedDestinations() {
+  return landingDestinations({
+    NODE_ENV: process.env.NODE_ENV,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET,
+    PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT,
+    PIZZAOS_SERVICE_URL: process.env.PIZZAOS_SERVICE_URL,
+    LINK_ADMIN: process.env.LINK_ADMIN,
+    LINK_CLIENT: process.env.LINK_CLIENT,
+  });
+}
+
 export function landingDestinations(env: Environment) {
   const [client, admin] = createDemoSuccessLinks({
     clientHref: env.LINK_CLIENT,

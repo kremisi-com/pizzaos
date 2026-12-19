@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { assertPilot, planCommercialRelease } from "./release-isolation.mjs";
+import { assertPilot, pilotLandingArgs, planCommercialRelease } from "./release-isolation.mjs";
 import { pilotProjects } from "./pilot-release.mjs";
 
 const sha = "a".repeat(40);
@@ -30,6 +30,23 @@ function observation(target) {
     demoAdminOrigin: "https://admin.sandbox.example", demoClientOrigin: "https://client.sandbox.example",
   };
 }
+
+test("landing build and runtime replace inherited demo destinations with the same pilot origins", () => {
+  const args = pilotLandingArgs();
+  for (const flag of ["--env", "--build-env"]) {
+    const env = { LINK_ADMIN: "https://wrong.example", LINK_CLIENT: "https://other.example" };
+    for (let i = 0; i < args.length; i += 2) {
+      if (args[i] !== flag) continue;
+      const [key, value] = args[i + 1].split("=");
+      env[key] = value;
+    }
+    assert.deepEqual(env, {
+      LINK_ADMIN: "https://admin.pizzaos.app/poc", LINK_CLIENT: "https://client.pizzaos.app/poc",
+      PIZZAOS_SERVICE_URL: "https://api.pizzaos.app",
+      PIZZAOS_RELEASE_TARGET: "pilot", PIZZAOS_ENVIRONMENT: "test",
+    });
+  }
+});
 
 test("pilot phases require the existing test destination", () => {
   const env = { GITHUB_REF: "refs/heads/main", PIZZAOS_RELEASE_TARGET: "pilot",

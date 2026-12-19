@@ -19,3 +19,10 @@ Verifiche locali con `pnpm --filter @pizzaos/landing test` e `pnpm exec playwrig
 ## Accettazione del ripristino
 
 Home con hero a tutta altezza, conversazioni AI e simulazione locale della capacità (Player a quattro passaggi, pausa finale di tre secondi, fotogramma finale con movimento ridotto), illustrazioni e footer originali. Tabella fuori dalla home, accessibile su /confronta-piani soltanto con prezzi visibili. I pulsanti demo aprono il modulo originale. Il server valida dati e consenso, poi conferma il lead tramite /v1/site/leads prima di emettere i due pass. Contatti, attesa, catene e dimostrazione personalizzata non rilasciano pass. In anteprima sono escluse scritture e navigazioni esterne. Doppio invio e chiusura durante il salvataggio sono bloccati, una risposta incerta si riconcilia ripetendo la stessa richiesta idempotente. Il nuovo invio non deve sovrascrivere il contatto già confermato.
+
+Nel deploy del pilota il comando Vercel fornisce esplicitamente le cinque
+variabili pubbliche PIZZAOS_RELEASE_TARGET, PIZZAOS_ENVIRONMENT, LINK_ADMIN,
+LINK_CLIENT e PIZZAOS_SERVICE_URL. Next le incorpora nella build ospitata.
+Il caricamento del layout valida il profilo prima della promozione. Registrazione,
+CMS e pass demo usano lo stesso profilo verificato. Le credenziali rimangono
+solo a runtime. Le variabili locali per lo sviluppo restano configurabili.
