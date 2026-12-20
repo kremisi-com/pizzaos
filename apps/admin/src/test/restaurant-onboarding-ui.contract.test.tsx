@@ -339,6 +339,19 @@ it("nasconde link e rapporti se il grant manca o cambia identità durante la let
   expect(agentReports).toHaveBeenCalledOnce();
 });
 
+it.each([401, 403])("revoca la voce quando il ritorno alla scheda riceve %i", async status => {
+  const agentReports = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce({ status });
+  const platform = vi.fn(async () => ({ canReadAgents: true, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  render(<RestaurantPlatformProvider actorId="root" api={{
+    ...platformMonitoringFixture(), platform, agentReports, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn()
+  }}><RestaurantPlatformScreen section="agents" /></RestaurantPlatformProvider>);
+  expect(await screen.findByText("Nessun rapporto disponibile.")).toBeTruthy();
+  fireEvent(document, new Event("visibilitychange"));
+  expect(await screen.findByText("Accesso riservato.")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Agenti AI" })).toBeNull();
+  expect(screen.queryByText("Riprova")).toBeNull();
+});
+
 function platformMonitoringFixture() {
   return {
     agentReports: vi.fn(async () => []),

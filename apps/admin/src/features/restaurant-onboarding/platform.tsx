@@ -5,7 +5,7 @@ import { BRAND_ASSETS } from "@pizzaos/brand";
 import type { PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
 import { BrandLogo, Button } from "@pizzaos/ui";
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { CommercialControls, type CommercialActions } from "./commercial-controls";
 import { CommercialDirectory, type TransferActions } from "./demo-transfer";
@@ -218,7 +218,10 @@ function usePlatformState(api: PlatformActions, actorId: string) {
     }
   }
 
-  return { actorId, api, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
+  const revokeAgentAccess = useCallback(() => {
+    setView(current => current && { ...current, canReadAgents: false });
+  }, []);
+  return { actorId, api, revokeAgentAccess, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
@@ -512,7 +515,7 @@ function RefreshButton() {
 
 export function RestaurantPlatformScreen({ section, selected = "", integrations, marketing }: { section: PlatformSection; selected?: string; integrations?: ReactNode; marketing?: ReactNode }) {
   const independent = section === "agents" || section === "integrations" || section === "marketing";
-  const { view, reading, readError, api, actorId } = usePlatform();
+  const { view, reading, readError, api, actorId, revokeAgentAccess } = usePlatform();
   return <div className={consoleStyles.shell}>
     <aside className={consoleStyles.sidebar}>
       <BrandLogo src={BRAND_ASSETS.logo} width={156} />
@@ -535,7 +538,7 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
       {section === "marketing" && marketing}
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
-        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} /> :
+        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} onDenied={revokeAgentAccess} /> :
         <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}

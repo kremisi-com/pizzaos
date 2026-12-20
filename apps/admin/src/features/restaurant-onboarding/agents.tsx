@@ -6,29 +6,46 @@ const sections = ["Panoramica", "Attività", "Decisioni", "Obiettivi", "Cronolog
 type Section = typeof sections[number];
 const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Rome" });
 
-export function AgentsOverview({ read }: { read(signal: AbortSignal): Promise<AgentReport[]> }) {
+export function AgentsOverview({ read, onDenied }: { read(signal: AbortSignal): Promise<AgentReport[]>; onDenied(): void }) {
   const [reports, setReports] = useState<AgentReport[]>();
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    const controller = new AbortController();
-    void read(controller.signal).then(result => {
-      if (!controller.signal.aborted) setReports(result);
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    const clear = () => {
-      controller.abort();
+    let controller: AbortController | undefined;
+    function clear() {
+      controller?.abort();
+      controller = undefined;
       setReports(undefined);
       setFailed(false);
-      if (!document.hidden) setVersion(value => value + 1);
-    };
-    document.addEventListener("visibilitychange", clear);
+    }
+    function reload() {
+      if (document.hidden) return;
+      clear();
+      const request = new AbortController();
+      controller = request;
+      void read(request.signal).then(result => {
+        if (!request.signal.aborted) setReports(result);
+      }).catch((error: unknown) => {
+        if (request.signal.aborted) return;
+        if (error && typeof error === "object" && "status" in error && (error.status === 401 || error.status === 403)) {
+          onDenied();
+          return;
+        }
+        setFailed(true);
+      });
+    }
+    const visibility = () => document.hidden ? clear() : reload();
+    reload();
+    window.addEventListener("blur", clear);
+    window.addEventListener("focus", reload);
+    document.addEventListener("visibilitychange", visibility);
     return () => {
-      controller.abort();
-      document.removeEventListener("visibilitychange", clear);
+      controller?.abort();
+      window.removeEventListener("blur", clear);
+      window.removeEventListener("focus", reload);
+      document.removeEventListener("visibilitychange", visibility);
     };
-  }, [read, version]);
+  }, [read, version, onDenied]);
   if (failed) return <p role="alert">Rapporti non disponibili. <button onClick={() => {
     setFailed(false); setVersion(value => value + 1);
   }}>Riprova</button></p>;
@@ -85,7 +102,7 @@ function ReportBrowser({ reports }: { reports: AgentReport[] }) {
           <span className={styles.row}><strong>{agent.name}</strong><span aria-hidden="true">↗</span></span>
           <span>{agent.mission}</span>
           <span className={styles.next}>{first ? <><b>{first.priority} · {first.id}</b> {first.title}</> : "Nessuna attività aperta come responsabile"}</span>
-          <span>{pending.length} aperte · {pending.filter(task => task.status === "In corso").length} in corso</span>
+          <span>{pending.length} {pending.length === 1 ? "aperta" : "aperte"} · {pending.filter(task => task.status === "In corso").length} in corso</span>
         </button>;
       })}</div>
     </>}
@@ -97,7 +114,7 @@ function ReportBrowser({ reports }: { reports: AgentReport[] }) {
         </select>
         <select aria-label="Stato" value={status} onChange={event => setStatus(event.target.value)}>
           <option value="">Tutti gli stati</option>
-          {["Aperte", ...new Set((section === "Decisioni" ? decisions : tasks).map(task => task.status))].map(item =>
+          {(section === "Decisioni" ? ["Da decidere"] : ["Aperte", "In corso", "Da avviare", "Completata", "Da decidere", "Condizionale"]).map(item =>
             <option key={item}>{item}</option>)}
         </select>
         <input type="search" aria-label="Cerca attività" placeholder="Cerca ID, attività o stato" value={query} onChange={event => setQuery(event.target.value)} />

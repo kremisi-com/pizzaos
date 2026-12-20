@@ -17,7 +17,7 @@ const report: AgentReport = {
 };
 
 it("distingue priorità, collaboratori, decisioni e rapporti storici", async () => {
-  render(<AgentsOverview read={async () => [report, { ...report, capturedAt: "2026-01-01T00:00:00Z", summary: "Sintesi precedente" }]} />);
+  render(<AgentsOverview onDenied={vi.fn()} read={async () => [report, { ...report, capturedAt: "2026-01-01T00:00:00Z", summary: "Sintesi precedente" }]} />);
   fireEvent.click(await screen.findByRole("button", { name: /Collaudi/ }));
   expect(screen.getByText("Verificato")).toBeTruthy();
   expect(screen.getByText("Collaboratori · Collaudi")).toBeTruthy();
@@ -35,9 +35,37 @@ it("distingue priorità, collaboratori, decisioni e rapporti storici", async () 
   expect(screen.getByText("Nessuna attività corrispondente.")).toBeTruthy();
 });
 
+it("oscura la finestra affiancata e scarta la risposta precedente dopo il cambio di account", async () => {
+  let complete: (() => void) | undefined;
+  const late = new Promise<AgentReport[]>(resolve => { complete = () => resolve([report]); });
+  const denied = vi.fn();
+  const read = vi.fn().mockResolvedValueOnce([report]).mockReturnValueOnce(late).mockRejectedValueOnce({ status: 403 });
+  render(<AgentsOverview read={read} onDenied={denied} />);
+  expect(await screen.findByText("Sintesi recente")).toBeTruthy();
+  fireEvent(window, new Event("blur"));
+  expect(screen.queryByText("Sintesi recente")).toBeNull();
+  fireEvent(window, new Event("focus"));
+  fireEvent(window, new Event("blur"));
+  fireEvent(window, new Event("focus"));
+  complete?.();
+  await screen.findByRole("status");
+  expect(denied).toHaveBeenCalledOnce();
+  expect(screen.queryByText("Sintesi recente")).toBeNull();
+});
+
+it("mantiene disponibile il filtro anche quando nessuna attività è conclusa", async () => {
+  render(<AgentsOverview read={async () => [{ ...report, tasks: [report.tasks[1]] }]} onDenied={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Completate/ }));
+  const status = screen.getByRole("combobox", { name: "Stato" });
+  expect(screen.getByDisplayValue("Completata")).toBe(status);
+  expect(screen.getByText("Nessuna attività corrispondente.")).toBeTruthy();
+  fireEvent.change(status, { target: { value: "" } });
+  expect(screen.getByText("Tempi approvati")).toBeTruthy();
+});
+
 it("distingue un errore dal primo avvio senza dati", async () => {
   const read = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce([]);
-  render(<AgentsOverview read={read} />);
+  render(<AgentsOverview onDenied={vi.fn()} read={read} />);
   fireEvent.click(await screen.findByRole("button", { name: "Riprova" }));
   expect(await screen.findByText("Nessun rapporto disponibile.")).toBeTruthy();
 });

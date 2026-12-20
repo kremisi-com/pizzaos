@@ -14,15 +14,15 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/agents.module.css",
-          "digest": "32fdcc64bc5ada5845e878f43f8689326c50a2faf25bb806354669a9f540ecb9"
+          "digest": "cab7b59a93be6fc9ceb06a7f5b2a6e02faa887d6fa5d58bb9cb9e24b2b201b78"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
-          "digest": "ad120468624444781be502d4990657628f846fac7522d921bb948624ec7ea43a"
+          "digest": "c737f1458cb166567e64d47801a7ee0a231bf39f16e5b27e516f1003ac0f2cc9"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
-          "digest": "e9e0686db467ce0dca09d8d5d80d61eab0205429d93494753aa97492d8bfa6c8"
+          "digest": "4fda992f30ebc955be03f9c5e957afdf4baf7207fbda07eb3f8894c8093e62cc"
         },
         {
           "path": "packages/domain/src/restaurant-onboarding.ts",
