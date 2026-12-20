@@ -208,6 +208,7 @@ export interface AgentReport {
 
 export interface RestaurantPlatformOverview {
   canReadAgents?: boolean;
+  sentryPilot?: boolean;
   commercialStores?: import("./store-duplication").CommercialStore[];
   restaurants: RestaurantStoreOverview[];
   collectedCents: number;

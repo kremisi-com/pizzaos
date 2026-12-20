@@ -1,0 +1,4 @@
+- [ ] **service**: contratto, persistenza, permessi, concorrenza e replay
+- [ ] **admin**: configurazione, cronologia ed errori nel pannello
+- [ ] **release**: revoca in coda, prima di promozione e su recupero cumulativo
+- [ ] **pilot**: review indipendenti, test, PR, squash, rilascio, smoke e solo dopo aggiornamento heartbeat e verifica

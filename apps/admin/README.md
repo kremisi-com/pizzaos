@@ -195,3 +195,7 @@ Marketing configura recupero inattività (30/60/90 giorni), coupon facoltativo c
 Nel super admin, [Sito e marketing](src/features/site-cms/README.md) apre `/piattaforma/sito-e-marketing`. L’editor separa salvataggio, confronto con il pubblicato, pubblicazione e ripristino nella bozza. Configurare `NEXT_PUBLIC_SITE_URL` con l’origine pubblica della landing e `LINK_ADMIN` sulla landing con l’origine amministrativa per l’anteprima. Usare origini dello stesso ambiente.
 
 I contatti commerciali si filtrano ed esportano in CSV. I collegamenti per email, telefono e WhatsApp aprono le applicazioni dell’operatore. I risultati A/B sono cumulativi, con intervallo di Wilson indicativo sul rapporto contatti/visite. Le visite non identificano utenti unici. La scelta del vincitore è manuale. Test locali in `src/test/site-cms.test.tsx`.
+
+In Agenti, Sentry è disponibile con il grant privato sul pilota. Il livello e
+l'approvazione per PR e SHA richiedono conferma del servizio.
+[Flusso](../../.agents/product-definition/flows/backend-observability.md#sentry-nel-pilota).

@@ -1,4 +1,5 @@
 import { assertPilot, pilotLandingArgs } from "./release-isolation.mjs";
+import { releaseTargets, checkTargets } from "./sentry-gate.mjs";
 import { scope } from "./change-scope.mjs";
 import { spawn } from "node:child_process";
 import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
@@ -82,6 +83,7 @@ const ports = {
     ] : [];
     // Secret variables are intentionally non-exportable. Build remotely with
     // Vercel's real runtime credentials; the API build verifies its own schema.
+    await checkTargets(ports.sentry);
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
       "--meta", `pizzaosRelease=${release}`, "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
       "--meta", "githubCommitRepo=pizzaos",
@@ -98,6 +100,7 @@ const ports = {
   async promote(deployment) {
     const project = pilotProjects.find(value => value.id === deployment.projectId);
     process.stdout.write(`${project.name}: pubblicazione candidata verificata.\n`);
+    await checkTargets(ports.sentry);
     await vercel(["promote", deployment.id, "--yes"], project);
     // Confirm the project now names this production deployment, without forcing a promotion.
     const response = await fetch(`https://api.vercel.com/v9/projects/${project.id}?teamId=${pilotTeam}`, {
@@ -145,11 +148,13 @@ try {
   } else if (phase === "stage") {
     if (await run("git", ["rev-parse", "HEAD"]) !== process.env.GITHUB_SHA) throw new Error("Checkout errato.");
     await verifyBaseline(ports);
+    ports.sentry = releaseTargets(process.env.GITHUB_SHA);
     const manifest = await stageRelease(process.env.GITHUB_SHA, ports);
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
   } else if (phase === "publish") {
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     if (manifest.sha !== process.env.GITHUB_SHA) throw new Error("Manifest errato.");
+    ports.sentry = releaseTargets(process.env.GITHUB_SHA);
     await monitoredPublish(manifest, ports);
   } else throw new Error("Fase non valida.");
   process.stdout.write("Fase di rilascio completata.\n");

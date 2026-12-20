@@ -36,3 +36,17 @@ Il servizio riduce e misura in locale i byte trasferiti per lo snapshot degli or
 Le due finestre comparabili del 30 novembre, rilette dopo ingestione il 1 dicembre, misurano Neon 1114→909 CU-secondi e 83.784.867→24.153.408 byte; Fluid Memory Vercel dei tre progetti operativi 19,4→0,23 GB-ore visualizzate. [Contatori, hash e limiti](../../design/2026-11-30-neon-realtime/evidence/cost-comparison.json). Gli header di correlazione dei proxy sono verificati nella candidata corretta; Andrea, referente tecnico, conferma il recapito abituale delle email. Restano da verificare retention, metadati geo e [gestione dell’incidente T021/T022](../../../services/checkout-api/pilot-operations.md#t021-e-t022). I log di hosting e i run degli step durevoli si consultano sul progetto API, senza processo worker separato. Sentry è il pannello tecnico. La [procedura operativa](../../../services/checkout-api/observability.md) descrive configurazione e prova. D16/D31, backup/ripristino e readiness commerciale restano aperte.
 
 Il 1 dicembre, sulla candidata `1107bf4`, health e sessioni anonime dei proxy client/admin/rider rispondono 200 con `x-request-id`. L'override storico della release è rimosso e il deploy usa il fallback Git SHA già previsto; altre variabili e DSN invariati. [Prova di configurazione e versione](../../design/2026-11-30-neon-realtime/REVIEW.md). Questo riscontro chiude la verifica degli header dei proxy su quella versione, senza attestare un nuovo recapito alert o la sua retention.
+
+## Sentry nel pilota
+
+Il solo heartbeat locale già operativo legge error e fatal di kremisi/pizzaos-backend
+in test ogni circa 30 minuti. A PC spento non esegue controlli. Riprendere
+dall'ultimo evento con sovrapposizione di due ore e raggruppare per causa prima
+di cercare PR aperte e integrate. Non ripubblicare eventi identici. La frequenza
+mostrata riguarda le due ore precedenti all'osservazione. Valori mancanti restano
+ignoti. Una release riuscita non prova il percorso né l'assenza di regressioni.
+
+Vedere [contratto, esclusioni e revoca](../../design/2026-12-21-sentry/design.md).
+Consultare [la procedura](../../../scripts/coordinator/README.md) per autorizzazioni
+e recupero. Test locali in agent-runs.contract.test.ts, sentry.test.tsx e
+scripts/sentry-gate.test.mjs. Verifiche online distinte dalla copertura locale.

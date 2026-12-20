@@ -72,3 +72,10 @@ Lo stato temporaneo della registrazione distingue hash OAuth, scambio già consu
 Riferimenti Stripe per [capacità](https://docs.stripe.com/api/capabilities/update), [Satispay](https://docs.stripe.com/payments/satispay) e [OAuth Standard](https://docs.stripe.com/connect/oauth-standard-accounts).
 
 In sandbox, se Stripe segnala un conflitto di idempotenza con il corpo aggiornato, il servizio ripresenta il corpo precedente senza transfers con la stessa chiave. Un conto restituito viene riutilizzato. Solo il preciso errore di validazione per la dipendenza carta/transfers con [conferma del replay](https://docs.stripe.com/error-low-level) (`Idempotent-Replayed: true`) consente di registrare una prenotazione `create:transfers:` e usare la chiave specifica della richiesta corretta. Dopo il commit di questo passaggio ogni ripresa usa direttamente quella chiave. Il limite di 23 ore resta invariato. Il messaggio Acacia può includere la frase finale con il collegamento alla documentazione Stripe sulle carte. Altri suffissi, altri errori o una risposta persa non autorizzano ulteriori chiavi. [Idempotenza Stripe API v1](https://docs.stripe.com/api/idempotent_requests).
+
+Sul pilota, GET e POST /platform/agents/sentry restituiscono SentryState.
+Le scritture SentryChange discriminano livello e approvazione. Il canale MCP
+privato espone sentry_read e sentry_report al solo publisher, con ultime
+osservazioni e terne PR/SHA ammesse nella revisione corrente. Il controllo
+POST /v1/pilot/sentry/check restituisce solo 204 per coppia pr/head ammessa.
+[Regole e recupero](../../../../.agents/design/2026-12-21-sentry/design.md).

@@ -142,3 +142,13 @@ Il superadmin può aprire lo stesso Checkout sandbox dal dettaglio della sede pr
 Per la console, la verifica locale copre il contratto della UI, i requisiti nel servizio con PostgreSQL e Stripe simulato, e la navigazione sui domini admin e rider. Il recupero dello storico sul progetto Stripe test richiede le credenziali dell'ambiente associato.
 
 [Disegno SDD dell'onboarding](../../design/2026-12-08-restaurant-onboarding/design.md) · [Verifiche locali dell'onboarding](../../design/2026-12-08-restaurant-onboarding/REVIEW.md) · [Disegno SDD della console](../../design/2026-12-08-platform-console/design.md) · [Test UI della console](../../../apps/admin/src/test/restaurant-onboarding-ui.contract.test.tsx) · [Test di pubblicazione](../../../services/checkout-api/src/restaurant-merchant-fulfillment.postgres.contract.test.ts) · [Test delle fatture](../../../services/checkout-api/src/restaurant-onboarding.lifecycle.test.ts) · [Test browser](../../../tests/e2e/operational-domains.spec.ts) · [Configurazione del servizio](../../../services/checkout-api/src/restaurant-onboarding/README.md)
+
+### Sentry nel pannello Agenti del pilota
+
+Il lettore superadmin esplicitamente autorizzato può selezionare Monitoraggio,
+Assistita o Automatica, iniziale sul pilota. In Assistita conferma con Approva
+merge e rilascio dopo aver controllato PR e SHA. In caso di conflitto o risposta
+incerta il pannello rilegge senza ripetere la scrittura, mantiene l'intenzione
+non confermata e richiede una nuova azione. Ogni cambio livello invalida la
+prova precedente. La [diagnosi](backend-observability.md#sentry-nel-pilota)
+e le verifiche di rilascio sono indipendenti dai rapporti giornalieri.

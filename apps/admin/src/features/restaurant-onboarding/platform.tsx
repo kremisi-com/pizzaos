@@ -1,5 +1,6 @@
 "use client";
 
+import { SentryPanel, type SentryControl } from "./sentry";
 import { AgentsOverview } from "./agents";
 import { BRAND_ASSETS } from "@pizzaos/brand";
 import type { PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
@@ -17,6 +18,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  sentry?: SentryControl;
   agentRun?(signal: AbortSignal, expectedId?: string | null): Promise<{ run: import("@pizzaos/domain").AgentRun | null }>;
   agentReports(signal?: AbortSignal): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
@@ -539,7 +541,9 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
       {section === "marketing" && marketing}
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
-        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess} /> :
+        view?.canReadAgents ? <div key={actorId}>
+          {view.sentryPilot && api.sentry && <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} />}
+          <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess} /></div> :
         <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}

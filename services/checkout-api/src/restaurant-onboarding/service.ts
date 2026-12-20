@@ -12,6 +12,7 @@ import {
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
+import { sentryState } from "./sentry";
 import { agentRun } from "./agent-runs";
 import { canReadAgents, readAgentReports } from "./agent-reports";
 import { readPlatformAiUsage } from "../ai-usage";
@@ -66,6 +67,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 }
 
 export function createRestaurantOnboarding(options: {
+  pilot?: boolean;
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
@@ -256,6 +258,7 @@ export function createRestaurantOnboarding(options: {
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
+        sentryPilot: options.pilot,
         canReadAgents: await canReadAgents(pool, actor),
         commercialStores: await options.transfers?.directory(actor.id),
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
@@ -275,6 +278,11 @@ export function createRestaurantOnboarding(options: {
         store.siteVisibility = next;
         return next;
       }, { kind: "store", operation: "site-visibility", storeId, actorId: actor.id });
+    },
+    async sentry(actor, change) {
+      superadmin(actor);
+      if (!options.pilot) throw new OrderingError("forbidden", "Accesso riservato.");
+      return sentryState(pool, actor, change);
     },
     async agentRun(actor, expectedId) {
       superadmin(actor);

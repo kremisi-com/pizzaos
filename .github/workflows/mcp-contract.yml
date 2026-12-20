@@ -51,6 +51,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
+      - if: github.event_name == 'merge_group'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/sentry-gate.mjs --queue
       - name: verified ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }} ${{ needs.changes.outputs.tree }} ${{ needs.changes.outputs.scope }}
         run: |
           test "${{ needs.changes.result }}" = success
