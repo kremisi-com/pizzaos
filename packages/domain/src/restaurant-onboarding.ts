@@ -183,12 +183,17 @@ export interface RestaurantStoreOverview {
 
 export type AgentId = "coordinator" | "product" | "tech" | "qa" | "security" | "operations" | "payments" | "business" | "marketing";
 
+export interface AgentRun {
+  id: string;
+  status: "queued" | "running" | "failed" | "completed";
+}
+
 export interface AgentReport {
   capturedAt: string;
   revision: string;
   summary: string;
   objectives: string[];
-  agents: { id: AgentId; name: string; mission: string; assessment: string }[];
+  agents: { id: AgentId; name: string; mission: string; assessment: string; reviewedAt?: string; revision?: string }[];
   tasks: {
     id: string;
     title: string;

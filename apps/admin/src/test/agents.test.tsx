@@ -76,6 +76,43 @@ it("mantiene disponibile il filtro anche quando nessuna attività è conclusa", 
   expect(screen.getByText("Tempi approvati")).toBeTruthy();
 });
 
+it("riconcilia il clic senza ripeterlo quando la conferma si perde", async () => {
+  const control = vi.fn().mockResolvedValueOnce({ run: null }).mockRejectedValueOnce(new Error())
+    .mockResolvedValue({ run: { id: "request", status: "queued" } });
+  render(<AgentsOverview read={async () => [report]} control={control} onDenied={vi.fn()} />);
+  const button = await screen.findByRole("button", { name: "Avvia coordinatore" });
+  fireEvent.click(button);
+  await screen.findByText("In attesa di Codex");
+  expect(button.hasAttribute("disabled")).toBe(true);
+  expect(control.mock.calls.map(call => call[1])).toEqual([undefined, null, undefined]);
+});
+
+it("non scambia un vecchio completamento per un nuovo avvio e conserva lo storico al rientro", async () => {
+  const current = { run: { id: "last", status: "completed" } };
+  const control = vi.fn().mockResolvedValueOnce(current).mockRejectedValueOnce(new Error()).mockResolvedValue(current);
+  const read = async () => [report, { ...report, capturedAt: "2025-01-01T00:00:00Z", summary: "Storico" }];
+  render(<AgentsOverview read={read} control={control} onDenied={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Avvia coordinatore" }));
+  await screen.findByText("Avvio non confermato");
+  fireEvent.click(screen.getByText("Cronologia"));
+  fireEvent.click(screen.getByText("Storico"));
+  fireEvent(window, new Event("blur"));
+  expect(screen.queryByText("Storico")).toBeNull();
+  fireEvent(window, new Event("focus"));
+  await screen.findByText("Storico");
+});
+
+it("conserva il tentativo incerto anche se la prima riconciliazione fallisce", async () => {
+  const last = { run: { id: "last", status: "completed" } };
+  const control = vi.fn().mockResolvedValueOnce(last).mockRejectedValueOnce(new Error())
+    .mockRejectedValueOnce(new Error()).mockResolvedValue(last);
+  render(<AgentsOverview read={async () => [report]} control={control} onDenied={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Avvia coordinatore" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Riprova" }));
+  await screen.findByText("Avvio non confermato");
+  expect(control.mock.calls.map(call => call[1])).toEqual([undefined, "last", undefined, undefined]);
+});
+
 it("distingue un errore dal primo avvio senza dati", async () => {
   const read = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce([]);
   render(<AgentsOverview onDenied={vi.fn()} read={read} />);

@@ -19,6 +19,7 @@ export interface RestaurantOnboardingPort {
   inviteStripe(actor: IndividualActor, storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
+  agentRun(actor: IndividualActor, expectedId?: string | null): Promise<import("@pizzaos/domain").AgentRun | null>;
   agentReports(actor: IndividualActor): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
   siteVisibility(actor: IndividualActor, storeId: string, input: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
@@ -213,6 +214,16 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       const current = await actor(request);
       if (!onboarding.transfer) throw new OrderingError("service_unavailable", "Trasferimento non disponibile");
       return onboarding.transfer(current, request.params.id, request.body);
+    });
+    routes.get("/platform/agents/run", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return { run: await onboarding.agentRun(await actor(request)) };
+    });
+    routes.post("/platform/agents/run", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      const current = await actor(request);
+      const { expectedId } = fields(request.body, ["expectedId"]);
+      return { run: await onboarding.agentRun(current, expectedId === null ? null : identifier(expectedId)) };
     });
     routes.get("/platform/agents", async (request, reply) => {
       reply.header("Cache-Control", "private, no-store");

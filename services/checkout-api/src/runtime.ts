@@ -30,6 +30,7 @@ import { restaurantStripeConfiguration } from "./restaurant-onboarding/configura
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createMcpIdentity } from "./mcp/oauth";
+import { agentPath, registerAgentMcp } from "./mcp/agents";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
 import { customerMcpMetadataPath, customerMcpPath } from "./mcp/customer/contract";
 import { registerCustomerMcp } from "./mcp/customer/http";
@@ -96,7 +97,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const assistedOrdering = mcpOrigin && customerIssuer && orderingDomain && (assistedStoreIds === "all" || assistedStoreIds.size)
       ? createAssistedOrdering({ service, repository: createAssistedCartRepository(pool), domain: orderingDomain, storeIds: assistedStoreIds })
       : undefined;
-    const publicMcpRoutes = new Set(mcpOrigin ? MCP_PUBLIC_ROUTES : []);
+    const publicMcpRoutes = new Set(mcpOrigin ? [...MCP_PUBLIC_ROUTES, agentPath] : []);
     if (assistedOrdering) {
       publicMcpRoutes.add(customerMcpPath);
       publicMcpRoutes.add(customerMcpMetadataPath);
@@ -126,6 +127,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       } : undefined
     });
     if (mcpOrigin && adminOrigin) {
+      registerAgentMcp(app, pool, config.superadminEmails, mcpOrigin.origin);
       const resource = mcpOrigin.origin + "/mcp";
       // Token transactions hold a connection during permission reads on the operational pool.
       oauthPool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 4_000 });

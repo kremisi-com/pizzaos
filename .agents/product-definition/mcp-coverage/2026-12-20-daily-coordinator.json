@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Avvio manuale del coordinatore",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "a84930c131a95f15cc8642e5091eac6946b688de08b568f82d4d12b15f19f20b"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
+          "digest": "0d2b885c0f095c385f142bb01247713b1c6c68c0f91ff914c8fe76ec120ac285"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "648ef26fb1f17483ab692ef8e6bc59314d2d37a9521381484f429b6b14249be2"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "a44cae54d0c8fdcf7efc820e68ee9820cdd45ba84545a367ec48bd17baaf1b83"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "43341e0adcc1a4c8d542f4dc7d8f8201b8d1b34d78977ae6902201fdaca36fa2"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "6688f5b609ced548bd6a54b2cdef54584c660543ff193ef2d84a545a2c7125a9"
+        }
+      ],
+      "reason": "Solo il lettore superadmin del pannello può accodare richieste e consultare lo storico."
+    },
+    {
+      "feature": "Rapporti degli agenti",
+      "coverage": "exposed",
+      "tools": [
+        "agents_claim",
+        "agents_finish"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "153b17ef7946a0b2e676ec8c0d03aab9440e36a84742ffdcf1ae7e50daec4029"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "3fb14855abe4b6ad8e3fe7ec2efe8b9e5c17c4bd807baafedf5ac75e2a29ab79"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "ba54dd3e748a92a26b14db43be48d9fd0fcc99fa08d07e40b4d44a645544479e"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents-registry.ts",
+          "digest": "123859e4d2a3338625afc1bc1f326731ed3e305e7a7b93c2d11482b74bb0166a"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "7c526801250a4448008e38ba08ab1f184752d4c84106938fdb713c29fdef36e6"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-reports.ts",
+          "digest": "a0f191b31d46116b8a4c23c4f92915339a51963ac427ce4dd698ffb2b953d709"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
+          "digest": "c07188bafff789b021f86187cd06815fa5e0ea45bcae641828b7abb6ecefc2ee"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "6a32f4cb75189d3661bb80a84b24ded6aa3f8927a94df5ae06dadce44f2f02cf"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "c1930b0ae7b3c875c651e61e79d05d004cce93c500396ea0e085465efeb090b1"
+        }
+      ],
+      "reason": "Processo locale con credenziale dedicata del pilota, isolato dagli strumenti operatore e cliente."
+    }
+  ]
+}

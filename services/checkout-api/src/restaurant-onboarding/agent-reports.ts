@@ -4,7 +4,7 @@ import { z } from "zod";
 import { OrderingError } from "../ordering-service";
 
 const text = z.string().trim().min(1).max(2000);
-const agent = z.enum(["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]);
+export const agent = z.enum(["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]);
 const task = z.strictObject({
   id: z.string().regex(/^T\d+$/), title: text, owner: agent, collaborators: z.array(agent),
   priority: z.enum(["P0", "P1", "P2", "P3"]), criterion: text, dependencies: text,
@@ -13,7 +13,7 @@ const task = z.strictObject({
 export const reportContent = z.strictObject({
   revision: z.string().regex(/^[0-9a-f]{8,40}$/),
   summary: text, objectives: z.array(text).min(1),
-  agents: z.array(z.strictObject({ id: agent, name: text, mission: text, assessment: text })).length(agent.options.length),
+  agents: z.array(z.strictObject({ id: agent, name: text, mission: text, assessment: text, reviewedAt: z.iso.datetime().optional(), revision: text.optional() })).length(agent.options.length),
   tasks: z.array(task)
 }).refine(value => new Set(value.agents.map(item => item.id)).size === value.agents.length
   && new Set(value.tasks.map(item => item.id)).size === value.tasks.length);
