@@ -51,6 +51,7 @@ export * from "./sandwich-types";
 export * from "./service-calendar";
 export * from "./store-promotions";
 export * from "./restaurant-onboarding";
+export * from "./sentry";
 export * from "./delivery-tips";
 export * from "./site-cms";
 export { defaultSiteContent } from "./site-defaults";

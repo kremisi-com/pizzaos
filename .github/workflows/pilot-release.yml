@@ -89,6 +89,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api repos/kremisi-com/pizzaos/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+      - run: node scripts/sentry-gate.mjs --release
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: needs.plan.outputs.scope == 'full'
         name: Migra e verifica il database del runtime
         run: pnpm --filter @pizzaos/checkout-api release:database

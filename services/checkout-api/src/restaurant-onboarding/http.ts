@@ -6,6 +6,7 @@ import type {
   PlatformAiUsage, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView,
   RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
 } from "@pizzaos/domain";
+import { changeInput } from "./sentry";
 import { OrderingError } from "../ordering-service";
 
 export interface RestaurantOnboardingPort {
@@ -19,6 +20,7 @@ export interface RestaurantOnboardingPort {
   inviteStripe(actor: IndividualActor, storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
+  sentry(actor: IndividualActor, change?: import("@pizzaos/domain").SentryChange): Promise<import("@pizzaos/domain").SentryState>;
   agentRun(actor: IndividualActor, expectedId?: string | null): Promise<import("@pizzaos/domain").AgentRun | null>;
   agentReports(actor: IndividualActor): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
@@ -214,6 +216,17 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       const current = await actor(request);
       if (!onboarding.transfer) throw new OrderingError("service_unavailable", "Trasferimento non disponibile");
       return onboarding.transfer(current, request.params.id, request.body);
+    });
+    routes.get("/platform/agents/sentry", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return onboarding.sentry(await actor(request));
+    });
+    routes.post("/platform/agents/sentry", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      const current = await actor(request);
+      const change = changeInput.safeParse(request.body);
+      if (!change.success) invalid();
+      return onboarding.sentry(current, change.data);
     });
     routes.get("/platform/agents/run", async (request, reply) => {
       reply.header("Cache-Control", "private, no-store");

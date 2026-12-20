@@ -1,0 +1,47 @@
+import { execFileSync } from "node:child_process";
+
+const sha = /^[a-f0-9]{40}$/;
+const repo = "kremisi-com/pizzaos";
+function exec(command, ...args) {
+  return execFileSync(command, args, { encoding: "utf8", timeout: 15000 }).trim();
+}
+function read(path) { return JSON.parse(exec("gh", "api", "repos/" + repo + "/" + path)); }
+
+export async function checkTargets(targets, request = fetch) {
+  for (const target of targets) {
+    const response = await request("https://api.pizzaos.app/v1/pilot/sentry/check", {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+      headers: { "content-type": "application/json" }, body: JSON.stringify(target)
+    });
+    if (response.status !== 204) throw Error("Autorizzazione Sentry non confermata");
+  }
+}
+
+function target(pr) {
+  if (pr.base.ref !== "main" || !pr.head.ref || !sha.test(pr.head.sha) || !Number.isSafeInteger(pr.number))
+    throw Error("PR non verificata");
+  return pr.head.ref.startsWith("codex/sentry-fix-") ? [{ pr: pr.number, head: pr.head.sha }] : [];
+}
+
+export function queueTargets(ref, api = read) {
+  const match = /^refs\/heads\/gh-readonly-queue\/main\/pr-(\d+)-([a-f0-9]{40})$/.exec(ref);
+  if (!match) throw Error("Gruppo non verificato");
+  const pr = api("pulls/" + match[1]);
+  if (pr.number !== Number(match[1]) || pr.base.sha !== match[2]) throw Error("Base non verificata");
+  return target(pr);
+}
+
+export function releaseTargets(head, api = read, git = (...args) => exec("git", ...args)) {
+  const base = api("actions/workflows/pilot-release.yml/runs?branch=main&status=success&per_page=1").workflow_runs[0].head_sha;
+  if (!sha.test(base) || !sha.test(head) || git("merge-base", base, head) !== base) throw Error("Base non verificata");
+  if (head === base) return [];
+  return git("rev-list", "--first-parent", base + ".." + head).split(/\s+/).flatMap(commit => {
+    if (!sha.test(commit)) throw Error("Revisione non verificata");
+    const prs = api("commits/" + commit + "/pulls").filter(pr => pr.merge_commit_sha === commit && pr.merged_at);
+    if (prs.length !== 1) throw Error("Provenienza non verificata");
+    return target(prs[0]);
+  });
+}
+
+if (process.argv[2] === "--queue") await checkTargets(queueTargets(process.env.GITHUB_REF));
+if (process.argv[2] === "--release") await checkTargets(releaseTargets(process.env.GITHUB_SHA));

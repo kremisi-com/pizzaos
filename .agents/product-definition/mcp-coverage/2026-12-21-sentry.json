@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Autonomia e approvazione Sentry",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "675d6e1cf0f4065500ed1088e0abfe31e304f8b864cbafe59763f7a753d8bf8f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "44a7fb7a23bcde8bfc3bcf4a5b0836477a0b54e2af2d7fa73cb8f2f1bdaefd9b"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/sentry.tsx",
+          "digest": "a62efe5ba7a8afadddc59ba823bdc9e276e369457616d3966a61335ab16869a2"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "f92ce330a09536d4e043310b9a17a1dcaef4111ec43424d98a7197b58367aa31"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "3e48d16e7a55450f05dbc5727b070b3cf24336ca927a633294ec2cf84ef7fcd9"
+        }
+      ],
+      "reason": "Solo il superadmin abilitato agli Agenti può cambiare livello o approvare la PR e lo SHA mostrati."
+    },
+    {
+      "feature": "Sentry",
+      "coverage": "exposed",
+      "tools": [
+        "sentry_read",
+        "sentry_report"
+      ],
+      "changes": [
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "13516ce02dd85f724fd73b106bc5df6350a6035452397cd3533400136a1698e5"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "43eb931fe40dbd4b662155a077fbeb6cff3155e2d92019d26d5cd8791cbb0a62"
+        },
+        {
+          "path": "packages/domain/src/sentry.ts",
+          "digest": "e19ef4d9f7fb845cb0d47bd4e275267357560789f67c8979bf5e66437b09e435"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "cd78ee793056f533ef9ce38ee952f8d9ff919b069fb3cd26e6e1545739ebac47"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "04386c5d6c2da2cfb1208e32383f7f291b72f77791d822e00a6a981746dabf81"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "bea6c801a5e77c07a285bb6a0d3cfcbc1dee7d3c7003aa5ee0041a33e8edc0af"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents-registry.ts",
+          "digest": "e8b0c9305c10a2ac7aa1f8aa6c4bbb4517f5574096ddbf8dbe65b2c470303c06"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "7817f91726a1e06f2f0aa93c1b30a9377ed9953150f20294768f5bf01be6b9a9"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/sentry.ts",
+          "digest": "bbc74ee9a8e259eb3a0f8c89a32a2890e4963e6762f8f16de3175f711884e100"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "7ed7200d278f4bbdd1b07176a94e1aab603fd8aa69720409870d9fb98efb19b0"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "bda3022d1472a6a9af1d85e5bd71c58f2e157102c0fc2b9d9e2e34c2280f40ef"
+        }
+      ],
+      "reason": "Solo il publisher privato del pilota legge lo stato e registra osservazioni strutturate. Nessuna modifica delle autorizzazioni tramite MCP."
+    }
+  ]
+}

@@ -85,3 +85,7 @@ I job mirati eseguono in parallelo build, controlli statici e browser. Mantengon
 Eseguire anche `node --test scripts/verified-run.test.mjs`. Solo per un ambito mirato il gruppo può confermare i job della PR e main quelli del gruppo tramite GitHub Actions. Serve il primo tentativo recente (meno di un’ora), riuscito nello stesso repository, workflow ed evento atteso, con tutti i job riusciti e prova di base, albero e ambito nel passo di integrazione. Il gruppo verifica anche il ramo della PR e la discendenza dalla base. Su main serve lo SHA esatto del gruppo. Senza prova si rieseguono i controlli. Con base diversa dall’ultimo rilascio verificato si esegue il rilascio completo. Per il recupero consultare [il runbook](pilot-recovery.md).
 
 Il riepilogo del rilascio misura dal momento di apertura della PR alla conferma online, includendo la coda e distinguendo il tempo dopo il merge. L’obiettivo di 2–5 minuti va verificato sui rilasci mirati reali. Il replay storico e una prova locale non misurano il tempo dei runner e del provider.
+
+Per le PR codex/sentry-fix- eseguire anche node --test scripts/sentry-gate.test.mjs.
+[Revoca e recupero](../../scripts/coordinator/README.md#sentry) per gruppi
+singoli e rilasci cumulativi. Il controllo CI non usa segreti del pilota.

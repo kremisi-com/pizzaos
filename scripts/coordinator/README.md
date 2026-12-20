@@ -29,3 +29,31 @@ pending.json conserva l'identificativo e il risultato fino alla riconciliazione.
 last-error.txt riporta solo ora e tipo di errore. Non versionare la directory.
 
 Verifica isolata da questa cartella con python -B -m unittest.
+
+## Sentry
+
+Installare sentry.py accanto a runner.py dopo verifica del servizio sul pilota.
+Nessuna nuova pianificazione. Usare python -I con percorso assoluto e read
+per lo stato fresco, report con JSON UTF-8 su stdin per una osservazione.
+Il payload contiene expected (revisione configurazione), previous (ultima
+revisione issue oppure null se nuova) e observation (SentryObservation
+completa, senza policy). Non riportare contenuti liberi, indirizzi o log.
+Dopo un errore rileggere, confrontare e fermarsi se in conflitto.
+Aggiornare solo per cambiamenti significativi, mai un battito per ciclo.
+
+Controllare read prima di ogni azione. Monitoraggio consente solo diagnosi e
+rapporti, Assistita anche patch, test e PR, Automatica anche integrazione.
+Usare solo codex/sentry-fix- seguito da ID per i rami correttivi. Per la coda
+serve la coppia pr/head in allowed e il livello corrente, anche dopo approvazione.
+Riportare prima PR come stage, SHA integrale, PR corrente ultima in prs,
+test e CI superati, causa confermata e nessun blocco per tutte le issue collegate.
+Attendere l'approvazione in Assistita. Un cambio livello richiede nuova verifica
+e osservazione. Conservare SHA del ramo in head anche dopo squash.
+Non chiudere automaticamente in Assistita. Con utenti reali solo letture e
+nuova autorizzazione. Non avviare altre operazioni su errori o valori ignoti.
+
+Le verifiche coprono il gruppo singolo di GitHub e le PR dopo l'ultimo
+rilascio riuscito, prima di migrazione, staging e ciascuna promozione.
+La revoca non annulla operazioni già partite. Su promozione parziale seguire
+[il recupero](../../docs/testing/pilot-recovery.md) prima di riprovare.
+La correzione bloccata resta tale anche nei rilasci cumulativi successivi.

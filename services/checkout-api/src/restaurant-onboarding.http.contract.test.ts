@@ -79,6 +79,10 @@ async function setup() {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
     }),
+    sentry: vi.fn(async (actor: IndividualActor) => {
+      requireActor(actor, root);
+      return { mode: "automatic" as const, revision: 1, history: [] };
+    }),
     agentRun: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);
       return null;
@@ -153,6 +157,14 @@ describe("contratto HTTP onboarding pizzeria", () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.json()).toEqual([]);
+  });
+  it("riserva Sentry e rifiuta livelli sconosciuti", async () => {
+    const { app } = await setup();
+    const url = prefix + "/platform/agents/sentry";
+    expect((await app.inject({ url, headers: signedIn(owner) })).statusCode).toBe(403);
+    const headers = signedIn(root);
+    expect((await app.inject({ url, headers })).headers["cache-control"]).toContain("no-store");
+    expect((await app.inject({ method: "POST", url, headers, payload: { expected: 1, mode: "unknown" } })).statusCode).toBe(400);
   });
   it("protegge la richiesta e non accetta istruzioni dal browser", async () => {
     const { app, onboarding } = await setup();

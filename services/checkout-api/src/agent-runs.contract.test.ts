@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { expect, it } from "vitest";
 import { databaseSchemaSql } from "./database-schema/schema";
 import { agentPath, registerAgentMcp } from "./mcp/agents";
+import { sentryState } from "./restaurant-onboarding/sentry";
 import { agentRun } from "./restaurant-onboarding/agent-runs";
 import { readAgentReports } from "./restaurant-onboarding/agent-reports";
 
@@ -17,7 +18,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
   const reader = { id: "reader", email: "reader@example.test", name: "Reader" };
   const key = "a".repeat(64);
   const api = Fastify();
-  registerAgentMcp(api, pool, [reader.email], "https://example.test");
+  registerAgentMcp(api, pool, [reader.email], "https://example.test", true);
   const call = (name: string, args: object, secret = key) => api.inject({
     method: "POST", url: agentPath, headers: { authorization: "Bearer " + secret },
     payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
@@ -34,6 +35,53 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     await pool.query("INSERT INTO pizzaos_agent_reader(user_id,email) VALUES ($1,$2)", [reader.id, reader.email]);
     await pool.query("INSERT INTO pizzaos_agent_publisher(user_id,email,digest) VALUES ($1,$2,$3)",
       [reader.id, reader.email, createHash("sha256").update(key).digest("hex")]);
+    const report = { issue: "PIZZAOS-BACKEND-1P", severity: "error", eventsInTwoHours: 0,
+      observedAt: "2026-12-20T23:23:00Z", diagnosis: "Causa incerta", stage: "Diagnosi", prs: [], head: null,
+      tests: null, ci: null, run: null, release: null, pathSucceeded: null, clean30m: null,
+      blocks: ["Log Vercel non accessibili (403)"] };
+    const publish = { expected: 1, previous: null, observation: report };
+    await expect(sentryState(pool, { ...reader, id: "other" })).rejects.toMatchObject({ code: "forbidden" });
+    expect((await invoke("sentry_read", {})).mode).toBe("automatic");
+    expect((await call("sentry_report", { ...publish, observation: { ...report, log: "secret" } })).json().result.isError).toBe(true);
+    expect((await call("sentry_report", { ...publish, observation: { ...report, stage: "Risolta" } })).json().result.isError).toBe(true);
+    await Promise.all([invoke("sentry_report", publish),
+      invoke("sentry_report", { ...publish, observation: { ...report, issue: "PIZZAOS-BACKEND-1S" } })]);
+    expect((await call("sentry_report", publish)).json().result.isError).toBe(true);
+    const recovered = await invoke("sentry_read", {});
+    expect(recovered.history).toHaveLength(3);
+    const changes = await Promise.allSettled([sentryState(pool, reader, { expected: 1, mode: "monitor" }),
+      sentryState(pool, reader, { expected: 1, mode: "assisted" })]);
+    expect(changes.filter(item => item.status === "fulfilled")).toHaveLength(1);
+    expect((await sentryState(pool, reader)).revision).toBe(4);
+    await sentryState(pool, reader, { expected: 4, mode: "automatic" });
+    expect((await call("sentry_report", { ...publish, previous: 2 })).json().result.isError).toBe(true);
+    const targetPr = { pr: 123, head: "b".repeat(40) };
+    const gate = () => api.inject({ method: "POST", url: "/v1/pilot/sentry/check", payload: targetPr });
+    expect((await gate()).statusCode).toBe(403);
+    const fix = { ...report, issue: "PIZZAOS-BACKEND-2A", diagnosis: "Causa confermata", stage: "PR",
+      prs: [123], head: targetPr.head, tests: "Superati", ci: "Superati", blocks: [] };
+    await invoke("sentry_report", { expected: 5, previous: null, observation: fix });
+    expect((await gate()).statusCode).toBe(204);
+    await sentryState(pool, reader, { expected: 5, mode: "assisted" });
+    expect((await gate()).statusCode).toBe(403);
+    await invoke("sentry_report", { expected: 7, previous: 6, observation: fix });
+    const approval = { expected: 7, observationRevision: 8, approved: targetPr };
+    await expect(sentryState(pool, reader, { ...approval, observationRevision: 6 })).rejects.toMatchObject({ code: "revision_conflict" });
+    await sentryState(pool, reader, approval);
+    expect((await gate()).statusCode).toBe(204);
+    await invoke("sentry_report", { expected: 7, previous: 8, observation: { ...fix, head: "e".repeat(40) } });
+    expect((await gate()).statusCode).toBe(403);
+    await invoke("sentry_report", { expected: 7, previous: 10, observation: fix });
+    expect((await gate()).statusCode).toBe(403);
+    await sentryState(pool, reader, { expected: 7, mode: "monitor" });
+    expect((await gate()).statusCode).toBe(403);
+    await sentryState(pool, reader, { expected: 12, mode: "automatic" });
+    await invoke("sentry_report", { expected: 13, previous: 11, observation: fix });
+    expect((await gate()).statusCode).toBe(204);
+    await invoke("sentry_report", { expected: 13, previous: 14, observation: { ...fix, prs: [], blocks: ["Pagamenti"] } });
+    expect((await gate()).statusCode).toBe(403);
+    await invoke("sentry_report", { expected: 13, previous: null, observation: { ...fix, issue: "PIZZAOS-BACKEND-2B" } });
+    expect((await gate()).statusCode).toBe(403);
     const agents = ["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]
       .map(id => ({ id, mission: id, name: id, assessment: id }));
     await pool.query("INSERT INTO pizzaos_agent_reports VALUES (now(), $1)", [

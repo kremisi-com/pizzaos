@@ -10,6 +10,15 @@ CREATE TABLE IF NOT EXISTS pizzaos_agent_publisher (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   user_id text NOT NULL, email text NOT NULL, digest text NOT NULL
 );
+DO $$ BEGIN
+IF to_regclass('pizzaos_sentry_events') IS NULL THEN
+CREATE TABLE pizzaos_sentry_events (
+  revision integer PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT clock_timestamp(), content jsonb NOT NULL
+);
+INSERT INTO pizzaos_sentry_events(revision,content) VALUES (1,'{"mode":"automatic"}');
+END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS pizzaos_agent_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   attempt uuid UNIQUE, started_at timestamptz, base_at timestamptz, base_content jsonb, result jsonb
