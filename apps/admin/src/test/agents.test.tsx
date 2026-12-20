@@ -1,9 +1,10 @@
 import type { AgentReport } from "@pizzaos/domain";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AgentsOverview } from "../features/restaurant-onboarding/agents";
 
-afterEach(cleanup);
+beforeEach(() => { vi.spyOn(document, "hasFocus").mockReturnValue(true); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const report: AgentReport = {
   capturedAt: "2026-01-02T00:00:00Z", revision: "abcdef12", objectives: ["Obiettivo"],
@@ -33,6 +34,18 @@ it("distingue priorità, collaboratori, decisioni e rapporti storici", async () 
   expect(screen.queryByText("Verificato")).toBeNull();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "T999" } });
   expect(screen.getByText("Nessuna attività corrispondente.")).toBeTruthy();
+});
+
+it("attende il focus se la panoramica termina mentre è attiva una finestra diversa", async () => {
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  const read = vi.fn(async () => [report]);
+  render(<AgentsOverview read={read} onDenied={vi.fn()} />);
+  fireEvent(document, new Event("visibilitychange"));
+  expect(read).not.toHaveBeenCalled();
+  vi.mocked(document.hasFocus).mockReturnValue(true);
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByText("Sintesi recente")).toBeTruthy();
+  expect(read).toHaveBeenCalledOnce();
 });
 
 it("oscura la finestra affiancata e scarta la risposta precedente dopo il cambio di account", async () => {

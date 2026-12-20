@@ -19,12 +19,12 @@ export function AgentsOverview({ read, onDenied }: { read(signal: AbortSignal): 
       setFailed(false);
     }
     function reload() {
-      if (document.hidden) return;
       clear();
+      if (document.hidden || !document.hasFocus()) return;
       const request = new AbortController();
       controller = request;
       void read(request.signal).then(result => {
-        if (!request.signal.aborted) setReports(result);
+        if (!request.signal.aborted && !document.hidden && document.hasFocus()) setReports(result);
       }).catch((error: unknown) => {
         if (request.signal.aborted) return;
         if (error && typeof error === "object" && "status" in error && (error.status === 401 || error.status === 403)) {

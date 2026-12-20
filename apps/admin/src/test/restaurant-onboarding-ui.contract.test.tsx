@@ -22,6 +22,7 @@ vi.mock("@stripe/react-stripe-js", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   stripe.confirmCardPayment.mockReset();
 });
@@ -318,6 +319,7 @@ it("asks again before continuing an existing card challenge and treats processin
 });
 
 it("nasconde link e rapporti se il grant manca o cambia identità durante la lettura", async () => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   let complete: (() => void) | undefined;
   const agentReports = vi.fn(() => new Promise<import("@pizzaos/domain").AgentReport[]>(resolve => {
     complete = () => resolve([]);
@@ -340,6 +342,7 @@ it("nasconde link e rapporti se il grant manca o cambia identità durante la let
 });
 
 it.each([401, 403])("revoca la voce quando il ritorno alla scheda riceve %i", async status => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const agentReports = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce({ status });
   const platform = vi.fn(async () => ({ canReadAgents: true, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
   render(<RestaurantPlatformProvider actorId="root" api={{
