@@ -250,6 +250,20 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     orderingDomain: "example.test", configuration: { adminOrigin, priceId: "price_grow", connectClientId: "ca_fixture",
       environment: "test", connectWebhookSecret: "whsec_fixture" } });
   const { port } = onboarding;
+  const report = {
+    revision: "1234abcd", summary: "Prova interna", objectives: ["Verifica"], tasks: [],
+    agents: ["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]
+      .map(id => ({ id, name: id, mission: id, assessment: id }))
+  };
+  await pool.query("INSERT INTO pizzaos_agent_reports VALUES (now(), $1)", [report]);
+  await expect(port.agentReports(superadmin)).rejects.toMatchObject({ code: "forbidden" });
+  await pool.query("INSERT INTO pizzaos_agent_reader(user_id,email) VALUES ($1,$2)", [superadmin.id, superadmin.email]);
+  await expect(port.agentReports({ ...superadmin, id: "other" })).rejects.toMatchObject({ code: "forbidden" });
+  await expect(port.agentReports({ ...superadmin, email: owner.email })).rejects.toMatchObject({ code: "forbidden" });
+  await expect(port.agentReports(superadmin)).resolves.toMatchObject([report]);
+  await pool.query("UPDATE pizzaos_agent_reader SET user_id=$1,email=$2", [owner.id, owner.email]);
+  await expect(port.agentReports(owner)).rejects.toMatchObject({ code: "forbidden" });
+  await expect(port.agentReports(superadmin)).rejects.toMatchObject({ code: "forbidden" });
   const authenticate = async (request: FastifyRequest) =>
     [owner, collaborator, foreignOwner, superadmin].find(actor => actor.id === request.headers["x-test-actor"]) ?? null;
   const app = buildOrderingApp({ service: ordering, authenticate, authorizeProxy: () => true });

@@ -1,0 +1,65 @@
+{
+  "decisions": [
+    {
+      "coverage": "panel",
+      "feature": "Agenti AI",
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/agenti/page.tsx",
+          "digest": "5ad29b370661066c40293716ee20ac604ba05c99c5d8de9aa7a884b1c3f69b3f"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "dd2c78ef6e070ee1cecff02e28e899e58fae31a4324ac4da4bf0bc980829b3c1"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.module.css",
+          "digest": "cab7b59a93be6fc9ceb06a7f5b2a6e02faa887d6fa5d58bb9cb9e24b2b201b78"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
+          "digest": "406ab28c01edd2c0c5a03f22505ffa07f20735d18e29b3945ece492996ca8c98"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "4fda992f30ebc955be03f9c5e957afdf4baf7207fbda07eb3f8894c8093e62cc"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "286dd541b6c142e91f92c1efd15f2d01b990cb683f1d607d78cb2a7851133bf2"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "fb364c2c417f80125c662fb9f7238a76c038625d1bd1951c96ccc7a2b10715b1"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "f02274b131733190a42ff7aa270ac60295d75b490cc4308388867e894fbd0d1a"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "095752ae19b42de8346fc33f4a3c5c99f97786d6088677e60a72be27216713d3"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-reports.ts",
+          "digest": "daabe1176cc6fac67f787fdb32d1280310ec4e287ead9fff6fee8da90abb1d27"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "6e534e1a9ccd48d6ca7a0e24154635d61bf0c126cbf633a2836670efa2da9e1d"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "e9a29c45b9483c1300e9a11521a6320a9f5d9fc3d052cf409bab919b60d2e200"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "dd4fa6f168ba4f923d5b649aefd1dfe968071664c79b671d308a65fb33d5efda"
+        }
+      ],
+      "tools": [],
+      "reason": "Rapporti interni consultabili solo dal superadmin con grant personale nel pannello. Nessun accesso operatore, cliente o avvio da MCP."
+    }
+  ],
+  "schemaVersion": 1
+}

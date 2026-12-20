@@ -1,3 +1,11 @@
+CREATE TABLE IF NOT EXISTS pizzaos_agent_reader (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  user_id text NOT NULL, email text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agent_reports (
+  captured_at timestamptz PRIMARY KEY, content jsonb NOT NULL
+);
+
 -- Durable pilot state. Existing POC tables retained for migration safety.
 CREATE TABLE IF NOT EXISTS checkout_demand (
   store_id text NOT NULL, session_id uuid NOT NULL, expires_at timestamptz NOT NULL,

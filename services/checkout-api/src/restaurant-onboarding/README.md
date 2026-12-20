@@ -1,5 +1,23 @@
 # Onboarding e canone PizzaOS
 
+## Rapporti degli agenti
+
+GET /v1/pilot/restaurant-onboarding/platform/agents restituisce AgentReport[]
+in ordine temporale decrescente senza cache. Il permesso canReadAgents della
+panoramica serve solo alla navigazione. Ogni richiesta richiede superadmin
+e corrispondenza del lettore unico con ID ed email della sessione.
+Il processo applicativo dispone solo di SELECT sulle due tabelle.
+Il reset dei dati operativi preserva rapporti e lettore.
+
+Acquisizione manuale riservata al proprietario del database nel solo ambiente
+concordato. Validare il contenuto con reportContent, escludere dati personali
+e segreti. In una transazione verificare account univoco e lettore atteso,
+inserire il primo grant solo se assente e un rapporto completo con istante UTC
+univoco. Nessuna sovrascrittura. In caso di conflitto o esito incerto verificare
+grant, istante e uguaglianza JSONB prima di ogni tentativo. Conservare l'ordine
+delle attività. La revoca del grant impedisce la lettura anche dello storico.
+[Requisiti e recupero](../../../../.agents/design/2026-12-20-agents/design.md).
+
 ## Invito Stripe
 
 Dal dettaglio sede il superadmin può invitare il titolare registrato per un conto da collegare, completare o ripristinare. La richiesta POST `/stores/:id/connect/invite` accetta solo `expectedRevision` dall'ultima lettura della piattaforma. La revisione dipende dalla sede, dal titolare, dal recapito, dallo stato Stripe e dall'ultimo tentativo. Il servizio blocca la registrazione e riserva una sola spedizione per revisione. Applica la policy di Email operative anche in sandbox. L'indirizzo deve essere consentito nel pannello. Nessun parametro del link conferisce accesso.

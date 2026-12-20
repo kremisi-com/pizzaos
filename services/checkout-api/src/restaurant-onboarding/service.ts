@@ -12,6 +12,7 @@ import {
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
+import { canReadAgents, readAgentReports } from "./agent-reports";
 import { readPlatformAiUsage } from "../ai-usage";
 import { lockedPublishedSite, readPublishedSite, recordSiteRegistration } from "../site-cms";
 import { changeCommercial, commercialStatus, newTerms, restaurantOffer, trialLocation } from "./commercial";
@@ -254,6 +255,7 @@ export function createRestaurantOnboarding(options: {
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
+        canReadAgents: await canReadAgents(pool, actor),
         commercialStores: await options.transfers?.directory(actor.id),
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
           && row.period_ends_at > now && row.period_ends_at <= renewThrough && billingStatus(billingState(row), now) === "active").length };
@@ -272,6 +274,10 @@ export function createRestaurantOnboarding(options: {
         store.siteVisibility = next;
         return next;
       }, { kind: "store", operation: "site-visibility", storeId, actorId: actor.id });
+    },
+    async agentReports(actor) {
+      superadmin(actor);
+      return readAgentReports(pool, actor);
     },
     aiUsage(actor) {
       superadmin(actor);
