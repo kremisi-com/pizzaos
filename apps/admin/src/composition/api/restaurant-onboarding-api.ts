@@ -45,6 +45,9 @@ export const restaurantOnboardingApi = {
     request<DemoTransferResult>(`/platform/demos/${encodeURIComponent(id)}/transfer`, "POST", input),
   duplicateStore: (storeId: string, input: StoreCopyRequest) =>
     request<StoreCopyResult>(`${storePath(storeId)}/duplicate`, "POST", input, undefined, "/api/pilot/v1/pilot"),
+  agentRun: (signal: AbortSignal, expectedId?: string | null) =>
+    request<{ run: import("@pizzaos/domain").AgentRun | null }>("/platform/agents/run",
+      expectedId === undefined ? "GET" : "POST", expectedId === undefined ? undefined : { expectedId }, signal),
   agentReports: (signal?: AbortSignal) => request<import("@pizzaos/domain").AgentReport[]>("/platform/agents", "GET", undefined, signal),
   aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
   siteVisibility: (storeId: string, input: RestaurantSiteVisibilityChange) =>

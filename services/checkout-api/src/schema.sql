@@ -6,6 +6,29 @@ CREATE TABLE IF NOT EXISTS pizzaos_agent_reports (
   captured_at timestamptz PRIMARY KEY, content jsonb NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS pizzaos_agent_publisher (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  user_id text NOT NULL, email text NOT NULL, digest text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agent_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  attempt uuid UNIQUE, started_at timestamptz, base_at timestamptz, base_content jsonb, result jsonb
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_agent_active ON pizzaos_agent_runs ((true)) WHERE result IS NULL;
+
+-- Serialize DBA imports and grant changes with claim/finish, including direct SQL.
+CREATE OR REPLACE FUNCTION serialize_agent_writes() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(62188814);
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER serialize_grant BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON pizzaos_agent_reader
+  FOR EACH STATEMENT EXECUTE FUNCTION serialize_agent_writes();
+CREATE OR REPLACE TRIGGER serialize_publisher BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON pizzaos_agent_publisher
+  FOR EACH STATEMENT EXECUTE FUNCTION serialize_agent_writes();
+CREATE OR REPLACE TRIGGER serialize_import BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON pizzaos_agent_reports
+  FOR EACH STATEMENT EXECUTE FUNCTION serialize_agent_writes();
+
 -- Durable pilot state. Existing POC tables retained for migration safety.
 CREATE TABLE IF NOT EXISTS checkout_demand (
   store_id text NOT NULL, session_id uuid NOT NULL, expires_at timestamptz NOT NULL,

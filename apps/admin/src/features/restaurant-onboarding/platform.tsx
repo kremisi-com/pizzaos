@@ -17,6 +17,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  agentRun?(signal: AbortSignal, expectedId?: string | null): Promise<{ run: import("@pizzaos/domain").AgentRun | null }>;
   agentReports(signal?: AbortSignal): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
@@ -538,7 +539,7 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
       {section === "marketing" && marketing}
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
-        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} onDenied={revokeAgentAccess} /> :
+        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess} /> :
         <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}

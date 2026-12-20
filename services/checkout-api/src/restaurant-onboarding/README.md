@@ -6,7 +6,12 @@ GET /v1/pilot/restaurant-onboarding/platform/agents restituisce AgentReport[]
 in ordine temporale decrescente senza cache. Il permesso canReadAgents della
 panoramica serve solo alla navigazione. Ogni richiesta richiede superadmin
 e corrispondenza del lettore unico con ID ed email della sessione.
-Il processo applicativo dispone solo di SELECT sulle due tabelle.
+GET /platform/agents/run e POST della stessa risorsa con expectedId esplicito
+(UUID osservato oppure null) restituiscono { run } con l'ultimo stato.
+Nuova richiesta solo se il precedente è terminato e coincide con la base.
+A esito incerto rileggere. Il processo applicativo può solo leggere i grant,
+aggiungere rapporti e aggiornare la coda. Il [contratto del coordinatore](../../../../.agents/design/2026-12-20-daily-coordinator/design.md)
+descrive precondizioni, scadenze e strumenti privati del pilota.
 Il reset dei dati operativi preserva rapporti e lettore.
 
 Acquisizione manuale riservata al proprietario del database nel solo ambiente

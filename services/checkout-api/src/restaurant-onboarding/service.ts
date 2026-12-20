@@ -12,6 +12,7 @@ import {
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
+import { agentRun } from "./agent-runs";
 import { canReadAgents, readAgentReports } from "./agent-reports";
 import { readPlatformAiUsage } from "../ai-usage";
 import { lockedPublishedSite, readPublishedSite, recordSiteRegistration } from "../site-cms";
@@ -274,6 +275,10 @@ export function createRestaurantOnboarding(options: {
         store.siteVisibility = next;
         return next;
       }, { kind: "store", operation: "site-visibility", storeId, actorId: actor.id });
+    },
+    async agentRun(actor, expectedId) {
+      superadmin(actor);
+      return agentRun(pool, actor, expectedId);
     },
     async agentReports(actor) {
       superadmin(actor);

@@ -11,12 +11,18 @@ Le priorità sono ordinate per livello e poi secondo l'ordine del rapporto.
 Le schede contano solo incarichi principali aperti, il filtro per agente
 include anche le collaborazioni. Dipendenze e criteri si leggono nel dettaglio.
 Lo stato appartiene all'attività. Le assegnazioni restano proposte.
-Nessuna sincronizzazione continua, mutazione, esecuzione remota o nuova Issue.
+Avvia coordinatore accoda un'analisi anche a PC spento. Mostrare attesa,
+esecuzione o esito e aggiornare lo storico senza cambiare il rapporto selezionato.
+La prima disponibilità giornaliera di Codex (Roma) copre anche la richiesta
+in attesa. Ulteriori clic dopo la conclusione richiedono un'altra analisi.
+Le valutazioni riportano l'ultima verifica del singolo agente. Nessuna nuova Issue.
 
 L'API richiede ruolo e grant per ID ed email a ogni lettura. Negare accessi
 diretti non autorizzati senza dati. Su errore impedire la visualizzazione di
 dati precedenti. Ripetere la lettura al ritorno nella scheda. Distinguere
-errore, archivio vuoto e ricerca vuota. Nessuna esposizione MCP.
+errore, archivio vuoto e ricerca vuota. Il processo locale ha un MCP privato
+separato da operatori e clienti. Solo analisi e proposte, nessuna modifica
+agli incarichi. Vedere agent-runs.contract.test.ts per concorrenza e revoca.
 [Contratto](../../../services/checkout-api/src/restaurant-onboarding/README.md#rapporti-degli-agenti).
 Test in apps/admin/src/test/agents.test.tsx, restaurant-onboarding-ui.contract.test.tsx,
 restaurant-onboarding.lifecycle.test.ts e restaurant-onboarding.http.contract.test.ts.

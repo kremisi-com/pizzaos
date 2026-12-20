@@ -79,6 +79,10 @@ async function setup() {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
     }),
+    agentRun: vi.fn(async (actor: IndividualActor) => {
+      requireActor(actor, root);
+      return null;
+    }),
     agentReports: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);
       return [];
@@ -149,6 +153,19 @@ describe("contratto HTTP onboarding pizzeria", () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.json()).toEqual([]);
+  });
+  it("protegge la richiesta e non accetta istruzioni dal browser", async () => {
+    const { app, onboarding } = await setup();
+    const url = prefix + "/platform/agents/run";
+    const payload = { expectedId: null };
+    expect((await app.inject({ url, headers: signedIn(owner) })).statusCode).toBe(403);
+    expect((await app.inject({ method: "POST", url, headers: signedIn(owner), payload })).statusCode).toBe(403);
+    const headers = signedIn(root);
+    expect((await app.inject({ method: "POST", url, headers, payload: { ...payload, prompt: "extra" } })).statusCode).toBe(400);
+    const response = await app.inject({ method: "POST", url, headers, payload });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(onboarding.agentRun).toHaveBeenLastCalledWith(expect.objectContaining({ id: root.id }), null);
   });
   it("riprende la bozza dell’indirizzo verificato e avvia Checkout con il piano del servizio", async () => {
     const { app, onboarding } = await setup();
