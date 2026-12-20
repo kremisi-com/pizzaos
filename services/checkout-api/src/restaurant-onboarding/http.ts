@@ -19,6 +19,7 @@ export interface RestaurantOnboardingPort {
   inviteStripe(actor: IndividualActor, storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
+  agentReports(actor: IndividualActor): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
   siteVisibility(actor: IndividualActor, storeId: string, input: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   store(actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview>;
@@ -212,6 +213,10 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       const current = await actor(request);
       if (!onboarding.transfer) throw new OrderingError("service_unavailable", "Trasferimento non disponibile");
       return onboarding.transfer(current, request.params.id, request.body);
+    });
+    routes.get("/platform/agents", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return onboarding.agentReports(await actor(request));
     });
     routes.get("/platform/ai-usage", async request => onboarding.aiUsage(await actor(request)));
     routes.patch<{ Params: { id: string } }>("/stores/:id/site-visibility", async request => {

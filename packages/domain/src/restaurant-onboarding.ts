@@ -181,7 +181,28 @@ export interface RestaurantStoreOverview {
   invoices: RestaurantInvoice[];
 }
 
+export type AgentId = "coordinator" | "product" | "tech" | "qa" | "security" | "operations" | "payments" | "business" | "marketing";
+
+export interface AgentReport {
+  capturedAt: string;
+  revision: string;
+  summary: string;
+  objectives: string[];
+  agents: { id: AgentId; name: string; mission: string; assessment: string }[];
+  tasks: {
+    id: string;
+    title: string;
+    owner: AgentId;
+    collaborators: AgentId[];
+    priority: "P0" | "P1" | "P2" | "P3";
+    criterion: string;
+    dependencies: string;
+    status: "Da decidere" | "In corso" | "Da avviare" | "Completata" | "Condizionale";
+  }[];
+}
+
 export interface RestaurantPlatformOverview {
+  canReadAgents?: boolean;
   commercialStores?: import("./store-duplication").CommercialStore[];
   restaurants: RestaurantStoreOverview[];
   collectedCents: number;

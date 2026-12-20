@@ -3,7 +3,10 @@
 Da una sessione Codex nella radice chiedi «Usa il subagente coordinator per il
 primo audit completo di PizzaOS» oppure «Usa $pizzaos-coordination per il briefing
 sui blocchi di produzione». La [procedura](../../skills/pizzaos-coordination/SKILL.md)
-è condivisa. Nessuna pianificazione automatica.
+è condivisa. Nessuna pianificazione automatica. Per una verifica trasversale chiedi al coordinatore
+di usare gli [specialisti](specialists.md) in sola lettura. I rapporti nel
+[superadmin](../flows/restaurant-onboarding.md#agenti-ai) sono importati
+separatamente. Nessuna Issue viene creata durante un audit.
 
 Il [profilo](../../../.codex/agents/coordinator.toml) eredita i permessi del chiamante.
 Per isolamento tecnico avvia la sessione padre con codex --sandbox read-only

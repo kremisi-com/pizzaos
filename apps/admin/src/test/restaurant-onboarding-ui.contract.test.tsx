@@ -317,8 +317,31 @@ it("asks again before continuing an existing card challenge and treats processin
   expect(stripe.confirmCardPayment).toHaveBeenCalledOnce();
 });
 
+it("nasconde link e rapporti se il grant manca o cambia identità durante la lettura", async () => {
+  let complete: (() => void) | undefined;
+  const agentReports = vi.fn(() => new Promise<import("@pizzaos/domain").AgentReport[]>(resolve => {
+    complete = () => resolve([]);
+  }));
+  function page(actorId: string, canReadAgents: boolean) {
+    const platform = vi.fn(async () => ({ canReadAgents, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+    return <RestaurantPlatformProvider key={actorId} actorId={actorId} api={{
+      ...platformMonitoringFixture(), platform, agentReports, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn()
+    }}><RestaurantPlatformScreen section="agents" /></RestaurantPlatformProvider>;
+  }
+  const { rerender } = render(page("first", true));
+  expect(await screen.findByRole("link", { name: "Agenti AI" })).toBeTruthy();
+  await waitFor(() => expect(agentReports).toHaveBeenCalledOnce());
+  rerender(page("second", false));
+  expect(await screen.findByText("Accesso riservato.")).toBeTruthy();
+  await act(async () => { complete?.(); });
+  expect(screen.queryByRole("link", { name: "Agenti AI" })).toBeNull();
+  expect(screen.queryByText("Nessun rapporto disponibile.")).toBeNull();
+  expect(agentReports).toHaveBeenCalledOnce();
+});
+
 function platformMonitoringFixture() {
   return {
+    agentReports: vi.fn(async () => []),
     aiUsage: vi.fn(async () => ({
       month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0
     })),

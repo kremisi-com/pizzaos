@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentsOverview } from "./agents";
 import { BRAND_ASSETS } from "@pizzaos/brand";
 import type { PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
 import { BrandLogo, Button } from "@pizzaos/ui";
@@ -16,6 +17,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  agentReports(signal?: AbortSignal): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
@@ -24,13 +26,14 @@ export interface PlatformActions extends CommercialActions, CopyActions, Transfe
   existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
-export type PlatformSection = "dashboard" | "restaurants" | "billing" | "integrations" | "marketing";
+export type PlatformSection = "agents" | "dashboard" | "restaurants" | "billing" | "integrations" | "marketing";
 
 const navigation = {
   dashboard: { href: "/piattaforma", label: "Dashboard PizzaOS", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
   restaurants: { href: "/piattaforma/pizzerie", label: "Pizzerie", icon: "M3 9l2-5h14l2 5v3H3z M5 12v8h14v-8 M9 20v-5h6v5" },
   billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" },
   marketing: { href: "/piattaforma/sito-e-marketing", label: "Sito e marketing", icon: "M3 4h18v16H3z M3 9h18 M9 9v11" },
+  agents: { href: "/piattaforma/agenti", label: "Agenti AI", icon: "M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4" },
   integrations: { href: "/piattaforma/integrazioni", label: "Integrazioni", icon: "M9 3v6H3v6h6v6h6v-6h6V9h-6V3z" }
 } as const;
 
@@ -508,13 +511,13 @@ function RefreshButton() {
 }
 
 export function RestaurantPlatformScreen({ section, selected = "", integrations, marketing }: { section: PlatformSection; selected?: string; integrations?: ReactNode; marketing?: ReactNode }) {
-  const independent = section === "integrations" || section === "marketing";
-  const { view, reading, readError } = usePlatform();
+  const independent = section === "agents" || section === "integrations" || section === "marketing";
+  const { view, reading, readError, api, actorId } = usePlatform();
   return <div className={consoleStyles.shell}>
     <aside className={consoleStyles.sidebar}>
       <BrandLogo src={BRAND_ASSETS.logo} width={156} />
       <nav aria-label="Piattaforma">
-        {Object.entries(navigation).map(([key, item]) => <Link key={key} href={item.href} aria-current={key === section ? "page" : undefined}>
+        {Object.entries(navigation).filter(([key]) => key !== "agents" || (view?.canReadAgents && !readError)).map(([key, item]) => <Link key={key} href={item.href} aria-current={key === section ? "page" : undefined}>
           <PlatformIcon path={item.icon} />{item.label}
         </Link>)}
       </nav>
@@ -530,6 +533,10 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
       </header>
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}
+      {section === "agents" && (readError ? <p role="alert">{readError}</p> :
+        reading ? <p role="status">Verifica accesso…</p> :
+        view?.canReadAgents ? <AgentsOverview key={actorId} read={api.agentReports} /> :
+        <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
       {section !== "restaurants" && !independent && <section className={consoleStyles.card} aria-label="Canoni PizzaOS">

@@ -149,6 +149,9 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     await runtime.query(`INSERT INTO warehouse_export_outbox(epoch,schema_version,payload)
       SELECT epoch,1,'{}' FROM warehouse_source_state WHERE id=1`);
     await expect(runtime.query("SELECT payload FROM warehouse_export_outbox")).rejects.toMatchObject({ code: "42501" });
+    await runtime.query("SELECT * FROM pizzaos_agent_reports");
+    await expect(runtime.query("DELETE FROM pizzaos_agent_reader")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM pizzaos_agent_reports")).rejects.toMatchObject({ code: "42501" });
     await expect(runtime.query("UPDATE warehouse_source_state SET bootstrapped_at=now()")).rejects.toMatchObject({ code: "42501" });
   }, 20000);
 

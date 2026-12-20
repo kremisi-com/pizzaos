@@ -79,6 +79,10 @@ async function setup() {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
     }),
+    agentReports: vi.fn(async (actor: IndividualActor) => {
+      requireActor(actor, root);
+      return [];
+    }),
     aiUsage: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);
       return { month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0 };
@@ -135,6 +139,17 @@ async function setup() {
 }
 
 describe("contratto HTTP onboarding pizzeria", () => {
+  it("protegge i rapporti anche con accesso diretto e impedisce la cache", async () => {
+    const { app, onboarding } = await setup();
+    const url = prefix + "/platform/agents";
+    expect((await app.inject({ url, headers: proxyHeaders })).statusCode).toBe(401);
+    expect(onboarding.agentReports).not.toHaveBeenCalled();
+    expect((await app.inject({ url, headers: signedIn(owner) })).statusCode).toBe(403);
+    const response = await app.inject({ url, headers: signedIn(root) });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.json()).toEqual([]);
+  });
   it("riprende la bozza dell’indirizzo verificato e avvia Checkout con il piano del servizio", async () => {
     const { app, onboarding } = await setup();
     const headers = signedIn(owner);

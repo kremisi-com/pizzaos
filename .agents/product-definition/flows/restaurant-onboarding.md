@@ -2,6 +2,25 @@
 
 F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Connect e abilitazione agli ordini. L'admin gestisce il percorso del titolare, il lavoro sulla singola sede e la dashboard della piattaforma.
 
+## Agenti AI
+
+Estensione interna di F26. In /piattaforma/agenti il superadmin espressamente
+autorizzato consulta l'ultimo rapporto o seleziona un rapporto precedente.
+La cronologia identifica data di acquisizione e revisione delle fonti.
+Le priorità sono ordinate per livello e poi secondo l'ordine del rapporto.
+Le schede contano solo incarichi principali aperti, il filtro per agente
+include anche le collaborazioni. Dipendenze e criteri si leggono nel dettaglio.
+Lo stato appartiene all'attività. Le assegnazioni restano proposte.
+Nessuna sincronizzazione continua, mutazione, esecuzione remota o nuova Issue.
+
+L'API richiede ruolo e grant per ID ed email a ogni lettura. Negare accessi
+diretti non autorizzati senza dati. Su errore impedire la visualizzazione di
+dati precedenti. Ripetere la lettura al ritorno nella scheda. Distinguere
+errore, archivio vuoto e ricerca vuota. Nessuna esposizione MCP.
+[Contratto](../../../services/checkout-api/src/restaurant-onboarding/README.md#rapporti-degli-agenti).
+Test in apps/admin/src/test/agents.test.tsx, restaurant-onboarding-ui.contract.test.tsx,
+restaurant-onboarding.lifecycle.test.ts e restaurant-onboarding.http.contract.test.ts.
+
 ## Duplicazione da Pizzerie
 
 Nel dettaglio della sede il SuperAdmin usa **Duplica sede**, controlla i conteggi e indica il nuovo nome. Menu e prezzi comprende ricette, varianti e ingredienti senza giacenze. Foto e Promozioni dipendono dal menu. Senza foto vengono escluse anche le immagini delle offerte. Orari e capacità comprende la settimana ordinaria senza deroghe. Zone di consegna e Logo e colori sono separati. Senza marchio personalizzato si applica PizzaOS.

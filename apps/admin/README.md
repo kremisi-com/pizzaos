@@ -1,5 +1,11 @@
 # @pizzaos/admin
 
+## Agenti AI
+
+La voce riservata in /piattaforma/agenti richiede il permesso restituito dal servizio.
+Il [flusso](../../.agents/product-definition/flows/restaurant-onboarding.md#agenti-ai)
+distingue rapporti e attività da esecuzioni. Nessuna modifica dal pannello.
+
 ## Integrazioni della piattaforma
 
 Il superadmin gestisce `/piattaforma/integrazioni`: registro estendibile, modalità per ambiente, destinatari di collaudo e limiti di verifica telefono. Le credenziali restano sul server. Controllo comune di preparazione, salvataggi espliciti e riconciliazione degli esiti incerti nella [feature](src/features/platform-integrations/README.md). [Regole e collaudo](../../.agents/product-definition/flows/platform-integrations.md).
