@@ -18,11 +18,11 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
-          "digest": "406ab28c01edd2c0c5a03f22505ffa07f20735d18e29b3945ece492996ca8c98"
+          "digest": "4bfbda514e7e973bf4ee9a68432baa06ecb7f00c1a395b739da97886c3416d14"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
-          "digest": "4fda992f30ebc955be03f9c5e957afdf4baf7207fbda07eb3f8894c8093e62cc"
+          "digest": "a6bdd271130f883fd643a725390211a7c9e74ff8c493933ca61d4be60e873e98"
         },
         {
           "path": "packages/domain/src/restaurant-onboarding.ts",
