@@ -542,8 +542,8 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
         view?.canReadAgents ? <div key={actorId}>
-          {view.sentryPilot && api.sentry && <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} />}
-          <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess} /></div> :
+          <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess}
+            sentry={view.sentryPilot && api.sentry ? <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} /> : undefined} /></div> :
         <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}

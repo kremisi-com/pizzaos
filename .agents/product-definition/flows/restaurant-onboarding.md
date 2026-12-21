@@ -145,7 +145,8 @@ Per la console, la verifica locale copre il contratto della UI, i requisiti nel 
 
 ### Sentry nel pannello Agenti del pilota
 
-Il lettore superadmin esplicitamente autorizzato può selezionare Monitoraggio,
+Nella vista Panoramica di Agenti, Sentry compare subito sotto la Squadra. Il
+lettore superadmin esplicitamente autorizzato può selezionare Monitoraggio,
 Assistita o Automatica, iniziale sul pilota. In Assistita conferma con Approva
 merge e rilascio dopo aver controllato PR e SHA. In caso di conflitto o risposta
 incerta il pannello rilegge senza ripetere la scrittura, mantiene l'intenzione

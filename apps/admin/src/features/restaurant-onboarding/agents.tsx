@@ -1,4 +1,5 @@
 import type { AgentReport, AgentRun } from "@pizzaos/domain";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./agents.module.css";
 
@@ -9,7 +10,7 @@ const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeStyle: "s
 type Control = (signal: AbortSignal, expectedId?: string | null) => Promise<{ run: AgentRun | null }>;
 const labels = { queued: "In attesa di Codex", running: "Analisi in corso", failed: "Analisi non riuscita", completed: "Analisi completata" };
 
-export function AgentsOverview({ read, onDenied, control }: { control?: Control; read(signal: AbortSignal): Promise<AgentReport[]>; onDenied(): void }) {
+export function AgentsOverview({ read, onDenied, control, sentry }: { control?: Control; read(signal: AbortSignal): Promise<AgentReport[]>; onDenied(): void; sentry?: ReactNode }) {
   const [historical, setHistorical] = useState<string>();
   const [uncertain, setUncertain] = useState(false);
   const [reports, setReports] = useState<AgentReport[]>();
@@ -105,12 +106,12 @@ export function AgentsOverview({ read, onDenied, control }: { control?: Control;
       <button disabled={sending || run?.status === "queued" || run?.status === "running"}
         onClick={() => launch.current()}>Avvia coordinatore</button>
     </div>}
-    <ReportBrowser reports={reports} historical={historical} setHistorical={setHistorical} />
+    <ReportBrowser reports={reports} historical={historical} setHistorical={setHistorical} sentry={sentry} />
   </div>;
 }
 
-function ReportBrowser({ reports, historical, setHistorical }: {
-  reports: AgentReport[]; historical?: string; setHistorical(value?: string): void;
+function ReportBrowser({ reports, historical, setHistorical, sentry }: {
+  reports: AgentReport[]; historical?: string; setHistorical(value?: string): void; sentry?: ReactNode;
 }) {
   const index = Math.max(0, reports.findIndex(item => item.capturedAt === historical));
   const [section, setSection] = useState<Section>("Panoramica");
@@ -162,6 +163,7 @@ function ReportBrowser({ reports, historical, setHistorical }: {
           <span>{pending.length} {pending.length === 1 ? "aperta" : "aperte"} · {pending.filter(task => task.status === "In corso").length} in corso</span>
         </button>;
       })}</div>
+      {sentry}
     </>}
     {(section === "Attività" || section === "Decisioni") && <>
       <div className={styles.filters}>
