@@ -36,6 +36,16 @@ it("distingue priorità, collaboratori, decisioni e rapporti storici", async () 
   expect(screen.getByText("Nessuna attività corrispondente.")).toBeTruthy();
 });
 
+it("mostra Sentry subito dopo la Squadra nella panoramica", async () => {
+  render(<AgentsOverview onDenied={vi.fn()} read={async () => [report]}
+    sentry={<section aria-label="Sentry"><h2>Sentry</h2></section>} />);
+  const squad = await screen.findByRole("heading", { name: "Squadra" });
+  const sentry = screen.getByRole("region", { name: "Sentry" });
+  expect(squad.compareDocumentPosition(sentry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Attività" }));
+  expect(screen.queryByRole("region", { name: "Sentry" })).toBeNull();
+});
+
 it("attende il focus se la panoramica termina mentre è attiva una finestra diversa", async () => {
   vi.mocked(document.hasFocus).mockReturnValue(false);
   const read = vi.fn(async () => [report]);
