@@ -10,3 +10,9 @@ it.each(["/ordina/checkout", "/ordina/gruppo/uno", "/ordina/carrello"])("rimuove
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   expect(response.headers.get("cache-control")).toBe("no-store");
 });
+
+it("mantiene il vincolo all'ordine individuale sul ritorno dal wallet", async () => {
+  const page = "https://pizza.test/ordina/checkout";
+  const response = await middleware(new NextRequest(page + "?tentativo=abc&ordine=1&payment_intent_client_secret=private"));
+  expect(response.headers.get("location")).toBe(page + "#ritorno-ordine=abc");
+});

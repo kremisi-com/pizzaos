@@ -174,6 +174,63 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
   });
 
+  it("non usa il segreto di una nuova aggiunta per pagare un acquisto già saldato altrove", async () => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    const paid = { ...order, status: "accepted", payment: "paid", submittedAt: new Date().toISOString() } as const;
+    fake.reconcile.mockResolvedValueOnce({ order: paid, clientSecret: "pi_addition_secret_test" });
+    fake.orders.mockResolvedValueOnce([order]).mockResolvedValue([paid]);
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(fake.reconcile).toHaveBeenCalledWith(order.id));
+      await domWaitFor(() => expect(domScreen.queryByRole("button", { name: /Riprendi pagamento/ })).toBeNull());
+      expect(provider.confirmCardPayment).not.toHaveBeenCalled();
+      expect(provider.stripe.confirmPayment).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
+  it("riprende 3DS senza indicare un nuovo metodo di pagamento", async () => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    fake.reconcile.mockResolvedValueOnce({ order, clientSecret: CLIENT_SECRET, authenticationRequired: true });
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(provider.confirmCardPayment).toHaveBeenCalledWith(CLIENT_SECRET));
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
+  it("vincola il ritorno Satispay all'ordine recuperato anche con un altro pendente", async () => {
+    const fake = paymentFixture(true, true);
+    const [order] = await fake.orders();
+    fake.orders.mockResolvedValue([{ ...order, id: "altro" }, order]);
+    fake.reconcile.mockResolvedValue({ order, clientSecret: CLIENT_SECRET, stripeAccount: order.stripeAccount });
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(provider.stripe.confirmPayment).toHaveBeenCalledWith(expect.objectContaining({
+        confirmParams: expect.objectContaining({ return_url: window.location.origin + "/ordina/checkout?tentativo=ordine-carta&ordine=1" }),
+      })));
+      cleanupDom();
+      fake.reconcile.mockClear();
+      window.history.replaceState(null, "", "/ordina/checkout#ritorno-ordine=ordine-carta");
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      await domWaitFor(() => expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta"));
+      expect(fake.reconcile).not.toHaveBeenCalledWith("altro");
+      expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
   it("una revoca del wallet conserva il carrello e non annuncia un ordine inviato", async () => {
     const fake = paymentFixture(false, true);
     const original = fake.checkout.getMockImplementation()!;
@@ -212,6 +269,49 @@ describe("checkout operativo: pagamento carta e recupero", () =>
       cart, method: "card", phone: PHONE, fingerprint: quote.fingerprint
     }));
     expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta");
+  });
+
+  it.each(["ordine-carta", "assente"])("il link di pagamento vincola il tentativo a %s anche con un altro pendente", async id => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    const other = { ...store, id: "altra-sede", name: "Altra sede", checkoutCard: "acct_other" };
+    fake.api.stores = async () => [other, store];
+    fake.api.catalog = async () => other;
+    fake.orders.mockResolvedValue([{ ...order, id: "altro", storeId: other.id }, order]);
+    window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
+      version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, storeId: other.id }
+    }));
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-" + id);
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      if (id === "assente") {
+        await domScreen.findByRole("link", { name: "Segui l'ordine" });
+        expect(domScreen.queryByRole("button", { name: /Riprendi pagamento|Completa pagamento/ })).toBeNull();
+        expect(fake.reconcile).not.toHaveBeenCalled();
+      } else {
+        await domScreen.findByText(store.name);
+        expect(domScreen.queryByText(other.name)).toBeNull();
+        domFireEvent.click(await domScreen.findByRole("button", { name: /Completa pagamento esistente|Riprendi pagamento|Recupera pagamento/i }));
+        await confirmProviderPayment();
+        expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta");
+        expect(fake.reconcile).not.toHaveBeenCalledWith("altro");
+        expect(window.localStorage.getItem("pizzaos.individual-cart.v1")).toContain(other.id);
+      }
+      expect(fake.checkout).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
+  it("non permette altri invii se la lettura del pagamento collegato fallisce", async () => {
+    const fake = paymentFixture(true);
+    fake.orders.mockRejectedValue(new Error("Lettura fallita"));
+    seedDraft(false);
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-assente");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      await domScreen.findByRole("button", { name: "Riprova caricamento" });
+      expect(domScreen.queryByRole("button", { name: /Riprendi|Conferma|Invia|Recupera/ })).toBeNull();
+      expect(fake.checkout).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
   });
 
   it("recupera e paga l'ordine pendente anche a carrello vuoto senza creare un altro ordine", async () =>

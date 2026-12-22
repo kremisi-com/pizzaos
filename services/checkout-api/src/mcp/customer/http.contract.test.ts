@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderingError } from "../../ordering-error";
 import type { AssistedCartReceipt, AssistedMenu, AssistedStore, PrepareAssistedCart } from "./contract";
 import { registerCustomerMcp } from "./http";
-import { CUSTOMER_MCP_TOOL_NAMES } from "./registry";
+import { CUSTOMER_MCP_TOOLS, CUSTOMER_MCP_TOOL_NAMES } from "./registry";
 
 const customer: IndividualActor = {
   id: "cliente-1",
@@ -114,7 +114,7 @@ describe("Contratto HTTP MCP cliente", () => {
 
       expect(listed.nextCursor).toBeUndefined();
       expect(names).toEqual(["get_menu", "prepare_cart", "search_stores"]);
-      expect(names).toEqual([...CUSTOMER_MCP_TOOL_NAMES].sort());
+      expect(names).toEqual(CUSTOMER_MCP_TOOL_NAMES.filter(name => CUSTOMER_MCP_TOOLS[name].permission !== "muse").sort());
     }
   });
 

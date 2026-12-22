@@ -5,7 +5,7 @@ import type { AssistedMenu, AssistedStore, PrepareAssistedCart } from "./contrac
 import type { createAssistedCartRepository } from "./repository";
 
 interface AssistedOrderingOptions {
-  service: Pick<OrderingService, "stores" | "catalog" | "quote">;
+  service: Pick<OrderingService, "stores" | "catalog" | "assistedProducts">;
   repository: ReturnType<typeof createAssistedCartRepository>;
   domain: string;
   storeIds: ReadonlySet<string> | "all";
@@ -45,6 +45,7 @@ export function createAssistedOrdering({ service, repository, domain, storeIds }
   }
 
   return {
+    enabled, catalog,
     async search(query: string) {
       const search = query.trim().toLocaleLowerCase("it");
       return (await service.stores(null)).flatMap(store => {
@@ -80,12 +81,18 @@ export function createAssistedOrdering({ service, repository, domain, storeIds }
           ...line, notes: "", ...(mealSelections ? { mealSelections: mealSelections.map(choice => ({ ...choice, notes: "" })) } : {}),
         })),
       };
-      // The cart keeps its intended fulfillment. The product quote excludes delivery until the site has an address.
-      const { subtotalCents, lines } = await service.quote({ ...cart, mode: "pickup" }, actor);
+      if (!service.assistedProducts) throw unavailable();
+      const { subtotalCents, lines } = await service.assistedProducts(actor, cart);
       const summary = await repository.save(actor.id, input, {
         cart, subtotalCents, currency: "EUR", lines: lines.map(({ productId, name, quantity, unitCents, optionIds }) => ({ productId, name, quantity, unitCents, optionIds })),
       });
       return receipt(summary, site.url);
+    },
+    async cart(actor: IndividualActor, storeId: string, cartId: string) {
+      if (!enabled(storeId)) throw unavailable();
+      const saved = await repository.read(actor.id, storeId, cartId);
+      if (!saved) throw unavailable();
+      return saved;
     },
     read: repository.read,
   };

@@ -572,6 +572,27 @@ describe('code durevoli e benefici storici nel writer canonico', () => {
 
 
 describe('aggiunte nello stato accettato: concorrenza PostgreSQL', () => {
+  it('recupera acquisto e aggiunta da una seconda connessione per il solo cliente della sede', async () => {
+    const fixture = await setup(); const first = fixture.runtime(fixture.a); const second = fixture.runtime(fixture.b);
+    const alice = customer('alice'); const bob = customer('bob');
+    const purchase = await request(first, alice);
+    const { order } = await first.service.checkout(alice, purchase);
+    const find = second.service.customerAttempt!;
+    expect(await find(alice, 'A', purchase.idempotencyKey)).toMatchObject({ order: { id: order.id } });
+    expect(await find(bob, 'A', purchase.idempotencyKey)).toBeNull();
+    expect(await find(alice, 'B', purchase.idempotencyKey)).toBeNull();
+    await first.service.action(operator, order.id, { action: 'accept' });
+    const lines = [line()]; const quote = await first.service.additionQuote(alice, order.id, lines);
+    const idempotencyKey = randomUUID();
+    const changed = await first.service.additions(alice, order.id, { lines, fingerprint: quote.fingerprint, idempotencyKey });
+    expect(await find(alice, 'A', idempotencyKey, order.id)).toMatchObject({
+      order: { id: order.id, quote: { totalCents: order.quote.totalCents + quote.deltaCents } },
+      additionId: changed.order.additions![0]!.id,
+    });
+    expect(await find(bob, 'A', idempotencyKey, order.id)).toBeNull();
+    expect(await find(alice, 'B', idempotencyKey, order.id)).toBeNull();
+  });
+
   it.each([true, false])('serializza aggiunta e preparazione fra due istanze (aggiunta avviata prima: %s)', async additionFirst => {
     const fixture = await setup(); const first = fixture.runtime(fixture.a); const second = fixture.runtime(fixture.b);
     const alice = customer('alice'); const { order } = await checkout(first, alice);

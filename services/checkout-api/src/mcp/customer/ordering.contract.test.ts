@@ -171,7 +171,8 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
       superadminEmails: [root.email],
       now: () => new Date("2030-01-01T12:00:00.000Z")
     });
-    const savedStore = await service.saveStore(root, { ...store(storeId), orderingSubdomain });
+    const savedStore = await service.saveStore(root, { ...store(storeId), orderingSubdomain,
+      slots: store(storeId).slots.map(slot => ({ ...slot, service: "delivery" as const })) });
     const workspace = await service.menu.workspace(root, storeId);
     const draft = await service.menu.saveDraft(root, storeId, workspace.revision, {
       id: "menu-servizio",
@@ -190,7 +191,7 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
     const input: PrepareAssistedCart = {
       requestId: randomUUID(),
       storeId,
-      mode: "delivery",
+      mode: "delivery", slotId: "slot",
       lines: [{ productId: "a", quantity: 1, optionIds: ["extra"] }]
     };
     const receipt = await assisted.prepare(customer, input);
@@ -201,7 +202,7 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
     });
     expect(new URL(receipt.url).hostname).toBe(`${orderingSubdomain}.ordering.example.test`);
     const preview = await first.read(customer.id, storeId, receipt.id);
-    expect(preview?.cart).toMatchObject({ storeId, mode: "delivery", slotId: null });
+    expect(preview?.cart).toMatchObject({ storeId, mode: "delivery", slotId: "slot" });
     expect(preview?.cart).not.toHaveProperty("address");
     expect(await service.orders(customer)).toEqual([]);
     expect(payments.creates).toEqual([]);

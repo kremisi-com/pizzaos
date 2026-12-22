@@ -32,6 +32,8 @@ import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http
 import { createMcpIdentity } from "./mcp/oauth";
 import { agentPath, gatePath, registerAgentMcp } from "./mcp/agents";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
+import { createCustomerTransactions } from "./mcp/customer/transactions";
+import { configuredMuseClient } from "./mcp/customer/permissions";
 import { customerMcpMetadataPath, customerMcpPath } from "./mcp/customer/contract";
 import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
@@ -102,13 +104,15 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       publicMcpRoutes.add(customerMcpPath);
       publicMcpRoutes.add(customerMcpMetadataPath);
     }
+    const customerContacts = createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels });
+    const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
     const app = buildOrderingApp({ service, ...auth,
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
       suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
-      customerContacts: createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels }), beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+      customerContacts, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
-      deliveryAddressAutocomplete: config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined,
+      deliveryAddressAutocomplete,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
       async webhook(body, signature) {
         const event = stripeEvent(body, signature, config.stripeWebhookSecret);
@@ -145,11 +149,14 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       });
       if (assistedOrdering && customerIssuer) {
         const resource = new URL(customerMcpPath, mcpOrigin).href;
+        const muse = configuredMuseClient(env);
         const customer = createMcpIdentity({
-          pool: oauthPool, auth, service, adminOrigin: customerIssuer, resource, authSecret: config.authSecret, audience: "customer",
+          pool: oauthPool, auth, service, adminOrigin: customerIssuer, resource, authSecret: config.authSecret, audience: "customer", muse,
         });
         customer.register(app);
-        registerCustomerMcp(app, { resource, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
+        const transactions = muse ? createCustomerTransactions({ service, assisted: assistedOrdering, contacts: customerContacts,
+          addresses: deliveryAddressAutocomplete, customerOrigin: customerIssuer, secret: config.authSecret }) : undefined;
+        registerCustomerMcp(app, { resource, transactions, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
       }
     }
     registerSiteRoutes(app, { pool,

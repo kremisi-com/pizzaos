@@ -8,6 +8,7 @@ import type { OrderingService } from "../ordering-contract";
 import { collectExpiredOAuthRecords, createOAuthAdapter } from "./oauth-adapter";
 import { createDotConnections, dotAbsoluteSeconds, dotIdleSeconds, dotClientId as chatGptClientId } from "./dot-connections";
 import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthConnectionsPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
+import { customerScopes, parseMuseScopes, selectMuseScopes, type CustomerActor, type MuseClient } from "./customer/permissions";
 import { customerMcpScope } from "./customer/contract";
 
 const claudeClientId = "pizzaos-claude";
@@ -39,11 +40,17 @@ interface McpIdentityOptions {
   resource: string;
   authSecret: string;
   audience?: "customer";
+  muse?: MuseClient;
 }
 
-export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret, audience }: McpIdentityOptions) {
+export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret, audience, muse }: McpIdentityOptions) {
   const customer = audience === "customer";
   const scope = customer ? customerMcpScope : "pizzaos:mcp";
+  if (muse && (!customer || clientNames.has(muse.clientId))) throw new Error("Client Muse non valido.");
+  const scopes = muse ? [...customerScopes] : [scope];
+  const isMuse = (id: unknown) => Boolean(muse && id === muse.clientId);
+  const validScopes = (id: unknown, value: string | undefined) => isMuse(id)
+    ? !!parseMuseScopes(value) : value === scope;
   const path = customer ? "/oauth/mcp/customer" : "/oauth/mcp";
   const metadataPath = customer ? `${path}/metadata` : "/.well-known/oauth-authorization-server";
   const namespace = customer ? "Customer:" : "";
@@ -84,10 +91,14 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
   }
 
   const provider = new Provider(issuer.origin, {
-    adapter: kind => createOAuthAdapter(dot.database, kind, customer ? undefined : dot.lockTokenGrant, namespace),
+    adapter: kind => createOAuthAdapter(dot.database, kind, customer ? dot.lockCustomerGrant : dot.lockTokenGrant, namespace),
     jwks: { keys: [{ ...signingKey.export({ format: "jwk" }), kid: "pizzaos-mcp" }] },
     clientDefaults: { id_token_signed_response_alg: "EdDSA" },
-    clients: customer ? [] : [{
+    clients: customer ? (muse ? [{
+      client_id: muse.clientId, client_name: "Muse", application_type: "web",
+      token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
+      redirect_uris: [muse.redirectUri]
+    }] : []) : [{
       client_id: codexClientId, client_name: "Codex", application_type: "native",
       token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
       redirect_uris: ["http://127.0.0.1/callback"]
@@ -118,7 +129,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     expiresWithSession: () => false,
     rotateRefreshToken(ctx) {
       const { RefreshToken: token, Client: client } = ctx.oidc.entities;
-      if (client?.clientId === chatGptClientId) return true;
+      if (client?.clientId === chatGptClientId || isMuse(client?.clientId)) return true;
       if (!client || !token) return false;
       // Preserve the oidc-provider policy for Codex, including sender-constrained tokens.
       if (client.clientAuthMethod === "none" && !token.isSenderConstrained()) return true;
@@ -128,11 +139,15 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       // Require a fresh store choice for ChatGPT and an independent editorial choice for Codex.
       const clientId = ctx.oidc.client?.clientId;
       const id = ctx.oidc.result?.consent?.grantId
-        || (clientId && clientId !== chatGptClientId && clientId !== codexClientId ? ctx.oidc.session?.grantIdFor(clientId) : undefined);
+        || (clientId && clientId !== chatGptClientId && clientId !== codexClientId && !isMuse(clientId) ? ctx.oidc.session?.grantIdFor(clientId) : undefined);
       return id ? ctx.oidc.provider.Grant.find(id) : undefined;
     },
     async revokeGrantPolicy(ctx) {
       const token = ctx.oidc.entities.AccessToken ?? ctx.oidc.entities.RefreshToken;
+      if (customer && token?.grantId) {
+        await dot.revokeCustomerGrant(token.grantId);
+        return true;
+      }
       if (!customer && token?.clientId === chatGptClientId && token.grantId) {
         await dot.revoke(token.grantId, ctx.oidc.route === "revocation" ? "oauth_revocation" : "refresh_reuse");
         return true;
@@ -152,9 +167,9 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       },
       resourceIndicators: {
         enabled: true, defaultResource: () => resource, useGrantedResource: () => true,
-        getResourceServerInfo: (_context, indicator) => {
+        getResourceServerInfo: (context, indicator) => {
           if (indicator !== resource) throw new errors.InvalidTarget();
-          return { scope, audience: resource, accessTokenFormat: "opaque", accessTokenTTL: ttl.access };
+          return { scope: isMuse(context.oidc.client?.clientId) ? scopes.join(" ") : scope, audience: resource, accessTokenFormat: "opaque", accessTokenTTL: ttl.access };
         }
       }
     },
@@ -169,7 +184,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       if (token.kind === "AccessToken" && token.aud === resource) {
         const valid = !customer && token.clientId === chatGptClientId
           ? Boolean(token.grantId && token.scope === scope && await dot.extend(token.grantId, context.oidc.params?.grant_type === "refresh_token"))
-          : (!customer || token.scope === scope) && await liveActor(token.grantId, token.accountId);
+          : (!customer || validScopes(token.clientId, token.scope)) && await liveActor(token.grantId, token.accountId);
         if (valid) return {};
       }
       throw new errors.InvalidGrant("Accesso PizzaOS scaduto o revocato.");
@@ -238,7 +253,9 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     const uid = request.params.uid;
     const details = await provider.interactionDetails(request.raw, reply.raw);
     const clientId = details.params.client_id;
-    const clientName = clientNames.get(clientId);
+    const clientName = isMuse(clientId) ? "Muse" : clientNames.get(clientId);
+    const requested = isMuse(clientId) ? parseMuseScopes(details.params.scope) : undefined;
+    if (isMuse(clientId) && !requested) return reply.code(400).send();
     if (details.uid !== uid || typeof clientId !== "string" || !clientName) return reply.code(404).send();
     const actor = await auth.authenticate(request);
     if (!actor && request.method === "GET") {
@@ -263,13 +280,14 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       // Un form nativo con no-referrer invierebbe Origin: null.
       // Chrome applica form-action anche al redirect del POST. Il provider ha già validato il callback.
       const redirectUri = details.params.redirect_uri;
-      const callback = clientId === chatGptClientId ? chatGptRedirectUri
+      const callback = isMuse(clientId) ? muse?.redirectUri
+        : clientId === chatGptClientId ? chatGptRedirectUri
         : clientId === claudeClientId ? claudeRedirectUri
         : typeof redirectUri === "string" && codexLoopbackCallback.test(redirectUri) ? redirectUri : undefined;
       const consentPolicy = callback ? pagePolicy.replace(sameOriginForm, `${sameOriginForm} ${callback}`) : pagePolicy;
       return reply.header("content-security-policy", consentPolicy).header("referrer-policy", "same-origin")
         .type("text/html; charset=utf-8").send(renderOAuthConsentPage(clientName,
-          !customer && clientId === chatGptClientId ? await consentStores(actor) : undefined, customer, editorial));
+          !customer && clientId === chatGptClientId ? await consentStores(actor) : undefined, customer, editorial, requested));
     }
     const body = typeof request.body === "string" ? new URLSearchParams(request.body) : new URLSearchParams();
     if (body.getAll("decision").length !== 1 || body.get("decision") !== "allow") {
@@ -283,7 +301,15 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     if (!sessionId) return finish({ error: "access_denied" }, false);
     await collectExpiredOAuthRecords(pool);
     const grant = new provider.Grant({ accountId: actor.id, clientId });
-    grant.addResourceScope(resource, scope);
+    if (requested) {
+      const selection = selectMuseScopes(requested, body.getAll("permission"));
+      if (!selection) return finish({ error: "access_denied" }, false);
+      grant.addResourceScope(resource, selection.granted);
+      if (selection.rejected.length) grant.rejectResourceScope(resource, selection.rejected);
+    } else {
+      if (body.has("permission")) return finish({ error: "access_denied" }, false);
+      grant.addResourceScope(resource, scope);
+    }
     if (!customer && clientId === chatGptClientId) {
       const [storeId, ...duplicates] = body.getAll("storeId");
       if (!storeId || duplicates.length || !(await service.session(actor)).storeIds.includes(storeId)) {
@@ -296,6 +322,15 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
         return provider.interactionResult(request.raw, reply.raw, { consent: { grantId } }, { mergeWithLastSubmission: true });
       });
       return returnTo ? reply.code(303).redirect(returnTo) : reply.code(409).send();
+    }
+    if (customer) {
+      const url = await dot.atomic(async () => {
+        if (!await dot.claimConsent(uid, namespace)) return;
+        const grantId = await grant.save();
+        await bindingAdapter.upsert(grantId, { accountId: actor.id, sid: sessionId, grantId }, ttl.refresh + ttl.access);
+        return provider.interactionResult(request.raw, reply.raw, { consent: { grantId } }, { mergeWithLastSubmission: true });
+      });
+      return url ? reply.code(303).redirect(url) : reply.code(409).send();
     }
     const grantId = await grant.save();
     await bindingAdapter.upsert(grantId, { accountId: actor.id, sid: sessionId, grantId, ...(editorial && consent.length === 1 ? { editorial: true } : {}) }, ttl.refresh + ttl.access);
@@ -337,7 +372,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
         token_endpoint: `${issuer.origin}${tokenEndpoint}`, revocation_endpoint: `${issuer.origin}${revocationEndpoint}`,
         authorization_response_iss_parameter_supported: true,
         client_id_metadata_document_supported: true,
-        scopes_supported: [scope], response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"],
+        scopes_supported: scopes, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"],
         token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"]
       });
     });
@@ -354,12 +389,14 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     app.post(`${path}/interaction/:uid`, { bodyLimit: 1024 }, interaction);
   }
 
-  async function verify(token: string): Promise<(IndividualActor & { editorial?: boolean }) | null> {
+  async function verify(token: string): Promise<(CustomerActor & { editorial?: boolean }) | null> {
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
     const access = await provider.AccessToken.find(token);
-    if (!access || !access.isValid || !clientNames.has(access.clientId) || access.aud !== resource || !access.scope?.split(" ").includes(scope)) return null;
+    if (!access || !access.isValid || (!clientNames.has(access.clientId) && !isMuse(access.clientId))
+        || access.aud !== resource || !validScopes(access.clientId, access.scope)) return null;
     if (!customer && access.clientId === chatGptClientId) return dotActor(access.grantId, access.accountId);
     const actor = await liveActor(access.grantId, access.accountId);
+    if (actor && isMuse(access.clientId)) return { ...actor, museScopes: parseMuseScopes(access.scope) };
     if (actor && !customer && access.clientId === codexClientId) {
       const binding = await bindingAdapter.find(access.grantId);
       if (binding?.accountId === actor.id && binding.editorial === true && (await service.session(actor)).superadmin)

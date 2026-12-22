@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ordini avviati con Muse",
+      "reason": "Checkout API applica i permessi cliente su menu, bozze, preventivi, conferme e storico. Il Client completa le interazioni con il provider per il solo ordine selezionato.",
+      "coverage": "exposed",
+      "tools": [
+        "search_stores",
+        "get_menu",
+        "prepare_cart",
+        "get_cart",
+        "search_delivery_addresses",
+        "quote_order",
+        "confirm_order",
+        "get_checkout_status",
+        "list_orders",
+        "get_order",
+        "cancel_order",
+        "quote_order_additions",
+        "add_order_items"
+      ],
+      "changes": [
+        {
+          "path": "apps/client/src/composition/individual-ordering-shell.tsx",
+          "digest": "cd087c1e8b157a9e6d75d435f96df77fd6256a60632cc319c6af3d070386d583"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "7756b644d0e91ae08cd21b4f6cfcd14eaca378a40a6ae867b65be88010ea87bb"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "7706e94f496adeb3a765edb5a9ea78ea2c2b08c5062d594ea1015a4028bd546e"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-stripe-fields.tsx",
+          "digest": "38d5ef8056f92cd51ec42b15042c0bd212cf08328b7aa82cd429c58a407fe8ea"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/approval.ts",
+          "digest": "cd5b246cf28dfa2668fe0f2aa3094f4ba6fa9c799ead7f4499aec3f80434fa70"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/http.ts",
+          "digest": "4e265e27bdde1fbd5db78dbc57fc29eb6c72ac839b4084cf6b4178c14613d246"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/ordering.ts",
+          "digest": "cfce79e90cf49373fe53918fdc4db9783876df7e1025e19b0252ca4538c839a1"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/permissions.ts",
+          "digest": "b2ac3eeab893912ef66057e5b2054eba47bcd25b93eb417f9edbaed0ad0f4ae4"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/registry.ts",
+          "digest": "4ed93eab0cc949d992c3c21a26f081e8965a781459e1c721a4d54af24aadd409"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/transaction-contract.ts",
+          "digest": "9a6321c4362204c9ba04ad487e30bef17c32bb5a95fff329d10cd939c7147bd5"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/transactions.ts",
+          "digest": "ddbfe1ce5ed59543ff375a44f1e5ec4946b72b55d83f0e4c8b2b142dc0bd0968"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/dot-connections.ts",
+          "digest": "4ad3d04312b3c5ca1206b1c7d4061b3c3cff44c0cd23e12a98dd8d9cdfe1d889"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-adapter.ts",
+          "digest": "e4d961cddbb47f50c3a708b9d9ae878fdd54e6225bd3b2ff6fba946aa706349b"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth-page.ts",
+          "digest": "411af5217b04e9156cf9aa57ab68d3bb724db20bf2ed829d94a530a038b73751"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "d799675f5e41ca34339242b345bb0914b6cdb3df59fed17400d4b6ad9fd19115"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "34660750b50865a626fbb989ec5fee7ffd50d528ea8bad21c32398db5cbfbc0e"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "66d2f608426b871c3e2e6fa88f1d99cbf8c3c5c9371ba3123f039997135bb2d0"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "180e1c621f6332104e90241da61c6fc8256feef6efe5b88fcab248ae8a5aa72a"
+        }
+      ]
+    },
+    {
+      "feature": "Termini di servizio PizzaOS per i clienti",
+      "reason": "Il documento pubblico del Client è raggiungibile per URL dal portale Muse. Non richiede operazioni su dati cliente.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/app/termini/page.tsx",
+          "digest": "2019fc878dbcaef63a7a00656476aebf17d9016f1fcbb0a79cc27f53e207703b"
+        },
+        {
+          "path": "apps/client/app/termini/terms.module.css",
+          "digest": "9dfa31bad3d71f0f7e64ad6b405a8caba5dc78d2480af581f4baaaf76f1c5dac"
+        }
+      ]
+    }
+  ]
+}

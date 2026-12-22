@@ -1,3 +1,4 @@
+import type { CustomerScope } from "./customer/permissions";
 import { createHash } from "node:crypto";
 import { BRAND_ASSETS, getThemeStyleVariables } from "@pizzaos/brand";
 
@@ -170,12 +171,20 @@ function renderPage(title: string, content: string): string {
 </html>`;
 }
 
-export type OAuthClientName = "Codex" | "ChatGPT" | "Claude";
+export type OAuthClientName = "Codex" | "ChatGPT" | "Claude" | "Muse";
+
+const permissionLabels: Record<CustomerScope, string> = {
+  "pizzaos:orders:read": "Consultare i tuoi ordini",
+  "pizzaos:cart:prepare": "Preparare carrelli",
+  "pizzaos:orders:create": "Inviare ordini",
+  "pizzaos:orders:update": "Aggiungere prodotti",
+  "pizzaos:orders:cancel": "Annullare ordini",
+};
 
 const htmlEntities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEntities[character]);
 
-export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[], customer = false, editorial = false): string {
+export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { id: string; name: string }[], customer = false, editorial = false, requested?: CustomerScope[]): string {
   const selector = stores ? `<label class="store" for="storeId">Sede
     <select id="storeId" name="storeId" required>
       <option value=""></option>
@@ -186,10 +195,11 @@ export function renderOAuthConsentPage(clientName: OAuthClientName, stores?: { i
     Il collegamento scade dopo 7 giorni senza rinnovi e al massimo dopo 30 giorni.
     Puoi revocarlo da <a href="/oauth/mcp/connections" target="_blank" rel="noopener">Collegamenti ChatGPT</a>.</p>` : "";
   return renderPage(`Collega ${clientName} a PizzaOS`, `
-    <p>${customer ? "Consenti a ChatGPT di preparare carrelli per il tuo account PizzaOS." : `Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.`}</p>
+    <p>${requested ? "Scegli cosa può fare Muse. Ogni acquisto richiede la tua conferma." : customer ? "Consenti a ChatGPT di preparare carrelli per il tuo account PizzaOS." : `Consenti a ${clientName} di usare le funzioni PizzaOS del pilota test con i tuoi permessi correnti.`}</p>
     ${policy}
     <form method="post">
       ${selector}
+      ${requested?.map(scope => `<label class="editorial"><input type="checkbox" name="permission" value="${scope}"${scope === "pizzaos:orders:read" ? " checked" : ""}><span>${permissionLabels[scope]}</span></label>`).join("") ?? ""}
       ${editorial ? '<label class="editorial"><input type="checkbox" name="editorial" value="allow"><span>Consenti a Codex di leggere, modificare e pubblicare i contenuti della landing, inclusi i piani e le immagini.</span></label>' : ""}
       <button type="submit" name="decision" value="allow">Consenti</button>
       <button type="submit" name="decision" value="deny"${stores ? " formnovalidate" : ""}>Annulla</button>
