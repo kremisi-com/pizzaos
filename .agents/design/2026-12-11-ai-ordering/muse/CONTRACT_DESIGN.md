@@ -1,6 +1,6 @@
 # Contratto cliente
 
-Checkout API su /mcp/customer. Nessun identificativo cliente da input. Sedi ammesse dal pilota, proprietà dell'ordine e concessione OAuth necessarie anche alla ripresa. Ogni strumento ha uno scope minimo. I token restano legati a risorsa, client e sessione attiva. Le richieste Muse possono ottenere solo l'intersezione fra permessi richiesti e selezionati. Un consenso indipendente non amplia il precedente. Configurazione Muse assente significa funzionalità disattivata.
+Checkout API su /mcp/customer. Nessun identificativo cliente da input. Sedi ammesse dal pilota, proprietà dell'ordine e concessione OAuth necessarie anche alla ripresa. Ogni strumento ha uno scope minimo. I token restano legati a risorsa, client e sessione attiva. Le richieste Muse possono ottenere solo l'intersezione fra permessi richiesti e selezionati. Un consenso indipendente non amplia il precedente. Solo il MCP cliente del pilota test accetta il documento pubblico e il callback esatti di Muse. Le autorizzazioni non sono trasferibili a Dot o al server operatore. Il catalogo degli strumenti comprende i metodi protetti per consentire la scoperta prima del consenso. L’esecuzione verifica il permesso di ciascuna azione.
 
 | Operazione | Precondizioni e unità atomica |
 | --- | --- |

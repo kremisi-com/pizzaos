@@ -17,7 +17,12 @@ if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test")
 const issuer = "https://admin.pizzaos.app";
 const resource = "https://api.pizzaos.app/mcp";
 const customerIssuer = "https://client.pizzaos.app";
-const muse = { clientId: "test-muse", redirectUri: "https://muse.example.test/return" };
+const muse = { clientId: "https://platform.muse.ai/oauth/client-metadata.json", redirectUri: "https://platform.muse.ai/oauth/credential-test/callback" };
+const museDocument = {
+  client_id: muse.clientId, client_name: "Muse", client_uri: "https://muse.ai/",
+  logo_uri: "https://muse.ai/images/pwa_icons/any/512.png", redirect_uris: [muse.redirectUri],
+  grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none",
+};
 const customerResource = "https://api.pizzaos.app/mcp/customer";
 const redirectUri = "http://127.0.0.1:49342/callback";
 const verifier = "pizzaos-test-mcp-pkce-code-verifier-64a8a-84961a997";
@@ -56,7 +61,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
   });
 
   // Keep the production rate limit, isolating the browser traffic of each scenario.
-  beforeEach(async ({ task }) => {
+  beforeEach(async () => {
     operator = true;
     superadmin = false;
     const auth = createOrderingAuth({
@@ -74,14 +79,13 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     verify = authorization.verify;
     app = buildOrderingApp({ service, ...auth });
     authorization.register(app);
-    const customer = createMcpIdentity({ pool, auth, adminOrigin: customerIssuer, resource: customerResource, authSecret, service, audience: "customer",
-      muse: task.name.startsWith("Muse") ? muse : undefined });
+    const customer = createMcpIdentity({ pool, auth, adminOrigin: customerIssuer, resource: customerResource, authSecret, service, audience: "customer" });
     verifyCustomer = customer.verify;
     customer.register(app);
     address = await app.listen({ host: "127.0.0.1", port: 0 });
   });
 
-  afterEach(async () => { await app?.close(); });
+  afterEach(async () => { vi.restoreAllMocks(); await app?.close(); });
 
   afterAll(async () => {
     await pool?.end();
@@ -161,7 +165,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       const login = browser(await seedSession(), customerIssuer);
       const path = "/oauth/mcp/customer";
       expect(await login(`${path}/metadata`).then(response => response.json())).toMatchObject({
-        issuer: customerIssuer, token_endpoint: `${customerIssuer}${path}/token`, scopes_supported: ["pizzaos:cart:prepare"],
+        issuer: customerIssuer, token_endpoint: `${customerIssuer}${path}/token`, scopes_supported: ["pizzaos:cart:prepare", "pizzaos:orders:read", "pizzaos:orders:create", "pizzaos:orders:update", "pizzaos:orders:cancel"],
       });
       const params = new URLSearchParams({ ...baseAuthorize, client_id: chatGptClientId, redirect_uri: chatGptRedirectUri,
         resource: customerResource, scope: "pizzaos:cart:prepare" });
@@ -195,10 +199,57 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     }
   });
 
+  function serveMuse(document = museDocument) {
+    const originalFetch = globalThis.fetch;
+    const served = vi.fn((url: string) => {
+      if (url !== muse.clientId) throw new Error("URL non ammesso.");
+      return Response.json(document);
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.startsWith(address + "/")) return originalFetch(input, init);
+      return served(url);
+    });
+    return served;
+  }
+
+  it.each([
+    { client_id: muse.clientId + "?other" },
+    { redirect_uris: [muse.redirectUri, chatGptRedirectUri] },
+    { redirect_uris: [muse.redirectUri + "/"] },
+    { token_endpoint_auth_method: "client_secret_basic" },
+    { sector_identifier_uri: "https://example.org/sector.json" },
+    { response_types: ["token"] },
+  ])("Muse esclude documenti CIMD alterati %j", async override => {
+    const served = serveMuse({ ...museDocument, ...override });
+    const params = new URLSearchParams({ ...baseAuthorize, client_id: muse.clientId, redirect_uri: muse.redirectUri,
+      resource: customerResource, scope: "pizzaos:cart:prepare" });
+    const response = await browser(undefined, customerIssuer)("/oauth/mcp/customer/authorize?" + params);
+    expect(served).toHaveBeenCalled();
+    expect(served.mock.calls.every(([url]) => url === muse.clientId)).toBe(true);
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBeLessThan(500);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("Muse richiede PKCE S256 prima del consenso", async () => {
+    serveMuse();
+    const params = new URLSearchParams({ ...baseAuthorize, client_id: muse.clientId, redirect_uri: muse.redirectUri,
+      resource: customerResource, scope: "pizzaos:cart:prepare" });
+    params.delete("code_challenge");
+    params.delete("code_challenge_method");
+    const response = await browser(undefined, customerIssuer)("/oauth/mcp/customer/authorize?" + params);
+    const callback = new URL(dest(response));
+    expect(callback.origin + callback.pathname).toBe(muse.redirectUri);
+    expect(callback.searchParams.get("error")).toBe("invalid_request");
+    expect(callback.searchParams.has("code")).toBe(false);
+  });
+
   it("Muse mantiene concessioni indipendenti, riduzione dei permessi, rinnovo e revoca", async () => {
     operator = false;
     const path = "/oauth/mcp/customer";
     const session = await seedSession();
+    const served = serveMuse();
     const read = "pizzaos:orders:read";
     const write = "pizzaos:orders:create";
     const params = { ...baseAuthorize, client_id: muse.clientId, redirect_uri: muse.redirectUri,
@@ -231,6 +282,17 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       return response.json();
     };
     const limited = await exchange(await connect(read));
+    expect(served).toHaveBeenCalled();
+    const badOperator = await startAuthorization(browser(), { client_id: muse.clientId, redirect_uri: muse.redirectUri });
+    expect(badOperator.status).toBe(400);
+    expect(badOperator.headers.get("location")).toBeNull();
+    for (const invalid of [{ client_id: muse.clientId + "?other" }, { redirect_uri: muse.redirectUri + "/" },
+      { client_id: "https://platform.muse.ai.example.org/oauth/client-metadata.json" }, { redirect_uri: chatGptRedirectUri }]) {
+      const response = await browser(undefined, customerIssuer)(path + "/authorize?" + new URLSearchParams({ ...params, ...invalid }));
+      expect(response.status).toBe(400);
+      expect(response.headers.get("location")).toBeNull();
+    }
+    expect(served.mock.calls.every(([url]) => url === muse.clientId)).toBe(true);
     expect(limited.scope).toBe(read);
     const full = await exchange(await connect(read, write));
     expect(await verifyCustomer(full.access_token)).toMatchObject({ id: actorId, museScopes: [read, write] });

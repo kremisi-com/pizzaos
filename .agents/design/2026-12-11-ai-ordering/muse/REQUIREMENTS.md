@@ -20,3 +20,7 @@ Il portale [Muse](https://platform.muse.ai/submission) richiede prima la scheda 
 ## Verifica del server
 
 Dopo l'invio della candidatura il portale richiede la prova di controllo di api.pizzaos.app prima di accedere alla schermata delle credenziali. Il solo percorso assegnato da Meta deve restituire via HTTPS un 200 senza sessione né reindirizzamenti e il solo testo di verifica. Muse consente spazi o un ritorno a capo attorno al testo. Un altro identificativo non deve produrre una risposta di verifica. Nessun cambiamento a permessi, credenziali o operazioni MCP. Rischio standard. Verificare il file nella build, poi l'URL pubblico e infine l'esito nel portale.
+
+## Registrazione automatica di Muse
+
+Il server è stato verificato dal portale. Rischio critico per l'autorizzazione cliente. Il test iniziale del portale ha restituito invalid_client. Il [documento CIMD di Muse](https://platform.muse.ai/oauth/client-metadata.json) è l'identità pubblica del client, con unico callback https://platform.muse.ai/oauth/credential-test/callback, codice con PKCE S256 e nessun segreto. Il server cliente deve riconoscere quel documento e il test di registrazione del portale deve superare il rifiuto iniziale. Rifiutare documenti alterati, URL simili, callback estranee e tentativi sul server operatore. Mantenere i tre strumenti del profilo Dot autenticato e la separazione fra i permessi. La prova OAuth con due utenti di test senza OTP è separata dalla verifica del dominio e dalla registrazione.
