@@ -23,7 +23,7 @@
       "changes": [
         {
           "path": "apps/client/src/composition/individual-ordering-shell.tsx",
-          "digest": "c5653f04dae4ac8083a9911a845147ac63dbe95c0ce0a7f7f176bbf55ee0c6ac"
+          "digest": "cd087c1e8b157a9e6d75d435f96df77fd6256a60632cc319c6af3d070386d583"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
@@ -31,7 +31,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "e2d32dde333a6c7b9104796a7cf87ffed6207916ef54e437e251cb4880ef0a57"
+          "digest": "3fe2ec8b52ff2cd258fc3157eab84cef26c67e83a3f02b1a60bc007348f6469e"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-stripe-fields.tsx",
+          "digest": "38d5ef8056f92cd51ec42b15042c0bd212cf08328b7aa82cd429c58a407fe8ea"
         },
         {
           "path": "services/checkout-api/src/mcp/customer/approval.ts",

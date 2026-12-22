@@ -174,6 +174,44 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
   });
 
+  it("riprende 3DS senza indicare un nuovo metodo di pagamento", async () => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    fake.reconcile.mockResolvedValueOnce({ order, clientSecret: CLIENT_SECRET, authenticationRequired: true });
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(provider.confirmCardPayment).toHaveBeenCalledWith(CLIENT_SECRET));
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
+  it("vincola il ritorno Satispay all'ordine recuperato anche con un altro pendente", async () => {
+    const fake = paymentFixture(true, true);
+    const [order] = await fake.orders();
+    fake.orders.mockResolvedValue([{ ...order, id: "altro" }, order]);
+    fake.reconcile.mockResolvedValue({ order, clientSecret: CLIENT_SECRET, stripeAccount: order.stripeAccount });
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(provider.stripe.confirmPayment).toHaveBeenCalledWith(expect.objectContaining({
+        confirmParams: expect.objectContaining({ return_url: window.location.origin + "/ordina/checkout?tentativo=ordine-carta&ordine=1" }),
+      })));
+      cleanupDom();
+      fake.reconcile.mockClear();
+      window.history.replaceState(null, "", "/ordina/checkout#ritorno-ordine=ordine-carta");
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      await domWaitFor(() => expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta"));
+      expect(fake.reconcile).not.toHaveBeenCalledWith("altro");
+      expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
   it("una revoca del wallet conserva il carrello e non annuncia un ordine inviato", async () => {
     const fake = paymentFixture(false, true);
     const original = fake.checkout.getMockImplementation()!;

@@ -8,7 +8,8 @@ export async function middleware(request: NextRequest) {
     const clean = request.nextUrl.clone();
     clean.search = "";
     const reference = request.nextUrl.searchParams.get("tentativo");
-    if (reference) clean.hash = "ritorno-satispay=" + encodeURIComponent(reference);
+    const targeted = pathname === "/ordina/checkout" && request.nextUrl.searchParams.get("ordine") === "1";
+    if (reference) clean.hash = (targeted ? "ritorno-ordine=" : "ritorno-satispay=") + encodeURIComponent(reference);
     return NextResponse.redirect(clean, { headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
   }
   const routedHeaders = new Headers(request.headers);

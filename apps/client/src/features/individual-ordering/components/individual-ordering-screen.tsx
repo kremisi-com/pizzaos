@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
 import { orderingValueSnapshot } from "../ordering-value";
-import { IndividualStripeFields, type ConfirmIndividualPayment } from "./individual-stripe-fields";
+import { IndividualStripeFields, confirmScopedCardPayment, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { IndividualAdditions } from "./individual-additions";
 import { IndividualCheckout as OperationalCheckout } from "./individual-checkout";
 import { OrderSlotSelect } from "./order-slot-select";
@@ -150,8 +150,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const [editedNotes, setEditedNotes] = useState<Record<string, string>>({});
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null);
   const [paymentTarget, setPaymentTarget] = useState("");
+  const orderAnchor = paymentTarget.replace(/^#ritorno-ordine=/, "#ordine-");
+  const checkedReturn = useRef("");
   useEffect(() => {
-    const sync = () => setPaymentTarget(view === "checkout" && window.location.hash.startsWith("#ordine-") ? window.location.hash : "");
+    const sync = () => setPaymentTarget(view === "checkout" && /^#(?:ordine-|ritorno-ordine=)/.test(window.location.hash) ? window.location.hash : "");
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -321,11 +323,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
 
   useEffect(() => {
     if (view !== "checkout") return;
-    const order = orders.find(item => `#ordine-${encodeURIComponent(item.id)}` === paymentTarget);
+    const order = orders.find(item => `#ordine-${encodeURIComponent(item.id)}` === orderAnchor);
     if (order?.status === "pending_payment" && order.payment === "requires_action") {
       setResumeOrderId(order.id); setMethod("card"); setCheckoutOpen(true);
     }
-  }, [view, orders, paymentTarget]);
+  }, [view, orders, orderAnchor]);
 
   function currentCart(allowPendingContext = false): boolean {
     if (!screenMounted.current) return false;
@@ -577,7 +579,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
     const current = () => screenMounted.current && (view !== "checkout" ||
-      window.location.hash === paymentTarget || (!paymentTarget && !window.location.hash.startsWith("#ordine-")));
+      window.location.hash === paymentTarget || (!paymentTarget && !/^#(?:ordine-|ritorno-ordine=)/.test(window.location.hash)));
     if (!current()) return;
     setBusy(true); setError(""); setOutsideDeliveryArea(false);
     setConfirmingPayment(completePayment);
@@ -586,7 +588,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (!current()) return;
       if (completePayment && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
-        await confirmPayment.current(result.clientSecret, ...(result.order.wallet ? [{ wallet: result.order.wallet, reference: result.order.id, stripeAccount: result.stripeAccount, authenticationRequired: result.authenticationRequired }] as const : result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
+        const { stripeAccount, authenticationRequired } = result;
+        if (result.order.wallet) {
+          await confirmPayment.current(result.clientSecret, { wallet: result.order.wallet, reference: result.order.id,
+            targetedOrder: Boolean(paymentTarget), stripeAccount, authenticationRequired });
+        } else {
+          await confirmScopedCardPayment(confirmPayment.current, result.clientSecret, { stripeAccount, authenticationRequired });
+        }
         if (!current()) return;
         result = await api.reconcile(order.id);
       }
@@ -599,7 +607,16 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     finally { setConfirmingPayment(false); setBusy(false); }
   }
   useEffect(() => {
-    if (view !== "checkout" || !ordersReady || busy || !window.location.hash.startsWith("#ritorno-satispay=")) return;
+    if (view !== "checkout" || !ordersReady || busy) return;
+    if (paymentTarget.startsWith("#ritorno-ordine=") && checkedReturn.current !== paymentTarget) {
+      const returned = orders.find(item => item.wallet && orderAnchor === `#ordine-${encodeURIComponent(item.id)}`);
+      if (returned) {
+        checkedReturn.current = paymentTarget;
+        void recover(returned, false);
+      }
+      return;
+    }
+    if (!window.location.hash.startsWith("#ritorno-satispay=")) return;
     const reference = new URLSearchParams(window.location.hash.slice(1)).get("ritorno-satispay");
     const returned = orders.find(item => item.wallet && item.id === reference && (!attempt || attempt.orderId === item.id));
     window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -626,7 +643,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const cartCount = cart.lines.reduce((count, line) => count + line.quantity, 0);
   const unresolved = orders.some(order => (order.status === "pending_payment" && (order.payment === "requires_action" || order.payment === "processing")) || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const pendingOrder = orders.find(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)
-    && (!paymentTarget || paymentTarget === `#ordine-${encodeURIComponent(order.id)}`)
+    && (!paymentTarget || orderAnchor === `#ordine-${encodeURIComponent(order.id)}`)
     && (paymentTarget || !attempt || attempt.orderId === order.id));
   const checkoutStore = pendingOrder ? stores.find(item => item.id === pendingOrder.storeId) ?? null : store;
   const priceControlsBusy = priceBusy || busy || !contextReady || Boolean(attempt) || Boolean(actionFailure?.reconciling);
@@ -643,7 +660,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const cartTimer = view === "cart" && expiresAt && cart.priceToken && <CartPriceTimer key={expiryKey}
     expiresAt={expiresAt} expired={priceExpired} />;
 
-  if (confirmation && view !== "all" && (!paymentTarget || paymentTarget === `#ordine-${encodeURIComponent(confirmation)}`)) {
+  if (confirmation && view !== "all" && (!paymentTarget || orderAnchor === `#ordine-${encodeURIComponent(confirmation)}`)) {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
     return <OrderConfirmation orderId={confirmation} storeId={confirmationStoreId} accountId={session?.actor?.id}
       simulatedCard={confirmedOrder?.simulatedCard} pushApi={confirmedOrder?.status === "cancelled" ? undefined : pushApi}
@@ -656,7 +673,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   if (paymentTarget && !pendingOrder) {
     if (error) return <div role="alert">{error}<button type="button" onClick={() => void load()}>Riprova caricamento</button></div>;
     if (!ordersReady) return <PizzaLoading label="Caricamento del menu…" />;
-    return <a className={styles.linkButton} href={`/ordina/ordini${paymentTarget}`}>Segui l&apos;ordine</a>;
+    return <a className={styles.linkButton} href={`/ordina/ordini${orderAnchor}`}>Segui l&apos;ordine</a>;
   }
   if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
     && !priceReadFailed && !attempt && !pendingOrder && !error) {

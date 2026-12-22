@@ -4,7 +4,7 @@ import { CardElement, Elements, useElements, useStripe } from "@stripe/react-str
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { useEffect, useMemo } from "react";
 
-type CardConfirmationContext = { reference?: string; wallet?: "satispay"; stripeAccount?: string; authenticationRequired?: boolean };
+type CardConfirmationContext = { targetedOrder?: boolean; reference?: string; wallet?: "satispay"; stripeAccount?: string; authenticationRequired?: boolean };
 export type ConfirmIndividualPayment = (clientSecret: string, context?: CardConfirmationContext) => Promise<void>;
 
 export async function confirmScopedCardPayment(confirm: ConfirmIndividualPayment | null, clientSecret: string, context: CardConfirmationContext) {
@@ -34,6 +34,7 @@ function SecureCard({ onReady, stripeAccount, authenticationRequired, wallet }: 
           ? await stripe.handleNextAction({ clientSecret })
           : await stripe.confirmPayment({ clientSecret, confirmParams: {
               payment_method_data, return_url: window.location.origin + window.location.pathname + "?tentativo=" + encodeURIComponent(context.reference)
+                + (context.targetedOrder ? "&ordine=1" : "")
             } });
         if (result.error) throw new Error(result.error.message ?? "Il pagamento non è riuscito.");
         return;
