@@ -77,6 +77,9 @@ describe("landing ecosystem section", () => {
     expect(getHeadingByText("Ordini digitali")).toBeDefined();
     expect(getHeadingByText("Analytics AI")).toBeDefined();
 
+    const analytics = getCardByHeading("Analytics AI");
+    expect(analytics.textContent).toContain("Prossimamente");
+    expect(analytics.textContent).not.toContain("funzioni incluse");
     clickElement(getElementByRole("tab", "AI"));
 
     expect(getElementByRole("tab", "AI").getAttribute("aria-selected")).toBe(

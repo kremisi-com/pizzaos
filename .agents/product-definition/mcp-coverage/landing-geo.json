@@ -1,0 +1,58 @@
+{
+  "decisions": [
+    {
+      "feature": "Asporto e domicilio nella landing, disponibilità e canoni strutturati",
+      "reason": "SEO, FAQ, varianti, catalogo e listino seguono il contratto editoriale esistente. La presentazione e il JSON-LD derivano dalla pubblicazione senza nuove operazioni o permessi.",
+      "coverage": "exposed",
+      "tools": [
+        "site_read",
+        "site_save",
+        "site_publish",
+        "site_restore"
+      ],
+      "changes": [
+        {
+          "path": "apps/landing/app/seo.ts",
+          "digest": "dc2d93c127af948f4a1ccf587b753d5b5c2ba1b4949ac43ef43ec09c470c3e15"
+        },
+        {
+          "path": "apps/landing/src/features/home/catalog-labels.ts",
+          "digest": "c516bdec31879f97a0ac6ca438ef6200da5993ea1ee554b0f8e89d4651b2eb00"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/analytics-growth-section.tsx",
+          "digest": "e78edfbe381206f308f706bc7d15d58a020065aced0b8d8216bb79ae92bb1360"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/complete-platform-section.tsx",
+          "digest": "a232ab23ca8f14eafe423eb3214955c2b5cf48b9ba89a95a3653a603414ff55d"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/ecosystem-section.tsx",
+          "digest": "18eacd2d01de8af460a65f9bf83b57ca7a0a83e761e4db7bb835bbc3b71f2fed"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/intelligent-orders-section.module.css",
+          "digest": "c15d8e59404ab4ef1eabce8f72fbf99fb033d2032c0ecfd3cfe8e7cea6a4cbc2"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/intelligent-orders-section.tsx",
+          "digest": "9829ca8f196b0e0d1d71a6a26cb9b1f6837be0ff7ca4f8d5a4d5335e211d5f24"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/margin-comparison-section.tsx",
+          "digest": "81242bc1c33bf9757c67a2273c75ccfde36e60e9ae0069028c022bd0d8d6f4b8"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "239b8a424d90e45772ec62b3246fbef70c2df769b48677739a7aa8151742ccd5"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "9b9f6861128edfff48dd5bf434300ea581974d174e5b0c6aa7c2fc062ac8b15f"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}

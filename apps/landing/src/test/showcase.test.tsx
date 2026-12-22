@@ -124,6 +124,28 @@ describe("landing pubblicata", () => {
         seed="fixed" campaignQuery="" attribution={{ revision: 1, assignments: [] }} />,
     )).not.toThrow();
   });
+  it("segue il catalogo pubblicato per le integrazioni, anche dopo una rimozione", () => {
+    const content = structuredClone(defaultSiteContent);
+    const render = () => renderToString(
+      <Showcase content={content} preview={false} catalog={false}
+        origins={{ registration: "https://register.example", cms: "https://cms.example",
+          admin: "https://admin.example", client: "https://client.example" }}
+        seed="fixed" campaignQuery="" attribution={{ revision: 1, assignments: [] }} />,
+    );
+    content.features.find(f => f.id === "f2")!.upcoming = false;
+    expect(render()).toContain("<b>Deliveroo</b>");
+    expect(render()).not.toContain("Deliveroo · In arrivo");
+    content.features = content.features.filter(f => f.id !== "f2");
+    expect(render()).not.toContain("Deliveroo");
+    content.features.find(f => f.id === "f22")!.upcoming = true;
+    expect(render()).toContain("Percorsi ottimizzati · In arrivo");
+    expect(render()).not.toContain("Proposte di giri da confermare");
+    content.features = content.features.filter(f => !["f6", "f21", "f22"].includes(f.id));
+    expect(render()).not.toMatch(/Suggerimenti AI|Suggerimenti su promo e pricing|Percorsi ottimizzati|Monitoraggio interno degli ordini/);
+    for (const section of content.sections)
+      if (section.id === "pricing" || section.id === "catalog") section.visible = false;
+    expect(render()).not.toMatch(/Stampa comande|Display di reparto|Trend di vendita ·/);
+  });
   it("calcola gli extra solo sul trasferito senza nascondere le perdite", () => {
     expect(savings([100, 20, 25, 50, 99, 1, 1])).toBe(51);
     expect(savings([100, 20, 25, 0, 49, 1, 1])).toBe(-49);
@@ -156,6 +178,11 @@ describe("landing pubblicata", () => {
     for(const policy of Object.values(POLICY_LINKS))expect(html).toContain('href="'+policy.href+'"');
     expect(html).toContain('href="tel:+390123456789"');
     expect(html).toContain('href="https://wa.me/399876543210"');
+    expect(html).toContain("Gestionale per pizzerie d’asporto e a domicilio");
+    expect(html).toContain("Per pizzerie d’asporto");
+    expect(html).not.toContain("Dedicato esclusivamente");
+    expect(html).not.toMatch(/assegnati automaticamente|Assegnazione rider automatica|Forecasting domanda/);
+    expect(html).toContain("Deliveroo · In arrivo");
     expect(html).toContain('id="savings"');
     expect(html.indexOf('id="savings"')).toBeLessThan(
       html.indexOf('id="pricing"'),

@@ -2,6 +2,8 @@
 
 Il server legge la pubblicazione tramite GET `/v1/site`. La pagina applica le varianti visibili in base a un seme casuale nel cookie di sessione. Le sezioni nascoste e gli esperimenti archiviati sono esclusi. La home usa le illustrazioni di [home](../home/README.md) e applica le varianti pubblicate a hero, AI e piani. Il catalogo dedicato usa i dati dello stesso confronto dei piani.
 
+La home riporta asporto e domicilio nelle varianti della hero corrente. SEO, sottotitoli e FAQ seguono il CMS. Le indicazioni su Deliveroo, percorsi, tracking interno, stampa, display e suggerimenti nella presentazione usano gli identificativi del catalogo. Il JSON-LD deriva dalla medesima pubblicazione e include i canoni soltanto nella home con prezzi visibili. La lista d'attesa risulta indisponibile. Il confronto non espone i canoni.
+
 La CTA Catene è sotto l’introduzione di Gestione catene. Usa il testo del CMS e apre il modulo con il numero di sedi quando il link è vuoto.
 
 Accesso demo e contatto diretto usano il modulo originale tramite POST a `/api/demo-request`. La registrazione è su admin con il piano scelto e l’attribuzione nell’URL, senza campi personali del modulo. Complete ha soltanto la lista d’attesa. Le richieste di dimostrazione personalizzata, catene e lista d’attesa passano al servizio tramite POST `/api/site/leads`. L’invio è esplicito, con consenso, e resta bloccato durante la conferma. In caso di risposta incerta il nuovo invio ripete lo stesso identificativo e i medesimi dati. Gli eventi sono separati in `/api/site/events` e non bloccano i percorsi commerciali.

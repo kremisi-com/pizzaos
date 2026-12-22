@@ -1,3 +1,5 @@
+import { defaultSiteContent } from "@pizzaos/domain";
+import { catalogLabels, type CatalogLabels } from "../catalog-labels";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import styles from "./complete-platform-section.module.css";
 
@@ -14,32 +16,18 @@ const TIMELINE = [
   { label: "Consegnato", time: "--", active: false },
 ] as const;
 
-const CHECKLISTS = [
-  [
-    "Personalizzazioni avanzate",
-    "Lista allergeni e impasti",
-    "Ordina come l'ultima volta",
-    "Pagamenti online sicuri",
-  ],
-  [
-    "Tracking live dell'ordine",
-    "Percorso ottimizzato = +consegne -benzina",
-    "Integrazione con Deliveroo",
-    "Assegnazione rider automatica",
-  ],
-  [
-    "Coupon e promozioni automatiche",
-    "Tessera fedeltà e premi",
-    "Analytics e suggerimenti AI",
-    "Campagne clienti ricorrenti",
-  ],
+const ORDER_FEATURES = [
+  "Personalizzazioni avanzate",
+  "Lista allergeni e impasti",
+  "Ordina come l'ultima volta",
+  "Pagamenti online sicuri",
 ] as const;
 
 const BENEFITS = [
   {
     icon: <ShieldIcon />,
     title: "Zero commissioni",
-    text: "Paghi solo un canone mensile.",
+    text: "Nessuna commissione PizzaOS sugli ordini.",
   },
   {
     icon: <LockIcon />,
@@ -237,7 +225,7 @@ function DeliveryMockup(): ReactElement {
   );
 }
 
-function GrowthMockup(): ReactElement {
+function GrowthMockup({ suggestions, suggestionText }: CatalogLabels): ReactElement {
   return (
     <div className={styles.growthGrid}>
       <MetricCard
@@ -273,17 +261,15 @@ function GrowthMockup(): ReactElement {
 
       <RetentionCard />
 
-      <div className={styles.aiCard}>
-        <div className={styles.aiTitle}>
-          <SparkleIcon />
-          <strong>Suggerimento AI</strong>
+      {suggestions && (
+        <div className={styles.aiCard}>
+          <div className={styles.aiTitle}>
+            <SparkleIcon />
+            <strong>{suggestions}</strong>
+          </div>
+          <p>{suggestionText}</p>
         </div>
-        <p>
-          Aumentare il prezzo della Capricciosa di 0,50€ non influenza la
-          domanda.
-        </p>
-        <button type="button">Aumenta Prezzo</button>
-      </div>
+      )}
     </div>
   );
 }
@@ -341,7 +327,9 @@ function MetricCard({
   );
 }
 
-export function CompletePlatformSection(): ReactElement {
+export function CompletePlatformSection({
+  labels = catalogLabels(defaultSiteContent),
+}: { labels?: CatalogLabels } = {}): ReactElement {
   return (
     <section
       className={styles.section}
@@ -370,7 +358,7 @@ export function CompletePlatformSection(): ReactElement {
             icon={<SliceIcon />}
             title="Ordini Smart"
             description="Menu digitale, personalizzazioni illimitate, pagamenti online e riordini in 1 click."
-            checklist={CHECKLISTS[0]}
+            checklist={ORDER_FEATURES}
           >
             <PhoneMockup />
           </Pillar>
@@ -378,8 +366,8 @@ export function CompletePlatformSection(): ReactElement {
           <Pillar
             icon={<ScooterIcon />}
             title="Delivery Control"
-            description="Consegne ottimizzate, rider assegnati automaticamente e tracciamento live per te e i tuoi clienti."
-            checklist={CHECKLISTS[1]}
+            description="Gestisci consegne, rider e notifiche."
+            checklist={[labels.tracking, labels.routes, labels.deliveroo].filter(Boolean)}
           >
             <DeliveryMockup />
           </Pillar>
@@ -387,10 +375,15 @@ export function CompletePlatformSection(): ReactElement {
           <Pillar
             icon={<BarsIcon />}
             title="Growth Engine"
-            description="Marketing automatico, fedeltà e analisi AI per far tornare i clienti e aumentarne il valore."
-            checklist={CHECKLISTS[2]}
+            description="Marketing automatico e fedeltà per far tornare i clienti e aumentarne il valore."
+            checklist={[
+              "Coupon e promozioni automatiche",
+              "Tessera fedeltà e premi",
+              labels.suggestions,
+              "Campagne clienti ricorrenti",
+            ].filter(Boolean)}
           >
-            <GrowthMockup />
+            <GrowthMockup {...labels} />
           </Pillar>
         </div>
 

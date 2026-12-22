@@ -1,3 +1,4 @@
+import { defaultSiteContent } from "@pizzaos/domain";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolveLandingPath } from "./paths";
@@ -100,7 +101,10 @@ describe("landing seo metadata", () => {
   });
 
   it("defines structured data for search engines", () => {
-    const jsonLd = createLandingJsonLd();
+    const content = structuredClone(defaultSiteContent);
+    content.plans[0].priceCents = 4915;
+    content.seo.description = "Descrizione pubblicata";
+    const jsonLd = createLandingJsonLd(content, "home");
 
     expect(jsonLd).toHaveLength(2);
     expect(jsonLd[0]).toMatchObject({
@@ -113,6 +117,20 @@ describe("landing seo metadata", () => {
       name: "PizzaOS",
       inLanguage: "it-IT",
       image: landingSocialImageUrl,
+      description: content.seo.description,
+      offers: [
+        { name: "Essential", price: "49.15", priceCurrency: "EUR", availability: "https://schema.org/InStock",
+          priceSpecification: { price: "49.15", unitCode: "MON" } },
+        { name: "Grow", price: "99.00" },
+        { name: "Complete", price: "199.00", availability: "https://schema.org/OutOfStock" },
+      ],
     });
+  });
+  it("omette le offerte quando la pagina non mostra i canoni", () => {
+    const content = structuredClone(defaultSiteContent);
+    for (const page of ["catalog", "comparison"] as const)
+      expect(createLandingJsonLd(content, page)[1]).not.toHaveProperty("offers");
+    content.sections.find(s => s.id === "pricing")!.visible = false;
+    expect(createLandingJsonLd(content, "home")[1]).not.toHaveProperty("offers");
   });
 });
