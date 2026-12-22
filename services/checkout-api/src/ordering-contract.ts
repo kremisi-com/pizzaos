@@ -138,6 +138,8 @@ export interface OrderingService {
     saveClassification(actor: IndividualActor | null, storeId: string, customerId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassification>;
     saveTag(actor: IndividualActor | null, storeId: string, tagId: string, input: unknown): Promise<import("@pizzaos/domain").CustomerClassificationWorkspace>;
   };
+  /** Product pricing only. No delivery address, slot, reservation or payment. */
+  assistedProducts?(actor: IndividualActor, cart: IndividualCart): Promise<Pick<IndividualQuote, "lines" | "subtotalCents">>;
   customerCatalog?(storeId: string, actor: IndividualActor | null): Promise<IndividualStore>;
   menuTelemetryCatalog?(storeId: string): Promise<Pick<IndividualStore, "id" | "menu" | "orderingSubdomain" | "products" | "timeZone">>;
   sandbox?: {
@@ -179,15 +181,18 @@ export interface OrderingService {
   operatorContact(actor: IndividualActor | null, storeId: string, phone: string): Promise<import("./operator-contact").OperatorContact | null>;
   recoverOperatorOrder(actor: IndividualActor | null, storeId: string, key: string): Promise<IndividualOrder | null>;
   quote(cart: IndividualCart, actor?: IndividualActor | null): Promise<IndividualQuote>;
-  checkout(actor: IndividualActor | null, input: IndividualCheckout): Promise<IndividualCheckoutResult>;
+  /** Conditions verified in the reservation transaction for a new assisted purchase. */
+  checkout(actor: IndividualActor | null, input: IndividualCheckout, expected?: { seller: string; expiresAt: number; account: string | null }): Promise<IndividualCheckoutResult>;
+  /** Read the original customer attempt without contacting the payment provider. */
+  customerAttempt?(actor: IndividualActor, storeId: string, key: string, orderId?: string): Promise<{ order: IndividualOrder; additionId?: string } | null>;
   orders(actor: IndividualActor | null, storeId?: string, customerStoreId?: string): Promise<IndividualOrder[]>;
   reconcile(actor: IndividualActor | null, orderId: string): Promise<IndividualCheckoutResult>;
-  action(actor: IndividualActor | null, orderId: string, input: IndividualAction, customerOnly?: boolean): Promise<IndividualOrder>;
+  action(actor: IndividualActor | null, orderId: string, input: IndividualAction, customerOnly?: boolean, expectedRevision?: number): Promise<IndividualOrder>;
   notes(actor: IndividualActor | null, orderId: string, notes: string): Promise<IndividualOrder>;
   /** Owner only, through accepted inclusive. Quote and commit recheck status atomically in the service. */
   additionQuote(actor: IndividualActor | null, orderId: string, lines: IndividualLine[]): Promise<IndividualAdditionQuote>;
   /** Adds only new lines; preserves original fulfillment and benefits. Idempotent retries recover the original attempt, including uncertain responses, after preparation starts. New attempts require status awaiting_acceptance, awaiting_customer or accepted; unresolved payments block preparation. */
-  additions(actor: IndividualActor | null, orderId: string, input: IndividualAdditionRequest): Promise<IndividualCheckoutResult>;
+  additions(actor: IndividualActor | null, orderId: string, input: IndividualAdditionRequest, expected?: { seller: string; expiresAt: number }): Promise<IndividualCheckoutResult>;
   searchStoreAddresses(actor: IndividualActor | null, storeId: string, query: string): Promise<StoreAddressCandidate[]>;
   saveStore(actor: IndividualActor | null, store: IndividualStore, addressConfirmation?: string): Promise<IndividualStore>;
   invite(actor: IndividualActor | null, storeId: string, email: string): Promise<void>;

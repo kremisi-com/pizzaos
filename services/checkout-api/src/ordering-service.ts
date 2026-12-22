@@ -1198,7 +1198,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
   }
 
   async function performAction(actor: IndividualActor | null, orderId: string, input: IndividualAction | { action: "dispatch" }, surface?: "rider" | "customer",
-    sandbox?: { caller: IndividualActor; customer: IndividualActor; storeId: string; revision: number }): Promise<IndividualOrder> {
+    sandbox?: { caller: IndividualActor; customer: IndividualActor; storeId: string; revision: number }, expectedRevision?: number): Promise<IndividualOrder> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Azione non valida.");
       const permittedActions = ["accept", "wait_for_customer", "cancel", "prepare", "ready", "dispatch", "complete", "retry_refund"];
@@ -1265,6 +1265,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
                 order.quote.totalCents !== returned.amountCents) fail("revision_conflict", "Ordine modificato. Verifica la restituzione.");
           } else if (returned) fail("invalid_input", "Importo non dovuto.");
           if (order.status === "cancelled") return { expired: false, order: copy(order) };
+          if (expectedRevision !== undefined && order.revision !== expectedRevision) fail("revision_conflict", "Lo stato dell’ordine è cambiato.");
           if (order.status === "completed" || order.status === "pending_payment" || (!isOperator && !["awaiting_acceptance", "awaiting_customer"].includes(order.status))) fail("invalid_transition", "Per annullare dopo l'accettazione contatta il ristorante.");
           if (returned) {
             order.payment = "refunded";
@@ -1417,7 +1418,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         walletCustomerId: quote.promotions?.redeemedPoints ? user.id : undefined };
     }, { kind: "pricing", operation: "preflight", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals: [`actor:${user.id}`, ...cartOfferPrincipals(cart)], groupId: context?.groupId, requests: priceRequests(cart.storeId, cart.priceToken) });
   }
-  async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext, sandboxCaller?: IndividualActor): Promise<IndividualCheckoutResult> {
+  async function checkoutCanonical(actor: IndividualActor | null, input: import("@pizzaos/domain").IndividualCheckout, context?: GroupCanonicalContext, sandboxCaller?: IndividualActor,
+    expected?: Parameters<RiderOrderingService["checkout"]>[2]): Promise<IndividualCheckoutResult> {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Checkout non valido.");
       validCart(input.cart); text(input.phone, 100); text(input.fingerprint, 200); text(input.idempotencyKey, 200);
@@ -1482,6 +1484,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         if (simulate !== Boolean(input.simulation)) fail("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
         const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, !simulate && remainingCents > 0 ? input.method : undefined);
+        if (expected && (expected.expiresAt <= now().getTime() || expected.seller !== getStore(state, input.cart.storeId).name
+          || (input.method === "card" && remainingCents > 0 && (stripeAccount ?? null) !== expected.account))) {
+          fail("price_changed", "Il riepilogo è cambiato. Richiedi un nuovo preventivo.");
+        }
         if (input.wallet && (!stripeAccount || remainingCents < 50 || remainingCents > 99_999_999)) invalid("Metodo pagamento non valido.");
         if (input.method === "card" && remainingCents > 0 && context?.prepaidStripeAccounts?.some(account => account !== (stripeAccount ?? null))) {
           fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
@@ -2454,9 +2460,36 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return { ...priceView(current, catalog, lines, instant, concealed), catalog: priceDisplay(state, storeId, current, actor) };
       }, { kind: "pricing", operation: "cart-prices", storeId, actorId: actor?.id, actorEmail: actor?.email, requests: priceRequests(storeId, input.token) });
     },
+    async assistedProducts(actor, cart) {
+      const user = authenticated(actor);
+      validateIndividualLines(cart.lines);
+      const principals = [`actor:${user.id}`, ...cartOfferPrincipals(cart)];
+      return read(state => {
+        validateOfferLines(state, cart.storeId, cart.lines, principals);
+        assertIndividualCartState(state, { actor: user }, cart.storeId);
+        const rules = individualClassification(state, cart.storeId, user.id);
+        const { lines, subtotalCents } = priceLinesIn(state, cart.storeId, cart.lines, undefined, undefined, rules.goldenlist);
+        return copy({ lines, subtotalCents });
+      }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: user.id, actorEmail: user.email, principals });
+    },
     async quote(cart, actor) { validCart(cart); const roads=await prepareRoads(cart); const principals = [...(actor ? [`actor:${actor.id}`] : []), ...cartOfferPrincipals(cart)]; return transact(state => { validateOfferLines(state, cart.storeId, cart.lines, principals); assertIndividualCartState(state, { actor: actor ?? null }, cart.storeId); const quote = quoteIn(state, cart, undefined, undefined, actor?.id, true,roads).quote; return copy(flexiblePricing(cart, options.priceQuote ? options.priceQuote(state, cart, quote, actor) : quote, discountFor(state,cart))); }, { kind: "pricing", operation: "quote", storeId: cart.storeId, cart, actorId: actor?.id, actorEmail: actor?.email, principals, requests: priceRequests(cart.storeId, cart.priceToken) }); },
-    async checkout(actor, input) {
-      const result = await checkoutCanonical(actor, input);
+    async customerAttempt(actor, storeId, requestId, orderId) {
+      const user = authenticated(actor);
+      const key = JSON.stringify(orderId ? [user.id, orderId, requestId] : [user.id, requestId]);
+      return read(state => {
+        const addition = orderId ? state.additionIdempotency?.[key] : undefined;
+        const attempt = orderId ? addition : state.idempotency[key];
+        if (!attempt) return null;
+        const order = getOrder(state, attempt.orderId);
+        if (order.customerId !== user.id || order.storeId !== storeId || (orderId && order.id !== orderId)) return null;
+        return { order: operationalOrderView(copy(order)), ...(addition ? { additionId: addition.additionId } : {}) };
+      }, orderId ? { kind: "order", operation: "addition-quote", orderId, actorId: user.id, actorEmail: user.email,
+        requests: [{ collection: "additionIdempotency", key }] }
+        : { kind: "checkout", operation: "lookup", storeId, actorId: user.id, actorEmail: user.email,
+          requests: [{ collection: "idempotency", key }] });
+    },
+    async checkout(actor, input, expected) {
+      const result = await checkoutCanonical(actor, input, undefined, undefined, expected);
       return { ...result, order: operationalOrderView(result.order) };
     },
     async orders(actor, storeId, customerStoreId) {
@@ -2477,7 +2510,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       const pending = original.clientSecret ? original : additions;
       return { order: operationalOrderView(additions.order), ...(pending.clientSecret ? { clientSecret: pending.clientSecret, ...(pending.stripeAccount ? { stripeAccount: pending.stripeAccount } : {}), ...(pending.authenticationRequired ? { authenticationRequired: true } : {}) } : {}) };
     },
-    action(actor, orderId, input, customerOnly) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined).then(operationalOrderView); },
+    action(actor, orderId, input, customerOnly, expectedRevision) { return performAction(actor, orderId, input, customerOnly ? "customer" : undefined, undefined, expectedRevision).then(operationalOrderView); },
     riderProgress(actor, orderId, action, collection) { return performAction(actor, orderId, action === "dispatch" ? { action } : { action: "complete", collection }, "rider").then(operationalOrderView); },
     async notes(actor, orderId, notes) {
       const user = authenticated(actor); text(notes, 2000, true);
@@ -2500,7 +2533,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         return copy(additionQuoteIn(state, order, lines).result);
       }, { kind: "order", operation: "addition-quote", orderId, actorId: actor?.id, actorEmail: actor?.email });
     },
-    async additions(actor, orderId, input) {
+    async additions(actor, orderId, input, expected) {
       const user = authenticated(actor);
       if (!record(input)) fail("invalid_input", "Aggiunta non valida.");
       text(input.fingerprint, 200); text(input.idempotencyKey, 200);
@@ -2536,6 +2569,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         }
         customerBeforePreparation(user, order);
         if (deadlineExpired(order)) return null;
+        if (expected && (now().getTime() >= expected.expiresAt || getStore(state, order.storeId).name !== expected.seller)) {
+          fail("price_changed", "Preventivo scaduto o modificato.");
+        }
         if (order.additions?.some(unresolvedAddition)) fail("payment_unresolved", "Un'aggiunta è ancora in verifica. Recupera il tentativo esistente.");
         const { result, recipe } = additionQuoteIn(state, order, lines);
         if (order.simulatedCard || order.method === "external") fail("invalid_transition", "Ordine non modificabile.");

@@ -5,6 +5,9 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { OrderingError } from "../../ordering-error";
 import { customerMcpMetadataPath, customerMcpScope, type AssistedCartReceipt, type AssistedMenu, type AssistedStore, type PrepareAssistedCart } from "./contract";
+import type { CustomerTransactions } from "./transactions";
+import { transactions } from "./transaction-contract";
+import { customerScopes, type CustomerActor } from "./permissions";
 import { CUSTOMER_MCP_TOOLS, type CustomerMcpToolName } from "./registry";
 
 const id = z.string().min(1).max(200);
@@ -31,7 +34,8 @@ const receipt = z.strictObject({
 export interface CustomerMcpOptions {
   resource: string;
   issuer: string;
-  verify(token: string): Promise<IndividualActor | null>;
+  transactions?: CustomerTransactions;
+  verify(token: string): Promise<CustomerActor | null>;
   ordering: {
     search(query: string): Promise<AssistedStore[]>;
     menu(storeId: string): Promise<AssistedMenu>;
@@ -44,28 +48,37 @@ const failure = (code: string, message: string, challenge?: string) => ({
   ...(challenge ? { _meta: { "mcp/www_authenticate": [challenge] } } : {})
 });
 
-export function makeCustomerMcpServer(options: CustomerMcpOptions, actor: IndividualActor | null) {
+export function makeCustomerMcpServer(options: CustomerMcpOptions, actor: CustomerActor | null) {
   const server = new McpServer({ name: "pizzaos-customer", version: "1.0.0" });
   const metadata = new URL(customerMcpMetadataPath, options.resource);
-  const challenge = `Bearer resource_metadata="${metadata.href}", scope="${customerMcpScope}"`;
+
 
   function register<S extends z.ZodObject, O extends z.ZodObject>(name: CustomerMcpToolName, inputSchema: S, outputSchema: O,
     action: (input: z.output<S>) => Promise<z.input<O>>) {
     const tool = CUSTOMER_MCP_TOOLS[name];
+    const scope = tool.permission === "muse" ? tool.scope : customerMcpScope;
+    const challenge = `Bearer resource_metadata="${metadata.href}", scope="${scope}"`;
+    const sensitive = tool.permission === "muse" && tool.sensitive;
     const securitySchemes = tool.permission === "public" ? [{ type: "noauth" }]
-      : [{ type: "oauth2", scopes: [customerMcpScope] }];
+      : [{ type: "oauth2", scopes: [scope] }];
     server.registerTool(name, {
       description: tool.description, inputSchema: inputSchema as z.ZodObject, outputSchema: outputSchema as z.ZodObject,
-      annotations: { readOnlyHint: !tool.mutates, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      _meta: { securitySchemes },
+      annotations: { readOnlyHint: !tool.mutates, destructiveHint: sensitive, idempotentHint: true, openWorldHint: sensitive || name === "search_delivery_addresses" },
+      _meta: { securitySchemes, ...(sensitive && { sensitive: true }) },
     }, async input => {
-      if (tool.permission === "customer" && !actor) return failure("unauthorized", "Collega il tuo account PizzaOS.", challenge);
+      if (tool.permission !== "public" && !actor) return failure("unauthorized", "Collega il tuo account PizzaOS.", challenge);
+      if (tool.permission === "muse" && !actor?.museScopes?.includes(scope)) {
+        return failure("forbidden", "Operazione non autorizzata.");
+      }
+      if (tool.permission === "customer" && actor?.museScopes && (!options.transactions || !actor.museScopes.includes(customerMcpScope))) {
+        return failure("forbidden", "Il collegamento non consente di preparare carrelli.");
+      }
       try {
         const output = outputSchema.parse(await action(input as z.output<S>));
         return { structuredContent: output, content: [{ type: "text", text: JSON.stringify(output) }] };
       } catch (error) {
         return error instanceof OrderingError ? failure(error.code, error.message)
-          : failure("service_unavailable", "Servizio temporaneamente non disponibile. Riprova.");
+          : failure("service_unavailable", sensitive ? "Esito incerto. Verifica lo stato prima di riprovare." : "Servizio temporaneamente non disponibile. Riprova.");
       }
     });
   }
@@ -81,13 +94,33 @@ export function makeCustomerMcpServer(options: CustomerMcpOptions, actor: Indivi
     if (!actor) throw new OrderingError("unauthorized", "Collega il tuo account PizzaOS.");
     return options.ordering.prepare(actor, input);
   });
+  const actions = options.transactions;
+  if (actions && (!actor || actor.museScopes)) {
+    const add = <S extends z.ZodObject, O extends z.ZodObject>(name: keyof CustomerTransactions, tool: { input: S; output: O },
+      action: (actor: IndividualActor, input: z.output<S>) => Promise<z.input<O>>) => {
+      register(name, tool.input, tool.output, input => {
+        if (!actor) throw new OrderingError("unauthorized", "Collega il tuo account PizzaOS.");
+        return action(actor, input);
+      });
+    };
+    add("get_cart", transactions.get_cart, actions.get_cart);
+    add("search_delivery_addresses", transactions.search_delivery_addresses, actions.search_delivery_addresses);
+    add("quote_order", transactions.quote_order, actions.quote_order);
+    add("confirm_order", transactions.confirm_order, actions.confirm_order);
+    add("get_checkout_status", transactions.get_checkout_status, actions.get_checkout_status);
+    add("list_orders", transactions.list_orders, actions.list_orders);
+    add("get_order", transactions.get_order, actions.get_order);
+    add("cancel_order", transactions.cancel_order, actions.cancel_order);
+    add("quote_order_additions", transactions.quote_order_additions, actions.quote_order_additions);
+    add("add_order_items", transactions.add_order_items, actions.add_order_items);
+  }
   return server;
 }
 
 export function registerCustomerMcp(app: FastifyInstance, options: CustomerMcpOptions): void {
   const resource = new URL(options.resource);
   app.get(customerMcpMetadataPath, async (_request, reply) => reply.header("cache-control", "no-store").send({
-    resource: resource.href, authorization_servers: [options.issuer], scopes_supported: [customerMcpScope],
+    resource: resource.href, authorization_servers: [options.issuer], scopes_supported: options.transactions ? customerScopes : [customerMcpScope],
     bearer_methods_supported: ["header"], resource_name: "PizzaOS",
   }));
   app.route({

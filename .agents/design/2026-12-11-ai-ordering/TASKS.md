@@ -1,1 +1,3 @@
 - [x] **customer-ordering**: consultazione pubblica, preparazione e recupero della bozza cliente, collegamento Dot e gate MCP.
+- [x] **muse**. Verificare la scheda tecnica, integrare nel pilota il consenso dedicato, preventivi, conferme, ripresa e gestione ordini secondo i [requisiti](muse/REQUIREMENTS.md).
+- [ ] **muse**. Ottenere da Meta i parametri OAuth. Verificare con Meta l'accesso Google di test, completare il collaudo senza addebiti, verificare autorizzazioni e condizioni prima di inviare la candidatura. Registrare separatamente pubblicazione ed esiti online.

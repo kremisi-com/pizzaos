@@ -382,3 +382,11 @@ Solo il titolare associato può avviare il collaudo facoltativo da Integrazioni.
 Il servizio rifiuta una modalità superata alla conferma. Una risposta incerta conserva la richiesta con la chiave e l’esito originali. Alla ripresa, la rilettura e il recupero idempotente impediscono un secondo ordine. [Configurazione e contratto](../../../services/checkout-api/README.md#carte-simulate-nelle-demo-commerciali)
 
 Le aggiunte e le mance che aprirebbero Stripe sono disabilitate sugli ordini simulati. Per quote e saldo si applica il [flusso di gruppo](group-ordering.md#carte-simulate-nelle-demo-commerciali).
+
+## Ordini avviati con Muse
+
+Lo stesso endpoint cliente può abilitare [il flusso Muse](../../../services/checkout-api/mcp-pilot.md#ordini-avviati-con-muse) sul pilota. Il consenso è separato da Dot, con scritture deselezionate e autorizzazioni distinte per carrello, storico personale, invio, aggiunta e annullamento. Il ruolo operatore non dà accesso agli ordini altrui. Il Client espone i [termini del servizio](https://client.pizzaos.app/termini).
+
+La bozza immutabile alimenta il preventivo di ritiro o consegna. L'utente approva il singolo preventivo, il metodo e l'importo prima dell'invio. Un riferimento scaduto, una variazione delle condizioni o una revisione superata richiedono rilettura e nuova conferma. La transazione del servizio verifica le precondizioni e registra il tentativo con le riserve. A risposta incerta si recupera il tentativo originale per cliente, sede e carrello, più ordine per le aggiunte. Il Client apre il pagamento indicato, senza ripiegare su un altro ordine. La lettura passiva distingue verifica, pagamento, accettazione, aggiunte e rimborso. L'annullamento cliente resta vincolato alla revisione e allo stato. Il ritorno dal provider da solo non prova l'incasso.
+
+Prove locali in `mcp-oauth.contract.test.ts`, `mcp/customer/*.contract.test.ts` e `operational-checkout-payment.test.tsx`. Restano distinte la [verifica sul portale](../../design/2026-12-11-ai-ordering/muse/REQUIREMENTS.md), la prova sul pilota, la candidatura e la pubblicazione.

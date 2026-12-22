@@ -214,6 +214,49 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta");
   });
 
+  it.each(["ordine-carta", "assente"])("il link di pagamento vincola il tentativo a %s anche con un altro pendente", async id => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    const other = { ...store, id: "altra-sede", name: "Altra sede", checkoutCard: "acct_other" };
+    fake.api.stores = async () => [other, store];
+    fake.api.catalog = async () => other;
+    fake.orders.mockResolvedValue([{ ...order, id: "altro", storeId: other.id }, order]);
+    window.localStorage.setItem("pizzaos.individual-cart.v1", JSON.stringify({
+      version: 1, updatedAt: new Date().toISOString(), cart: { ...cart, storeId: other.id }
+    }));
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-" + id);
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      if (id === "assente") {
+        await domScreen.findByRole("link", { name: "Segui l'ordine" });
+        expect(domScreen.queryByRole("button", { name: /Riprendi pagamento|Completa pagamento/ })).toBeNull();
+        expect(fake.reconcile).not.toHaveBeenCalled();
+      } else {
+        await domScreen.findByText(store.name);
+        expect(domScreen.queryByText(other.name)).toBeNull();
+        domFireEvent.click(await domScreen.findByRole("button", { name: /Completa pagamento esistente|Riprendi pagamento|Recupera pagamento/i }));
+        await confirmProviderPayment();
+        expect(fake.reconcile).toHaveBeenCalledWith("ordine-carta");
+        expect(fake.reconcile).not.toHaveBeenCalledWith("altro");
+        expect(window.localStorage.getItem("pizzaos.individual-cart.v1")).toContain(other.id);
+      }
+      expect(fake.checkout).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
+  it("non permette altri invii se la lettura del pagamento collegato fallisce", async () => {
+    const fake = paymentFixture(true);
+    fake.orders.mockRejectedValue(new Error("Lettura fallita"));
+    seedDraft(false);
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-assente");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      await domScreen.findByRole("button", { name: "Riprova caricamento" });
+      expect(domScreen.queryByRole("button", { name: /Riprendi|Conferma|Invia|Recupera/ })).toBeNull();
+      expect(fake.checkout).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
   it("recupera e paga l'ordine pendente anche a carrello vuoto senza creare un altro ordine", async () =>
   {
     const fake = paymentFixture(true);

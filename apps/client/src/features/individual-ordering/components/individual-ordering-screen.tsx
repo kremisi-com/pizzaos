@@ -149,6 +149,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const checkoutRef = useRef<HTMLElement>(null);
   const [editedNotes, setEditedNotes] = useState<Record<string, string>>({});
   const [resumeOrderId, setResumeOrderId] = useState<string | null>(null);
+  const [paymentTarget, setPaymentTarget] = useState("");
+  useEffect(() => {
+    const sync = () => setPaymentTarget(view === "checkout" && window.location.hash.startsWith("#ordine-") ? window.location.hash : "");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [view]);
   const [attempt, setAttempt] = useState<IndividualCheckoutAttempt | null>(() => {
     if (!initialData) return null;
     try { return readCheckoutAttempt(localStorage); } catch { return null; }
@@ -314,12 +321,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
 
   useEffect(() => {
     if (view !== "checkout") return;
-    const target = window.location.hash;
-    const order = orders.find(item => `#ordine-${encodeURIComponent(item.id)}` === target);
+    const order = orders.find(item => `#ordine-${encodeURIComponent(item.id)}` === paymentTarget);
     if (order?.status === "pending_payment" && order.payment === "requires_action") {
       setResumeOrderId(order.id); setMethod("card"); setCheckoutOpen(true);
     }
-  }, [view, orders]);
+  }, [view, orders, paymentTarget]);
 
   function currentCart(allowPendingContext = false): boolean {
     if (!screenMounted.current) return false;
@@ -570,23 +576,26 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     } finally { setConfirmingPayment(false); setBusy(false); }
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
+    const current = () => screenMounted.current && (view !== "checkout" ||
+      window.location.hash === paymentTarget || (!paymentTarget && !window.location.hash.startsWith("#ordine-")));
+    if (!current()) return;
     setBusy(true); setError(""); setOutsideDeliveryArea(false);
     setConfirmingPayment(completePayment);
     try {
       let result = await api.reconcile(order.id);
-      if (!screenMounted.current) return;
+      if (!current()) return;
       if (completePayment && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
         await confirmPayment.current(result.clientSecret, ...(result.order.wallet ? [{ wallet: result.order.wallet, reference: result.order.id, stripeAccount: result.stripeAccount, authenticationRequired: result.authenticationRequired }] as const : result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : []));
-        if (!screenMounted.current) return;
+        if (!current()) return;
         result = await api.reconcile(order.id);
       }
-      if (!screenMounted.current) return;
+      if (!current()) return;
       const submitted = attemptRef.current?.orderId === result.order.id ? attemptRef.current : null;
       clearSubmittedCart(result.order, submitted);
       if (!submitted && result.order.submittedAt && !["pending_payment", "cancelled"].includes(result.order.status)) { setConfirmationOrder(result.order); setConfirmationStoreId(result.order.storeId); setConfirmation(result.order.id); }
       await reloadOrders();
-    } catch (failure) { if (!screenMounted.current) return; setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
+    } catch (failure) { if (!current()) return; setError(errorText(failure)); await reloadOrders().catch(() => undefined); }
     finally { setConfirmingPayment(false); setBusy(false); }
   }
   useEffect(() => {
@@ -617,7 +626,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const cartCount = cart.lines.reduce((count, line) => count + line.quantity, 0);
   const unresolved = orders.some(order => (order.status === "pending_payment" && (order.payment === "requires_action" || order.payment === "processing")) || order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment)));
   const pendingOrder = orders.find(order => order.status === "pending_payment" && ["requires_action", "processing"].includes(order.payment)
-    && (!attempt || attempt.orderId === order.id));
+    && (!paymentTarget || paymentTarget === `#ordine-${encodeURIComponent(order.id)}`)
+    && (paymentTarget || !attempt || attempt.orderId === order.id));
+  const checkoutStore = pendingOrder ? stores.find(item => item.id === pendingOrder.storeId) ?? null : store;
   const priceControlsBusy = priceBusy || busy || !contextReady || Boolean(attempt) || Boolean(actionFailure?.reconciling);
   const pricePanel = view !== "menu" && api.cartPrices && cart.lines.length > 0 && (priceView || priceReadFailed) && <CartPrices
     prices={priceReadFailed || (priceExpired && !expiryReviewReady) ? null : priceView} expired={priceExpired}
@@ -632,15 +643,20 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const cartTimer = view === "cart" && expiresAt && cart.priceToken && <CartPriceTimer key={expiryKey}
     expiresAt={expiresAt} expired={priceExpired} />;
 
-  if (confirmation && view !== "all") {
+  if (confirmation && view !== "all" && (!paymentTarget || paymentTarget === `#ordine-${encodeURIComponent(confirmation)}`)) {
     const confirmedOrder = orders.find(order => order.id === confirmation) ?? confirmationOrder;
     return <OrderConfirmation orderId={confirmation} storeId={confirmationStoreId} accountId={session?.actor?.id}
       simulatedCard={confirmedOrder?.simulatedCard} pushApi={confirmedOrder?.status === "cancelled" ? undefined : pushApi}
       awaitingAcceptance={confirmedOrder?.status === "awaiting_acceptance"} />;
   }
 
-  if (!error && (!loaded || stores.length > 0 && (!store || store.id !== cart.storeId))) {
+  if (!error && (!loaded || !pendingOrder && !paymentTarget && stores.length > 0 && (!store || store.id !== cart.storeId))) {
     return <PizzaLoading label="Caricamento del menu…" />;
+  }
+  if (paymentTarget && !pendingOrder) {
+    if (error) return <div role="alert">{error}<button type="button" onClick={() => void load()}>Riprova caricamento</button></div>;
+    if (!ordersReady) return <PizzaLoading label="Caricamento del menu…" />;
+    return <a className={styles.linkButton} href={`/ordina/ordini${paymentTarget}`}>Segui l&apos;ordine</a>;
   }
   if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
     && !priceReadFailed && !attempt && !pendingOrder && !error) {
@@ -661,23 +677,23 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     </section>}
     {confirmation && !confirmationOrder?.simulatedCard && pushApi && session?.actor && !orders.some(order => order.id === confirmation && order.status === "cancelled") && <OrderPushPrompt key={`${session.actor.id}-${confirmation}`} api={pushApi} accountId={session.actor.id} storeId={confirmationStoreId} orderId={confirmation} />}
     {notice && <div className={styles.notice} role="status">{notice}</div>}
-    {attempt && <aside className={styles.notice} aria-label="Tentativo ordine da recuperare"><p>L&apos;esito del tentativo precedente deve essere verificato prima di inviare un altro ordine. Il carrello attuale resta salvato.</p>
+    {attempt && !paymentTarget && <aside className={styles.notice} aria-label="Tentativo ordine da recuperare"><p>L&apos;esito del tentativo precedente deve essere verificato prima di inviare un altro ordine. Il carrello attuale resta salvato.</p>
       {attempt.input && attempt.actorId === session?.actor?.id ? view !== "checkout" && <button type="button" disabled={busy} onClick={() => void submitAttempt(attempt, false)}>Recupera tentativo ordine</button>
         : <p>{attempt.input ? "Accedi con lo stesso account usato per il tentativo per recuperarlo." : "Questo tentativo precedente non contiene il riepilogo originale. Contatta il ristorante e verifica i tuoi ordini prima di continuare."}</p>}
     </aside>}
 
-    {loaded && !error && stores.length === 0 && <section className={styles.card}><h2>Menu non ancora disponibile</h2><p>Non ci sono sedi disponibili per ordinare.</p><button type="button" onClick={() => void load()}>Riprova</button></section>}
-    {stores.length > 0 && <>
+    {loaded && !error && stores.length === 0 && !pendingOrder && <section className={styles.card}><h2>Menu non ancora disponibile</h2><p>Non ci sono sedi disponibili per ordinare.</p><button type="button" onClick={() => void load()}>Riprova</button></section>}
+    {(stores.length > 0 || view === "checkout" && pendingOrder) && <>
       {(view === "all" || view === "menu") && !storefront && <div className={styles.storeSelector}><label>Scegli la sede<select aria-label="Scegli la sede" value={cart.storeId} disabled={busy || unresolved} onChange={event => changeCart({ ...EMPTY_CART, storeId: event.target.value })}>{stores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>}
       {view === "all" && pricePanel}
       {view === "cart" && loaded && store?.id === cart.storeId && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={busy || priceBusy || !contextReady} onChange={changeCart} storePromotionsApi={storePromotionsApi} refreshVersion={refreshVersion}
         pricing={pricePanel} priceTimer={cartTimer} checkoutBlocked={pricesBlocked} lineAmounts={priceView?.lineAmounts} />}
-      {view === "checkout" && loaded && <OperationalCheckout preview={(!quote || previewOnly) && preview?.input===cart && preview.key===previewKey ? preview.advice : undefined} api={api} cart={cart} store={store} session={session} quote={pricesBlocked && !attempt && !pendingOrder ? null : quote} readyForSubmission={ordersReady} contextReady={contextReady}
+      {view === "checkout" && loaded && <OperationalCheckout key={paymentTarget} preview={(!quote || previewOnly) && preview?.input===cart && preview.key===previewKey ? preview.advice : undefined} api={api} cart={pendingOrder?.cart ?? cart} store={checkoutStore} session={session} quote={pendingOrder?.quote ?? (pricesBlocked && !attempt ? null : quote)} readyForSubmission={ordersReady} contextReady={contextReady}
         pricesBlocked={pricesBlocked} pricing={pricePanel} lineAmounts={priceView?.lineAmounts}
         availability={!attempt && !unresolved && !busy && !verifying ? availability : undefined} availabilityError={availabilityFailure}
         onCorrectAvailability={correctAvailability}
         phone={phone} acceptsSatispay={acceptsSatispay} method={wallet ?? method} busy={busy} confirmingPayment={confirmingPayment} verifying={verifying} cardReady={cardReady} couponError={couponError} error={error || contact.error} outsideDeliveryArea={outsideDeliveryArea} unresolved={unresolved}
-        attempt={attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
+        attempt={paymentTarget ? null : attempt} pendingOrder={pendingOrder} promotionsApi={promotionsApi} refreshVersion={refreshVersion + benefitsRefresh}
         onChange={changeCart} onMethod={setMethod} onVerify={() => setQuoteRetry(value => value + 1)} onSend={simulation => void sendOrder(simulation)}
         onRecoverAttempt={() => { if (attempt) void submitAttempt(attempt, false); }}
         onRecoverPayment={complete => { if (pendingOrder) void recover(pendingOrder, complete); }}

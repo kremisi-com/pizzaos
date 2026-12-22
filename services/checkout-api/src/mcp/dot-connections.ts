@@ -112,14 +112,24 @@ export function createDotConnections(pool: Pool) {
 
   return {
     database, atomic, find, revoke,
+    async lockCustomerGrant(grantId: string) {
+      const current = transaction.getStore();
+      if (current) await current.database.query(
+        "SELECT id FROM pizzaos_mcp_oauth_records WHERE kind='Customer:McpAuthBinding' AND id=$1 FOR UPDATE", [grantId]);
+    },
+    async revokeCustomerGrant(grantId: string) {
+      await database().query("DELETE FROM pizzaos_mcp_oauth_records WHERE kind='Customer:McpAuthBinding' AND id=$1", [grantId]);
+      const current = transaction.getStore();
+      if (current) current.keepRevocation = true;
+    },
     async lockTokenGrant(grantId: string) {
       if (transaction.getStore()) await find(grantId, true);
     },
-    async claimConsent(uid: string): Promise<boolean> {
+    async claimConsent(uid: string, namespace = ""): Promise<boolean> {
       const { rowCount } = await database().query(
-        `SELECT 1 FROM pizzaos_mcp_oauth_records WHERE kind='Interaction' AND id=$1
+        `SELECT 1 FROM pizzaos_mcp_oauth_records WHERE kind=$2 AND id=$1
            AND expires_at>clock_timestamp() AND NOT document ? 'result' FOR UPDATE`,
-        [uid]
+        [uid, namespace + "Interaction"]
       );
       return rowCount === 1;
     },

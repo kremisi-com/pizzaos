@@ -9,7 +9,7 @@ const digest = (id: string) => createHash("sha256").update(id).digest("hex");
 export function createOAuthAdapter(
   database: () => Pick<Pool, "query">,
   kind: string,
-  lockDotGrant?: (grantId: string) => Promise<void>,
+  lockGrant?: (grantId: string) => Promise<void>,
   audience = ""
 ): Adapter {
   const recordKind = audience + kind;
@@ -29,8 +29,8 @@ export function createOAuthAdapter(
         "SELECT document FROM pizzaos_mcp_oauth_records WHERE kind=$1 AND id=$2 AND expires_at>clock_timestamp()",
         [recordKind, key(id)]);
       let { rows: [record] } = await read();
-      if (lockDotGrant && protectedIds.has(kind) && record?.document.clientId === dotClientId && record.document.grantId) {
-        await lockDotGrant(record.document.grantId);
+      if (lockGrant && protectedIds.has(kind) && (audience === "Customer:" || record?.document.clientId === dotClientId) && record?.document.grantId) {
+        await lockGrant(record.document.grantId);
         ({ rows: [record] } = await read());
       }
       return record ? { ...record.document, jti: id } : undefined;

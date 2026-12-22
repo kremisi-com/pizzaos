@@ -64,6 +64,20 @@ Nel plugin personalizzato ChatGPT usare `https://api.pizzaos.app/mcp/customer` c
 
 La pubblicazione nella directory ChatGPT richiede un ambiente operativo e la revisione del plugin. Per Muse serve un incremento con ripresa e conferma dell'ordine dopo i passaggi interattivi. [Revisione ChatGPT](https://developers.openai.com/plugins/deploy/submission) · [Linee guida Muse](https://platform.muse.ai/docs).
 
+## Ordini avviati con Muse
+
+Pilota di test in Italia. Usare [PizzaOS](https://client.pizzaos.app) con un account cliente maggiorenne, contatto verificato e sede di prova abilitata. [Termini](https://client.pizzaos.app/termini) · [Privacy](https://client.pizzaos.app/privacy/pizzaos.pdf) · [Assistenza](mailto:info@pizzaos.app).
+
+L'endpoint Streamable HTTP è `https://api.pizzaos.app/mcp/customer` (richieste fino a 64 KiB). Leggere [metadati](https://api.pizzaos.app/.well-known/oauth-protected-resource/mcp/customer) e `tools/list` per conoscere le capacità attive. Il collegamento Muse resta in attesa dei parametri di Meta. La configurazione prevista usa un client pubblico preregistrato con PKCE S256. Verificare che Meta supporti questo profilo, poi configurare insieme `PIZZAOS_MUSE_CLIENT_ID` e `PIZZAOS_MUSE_REDIRECT_URI` con il ritorno HTTPS esatto su muse.ai o suo sottodominio. Limitare le sedi di prova a quelle autorizzate tramite `PIZZAOS_MCP_CUSTOMER_STORE_IDS`. Senza la coppia Muse restano i tre strumenti del flusso Dot.
+
+1. Cercare una sede con `search_stores` e consultarne menu, allergeni e fasce con `get_menu` anche senza login.
+2. Richiedere i permessi necessari. Con `pizzaos:cart:prepare`, usare `prepare_cart` e `get_cart` entro 24 ore. Per la consegna selezionare un civico con `search_delivery_addresses`. Chiamare `quote_order` prima per i metodi disponibili e poi con quello scelto. Il preventivo dura al massimo 15 minuti e non riserva la fascia.
+3. Mostrare sede, prodotti e personalizzazioni, modalità, destinazione, fascia, sconti, costi, totale in euro, metodo e condizioni di annullamento. Solo dopo l'approvazione esplicita di questo acquisto usare `confirm_order` con `pizzaos:orders:create`, importo in centesimi e riferimento ricevuto. Un cartId per acquisto. Ogni variazione richiede nuovo preventivo e nuova approvazione.
+4. Con `pizzaos:orders:read` usare `get_checkout_status` dopo risposte incerte e dopo eventuali verifiche su `verificationUrl`. Non chiedere credenziali, codici o dati di pagamento in chat. Per carta e Satispay completare la verifica nel Client con strumenti di test. Controllare separatamente pagamento e accettazione della sede con `get_order` o `list_orders`. In assenza del permesso di lettura verificare nel Client prima di riprovare.
+5. Con `pizzaos:orders:update`, preparare una bozza delle sole aggiunte, poi `quote_order_additions`. Mostrare differenza e totale aggiornato e ottenere una nuova conferma prima di `add_order_items`. Per recuperare il tentativo usare anche orderId. Con `pizzaos:orders:cancel` chiedere conferma delle conseguenze e invocare `cancel_order` sulla revisione approvata. Verificare separatamente l'eventuale rimborso.
+
+In caso di conflitto rileggere lo stato, in caso di consenso insufficiente richiedere solo i permessi mancanti. Non creare un altro carrello per recuperare un invio incerto. [Schemi delle operazioni](src/mcp/customer/transaction-contract.ts) · [Registro](src/mcp/customer/registry.ts). Prima della candidatura provare l'intero percorso con un account dedicato accessibile al revisore senza codici e senza addebiti reali.
+
 ## Collaudo della versione pubblicata
 
 1. Collegarsi a Codex come superadmin. Annotare la versione restituita da `capabilities` e la SHA del rilascio. Cercare prima l’identificativo della sede di collaudo con `store_search`. Usare i contenuti fittizi già presenti nelle fixture PizzaOS e l’identificativo tecnico dedicato. Confermare l’indirizzo tramite i risultati della ricerca. Verificare che la palette sia impostata e gli ordini disattivati.

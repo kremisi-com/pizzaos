@@ -17,6 +17,18 @@ it("allinea schemi, autorizzazioni e documentazione del MCP cliente", async () =
   const unavailable = async () => { throw new Error("Operazione fuori dal test di registro."); };
   const server = makeCustomerMcpServer({
     resource: "https://api.example.test/mcp/customer", issuer: "https://client.example.test", verify: async () => null,
+    transactions: {
+      get_cart: unavailable,
+      search_delivery_addresses: unavailable,
+      quote_order: unavailable,
+      confirm_order: unavailable,
+      get_checkout_status: unavailable,
+      list_orders: unavailable,
+      get_order: unavailable,
+      cancel_order: unavailable,
+      quote_order_additions: unavailable,
+      add_order_items: unavailable,
+    },
     ordering: { search: unavailable, menu: unavailable, prepare: unavailable },
   }, null);
   const client = new Client({ name: "test-registro-mcp-cliente", version: "1.0.0" });
@@ -32,11 +44,14 @@ it("allinea schemi, autorizzazioni e documentazione del MCP cliente", async () =
       const tool = tools.find(item => item.name === name);
       expect(tool).toMatchObject({
         description: definition.description, annotations: { readOnlyHint: !definition.mutates },
-        _meta: { securitySchemes: definition.permission === "public" ? [{ type: "noauth" }] : [{ type: "oauth2", scopes: [customerMcpScope] }] },
+        _meta: { securitySchemes: definition.permission === "public" ? [{ type: "noauth" }] : [{ type: "oauth2", scopes: [definition.permission === "muse" ? definition.scope : customerMcpScope] }] },
         inputSchema: { type: "object" }, outputSchema: { type: "object" },
       });
-      expect(await source(`.agents/product-definition/flows/${definition.flow}.md`)).toContain("Ordini avviati con Dot");
+      expect(await source(`.agents/product-definition/flows/${definition.flow}.md`)).toContain(definition.permission === "muse" ? "Ordini avviati con Muse" : "Ordini avviati con Dot");
       for (const test of definition.tests) expect((await source(`services/checkout-api/src/${test}`)).trim().length).toBeGreaterThan(0);
+      if (definition.permission === "muse" && definition.sensitive) {
+        expect(tool).toMatchObject({ annotations: { destructiveHint: true }, _meta: { sensitive: true } });
+      }
       entries.push([name, digest(JSON.stringify({ definition, tool, contract: digest(await source(definition.contract)) }))]);
     }
     const actual = JSON.stringify(Object.fromEntries(entries), null, 2) + "\n";

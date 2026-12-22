@@ -17,6 +17,7 @@ if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test")
 const issuer = "https://admin.pizzaos.app";
 const resource = "https://api.pizzaos.app/mcp";
 const customerIssuer = "https://client.pizzaos.app";
+const muse = { clientId: "test-muse", redirectUri: "https://muse.example.test/return" };
 const customerResource = "https://api.pizzaos.app/mcp/customer";
 const redirectUri = "http://127.0.0.1:49342/callback";
 const verifier = "pizzaos-test-mcp-pkce-code-verifier-64a8a-84961a997";
@@ -55,7 +56,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
   });
 
   // Keep the production rate limit, isolating the browser traffic of each scenario.
-  beforeEach(async () => {
+  beforeEach(async ({ task }) => {
     operator = true;
     superadmin = false;
     const auth = createOrderingAuth({
@@ -73,7 +74,8 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     verify = authorization.verify;
     app = buildOrderingApp({ service, ...auth });
     authorization.register(app);
-    const customer = createMcpIdentity({ pool, auth, adminOrigin: customerIssuer, resource: customerResource, authSecret, service, audience: "customer" });
+    const customer = createMcpIdentity({ pool, auth, adminOrigin: customerIssuer, resource: customerResource, authSecret, service, audience: "customer",
+      muse: task.name.startsWith("Muse") ? muse : undefined });
     verifyCustomer = customer.verify;
     customer.register(app);
     address = await app.listen({ host: "127.0.0.1", port: 0 });
@@ -191,6 +193,71 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       operator = true;
       stub.mockRestore();
     }
+  });
+
+  it("Muse mantiene concessioni indipendenti, riduzione dei permessi, rinnovo e revoca", async () => {
+    operator = false;
+    const path = "/oauth/mcp/customer";
+    const session = await seedSession();
+    const read = "pizzaos:orders:read";
+    const write = "pizzaos:orders:create";
+    const params = { ...baseAuthorize, client_id: muse.clientId, redirect_uri: muse.redirectUri,
+      resource: customerResource, scope: read + " " + write };
+    const post = (values: Record<string, string>, endpoint = "token") =>
+      browser(undefined, customerIssuer)(path + "/" + endpoint, { method: "POST",
+        body: new URLSearchParams({ client_id: muse.clientId, ...values }) });
+    async function connect(...selection: string[]) {
+      const login = browser(session, customerIssuer);
+      const start = await login(path + "/authorize?" + new URLSearchParams(params));
+      const authenticated = await login(dest(start));
+      const consent = dest(await login(dest(authenticated)));
+      const page = await login(consent);
+      expect(page.headers.get("content-security-policy")).toContain(muse.redirectUri);
+      const html = await page.text();
+      expect(html).toContain("Muse");
+      expect(html).toContain(read);
+      expect(html).not.toContain("pizzaos:orders:cancel");
+      const body = new URLSearchParams({ decision: "allow" });
+      for (const scope of selection) body.append("permission", scope);
+      const accepted = await login(consent, { method: "POST", headers: { origin: customerIssuer }, body });
+      const callback = new URL(dest(await login(dest(accepted))));
+      expect(callback.origin + callback.pathname).toBe(muse.redirectUri);
+      return callback.searchParams;
+    }
+    const exchange = async (result: URLSearchParams) => {
+      const response = await post({ grant_type: "authorization_code", redirect_uri: muse.redirectUri,
+        code: result.get("code") ?? "", code_verifier: verifier, resource: customerResource });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const limited = await exchange(await connect(read));
+    expect(limited.scope).toBe(read);
+    const full = await exchange(await connect(read, write));
+    expect(await verifyCustomer(full.access_token)).toMatchObject({ id: actorId, museScopes: [read, write] });
+    expect(await verifyCustomer(limited.access_token)).toMatchObject({ id: actorId, museScopes: [read] });
+    expect(await verify(full.access_token)).toBeNull();
+    const refreshed = await post({ grant_type: "refresh_token", refresh_token: limited.refresh_token, resource: customerResource });
+    const next = await refreshed.json();
+    expect(next.scope).toBe(read);
+    expect((await post({ token: next.refresh_token }, "revoke")).status).toBe(200);
+    expect(await verifyCustomer(next.access_token)).toBeNull();
+    expect((await post({ grant_type: "refresh_token", refresh_token: next.refresh_token })).status).not.toBe(200);
+    expect(await verifyCustomer(full.access_token)).toMatchObject({ id: actorId });
+    const another = await exchange(await connect(read));
+    const refresh = () => post({ grant_type: "refresh_token", refresh_token: another.refresh_token, resource: customerResource });
+    const rotated = await (await refresh()).json();
+    expect(await verifyCustomer(rotated.access_token)).toMatchObject({ museScopes: [read] });
+    expect((await refresh()).status).toBe(400);
+    expect(await verifyCustomer(rotated.access_token)).toBeNull();
+    const concurrent = await exchange(await connect(read));
+    const [renew] = await Promise.all([
+      post({ grant_type: "refresh_token", refresh_token: concurrent.refresh_token, resource: customerResource }),
+      post({ token: concurrent.access_token }, "revoke"),
+    ]);
+    if (renew.ok) expect(await verifyCustomer((await renew.json()).access_token)).toBeNull();
+    expect(await verifyCustomer(concurrent.access_token)).toBeNull();
+    await pool.query('DELETE FROM sessions WHERE "sessionToken"=$1', [session]);
+    expect(await verifyCustomer(full.access_token)).toBeNull();
   });
 
   it("autorizza Claude solo sul callback registrato e verifica i permessi correnti", async () => {
