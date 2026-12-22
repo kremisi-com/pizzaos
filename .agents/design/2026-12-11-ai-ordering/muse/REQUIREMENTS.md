@@ -16,3 +16,7 @@ Rischio critico per identità, importi, isolamento e concorrenza. Checkout API p
 ## Verifiche esterne
 
 Il portale [Muse](https://platform.muse.ai/submission) richiede prima la scheda aziendale. Verificare callback e metodo token, ripresa, supporto territoriale, revisore senza codici, autorizzazioni delle sedi e test senza addebiti prima della candidatura. Registrare separatamente test locali, prove sandbox, approvazione e pubblicazione. [Linee guida](https://platform.muse.ai/docs) e [termini checkout](https://platform.muse.ai/terms).
+
+## Verifica del server
+
+Dopo l'invio della candidatura il portale richiede la prova di controllo di api.pizzaos.app prima di accedere alla schermata delle credenziali. Il solo percorso assegnato da Meta deve restituire via HTTPS un 200 senza sessione né reindirizzamenti e il solo testo di verifica. Un altro identificativo non deve produrre una risposta di verifica. Nessun cambiamento a permessi, credenziali o operazioni MCP. Rischio standard. Verificare il file nella build, poi l'URL pubblico e infine l'esito nel portale.
