@@ -8,6 +8,14 @@ Il titolo SEO, la descrizione, il sottotitolo comune della hero e le FAQ sono co
 
 Il JSON-LD della home usa la stessa pubblicazione della pagina. Ogni piano visibile riporta il proprio canone mensile per sede in euro, inclusi i centesimi. La lista d'attesa non è acquistabile. Se i prezzi sono nascosti o assenti dalla pagina, mancano anche le offerte strutturate. L'anteprima rimane esclusa. Nessuna modifica alle condizioni di acquisto, alle assegnazioni A/B o alle scritture CMS.
 
+## Pagine Tematiche
+
+In Sito e marketing il superadmin seleziona una delle otto pagine per asporto, ordini, forno, ordini online, consegne, delivery, intelligenza artificiale e marketing. Può cambiare indirizzo, visibilità, metadati, titolo, introduzione, sezioni, immagini, FAQ e pagine correlate. I titoli e le descrizioni delle funzioni devono rispettare il catalogo pubblicato. Le versioni storiche si aprono con pagine iniziali nascoste. L’anteprima nel frame mostra anche la pagina nascosta senza invio di moduli o indicizzazione.
+
+Il salvataggio segue le regole F21 per l’intera bozza. Due campi disgiunti della stessa pagina si possono fondere. Sezioni, FAQ e riferimenti sono liste ordinate, ciascuna indivisibile in caso di conflitto. Un indirizzo duplicato dopo una fusione invalida la scrittura intera. Dopo perdita di risposta la rilettura confronta i soli campi modificati per ID. Lo storico ripristina la bozza senza pubblicare.
+
+Solo una pubblicazione esplicita aggiorna insieme pagine, collegamenti nel footer e fra pagine, metadati, dati strutturati e sitemap. Un indirizzo sostituito o nascosto restituisce 404. Il pulsante di demo usa il percorso esistente. Nessuna assegnazione A/B sulle pagine. Le prove sono in site-cms.contract.test.ts, site-cms.test.tsx, seo-metadata.test.ts e landing-poc.spec.ts. La verifica online richiede una pubblicazione reale e la lettura degli otto URL.
+
 ## Capacità della cucina
 
 In home dopo le difficoltà e prima della piattaforma la fascia 20:30 passa da 28 a 30 posti su 30. Sul telefono diventa indisponibile, le 20:45 vengono consigliate e selezionate, poi passano da 16 a 18 posti. Ripartenza dopo tre secondi, ultimo stato con movimento ridotto. Nessuna prenotazione, nessun dato di clienti reali. Catalogo e confronto esclusi.

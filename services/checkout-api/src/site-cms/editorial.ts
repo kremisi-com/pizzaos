@@ -9,7 +9,7 @@ const field = z.strictObject({ path, valueJson: z.string().max(450000).optional(
 
 export const editorialInputs = {
   read: z.strictObject({ source: z.enum(["draft", "published", "version"]), revision: revision.optional(),
-    field: z.enum(["capacityStoryVisible", "sections", "plans", "trialMonths", "features", "faq", "seo", "contact", "experiments"]).optional() }),
+    field: z.enum(["pages", "capacityStoryVisible", "sections", "plans", "trialMonths", "features", "faq", "seo", "contact", "experiments"]).optional() }),
   history: z.strictObject({ before: revision.optional() }),
   save: z.strictObject({ revision, changes: z.array(field).min(1).max(200) }),
   restore: z.strictObject({ revision, draftRevision: revision }),

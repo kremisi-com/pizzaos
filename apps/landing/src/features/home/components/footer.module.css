@@ -79,6 +79,18 @@
   color: var(--color-sand);
 }
 
+.topics {
+  border-top: 1px solid rgba(221, 183, 133, 0.16);
+  padding-block: 28px;
+}
+.topics > div {
+  margin-top: 16px;
+  display: grid;
+  gap: 16px 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  overflow-wrap: anywhere;
+}
+
 /* Bottom bar */
 .bottom {
   display: flex;

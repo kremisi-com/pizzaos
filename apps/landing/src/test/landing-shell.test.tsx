@@ -1,3 +1,4 @@
+import { catalogLabels } from "../features/home/catalog-labels";
 import { defaultSiteContent } from "@pizzaos/domain";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
@@ -118,7 +119,7 @@ describe("landing shell", () => {
     });
 
     it("renders the complete platform section as coded landing content", () => {
-        const markup = renderToString(createElement(CompletePlatformSection));
+        const markup = renderToString(createElement(CompletePlatformSection, { labels: catalogLabels(defaultSiteContent) }));
 
         expect(markup).toContain("LA SOLUZIONE COMPLETA");
         expect(markup).toContain("Tutto ciò che ti serve");
@@ -173,6 +174,7 @@ describe("landing shell", () => {
     it("renders the sixth analytics growth section from the supplied screen", () => {
         const markup = renderToString(
             createElement(AnalyticsGrowthSection, {
+                labels: catalogLabels(defaultSiteContent),
                 onRequestDemo: () => undefined,
             }),
         );
@@ -196,7 +198,7 @@ describe("landing shell", () => {
     });
 
     it("renders the seventh intelligent orders section from the supplied dashboard screen", () => {
-        const markup = renderToString(createElement(IntelligentOrdersSection));
+        const markup = renderToString(createElement(IntelligentOrdersSection, { labels: catalogLabels(defaultSiteContent) }));
 
         expect(markup).toContain("Tutto sotto controllo");
         expect(markup).toContain("ogni ordine al posto giusto");
@@ -217,7 +219,7 @@ describe("landing shell", () => {
     });
 
     it("renders the Deliveroo partner as an image with its availability", () => {
-        const markup = renderToString(createElement(IntelligentOrdersSection));
+        const markup = renderToString(createElement(IntelligentOrdersSection, { labels: catalogLabels(defaultSiteContent) }));
 
         expect(markup).not.toContain("Integrazioni attive");
         expect(markup).toContain("%2Fimages%2Fdeliveroo.png");

@@ -30,12 +30,14 @@ const NAV_COLUMNS = [
 const DEMO_LINKS = ["App cliente", "Dashboard admin"] as const;
 
 interface FooterProps {
+  readonly topics?: { label: string; href: string }[];
   readonly target?: (hash: string) => string | undefined;
   readonly onRequestDemo: (intent?: DemoRequestIntent) => void;
   readonly showChainManagementLink?: boolean;
 }
 
 export function Footer({
+  topics = [],
   onRequestDemo,
   showChainManagementLink = true,
   target = (hash) => hash,
@@ -100,6 +102,15 @@ export function Footer({
             ))}
           </div>
         </div>
+
+        {topics.length > 0 && (
+          <nav className={styles.topics} aria-label="Pagine Tematiche">
+            <span className={styles.colTitle}>Pagine Tematiche</span>
+            <div>
+              {topics.map(topic => <a className={styles.colLink} key={topic.href} href={topic.href}>{topic.label}</a>)}
+            </div>
+          </nav>
+        )}
 
         {/* Bottom bar */}
         <div className={styles.bottom}>

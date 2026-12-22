@@ -1,5 +1,4 @@
-import { defaultSiteContent } from "@pizzaos/domain";
-import { catalogLabels, type CatalogLabels } from "../catalog-labels";
+import type { CatalogLabels } from "../catalog-labels";
 import Image from "next/image";
 import type { CSSProperties, ReactElement } from "react";
 import styles from "./analytics-growth-section.module.css";
@@ -89,12 +88,12 @@ const NAV_ITEMS = [
 }[];
 
 interface AnalyticsGrowthSectionProps {
-  readonly labels?: CatalogLabels;
+  readonly labels: CatalogLabels;
   readonly onRequestDemo: () => void;
 }
 
 export function AnalyticsGrowthSection({
-  labels = catalogLabels(defaultSiteContent),
+  labels,
   onRequestDemo,
 }: AnalyticsGrowthSectionProps): ReactElement {
   return (

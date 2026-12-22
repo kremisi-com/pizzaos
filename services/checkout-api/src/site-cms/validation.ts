@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { siteSections } from "@pizzaos/domain";
+import { isTopicImage, siteSections, topicIds } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 
 const key = z.enum(siteSections);
@@ -31,7 +31,30 @@ const link = z
   });
 const unique = (list: { id: string }[]) => new Set(list.map((item) => item.id)).size === list.length;
 const creative = { title: short, subtitle: text, image: link, cta: short, href: link, original: z.boolean() };
+const topicId = z.enum(topicIds);
+const paragraph = text.refine(value => Boolean(value.trim()));
+const page = z.strictObject({
+  id: topicId,
+  visible: z.boolean(),
+  slug: z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .refine(value => !["api", "funzionalita", "confronta-piani"].includes(value)),
+  title: required,
+  seoTitle: required,
+  description: paragraph,
+  intro: paragraph,
+  sections: z.array(z.strictObject({
+    title: required,
+    text: paragraph,
+    image: link.refine(isTopicImage),
+    alt: short,
+  }).refine(section => !section.image || Boolean(section.alt.trim()))).min(1).max(16),
+  faq: z.array(z.strictObject({ question: required, answer: paragraph })).min(1).max(20),
+  related: z.array(topicId).max(topicIds.length - 1),
+}).refine(item => !item.related.includes(item.id) && new Set(item.related).size === item.related.length);
 const content = z.strictObject({
+  pages: z.array(page).length(topicIds.length).refine(items =>
+    items.every((item, index) => item.id === topicIds[index]) &&
+    new Set(items.map(item => item.slug)).size === items.length),
   capacityStoryVisible: z.boolean(),
   sections: z
     .array(z.strictObject({ ...creative, id: key, visible: z.boolean() }))

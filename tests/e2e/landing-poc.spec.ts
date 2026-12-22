@@ -80,6 +80,73 @@ test("la home pubblica i canoni visibili e distingue la lista d’attesa", async
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
 });
 
+test("anteprima di una bozza nascosta nel frame del CMS senza uscite o demo", async ({ page, request }) => {
+  const admin = `http://admin.localhost:${basePort + 2}/poc`;
+  const base = `http://landing.localhost:${basePort + 3}`;
+  const { content } = await (await request.get(`http://127.0.0.1:${basePort + 4}/v1/site`)).json();
+  const topic = content.pages[0];
+  topic.visible = false;
+  topic.title = "Anteprima privata";
+  await page.goto(admin);
+  await page.evaluate(base => {
+    const frame = document.createElement("iframe");
+    frame.src = base + "/?preview=1";
+    frame.width = "1100";
+    frame.height = "780";
+    window.addEventListener("message", event => {
+      if (event.source === frame.contentWindow && event.origin === base && event.data?.type === "pizzaos:ready")
+        frame.dataset.ready = "true";
+    });
+    document.body.replaceChildren(frame);
+  }, base);
+  await expect(page.locator("iframe")).toHaveAttribute("data-ready", "true");
+  await page.evaluate(({ base, content, topic }) => {
+    document.querySelector("iframe")!.contentWindow!.postMessage({ type: "pizzaos:preview", content, topic }, base);
+  }, { base, content, topic: topic.id });
+  const frame = page.frameLocator("iframe");
+  await expect(frame.getByRole("heading", { level: 1 })).toHaveText(topic.title);
+  await frame.getByRole("main").getByRole("button", { name: "Apri la demo" }).click();
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await frame.getByRole("navigation", { name: "Pagine correlate" }).getByRole("link").first().click();
+  await expect(frame.getByRole("heading", { level: 1 })).toHaveText(topic.title);
+});
+
+test("otto pagine pubbliche, metadati, link e demo anche da mobile", async ({ page, context, request }) => {
+  const base = `http://landing.localhost:${basePort + 3}`;
+  await context.route(url => !url.hostname.endsWith(".localhost"), route => route.abort());
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(base + "/?utm_source=asporto");
+  const links = page.getByRole("navigation", { name: "Pagine Tematiche" }).getByRole("link");
+  await expect(links).toHaveCount(8);
+  const http = `http://127.0.0.1:${basePort + 3}`;
+  const sitemap = await (await request.get(http + "/sitemap.xml")).text();
+  for (const link of await links.all()) {
+    const href = await link.getAttribute("href");
+    expect(href).toMatch(/^\/[a-z-]+\?utm_source=asporto$/);
+    const canonical = "https://www.pizzaos.app" + href!.split("?")[0];
+    const response = await request.get(http + href);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("<h1>" + await link.innerText() + "</h1>");
+    expect(html).toContain('rel="canonical" href="' + canonical + '"');
+    expect(html).toContain("Domande frequenti");
+    expect(sitemap).toContain("<loc>" + canonical + "</loc>");
+  }
+  expect((await request.get(http + "/pagina-inesistente")).status()).toBe(404);
+  await links.first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gestionale per pizzerie d’asporto");
+  await expect(page).toHaveTitle("Gestionale per pizzerie d’asporto | PizzaOS");
+  await expect(page.locator('meta[name="og:image:secure_url"]')).toHaveAttribute("content", "https://www.pizzaos.app/images/margherita.jpg");
+  await expect(page.locator('meta[name="og:image:type"]')).toHaveAttribute("content", "image/jpeg");
+  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", "Pizza margherita pronta per il ritiro");
+  await expect(page.getByRole("navigation", { name: "Pagine correlate" }).getByRole("link").first())
+    .toHaveAttribute("href", "/gestione-forno-pizzeria?utm_source=asporto");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole("main").getByRole("button", { name: "Apri la demo" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("#demo-email")).toBeVisible();
+});
+
 test("la hero copre la prima schermata con le immagini originali", async ({
   page,
   context,

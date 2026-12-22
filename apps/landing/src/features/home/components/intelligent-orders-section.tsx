@@ -1,5 +1,4 @@
-import { defaultSiteContent } from "@pizzaos/domain";
-import { catalogLabels, type CatalogLabels } from "../catalog-labels";
+import type { CatalogLabels } from "../catalog-labels";
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactElement } from "react";
@@ -205,8 +204,8 @@ const BENEFITS = [
 
 export function IntelligentOrdersSection({
   showCatalog = true,
-  labels = catalogLabels(defaultSiteContent),
-}: { showCatalog?: boolean; labels?: CatalogLabels } = {}): ReactElement {
+  labels,
+}: { showCatalog?: boolean; labels: CatalogLabels }): ReactElement {
   const devices = [
     { label: labels.printer, icon: <PrinterIcon /> },
     { label: labels.display, icon: <DisplayIcon /> },

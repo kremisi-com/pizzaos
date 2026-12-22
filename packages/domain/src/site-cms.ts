@@ -69,7 +69,41 @@ export type SiteExperiment = {
     original: boolean;
   }[];
 };
+export const topicIds = ["asporto", "ordini", "forno", "online", "consegne", "delivery", "ai", "marketing"] as const;
+export type TopicId = typeof topicIds[number];
+export function isTopicImage(value: string) {
+  if (!value) return true;
+  if (/[\s\\\p{Cc}]/u.test(value)) return false;
+  try {
+    if (value.startsWith("/images/"))
+      return new URL(value, "https://local.invalid").pathname.startsWith("/images/");
+    if (!/^https?:\/\//.test(value)) return false;
+    const url = new URL(value);
+    return !url.username && !url.password && (url.protocol === "https:" ||
+      (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)));
+  } catch {
+    return false;
+  }
+}
+
+export type TopicPage = {
+  id: TopicId;
+  visible: boolean;
+  slug: string;
+  title: string;
+  seoTitle: string;
+  description: string;
+  intro: string;
+  sections: { title: string; text: string; image: string; alt: string }[];
+  faq: { question: string; answer: string }[];
+  related: TopicId[];
+};
+
 export type SiteContent = {
+  /** Superadmin full saves require all eight IDs and unique slugs under the expected site snapshot.
+   * Hidden by default on historical reads. Public reads exclude hidden pages and links.
+   * Same revision, merge, explicit publication and recovery rules as sections. No nulls. */
+  pages: TopicPage[];
   /** Independent from sections.capacity.visible (platform). Existing snapshots default to true.
    * Required boolean in full saves. Only super admins may change the draft with its
    * expected snapshot. Disjoint fields merge under lock, publication checks both revisions. */

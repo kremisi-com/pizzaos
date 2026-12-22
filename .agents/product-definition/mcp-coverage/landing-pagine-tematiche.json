@@ -1,0 +1,120 @@
+{
+  "decisions": [
+    {
+      "feature": "Pagine Tematiche nella landing e nel CMS",
+      "reason": "Il superadmin legge e modifica pages nel contratto editoriale. Visibilità, metadati, immagini e riferimenti appartengono alla bozza revisionata. La pubblicazione e il ripristino riusano autorizzazioni e lock del sito.",
+      "coverage": "exposed",
+      "tools": [
+        "site_read",
+        "site_history",
+        "site_save",
+        "site_publish",
+        "site_restore",
+        "site_image_upload"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/site-cms/index.tsx",
+          "digest": "1fcd31234d82d626f16b8182b30137ac389b4a47867dec8cbb934b8fb3baa4c0"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/preview.tsx",
+          "digest": "3ea5a8f65b2c2010c03dd8ad08abac1b56e58e090ddc0e5b648dd7bbc51a562f"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/session.ts",
+          "digest": "bee261c7ea5fe27d2c37d15b87bc2f1d95ebd42d49df92c3157c4c7a12c1411a"
+        },
+        {
+          "path": "apps/admin/src/features/site-cms/topics.tsx",
+          "digest": "cb32f4e11c6b75fe3673ad411574707248e4ec129395bb07b5a6c4cb8b6f4ecd"
+        },
+        {
+          "path": "apps/landing/app/[slug]/page.tsx",
+          "digest": "e1abecb10284dc785ea66c751df3baebf5c080c6c4ae5bedeabd0add7151d6d2"
+        },
+        {
+          "path": "apps/landing/app/seo.ts",
+          "digest": "8c0dd1928d3f9d67f5d4d509202625d86d7cdbb74320118c7a8c4e0afba0ea21"
+        },
+        {
+          "path": "apps/landing/app/sitemap.ts",
+          "digest": "34f60cf45c015c3ddbc9ef6b52003663a145fed0aa4c9f380543c82ea88ed970"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/analytics-growth-section.tsx",
+          "digest": "acfc1c11b8a078d0e4e3cb54ef5f592f722f2436c487aeca8b89e07d4ebd98ba"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/complete-platform-section.tsx",
+          "digest": "7d14e1e1f29c8ed867d84581303a2eac8ce2bfcbdc473ce4e880e0cd1b1ebe2a"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/footer.module.css",
+          "digest": "332bfcf7836f83228bd772d0dc9f4f30b99ca31caee7eda585b4b61267d658ea"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/footer.tsx",
+          "digest": "373ad3afb238ac83869cff0c27263cbcdad83ca1ad6ed17efc979190a5bff489"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/intelligent-orders-section.tsx",
+          "digest": "d365b55eecbd8630072066af2b54493d4ddc9c06c71c9fcb89909abb64a1dd67"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/landing-shell.tsx",
+          "digest": "467d78c66ca306bb51ac7e3c11a8a3dd41516b8c7d2a6d3627c3513c7ccafb43"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "616fbaf0eb7cdadf26048dfc962fef0243a0f32d0401e8913f6d45d73c61a112"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "91686035bd6cab996943eacf168737fd05bfe6197d6b092c78f492e2d5f69365"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "6225777edc8683efab4b36ea4810307bfd7412f16cc96a241f20564e92ad1c21"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/topic.module.css",
+          "digest": "bbfefb3311436fd322aa2fc475de47f30980560190e9d74ad76ad8703bf3152b"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/topic.tsx",
+          "digest": "35749cee767285a8e22e42f81ad4e60720f0a6668967ee0e6dafcb483122cb72"
+        },
+        {
+          "path": "packages/domain/src/site-cms.ts",
+          "digest": "ca708db5fb189462101803482a89f20d031ab380b8f8882022713546e45a3010"
+        },
+        {
+          "path": "packages/domain/src/site-defaults.ts",
+          "digest": "631508d34d2de2019b45a7dd9fe94627853fe24652a35c65b0fe727912ad4756"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/editorial.ts",
+          "digest": "c8e1276b0a1246a9c24f5bb2aca16c92cd5b4aae84a519ea8614a03324b84496"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "a1261b2f1e73b7a4964dc3528e7fa226bfab4e42533b81cb200fa2d7e2455445"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/topics.ts",
+          "digest": "0ce7527d068c34243e58f553dc9addde166d0b215a381ff93f776d9ae13bfb01"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/validation.ts",
+          "digest": "2162eeb4104f15041f95c0011061bf46d75ba59856ce37b6c8843c9a526cd366"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/versions.ts",
+          "digest": "ca8d727a5d43dea653e3719442e10deb8d7a2bee68a5c0187246e0603708cb9f"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}

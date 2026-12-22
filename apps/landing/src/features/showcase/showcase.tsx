@@ -5,6 +5,7 @@ import type {
   SiteKey,
   SitePlan,
   SiteSection,
+  TopicId,
 } from "@pizzaos/domain";
 import Image from "next/image";
 
@@ -13,6 +14,7 @@ import { record } from "./attribution";
 import { Dialog, type Intent } from "./dialog";
 import { Comparison, Catalog, Pricing, Questions } from "./commercial";
 import { Conversations } from "./scenes";
+import { Topic } from "./topic";
 import { CapacitySection } from "./capacity-section";
 import { Player } from "./player";
 import { trackDemoAcquisition } from "../home/acquisition-analytics";
@@ -37,6 +39,7 @@ type Props = {
   preview: boolean;
   catalog: boolean;
   comparison?: boolean;
+  topicId?: TopicId;
   origins: { admin: string; client: string; registration: string; cms: string };
   attribution: SiteAttribution;
   seed: string;
@@ -48,12 +51,14 @@ export function Showcase({
   preview,
   catalog,
   comparison = false,
+  topicId,
   origins,
   attribution,
   seed,
   campaignQuery = "",
 }: Props) {
   const [draft, setDraft] = useState<SiteContent>();
+  const [previewTopic, chooseTopic] = useState<string>();
   const [menu, toggle] = useState(false);
   const [features, expand] = useState(false);
   const [form, setForm] = useState<{
@@ -68,9 +73,12 @@ export function Showcase({
           e.source === window.parent &&
           e.origin === origins.cms &&
           e.data?.type === "pizzaos:preview" &&
-          Array.isArray(e.data.content?.sections)
-        )
+          Array.isArray(e.data.content?.sections) &&
+          Array.isArray(e.data.content.pages)
+        ) {
           setDraft(e.data.content);
+          chooseTopic(e.data.topic);
+        }
       };
       window.addEventListener("message", receive);
       window.parent.postMessage({ type: "pizzaos:ready" }, origins.cms);
@@ -93,7 +101,8 @@ export function Showcase({
   const sections = data.sections.filter((s) => s.visible);
   const has = (id: SiteKey) => sections.some((s) => s.id === id);
   const whats = contact.whatsapp.replace(/\D/g, "");
-  const home = catalog || comparison ? "/" + campaignQuery : "";
+  const topic = data.pages.find(p => p.id === (draft ? previewTopic : topicId) && (p.visible || preview));
+  const home = catalog || comparison || topic ? "/" + campaignQuery : "";
   const catalogHref = "/funzionalita" + campaignQuery;
   const trial = "Prova gratis";
   const wait = "Iscriviti alla lista d’attesa";
@@ -428,7 +437,9 @@ export function Showcase({
           </header>
         </div>
         <main id="main-content">
-          {comparison ? (
+          {topic ? (
+            <Topic topic={topic} pages={data.pages} query={campaignQuery} demo={() => open("access", "topic-" + topic.id)} />
+          ) : comparison ? (
             <div className="showcase">
               <section className="story">
                 <div className="limit">
@@ -547,6 +558,7 @@ export function Showcase({
           )}
         </main>
         <Footer
+          topics={data.pages.filter(p => p.visible).map(p => ({ label: p.title, href: "/" + p.slug + campaignQuery }))}
           target={target}
           onRequestDemo={() => open("access", "footer")}
         />

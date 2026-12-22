@@ -1,5 +1,4 @@
-import { defaultSiteContent } from "@pizzaos/domain";
-import { catalogLabels, type CatalogLabels } from "../catalog-labels";
+import type { CatalogLabels } from "../catalog-labels";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import styles from "./complete-platform-section.module.css";
 
@@ -328,8 +327,8 @@ function MetricCard({
 }
 
 export function CompletePlatformSection({
-  labels = catalogLabels(defaultSiteContent),
-}: { labels?: CatalogLabels } = {}): ReactElement {
+  labels,
+}: { labels: CatalogLabels }): ReactElement {
   return (
     <section
       className={styles.section}

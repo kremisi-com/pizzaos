@@ -1,6 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import type { Pool, PoolClient } from "pg";
-import { defaultSiteContent, type SiteMutation, type SiteSnapshot } from "@pizzaos/domain";
+import { initialSiteDraft } from "./topics";
+import type { SiteMutation, SiteSnapshot } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import { content, parse } from "./validation";
 
@@ -40,13 +41,17 @@ function merge(base: unknown, local: unknown, remote: unknown): unknown {
   }
   return conflict();
 }
-// Historical revisions predate the independent switch. Keep stored JSON immutable.
-function withCapacityStory(snapshot: SiteSnapshot): SiteSnapshot {
-  if (Object.hasOwn(snapshot.content, "capacityStoryVisible")) return snapshot;
-  return { ...snapshot, content: { ...snapshot.content, capacityStoryVisible: true } };
+// Normalize historical snapshots on read without rewriting the stored revision.
+function withDefaults(snapshot: SiteSnapshot): SiteSnapshot {
+  const { content } = snapshot;
+  return { ...snapshot, content: {
+    ...content,
+    capacityStoryVisible: content.capacityStoryVisible ?? true,
+    pages: content.pages ?? structuredClone(initialSiteDraft.pages),
+  } };
 }
 
-const initial: SiteSnapshot = { revision: 0, content: defaultSiteContent };
+const initial: SiteSnapshot = { revision: 0, content: initialSiteDraft };
 export async function version(db: Database, revision: number): Promise<SiteSnapshot> {
   if (revision === 0) return initial;
   if (!Number.isSafeInteger(revision) || revision < 0 || revision > 2147483647) return conflict();
@@ -54,22 +59,26 @@ export async function version(db: Database, revision: number): Promise<SiteSnaps
     "SELECT revision,content FROM pizzaos_site_versions WHERE revision=$1",
     [revision],
   );
-  return withCapacityStory(result.rows[0] ?? conflict());
+  return withDefaults(result.rows[0] ?? conflict());
 }
 export async function current(db: Database, published = false): Promise<SiteSnapshot> {
   const result = await db.query<SiteSnapshot>(`SELECT revision,content FROM pizzaos_site_versions
     ${published ? "JOIN pizzaos_site_publications USING(revision)" : ""} ORDER BY revision DESC LIMIT 1`);
-  return withCapacityStory(result.rows[0] ?? initial);
+  return withDefaults(result.rows[0] ?? initial);
 }
 export async function readPublishedSite(db: Database): Promise<SiteSnapshot> {
   const { revision, content } = await current(db, true);
   const sections = content.sections.filter((s) => s.visible);
+  const pages = content.pages.filter(page => page.visible);
   const visible = (id: string) => sections.some((s) => s.id === id);
   return {
     revision,
     content: {
       ...content,
       sections,
+      pages: pages.map(page => ({
+        ...page, related: page.related.filter(id => pages.some(other => other.id === id)),
+      })),
       faq: visible("faq") ? content.faq : [],
       features: visible("pricing") || visible("catalog") ? content.features : [],
       experiments: content.experiments.filter(
@@ -104,7 +113,8 @@ export async function change(db: PoolClient, op: SiteMutation, author: string) {
       ? (await version(db, op.revision)).content
       : parse(content, merge(op.expected.content, op.content, draft.content));
   if (!same(draft.content, next)) {
-    if (Buffer.byteLength(JSON.stringify(next)) > 450000)
+    // Allow for the eight pages on historical drafts. Two snapshots must fit in a 1 MiB request.
+    if (Buffer.byteLength(JSON.stringify(next)) > 500_000)
       throw new OrderingError("invalid_input", "Contenuti troppo grandi.");
     await db.query("INSERT INTO pizzaos_site_versions(revision,content,author) VALUES($1,$2,$3)", [
       draft.revision + 1,
