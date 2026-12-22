@@ -94,6 +94,11 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     adapter: kind => createOAuthAdapter(dot.database, kind, customer ? dot.lockCustomerGrant : dot.lockTokenGrant, namespace),
     jwks: { keys: [{ ...signingKey.export({ format: "jwk" }), kid: "pizzaos-mcp" }] },
     clientDefaults: { id_token_signed_response_alg: "EdDSA" },
+    // Il provider risolve il settore prima di allowClient. Per Muse basta il documento registrato.
+    sectorIdentifierUriValidate(client) {
+      if (isMuse(client.clientId)) throw new errors.InvalidClientMetadata("sector_identifier_uri");
+      return true;
+    },
     clients: customer ? [] : [{
       client_id: codexClientId, client_name: "Codex", application_type: "native",
       token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],

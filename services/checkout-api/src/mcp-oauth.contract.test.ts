@@ -201,12 +201,14 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
 
   function serveMuse(document = museDocument) {
     const originalFetch = globalThis.fetch;
-    const served = vi.fn(() => Response.json(document));
+    const served = vi.fn((url: string) => {
+      if (url !== muse.clientId) throw new Error("URL non ammesso.");
+      return Response.json(document);
+    });
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
-      if (url === muse.clientId) return served();
-      if (!url.startsWith(address + "/")) throw new Error("URL non ammesso.");
-      return originalFetch(input, init);
+      if (url.startsWith(address + "/")) return originalFetch(input, init);
+      return served(url);
     });
     return served;
   }
@@ -216,6 +218,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
     { redirect_uris: [muse.redirectUri, chatGptRedirectUri] },
     { redirect_uris: [muse.redirectUri + "/"] },
     { token_endpoint_auth_method: "client_secret_basic" },
+    { sector_identifier_uri: "https://example.org/sector.json" },
     { response_types: ["token"] },
   ])("Muse esclude documenti CIMD alterati %j", async override => {
     const served = serveMuse({ ...museDocument, ...override });
@@ -223,6 +226,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       resource: customerResource, scope: "pizzaos:cart:prepare" });
     const response = await browser(undefined, customerIssuer)("/oauth/mcp/customer/authorize?" + params);
     expect(served).toHaveBeenCalled();
+    expect(served.mock.calls.every(([url]) => url === muse.clientId)).toBe(true);
     expect(response.status).toBeGreaterThanOrEqual(400);
     expect(response.status).toBeLessThan(500);
     expect(response.headers.get("location")).toBeNull();
@@ -288,6 +292,7 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(response.status).toBe(400);
       expect(response.headers.get("location")).toBeNull();
     }
+    expect(served.mock.calls.every(([url]) => url === muse.clientId)).toBe(true);
     expect(limited.scope).toBe(read);
     const full = await exchange(await connect(read, write));
     expect(await verifyCustomer(full.access_token)).toMatchObject({ id: actorId, museScopes: [read, write] });

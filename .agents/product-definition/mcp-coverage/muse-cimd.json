@@ -27,7 +27,7 @@
         },
         {
           "path": "services/checkout-api/src/mcp/oauth.ts",
-          "digest": "8e7f3d8b3d1ce4d954cf8d8bf4b8a84d6fd1074b5d47d5858fe22ba806fad45f"
+          "digest": "bd57829b9be8cca11136ebcd0ce615ece6f22581b480e89f5267cd00f50de5a0"
         },
         {
           "path": "services/checkout-api/src/runtime.ts",
