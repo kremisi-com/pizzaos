@@ -33,7 +33,6 @@ import { createMcpIdentity } from "./mcp/oauth";
 import { agentPath, gatePath, registerAgentMcp } from "./mcp/agents";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
 import { createCustomerTransactions } from "./mcp/customer/transactions";
-import { configuredMuseClient } from "./mcp/customer/permissions";
 import { customerMcpMetadataPath, customerMcpPath } from "./mcp/customer/contract";
 import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
@@ -149,13 +148,12 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       });
       if (assistedOrdering && customerIssuer) {
         const resource = new URL(customerMcpPath, mcpOrigin).href;
-        const muse = configuredMuseClient(env);
         const customer = createMcpIdentity({
-          pool: oauthPool, auth, service, adminOrigin: customerIssuer, resource, authSecret: config.authSecret, audience: "customer", muse,
+          pool: oauthPool, auth, service, adminOrigin: customerIssuer, resource, authSecret: config.authSecret, audience: "customer",
         });
         customer.register(app);
-        const transactions = muse ? createCustomerTransactions({ service, assisted: assistedOrdering, contacts: customerContacts,
-          addresses: deliveryAddressAutocomplete, customerOrigin: customerIssuer, secret: config.authSecret }) : undefined;
+        const transactions = createCustomerTransactions({ service, assisted: assistedOrdering, contacts: customerContacts,
+          addresses: deliveryAddressAutocomplete, customerOrigin: customerIssuer, secret: config.authSecret });
         registerCustomerMcp(app, { resource, transactions, issuer: customer.issuer, verify: customer.verify, ordering: assistedOrdering });
       }
     }

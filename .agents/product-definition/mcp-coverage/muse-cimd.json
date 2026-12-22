@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ordini avviati con Muse",
+      "reason": "Registrazione CIMD sul server cliente, discovery dei cinque permessi e dei tredici strumenti nel pilota. Dot autenticato conserva i tre strumenti originari.",
+      "coverage": "exposed",
+      "tools": [
+        "search_stores",
+        "get_menu",
+        "prepare_cart",
+        "get_cart",
+        "search_delivery_addresses",
+        "quote_order",
+        "confirm_order",
+        "get_checkout_status",
+        "list_orders",
+        "get_order",
+        "cancel_order",
+        "quote_order_additions",
+        "add_order_items"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/customer/permissions.ts",
+          "digest": "7741442908dfc80ac7713c5ac94cd389b75bd534d4bc9267a26b66dab2d89b2f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/oauth.ts",
+          "digest": "8e7f3d8b3d1ce4d954cf8d8bf4b8a84d6fd1074b5d47d5858fe22ba806fad45f"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "266d8f8be6f7fa492c79321a848ec3d4c3edfe3e0b6640505c6fb8c536c23bf1"
+        }
+      ]
+    }
+  ]
+}

@@ -8,9 +8,11 @@ import type { OrderingService } from "../ordering-contract";
 import { collectExpiredOAuthRecords, createOAuthAdapter } from "./oauth-adapter";
 import { createDotConnections, dotAbsoluteSeconds, dotIdleSeconds, dotClientId as chatGptClientId } from "./dot-connections";
 import { oauthPageContentSources, renderOAuthConsentPage, renderOAuthConnectionsPage, renderOAuthErrorPage, type OAuthClientName } from "./oauth-page";
-import { customerScopes, parseMuseScopes, selectMuseScopes, type CustomerActor, type MuseClient } from "./customer/permissions";
+import { customerScopes, parseMuseScopes, selectMuseScopes, type CustomerActor } from "./customer/permissions";
 import { customerMcpScope } from "./customer/contract";
 
+const museClientId = "https://platform.muse.ai/oauth/client-metadata.json";
+const museRedirectUri = "https://platform.muse.ai/oauth/credential-test/callback";
 const claudeClientId = "pizzaos-claude";
 const claudeRedirectUri = "https://claude.ai/api/mcp/auth_callback";
 const codexClientId = "pizzaos-codex";
@@ -40,15 +42,13 @@ interface McpIdentityOptions {
   resource: string;
   authSecret: string;
   audience?: "customer";
-  muse?: MuseClient;
 }
 
-export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret, audience, muse }: McpIdentityOptions) {
+export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, authSecret, audience }: McpIdentityOptions) {
   const customer = audience === "customer";
   const scope = customer ? customerMcpScope : "pizzaos:mcp";
-  if (muse && (!customer || clientNames.has(muse.clientId))) throw new Error("Client Muse non valido.");
-  const scopes = muse ? [...customerScopes] : [scope];
-  const isMuse = (id: unknown) => Boolean(muse && id === muse.clientId);
+  const scopes = customer ? [...customerScopes] : [scope];
+  const isMuse = (id: unknown) => customer && id === museClientId;
   const validScopes = (id: unknown, value: string | undefined) => isMuse(id)
     ? !!parseMuseScopes(value) : value === scope;
   const path = customer ? "/oauth/mcp/customer" : "/oauth/mcp";
@@ -94,11 +94,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
     adapter: kind => createOAuthAdapter(dot.database, kind, customer ? dot.lockCustomerGrant : dot.lockTokenGrant, namespace),
     jwks: { keys: [{ ...signingKey.export({ format: "jwk" }), kid: "pizzaos-mcp" }] },
     clientDefaults: { id_token_signed_response_alg: "EdDSA" },
-    clients: customer ? (muse ? [{
-      client_id: muse.clientId, client_name: "Muse", application_type: "web",
-      token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
-      redirect_uris: [muse.redirectUri]
-    }] : []) : [{
+    clients: customer ? [] : [{
       client_id: codexClientId, client_name: "Codex", application_type: "native",
       token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"],
       redirect_uris: ["http://127.0.0.1/callback"]
@@ -161,9 +157,14 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       clientIdMetadataDocument: {
         enabled: true,
         ack: "draft-03",
-        allowFetch: (_context, id) => id === chatGptClientId,
-        allowClient: (_context, client) => client.clientId === chatGptClientId
-          && client.redirectUris?.length === 1 && client.redirectUris[0] === chatGptRedirectUri
+        allowFetch: (_context, id) => id === chatGptClientId || isMuse(id),
+        allowClient: (_context, client) => {
+          if (client.redirectUris?.length !== 1) return false;
+          if (isMuse(client.clientId)) {
+            return client.redirectUris[0] === museRedirectUri && client.clientAuthMethod === "none";
+          }
+          return client.clientId === chatGptClientId && client.redirectUris[0] === chatGptRedirectUri;
+        }
       },
       resourceIndicators: {
         enabled: true, defaultResource: () => resource, useGrantedResource: () => true,
@@ -280,7 +281,7 @@ export function createMcpIdentity({ pool, auth, service, adminOrigin, resource, 
       // Un form nativo con no-referrer invierebbe Origin: null.
       // Chrome applica form-action anche al redirect del POST. Il provider ha già validato il callback.
       const redirectUri = details.params.redirect_uri;
-      const callback = isMuse(clientId) ? muse?.redirectUri
+      const callback = isMuse(clientId) ? museRedirectUri
         : clientId === chatGptClientId ? chatGptRedirectUri
         : clientId === claudeClientId ? claudeRedirectUri
         : typeof redirectUri === "string" && codexLoopbackCallback.test(redirectUri) ? redirectUri : undefined;

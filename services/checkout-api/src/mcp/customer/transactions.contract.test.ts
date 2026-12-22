@@ -8,7 +8,7 @@ import { createOrderingService } from "../../ordering-service";
 import { customer, memoryRepository, otherCustomer, root, store, TestPayments } from "../../promotions/promotions.test-fixture";
 import { createAssistedOrdering } from "./ordering";
 import { createCustomerTransactions } from "./transactions";
-import { configuredMuseClient, customerScopes, selectMuseScopes, type CustomerScope } from "./permissions";
+import { customerScopes, selectMuseScopes, type CustomerActor, type CustomerScope } from "./permissions";
 import { transactions as schemas } from "./transaction-contract";
 import { makeCustomerMcpServer } from "./http";
 
@@ -42,24 +42,34 @@ async function setup(mode: "pickup" | "delivery" = "pickup") {
     secret: randomUUID(), customerOrigin: "https://client.example.test", assisted, contacts, addresses: { search: async () => [
       { kind: "street", text: "Via Roma" }, { kind: "address", text: "Via Roma 1", latitude: 45, longitude: 9, coordinatesAt: Date.now() },
     ] } });
-  async function connect(scopes: readonly CustomerScope[]) {
+  async function open(actor: CustomerActor | null) {
     const server = makeCustomerMcpServer({ transactions, ordering: assisted, resource: "https://api.example.test/mcp/customer",
-      issuer: "https://client.example.test", verify: async () => null }, { ...customer, museScopes: scopes });
+      issuer: "https://client.example.test", verify: async () => null }, actor);
     const client = new Client({ name: "test", version: "1" });
     const [sender, receiver] = InMemoryTransport.createLinkedPair();
     await server.connect(receiver);
     await client.connect(sender);
     close.push(async () => { await client.close(); await server.close(); });
+    return client;
+  }
+  async function connect(scopes: readonly CustomerScope[]) {
+    const client = await open({ ...customer, museScopes: scopes });
     return (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
   }
-  return { payments, service, contacts, transactions, connect, saved };
+  return { payments, service, contacts, transactions, connect, open, saved };
 }
 
-it("limita registrazione e concessione ai parametri configurati", () => {
-  expect(configuredMuseClient({})).toBeUndefined();
-  for (const uri of ["http://muse.ai/callback", "https://muse.ai.invalid/", "https://user@muse.ai/", "https://muse.ai/#fragment"]) {
-    expect(() => configuredMuseClient({ PIZZAOS_MUSE_CLIENT_ID: "test", PIZZAOS_MUSE_REDIRECT_URI: uri })).toThrow();
-  }
+it("mostra i tredici strumenti in discovery e mantiene il profilo Dot autenticato", async () => {
+  const { open } = await setup();
+  const names = async (actor: CustomerActor | null) =>
+    (await (await open(actor)).listTools()).tools.map(tool => tool.name).sort();
+  const discovery = await names(null);
+  expect(discovery).toHaveLength(13);
+  expect(await names({ ...customer, museScopes: customerScopes })).toEqual(discovery);
+  expect(await names(customer)).toEqual(["get_menu", "prepare_cart", "search_stores"]);
+});
+
+it("limita la concessione ai permessi richiesti senza duplicati", () => {
   expect(selectMuseScopes(["pizzaos:orders:read"], ["pizzaos:orders:create"])).toBeUndefined();
   expect(selectMuseScopes(customerScopes, ["pizzaos:orders:read", "pizzaos:orders:read"])).toBeUndefined();
 });

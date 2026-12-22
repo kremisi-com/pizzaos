@@ -6,25 +6,6 @@ export const customerScopes = [customerMcpScope, "pizzaos:orders:read", "pizzaos
 export type CustomerScope = typeof customerScopes[number];
 export type CustomerActor = IndividualActor & { museScopes?: readonly CustomerScope[] };
 
-export interface MuseClient {
-  clientId: string;
-  redirectUri: string;
-}
-
-export function configuredMuseClient(env: NodeJS.ProcessEnv): MuseClient | undefined {
-  const clientId = env.PIZZAOS_MUSE_CLIENT_ID;
-  const redirectUri = env.PIZZAOS_MUSE_REDIRECT_URI;
-  if (!clientId && !redirectUri) return;
-  if (clientId && /^[a-zA-Z0-9._-]{1,128}$/.test(clientId) && redirectUri) {
-    const url = new URL(redirectUri);
-    if (url.protocol === "https:" && !url.username && !url.password && !url.hash && !url.port &&
-        /^(?:[a-z0-9-]+\.)*muse\.ai$/.test(url.hostname) && url.href === redirectUri && !/[;'\s]/.test(redirectUri)) {
-      return { clientId, redirectUri };
-    }
-  }
-  throw new Error("Configurazione OAuth Muse non valida.");
-}
-
 export function parseMuseScopes(input: unknown): CustomerScope[] | undefined {
   if (typeof input !== "string" || !input) return;
   const values = input.split(" ");
