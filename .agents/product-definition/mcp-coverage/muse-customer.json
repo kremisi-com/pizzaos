@@ -31,7 +31,7 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "3fe2ec8b52ff2cd258fc3157eab84cef26c67e83a3f02b1a60bc007348f6469e"
+          "digest": "7706e94f496adeb3a765edb5a9ea78ea2c2b08c5062d594ea1015a4028bd546e"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-stripe-fields.tsx",

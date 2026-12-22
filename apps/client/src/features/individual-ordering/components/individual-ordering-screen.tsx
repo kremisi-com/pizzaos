@@ -586,7 +586,13 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     try {
       let result = await api.reconcile(order.id);
       if (!current()) return;
-      if (completePayment && result.clientSecret) {
+      // A different session may have paid this order and opened a separate addition.
+      // Reconciliation can then return the addition's secret for the same order ID.
+      const samePurchase = result.order.id === order.id && result.order.storeId === order.storeId
+        && result.order.customerId === order.customerId && result.order.method === order.method
+        && result.order.wallet === order.wallet && result.order.quote.totalCents === order.quote.totalCents
+        && result.order.status === "pending_payment" && result.order.payment === "requires_action";
+      if (completePayment && samePurchase && result.clientSecret) {
         if (!confirmPayment.current) throw new Error("Seleziona carta e completa i dati nel campo sicuro per riprendere questo pagamento.");
         const { stripeAccount, authenticationRequired } = result;
         if (result.order.wallet) {

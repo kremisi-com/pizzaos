@@ -174,6 +174,25 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     expect(provider.stripe.confirmPayment).toHaveBeenCalledTimes(1);
   });
 
+  it("non usa il segreto di una nuova aggiunta per pagare un acquisto già saldato altrove", async () => {
+    const fake = paymentFixture(true);
+    const [order] = await fake.orders();
+    const paid = { ...order, status: "accepted", payment: "paid", submittedAt: new Date().toISOString() } as const;
+    fake.reconcile.mockResolvedValueOnce({ order: paid, clientSecret: "pi_addition_secret_test" });
+    fake.orders.mockResolvedValueOnce([order]).mockResolvedValue([paid]);
+    window.history.replaceState(null, "", "/ordina/checkout#ordine-ordine-carta");
+    try {
+      renderDom(<IndividualOrderingScreen contactApi={savedCustomerContact} api={fake.api} view="checkout" />);
+      const button = await domScreen.findByRole("button", { name: /Riprendi pagamento/ });
+      await domWaitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+      domFireEvent.click(button);
+      await domWaitFor(() => expect(fake.reconcile).toHaveBeenCalledWith(order.id));
+      await domWaitFor(() => expect(domScreen.queryByRole("button", { name: /Riprendi pagamento/ })).toBeNull());
+      expect(provider.confirmCardPayment).not.toHaveBeenCalled();
+      expect(provider.stripe.confirmPayment).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, "", "/"); }
+  });
+
   it("riprende 3DS senza indicare un nuovo metodo di pagamento", async () => {
     const fake = paymentFixture(true);
     const [order] = await fake.orders();
