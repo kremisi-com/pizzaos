@@ -1,4 +1,4 @@
-import type { SiteContent } from "@pizzaos/domain";
+import { isTopicImage, type SiteContent } from "@pizzaos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./site.module.css";
 
@@ -7,6 +7,7 @@ export function Preview({ origin, content, title }: { origin: string; content: S
   const [mobile, resize] = useState(false);
   const [ready, setReady] = useState(false);
   const [src, setSrc] = useState("");
+  const [topic, selectTopic] = useState("");
   const [variant, choose] = useState("");
   const preview = useMemo(() => {
     const [testId, variantId] = variant.split("/");
@@ -16,25 +17,33 @@ export function Preview({ origin, content, title }: { origin: string; content: S
       ...s, title: v.title || s.title, subtitle: v.subtitle || s.subtitle, original: s.original || v.original,
       cta: v.cta || s.cta, href: v.href || s.href, image: v.image || s.image
     });
-    return { ...content, sections, experiments: [] };
+    // A partially typed image URL is not ready to render in the frame.
+    const pages = content.pages.map(page => ({
+      ...page, sections: page.sections.map(item => isTopicImage(item.image) ? item : { ...item, image: "" })
+    }));
+    return { ...content, sections, pages, experiments: [] };
   }, [variant, content]);
   useEffect(() => {
     function handshake(event: MessageEvent) {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow || event.data?.type !== "pizzaos:ready") return;
-      frame.current?.contentWindow?.postMessage({ type: "pizzaos:preview", content: preview }, origin);
+      frame.current?.contentWindow?.postMessage({ type: "pizzaos:preview", content: preview, topic }, origin);
       setReady(true);
     }
     window.addEventListener("message", handshake);
     setSrc(origin + "/?preview=1");
     return () => window.removeEventListener("message", handshake);
-  }, [origin, preview]);
+  }, [origin, preview, topic]);
   useEffect(() => {
-    if (ready) frame.current?.contentWindow?.postMessage({ type: "pizzaos:preview", content: preview }, origin);
-  }, [ready, preview, origin]);
+    if (ready) frame.current?.contentWindow?.postMessage({ type: "pizzaos:preview", content: preview, topic }, origin);
+  }, [ready, preview, origin, topic]);
   return <div className={styles.stack}>
     <div className={styles.row}>
       <h2>{title}</h2>
-      <label>Variante<select value={variant} onChange={event => choose(event.target.value)}>
+      <label>Pagina<select value={topic} onChange={event => selectTopic(event.target.value)}>
+        <option value="">Contenuto base</option>
+        {content.pages.map(page => <option value={page.id} key={page.id}>{page.title}</option>)}
+      </select></label>
+      <label>Variante<select disabled={!!topic} value={variant} onChange={event => choose(event.target.value)}>
         <option value="">Contenuto base</option>
         {content.experiments.flatMap(e => e.variants.map(v => <option key={e.id + "/" + v.id} value={e.id + "/" + v.id}>{e.name} · {v.id}</option>))}
       </select></label>

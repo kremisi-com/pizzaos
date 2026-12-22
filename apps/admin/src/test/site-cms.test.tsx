@@ -1,12 +1,17 @@
 import { cleanupDom, domFireEvent as fire, domScreen as screen, domWaitFor as waitFor, renderDom as render } from "@pizzaos/testing";
-import { defaultSiteContent, type SiteConsole, type SiteLead } from "@pizzaos/domain";
+import { defaultSiteContent, topicIds, type SiteConsole, type TopicPage, type SiteLead } from "@pizzaos/domain";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SiteCmsScreen, type SiteApi } from "../features/site-cms";
 import { interval } from "../features/site-cms/experiments";
 import { leadsCsv } from "../features/site-cms/leads";
 import { confirmed, same } from "../features/site-cms/session";
 
-const content = { ...defaultSiteContent, sections: defaultSiteContent.sections.slice(0, 2) };
+const pages: TopicPage[] = topicIds.map(id => ({
+  id, visible: false, title: id, slug: id, seoTitle: id, description: id, intro: id,
+  sections: ["Uno", "Due"].map(title => ({ title, text: id, image: "", alt: "" })),
+  faq: [{ question: "Domanda", answer: "Risposta" }], related: []
+}));
+const content = { ...defaultSiteContent, pages, sections: defaultSiteContent.sections.slice(0, 2) };
 const lead: SiteLead = {
   id: "one", requestId: "1", status: "new", notes: "", name: "Anna", contact: "a@example.org", message: "=1+2", kind: "demo",
   revision: 1, createdAt: "2026-01-01T10:00:00Z", attribution: { revision: 3, assignments: [{ experiment: "hero", variant: "D" }] }
@@ -35,6 +40,42 @@ function editTitle() {
 
 afterEach(() => { cleanupDom(); vi.restoreAllMocks(); });
 describe("Sito e marketing", () => {
+  it("riconosce una risposta persa anche dopo modifiche indipendenti alla stessa pagina e ad altre", () => {
+    const local = structuredClone(content);
+    local.pages[0].visible = true;
+    local.pages[0].sections[0].text = "Nuovo testo";
+    const merged = structuredClone(local);
+    merged.pages[1].intro = "Altro testo";
+    merged.pages[0].title = "Altro titolo";
+    const check = () => confirmed({ action: "save", expected: draft, content: local },
+      { ...view, draft: { revision: 5, content: merged } });
+    expect(check()).toBe(true);
+    merged.pages[0].sections.reverse();
+    expect(check()).toBe(false);
+  });
+
+  it("conserva il titolo della pagina dopo una risposta persa e una modifica incompatibile", async () => {
+    const api = apiFor();
+    await open(api);
+    click("Pagine Tematiche");
+    fire.click(screen.getByLabelText("Visibile"));
+    fire.change(screen.getByLabelText("Titolo principale"), { target: { value: "Ritiro al banco" } });
+    api.write.mockRejectedValueOnce(new TypeError("Connessione persa"));
+    click("Salva bozza");
+    await waitFor(() => expect(screen.getByText("Verifica esito")).toBeTruthy());
+    const [change] = api.write.mock.calls[0];
+    if (change.action !== "save") throw new Error("Operazione inattesa");
+    expect(change.expected).toEqual(draft);
+    expect(change.content.pages[0]).toMatchObject({ title: "Ritiro al banco", visible: true });
+    const newer = structuredClone(change.content);
+    newer.pages[0].title = "Conflitto";
+    api.read.mockResolvedValue({ ...view, draft: { revision: 5, content: newer } });
+    click("Verifica esito");
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect((screen.getByLabelText("Titolo principale") as HTMLInputElement).value).toBe("Ritiro al banco");
+    expect(api.write).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Bozza salvata.")).toBeNull();
+  });
   it("mantiene indipendenti le due spunte e verifica la risposta incerta", async () => {
     const full = { ...draft, content: defaultSiteContent };
     const api = apiFor({ ...view, draft: full, published: full });

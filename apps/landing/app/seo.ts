@@ -144,16 +144,16 @@ export function createLandingRobots(): MetadataRoute.Robots {
   };
 }
 
-export function createLandingSitemap(): MetadataRoute.Sitemap {
+export function createLandingSitemap({ sections, pages }: Pick<SiteContent, "sections" | "pages">): MetadataRoute.Sitemap {
+  const links = pages.filter(page => page.visible).map(page => "/" + page.slug);
+  if (sections.some(s => s.id === "catalog" && s.visible)) links.unshift("/funzionalita");
   return [
-    {
-      url: landingSiteUrl.toString(),
-
-      changeFrequency: "weekly",
-      priority: 1,
-    }, {
-      url: new URL("/funzionalita", landingSiteUrl).toString(), changeFrequency: "weekly", priority: 0.8,
-    },
+    { url: landingSiteUrl.href, changeFrequency: "weekly", priority: 1 },
+    ...links.map(path => ({
+      url: new URL(path, landingSiteUrl).href,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
   ];
 }
 

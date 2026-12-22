@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { cache } from "react";
 import type { Metadata } from "next";
-import { defaultSiteContent, type SiteSnapshot } from "@pizzaos/domain";
+import { defaultSiteContent, type TopicPage, type SiteSnapshot } from "@pizzaos/domain";
+import { landingSiteUrl, landingSocialImage } from "../../../app/seo";
 import { deployedDestinations } from "./destinations";
 
 export function siteCredential() {
@@ -46,19 +47,31 @@ export function getOrigins() {
   return { admin, client, cms, registration };
 }
 
-export async function siteMetadata(catalog: boolean, comparison = false): Promise<Metadata> {
+export async function siteMetadata(catalog: boolean, comparison = false, page?: TopicPage): Promise<Metadata> {
   const {
     content: { seo },
   } = await readSite();
-  const url = comparison ? "/confronta-piani" : catalog ? "/funzionalita" : "/";
-  const title = comparison ? "Confronta tutti i piani | " + seo.title : catalog ? "Funzionalità | " + seo.title : seo.title;
-  const description = seo.description;
-  const images = [seo.image || "/social/og-image.png"];
+  const url = page ? "/" + page.slug : comparison ? "/confronta-piani" : catalog ? "/funzionalita" : "/";
+  const title = page ? page.seoTitle : comparison ? "Confronta tutti i piani | " + seo.title : catalog ? "Funzionalità | " + seo.title : seo.title;
+  const description = page?.description ?? seo.description;
+  const lead = page?.sections[0];
+  const image = new URL(lead?.image || seo.image || landingSocialImage.url, landingSiteUrl);
+  const alt = lead?.image ? lead.alt : seo.image ? title : landingSocialImage.alt;
+  const images = [{ url: image.href, alt }];
+  const type = /\.jpe?g$/i.test(image.pathname) ? "image/jpeg"
+    : /\.png$/i.test(image.pathname) ? "image/png"
+    : /\.webp$/i.test(image.pathname) ? "image/webp" : [];
+
   return {
     title: { absolute: title },
+    other: {
+      "og:image:secure_url": image.protocol === "https:" ? image.href : [],
+      "og:image:type": type,
+      "twitter:image:alt": alt,
+    },
     description,
     alternates: { canonical: url, languages: { "it-IT": url } },
     openGraph: { title, description, images, type: "website", siteName: "PizzaOS", locale: "it_IT", url },
-    twitter: { card: "summary_large_image", title, description, images },
+    twitter: { card: "summary_large_image", title, description, images: [image.href] },
   };
 }

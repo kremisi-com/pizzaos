@@ -11,6 +11,7 @@ import { event, lead, mutation, parse } from "./validation";
 import { current, change, readPublishedSite, version } from "./versions";
 import { leadsPage, historyPage, consoleState, recordEvent, recordLead } from "./acquisition";
 
+export { initialSiteDraft } from "./topics";
 export { readPublishedSite, lockedPublishedSite } from "./versions";
 export { recordSiteRegistration } from "./acquisition";
 

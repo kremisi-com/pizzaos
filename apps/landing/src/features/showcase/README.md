@@ -18,6 +18,10 @@ La simulazione AI usa solo messaggi locali. Quando la sezione è visibile, il ci
 
 Verifiche locali con `pnpm --filter @pizzaos/landing test` e `pnpm exec playwright test --config playwright.landing-poc.config.ts`. I test locali non certificano la pubblicazione online.
 
+## Pagine Tematiche
+
+La route dinamica a un segmento legge la stessa pubblicazione per HTML, canonical, metadati social e WebPage. Gli indirizzi assenti restituiscono 404. La sitemap e il footer usano le pagine visibili. I collegamenti interni conservano gli UTM senza inserirli nel canonical. La demo usa il modulo comune. Il frame di anteprima riceve contenuti e ID dal CMS senza esporre bozze ai visitatori. I componenti interattivi ricevono le diciture del catalogo dalla pubblicazione, senza importare le pagine iniziali.
+
 ## Accettazione del ripristino
 
 Home con hero a tutta altezza, conversazioni AI e simulazione locale della capacità (Player a quattro passaggi, pausa finale di tre secondi, fotogramma finale con movimento ridotto), illustrazioni e footer originali. Tabella fuori dalla home, accessibile su /confronta-piani soltanto con prezzi visibili. I pulsanti demo aprono il modulo originale. Il server valida dati e consenso, poi conferma il lead tramite /v1/site/leads prima di emettere i due pass. Contatti, attesa, catene e dimostrazione personalizzata non rilasciano pass. In anteprima sono escluse scritture e navigazioni esterne. Doppio invio e chiusura durante il salvataggio sono bloccati, una risposta incerta si riconcilia ripetendo la stessa richiesta idempotente. Il nuovo invio non deve sovrascrivere il contatto già confermato.

@@ -5,41 +5,65 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { defaultSiteContent, type SiteConsole, type SiteSnapshot } from "@pizzaos/domain";
+import type { SiteConsole, SiteSnapshot } from "@pizzaos/domain";
 import { createOrderingAuth } from "./auth-runtime";
 import { migrateDatabase } from "./database-schema";
 import { OrderingError } from "./ordering-service";
 import { applyFields, editorialInputs } from "./site-cms/editorial";
-import { createSiteEditor, registerSiteRoutes, recordSiteRegistration } from "./site-cms";
+import { initialSiteDraft, createSiteEditor, registerSiteRoutes, recordSiteRegistration } from "./site-cms";
 import { content, lead } from "./site-cms/validation";
 
 it("limita le modifiche editoriali a campi validi e non ambigui", () => {
   const title = { path: ["seo", "title"], valueJson: '"Verifica"' };
-  const draft = applyFields(defaultSiteContent, [title]);
-  expect(applyFields(defaultSiteContent, [
+  const draft = applyFields(initialSiteDraft, [title]);
+  expect(applyFields(initialSiteDraft, [
     { path: ["plans", "0", "photos"], valueJson: "null" },
   ]).plans[0].photos).toBeNull();
   expect(draft.seo.title).toBe("Verifica");
-  expect(defaultSiteContent.seo.title).not.toBe("Verifica");
+  expect(initialSiteDraft.seo.title).not.toBe("Verifica");
   for (const patch of [
     { ...title, path: ["__proto__", "title"] }, { ...title, path: ["sections", "length"] },
     { ...title, path: ["leads"] }, { ...title, valueJson: "null" }, { ...title, remove: true as const },
-  ]) expect(() => applyFields(defaultSiteContent, [patch])).toThrow();
-  expect(() => applyFields(defaultSiteContent, [title, title])).toThrow();
+  ]) expect(() => applyFields(initialSiteDraft, [patch])).toThrow();
+  expect(() => applyFields(initialSiteDraft, [title, title])).toThrow();
   expect(editorialInputs.publish.safeParse({ draftRevision: 1, publishedRevision: 0 }).success).toBe(false);
   expect(editorialInputs.read.safeParse({ source: "leads" }).success).toBe(false);
 });
 
 it("keeps the shipped offer valid and blocks scripts, duplicate slots and Complete activation", () => {
-  expect(content.parse(defaultSiteContent)).toEqual(defaultSiteContent);
-  const items = structuredClone(defaultSiteContent);
+  expect(content.parse(initialSiteDraft)).toEqual(initialSiteDraft);
+  const items = structuredClone(initialSiteDraft);
   items.sections[0].href = "javascript:alert(1)";
   expect(content.safeParse(items).success).toBe(false);
   items.sections[0] = items.sections[1];
   expect(content.safeParse(items).success).toBe(false);
-  const invalid = structuredClone(defaultSiteContent);
+  const invalid = structuredClone(initialSiteDraft);
   invalid.plans[2].availability = "trial";
   expect(content.safeParse(invalid).success).toBe(false);
+});
+it("valida anche URL, immagini e correlazioni delle pagine nascoste", () => {
+  const pages = structuredClone(initialSiteDraft.pages);
+  const valid = () => content.safeParse({ ...initialSiteDraft, pages }).success;
+  for (const slug of ["api", "funzionalita", "confronta-piani", "../demo", "a?b", pages[1].slug]) {
+    pages[0].slug = slug;
+    expect(valid()).toBe(false);
+  }
+  pages[0].slug = "pagina-test";
+  expect(valid()).toBe(true);
+  pages[0].related = ["asporto"];
+  expect(valid()).toBe(false);
+  pages[0].related = ["ordini", "ordini"];
+  expect(valid()).toBe(false);
+  pages[0].related = [];
+  for (const image of ["javascript:alert(1)", "http://example.test/x", "/images/../api/demo-request"]) {
+    pages[0].sections[0].image = image;
+    expect(valid()).toBe(false);
+  }
+  pages[0].sections[0].image = "http://localhost:3114/v1/site/images/test";
+  expect(valid()).toBe(true);
+  expect(() => applyFields(initialSiteDraft, [{ path: ["pages"], remove: true }])).toThrow();
+  expect(() => applyFields(initialSiteDraft, [{ path: ["pages"], valueJson: "null" }])).toThrow();
+  expect(editorialInputs.read.parse({ source: "draft", field: "pages" }).field).toBe("pages");
 });
 it("accetta il solo recapito per contatti ma non per richieste demo", () => {
   const contact = {requestId: randomUUID(), kind:"contact", contact:"+39 333 123 4567", name:"", message:""};
@@ -167,7 +191,10 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
       expect((await app.inject({ method: "POST", url: path, payload: {} })).statusCode).toBe(403);
   });
   it("merges independent edits, rejects competing changes and isolates preview, publication and restoration", async () => {
-    const expected = await live();
+    const initialPublic = await live();
+    const expected = (await state()).draft;
+    expect(initialPublic.content.pages).toEqual([]);
+    expect(expected.content.pages).toHaveLength(8);
     const save = (title: string, subtitle = expected.content.sections[0].subtitle) => {
       const copy = structuredClone(expected.content);
       copy.sections[0] = { ...copy.sections[0], title, subtitle };
@@ -177,7 +204,7 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     expect(responses.map((r) => r.statusCode)).toEqual([200, 200]);
     expect((await state()).draft.content.sections[0]).toMatchObject({ title: "Nuovo", subtitle: "Testo" });
     expect((await save("Altro")).statusCode).toBe(409);
-    expect(await live()).toEqual(expected);
+    expect(await live()).toEqual(initialPublic);
     const publish = (draftRevision: number) =>
       post({ action: "publish", draftRevision, publishedRevision: 0 });
     expect((await publish(1)).statusCode).toBe(409);
@@ -283,6 +310,9 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
         .png()
         .toBuffer(),
     );
+    const uploaded = structuredClone(initialSiteDraft);
+    uploaded.pages[0].sections[0].image = response.json<{ url: string }>().url;
+    expect(content.safeParse(uploaded).success).toBe(true);
     const image = await app.inject(new URL(response.json().url).pathname);
     expect(image.headers["content-type"]).toContain("image/webp");
   });
@@ -314,10 +344,67 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     expect(page).not.toHaveProperty("leads");
   });
 
+  it("consente la modifica e il ripristino di documenti storici vicini al limite", async () => {
+    const revision = (await state()).draft.revision + 1;
+    const historical: Partial<typeof initialSiteDraft> = structuredClone(initialSiteDraft);
+    delete historical.pages;
+    while (Buffer.byteLength(JSON.stringify(historical)) < 440000)
+      historical.faq!.push({ category: "FAQ", question: "Domanda", answer: "a".repeat(4000) });
+    await pool.query("INSERT INTO pizzaos_site_versions(revision,content,author) VALUES($1,$2,'test')",
+      [revision, historical]);
+    const expected = (await state()).draft;
+    expect(Buffer.byteLength(JSON.stringify(expected.content))).toBeGreaterThan(450000);
+    const content = structuredClone(expected.content);
+    content.pages[0].visible = true;
+    expect((await post({ action: "save", expected, content })).statusCode).toBe(200);
+    expect((await post({ action: "restore", revision, draftRevision: revision + 1 })).statusCode).toBe(200);
+    expect((await state()).draft.content).toEqual(expected.content);
+  });
+
+  it("isola le pagine storiche e fonde solo modifiche compatibili prima della pubblicazione", async () => {
+    const revision = (await state()).draft.revision + 1;
+    await pool.query(`INSERT INTO pizzaos_site_versions(revision,content,author)
+      VALUES($1,$2::jsonb - 'pages'::text,'test')`, [revision, initialSiteDraft]);
+    const expected = (await state()).draft;
+    const before = await live();
+    const save = (pages: unknown) => post({ action: "save", expected, content: { ...expected.content, pages } });
+    expect(expected.content.pages.every(page => !page.visible)).toBe(true);
+    for (const pages of [null, undefined, []]) expect((await save(pages)).statusCode).toBe(400);
+    const first = structuredClone(expected.content.pages);
+    first[0].visible = true;
+    first[0].slug = "nuovo-indirizzo";
+    const second = structuredClone(expected.content.pages);
+    second[0].title = "Titolo modificato";
+    const responses = await Promise.all([save(first), save(second)]);
+    expect(responses.map(r => r.statusCode)).toEqual([200, 200]);
+    const draft = (await state()).draft;
+    expect(draft.content.pages[0]).toMatchObject({ visible: true, slug: first[0].slug, title: second[0].title });
+    second[0].title = "Titolo incompatibile";
+    expect((await save(second)).statusCode).toBe(409);
+    const collision = structuredClone(expected.content.pages);
+    collision[1].slug = first[0].slug;
+    expect((await save(collision)).statusCode).toBe(400);
+    expect((await state()).draft).toEqual(draft);
+    expect(await live()).toEqual(before);
+    const publish = { action: "publish", draftRevision: draft.revision, publishedRevision: before.revision };
+    expect((await post({ ...publish, draftRevision: revision })).statusCode).toBe(409);
+    expect((await post(publish)).statusCode).toBe(200);
+    expect((await post(publish)).statusCode).toBe(409);
+    expect((await live()).content.pages).toEqual([{ ...draft.content.pages[0], related: [] }]);
+    expect((await state()).draft.content.pages[0].related.length).toBeGreaterThan(0);
+    expect((await post({ action: "restore", revision, draftRevision: draft.revision })).statusCode).toBe(200);
+    expect((await state()).draft.content.pages.every(page => !page.visible)).toBe(true);
+    expect((await live()).content.pages).toHaveLength(1);
+    const editor = createSiteEditor(pool, "https://api.example.org", ["admin@example.org"]);
+    expect((await editor.read("admin@example.org", {
+      source: "draft", field: "pages",
+    })).content).toEqual({ pages: expected.content.pages });
+  });
+
   it("preserva versioni storiche, visibilità disgiunte e pubblicazione esplicita", async () => {
     const revision = (await state()).draft.revision + 1;
     await pool.query(`INSERT INTO pizzaos_site_versions(revision,content,author)
-      VALUES($1,$2::jsonb - 'capacityStoryVisible'::text,'test')`, [revision, defaultSiteContent]);
+      VALUES($1,$2::jsonb - 'capacityStoryVisible'::text,'test')`, [revision, initialSiteDraft]);
     const expected = (await state()).draft;
     expect(expected.content.capacityStoryVisible).toBe(true);
     const platform = structuredClone(expected.content);

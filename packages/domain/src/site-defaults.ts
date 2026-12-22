@@ -1,6 +1,7 @@
 import type { SiteContent } from "./site-cms";
 
 export const defaultSiteContent: SiteContent = {
+  pages: [],
   capacityStoryVisible: true,
   sections: [
     {

@@ -1,5 +1,8 @@
 "use client";
 
+import { defaultSiteContent } from "@pizzaos/domain";
+import { catalogLabels } from "../catalog-labels";
+
 import { loadDemoState, type LandingSeed } from "@pizzaos/mock-data";
 import { useState, type ReactElement } from "react";
 import {
@@ -85,7 +88,7 @@ export function LandingShell({
 
         {/* Complete platform visual section */}
         <MotionReveal delay={60} stagger variant="fade-up">
-          <CompletePlatformSection />
+          <CompletePlatformSection labels={catalogLabels(defaultSiteContent)} />
         </MotionReveal>
 
         {/* Margin comparison section */}
@@ -95,12 +98,12 @@ export function LandingShell({
 
         {/* Analytics growth visual section */}
         <MotionReveal delay={60} stagger variant="fade-up">
-          <AnalyticsGrowthSection onRequestDemo={handleOpenModal} />
+          <AnalyticsGrowthSection labels={catalogLabels(defaultSiteContent)} onRequestDemo={handleOpenModal} />
         </MotionReveal>
 
         {/* Intelligent orders visual section */}
         <MotionReveal delay={60} stagger variant="fade-up">
-          <IntelligentOrdersSection />
+          <IntelligentOrdersSection labels={catalogLabels(defaultSiteContent)} />
         </MotionReveal>
 
         {/* Ordering section */}

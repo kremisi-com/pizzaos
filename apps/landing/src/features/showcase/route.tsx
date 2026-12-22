@@ -1,6 +1,7 @@
+import type { TopicPage } from "@pizzaos/domain";
 import { GoogleTag } from "../../../app/google-tag";
 import { MicrosoftClarity } from "../../../app/microsoft-clarity";
-import { createLandingJsonLd } from "../../../app/seo";
+import { createLandingJsonLd, landingSiteUrl } from "../../../app/seo";
 import Script from "next/script";
 import {
   IUBENDA_SCRIPT_SRC,
@@ -22,7 +23,7 @@ export function metadata(catalog: boolean, comparison = false) {
       ? { robots: { index: false, follow: false } }
       : siteMetadata(catalog, comparison);
 }
-export function page(catalog: boolean, comparison = false) {
+export function page(catalog: boolean, comparison = false, topic?: TopicPage) {
   return async function Page({ searchParams }: Props) {
     const params = await searchParams;
     const preview = params.preview === "1";
@@ -40,7 +41,7 @@ export function page(catalog: boolean, comparison = false) {
     const seed =
       saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
     const site =
-      preview || comparison
+      preview || comparison || topic
         ? { content, assignments: [] }
         : personalize(content, seed, catalog);
     const query = new URLSearchParams();
@@ -56,7 +57,15 @@ export function page(catalog: boolean, comparison = false) {
     const campaignQuery = Object.keys(utm).length
       ? "?" + new URLSearchParams(utm).toString()
       : "";
-    const jsonLd = createLandingJsonLd(
+    const jsonLd = topic ? {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: topic.title,
+      description: topic.description,
+      url: new URL("/" + topic.slug, landingSiteUrl).href,
+      inLanguage: "it-IT",
+      about: { "@type": "SoftwareApplication", name: "PizzaOS", url: landingSiteUrl.href },
+    } : createLandingJsonLd(
       content,
       comparison ? "comparison" : catalog ? "catalog" : "home",
     );
@@ -66,9 +75,11 @@ export function page(catalog: boolean, comparison = false) {
           campaignQuery={campaignQuery}
           content={{
             ...site.content,
+            pages: site.content.pages.filter(p => p.visible),
             experiments: [],
             sections: site.content.sections.filter((s) => s.visible),
           }}
+          topicId={topic?.id}
           catalog={catalog}
           comparison={comparison}
           preview={preview}

@@ -8,6 +8,10 @@ La console restituisce la prima pagina di storico e contatti. Le pagine successi
 
 Test PostgreSQL e percorsi HTTP in ../site-cms.contract.test.ts. Il [contratto editoriale MCP](../../mcp-pilot.md#accesso-editoriale-della-landing) riusa lo stesso servizio per Codex con consenso e superadmin. Non espone contatti commerciali, note, autori o metriche.
 
+## Pagine Tematiche
+
+Ogni snapshot completo comprende pages con otto ID in ordine fisso. Un documento storico privo del campo riceve in lettura le bozze nascoste. La versione salvata può occupare fino a 500.000 byte per lasciare spazio alle pagine e permettere l'invio di due versioni in una richiesta da 1 MiB. Il salvataggio valida anche il risultato della fusione sotto lock, inclusi unicità degli indirizzi, riferimenti e descrizioni delle immagini. Le immagini ammettono percorsi sotto /images/, HTTPS e HTTP locale in sviluppo. La risposta pubblica esclude pagine nascoste e relativi riferimenti. Usare la lettura autenticata come base per la scrittura.
+
 ## Contatti pubblici
 
 POST /v1/site/leads richiede proxy autorizzato e requestId stabile. Per contact basta un recapito email o telefonico, nome e messaggio possono essere vuoti. Per gli altri tipi restano obbligatori nome ed email. Campi opzionali omessi non hanno valore, null non è ammesso. La transazione inserisce contatto e attribuzione insieme. Stesso ID e contenuto confermano la richiesta senza riscrivere note, stato o metriche. Contenuto diverso restituisce 409. Dopo il commit solo il primo inserimento notifica il destinatario configurato dal server, con un secondo tentativo in caso di errore o timeout. La mail non è transazionale e può arrivare due volte o mancare in caso di arresto o guasto persistente. Nessun dato del modulo nei log. La conferma riguarda il salvataggio, indipendentemente dalla mail.

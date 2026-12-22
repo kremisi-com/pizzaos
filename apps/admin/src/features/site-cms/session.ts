@@ -23,7 +23,12 @@ export function confirmed(change: SiteMutation, view: SiteConsole, target?: Site
     case "save": {
       const expected = change.expected.content;
       return view.draft.revision !== change.expected.revision && (Object.keys(expected) as (keyof SiteContent)[]).every(key =>
-        same(expected[key], change.content[key]) || same(view.draft.content[key], change.content[key]));
+        key === "pages" ? expected.pages.every(base => {
+          const local = change.content.pages.find(page => page.id === base.id);
+          const current = view.draft.content.pages.find(page => page.id === base.id);
+          return local && current && (Object.keys(base) as (keyof typeof base)[]).every(field =>
+            same(base[field], local[field]) || same(current[field], local[field]));
+        }) : same(expected[key], change.content[key]) || same(view.draft.content[key], change.content[key]));
     }
   }
 }

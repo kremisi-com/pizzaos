@@ -57,7 +57,7 @@ describe("landing seo metadata", () => {
 
   it("exposes viewport, robots, sitemap, and manifest metadata routes", () => {
     const robots = createLandingRobots();
-    const sitemap = createLandingSitemap();
+    const sitemap = createLandingSitemap(defaultSiteContent);
     const manifest = createLandingManifest();
 
     expect(landingViewport).toMatchObject({
@@ -87,6 +87,20 @@ describe("landing seo metadata", () => {
       theme_color: "#0A384F",
     });
     expect(JSON.stringify(manifest.icons)).toContain("/favicon/icon-512.png");
+  });
+
+  it("include solo gli URL pubblici, anche dopo aver rinominato una pagina", () => {
+    const content = structuredClone(defaultSiteContent);
+    content.pages = [
+      { id: "asporto", slug: "asporto", title: "Asporto", visible: true, seoTitle: "Asporto",
+        description: "Asporto", intro: "Asporto", sections: [], faq: [], related: [] },
+    ];
+    content.pages.push({ ...content.pages[0], id: "forno", slug: "forno", visible: false });
+    content.pages[0].slug = "nuovo-asporto";
+    content.sections.find(s => s.id === "catalog")!.visible = false;
+    expect(createLandingSitemap(content).map(entry => entry.url)).toEqual([
+      "https://www.pizzaos.app/", "https://www.pizzaos.app/nuovo-asporto",
+    ]);
   });
 
   it("ships a WhatsApp-friendly social sharing image", () => {

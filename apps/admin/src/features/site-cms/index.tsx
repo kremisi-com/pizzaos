@@ -6,13 +6,14 @@ import { useUnsavedChanges } from "../unsaved-changes";
 import { Catalog, Details, Sections } from "./content";
 import { Experiments } from "./experiments";
 import { Leads, type LeadEdit } from "./leads";
+import { Topics } from "./topics";
 import { Preview } from "./preview";
 import { confirmed, fileData, same, type SiteApi } from "./session";
 import styles from "./site.module.css";
 
 export type { SiteApi } from "./session";
 
-const tabs = ["Sezioni", "Piani", "FAQ, contatti e SEO", "Test A/B", "Contatti commerciali", "Anteprima", "Storico"] as const;
+const tabs = ["Sezioni", "Pagine Tematiche", "Piani", "FAQ, contatti e SEO", "Test A/B", "Contatti commerciali", "Anteprima", "Storico"] as const;
 const success = { save: "Bozza salvata.", lead: "Contatto salvato.", restore: "Versione ripristinata nella bozza.", publish: "Sito pubblicato." };
 type Pending = { change: SiteMutation; target?: SiteContent };
 const message = (error: unknown) => error instanceof Error ? error.message : "Operazione non confermata.";
@@ -157,6 +158,7 @@ export function SiteCmsScreen({ api, origin }: { api: SiteApi; origin: string })
     <fieldset className={styles.panel} disabled={busy || !!pending}>
       {tab === "Sezioni" && <Sections {...editor} />}
       {tab === "FAQ, contatti e SEO" && <Details {...editor} />}
+      {tab === "Pagine Tematiche" && <Topics {...editor} />}
       {tab === "Piani" && <Catalog {...editor} />}
       {tab === "Test A/B" && <Experiments {...editor} metrics={view.metrics} />}
       {tab === "Contatti commerciali" && <Leads leads={view.leads} current={lead} edit={value => { setLead(value); notify(""); }} save={change => write(change)} />}
