@@ -126,7 +126,9 @@ describe("landing shell", () => {
         expect(markup).toContain("Growth Engine");
         expect(markup).toContain("Lista allergeni e impasti");
         expect(markup).toContain("Pagamenti online sicuri");
-        expect(markup).toContain("Assegnazione rider automatica");
+        expect(markup).not.toContain("Assegnazione rider automatica");
+        expect(markup).toContain("Percorsi ottimizzati · Proposte di giri da confermare");
+        expect(markup).toContain("Deliveroo · In arrivo");
         expect(markup).toContain("Campagne clienti ricorrenti");
         expect(markup).toContain("riordina entro 30 giorni");
         expect(markup).toContain("Secondo ordine");
@@ -186,8 +188,9 @@ describe("landing shell", () => {
         expect(markup).not.toContain("Suggerimento AI");
         expect(markup).toContain("Fatturato");
         expect(markup).toContain("Vendite per categoria");
-        expect(markup).toContain("Insight AI per il tuo business");
-        expect(markup).toContain("Hai troppo impasto Kamut");
+        expect(markup).toContain("Suggerimenti AI · In arrivo con Complete");
+        expect(markup).not.toContain("Rimanenza prevista");
+        expect(markup).not.toContain("Probabilità di aumento fatturato");
         expect(markup).toContain("Questo cliente torna ogni venerdì");
         expect(markup).toContain("Prova la dashboard");
     });
@@ -205,15 +208,15 @@ describe("landing shell", () => {
         expect(markup).toContain("#1258");
         expect(markup).toContain("/brand/logo-horizontal-color.svg");
         expect(markup).toContain("pizza demo");
-        expect(markup).toContain("Non possiedi riders?");
-        expect(markup).toContain("non vuole gestire una flotta di");
-        expect(markup).toContain("integrarsi con Deliveroo");
+        expect(markup).toContain("Deliveroo · In arrivo");
+        expect(markup).toContain("Stampa comande · In arrivo");
+        expect(markup).toContain("Display di reparto · In arrivo");
         expect(markup).toContain("%2Fimages%2Fdeliveroo.png");
         expect(markup).toContain("Invio comande automatico");
         expect(markup).toContain("Scopri tutte le funzionalità");
     });
 
-    it("renders the Deliveroo partner as an image in the rider-free delivery message", () => {
+    it("renders the Deliveroo partner as an image with its availability", () => {
         const markup = renderToString(createElement(IntelligentOrdersSection));
 
         expect(markup).not.toContain("Integrazioni attive");
@@ -287,7 +290,9 @@ describe("landing shell", () => {
         expect(markup).toContain("Prossimamente");
         expect(markup).toContain("In roadmap");
         expect(markup).toContain("Vedi tutte le funzioni");
-        expect(markup).toContain("+8 funzioni incluse");
+        expect(markup).toContain("+11 funzioni incluse");
+        expect(markup).not.toContain("Forecasting domanda");
+        expect(markup).not.toContain("Assegnazione rider automatica");
         expect(markup).toContain("Ordini digitali");
         expect(markup).toContain("Menu digitale personalizzato");
         expect(markup).toContain("Pizza builder");

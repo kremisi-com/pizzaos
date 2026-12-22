@@ -1,3 +1,5 @@
+import { defaultSiteContent } from "@pizzaos/domain";
+import { catalogLabels, type CatalogLabels } from "../catalog-labels";
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactElement } from "react";
@@ -178,13 +180,6 @@ const INTEGRATIONS = [
   },
 ] satisfies readonly IntegrationPartner[];
 
-const AUTO_SEND = [
-  { label: "Stampante", icon: <PrinterIcon /> },
-  { label: "Display cucina", icon: <DisplayIcon /> },
-  { label: "Tablet reparto", icon: <TabletIcon /> },
-  { label: "Notifiche push", icon: <BellIcon /> },
-] as const;
-
 const BENEFITS = [
   {
     icon: <ShieldIcon />,
@@ -210,7 +205,14 @@ const BENEFITS = [
 
 export function IntelligentOrdersSection({
   showCatalog = true,
-}: { showCatalog?: boolean } = {}): ReactElement {
+  labels = catalogLabels(defaultSiteContent),
+}: { showCatalog?: boolean; labels?: CatalogLabels } = {}): ReactElement {
+  const devices = [
+    { label: labels.printer, icon: <PrinterIcon /> },
+    { label: labels.display, icon: <DisplayIcon /> },
+    { label: "Tablet reparto", icon: <TabletIcon /> },
+    { label: "Notifiche push", icon: <BellIcon /> },
+  ];
   return (
     <section
       className={styles.section}
@@ -254,37 +256,38 @@ export function IntelligentOrdersSection({
         </div>
 
         <div className={styles.integrationPanel}>
-          <div className={styles.deliveryPartner}>
-            <p className={styles.deliveryPartnerText}>
-              <b>Non possiedi riders?</b> PizzaOS è indicata anche per chi non
-              vuole gestire una flotta di rider interna: gli ordini possono
-              integrarsi con Deliveroo, mantenendo controllo operativo e
-              semplicità di gestione.
-            </p>
-            <div className={styles.integrationLogos}>
-              {INTEGRATIONS.map((integration) => (
-                <strong
-                  className={styles.integrationLogo}
-                  key={integration.name}
-                >
-                  <Image
-                    className={styles.integrationLogoImage}
-                    src={integration.logo.src}
-                    alt={integration.name}
-                    width={integration.logo.width}
-                    height={integration.logo.height}
-                  />
-                </strong>
-              ))}
-            </div>
-          </div>
+          {labels.deliveroo && (
+            <>
+              <div className={styles.deliveryPartner}>
+                <p className={styles.deliveryPartnerText}>
+                  <b>{labels.deliveroo}</b>
+                </p>
+                <div className={styles.integrationLogos}>
+                  {INTEGRATIONS.map((integration) => (
+                    <strong
+                      className={styles.integrationLogo}
+                      key={integration.name}
+                    >
+                      <Image
+                        className={styles.integrationLogoImage}
+                        src={integration.logo.src}
+                        alt={integration.name}
+                        width={integration.logo.width}
+                        height={integration.logo.height}
+                      />
+                    </strong>
+                  ))}
+                </div>
+              </div>
 
-          <div className={styles.panelDivider} />
+              <div className={styles.panelDivider} />
+            </>
+          )}
 
           <div className={styles.autoSend}>
             <span className={styles.panelTitle}>Invio comande automatico</span>
             <div className={styles.autoSendItems}>
-              {AUTO_SEND.map((item) => (
+              {devices.filter(item => item.label).map((item) => (
                 <div className={styles.autoSendItem} key={item.label}>
                   {item.icon}
                   <span>{item.label}</span>

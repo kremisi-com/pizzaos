@@ -2,6 +2,12 @@
 
 F21 collega la [landing](../../../apps/landing/src/features/showcase/README.md), il [super admin](../../../apps/admin/src/features/site-cms/README.md), il [servizio](../../../services/checkout-api/src/site-cms/README.md) e la [registrazione per sede](restaurant-onboarding.md). Le [100 decisioni](../../design/2026-12-17-landing-cms/design.md) descrivono il lancio commerciale.
 
+## Asporto e domicilio nella home
+
+Il titolo SEO, la descrizione, il sottotitolo comune della hero e le FAQ sono contenuti editoriali. Le varianti attive conservano titoli e pesi. In ciascuna la dicitura sopra il titolo e il confronto dei margini comprendono asporto e domicilio. Il ritiro al banco e le fasce esaurite sono spiegati nelle FAQ. La presentazione distingue i giri da confermare e le integrazioni in arrivo dalle funzioni disponibili.
+
+Il JSON-LD della home usa la stessa pubblicazione della pagina. Ogni piano visibile riporta il proprio canone mensile per sede in euro, inclusi i centesimi. La lista d'attesa non è acquistabile. Se i prezzi sono nascosti o assenti dalla pagina, mancano anche le offerte strutturate. L'anteprima rimane esclusa. Nessuna modifica alle condizioni di acquisto, alle assegnazioni A/B o alle scritture CMS.
+
 ## Capacità della cucina
 
 In home dopo le difficoltà e prima della piattaforma la fascia 20:30 passa da 28 a 30 posti su 30. Sul telefono diventa indisponibile, le 20:45 vengono consigliate e selezionate, poi passano da 16 a 18 posti. Ripartenza dopo tre secondi, ultimo stato con movimento ridotto. Nessuna prenotazione, nessun dato di clienti reali. Catalogo e confronto esclusi.

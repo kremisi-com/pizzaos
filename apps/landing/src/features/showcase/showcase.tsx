@@ -23,6 +23,7 @@ import { DemoRequestModal } from "../home/components/demo-request-modal";
 import { createDemoSuccessLinks } from "../home/demo-links";
 import { Footer } from "../home/components/footer";
 import { MotionReveal } from "../home/components/motion-reveal";
+import { catalogLabels } from "../home/catalog-labels";
 import { HeroSection } from "../home/components/hero-section";
 import { ChallengesSection } from "../home/components/challenges-section";
 import { CompletePlatformSection } from "../home/components/complete-platform-section";
@@ -88,6 +89,7 @@ export function Showcase({
 
   const data = draft ?? content;
   const { contact, plans } = data;
+  const labels = catalogLabels(data);
   const sections = data.sections.filter((s) => s.visible);
   const has = (id: SiteKey) => sections.some((s) => s.id === id);
   const whats = contact.whatsapp.replace(/\D/g, "");
@@ -183,7 +185,7 @@ export function Showcase({
       >
         <Content className="limit">
           <div className="intro">
-            {hero && <span className="tag">Gestionale per pizzerie</span>}
+            {hero && <span className="tag">Gestionale per pizzerie d’asporto e a domicilio</span>}
             {id === "ai" && <span className="tag">Grow</span>}
             <Heading>
               {accent < 0 ? (
@@ -458,7 +460,7 @@ export function Showcase({
               )}
               {has("capacity") && (
                 <MotionReveal delay={60} stagger>
-                  <CompletePlatformSection />
+                  <CompletePlatformSection labels={labels} />
                 </MotionReveal>
               )}
               {has("savings") && (
@@ -471,13 +473,14 @@ export function Showcase({
               {has("analytics") && (
                 <MotionReveal delay={60} stagger>
                   <AnalyticsGrowthSection
+                    labels={labels}
                     onRequestDemo={() => open("access", "analytics")}
                   />
                 </MotionReveal>
               )}
               {has("operations") && (
                 <MotionReveal delay={60} stagger>
-                  <IntelligentOrdersSection showCatalog={!!catalogSection} />
+                  <IntelligentOrdersSection labels={labels} showCatalog={!!catalogSection} />
                 </MotionReveal>
               )}
               {chains && (

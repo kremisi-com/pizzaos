@@ -142,19 +142,16 @@ const ECOSYSTEM_ITEMS: readonly EcosystemItem[] = [
   {
     icon: "analytics",
     category: "AI",
-    status: "Live nella demo",
+    status: "Prossimamente",
     title: "Analytics AI",
     description:
-      "Analizza vendite, domanda e comportamento dei clienti con insight automatici e suggerimenti operativi.",
+      "Analizza vendite, domanda e comportamento dei clienti con insight automatici.",
     features: [
       "Dashboard operativa",
       "Pattern di vendita",
-      "Forecasting domanda",
       "Transactional clustering",
-      "Suggerimenti AI",
       "Heatmap menu",
       "A/B test menu",
-      "Suggerimenti su promo e pricing",
     ],
   },
   {
@@ -163,14 +160,10 @@ const ECOSYSTEM_ITEMS: readonly EcosystemItem[] = [
     status: "Live nella demo",
     title: "Delivery & tracciamento",
     description:
-      "Gestisci consegne, rider, notifiche e tracciamento live con stato ordine sempre chiaro per il cliente.",
+      "Gestisci consegne, rider e notifiche.",
     features: [
       "Stato ordine chiaro",
       "Notifiche sugli ordini",
-      "Tracciamento live rider",
-      "Ottimizzazione consegne",
-      "Assegnazione rider automatica",
-      "Integrazione Deliveroo",
       "Tempi stimati per consegna",
     ],
   },
@@ -322,7 +315,7 @@ export function EcosystemSection({catalog}:{catalog?:SiteFeature[]}={}): ReactEl
               .toLowerCase()
               .replaceAll(" ", "-")
               .replaceAll("&", "e")}`;
-            const additionalFeatureCount = catalog?0:item.features.length;
+            const additionalFeatureCount = catalog || item.status === "Prossimamente" || item.status === "In roadmap" ? 0 : item.features.length;
             const additionalFeatureLabel = `+${additionalFeatureCount} funzioni incluse`;
             const statusClassName = getStatusClassName(item.status);
 

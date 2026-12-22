@@ -1,8 +1,10 @@
+import { defaultSiteContent } from "@pizzaos/domain";
+import { catalogLabels, type CatalogLabels } from "../catalog-labels";
 import Image from "next/image";
 import type { CSSProperties, ReactElement } from "react";
 import styles from "./analytics-growth-section.module.css";
 
-const FEATURE_STRIP = [
+const featureStrip = (labels: CatalogLabels) => [
   {
     icon: <TrendIcon />,
     title: "Analytics avanzate",
@@ -10,17 +12,17 @@ const FEATURE_STRIP = [
   },
   {
     icon: <SparkleIcon />,
-    title: "Suggerimenti AI · In arrivo con Complete",
-    text: "Suggerimenti automatici per massimizzare i profitti.",
+    title: labels.suggestions,
+    text: labels.suggestionText,
   },
   {
     icon: <CalendarIcon />,
-    title: "Trend di vendita · In arrivo con Grow",
+    title: labels.trends,
     text: "Segui l’andamento delle vendite nel tempo.",
   },
   {
     icon: <PieIcon />,
-    title: "Performance Menu · In arrivo con Complete",
+    title: labels.performance,
     text: "Scopri cosa piace davvero ai tuoi clienti.",
   },
   {
@@ -58,22 +60,10 @@ const TOP_PRODUCTS = [
 
 const INSIGHTS = [
   {
-    icon: <DoughIcon />,
-    title: "Hai troppo impasto Kamut",
-    meta: "Rimanenza prevista: 18 kg",
-    action: "Crea una promo automatica per ridurre gli sprechi.",
-  },
-  {
     icon: <UsersIcon />,
     title: "Questo cliente torna ogni venerdì",
     meta: "+126 clienti con questo comportamento",
     action: "Invia loro una notifica alle 18:00 di venerdì.",
-  },
-  {
-    icon: <BeerIcon />,
-    title: "Stasera vendi di più Margherita + Birra",
-    meta: "Probabilità di aumento fatturato: +23%",
-    action: "Suggeriamo di spingerlo con una promo.",
   },
   {
     icon: <GiftIcon />,
@@ -99,10 +89,12 @@ const NAV_ITEMS = [
 }[];
 
 interface AnalyticsGrowthSectionProps {
+  readonly labels?: CatalogLabels;
   readonly onRequestDemo: () => void;
 }
 
 export function AnalyticsGrowthSection({
+  labels = catalogLabels(defaultSiteContent),
   onRequestDemo,
 }: AnalyticsGrowthSectionProps): ReactElement {
   return (
@@ -126,15 +118,13 @@ export function AnalyticsGrowthSection({
         <p className={styles.subtitle}>
           PizzaOS trasforma i dati della tua pizzeria in informazioni chiare e
           azionabili.
-          <br />
-          Capisci, prevedi e agisci prima degli altri.
         </p>
 
         <div
           className={styles.featureStrip}
           aria-label="Funzionalità analytics"
         >
-          {FEATURE_STRIP.map((feature) => (
+          {featureStrip(labels).filter(feature => feature.title).map((feature) => (
             <article className={styles.featureItem} key={feature.title}>
               <span>{feature.icon}</span>
               <div>
@@ -147,7 +137,7 @@ export function AnalyticsGrowthSection({
 
         <div className={styles.dashboardGrid}>
           <DashboardMockup />
-          <InsightsPanel onRequestDemo={onRequestDemo} />
+          <InsightsPanel labels={labels} onRequestDemo={onRequestDemo} />
         </div>
       </div>
     </section>
@@ -298,12 +288,13 @@ function DashboardMockup(): ReactElement {
 }
 
 function InsightsPanel({
+  labels,
   onRequestDemo,
 }: AnalyticsGrowthSectionProps): ReactElement {
   return (
     <aside className={styles.insights}>
-      <h3>Insight AI per il tuo business · In arrivo con Complete</h3>
-      <div className={styles.insightList}>
+      {labels?.suggestions && <h3>{labels.suggestions}</h3>}
+      {labels?.suggestions && <div className={styles.insightList}>
         {INSIGHTS.map((insight) => (
           <article className={styles.insight} key={insight.title}>
             <span>{insight.icon}</span>
@@ -315,7 +306,7 @@ function InsightsPanel({
             <ArrowRightIcon />
           </article>
         ))}
-      </div>
+      </div>}
       <button type="button" onClick={onRequestDemo}>
         Prova la dashboard
         <ArrowIcon />
@@ -475,15 +466,6 @@ function CalendarTinyIcon(): ReactElement {
   );
 }
 
-function DoughIcon(): ReactElement {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 4v16M4 12h16M7 7l10 10M17 7 7 17" />
-    </svg>
-  );
-}
-
 function UsersIcon(): ReactElement {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -500,15 +482,6 @@ function UserIcon(): ReactElement {
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <circle cx="12" cy="8" r="4" />
       <path d="M4.5 20c1-4.6 3.5-6.9 7.5-6.9s6.5 2.3 7.5 6.9" />
-    </svg>
-  );
-}
-
-function BeerIcon(): ReactElement {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <rect x="6" y="7" width="10" height="13" rx="2" />
-      <path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16M8 7V5h6v2M9 11h4M9 15h4" />
     </svg>
   );
 }

@@ -62,6 +62,24 @@ test("la landing apre entrambi i POC dopo il modulo senza password", async ({
   }
 });
 
+test("la home pubblica i canoni visibili e distingue la lista d’attesa", async ({ page, context }) => {
+  await context.route(url => !url.hostname.endsWith(".localhost"), route => route.abort());
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`http://landing.localhost:${basePort + 3}`);
+  await expect(page.locator("#hero .tag")).toHaveText("Gestionale per pizzerie d’asporto e a domicilio");
+  await expect(page.locator("#margin-title")).toHaveText("Per pizzerie d’asporto e a domicilio.");
+  const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
+  const [, app] = JSON.parse(jsonLd ?? "[]");
+  expect(app.offers).toHaveLength(3);
+  for (const offer of app.offers) {
+    const card = page.locator("#pricing article").filter({ has: page.getByRole("heading", { name: offer.name, exact: true }) });
+    await expect(card).toContainText(offer.price.replace(".", ","));
+    await expect(card).toContainText(offer.availability.endsWith("/OutOfStock") ? "Lista d’attesa" : "Prova gratis");
+  }
+  await page.goto(`http://landing.localhost:${basePort + 3}/?preview=1`);
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
+});
+
 test("la hero copre la prima schermata con le immagini originali", async ({
   page,
   context,

@@ -1,6 +1,6 @@
 import { GoogleTag } from "../../../app/google-tag";
 import { MicrosoftClarity } from "../../../app/microsoft-clarity";
-import { createLandingJsonLd, landingSiteUrl } from "../../../app/seo";
+import { createLandingJsonLd } from "../../../app/seo";
 import Script from "next/script";
 import {
   IUBENDA_SCRIPT_SRC,
@@ -56,10 +56,10 @@ export function page(catalog: boolean, comparison = false) {
     const campaignQuery = Object.keys(utm).length
       ? "?" + new URLSearchParams(utm).toString()
       : "";
-    const jsonLd = createLandingJsonLd();
-    jsonLd[1].description = content.seo.description;
-    if (content.seo.image)
-      jsonLd[1].image = new URL(content.seo.image, landingSiteUrl).href;
+    const jsonLd = createLandingJsonLd(
+      content,
+      comparison ? "comparison" : catalog ? "catalog" : "home",
+    );
     return (
       <>
         <Showcase

@@ -1,3 +1,4 @@
+import type { SiteContent } from "@pizzaos/domain";
 import type { Metadata, MetadataRoute, Viewport } from "next";
 
 const defaultSiteUrl = "https://www.pizzaos.app";
@@ -191,7 +192,31 @@ export function createLandingManifest(): MetadataRoute.Manifest {
   };
 }
 
-export function createLandingJsonLd(): Record<string, unknown>[] {
+export function createLandingJsonLd(
+  { seo, plans, sections }: Pick<SiteContent, "seo" | "plans" | "sections">,
+  page: "home" | "catalog" | "comparison",
+) {
+  const showOffers = page === "home" && sections.some(s => s.id === "pricing" && s.visible);
+  const offers = plans.map(plan => {
+    const price = (plan.priceCents / 100).toFixed(2);
+    return {
+      "@type": "Offer",
+      name: plan.name,
+      url: new URL("/#pricing", landingSiteUrl).href,
+      price,
+      priceCurrency: "EUR",
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price,
+        priceCurrency: "EUR",
+        unitCode: "MON",
+        unitText: "mese per sede",
+      },
+      availability: plan.availability === "waitlist"
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock",
+    };
+  });
   return [
     {
       "@context": "https://schema.org",
@@ -199,7 +224,6 @@ export function createLandingJsonLd(): Record<string, unknown>[] {
       name: "PizzaOS",
       url: landingSiteUrl.toString(),
       logo: new URL("/brand/icon-color.svg", landingSiteUrl).toString(),
-      sameAs: [landingSiteUrl.toString()],
     },
     {
       "@context": "https://schema.org",
@@ -208,13 +232,10 @@ export function createLandingJsonLd(): Record<string, unknown>[] {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       inLanguage: "it-IT",
-      description: landingSeoDescription,
-      image: landingSocialImageUrl,
-      offers: {
-        "@type": "Offer",
-        priceCurrency: "EUR",
-        availability: "https://schema.org/InStock",
-      },
+      url: landingSiteUrl.href,
+      description: seo.description,
+      image: seo.image ? new URL(seo.image, landingSiteUrl).href : landingSocialImageUrl,
+      ...(showOffers && offers.length ? { offers } : {}),
       publisher: {
         "@type": "Organization",
         name: "PizzaOS",

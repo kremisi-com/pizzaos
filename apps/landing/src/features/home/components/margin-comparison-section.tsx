@@ -209,9 +209,9 @@ export function MarginComparisonSection(): ReactElement {
         >
             <div className={styles.inner}>
                 <h2 className={styles.title} id="margin-title">
-                    Dedicato esclusivamente
+                    Per pizzerie d’asporto{" "}
                     <br />
-                    <span>alle pizzerie a domicilio.</span>
+                    <span>e a domicilio.</span>
                 </h2>
 
                 <p className={styles.subtitle}>
