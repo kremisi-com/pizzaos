@@ -78,6 +78,44 @@ describe("Sentry reporter acceptance without network", () => {
     expect(JSON.stringify(calls[0])).toContain("payment.ts");
   });
 
+  it("groups recognized authentication errors across releases while distinguishing phases and causes", async () => {
+    const reporter = await createSentryReporter({ SENTRY_DSN: "https://private-key@example.invalid/1" });
+    const base = event({ operation: "authentication", provider: "authjs", authPhase: "session", error: { type: "AdapterError", frames: [{ file: "index.mjs", line: 42, column: 8 }], cause: { type: "Error", code: "42P01", frames: [] } } });
+    reporter.capture(base);
+    reporter.capture({ ...base, release: "release-2", error: { ...base.error!, frames: [{ file: "index.mjs", line: 84, column: 8 }] } });
+    reporter.capture({ ...base, authPhase: "callback" });
+    reporter.capture({ ...base, error: { ...base.error!, cause: { type: "Error", code: "42501", frames: [] } } });
+    const fingerprints = sdk.captureEvent.mock.calls.map(([value]) => (value as { fingerprint: string[] }).fingerprint);
+    expect(fingerprints[0]).toEqual(fingerprints[1]);
+    expect(fingerprints[0]).not.toEqual(fingerprints[2]);
+    expect(fingerprints[0]).not.toEqual(fingerprints[3]);
+    expect(sdk.captureEvent.mock.calls[0]?.[0]).toMatchObject({ tags: { auth_phase: "session", auth_error_type: "AdapterError" } });
+  });
+
+  it("distinguishes unknown authentication errors by phase and frame", async () => {
+    const reporter = await createSentryReporter({ SENTRY_DSN: "https://private-key@example.invalid/1" });
+    const base = event({ operation: "authentication", provider: "authjs", authPhase: "session" });
+    reporter.capture(base);
+    reporter.capture({ ...base, authPhase: "callback" });
+    reporter.capture({ ...base, error: { type: "Error", frames: [{ file: "index.mjs", line: 84, column: 8 }] } });
+    const fingerprints = sdk.captureEvent.mock.calls.map(([value]) => (value as { fingerprint: string[] }).fingerprint);
+    expect(new Set(fingerprints.map(value => JSON.stringify(value))).size).toBe(3);
+  });
+
+  it("revalidates authentication phase and wrapped cause at the final SDK boundary", async () => {
+    const reporter = await createSentryReporter({ SENTRY_DSN: "https://private-key@example.invalid/1" });
+    reporter.capture(event({ operation: "authentication", provider: "authjs", authPhase: "callback", error: { type: "AdapterError", frames: [], cause: { type: "Error", code: "42P01", frames: [] } } }));
+    const captured = sdk.captureEvent.mock.calls[0]?.[0];
+    const options = sdk.init.mock.calls[0]?.[0];
+    if (!captured || typeof captured !== "object" || !("extra" in captured) || !captured.extra || typeof captured.extra !== "object" || !options || typeof options !== "object" || !("beforeSend" in options) || typeof options.beforeSend !== "function") throw new Error("Missing Sentry boundary");
+    const safe: unknown = await options.beforeSend(captured, {});
+    expect(safe).toMatchObject({ tags: { auth_phase: "callback", auth_error_type: "AdapterError" }, extra: { error: { cause: { code: "42P01" } } } });
+    const contaminated = { ...captured, extra: { ...captured.extra, authPhase: "private-token", headers: { authorization: "private-token" } } };
+    const filtered: unknown = await options.beforeSend(contaminated, {});
+    expect(JSON.stringify(filtered)).not.toContain("private-token");
+    expect(filtered).not.toHaveProperty("tags.auth_phase");
+  });
+
   it("does not send expected user errors", async () => {
     const reporter = await createSentryReporter({ SENTRY_DSN: "https://private-key@example.invalid/1" });
     reporter.capture(event({ category: "expected", code: "invalid_input" }));

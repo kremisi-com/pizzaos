@@ -2,6 +2,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { Writable } from "node:stream";
+import { AdapterError, SessionTokenError, UnknownAction } from "@auth/core/errors";
 import {
   classifyFailure,
   createDiagnostics,
@@ -90,6 +91,45 @@ describe("diagnostics public failure classification", () => {
 });
 
 describe("sanitized diagnostic reporting", () => {
+  it("retains Auth.js error type, bounded phase and wrapped original cause without private metadata", () => {
+    const { diagnostics, events, lines } = fixture();
+    const cause = Object.assign(new Error("private-database-message\n    at /private-customer-token.js:1:2"), { code: "42P01" });
+    const error = new AdapterError("private-adapter", { cause: { err: cause, method: "private-method", args: ["private-token"] } });
+    diagnostics.report(error, { operation: "authentication", provider: "authjs", authPhase: "session-lookup" });
+    expect(events[0]).toMatchObject({ authPhase: "session-lookup", error: { type: "AdapterError", cause: { type: "Error", code: "42P01" } } });
+    expect(JSON.stringify({ events, lines })).not.toContain("private-");
+    diagnostics.report(new UnknownAction("private-route"), { operation: "authentication", provider: "authjs", requestId: "next", authPhase: "unknown" });
+    expect(events[1]).toMatchObject({ authPhase: "unknown", error: { type: "UnknownAction" } });
+    expect(JSON.stringify({ events, lines })).not.toContain("private-");
+  });
+
+  it("does not reinterpret Auth.js wrapper metadata as safe nested frames", () => {
+    const { diagnostics, events, lines } = fixture();
+    const error = Object.assign(new UnknownAction("private-route"), { cause: { type: "AdapterError", frames: [{ file: "private-token.js", line: 42, column: 8 }] }, frames: [{ file: "private-token.js", line: 42, column: 8 }] });
+    diagnostics.report(error, { operation: "authentication", provider: "authjs", authPhase: "unknown" });
+    expect(events[0]?.error?.cause).toBeUndefined();
+    expect(JSON.stringify({ events, lines })).not.toContain("private-");
+  });
+
+  it("does not trust arbitrary metadata on a provider error nested inside Auth.js", () => {
+    const { diagnostics, events, lines } = fixture();
+    const provider = new Error("provider error", { cause: { code: "42P01", frames: [{ file: "private-token.js", line: 42, column: 8 }], stack: "Error\n    at /private-token.js:42:8" } });
+    const error = new AdapterError("adapter error", { cause: { err: provider } });
+    diagnostics.report(error, { operation: "authentication", provider: "authjs", authPhase: "session" });
+    expect(events[0]?.error?.cause?.cause).toEqual({ type: "Error", code: "42P01", frames: [] });
+    expect(JSON.stringify({ events, lines })).not.toContain("private-");
+  });
+
+  it("keeps distinct authentication failures in one request while suppressing identical repeats", () => {
+    const { diagnostics, events } = fixture();
+    const context = { operation: "authentication", provider: "authjs", authPhase: "session-lookup", requestId: "same-request" } as const;
+    const cause = new Error("private-database-message");
+    diagnostics.report(new AdapterError("private-adapter", { cause: { err: cause } }), context);
+    diagnostics.report(new SessionTokenError("private-session", { cause: { err: cause } }), context);
+    diagnostics.report(new AdapterError("private-adapter", { cause: { err: cause } }), context);
+    expect(events.map(event => event.error?.type)).toEqual(["AdapterError", "SessionTokenError"]);
+  });
+
   it("retains the allowed PostgreSQL quota code for diagnostics without retaining provider messages", () => {
     const { diagnostics, events, lines } = fixture();
     diagnostics.report(Object.assign(new Error("private provider quota details"), { code: "53000" }), { operation: "database_connect", provider: "neon" });

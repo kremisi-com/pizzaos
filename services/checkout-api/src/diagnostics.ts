@@ -6,7 +6,7 @@ export interface DiagnosticContext {
   operation: string; code?: string; category?: FailureCategory;
   requestId?: string; route?: string; method?: string; statusCode?: number; durationMs?: number;
   orderId?: string; storeId?: string; additionId?: string; jobId?: string; emailId?: string;
-  provider?: string; attempts?: number;
+  provider?: string; attempts?: number; authPhase?: AuthDiagnosticPhase;
 }
 interface SafeError { type: string; code?: string; frames: { file: string; line: number; column: number }[]; cause?: SafeError; }
 export interface DiagnosticEvent extends DiagnosticContext {
@@ -55,22 +55,48 @@ export function classifyFailure(error: unknown): { statusCode: number; code: str
   }
   return { statusCode: 500, code: "internal_error", message: "Si è verificato un errore. Riprova il recupero dell’operazione.", category: "unexpected" };
 }
+export const authDiagnosticPhases = ["callback", "csrf", "error", "providers", "session", "signin", "signout", "verify-request", "webauthn-options", "session-lookup", "unknown"] as const;
+export type AuthDiagnosticPhase = typeof authDiagnosticPhases[number];
+const authErrorTypes = new Set([
+  "AuthError", "AdapterError", "AccessDenied", "CallbackRouteError", "ErrorPageLoop", "EventError", "InvalidCallbackUrl", "CredentialsSignin",
+  "InvalidEndpoints", "InvalidCheck", "JWTSessionError", "MissingAdapter", "MissingAdapterMethods", "MissingAuthorize", "MissingSecret",
+  "OAuthAccountNotLinked", "OAuthCallbackError", "OAuthProfileParseError", "SessionTokenError", "OAuthSignInError", "EmailSignInError",
+  "SignOutError", "UnknownAction", "UnsupportedStrategy", "InvalidProvider", "UntrustedHost", "Verification", "MissingCSRF",
+  "DuplicateConditionalUI", "MissingWebAuthnAutocomplete", "WebAuthnVerificationError", "AccountNotLinked", "ExperimentalFeatureNotEnabled",
+]);
+export function isAuthErrorType(value: unknown): value is string {
+  return typeof value === "string" && authErrorTypes.has(value);
+}
+/** Shared identity for grouping and process-local suppression, using sanitized fields only. */
+export function authDiagnosticIdentity(event: DiagnosticEvent): string[] | undefined {
+  if (event.operation !== "authentication" || event.provider !== "authjs") return undefined;
+  const error = event.error;
+  const identity = ["authjs", error?.type ?? "Error", event.authPhase ?? "unknown", event.code];
+  if (!isAuthErrorType(error?.type)) return [...identity, event.route ?? "background", error?.frames[0] ? `${error.frames[0].file}:${error.frames[0].line}` : "unknown"];
+  return [...identity, error?.cause?.type ?? "none", error?.cause?.code ?? "none",
+    error?.cause?.cause?.type ?? "none", error?.cause?.cause?.code ?? "none"];
+}
 const errorTypes = new Set(["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "OrderingError", "GroupOrderingError", "DeliveryError", "PilotAnalyticsError", "StripeConnectionError", "StripeAPIError", "StripeRateLimitError", "StripeCardError", "StripeInvalidRequestError"]);
 const categories = new Set<unknown>(["expected", "dependency", "unexpected", "operational"]);
 function token(value: unknown, fallback = "unknown"): string {
   return typeof value === "string" && /^[a-zA-Z0-9_.-]{1,100}$/.test(value) ? value : fallback;
 }
 /** Keep locations, never exception messages, absolute paths, source text or function arguments. */
-function safeError(value: unknown, depth = 0, seen = new Set<unknown>()): SafeError {
+function safeError(value: unknown, depth = 0, seen = new Set<unknown>(), allowNormalizedFrames = true): SafeError {
   const source = object(value);
-  const type = [source.type, source.name].find(name => typeof name === "string" && errorTypes.has(name));
+  const type = [source.type, source.name].find(name => typeof name === "string" && (errorTypes.has(name) || isAuthErrorType(name)));
   const frames: SafeError["frames"] = [];
-  if (typeof source.stack === "string") for (const line of source.stack.split("\n").slice(1, 25)) {
+  const stack = (value instanceof Error || allowNormalizedFrames) && typeof source.stack === "string" ? source.stack : "";
+  const message = typeof source.message === "string" ? source.message : "";
+  const header = `${typeof source.name === "string" ? source.name : "Error"}: ${message}`;
+  // Multiline messages can imitate stack frames. Extract frames only after the actual header.
+  const stackBody = stack.startsWith(header) ? stack.slice(header.length) : message.includes("\n") ? "" : stack.split("\n").slice(1).join("\n");
+  for (const line of stackBody.split("\n").slice(0, 24)) {
     const match = line.match(/(?:^\s+at\s+.*[(/\\]|^\s+at\s+)([a-zA-Z0-9_.-]+\.(?:[cm]?js|tsx?)):(\d+):(\d+)\)?\s*$/);
     if (match) frames.push({ file: match[1], line: Number(match[2]), column: Number(match[3]) });
   }
   // Refilter already normalized diagnostics passed to logger or Sentry.
-  if (Array.isArray(source.frames)) for (const entry of source.frames.slice(0, 24)) {
+  if (allowNormalizedFrames && !(value instanceof Error) && Array.isArray(source.frames)) for (const entry of source.frames.slice(0, 24)) {
     const frame = object(entry);
     if (typeof frame.file === "string" && /^[a-zA-Z0-9_.-]+\.(?:[cm]?js|tsx?)$/.test(frame.file) && Number.isSafeInteger(frame.line) && Number.isSafeInteger(frame.column)) {
       frames.push({ file: frame.file, line: Number(frame.line), column: Number(frame.column) });
@@ -79,7 +105,12 @@ function safeError(value: unknown, depth = 0, seen = new Set<unknown>()): SafeEr
   const result: SafeError = { type: typeof type === "string" ? type : "Error", frames };
   if (typeof source.code === "string" && diagnosticCodes.has(source.code)) result.code = source.code;
   seen.add(value);
-  if (depth < 2 && source.cause !== undefined && !seen.has(source.cause)) result.cause = safeError(source.cause, depth + 1, seen);
+  // Auth.js wraps the original exception under cause.err; discard all other wrapper metadata.
+  const wrapped = object(source.cause).err;
+  const cause = isAuthErrorType(type) && value instanceof Error && !(source.cause instanceof Error)
+    ? wrapped instanceof Error ? wrapped : undefined
+    : source.cause;
+  if (depth < 2 && cause !== undefined && !seen.has(cause)) result.cause = safeError(cause, depth + 1, seen, allowNormalizedFrames && !(value instanceof Error));
   return result;
 }
 /** Explicit field allowlist, also used for child logger bindings and reporter envelopes. */
@@ -95,6 +126,7 @@ export function sanitizeDiagnostic(value: unknown): Record<string, unknown> {
   }
   if (result.requestId === undefined && source.reqId !== undefined) result.requestId = token(source.reqId);
   if (categories.has(source.category)) result.category = source.category;
+  if (authDiagnosticPhases.some(phase => phase === source.authPhase)) result.authPhase = source.authPhase;
   if (typeof source.route === "string" && /^\/[a-zA-Z0-9_/:.*-]*$/.test(source.route) && source.route.length <= 250) result.route = source.route;
   if (["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(String(source.method))) result.method = source.method;
   for (const key of ["statusCode", "durationMs", "attempts", "suppressed"]) if (typeof source[key] === "number" && Number.isFinite(source[key]) && source[key] >= 0) result[key] = source[key];
@@ -143,7 +175,7 @@ export function createDiagnostics(options: {
       const event = { ...sanitizeDiagnostic({ ...context.getStore(), ...input }),
         operation: token(input.operation), code: token(input.code, failure.code), category: categories.has(input.category) ? input.category! : failure.category,
         environment, release, error: safeError(error) } as DiagnosticEvent;
-      const key = JSON.stringify([event.operation, event.code, event.category, event.orderId, event.additionId, event.emailId, event.requestId]);
+      const key = JSON.stringify([event.operation, event.code, event.category, event.orderId, event.additionId, event.emailId, event.requestId, authDiagnosticIdentity(event)]);
       const previous = repeats.get(key); const instant = now();
       if (previous && instant - previous.at < windowMs) { previous.suppressed++; return; }
       if (previous) { event.suppressed = previous.suppressed; repeats.delete(key); }
