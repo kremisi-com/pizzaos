@@ -1,5 +1,5 @@
 import type { DiagnosticEvent, DiagnosticReporter } from "./diagnostics";
-import { createDiagnostics, sanitizeDiagnostic } from "./diagnostics";
+import { authDiagnosticIdentity, createDiagnostics, isAuthErrorType, sanitizeDiagnostic } from "./diagnostics";
 
 /** Explicit capture only: automatic HTTP instrumentation could collect secrets before filtering. */
 export async function createSentryReporter(env: Record<string, string | undefined> = process.env): Promise<DiagnosticReporter> {
@@ -12,16 +12,20 @@ export async function createSentryReporter(env: Record<string, string | undefine
     const envelope = (event: DiagnosticEvent) => {
       const safe = sanitizeDiagnostic(event);
       const normalized = safe as unknown as DiagnosticEvent;
+      const authError = normalized.operation === "authentication" && normalized.provider === "authjs" && isAuthErrorType(normalized.error?.type);
+      const fingerprint = authDiagnosticIdentity(normalized) ?? [String(safe.operation), String(safe.code), String(safe.route ?? "background"), normalized.error?.type ?? "Error",
+        normalized.error?.frames[0] ? `${normalized.error.frames[0].file}:${normalized.error.frames[0].line}` : "unknown"];
       return {
         platform: "node",
         level: event.category === "dependency" ? "warning" as const : "error" as const,
         message: "Errore backend PizzaOS", environment: String(safe.environment ?? "production"), release: String(safe.release ?? "local"),
-        fingerprint: [String(safe.operation), String(safe.code), String(safe.route ?? "background"), normalized.error?.type ?? "Error",
-          normalized.error?.frames[0] ? `${normalized.error.frames[0].file}:${normalized.error.frames[0].line}` : "unknown"],
+        fingerprint,
         exception: normalized.error ? { values: [{ type: normalized.error.type, value: "Errore backend",
           stacktrace: { frames: normalized.error.frames.map(frame => ({ filename: frame.file, lineno: frame.line, colno: frame.column,
             in_app: /\.tsx?$/.test(frame.file) })).reverse() } }] } : undefined,
-        tags: { operation: String(safe.operation), code: String(safe.code), category: String(safe.category) },
+        tags: { operation: String(safe.operation), code: String(safe.code), category: String(safe.category),
+          ...(normalized.operation === "authentication" && normalized.authPhase ? { auth_phase: normalized.authPhase } : {}),
+          ...(authError ? { auth_error_type: normalized.error?.type } : {}) },
         extra: safe,
       };
     };

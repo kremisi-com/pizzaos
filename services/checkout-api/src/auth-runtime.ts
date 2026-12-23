@@ -1,5 +1,6 @@
 import { Auth, type AuthConfig } from "@auth/core";
 import Google from "@auth/core/providers/google";
+import { UnknownAction } from "@auth/core/errors";
 import Nodemailer from "@auth/core/providers/nodemailer";
 import PostgresAdapter from "@auth/pg-adapter";
 import { createTransport } from "nodemailer";
@@ -8,7 +9,7 @@ import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { IndividualActor } from "@pizzaos/domain";
 import { createDemoAccess, DEMO_EMAIL } from "./demo-access";
-import type { Diagnostics } from "./diagnostics";
+import { authDiagnosticPhases, type AuthDiagnosticPhase, type Diagnostics } from "./diagnostics";
 import { orderingSubdomainForOrigin } from "./ordering-sites";
 
 export interface OrderingAuthOptions {
@@ -58,7 +59,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       (!options.orderingAuthOrigin && !/^(?:admin|rider)\./.test(new URL(origin).hostname) &&
         !/^http:\/\/(?:127\.0\.0\.1|localhost):3002$/.test(origin));
   }
-  function config(origin: string, requireAdult = customerOrigin(origin)): AuthConfig {
+  function config(origin: string, authPhase: AuthDiagnosticPhase, requireAdult = customerOrigin(origin), expectedSigninRejection = false): AuthConfig {
     const customer = customerOrigin(origin);
     const guardedAdapter: NonNullable<AuthConfig["adapter"]> = {
       ...adapter,
@@ -103,8 +104,12 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
         async session({ session, user }) { return { ...session, user: { ...session.user, id: String(user.id) } }; }
       },
       logger: {
-        error(error) { options.diagnostics?.report(error, { operation: "authentication", provider: "authjs" }); },
-        warn() { options.diagnostics?.record("authentication_warning", { operation: "authentication", provider: "authjs" }); }
+        error(error) {
+          const expected = expectedSigninRejection && error instanceof UnknownAction;
+          options.diagnostics?.report(error, { operation: "authentication", provider: "authjs", authPhase,
+            ...(expected ? { code: "auth_signin_method_not_allowed", category: "expected" } : {}) });
+        },
+        warn() { options.diagnostics?.record("authentication_warning", { operation: "authentication", provider: "authjs", authPhase }); }
       }
     };
   }
@@ -175,7 +180,13 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       if (demoResponse) return demoResponse;
       if (new URL(webRequest.url).pathname === "/api/pilot/auth/session" && demo.isActive(headers.get("cookie") ?? "", origin)) return Response.json(null, { headers: { "cache-control": "no-store" } });
       const endingSession = path === "/api/pilot/auth/signout" && request.method === "POST" ? sessionId(request) : "";
-      const response = await Auth(webRequest, config(origin));
+      const segments = path.startsWith("/api/pilot/auth/") ? path.slice("/api/pilot/auth/".length).split("/").filter(Boolean) : [];
+      const [action] = segments;
+      const validAction = segments.length === 1 || segments.length === 2 && ["signin", "callback", "webauthn-options"].includes(action ?? "");
+      const authPhase = validAction ? authDiagnosticPhases.find(phase => phase !== "session-lookup" && phase === action) ?? "unknown" : "unknown";
+      // Provider sign-in endpoints require POST; Auth.js rejects a GET with UnknownAction.
+      const expectedSigninRejection = request.method === "GET" && /^\/api\/pilot\/auth\/signin\/(?:google|nodemailer)\/?$/.test(path);
+      const response = await Auth(webRequest, config(origin, authPhase, customerOrigin(origin), expectedSigninRejection));
       if (endingSession && response.status < 400 && response.headers.getSetCookie().some(value => /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?=;/.test(value))) await options.onSessionEnded?.(endingSession);
       const output = new Headers(response.headers);
       output.set("cache-control", "no-store");
@@ -187,7 +198,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       if (!tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin)) throw Object.assign(new Error("La demo non può accedere alle operazioni reali."), { statusCode: 403, code: "demo_session" });
       const route = request.routeOptions?.url ?? "";
       const purchase = /^\/v1\/pilot\/(checkouts|groups|orders\/:id\/additions)(?:\/|$)/.test(route);
-      const response = await Auth(new Request(`${origin}/api/pilot/auth/session`, { headers: { cookie: typeof request.headers.cookie === "string" ? request.headers.cookie : "" } }), config(origin, purchase || customerOrigin(origin)));
+      const response = await Auth(new Request(`${origin}/api/pilot/auth/session`, { headers: { cookie: typeof request.headers.cookie === "string" ? request.headers.cookie : "" } }), config(origin, "session-lookup", purchase || customerOrigin(origin)));
       const session: unknown = await response.json();
       if (!session || typeof session !== "object" || !("user" in session)) return null;
       const user = session.user;

@@ -50,3 +50,7 @@ Vedere [contratto, esclusioni e revoca](../../design/2026-12-21-sentry/design.md
 Consultare [la procedura](../../../scripts/coordinator/README.md) per autorizzazioni
 e recupero. Test locali in agent-runs.contract.test.ts, sentry.test.tsx e
 scripts/sentry-gate.test.mjs. Verifiche online distinte dalla copertura locale.
+
+Gli errori di autenticazione riconosciuti conservano tipo Auth.js, fase normalizzata e causa interna sanitizzata. Il raggruppamento è stabile tra release per questa identità diagnostica, senza includere percorso libero, cookie, account o messaggi. Gli errori di tipo ignoto mantengono il raggruppamento per frame. Le prove locali sono nei test diagnostics e sentry-reporter; il collaudo del pilota resta distinto.
+
+Le richieste GET ai due endpoint POST di avvio accesso Google/Nodemailer che Auth.js rifiuta con `UnknownAction` producono una diagnostica informativa, conservando la risposta 302. Altri tipi di errore e altri percorsi non sono esclusi. La prova locale usa Auth.js reale senza contattare i provider.

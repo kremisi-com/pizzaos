@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server, type Socket } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
-import type { FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import type { OrderingService } from "./ordering-contract";
 import { createOrderingAuth } from "./auth-runtime";
 import { buildOrderingApp } from "./http-app";
+import { createDiagnostics, type DiagnosticEvent } from "./diagnostics";
 
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL;
 if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test") throw new Error("Auth tests require the dedicated pizzaos_individual_test database.");
@@ -33,6 +34,38 @@ class CookieJar {
   }
   get header(): string { return [...this.values].map(([name, value]) => `${name}=${value}`).join("; "); }
 }
+
+describe("Auth.js diagnostics without external providers", () => {
+  it("captures malformed actions and two distinct session failures through the normal runtime", async () => {
+    const events: DiagnosticEvent[] = [];
+    const lines: string[] = [];
+    const diagnostics = createDiagnostics({ stream: { write(line) { lines.push(line); } }, reporter: { capture(event) { events.push(event); }, async flush() {} } });
+    const pool = new Pool();
+    vi.spyOn(pool, "query").mockRejectedValue(Object.assign(new Error("private-db-detail"), { code: "42P01" }));
+    const auth = createOrderingAuth({ pool, diagnostics, secret: "local-test-auth-secret-at-least-thirty-two-characters", proxySecret,
+      origins: [origin, ...staffOrigins], googleClientId: "local-test-google-client", googleClientSecret: "local-test-google-secret", smtpUrl: "smtp://localhost", emailFrom: "test@example.invalid" });
+    const app = Fastify();
+    app.get("/api/pilot/auth/*", async request => diagnostics.run({ operation: "http", requestId: request.id }, async () => {
+      const response = await auth.authHandler(request); return { status: response.status };
+    }));
+    try {
+      for (const provider of ["google", "nodemailer"]) {
+        const result = await app.inject({ method: "GET", url: `/api/pilot/auth/signin/${provider}`, headers: proxyHeaders(staffOrigins[0]!) });
+        expect(result.json()).toEqual({ status: 302 });
+      }
+      expect(events).toHaveLength(0);
+      expect(lines.filter(line => line.includes('"code":"auth_signin_method_not_allowed"'))).toHaveLength(2);
+      await app.inject({ method: "GET", url: "/api/pilot/auth/session/private-segment", headers: proxyHeaders(staffOrigins[0]!) });
+      await app.inject({ method: "GET", url: "/api/pilot/auth/session", headers: { ...proxyHeaders(staffOrigins[0]!), cookie: "__Secure-authjs.session-token=private-cookie" } });
+      expect(events).toEqual(expect.arrayContaining([
+        expect.objectContaining({ authPhase: "unknown", error: expect.objectContaining({ type: "UnknownAction" }) }),
+        expect.objectContaining({ authPhase: "session", error: expect.objectContaining({ type: "AdapterError", cause: expect.objectContaining({ code: "42P01" }) }) }),
+        expect.objectContaining({ authPhase: "session", error: expect.objectContaining({ type: "SessionTokenError" }) }),
+      ]));
+      expect(JSON.stringify(events)).not.toContain("private-");
+    } finally { await app.close(); await pool.end(); }
+  });
+});
 
 describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
   let pool: Pool;

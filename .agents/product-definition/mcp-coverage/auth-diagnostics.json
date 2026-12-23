@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Diagnostica Auth.js",
+      "tools": [],
+      "coverage": "deferred",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "6426466957fe33b908a45f2dd81ee0d756bdf452d847d71abf32a53f72838fd4"
+        },
+        {
+          "path": "services/checkout-api/src/sentry-reporter.ts",
+          "digest": "c3f7f5ba1962f28879a769d6f972defc0fa34bcd3505f695ebf9c220d1944591"
+        },
+        {
+          "path": "services/checkout-api/src/diagnostics.ts",
+          "digest": "b5185caaabac5af10d745c8c98fc6f2d1f3a182077eb37a0bbf0cd1dc57bc8a9"
+        }
+      ],
+      "reason": "Diagnostica riservata al responsabile tecnico tramite Sentry e log; nessuna operazione di prodotto MCP."
+    }
+  ]
+}
