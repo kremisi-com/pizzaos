@@ -5,9 +5,9 @@ import { OrderingError } from "../ordering-service";
 
 const text = z.string().trim().min(1).max(2000);
 export const agent = z.enum(["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]);
-const task = z.strictObject({
+export const task = z.strictObject({
   id: z.string().regex(/^T\d+$/), title: text, owner: agent, collaborators: z.array(agent),
-  priority: z.enum(["P0", "P1", "P2", "P3"]), criterion: text, dependencies: text,
+  priority: z.enum(["P0", "P1", "P2", "P3", "Futuro"]), criterion: text, dependencies: text,
   status: z.enum(["Da decidere", "In corso", "Da avviare", "Completata", "Condizionale"])
 });
 export const reportContent = z.strictObject({

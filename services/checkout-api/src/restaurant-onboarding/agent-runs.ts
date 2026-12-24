@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { AgentRun, IndividualActor } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { OrderingError } from "../ordering-service";
-import { agent, reportContent } from "./agent-reports";
+import { agent, reportContent, task } from "./agent-reports";
 
 const text = z.string().trim().min(1).max(2000);
 export const outcome = z.union([
@@ -60,6 +62,58 @@ export function agentRun(pool: Pool, actor: IndividualActor, expectedId?: string
 }
 
 type Publisher = { digest: string; emails: string[] };
+
+const sheetTask = task.extend({
+  id: z.string().regex(/^T(?:\d{3}|[1-9]\d{3,})$/).refine(id => id !== "T000"),
+  priority: z.enum(["P0", "P1", "Futuro"])
+}).refine(item => new Set([item.owner, ...item.collaborators]).size === item.collaborators.length + 1
+  && ![item.title, item.criterion, item.dependencies].some(value =>
+    /\S+@\S+\.\S+|(?:sk-|Bearer |postgres(?:ql)?:\/\/)\S+|[a-f0-9]{64}/i.test(value)));
+export const roadmapInput = z.strictObject({
+  expected: z.string().regex(/^[a-f0-9]{64}$/),
+  modifiedAt: z.iso.datetime({ precision: 3 }),
+  tasks: z.array(sheetTask).min(77)
+});
+
+export function roadmap(pool: Pool, publisher: Publisher, input?: z.infer<typeof roadmapInput>) {
+  return transaction(pool, publisher, async db => {
+    const { rows: [base] } = await db.query<{ content: unknown; stamp: string; captured: Date }>(
+      "SELECT content, captured_at::text AS stamp, GREATEST(date_trunc('milliseconds',clock_timestamp())," +
+      "date_trunc('milliseconds',captured_at)+interval '1 millisecond') AS captured " +
+      "FROM pizzaos_agent_reports ORDER BY captured_at DESC LIMIT 1");
+    if (!base) throw new OrderingError("service_unavailable", "Rapporto non disponibile.");
+    const report = reportContent.parse(base.content);
+    const { rows: [source] } = await db.query<{ modified: Date | null }>(
+      "SELECT max(modified_at) AS modified FROM pizzaos_agent_roadmap_versions");
+    const modifiedAt = source.modified?.toISOString();
+    const version = createHash("sha256").update(JSON.stringify([base.stamp, base.content, modifiedAt])).digest("hex");
+    if (!input) return { version, tasks: report.tasks, modifiedAt };
+    const ids = new Set(input.tasks.map(item => item.id));
+    const required = Array.from({ length: 77 }, (_, i) => "T" + String(i + 1).padStart(3, "0"));
+    if (ids.size !== input.tasks.length || required.some(id => !ids.has(id))
+      || report.tasks.some(item => !ids.has(item.id))
+      || input.tasks.some(item => item.dependencies.match(/T\d+/g)?.some(id => !ids.has(id) || id === item.id))) {
+      return { state: "invalid" };
+    }
+    const assignments = new Map(report.tasks.map(item => [item.id, item]));
+    const tasks = input.tasks.map(item => {
+      const current = assignments.get(item.id);
+      return current ? { ...item, owner: current.owner, collaborators: current.collaborators } : item;
+    });
+    const unchanged = isDeepStrictEqual(tasks, report.tasks);
+    if (unchanged && input.modifiedAt === modifiedAt) return { state: "confirmed" };
+    if (version !== input.expected || (modifiedAt && input.modifiedAt <= modifiedAt)
+      || Date.parse(input.modifiedAt) > base.captured.getTime()) return { state: "conflict" };
+    if ((await latest(db))?.status === "running") return { state: "busy" };
+    await db.query("INSERT INTO pizzaos_agent_roadmap_versions VALUES ($1)", [input.modifiedAt]);
+    if (!unchanged) {
+      const next = reportContent.parse({ ...report, tasks });
+      await db.query("INSERT INTO pizzaos_agent_reports VALUES ($1,$2)", [base.captured, next]);
+    }
+    return { state: "confirmed" };
+  });
+}
+
 export function claim(pool: Pool, publisher: Publisher, attempt: string) {
   return transaction(pool, publisher, async db => {
     const existing = await db.query<{ active: boolean }>(

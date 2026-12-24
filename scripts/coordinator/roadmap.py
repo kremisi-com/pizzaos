@@ -1,0 +1,68 @@
+"""Transfer a verified Sheets projection through the installed private publisher."""
+from http.client import HTTPException
+import json
+from pathlib import Path
+import runpy
+import sys
+
+
+def project(payload, current):
+    if set(payload) != {"expected", "modifiedAt", "total", "rows", "assignments"}:
+        raise ValueError()
+    if len(payload["rows"]) != payload["total"] or payload["total"] < 77:
+        raise ValueError()
+    known = {task["id"]: task for task in current["tasks"]}
+    tasks = []
+    added = set()
+    for row in payload["rows"]:
+        if not isinstance(row, list) or not all(isinstance(s, str) and s.strip() for s in row):
+            raise ValueError()
+        key, priority, title, criterion, dependencies, status = (s.strip() for s in row)
+        if key in known:
+            owner, collaborators = known[key]["owner"], known[key]["collaborators"]
+        else:
+            added.add(key)
+            owner, *collaborators = payload["assignments"][key]
+        tasks.append(dict(id=key, priority=priority, title=title, criterion=criterion,
+                          dependencies=dependencies, status=status, owner=owner, collaborators=collaborators))
+    ids = {task["id"] for task in tasks}
+    if len(ids) != len(tasks) or not known.keys() <= ids or added != payload["assignments"].keys():
+        raise ValueError()
+    return tasks
+
+
+def transfer(rpc, payload):
+    current = rpc("agents_roadmap_read")
+    if payload is None:
+        return dict(version=current["version"], ids=[task["id"] for task in current["tasks"]])
+    if current["version"] != payload["expected"]:
+        raise ValueError()
+    tasks = project(payload, current)
+    if current["tasks"] != tasks or current.get("modifiedAt") != payload["modifiedAt"]:
+        try:
+            result = rpc("agents_roadmap_sync", expected=payload["expected"],
+                         modifiedAt=payload["modifiedAt"], tasks=tasks)
+        except (OSError, ValueError, KeyError, HTTPException):
+            result = None
+        if result is not None and result["state"] != "confirmed":
+            raise ValueError()
+        current = rpc("agents_roadmap_read")
+        if current["tasks"] != tasks or current.get("modifiedAt") != payload["modifiedAt"]:
+            raise ValueError()
+    return dict(state="confirmed", total=len(tasks), version=current["version"])
+
+
+if __name__ == "__main__":
+    try:
+        publisher = runpy.run_path(str(Path(__file__).with_name("runner.py")))["rpc"]
+        if sys.argv[1:] == ["read"]:
+            data = None
+        elif sys.argv[1:] == ["sync"]:
+            data = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+            if not isinstance(data, dict):
+                raise ValueError()
+        else:
+            raise ValueError()
+        print(json.dumps(transfer(publisher, data)))
+    except Exception:
+        sys.exit("Sincronizzazione non confermata. Rileggere registro e foglio.")

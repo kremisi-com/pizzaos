@@ -4,6 +4,12 @@ Decisione D73. Attori: cliente/operatore che riceve un errore, responsabile tecn
 
 ## Percorso e risultato
 
+Nel collaudo il referente della sede gestisce clienti, stop, riapertura e
+rimborsi. Andrea segue gli avvisi tecnici via email durante il servizio.
+Un esito incerto impone la riconciliazione prima di ogni nuovo tentativo.
+Seguire la [procedura T023](../../../services/checkout-api/pilot-operations.md#t023).
+Prima dell'uso reale confermare ruoli, sostituti e copertura con la sede.
+
 Ogni richiesta riceve un identificatore nuovo generato dal servizio, restituito in `x-request-id` e nel payload errore `{code,message,requestId}`. Il proxy delle app conserva l'header. Il responsabile usa quell'ID per correlare log, release e ambiente. Il cliente riceve messaggi italiani sicuri. Il codice additivo `internal_error` indica HTTP 500; dipendenze temporaneamente indisponibili danno 503 `service_unavailable`. Gli errori previsti conservano i codici esistenti e non producono segnalazioni tecniche a Sentry.
 
 La diagnostica contiene codici, operazioni, route template, identificatori opachi e posizioni di codice sanitizzate. Esclude body, query, header, contatti, token, credenziali e messaggi arbitrari degli errori. Gli errori recuperati restano registrabili anche se l'API restituisce successo o stato pending. I retry non autorizzano nuovi ordini o addebiti. Rimborsi falliti ed email bloccate/in retry restano nei pannelli operativi esistenti, secondo [ordinazione](customer-ordering-and-payment.md) e [email](operational-emails.md).

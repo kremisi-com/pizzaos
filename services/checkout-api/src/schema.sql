@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS pizzaos_agent_reader (
 CREATE TABLE IF NOT EXISTS pizzaos_agent_reports (
   captured_at timestamptz PRIMARY KEY, content jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS pizzaos_agent_roadmap_versions (
+  modified_at timestamptz PRIMARY KEY
+);
 
 CREATE TABLE IF NOT EXISTS pizzaos_agent_publisher (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
