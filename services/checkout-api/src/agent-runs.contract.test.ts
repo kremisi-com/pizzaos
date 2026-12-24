@@ -188,6 +188,15 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect(after[0].tasks[76]).toEqual({ ...edited, owner: "qa", collaborators: ["tech"] });
     expect(after[0].agents).toEqual(after[1].agents);
     expect(after[0].objectives).toEqual(["Nuovo"]);
+    const updated = await read();
+    const extra = { ...input, expected: updated.version, modifiedAt: "2026-01-03T10:00:00.000Z",
+      tasks: [...after[0].tasks, { ...edited, id: "T079" }] };
+    expect((await sync(extra)).state).toBe("confirmed");
+    const late = { ...extra, tasks: after[0].tasks, modifiedAt: "2026-01-04T10:00:00.000Z" };
+    expect((await sync(late)).state).toBe("conflict");
+    const latestVersion = (await read()).version;
+    expect((await sync({ ...late, expected: latestVersion })).state).toBe("invalid");
+    expect((await read()).version).toBe(latestVersion);
     await pool.query("DELETE FROM pizzaos_agent_reader");
     expect((await call("agents_roadmap_read", {})).statusCode).toBe(403);
     expect((await call("agents_roadmap_sync", input)).statusCode).toBe(403);

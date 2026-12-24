@@ -91,7 +91,6 @@ export function roadmap(pool: Pool, publisher: Publisher, input?: z.infer<typeof
     const ids = new Set(input.tasks.map(item => item.id));
     const required = Array.from({ length: 77 }, (_, i) => "T" + String(i + 1).padStart(3, "0"));
     if (ids.size !== input.tasks.length || required.some(id => !ids.has(id))
-      || report.tasks.some(item => !ids.has(item.id))
       || input.tasks.some(item => item.dependencies.match(/T\d+/g)?.some(id => !ids.has(id) || id === item.id))) {
       return { state: "invalid" };
     }
@@ -104,6 +103,8 @@ export function roadmap(pool: Pool, publisher: Publisher, input?: z.infer<typeof
     if (unchanged && input.modifiedAt === modifiedAt) return { state: "confirmed" };
     if (version !== input.expected || (modifiedAt && input.modifiedAt <= modifiedAt)
       || Date.parse(input.modifiedAt) > base.captured.getTime()) return { state: "conflict" };
+    // Missing IDs are a deletion only if the caller actually saw them.
+    if (report.tasks.some(item => !ids.has(item.id))) return { state: "invalid" };
     if ((await latest(db))?.status === "running") return { state: "busy" };
     await db.query("INSERT INTO pizzaos_agent_roadmap_versions VALUES ($1)", [input.modifiedAt]);
     if (!unchanged) {

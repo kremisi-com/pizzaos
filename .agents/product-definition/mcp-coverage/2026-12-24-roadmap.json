@@ -43,7 +43,7 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
-          "digest": "8e312453233cf4cfd577fa1956cef59a1d11dfa0c2b8b4aece6b0023931bc226"
+          "digest": "f70f2b5891384596e448aaf02bff9de26f322c99884e34ee3b6625152a965026"
         },
         {
           "path": "services/checkout-api/src/schema.sql",
