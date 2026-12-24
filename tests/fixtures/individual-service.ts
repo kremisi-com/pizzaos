@@ -21,7 +21,10 @@ import { createCustomerEngagementService, createMemoryEngagementRepository, crea
 import { createCustomerMembershipService, registerCustomerMembershipRoutes, type MembershipProviderState } from "../../services/checkout-api/src/customer-memberships";
 
 let clockOffsetMs = 0;
-const fixtureNow = () => new Date(Date.now() + clockOffsetMs);
+const emailNote = process.env.PIZZAOS_E2E_EMAIL_NOTE;
+const emailAttempts: { messageId: string; includesNote: boolean }[] = [];
+let emailFailureTime: number | undefined;
+const fixtureNow = () => new Date((emailFailureTime ?? Date.now()) + clockOffsetMs);
 
 const store: IndividualStore = {
   id: "roma", name: "Roma", latitude: 41.9, longitude: 12.5, acceptingOrders: true,
@@ -51,7 +54,6 @@ const repository: OrderingRepository = {
   }
 };
 const intents = new Map<string, ProviderPayment>();
-const emailFailures = new Set<string>();
 function paymentIntent(input: Parameters<OrderingPayments["create"]>[0], paid = false): ProviderPayment {
   const id = `pi_${input.key}`;
   const existing = intents.get(id);
@@ -90,7 +92,13 @@ const operational = createOperationalEmailServices({
 }, email: {
   from: "ordini@example.test", testRecipients: ["alice@example.test"], retryBaseMs: 5000, maxRetryMs: 5000,
   sender: { async send(message) {
-    if (message.text.includes("email-e2e-failure") && !emailFailures.has(message.messageId)) { emailFailures.add(message.messageId); throw new Error("Errore email del test"); }
+    if (!emailNote) return;
+    emailAttempts.push({ messageId: message.messageId, includesNote: message.text.includes(emailNote) || message.subject.includes(emailNote) });
+    if (emailAttempts.length === 1) {
+      // Keep the retry pending until the browser has accepted the order and advanced the clock.
+      emailFailureTime = Date.now();
+      throw new Error("Errore email del test");
+    }
   } }
 }, payments });
 const { service } = operational;
@@ -250,8 +258,14 @@ app.post("/_test/reset-menu-state", async (request, reply) => {
     Object.assign(value, structuredClone(initialState));
     if (request.headers["x-fixture-week"] === "open") value.stores.roma!.orderSchedule = createDefaultWeeklyOrderSchedule();
   });
-  intents.clear(); media.clear(); emailFailures.clear(); customerPhones.clear();
+  intents.clear(); media.clear(); customerPhones.clear();
+  emailAttempts.length = 0;
+  emailFailureTime = undefined;
   return { reset: true };
+});
+if (emailNote) app.get("/_test/email-attempts", async (request, reply) => {
+  if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send();
+  return emailAttempts;
 });
 app.post<{ Body: { milliseconds?: number } }>("/_test/advance-clock", async (request, reply) => {
   if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send({ advanced: false });
