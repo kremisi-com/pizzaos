@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Sincronizzazione del registro degli agenti",
+      "coverage": "exposed",
+      "tools": [
+        "agents_roadmap_read",
+        "agents_roadmap_sync"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
+          "digest": "12d5890e16374600e6fde40734695363cca4a4d543984169a83db2e36d138e52"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "b504d3df4f48c72ff33d58abc43fc9d8fc7fd56df9e78132bffe2cb38dcb4ab4"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "b41ba64eb3353b27276bea3450bf8a6758719bc9ac6141ea028766132218a507"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "fc2b00339673fd8e6c2104e0329dbb2217cce3471e821afdf8af55ccecdc30e8"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "82af4901bd17f72600195bd8c8b7c25576f0c3239a6f0b713c43ceefb9e360c0"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents-registry.ts",
+          "digest": "6583a487e91e056c821e8243e97eff5f9cb66607539ec27139e1809e2edac72c"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "93efeeb1e281eeca6bd4cfdeceaf490b555baa9bf9e85535b7000ddd665745c3"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-reports.ts",
+          "digest": "55f907b24866ba9236857c227f435bdc5a7d1532b234e77137363cdcad711887"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
+          "digest": "f70f2b5891384596e448aaf02bff9de26f322c99884e34ee3b6625152a965026"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "bf4bbd45b7eae41b3f920694da10f7a7dc12d4477b4d6fbfb7851cc2e142f30b"
+        }
+      ],
+      "reason": "Il publisher privato del pilota aggiorna gli incarichi per ID. Il pannello riservato resta in sola lettura."
+    }
+  ]
+}

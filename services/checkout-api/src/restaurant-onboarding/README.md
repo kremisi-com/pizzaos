@@ -14,6 +14,20 @@ aggiungere rapporti e aggiornare la coda. Il [contratto del coordinatore](../../
 descrive precondizioni, scadenze e strumenti privati del pilota.
 Il reset dei dati operativi preserva rapporti e lettore.
 
+Su /mcp/agents del solo pilota il publisher autorizzato legge versione e
+incarichi con agents_roadmap_read. agents_roadmap_sync riceve expected,
+modifiedAt UTC con millisecondi e tasks completi nell'ordine del foglio.
+L'API verifica i permessi, la versione dell'intero rapporto e gli ID sotto
+lo stesso lock di claim e finish. Non sono ammesse eliminazioni, campi null
+o sovrascritture di assegnazioni. Una fotografia identica è confermata
+senza duplicare il rapporto. Una diversa diventa un unico rapporto, a parità di
+analisi e revisione Git. Su busy, conflict o invalid fermarsi. Dopo perdita
+della risposta rileggere senza sostituire la versione attesa.
+La tabella append-only pizzaos_agent_roadmap_versions registra le versioni
+verificate del foglio anche a contenuti invariati, nella stessa transazione.
+Il reset le conserva. Il ruolo applicativo può solo leggerle e inserirle.
+Vedere [T076](../../../../.agents/design/2026-12-24-roadmap/design.md).
+
 Acquisizione manuale riservata al proprietario del database nel solo ambiente
 concordato. Validare il contenuto con reportContent, escludere dati personali
 e segreti. In una transazione verificare account univoco e lettore atteso,

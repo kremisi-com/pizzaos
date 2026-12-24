@@ -77,6 +77,31 @@ Il vecchio piano di attesa del reset Free è [archiviato](../../.agents/archive/
 
 Correlare errori con la [diagnostica](observability.md). Un pagamento incerto si recupera sullo stesso tentativo; un rimborso fallito si ritenta dalla gestione ordine; email e job automatici non autorizzano duplicazioni manuali. Un conflitto configurazione richiede rilettura e revisione della bozza.
 
+### T023
+
+Procedura per il collaudo. Il referente di turno della pizzeria gestisce
+il cliente per prodotti, ritiro, consegna e rimborsi. Per accesso e problemi
+tecnici il contatto è info@pizzaos.app. Andrea segue gli alert via email
+durante il servizio. Prima dell'uso reale concordare con la sede referente,
+sostituto, copertura e canale urgente. Nessun invio o rimborso reale in prova.
+
+1. Registrare ora, ambiente e identificativi tecnici senza dati personali.
+   In caso di ordini o incassi incerti il referente sospende Accetta nuovi
+   ordini in Profilo, Identità e contatti. Controllare il salvataggio e
+   l'effetto sul client. Senza conferma considerare incerto anche lo stop.
+2. Verificare ordine, quote, aggiunte e tentativo originale sul conto corretto.
+   Se manca la risposta, rileggere prima di riprendere lo stesso tentativo.
+   Evitare preparazioni, addebiti, rimborsi o incassi alternativi duplicati.
+   Solo dopo rifiuto definitivo si può riprovare o passare ai contanti se previsti.
+3. Per rifiuto, annullamento o scadenza verificare separatamente il rimborso
+   degli importi incassati. Se fallito, ritentare dalla gestione ordine senza
+   riaprirlo. Restituire ogni quota a chi l'ha pagata. Per i contanti
+   attestare solo restituzioni effettuate. In caso di consegna fallita
+   il gestore decide se riassegnare o annullare.
+4. Andrea verifica il percorso coinvolto. Riconciliare ordini, incassi,
+   rimborsi, scorte e notifiche. Solo dopo tale verifica il referente della sede
+   riapre e verifica dal client. Registrare tempi, impatto e anomalie residue.
+
 ### T021 e T022
 
 Andrea è il referente tecnico per il primo servizio. Riceve regolarmente le email Sentry del team Kremisi. Restano le regole esistenti per errori nuovi, regressioni e alta priorità. La finestra di 30 minuti della regola per nuovi errori e regressioni limita le ripetizioni. Nessun nuovo monitor o controllo periodico su Neon. Un fermo totale o un ordine bloccato senza eccezioni possono passare inosservati.

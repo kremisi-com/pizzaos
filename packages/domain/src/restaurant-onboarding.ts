@@ -199,7 +199,7 @@ export interface AgentReport {
     title: string;
     owner: AgentId;
     collaborators: AgentId[];
-    priority: "P0" | "P1" | "P2" | "P3";
+    priority: "P0" | "P1" | "P2" | "P3" | "Futuro";
     criterion: string;
     dependencies: string;
     status: "Da decidere" | "In corso" | "Da avviare" | "Completata" | "Condizionale";

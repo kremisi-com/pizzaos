@@ -21,8 +21,15 @@ L'API richiede ruolo e grant per ID ed email a ogni lettura. Negare accessi
 diretti non autorizzati senza dati. Su errore impedire la visualizzazione di
 dati precedenti. Ripetere la lettura al ritorno nella scheda. Distinguere
 errore, archivio vuoto e ricerca vuota. Il processo locale ha un MCP privato
-separato da operatori e clienti. Solo analisi e proposte, nessuna modifica
-agli incarichi. Vedere agent-runs.contract.test.ts per concorrenza e revoca.
+separato da operatori e clienti. Solo analisi e proposte. La verifica giornaliera
+Sheets trasferisce il registro completo, comprese le attività future condizionali,
+con il [publisher privato](../../../scripts/coordinator/README.md#roadmap).
+Per ID aggiorna i campi del foglio mantenendo le assegnazioni. L'importazione
+non avvia sviluppi e non rinnova le valutazioni degli agenti. Se incompleta,
+superata o in conflitto con un'analisi conserva l'ultimo registro valido.
+Il pannello già aperto rilegge l'importazione al ritorno nella scheda
+o alla successiva analisi, conservando l'eventuale selezione storica.
+Vedere agent-runs.contract.test.ts per concorrenza e revoca.
 [Contratto](../../../services/checkout-api/src/restaurant-onboarding/README.md#rapporti-degli-agenti).
 Test in apps/admin/src/test/agents.test.tsx, restaurant-onboarding-ui.contract.test.tsx,
 restaurant-onboarding.lifecycle.test.ts e restaurant-onboarding.http.contract.test.ts.

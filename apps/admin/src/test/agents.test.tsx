@@ -129,3 +129,14 @@ it("distingue un errore dal primo avvio senza dati", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Riprova" }));
   expect(await screen.findByText("Nessun rapporto disponibile.")).toBeTruthy();
 });
+
+it("ordina le priorità della roadmap prima delle attività future senza perdere le condizionali", async () => {
+  const tasks: AgentReport["tasks"] = [
+    { ...report.tasks[1], id: "T060", priority: "Futuro", status: "Condizionale" },
+    { ...report.tasks[1], id: "T030", priority: "P1" }, ...report.tasks
+  ];
+  render(<AgentsOverview onDenied={vi.fn()} read={async () => [{ ...report, tasks }]} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Attività" }));
+  expect(Array.from(document.querySelectorAll("summary b"), el => el.textContent))
+    .toEqual(["P0 · T010", "P0 · T011", "P1 · T030", "Futuro · T060"]);
+});
