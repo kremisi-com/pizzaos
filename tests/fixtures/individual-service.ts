@@ -314,4 +314,13 @@ const workers = createOperationalWorkers({ reconcileOrders: async () => { await 
 void workers.start();
 app.addHook("onClose", async () => { await workers.stop(); });
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => { void app.close(); });
-void app.listen({ host: "127.0.0.1", port: Number(process.env.PIZZAOS_E2E_SERVICE_PORT ?? 3104) }).catch((error: unknown) => { process.stderr.write(`Avvio harness fallito: ${error instanceof Error ? error.message : "errore sconosciuto"}\n`); process.exitCode = 1; });
+void app.listen({ host: "127.0.0.1", port: Number(process.env.PIZZAOS_E2E_SERVICE_PORT ?? 3104) }).then(() => {
+  if (!process.send) return;
+  if (!process.connected) return app.close();
+  process.once("disconnect", () => { void app.close(); });
+  process.send("ready");
+}).catch((error: unknown) => {
+  process.stderr.write(`Avvio harness fallito: ${error instanceof Error ? error.message : "errore sconosciuto"}\n`);
+  process.exitCode = 1;
+  void app.close();
+});

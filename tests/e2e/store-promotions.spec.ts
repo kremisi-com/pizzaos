@@ -1,4 +1,6 @@
-import { expect, test } from "../menu-ordering/fixture";
+import { expect, test as base } from "@playwright/test";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import type { CustomerOfMonthConfiguration, CustomerOfMonthOffer, IndividualCart, IndividualQuote, PublicStorePromotion, StorePromotion, StorePromotionCollection } from "@pizzaos/domain";
 
@@ -8,11 +10,36 @@ const serviceOrigin = process.env.PIZZAOS_E2E_SERVICE_URL ?? "http://127.0.0.1:4
 const offersPath = "/api/pilot/v1/pilot/stores/roma/offers";
 const monthlyPath = "/api/pilot/v1/pilot/stores/roma/marketing-automations/customer-of-month";
 
+// Keep the normal request budget and campaign history independent for each scenario.
+const test = base.extend<{ promotionService: void }>({
+  promotionService: [async ({ request }, use) => {
+    const url = new URL(serviceOrigin);
+    if (url.hostname !== "127.0.0.1" || !url.port) throw new Error("Le promozioni richiedono il servizio locale isolato.");
+    const service = fork("../../tests/fixtures/individual-service.ts", {
+      cwd: "services/checkout-api", execArgv: ["--import", "tsx"],
+      env: { ...process.env, TSX_TSCONFIG_PATH: "../../tests/fixtures/tsconfig.json",
+        PIZZAOS_E2E_SERVICE_PORT: url.port, PIZZAOS_E2E_PROMOTION_BANNERS: "1" },
+    });
+    const exited = once(service, "exit");
+    try {
+      const [status] = await Promise.race([once(service, "message"), exited]);
+      expect(status).toBe("ready");
+      expect((await request.get(`${serviceOrigin}/health`)).ok()).toBe(true);
+      await use();
+    } finally {
+      if (service.connected) service.disconnect();
+      expect(await exited).toEqual([0, null]);
+    }
+  }, { auto: true }],
+});
+
 test("l’operatore pubblica una promozione, il cliente la configura e conserva l’offerta dopo sospensione", async ({ browser }, testInfo) => {
   const operator = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const customer = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await browser.newContext();
   await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
   await customer.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
+  await other.addCookies([{ name: "pizzaos-e2e-actor", value: "bob", url: clientOrigin }]);
   const admin = await operator.newPage(); const client = await customer.newPage();
   const runtime: string[] = [];
   for (const [label, page] of [["admin", admin], ["client", client]] as const) {
@@ -100,17 +127,43 @@ test("l’operatore pubblica una promozione, il cliente la configura e conserva 
     await expect(client.getByRole("heading", { name: "Il bosco conviene", exact: true })).toBeVisible();
     await client.screenshot({ path: testInfo.outputPath("client-promotion-detail-mobile.png"), fullPage: true });
     await client.getByRole("button", { name: "Attiva promozione", exact: true }).click();
-    await client.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click();
-    await client.goto(`${clientOrigin}/ordina/carrello`);
+    const [prices] = await Promise.all([
+      client.waitForResponse(response => response.url() === `${clientOrigin}/api/pilot/v1/pilot/stores/roma/cart-prices`
+        && response.request().method() === "POST" && response.request().postDataJSON().action === "start"),
+      client.getByRole("dialog").getByRole("button", { name: "Aggiungi", exact: true }).click(),
+    ]);
+    expect(prices.ok(), await prices.text()).toBe(true);
+    expect(await prices.json()).toMatchObject({ reviewRequired: false });
+    const confirmation = client.getByRole("status").filter({ hasText: "Promozione aggiunta al carrello." });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("link", { name: /Vai al carrello/ }).click();
+    await expect(client).toHaveURL(`${clientOrigin}/ordina/carrello`);
     await expect(client.getByText("Il bosco conviene", { exact: true })).toBeVisible();
     await client.screenshot({ path: testInfo.outputPath("client-promotion-cart-mobile.png"), fullPage: true });
     const selected = await client.evaluate(() => JSON.parse(localStorage.getItem("pizzaos.individual-cart.v1") ?? "null") as { cart: IndividualCart } | null);
     expect(selected?.cart.lines[0].promotionActivationId).toBeTruthy();
     const suspension = await operator.request.post(`${adminOrigin}${offersPath}/${promotion.id}/suspend`, { headers: { origin: adminOrigin }, data: { revision: promotion.revision } });
     expect(suspension.ok(), await suspension.text()).toBe(true);
+    const remaining = await other.request.get(`${clientOrigin}${offersPath}`);
+    expect(remaining.ok(), await remaining.text()).toBe(true);
+    const offers = await remaining.json() as PublicStorePromotion[];
+    expect(offers).toHaveLength(2);
+    expect(offers.map(item => item.id)).not.toContain(promotion.id);
+    expect((await other.request.get(`${clientOrigin}${offersPath}/${promotion.id}/context`)).status()).toBe(404);
     const quote = await customer.request.post(`${clientOrigin}/api/pilot/v1/pilot/quote`, { headers: { origin: clientOrigin }, data: { cart: { ...selected!.cart, slotId: "evening" } } });
     expect(quote.ok(), await quote.text()).toBe(true); expect((await quote.json() as IndividualQuote).subtotalCents).toBe(600);
-    await client.reload(); await expect(client.getByText("Il bosco conviene", { exact: true })).toBeVisible();
+    await client.reload();
+    const line = client.getByRole("article").filter({ hasText: "Il bosco conviene" });
+    await expect(line.getByText("Il bosco conviene", { exact: true })).toBeVisible();
+    await expect(line.getByText("6,00 €", { exact: true })).toBeVisible();
+    const summary = client.getByRole("region", { name: "Riepilogo ordine", exact: true });
+    await expect(summary.getByText("Subtotale", { exact: true })).toBeVisible();
+    await expect(summary.getByText("6,00 €", { exact: true })).toBeVisible();
+    await client.getByRole("link", { name: /Vai al checkout/ }).click();
+    await expect(client).toHaveURL(`${clientOrigin}/ordina/checkout`);
+    const checkout = client.getByRole("region", { name: "Riepilogo da confermare", exact: true });
+    await expect(checkout.getByRole("listitem").getByText("6,00 €", { exact: true })).toBeVisible();
+    await expect(checkout.getByText("Totale", { exact: true }).locator("+ dd")).toHaveText("6,00 €");
   } catch (error) {
     await admin.screenshot({ path: testInfo.outputPath("admin-failure.png"), fullPage: true }).catch(() => {});
     await client.screenshot({ path: testInfo.outputPath("client-failure.png"), fullPage: true }).catch(() => {});
@@ -120,7 +173,7 @@ test("l’operatore pubblica una promozione, il cliente la configura e conserva 
     const runtimeEvidence = testInfo.outputPath("runtime-browser-evidence.txt");
     await writeFile(runtimeEvidence, runtime.join("\n") || "Nessun errore runtime o richiesta fallita osservato.");
     await testInfo.attach("runtime-browser-evidence", { path: runtimeEvidence, contentType: "text/plain" });
-    await Promise.allSettled([operator.close(), customer.close()]);
+    await Promise.allSettled([operator.close(), customer.close(), other.close()]);
   }
 });
 
@@ -177,11 +230,11 @@ test("il banner apre la categoria e resta raggiungibile da una campagna email qu
     admin.once("dialog", dialog => { void dialog.accept(); });
     await editor.getByRole("button", { name: "Conferma invio", exact: true }).click();
 
-    async function receivedEmail() {
+    const receivedEmail = async () => {
       const result = await request.get(`${serviceOrigin}/_test/promotion-links`, { headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-fixture-reset": "menu-ordering-reset" } });
       expect(result.ok(), await result.text()).toBe(true);
       return (await result.json() as { channel: string; url: string }[]).find(item => item.channel === "email");
-    }
+    };
     await expect.poll(async () => (await receivedEmail())?.url).toContain("campagna=1");
     const email = await receivedEmail();
     await client.goto(email!.url);
