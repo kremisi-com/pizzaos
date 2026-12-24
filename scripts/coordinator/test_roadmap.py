@@ -25,6 +25,10 @@ class Transfer(unittest.TestCase):
         self.payload.update(expected="v2", assignments={})
         transfer(rpc, self.payload)
         self.assertEqual(rpc.call_count, 4)
+        del self.current["modifiedAt"]
+        with self.assertRaises(ValueError):
+            transfer(rpc, {**self.payload, "modifiedAt": None})
+        self.assertEqual(rpc.call_count, 5)
 
     def test_no_retry_or_rebase(self):
         for reply in [TimeoutError(), {"state": "conflict"}, {"state": "confirmed"}]:
@@ -36,6 +40,8 @@ class Transfer(unittest.TestCase):
     def test_reject_incomplete_or_stale(self):
         rows = self.payload["rows"]
         for changed in [dict(rows=rows[:-1]), dict(rows=rows[:-1] + [rows[0]]),
+                        dict(assignments={**self.payload["assignments"], "T002": {"qa": None, "tech": False}}),
+                        dict(assignments={**self.payload["assignments"], "T002": []}),
                         dict(expected="old"), dict(approval=True)]:
             rpc = Mock(return_value=self.current)
             with self.assertRaises(ValueError):

@@ -9,6 +9,10 @@ import sys
 def project(payload, current):
     if set(payload) != {"expected", "modifiedAt", "total", "rows", "assignments"}:
         raise ValueError()
+    if not isinstance(payload["modifiedAt"], str) or not payload["modifiedAt"]:
+        raise ValueError()
+    if not isinstance(payload["assignments"], dict) or type(payload["total"]) is not int:
+        raise ValueError()
     if len(payload["rows"]) != payload["total"] or payload["total"] < 77:
         raise ValueError()
     known = {task["id"]: task for task in current["tasks"]}
@@ -22,7 +26,10 @@ def project(payload, current):
             owner, collaborators = known[key]["owner"], known[key]["collaborators"]
         else:
             added.add(key)
-            owner, *collaborators = payload["assignments"][key]
+            team = payload["assignments"][key]
+            if not isinstance(team, list) or not team or not all(isinstance(s, str) and s for s in team):
+                raise ValueError()
+            owner, *collaborators = team
         tasks.append(dict(id=key, priority=priority, title=title, criterion=criterion,
                           dependencies=dependencies, status=status, owner=owner, collaborators=collaborators))
     ids = {task["id"] for task in tasks}
