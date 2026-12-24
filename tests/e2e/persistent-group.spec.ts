@@ -645,8 +645,13 @@ test("il rimborso della quota richiede conferma e si può annullare", async ({ b
     const { link, id } = await invitation(alice.page);
     await bob.page.goto(link);
     await expect.poll(async () => (await bob.page.request.get(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}`)).status()).toBe(200);
+    const linesSaved = bob.page.waitForResponse(response =>
+      response.request().method() === "PUT" && response.url() === `${clientOrigin}/api/pilot/v1/pilot/groups/${id}/lines`);
     await addProduct(bob.page);
-    const before = await snapshot(bob.page, id);
+    const saved = await linesSaved;
+    expect(saved.ok()).toBe(true);
+    const before = await saved.json() as GroupSnapshot;
+    expect(before.participants.find(person => person.id === before.participantId)?.lines).toHaveLength(1);
     const response = await bob.page.request.post(`${clientOrigin}/api/pilot/v1/pilot/groups/${id}/pay-share`, {
       headers: { origin: clientOrigin }, data: { revision: before.revision, idempotencyKey: `e2e-modal-quota-${id}` }
     });

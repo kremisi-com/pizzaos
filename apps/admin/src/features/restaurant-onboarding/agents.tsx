@@ -119,7 +119,8 @@ function ReportBrowser({ reports, historical, setHistorical, sentry }: {
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
   const report = reports[index];
-  const tasks = [...report.tasks].sort((a, b) => a.priority.localeCompare(b.priority));
+  const priorities = ["P0", "P1", "P2", "P3", "Futuro"];
+  const tasks = [...report.tasks].sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority));
   const open = tasks.filter(task => task.status !== "Completata");
   const decisions = tasks.filter(task => task.status === "Da decidere");
   const name = (id: string) => report.agents.find(agent => agent.id === id)?.name;

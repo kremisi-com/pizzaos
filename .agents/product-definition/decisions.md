@@ -669,3 +669,17 @@ Andrea approva l'accesso da **Ordini**, la rimozione della navigazione laterale 
 ## Personale a pranzo e a cena
 
 Andrea approva quattro valori per sede, con personalizzazioni per giorno, servizio, fascia e data. Il confine iniziale è alle 16:00 e il mezzo iniziale è l’auto, entrambi configurabili. I posti senza nominativo restano utilizzabili durante il servizio e i turni nominativi occupano i posti previsti. [Pianificazione](flows/operations-and-delivery.md#personale-a-pranzo-e-a-cena)
+
+## Coordinamento e collaudo del pilota
+
+Andrea conferma T076 per tutte le 77 attività, comprese le future condizionali.
+Usare il connettore Sheets nella verifica giornaliera esistente, mantenere
+le assegnazioni e proporre quelle nuove per competenza. Conservare il registro
+valido in caso di errore. Solo Andrea decide gli sviluppi.
+
+Per T021–T023, solo in collaudo, il referente di turno della pizzeria gestisce
+clienti, sospensioni e rimborsi. Andrea segue gli avvisi tecnici via email
+durante il servizio. La sede riapre dopo verifica tecnica e riconciliazione.
+Confermare con la sede prima dell'esercizio reale.
+Prima di stabilire gli obiettivi di recupero misurare i tempi disponibili.
+Nel pilota limitare le email operative ai destinatari di prova autorizzati.
