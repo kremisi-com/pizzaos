@@ -141,7 +141,65 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     await invoke("agents_claim", { attempt: changed });
     await pool.query("UPDATE pizzaos_agent_reports SET content=content || $1 WHERE captured_at=(SELECT max(captured_at) FROM pizzaos_agent_reports)", [{ objectives: ["Nuovo"] }]);
     expect((await invoke("agents_finish", { attempt: changed, result })).state).toBe("conflict");
+
+    const read = () => invoke("agents_roadmap_read", {});
+    const sync = (args: object) => invoke("agents_roadmap_sync", args);
+    const tasks = Array.from({ length: 77 }, (_, i) => ({
+      id: "T" + String(i + 1).padStart(3, "0"), title: "Test", criterion: "Passa", dependencies: i ? "T001" : "—",
+      priority: i < 28 ? "P0" : i < 59 ? "P1" : "Futuro", status: i < 59 ? "In corso" : "Condizionale",
+      owner: "qa", collaborators: ["tech"]
+    }));
+    const before = await readAgentReports(pool, reader);
+    const input = { expected: (await read()).version, modifiedAt: "2026-01-01T10:00:00.000Z", tasks };
+    expect((await call("agents_roadmap_sync", input, "b".repeat(64))).statusCode).toBe(403);
+    for (const bad of [{ tasks: tasks.slice(1) }, { tasks: [...tasks.slice(1), { ...tasks[0], approved: true }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], title: "reader@example.test" }] }, { approved: true }]) {
+      expect((await call("agents_roadmap_sync", { ...input, ...bad })).json().result.isError).toBe(true);
+    }
+    expect((await sync({ ...input, tasks: [...tasks.slice(1), tasks[1]] })).state).toBe("invalid");
+    expect((await sync({ ...input, tasks: [...tasks.slice(1), { ...tasks[0], id: "T078" }] })).state).toBe("invalid");
+    expect((await read()).version).toBe(input.expected);
+    const twin = { tasks, modifiedAt: input.modifiedAt, expected: input.expected };
+    expect(await Promise.all([sync(input), sync(twin)])).toEqual([{ state: "confirmed" }, { state: "confirmed" }]);
+    const imported = await read();
+    expect(imported.tasks).toEqual(tasks);
+    const edited = { ...tasks[0], owner: "product", collaborators: [], title: "Altro", priority: "P1", status: "Completata" };
+    const change = { expected: imported.version, modifiedAt: "2026-01-02T10:00:00.000Z", tasks: [...tasks.slice(1), edited] };
+    const attempt2 = randomUUID();
+    await agentRun(pool, reader, (await agentRun(pool, reader))?.id);
+    expect((await invoke("agents_claim", { attempt: attempt2 })).report.tasks).toEqual(tasks);
+    expect((await sync(change)).state).toBe("busy");
+    expect((await invoke("agents_finish", { attempt: attempt2, result })).state).toBe("confirmed");
+    expect((await sync(change)).state).toBe("conflict");
+    const early = (await read()).version;
+    const same = { ...input, expected: early, modifiedAt: "2026-01-01T12:00:00.000Z" };
+    expect((await sync(same)).state).toBe("confirmed");
+    const expected = (await read()).version;
+    expect(expected).not.toBe(early);
+    expect((await sync({ ...change, expected: early, modifiedAt: "2026-01-01T11:00:00.000Z" })).state).toBe("conflict");
+    expect((await sync({ ...change, expected, modifiedAt: input.modifiedAt })).state).toBe("conflict");
+    const race = await Promise.all([sync({ ...change, expected }), sync({ ...change, expected, tasks: [...change.tasks,
+      { ...edited, id: "T078" }] })]);
+    expect(race.map(r => r.state).sort()).toEqual(["confirmed", "conflict"]);
+    expect((await sync(input)).state).toBe("conflict");
+    const after = await readAgentReports(pool, reader);
+    expect(after).toHaveLength(before.length + 3);
+    expect(after.slice(3)).toEqual(before);
+    expect(after[0].tasks[76]).toEqual({ ...edited, owner: "qa", collaborators: ["tech"] });
+    expect(after[0].agents).toEqual(after[1].agents);
+    expect(after[0].objectives).toEqual(["Nuovo"]);
+    const updated = await read();
+    const extra = { ...input, expected: updated.version, modifiedAt: "2026-01-03T10:00:00.000Z",
+      tasks: [...after[0].tasks, { ...edited, id: "T079" }] };
+    expect((await sync(extra)).state).toBe("confirmed");
+    const late = { ...extra, tasks: after[0].tasks, modifiedAt: "2026-01-04T10:00:00.000Z" };
+    expect((await sync(late)).state).toBe("conflict");
+    const latestVersion = (await read()).version;
+    expect((await sync({ ...late, expected: latestVersion })).state).toBe("invalid");
+    expect((await read()).version).toBe(latestVersion);
     await pool.query("DELETE FROM pizzaos_agent_reader");
+    expect((await call("agents_roadmap_read", {})).statusCode).toBe(403);
+    expect((await call("agents_roadmap_sync", input)).statusCode).toBe(403);
     expect((await call("agents_claim", { attempt })).statusCode).toBe(403);
   } finally {
     await api.close();

@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { authorized, claim, finish, outcome } from "../restaurant-onboarding/agent-runs";
+import { authorized, claim, finish, outcome, roadmap, roadmapInput } from "../restaurant-onboarding/agent-runs";
 import { candidate, permits, reportInput, sentryState } from "../restaurant-onboarding/sentry";
 import { AGENT_TOOLS } from "./agents-registry";
 
@@ -35,6 +35,10 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         async () => answer(await sentryState(pool, publisher)));
       server.registerTool(AGENT_TOOLS[3], { inputSchema: reportInput },
         async input => answer(await sentryState(pool, publisher, input)));
+      server.registerTool(AGENT_TOOLS[4], { inputSchema: z.strictObject({}) },
+        async () => answer(await roadmap(pool, publisher)));
+      server.registerTool(AGENT_TOOLS[5], { inputSchema: roadmapInput },
+        async input => answer(await roadmap(pool, publisher, input)));
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {
