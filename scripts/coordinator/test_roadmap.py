@@ -40,6 +40,7 @@ class Transfer(unittest.TestCase):
     def test_reject_incomplete_or_stale(self):
         rows = self.payload["rows"]
         for changed in [dict(rows=rows[:-1]), dict(rows=rows[:-1] + [rows[0]]),
+                        dict(rows=[[rows[0][0], "P0", "\ufeffProva", *rows[0][3:]], *rows[1:]]),
                         dict(assignments={**self.payload["assignments"], "T002": {"qa": None, "tech": False}}),
                         dict(assignments={**self.payload["assignments"], "T002": []}),
                         dict(expected="old"), dict(approval=True)]:

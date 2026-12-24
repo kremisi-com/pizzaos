@@ -19,7 +19,7 @@ def project(payload, current):
     tasks = []
     added = set()
     for row in payload["rows"]:
-        if not isinstance(row, list) or not all(isinstance(s, str) and s.strip() for s in row):
+        if not isinstance(row, list) or not all(isinstance(s, str) and s.strip() and "\ufeff" not in s for s in row):
             raise ValueError()
         key, priority, title, criterion, dependencies, status = (s.strip() for s in row)
         if key in known:
