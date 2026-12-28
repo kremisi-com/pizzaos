@@ -68,7 +68,7 @@ Prefer public package entry points and avoid deep imports into package or servic
 
 ## Workflow
 
-1. Before editing, fetch origin/main and create a dedicated codex/* branch and linked worktree from it for this task. Attach the checkout to the chat. Reuse it for subsequent iterations. Never develop on main or share a working tree between concurrent tasks. Identify the owning module.
+1. Before editing, fetch origin/main and create a dedicated codex/* branch and linked worktree from it for this task using the [local workspace layout](#local-pizzaos-workspace). Attach the checkout to the chat. Reuse it for subsequent iterations. Never develop on main or share a working tree between concurrent tasks. Identify the owning module.
 2. Read its nearest README and local instructions.
 3. For every development change, automatically apply [spec-driven-development](.agents/skills/spec-driven-development/SKILL.md), including fixes, tests and workflows. Use other relevant skills alongside it. Read-only questions do not start development.
 4. Classify the highest risk (light, standard, critical) and define observable acceptance before coding. Reassess if scope expands. Keep critical acceptance independent of implementation.
@@ -76,6 +76,16 @@ Prefer public package entry points and avoid deep imports into package or servic
 6. For standard and critical work, request a fresh independent reviewer. For critical work also request a specialist review and challenge the result with new failure cases. Review-only assignments report findings directly without delegating, editing or publishing.
 7. Resolve confirmed defects, rerun affected checks and verify affected user journeys. Follow [testing strategy](docs/testing/strategy.md), including `pnpm e2e:pilot` for the ordering, fulfillment and release paths.
 8. Align documentation, review the final diff and repository status, then commit and push as described below. Keep evidence of the checks and review outcomes. Distinguish the verified push from the CI and deployment results.
+
+### Local PizzaOS workspace
+
+For the checkout at `D:\Projects\github\pizzaos` and its linked worktrees, use `D:\Projects\.work\pizzaos` as the shared workspace root. On other machines use the equivalent project-local layout outside the repository. Keep the primary checkout in place. Never create loose task folders directly in `D:\Projects` or `D:\Projects\github`.
+
+- Create each linked checkout with `git worktree add` in `worktrees/<task>`. Use a unique task directory name and reuse it only for that same task.
+- Put scratch files in `temp/<task>`, private build caches in `cache/<task>`, test results and evidence in `tests/<task>` and backups in `backups/<task>`. Use process-local overrides for configurable paths. Leave required in-checkout outputs and shared package stores in place.
+- Start with fresh directories. Track which artifacts this task created as disposable. Treat existing, imported, shared and unrecognized content as retained.
+
+At successful handoff, automatically clean up this task's disposable files without waiting for a separate request. Stop only processes started for this task. From outside its directories, verify ownership, inactivity and resolved paths under its own `temp`, `cache` and `tests` directories. Remove only known disposable outputs by literal path, then their empty task directories. Never follow junctions or symlinks, sweep by age or name, or delete a category root. Keep backups, credentials, evidence, user files and unfinished work. On interruption, uncertainty or error, leave affected files in place and report what remains. Handle worktrees separately under the integration rules below.
 
 ### Commit and push during development
 
