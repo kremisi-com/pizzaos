@@ -53,6 +53,25 @@ Per sospendere disattivare l'automazione e verificare la ricezione. Per
 rimuovere eliminare il solo valore PizzaOSPower e terminare esclusivamente
 il processo pc_power.py. Il coordinatore e il PIN rimangono invariati.
 
+## Incarichi autorizzati
+
+Copiare execution.py revisionato accanto a runner.py. L'automazione locale
+Codex «Coordinatore PizzaOS» usa il [mandato](execution.md) ogni 30 minuti
+dalle 08 alle 20:30, ora italiana. Non aggiungere avvii di Windows.
+Con python -I e il percorso assoluto usare read per la prossima attività
+o report con guard invariata e change su stdin. Il programma seleziona
+un solo incarico in corso o il primo pronto per priorità e ID e non esegue
+comandi ricevuti dalla rete. Nessuna chiave nel prompt. Se manca una conferma
+rileggere senza ripubblicare. Un caso bloccato resta nel pannello.
+
+Per PR codex/agent-task-Tnnn-<revisione> il gate condiviso con Sentry
+controlla ID, PR, testa e perimetro dei file anche nei rilasci cumulativi.
+Su blocco dopo squash non forzare la pubblicazione, seguire il
+[recupero](../../docs/testing/pilot-recovery.md) con Andrea.
+La valutazione di rischio e la raccolta delle prove spettano a Codex.
+La decisione del modello non è un isolamento di sistema. Mantenere
+gli ambienti reali fuori dal mandato.
+
 ## Roadmap
 
 Installare roadmap.py revisionato accanto a runner.py dopo il rilascio del

@@ -22,6 +22,11 @@ INSERT INTO pizzaos_sentry_events(revision,content) VALUES (1,'{"mode":"automati
 END IF;
 END $$;
 
+CREATE TABLE IF NOT EXISTS pizzaos_agent_execution (
+  revision integer PRIMARY KEY, operation uuid UNIQUE NOT NULL, created_at timestamptz NOT NULL,
+  content jsonb NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS pizzaos_agent_power (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   revision integer NOT NULL, plan jsonb NOT NULL, hold_date date, contact jsonb

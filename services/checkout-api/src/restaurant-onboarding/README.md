@@ -2,6 +2,14 @@
 
 ## PC Andrea
 
+GET e POST /platform/agents/execution solo pilota e SuperAdmin abilitato.
+Il contratto ExecutionChange richiede operation UUID ed expected della politica
+o della singola task con scope. Nessun aggiornamento parziale implicito.
+Solo agents_execution sul MCP del publisher riceve le attestazioni di esecuzione.
+Il controllo /v1/pilot/execution/check risponde solo 204 o rifiuto per ID, PR
+e SHA. Un conflitto impone di rileggere il registro immutabile.
+[Contratto](../../../../.agents/design/2026-12-28-coordinator-execution/design.md).
+
 GET e POST /platform/agents/power sul solo pilota controllano il programma
 riservato al superadmin abilitato. Il publisher esistente usa agents_power
 per comunicare il contatto e leggere lo stato. Contratto, permessi, orari

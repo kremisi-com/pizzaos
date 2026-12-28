@@ -80,6 +80,10 @@ async function setup() {
       requireActor(actor, root);
       return { restaurants: [overview], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 };
     }),
+    execution: vi.fn(async (actor: IndividualActor) => {
+      requireActor(actor, root);
+      return { paused: false, policy: 0, today: 0, open: true, history: [], tasks: [] };
+    }),
     power: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);
       return { plan: defaultPowerPlan, hold: false, night: "2026-12-29", revision: 1,
@@ -176,6 +180,19 @@ describe("contratto HTTP onboarding pizzeria", () => {
     const payload = { expected: false, hold: true, night: "2026-12-29" };
     expect((await app.inject({ method: "POST", url, headers, payload })).statusCode).toBe(200);
     expect(onboarding.power).toHaveBeenLastCalledWith(expect.objectContaining({ id: root.id }), payload);
+  });
+  it("riserva il consenso alle singole attività e rifiuta transizioni del publisher", async () => {
+    const { app, onboarding } = await setup();
+    const url = prefix + "/platform/agents/execution";
+    const headers = signedIn(root);
+    expect((await app.inject({ url, headers: signedIn(owner) })).statusCode).toBe(403);
+    expect((await app.inject({ url, headers })).headers["cache-control"]).toContain("no-store");
+    const payload = { action: "pause", expected: 0, operation: "561be460-3553-4ad4-9800-512674a220f2" };
+    for (const patch of [{ action: "start" }, { expected: null }, { action: "authorize" }, { agent: "qa" }]) {
+      expect((await app.inject({ method: "POST", url, headers, payload: { ...payload, ...patch } })).statusCode).toBe(400);
+    }
+    expect((await app.inject({ method: "POST", url, headers, payload })).statusCode).toBe(200);
+    expect(onboarding.execution).toHaveBeenLastCalledWith(expect.objectContaining({ id: root.id }), payload);
   });
   it("riserva Sentry e rifiuta livelli sconosciuti", async () => {
     const { app } = await setup();

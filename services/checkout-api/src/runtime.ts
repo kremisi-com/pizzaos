@@ -30,7 +30,7 @@ import { restaurantStripeConfiguration } from "./restaurant-onboarding/configura
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createMcpIdentity } from "./mcp/oauth";
-import { agentPath, gatePath, registerAgentMcp } from "./mcp/agents";
+import { agentPublicRoutes, registerAgentMcp } from "./mcp/agents";
 import { MCP_PUBLIC_ROUTES, registerPizzaOsMcp } from "./mcp/http";
 import { createCustomerTransactions } from "./mcp/customer/transactions";
 import { customerMcpMetadataPath, customerMcpPath } from "./mcp/customer/contract";
@@ -98,7 +98,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const assistedOrdering = mcpOrigin && customerIssuer && orderingDomain && (assistedStoreIds === "all" || assistedStoreIds.size)
       ? createAssistedOrdering({ service, repository: createAssistedCartRepository(pool), domain: orderingDomain, storeIds: assistedStoreIds })
       : undefined;
-    const publicMcpRoutes = new Set(mcpOrigin ? [...MCP_PUBLIC_ROUTES, agentPath, gatePath] : []);
+    const publicMcpRoutes = new Set(mcpOrigin ? [...MCP_PUBLIC_ROUTES, ...agentPublicRoutes] : []);
     if (assistedOrdering) {
       publicMcpRoutes.add(customerMcpPath);
       publicMcpRoutes.add(customerMcpMetadataPath);

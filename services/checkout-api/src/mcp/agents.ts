@@ -8,12 +8,21 @@ import { z } from "zod";
 import { authorized, claim, finish, outcome, roadmap, roadmapInput } from "../restaurant-onboarding/agent-runs";
 import { candidate, permits, reportInput, sentryState } from "../restaurant-onboarding/sentry";
 import { contactInput, pcPower } from "../restaurant-onboarding/pc-power";
+import { execution, executionPermits } from "../restaurant-onboarding/execution";
+import { workInput } from "../restaurant-onboarding/execution-policy";
 import { AGENT_TOOLS } from "./agents-registry";
 
 export const gatePath = "/v1/pilot/sentry/check";
 export const agentPath = "/mcp/agents";
+const executionGate = "/v1/pilot/execution/check";
+export const agentPublicRoutes = [agentPath, gatePath, executionGate] as const;
 
 export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: string[], origin: string, pilot = false, releaseTarget?: ReleaseTarget) {
+  if (pilot && releaseTarget === "pilot") app.post(executionGate, { bodyLimit: 256 }, async (request, reply) => {
+    reply.header("cache-control", "private, no-store");
+    const target = candidate.extend({ id: z.string().regex(/^T\d+$/) }).safeParse(request.body);
+    return reply.code(target.success && !request.headers.origin && await executionPermits(pool, emails, target.data) ? 204 : 403).send();
+  });
   if (pilot) app.post(gatePath, { bodyLimit: 256 }, async (request, reply) => {
     reply.header("cache-control", "private, no-store");
     const target = candidate.safeParse(request.body);
@@ -41,6 +50,12 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         async () => answer(await roadmap(pool, publisher)));
       server.registerTool(AGENT_TOOLS[5], { inputSchema: roadmapInput },
         async input => answer(await roadmap(pool, publisher, input)));
+      if (releaseTarget === "pilot") server.registerTool(AGENT_TOOLS[7], {
+        inputSchema: z.strictObject({ change: workInput.optional() })
+      }, async ({ change }) => {
+        const state = await execution(pool, publisher, change);
+        return answer({ ...state, tasks: state.tasks.filter(t => t.current) });
+      });
       if (releaseTarget === "pilot") server.registerTool(AGENT_TOOLS[6], { inputSchema: contactInput },
         async input => answer(await pcPower(pool, publisher, input)));
     }

@@ -1,5 +1,10 @@
 # Coordinamento PizzaOS
 
+L'[esecuzione autonoma](../../../scripts/coordinator/execution.md) è distinta
+dai briefing descritti qui sotto. Il coordinatore esecutivo riceve solo
+incarichi autorizzati dal SuperAdmin e delega all'esecutore della specialità
+scelta. Il profilo di audit conserva i permessi di sola lettura.
+
 Da una sessione Codex nella radice chiedi «Usa il subagente coordinator per il
 primo audit completo di PizzaOS» oppure «Usa $pizzaos-coordination per il briefing
 sui blocchi di produzione». La [procedura](../../skills/pizzaos-coordination/SKILL.md)

@@ -1,0 +1,13 @@
+.panel { background: white; color: var(--pizzaos-brand-navy); border: 1px solid var(--pizzaos-color-border); margin-bottom: 20px; padding: clamp(16px,2vw,24px); border-radius: 14px; overflow-wrap: anywhere; }
+.panel h2 { font-size: 1.25rem; margin: 0 auto 0 0; }
+.panel p { font-size: .94rem; line-height: 1.55; margin: 8px 0 14px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.panel button, .panel input { border-radius: 10px; padding: 10px 16px; font: inherit; max-width: 100%; }
+.panel button { background: var(--pizzaos-brand-navy); color: white; cursor: pointer; border: 0; font-weight: 600; }
+.panel button:disabled { opacity: .6; cursor: wait; }
+.panel input { border: 1px solid var(--pizzaos-color-border); box-sizing: border-box; margin-bottom: 10px; }
+.panel summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.panel > details { border-top: 1px solid var(--pizzaos-color-border); }
+.item { padding: 8px 14px; background: var(--pizzaos-color-background-accent); margin: 6px 0; font-size: .93rem; border-radius: 10px; }
+.item .row { margin: 6px 0; }
+.item button { margin: 6px 0; display: block; }

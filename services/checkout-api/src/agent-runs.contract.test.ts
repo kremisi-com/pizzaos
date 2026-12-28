@@ -4,7 +4,10 @@ import Fastify from "fastify";
 import { Pool } from "pg";
 import { expect, it } from "vitest";
 import { databaseSchemaSql } from "./database-schema/schema";
-import { agentPath, registerAgentMcp } from "./mcp/agents";
+import { buildOrderingApp } from "./http-app";
+import { fixture } from "./promotions/promotions.test-fixture";
+import { agentPath, agentPublicRoutes, registerAgentMcp } from "./mcp/agents";
+import { execution } from "./restaurant-onboarding/execution";
 import { pcPower } from "./restaurant-onboarding/pc-power";
 import { sentryState } from "./restaurant-onboarding/sentry";
 import { agentRun } from "./restaurant-onboarding/agent-runs";
@@ -18,7 +21,9 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
   const pool = new Pool({ connectionString: database, options: "-c search_path=" + schema });
   const reader = { id: "reader", email: "reader@example.test", name: "Reader" };
   const key = "a".repeat(64);
-  const api = Fastify();
+  const { service } = await fixture();
+  const api = buildOrderingApp({ service, authenticate: async () => null,
+    authorizeProxy: () => false, mcpPublicRoutes: new Set(agentPublicRoutes) });
   registerAgentMcp(api, pool, [reader.email], "https://example.test", true, "pilot");
   const call = (name: string, args: object, secret = key) => api.inject({
     method: "POST", url: agentPath, headers: { authorization: "Bearer " + secret },
@@ -46,6 +51,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
       const tools = await preview.inject({ method: "POST", url: agentPath, headers: { authorization: "Bearer " + key },
         payload: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
       expect(tools.json().result.tools.map((tool: { name: string }) => tool.name)).not.toContain("agents_power");
+      expect(tools.json().result.tools.map((tool: { name: string }) => tool.name)).not.toContain("agents_execution");
     } finally { await preview.close(); }
     expect((await call("agents_power", { ...contact, enabled: false })).json().result.isError).toBe(true);
     expect((await invoke("agents_power", contact)).contact).toEqual(contact);
@@ -194,6 +200,39 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect(await Promise.all([sync(input), sync(twin)])).toEqual([{ state: "confirmed" }, { state: "confirmed" }]);
     const imported = await read();
     expect(imported.tasks).toEqual(tasks);
+    await expect(execution(pool, { ...reader, id: "other" })).rejects.toMatchObject({ code: "forbidden" });
+    const empty = await execution(pool, reader);
+    expect(empty.history).toEqual([]);
+    const grant = { action: "authorize" as const, id: "T001", scope: empty.tasks[0].scope, expected: 0, operation: randomUUID() };
+    expect((await call("agents_execution", { change: grant })).json().result.isError).toBe(true);
+    expect((await invoke("agents_execution", {})).tasks).toEqual([]);
+    const granted = await Promise.allSettled([execution(pool, reader, grant), execution(pool, reader, grant)]);
+    expect(granted.filter(x => x.status === "fulfilled")).toHaveLength(1);
+    expect((await invoke("agents_execution", {})).tasks[0].current.stage).toBe("authorized");
+    const start = { ...grant, expected: 1, policy: 0, action: "start", scopeChecked: true, readOnly: false,
+      risk: "standard", agent: "tech", operation: randomUUID() };
+    const pause = { action: "pause" as const, expected: 0, operation: randomUUID() };
+    await execution(pool, reader, pause);
+    expect((await call("agents_execution", { change: start })).json().result.isError).toBe(true);
+    await execution(pool, reader, { action: "resume", expected: 2, operation: randomUUID() });
+    expect((await call("agents_execution", { change: start })).json().result.isError).toBe(true);
+    // Fixture already started before the test, independently of local clock.
+    await pool.query("INSERT INTO pizzaos_agent_execution VALUES (4,$1,clock_timestamp(),$2)", [randomUUID(), {
+      id: grant.id, scope: grant.scope, stage: "running", agent: "tech", readOnly: false, risk: "standard", corrections: 0
+    }]);
+    const verify = { id: grant.id, scope: grant.scope, policy: 3, expected: 4, operation: randomUUID(), action: "verify",
+      pr: 432, head: "a".repeat(40), ci: 22, independent: true, tests: true };
+    const permits = (head = verify.head) => api.inject({ method: "POST", url: "/v1/pilot/execution/check",
+      payload: { pr: verify.pr, head, id: grant.id } });
+    expect((await permits()).statusCode).toBe(403);
+    expect((await call("agents_execution", { change: { ...verify, independent: false } })).json().result.isError).toBe(true);
+    expect((await invoke("agents_execution", { change: verify })).tasks[0].current.stage).toBe("verified");
+    expect((await permits()).statusCode).toBe(204);
+    expect((await permits("b".repeat(40))).statusCode).toBe(403);
+    await execution(pool, reader, { ...pause, expected: 3, operation: randomUUID() });
+    expect((await permits()).statusCode).toBe(403);
+    await execution(pool, reader, { action: "resume", expected: 6, operation: randomUUID() });
+    expect((await permits()).statusCode).toBe(204);
     const edited = { ...tasks[0], owner: "product", collaborators: [], title: "Altro", priority: "P1", status: "Completata" };
     const change = { expected: imported.version, modifiedAt: "2026-01-02T10:00:00.000Z", tasks: [...tasks.slice(1), edited] };
     const attempt2 = randomUUID();
@@ -213,6 +252,8 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
       { ...edited, id: "T078" }] })]);
     expect(race.map(r => r.state).sort()).toEqual(["confirmed", "conflict"]);
     expect((await sync(input)).state).toBe("conflict");
+    expect((await permits()).statusCode).toBe(403);
+    expect((await invoke("agents_execution", {})).tasks[0].current.reason).toBe("Requisiti modificati");
     const after = await readAgentReports(pool, reader);
     expect(after).toHaveLength(before.length + 3);
     expect(after.slice(3)).toEqual(before);
@@ -229,6 +270,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect((await sync({ ...late, expected: latestVersion })).state).toBe("invalid");
     expect((await read()).version).toBe(latestVersion);
     await pool.query("DELETE FROM pizzaos_agent_reader");
+    expect((await call("agents_execution", {})).statusCode).toBe(403);
     expect((await call("agents_roadmap_read", {})).statusCode).toBe(403);
     expect((await call("agents_roadmap_sync", input)).statusCode).toBe(403);
     expect((await call("agents_claim", { attempt })).statusCode).toBe(403);
