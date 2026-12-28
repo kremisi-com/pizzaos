@@ -12,6 +12,7 @@ import {
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
+import { execution } from "./execution";
 import { pcPower } from "./pc-power";
 import { sentryState } from "./sentry";
 import { agentRun } from "./agent-runs";
@@ -303,6 +304,11 @@ export function createRestaurantOnboarding(options: {
         store.siteVisibility = next;
         return next;
       }, { kind: "store", operation: "site-visibility", storeId, actorId: actor.id });
+    },
+    async execution(actor, change) {
+      superadmin(actor);
+      if (options.releaseTarget !== "pilot") throw new OrderingError("forbidden", "Accesso riservato.");
+      return execution(pool, actor, change);
     },
     async power(actor, change) {
       superadmin(actor);

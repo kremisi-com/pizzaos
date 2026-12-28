@@ -9,17 +9,33 @@ function read(path) { return JSON.parse(exec("gh", "api", "repos/" + repo + "/" 
 
 export async function checkTargets(targets, request = fetch) {
   for (const target of targets) {
-    const response = await request("https://api.pizzaos.app/v1/pilot/sentry/check", {
+    const path = target.id ? "execution" : "sentry";
+    const response = await request("https://api.pizzaos.app/v1/pilot/" + path + "/check", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
       headers: { "content-type": "application/json" }, body: JSON.stringify(target)
     });
-    if (response.status !== 204) throw Error("Autorizzazione Sentry non confermata");
+    if (response.status !== 204) throw Error("Autorizzazione al rilascio non confermata");
   }
 }
 
-function target(pr) {
+// Enforce the most sensitive exclusions independently of the worker's risk assessment.
+function checkExecutionFiles(pr, api) {
+  const files = api("pulls/" + pr.number + "/files?per_page=100");
+  const forbidden = /(^|\/)(?:\.github|\.codex|\.agents\/(?:skills|product-definition\/coordination)|AGENTS\.md|scripts\/coordinator|scripts\/(?:pilot-|sentry-gate)|schema\.sql|database-schema|execution(?:\.|-)|agent-runs\.|agents-registry\.|pc-power\.|sentry\.|mcp\/agents\.|\.env|[^/]*(?:credential|secret|stripe|payment|oauth|auth-config|permission))/i;
+  if (!Array.isArray(files) || !files.length || files.length !== pr.changed_files ||
+    files.some(f => !f.filename || forbidden.test(f.filename) || (f.previous_filename && forbidden.test(f.previous_filename))))
+    throw Error("Perimetro dell'incarico non verificato");
+}
+
+function target(pr, api) {
   if (pr.base.ref !== "main" || !pr.head.ref || !sha.test(pr.head.sha) || !Number.isSafeInteger(pr.number))
     throw Error("PR non verificata");
+  if (pr.head.ref.startsWith("codex/agent-task-")) {
+    const match = /^codex\/agent-task-(T\d+)-[a-z0-9-]+$/.exec(pr.head.ref);
+    if (!match) throw Error("Incarico non verificato");
+    checkExecutionFiles(pr, api);
+    return [{ id: match[1], pr: pr.number, head: pr.head.sha }];
+  }
   return pr.head.ref.startsWith("codex/sentry-fix-") ? [{ pr: pr.number, head: pr.head.sha }] : [];
 }
 
@@ -28,7 +44,7 @@ export function queueTargets(ref, api = read) {
   if (!match) throw Error("Gruppo non verificato");
   const pr = api("pulls/" + match[1]);
   if (pr.number !== Number(match[1]) || pr.base.sha !== match[2]) throw Error("Base non verificata");
-  return target(pr);
+  return target(pr, api);
 }
 
 export function releaseTargets(head, api = read, git = (...args) => exec("git", ...args)) {
@@ -39,7 +55,7 @@ export function releaseTargets(head, api = read, git = (...args) => exec("git", 
     if (!sha.test(commit)) throw Error("Revisione non verificata");
     const prs = api("commits/" + commit + "/pulls").filter(pr => pr.merge_commit_sha === commit && pr.merged_at);
     if (prs.length !== 1) throw Error("Provenienza non verificata");
-    return target(prs[0]);
+    return target(prs[0], api);
   });
 }
 

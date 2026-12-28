@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Esecuzione autonoma",
+      "reason": "Solo il publisher privato del pilota riceve incarichi e registra prove. Autorizzazione, revoca e pausa riservate al pannello del SuperAdmin. Nessun comando per operatori o clienti.",
+      "coverage": "exposed",
+      "tools": [
+        "agents_execution"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "6c4e190c75b4bafaa8e052f23a3cf4b2ec4b6b113de047a30dd4556c975a1c2f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.module.css",
+          "digest": "7747fb9cecb1876024f776eef9e19c7c1891f2ed62cccd7a3fdc59368d97e841"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.tsx",
+          "digest": "e80fcbf595efd95f1dcde0c4b05349ed16e3ea9da9aa383d7ca8c9b2829df575"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "e710c1ac440c498921d8d71f8e9f320af273f0a704b071b47de6897a054548e2"
+        },
+        {
+          "path": "packages/domain/src/execution.ts",
+          "digest": "9d1250e13945d2563fa892a0b88bb540b48964c7f429542d6993ac46242f5838"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "5de00b7102fe641a67aaa27ad7565567fcd7303fd09a72012bdfc5a6a6c4f91a"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "b864f9a91e87da1248c5ed008dad8a1f1c1b2874f07c38598c6c6442f660b367"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "81bd27f6b13fcabaa669719686e6b31e096267fd1275ba5d36828214bb8cca74"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "2401a9d14a648567791804881754e0b796f70bf3958368578f643ba1543edea7"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents-registry.ts",
+          "digest": "ccb92222114c591f3af59c43988dc73a4e89bcc77464fdd710a0797526e4df1d"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "b1e19d07aa37e878f40d10735f5b78f26f2d16a055997a31de0e5e8d5fffb053"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-policy.ts",
+          "digest": "66228c6bb702785783159006a01c092fca86c25b187c658d232104eb82f6c596"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution.ts",
+          "digest": "0b509399a1e3f1ae0de237a649cbeaec987e58c7ec3c0d616a563c5e716036fa"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "84486a9646f3a4bb4d3c4987348c621fc68d88da4b508bf6af063cc4ae20850f"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "36a127285e828de7207bd769ae7e62ad72eb5689e3d43da65aa03a72d4f22275"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "8d61cf3046288ecd0fddb086defd6e891a1eff028ad91c3e1becf7dcf0dc72a3"
+        }
+      ]
+    }
+  ]
+}

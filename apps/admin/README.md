@@ -2,6 +2,8 @@
 
 ## Agenti AI
 
+Esecuzione autonoma separa il consenso per incarico dal rapporto giornaliero.
+Il pannello mostra pausa, budget, attese e cronologia del pilota.
 La voce riservata in /piattaforma/agenti richiede il permesso restituito dal servizio.
 Il [flusso](../../.agents/product-definition/flows/restaurant-onboarding.md#agenti-ai)
 distingue rapporti e attività da esecuzioni. Sul pilota il pannello PC Andrea

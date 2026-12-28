@@ -457,6 +457,33 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
   const now = "2026-12-28T22:00:00Z";
   const state = { plan, revision: 1, night: "2026-12-29", hold: false, now, busy: false,
     contact: { observedAt: now, reason: "warning", revision: 1 } };
+  let revision = 0;
+  let paused = false;
+  let policy = 0;
+  let taskRevision = 0;
+  const scope = "f".repeat(64);
+  const history: object[] = [];
+  await page.route("**/platform/agents/execution", route => {
+    if (route.request().method() === "POST") {
+      const change = route.request().postDataJSON();
+      revision++;
+      if (change.id) {
+        expect(change).toMatchObject({ action: "authorize", id: "T001", scope, expected: 0 });
+        taskRevision = revision;
+      } else {
+        expect(change).toMatchObject({ action: "pause", expected: policy });
+        paused = true;
+        policy = revision;
+      }
+      history.unshift({ revision, at: now, operation: change.operation, value: change.id
+        ? { id: change.id, stage: "authorized" } : { paused } });
+    }
+    return route.fulfill({ json: { paused, policy, today: 0, open: false, history, tasks: [
+      { revision: taskRevision, scope, waiting: [], eligible: true, task: { id: "T001", title: "Test", priority: "P0",
+        owner: "tech", collaborators: [], criterion: "Verifica", dependencies: "—" },
+        current: taskRevision ? { stage: "authorized" } : undefined }
+    ] } });
+  });
   await page.route("**/platform/agents/power", route => {
     if (route.request().method() === "POST") {
       const change = route.request().postDataJSON();
@@ -472,6 +499,13 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
     return route.fulfill({ json: state });
   });
   await page.goto(adminOrigin + "/piattaforma/agenti");
+  const execution = page.getByRole("region", { name: "Esecuzione autonoma" });
+  await execution.locator("summary").filter({ hasText: /^Autorizza$/ }).click();
+  await execution.getByText("P0 · T001 · Test").click();
+  await execution.getByRole("button", { name: "Autorizza" }).click();
+  await expect(execution.getByRole("button", { name: "Revoca" })).toBeVisible();
+  await execution.getByRole("button", { name: "Pausa" }).click();
+  await expect(execution.getByRole("button", { name: "Riprendi" })).toBeVisible();
   const pc = page.getByRole("region", { name: "PC Andrea" });
   await expect(pc.getByText("Preavviso di ibernazione")).toBeVisible();
   await pc.getByRole("button", { name: "Mantieni acceso stanotte" }).click();

@@ -1,5 +1,6 @@
 "use client";
 
+import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
 import { SentryPanel, type SentryControl } from "./sentry";
 import { AgentsOverview } from "./agents";
@@ -19,6 +20,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  execution?: ExecutionControl;
   power?: PowerControl;
   sentry?: SentryControl;
   agentRun?(signal: AbortSignal, expectedId?: string | null): Promise<{ run: import("@pizzaos/domain").AgentRun | null }>;
@@ -592,6 +594,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
         view?.canReadAgents ? <div key={actorId}>
+          {view.sentryPilot && api.execution && <ExecutionPanel control={api.execution} onDenied={revokeAgentAccess} />}
           {view.sentryPilot && api.power && <PcPowerPanel control={api.power} onDenied={revokeAgentAccess} />}
           <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess}
             sentry={view.sentryPilot && api.sentry ? <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} /> : undefined} /></div> :
