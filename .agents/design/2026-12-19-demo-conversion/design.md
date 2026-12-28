@@ -1,5 +1,17 @@
 # Conversione demo commerciale · rischio critico
 
+## Estensione F26 · ingresso diretto
+
+In produzione sia la prova senza carta sia Grow assistito dopo conferma del
+pagamento generano una sede di produzione, anche se il titolare ha una demo.
+Nessun cambio di ambiente alla fine della prova, alla prima fattura o alla
+pubblicazione. Le iscrizioni tecniche sul pilota restano di test. Non aggiungere
+un nuovo percorso di pagamento. Se registrazione e trasferimento competono per
+lo stesso indirizzo, deve risultare al massimo una sede di produzione. Rileggere
+dopo conflitto. Con titolare già registrato conservare anche la scadenza iniziale
+della prova. Dopo la promozione la demo resta selezionabile e modificabile senza
+propagazione di modifiche alla sede di produzione, e viceversa.
+
 ## Requisiti e accettazione indipendente
 
 SuperAdmin vede ambienti e stati distinti. Solo sandbox commerciale verso produzione.

@@ -207,6 +207,8 @@ export interface AgentReport {
 }
 
 export interface RestaurantPlatformOverview {
+  /** Authoritative environment of restaurants. The technical pilot has no commercial environment. */
+  environment?: "sandbox" | "production";
   canReadAgents?: boolean;
   sentryPilot?: boolean;
   commercialStores?: import("./store-duplication").CommercialStore[];

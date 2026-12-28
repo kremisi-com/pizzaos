@@ -1,4 +1,4 @@
-import type { CommercialStore, DemoTransferRequest, DemoTransferResult, StoreCopyOptions } from "@pizzaos/domain";
+import type { DemoTransferRequest, DemoTransferResult, StoreCopyOptions } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useEffect, useRef, useState } from "react";
 import { choices } from "./duplicate-store";
@@ -11,30 +11,16 @@ type Apply = Extract<DemoTransferRequest, { mode: "apply" }>;
 type Props = { api: TransferActions; actorId: string; disabled: boolean; refresh(): void };
 const initial = { menu: true, photos: true, promotions: false, branding: true, schedule: true, delivery: true };
 
-export function CommercialDirectory({ rows, query, ...props }: Props & { rows: CommercialStore[]; query: string }) {
-  const [environment, filter] = useState("");
-  const [status, select] = useState("");
-  const label = (row: CommercialStore) => row.environment === "production" ? row.status : row.linked ? "Già registrata" : "Demo";
-  return <section>
-    <label>Ambiente<select value={environment} onChange={event => filter(event.target.value)}>
-      <option value="">Tutti</option><option value="sandbox">Sandbox</option><option value="production">Produzione</option>
-    </select></label>
-    <label>Stato commerciale<select value={status} onChange={event => select(event.target.value)}>
-      <option value="">Tutti</option>{Array.from(new Set(rows.map(label)), value => <option key={value}>{value}</option>)}
-    </select></label>
-    {rows.map(row => <div key={JSON.stringify([props.actorId, row.environment, row.id])}
-      hidden={Boolean((environment && environment !== row.environment) || (status && label(row) !== status)
-        || !row.name.toLocaleLowerCase("it-IT").includes(query))}>
-      <strong>{row.name}</strong> · {row.environment === "sandbox" ? "Sandbox" : "Produzione"} · {label(row)}
-      {row.environment === "sandbox" && <Transfer {...props} id={row.id} linked={row.linked} />}
-    </div>)}
-  </section>;
+type TransferProps = Props & { id: string; linked: boolean; drafts?: Map<string, StoreCopyOptions> };
+
+export function DemoTransfer(props: TransferProps) {
+  return <Transfer key={JSON.stringify([props.actorId, props.id])} {...props} />;
 }
 
-function Transfer({ api, actorId, id, disabled, refresh, linked }: Props & { id: string; linked: boolean }) {
+function Transfer({ api, actorId, id, disabled, refresh, linked, drafts }: TransferProps) {
   const key = "transfer:" + JSON.stringify([actorId, id]);
-  const [open, show] = useState(false);
-  const [options, choose] = useState<StoreCopyOptions>(initial);
+  const [open, show] = useState(() => drafts?.has(key) ?? false);
+  const [options, choose] = useState<StoreCopyOptions>(() => drafts?.get(key) ?? initial);
   const [result, receive] = useState<DemoTransferResult>();
   const [pending, save] = useState<Apply>();
   const [error, fail] = useState(false);
@@ -70,6 +56,7 @@ function Transfer({ api, actorId, id, disabled, refresh, linked }: Props & { id:
       if (!active.current) return;
       receive(response);
       if (response.status === "created" || response.status === "linked") {
+        drafts?.delete(key);
         sessionStorage.removeItem(key);
         save(undefined);
         refresh();
@@ -107,7 +94,9 @@ function Transfer({ api, actorId, id, disabled, refresh, linked }: Props & { id:
           disabled={!options.menu && (field === "photos" || field === "promotions")}
           onChange={event => {
             const checked = event.target.checked;
-            choose({ ...options, [field]: checked, ...(field === "menu" && !checked ? { photos: false, promotions: false } : {}) });
+            const next = { ...options, [field]: checked, ...(field === "menu" && !checked ? { photos: false, promotions: false } : {}) };
+            drafts?.set(key, next);
+            choose(next);
             receive(undefined);
           }} />{label}</label>)}</div>
       {result?.status === "preview" ? <form key={result.revision} onSubmit={event => {
@@ -124,7 +113,7 @@ function Transfer({ api, actorId, id, disabled, refresh, linked }: Props & { id:
         <label><input type="checkbox" required name="owner" />Titolare verificato</label>
         <Button type="submit">Conferma trasferimento</Button>
       </form> : <Button type="button" onClick={() => void send({ mode: "preview", options })}>Anteprima</Button>}
-      <Button type="button" onClick={() => { show(false); receive(undefined); }}>Annulla</Button>
+      <Button type="button" onClick={() => { drafts?.delete(key); choose(initial); show(false); receive(undefined); }}>Annulla</Button>
     </>}
   </fieldset>;
 }
