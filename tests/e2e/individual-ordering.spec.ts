@@ -446,6 +446,44 @@ test("admin sidebar restores every section and the active store after reload", a
   expect(missing?.status()).toBe(404);
 });
 
+test("il superadmin modifica il programma e annulla il preavviso del PC sul pilota", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {
+    canReadAgents: true, sentryPilot: true, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
+  } }));
+  await page.route("**/platform/agents/run", route => route.fulfill({ json: { run: null } }));
+  await page.route("**/platform/agents", route => route.fulfill({ json: [] }));
+  const plan = { enabled: true, wake: "08:00", start: "23:00", idle: 30, interval: 15, cutoff: 60, warning: 60 };
+  const now = "2026-12-28T22:00:00Z";
+  const state = { plan, revision: 1, night: "2026-12-29", hold: false, now, busy: false,
+    contact: { observedAt: now, reason: "warning", revision: 1 } };
+  await page.route("**/platform/agents/power", route => {
+    if (route.request().method() === "POST") {
+      const change = route.request().postDataJSON();
+      if ("patch" in change) {
+        expect(change.patch).toEqual({ wake: "08:30" });
+        Object.assign(state.plan, change.patch);
+      } else {
+        expect(change).toEqual({ night: state.night, expected: false, hold: true });
+        state.hold = true;
+      }
+      state.revision++;
+    }
+    return route.fulfill({ json: state });
+  });
+  await page.goto(adminOrigin + "/piattaforma/agenti");
+  const pc = page.getByRole("region", { name: "PC Andrea" });
+  await expect(pc.getByText("Preavviso di ibernazione")).toBeVisible();
+  await pc.getByRole("button", { name: "Mantieni acceso stanotte" }).click();
+  await expect(pc.getByText("In attesa del PC")).toBeVisible();
+  await pc.getByLabel("Risveglio", { exact: true }).fill("08:30");
+  await pc.getByRole("button", { name: "Salva" }).click();
+  await expect.poll(() => state.revision).toBe(3);
+  await page.reload();
+  await expect(pc.getByLabel("Risveglio", { exact: true })).toHaveValue("08:30");
+  await expect(pc.getByText("Ripristina programma")).toBeVisible();
+});
+
 test("il superadmin promuove la demo e ritrova entrambe le versioni dopo la ricarica", async ({ context, page }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   let linked = false;

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Programma del PC del coordinatore",
+      "reason": "Solo il publisher privato del pilota comunica lo stato e riceve il programma. Orari e deroga notturna sono riservati al SuperAdmin autorizzato nel pannello. Nessun comando di sistema via MCP.",
+      "coverage": "exposed",
+      "tools": [
+        "agents_power"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "b883a57986f099032f5298637209a83cfea686383341b1b2e76a3281c7a20fcf"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/pc-power.module.css",
+          "digest": "adf36da4bc81e2bb40c1c89cc3e9ddf5570806c5a56a4ae4ce67aa631221a373"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/pc-power.tsx",
+          "digest": "5d3c68e54790a8fb552bf67c4032ea42532d20cc620f56c3476f76a9955909d5"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "29e3da83c92eae4cc1a441e41dd3dd3ff3a18ee752d6d7462d1c907695d3ec45"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "ca56645db48d010d6786052eec78b8fed0818199545f589a2f7cb311b1431b18"
+        },
+        {
+          "path": "packages/domain/src/pc-power.ts",
+          "digest": "814d66fce180de26c64f08d7dc3ae5149ecf21ff807bf1227a8666c4f2588307"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "a3f9fe2fbb7ec88a8ac82506791c2cecdf31ebb17906d5981d401de511b125c2"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "f5b426cd3ed89ff66959a928b150bb555fe1df95d58cc2eb75752960e0162cf0"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "4dfcd594ae2ee291b4beb5f35e445440a15c2481e8148490a7c57e6843882de9"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents-registry.ts",
+          "digest": "c3706af99e7806bdfa42d3873f057ef2908af393c6ac0c5d9cdaf9e88aab8e9e"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "e00cfaae4e7b073e99204b725e83f7f767aca3a3028faeeb18189683a329902e"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
+          "digest": "f9de3d6846e4bf5bf7a214945e4f2d7cd23843ad5dc372ee65c97bfcdafa31bf"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "e4c4c74a1b438acc941be9e2f09c86be72269cc97ad87aa53b83cb06d1789da4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/pc-power.ts",
+          "digest": "24727cb9dbce0ec490da4c896099398e948a90bff3836a0594ef3c022e8e5ebe"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "3cd23c0e0dfc83838f3973582454ae12758903aafaabaf86830c8aeaeb05499b"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "94b2584155b09d9b6c9f7c06a231f047c5417adb96bf27de612c092ecdc036ad"
+        }
+      ]
+    }
+  ]
+}

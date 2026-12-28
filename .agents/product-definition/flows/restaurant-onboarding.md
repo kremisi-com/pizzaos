@@ -4,6 +4,26 @@ F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Conne
 
 ## Agenti AI
 
+Nel pilota il superadmin abilitato agli agenti gestisce PC Andrea. Il programma
+giornaliero italiano mantiene il PC sveglio dalle 08 alle 23 anche a sessione
+bloccata. Dalle 23 alle 07 incluse controlla ogni 15 minuti. Dopo 30 minuti
+senza input e in assenza di finestre personali o lavoro in corso, preavviso
+di 60 secondi. Annulla sul desktop salta il tentativo. Mantieni acceso stanotte
+interrompe anche il preavviso a schermo bloccato e vale fino al prossimo
+risveglio, salvo Ripristina programma. La deroga richiede la conferma del
+server prima della decisione finale. Non riattiva un PC già ibernato.
+
+Salva modifica solo i campi cambiati. Un conflitto mantiene la bozza, un
+esito incerto richiede rilettura. Il contatto del PC distingue ricezione
+e salvataggio. In caso di dati incerti o rete assente resta acceso.
+L'automazione disattivata rilascia timer e richiesta di veglia. Le modifiche
+a PC già ibernato saranno ricevute al successivo contatto. Il PIN resta
+obbligatorio e dopo riavvio è necessario il primo accesso.
+[Contratto e criteri](../../design/2026-12-28-pc-power/design.md).
+Prove in test_pc_power.py, pc-power.test.tsx, agent-runs.contract.test.ts,
+restaurant-onboarding.http.contract.test.ts e individual-ordering.spec.ts.
+Il test browser usa dati simulati. La notte completa richiede verifica fisica.
+
 Estensione interna di F26. In /piattaforma/agenti il superadmin espressamente
 autorizzato consulta l'ultimo rapporto o seleziona un rapporto precedente.
 La cronologia identifica data di acquisizione e revisione delle fonti.

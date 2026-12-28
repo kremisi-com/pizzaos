@@ -4,7 +4,8 @@
 
 La voce riservata in /piattaforma/agenti richiede il permesso restituito dal servizio.
 Il [flusso](../../.agents/product-definition/flows/restaurant-onboarding.md#agenti-ai)
-distingue rapporti e attività da esecuzioni. Nessuna modifica dal pannello.
+distingue rapporti e attività da esecuzioni. Sul pilota il pannello PC Andrea
+gestisce orari, preavviso e deroga notturna, con conferme separate del server e del PC.
 
 ## Integrazioni della piattaforma
 

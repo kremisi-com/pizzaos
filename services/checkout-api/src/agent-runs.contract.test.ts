@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { expect, it } from "vitest";
 import { databaseSchemaSql } from "./database-schema/schema";
 import { agentPath, registerAgentMcp } from "./mcp/agents";
+import { pcPower } from "./restaurant-onboarding/pc-power";
 import { sentryState } from "./restaurant-onboarding/sentry";
 import { agentRun } from "./restaurant-onboarding/agent-runs";
 import { readAgentReports } from "./restaurant-onboarding/agent-reports";
@@ -35,6 +36,26 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     await pool.query("INSERT INTO pizzaos_agent_reader(user_id,email) VALUES ($1,$2)", [reader.id, reader.email]);
     await pool.query("INSERT INTO pizzaos_agent_publisher(user_id,email,digest) VALUES ($1,$2,$3)",
       [reader.id, reader.email, createHash("sha256").update(key).digest("hex")]);
+    await expect(pcPower(pool, { ...reader, id: "another" })).rejects.toMatchObject({ code: "forbidden" });
+    const { plan: powerPlan, night } = await pcPower(pool, reader);
+    expect(powerPlan).toEqual({ enabled: true, wake: "08:00", start: "23:00", idle: 30, interval: 15, cutoff: 60, warning: 60 });
+    const contact = { reason: "warning", observedAt: new Date().toISOString(), revision: 1 };
+    expect((await call("agents_power", { ...contact, enabled: false })).json().result.isError).toBe(true);
+    expect((await invoke("agents_power", contact)).contact).toEqual(contact);
+    expect((await call("agents_power", contact)).json().result.isError).toBe(true);
+    await Promise.all([pcPower(pool, reader, { expected: powerPlan, patch: { idle: 35 } }),
+      pcPower(pool, reader, { expected: powerPlan, patch: { start: "22:30" } }),
+      pcPower(pool, reader, { night, expected: false, hold: true })]);
+    const afterPower = await pcPower(pool, reader);
+    expect(afterPower).toMatchObject({ contact, revision: 4, hold: true, plan: { idle: 35, start: "22:30" } });
+    await expect(pcPower(pool, reader, { expected: powerPlan, patch: { idle: 25, enabled: false } }))
+      .rejects.toMatchObject({ code: "revision_conflict" });
+    await expect(pcPower(pool, reader, { expected: afterPower.plan, patch: { wake: "23:00" } }))
+      .rejects.toMatchObject({ code: "invalid_input" });
+    await expect(pcPower(pool, reader, { expected: true, hold: false, night: "2000-01-01" }))
+      .rejects.toMatchObject({ code: "revision_conflict" });
+    expect((await invoke("agents_power", { ...contact, observedAt: new Date().toISOString() })))
+      .toMatchObject({ revision: 4, hold: true, plan: { enabled: true } });
     const report = { issue: "PIZZAOS-BACKEND-1P", severity: "error", eventsInTwoHours: 0,
       observedAt: "2026-12-20T23:23:00Z", diagnosis: "Causa incerta", stage: "Diagnosi", prs: [], head: null,
       tests: null, ci: null, run: null, release: null, pathSucceeded: null, clean30m: null,
@@ -94,6 +115,9 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect(first?.status).toBe("queued");
     expect(first).toEqual(second);
     const claim = () => invoke("agents_claim", { attempt });
+    expect((await invoke("agents_power", { ...contact, reason: "ready", observedAt: new Date().toISOString() })).busy).toBe(true);
+    expect((await claim()).state).toBe("idle");
+    await invoke("agents_power", { ...contact, reason: "work", observedAt: new Date().toISOString() });
     expect((await claim()).state).toBe("claimed");
     expect((await claim()).state).toBe("claimed");
     const auto = () => invoke("agents_claim", { attempt: randomUUID() });

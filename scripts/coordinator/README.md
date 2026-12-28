@@ -30,6 +30,29 @@ last-error.txt riporta solo ora e tipo di errore. Non versionare la directory.
 
 Verifica isolata da questa cartella con python -B -m unittest.
 
+## PC Andrea
+
+Solo Windows 11 con Python 3.11+ e Tk, fuso italiano con ora legale, ibernazione
+e timer di risveglio abilitati. Installare pc_power.py, windows_power.py e
+codex_idle.py revisionati accanto al runner dopo la pubblicazione sul pilota.
+Avviare con pythonw.exe -I e percorso assoluto di pc_power.py al login del
+solo utente tramite HKCU/Software/Microsoft/Windows/CurrentVersion/Run, valore
+PizzaOSPower. Il lock power.lock impedisce doppie istanze. Programma in
+power-plan.json, ultimo errore in power-error.txt. Stato e comandi limitati
+in SuperAdmin → Agenti AI → PC Andrea. Il polling ogni minuto e durante
+il preavviso usa il publisher esistente senza chiamare modelli.
+
+Il timer assoluto è riarmato per il risveglio successivo. La richiesta
+di veglia lascia spegnere lo schermo. Durante il preavviso a sessione
+bloccata usare il pannello da un altro dispositivo o sbloccare il PC.
+Le sole intestazioni degli eventi locali di Codex determinano la conclusione
+del turno. Formato non riconosciuto, lavori incerti e finestre personali
+impediscono S4. Nessun titolo o testo delle chat è inviato. Verificare
+i segnali dopo aggiornamenti dell'app. Il riavvio completo richiede accesso.
+Per sospendere disattivare l'automazione e verificare la ricezione. Per
+rimuovere eliminare il solo valore PizzaOSPower e terminare esclusivamente
+il processo pc_power.py. Il coordinatore e il PIN rimangono invariati.
+
 ## Roadmap
 
 Installare roadmap.py revisionato accanto a runner.py dopo il rilascio del

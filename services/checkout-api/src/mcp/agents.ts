@@ -6,6 +6,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { authorized, claim, finish, outcome, roadmap, roadmapInput } from "../restaurant-onboarding/agent-runs";
 import { candidate, permits, reportInput, sentryState } from "../restaurant-onboarding/sentry";
+import { contactInput, pcPower } from "../restaurant-onboarding/pc-power";
 import { AGENT_TOOLS } from "./agents-registry";
 
 export const gatePath = "/v1/pilot/sentry/check";
@@ -39,6 +40,8 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         async () => answer(await roadmap(pool, publisher)));
       server.registerTool(AGENT_TOOLS[5], { inputSchema: roadmapInput },
         async input => answer(await roadmap(pool, publisher, input)));
+      server.registerTool(AGENT_TOOLS[6], { inputSchema: contactInput },
+        async input => answer(await pcPower(pool, publisher, input)));
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {
