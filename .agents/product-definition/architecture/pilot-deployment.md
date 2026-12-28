@@ -66,6 +66,38 @@ Fonti tecniche: README delle applicazioni e del servizio; [Vercel monorepos](htt
 
 ## T024 — contratto di separazione
 
+### Destinazioni approvate e risorse predisposte
+
+| Destinazione | Dominio a regime | GitHub | Database | Rilascio |
+|---|---|---|---|---|
+| Pilota tecnico | pilot.pizzaos.app | Production | pizzaos_test | Automatico da main |
+| Sandbox commerciale | sandbox.pizzaos.app | pizzaos-sandbox | pizzaos_sandbox | Manuale dopo pilota |
+| Produzione | pizzaos.app | pizzaos-production | pizzaos_production | Manuale dopo sandbox |
+
+Il cambio degli indirizzi pubblici richiede una conferma separata. Il pilota
+mantiene tutti gli indirizzi e le sedi precedenti. Nessuna copia automatica.
+La scelta delle sedi da copiare in sandbox è rinviata.
+
+Nel team Vercel del pilota sono stati predisposti quattro progetti per ogni
+nuovo ambiente, con Node 24, radici distinte e nessuna assegnazione automatica
+dei domini. Gli identificativi non segreti sono nel [controllo di provenienza](../../../scripts/commercial-preflight.mjs).
+I due ambienti GitHub accettano solo main. Gli schemi Neon PostgreSQL 18 sono
+stati installati e verificati con ruoli applicativi distinti. Sandbox usa un
+nuovo progetto europeo, produzione il ramo production del progetto 18.
+I due bucket R2 UE per backup sono separati. La loro presenza non attesta
+l’esecuzione di un backup o una prova di ripristino.
+
+Il [preflight manuale](../../../.github/workflows/commercial-preflight.yml)
+confronta PIZZAOS_RELEASE_BINDING con le risorse attese e verifica il run
+precedente sullo stesso repository, ramo, revisione e tentativo, compreso il
+job release. Il run identifica la versione anche quando main è avanzato.
+Il controllo è di sola lettura, non certifica i provider e non crea deployment.
+Un run del preflight non vale come pubblicazione in sandbox. La verifica di
+produzione richiede il futuro sandbox-release.yml. Non sono attive pipeline
+commerciali di pubblicazione. Mancano ancora configurazioni autonome di Stripe,
+Google OAuth e posta di accesso, la verifica T024 e l’approvazione dei domini
+e dei servizi reali. Con destinazione commerciale il runtime rifiuta l’avvio.
+
 Il pilota tecnico resta l’unico rilascio attivo. Il workflow fissa PIZZAOS_RELEASE_TARGET=pilot,
 il database e la modalità test prima di preflight, stage e publish. Il progetto landing
 riceve anche il target in build. Il nome Production del contesto GitHub resta riservato

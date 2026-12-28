@@ -54,6 +54,8 @@ La mappa seguente riguarda le feature della demo autenticata. Le superfici opera
 
 ## Onboarding pizzerie e amministrazione PizzaOS
 
+Nella console di produzione, Pizzerie distingue le [demo sandbox e le registrazioni dirette](../../.agents/product-definition/flows/restaurant-onboarding.md#conversione-demo-commerciale). I parametri demo e pizzeria selezionano dettagli separati. Il pilota non espone trasferimenti.
+
 Da **Profilo → Onboarding** il gestore può avviare la [guida manuale alla configurazione della sede](../../.agents/product-definition/flows/restaurant-onboarding.md#onboarding-manuale-nel-profilo). Il percorso riusa Profilo e Regole della bacheca. L’accesso e la registrazione non lo avviano.
 
 Il link diretto `/registrazione` apre la verifica email e il salvataggio dei dati della pizzeria. Il titolare sceglie il piano della nuova sede e avvia la prova senza carta. Alla scadenza può usare Stripe Checkout o il bonifico mensile con conferma del super admin. La registrazione permette anche di aggiungere una sede distinta. In «Integrazioni» trova stato e azioni di Stripe per gli ordini. Dalla scheda «Abbonamento» gestisce il rinnovo, la carta di rinnovo e i dati di fatturazione, consulta le fatture e salda quelle aperte e pagabili. Durante la tolleranza o la sospensione per rinnovo non riuscito, il titolare vede l’avviso e il collegamento al pagamento anche nelle altre schede operative. Il modulo carta usa `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` dello stesso account Stripe test di Checkout API.

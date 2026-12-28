@@ -64,6 +64,20 @@ afterEach(() => {
 });
 
 describe("runtime configuration public contract", () => {
+  it("binds the deployment to its provider mode before opening resources", () => {
+    const hosted = { ...validEnvironment(), VERCEL_ENV: "production" };
+    const sandbox = { ...hosted, PIZZAOS_RELEASE_TARGET: "sandbox" };
+    const test = { ...sandbox, PIZZAOS_ENVIRONMENT: "test", STRIPE_SECRET_KEY: "sk_test_fixture" };
+    expect(() => readRuntimeConfiguration(hosted)).toThrow("PIZZAOS_RELEASE_TARGET");
+    expect(() => readRuntimeConfiguration(sandbox)).toThrow("PIZZAOS_RELEASE_TARGET");
+    expect(() => readRuntimeConfiguration({ ...sandbox, PIZZAOS_ENVIRONMENT: "production" })).toThrow("PIZZAOS_RELEASE_TARGET");
+    expect(() => readRuntimeConfiguration({ ...test, PIZZAOS_RELEASE_TARGET: "production" })).toThrow("PIZZAOS_RELEASE_TARGET");
+    for (const [target, mode] of [["sandbox", "test"], ["production", "production"]]) {
+      expect(() => readRuntimeConfiguration({ ...test, PIZZAOS_RELEASE_TARGET: target, PIZZAOS_ENVIRONMENT: mode,
+        DATABASE_URL: "postgresql://test.invalid/pizzaos_test" })).toThrow("Rilascio commerciale");
+    }
+    expect(readRuntimeConfiguration({ ...test, PIZZAOS_RELEASE_TARGET: "pilot" }).releaseTarget).toBe("pilot");
+  });
   it("keeps Google delivery search separate from Geoapify store geocoding", () => {
     const env = { ...validEnvironment(), GOOGLE_MAPS_API_KEY: "  google-test-key  ", GEOAPIFY_API_KEY: "geoapify-test-key" };
     expect(readRuntimeConfiguration(env)).toMatchObject({ googleMapsApiKey: "google-test-key", geoapifyApiKey: "geoapify-test-key" });

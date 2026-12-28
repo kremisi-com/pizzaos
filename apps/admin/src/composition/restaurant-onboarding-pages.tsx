@@ -19,8 +19,8 @@ export function PlatformProvider({ actorId, children }: { actorId: string; child
   return <UnsavedChangesProvider><RestaurantPlatformProvider actorId={actorId} api={restaurantOnboardingApi}>{children}</RestaurantPlatformProvider></UnsavedChangesProvider>;
 }
 
-export function PlatformPage({ section, selected }: { section: PlatformSection; selected?: string }) {
-  return <RestaurantPlatformScreen section={section} selected={selected}
+export function PlatformPage({ section, selected, demo }: { section: PlatformSection; selected?: string; demo?: string }) {
+  return <RestaurantPlatformScreen section={section} selected={selected} demo={demo}
     marketing={section === "marketing" ? <MarketingPage /> : undefined}
     integrations={section === "integrations" ? <PlatformIntegrationsScreen api={platformIntegrationsApi} /> : undefined} />;
 }

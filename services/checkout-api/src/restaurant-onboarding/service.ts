@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type Stripe from "stripe";
 import {
-  isOrderingSubdomain, type IndividualActor, type IndividualStore, type RestaurantInvoice,
+  isOrderingSubdomain, type IndividualActor, type IndividualStore, type RestaurantInvoice, type ReleaseTarget,
   type RestaurantRegistrationInput, type RestaurantRegistrationView, type RestaurantStoreOverview
 } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
@@ -67,7 +67,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 }
 
 export function createRestaurantOnboarding(options: {
-  pilot?: boolean;
+  releaseTarget?: ReleaseTarget;
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
@@ -76,6 +76,12 @@ export function createRestaurantOnboarding(options: {
   email?: OperationalEmailOptions;
 }) {
   const { pool, stripe, configuration, ordering, repository } = options;
+  const environment = options.releaseTarget === "production" || options.releaseTarget === "sandbox"
+    ? options.releaseTarget : undefined;
+  const transfers = environment === "production" ? options.transfers : undefined;
+  function requireRegistration() {
+    if (environment === "sandbox") throw new OrderingError("forbidden", "Registrazione non disponibile.");
+  }
   const billing = createRestaurantBilling(pool, stripe, configuration, options.integrations);
   const profile = createRestaurantBillingProfile(pool, stripe);
   const payments = createRestaurantSelfServicePayments(stripe, configuration?.environment === "production", options.integrations);
@@ -138,7 +144,7 @@ export function createRestaurantOnboarding(options: {
   const port: RestaurantOnboardingPort = {
     async transfer(actor, demoId, input) {
       superadmin(actor);
-      return transferDemo(options.transfers, actor.id, demoId, input);
+      return transferDemo(transfers, actor.id, demoId, input);
     },
     async registration(actor, trialId) {
       const row = trialId ? await inTransaction(pool, async connection => {
@@ -150,6 +156,7 @@ export function createRestaurantOnboarding(options: {
       return { ...registrationView(row), offer: restaurantOffer(await readPublishedSite(pool)) };
     },
     async trial(actor, input) {
+      requireRegistration();
       const details = registrationDetails(input.details);
       const location = trialLocation(details.address);
       if (!location) throw new OrderingError("invalid_input", "Indirizzo della sede non valido.");
@@ -191,22 +198,34 @@ export function createRestaurantOnboarding(options: {
     },
     commercial: (actor, storeId, change) => changeCommercial(pool, actor.id, isSuper(actor), storeId, change),
     async trialCheckout(actor, storeId, revision) {
+      requireRegistration();
       const row = await registrationBy(pool, "store_id", storeId);
       if (!row?.provisioned || row.owner_id !== actor.id) throw new OrderingError("forbidden", "Operazione non autorizzata.");
       return billing.checkout(actor.id, row.id, revision);
     },
     async saveRegistration(actor, input) {
+      requireRegistration();
       if (!configuration) throw new OrderingError("service_unavailable", "Registrazione non disponibile.");
       const details = registrationDetails(input);
       const location = trialLocation(details.address);
       if (!location) throw new OrderingError("invalid_input", "Indirizzo della sede non valido.");
       const row = await inTransaction(pool, async connection => {
         await connection.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["trial:" + location]);
-        const duplicate = await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE trial_location=$1", [location]);
-        if (duplicate.rowCount) throw new OrderingError("revision_conflict", "Sede già registrata. Contatta l’assistenza.");
-        const inserted = await connection.query<RegistrationRow>(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id)
-          VALUES($1,$2,$3,$4,$5) ON CONFLICT(owner_id) WHERE commercial IS NULL DO NOTHING RETURNING *`,
-          [randomUUID(), actor.id, actor.email.toLowerCase(), details, randomUUID()]);
+        if (environment === "production") {
+          const existing = await registrationBy(connection, "owner_id", actor.id);
+          if (existing) return existing;
+          const legacy = await connection.query<{ address: string }>(
+            "SELECT details->>'address' AS address FROM pizzaos_restaurant_onboarding WHERE trial_location IS NULL");
+          if (legacy.rows.some(row => row.address && trialLocation(row.address) === location)) {
+            throw new OrderingError("revision_conflict", "Sede già registrata. Contatta l’assistenza.");
+          }
+        } else {
+          const duplicate = await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE trial_location=$1", [location]);
+          if (duplicate.rowCount) throw new OrderingError("revision_conflict", "Sede già registrata. Contatta l’assistenza.");
+        }
+        const inserted = await connection.query<RegistrationRow>(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,trial_location)
+          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING *`,
+          [randomUUID(), actor.id, actor.email.toLowerCase(), details, randomUUID(), environment === "production" ? location : null]);
         return inserted.rows[0] ?? await registrationBy(connection, "owner_id", actor.id);
       });
       if (!row || (Object.keys(details) as (keyof RestaurantRegistrationInput)[]).some(key => row.details[key] !== details[key])) {
@@ -214,9 +233,13 @@ export function createRestaurantOnboarding(options: {
       }
       return registrationView(row);
     },
-    checkout: actor => billing.checkout(actor.id),
+    async checkout(actor) {
+      requireRegistration();
+      return billing.checkout(actor.id);
+    },
     async existingGrowCheckout(actor, storeId) {
       superadmin(actor);
+      requireRegistration();
       const row = await registrationBy(pool, "store_id", storeId);
       if (!row?.adopting_existing_store || !row.provisioned || row.paid_initial) {
         throw new OrderingError("revision_conflict", "Questa sede non richiede un nuovo pagamento.");
@@ -258,9 +281,10 @@ export function createRestaurantOnboarding(options: {
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
-        sentryPilot: options.pilot,
+        sentryPilot: options.releaseTarget === "pilot",
         canReadAgents: await canReadAgents(pool, actor),
-        commercialStores: await options.transfers?.directory(actor.id),
+        environment,
+        commercialStores: await transfers?.directory(actor.id),
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
           && row.period_ends_at > now && row.period_ends_at <= renewThrough && billingStatus(billingState(row), now) === "active").length };
     },
@@ -281,7 +305,7 @@ export function createRestaurantOnboarding(options: {
     },
     async sentry(actor, change) {
       superadmin(actor);
-      if (!options.pilot) throw new OrderingError("forbidden", "Accesso riservato.");
+      if (options.releaseTarget !== "pilot") throw new OrderingError("forbidden", "Accesso riservato.");
       return sentryState(pool, actor, change);
     },
     async agentRun(actor, expectedId) {

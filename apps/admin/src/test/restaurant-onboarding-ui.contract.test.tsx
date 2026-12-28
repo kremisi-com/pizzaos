@@ -355,6 +355,49 @@ it.each([401, 403])("revoca la voce quando il ritorno alla scheda riceve %i", as
   expect(screen.queryByText("Riprova")).toBeNull();
 });
 
+it("keeps a sandbox copy separate from the production registration with the same id", async () => {
+  const transferDemo = vi.fn();
+  const platform = vi.fn(async () => ({
+    environment: "production" as const, restaurants: [store], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0,
+    commercialStores: [
+      { environment: "sandbox" as const, id: "registra-a", name: "Alfa", linked: false },
+      { environment: "sandbox" as const, id: "second", name: "Beta", linked: true }
+    ]
+  }));
+  const panel = (demo?: string) => <RestaurantPlatformProvider actorId="root" api={{
+    ...platformMonitoringFixture(), platform, transferDemo, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn()
+  }}><RestaurantPlatformScreen section="restaurants" demo={demo} selected={demo ? undefined : "registra-a"} /></RestaurantPlatformProvider>;
+  const view = render(panel("registra-a"));
+  expect((await screen.findByRole("link", { name: "Alfa" })).getAttribute("href")).toContain("?demo=registra-a");
+  expect(screen.getByRole("link", { name: store.name }).getAttribute("href")).toContain("?pizzeria=registra-a");
+  expect(screen.getByText("Trasferisci in produzione")).toBeTruthy();
+  fireEvent.click(screen.getByText("Trasferisci in produzione"));
+  fireEvent.click(screen.getByLabelText("Foto"));
+  expect(screen.queryByText("Entra nella pizzeria")).toBeNull();
+  const filter = screen.getByRole("combobox", { name: "Ambiente" });
+  fireEvent.change(filter, { target: { value: "sandbox" } });
+  expect(screen.queryByRole("link", { name: store.name })).toBeNull();
+  expect(screen.getByRole("link", { name: "Beta" })).toBeTruthy();
+  fireEvent.change(filter, { target: { value: "production" } });
+  expect(screen.queryByRole("link", { name: "Alfa" })).toBeNull();
+  expect(screen.getByRole("link", { name: store.name })).toBeTruthy();
+  view.rerender(panel("second"));
+  await screen.findByRole("heading", { name: "Beta" });
+  expect(screen.queryByText("Trasferisci in produzione")).toBeNull();
+  view.rerender(panel());
+  await screen.findByRole("heading", { name: store.name });
+  expect(screen.queryByText("Trasferisci in produzione")).toBeNull();
+  view.rerender(panel("registra-a"));
+  expect((await screen.findByLabelText<HTMLInputElement>("Foto")).checked).toBe(false);
+  platform.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(screen.getByRole("button", { name: "Aggiorna dati" }));
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect((await screen.findByLabelText<HTMLInputElement>("Foto")).checked).toBe(false);
+  expect(screen.queryByText("Conferma trasferimento")).toBeNull();
+  expect(transferDemo).not.toHaveBeenCalled();
+});
+
 function platformMonitoringFixture() {
   return {
     agentReports: vi.fn(async () => []),

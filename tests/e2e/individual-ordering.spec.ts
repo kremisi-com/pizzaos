@@ -446,6 +446,45 @@ test("admin sidebar restores every section and the active store after reload", a
   expect(missing?.status()).toBe(404);
 });
 
+test("il superadmin promuove la demo e ritrova entrambe le versioni dopo la ricarica", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  let linked = false;
+  await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {
+    environment: "production", commercialStores: [{ environment: "sandbox", name: "Roma", id: "roma", linked }],
+    restaurants: linked ? [{ storeId: "roma", registrationId: null, name: "Roma", invoices: [] }] : [],
+    collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
+  } }));
+  await page.route("**/restaurant-onboarding/platform/demos/roma/transfer", route => {
+    const body = route.request().postDataJSON();
+    if (body.mode === "preview") return route.fulfill({ json: { status: "preview", revision: "v1",
+      ownerEmail: "owner@example.test", address: "Via Roma", name: "Roma", existing: null, products: 4, promotions: [] } });
+    expect(body).toMatchObject({ mode: "apply", revision: "v1", ownershipVerified: true });
+    expect(linked).toBe(false);
+    linked = true;
+    return route.fulfill({ json: { status: "created", name: "Roma", storeId: "roma" } });
+  });
+  await page.goto(adminOrigin + "/piattaforma/pizzerie");
+  const links = page.getByRole("link", { name: "Roma", exact: true });
+  await links.click();
+  await expect(page).toHaveURL(/\?demo=roma$/);
+  const transfer = page.getByRole("button", { name: "Trasferisci in produzione" });
+  await transfer.click();
+  await page.getByRole("button", { name: "Anteprima" }).click();
+  await page.getByLabel("Titolare verificato").check();
+  await page.getByRole("button", { name: "Conferma trasferimento" }).click();
+  await expect(links).toHaveCount(2);
+  await page.reload();
+  await expect(links).toHaveCount(2);
+  await expect(transfer).toHaveCount(0);
+  const environment = page.getByRole("combobox", { name: "Ambiente" });
+  await environment.selectOption("sandbox");
+  await expect(links).toHaveAttribute("href", /\?demo=roma$/);
+  await environment.selectOption("production");
+  await links.click();
+  await expect(page).toHaveURL(/\?pizzeria=roma$/);
+  await expect(page.getByRole("link", { name: "Entra nella pizzeria" })).toBeVisible();
+});
+
 test("il superadmin invita il titolare dalla sede senza inviare un indirizzo dal browser", async ({ context, page }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   const writes: unknown[] = [];

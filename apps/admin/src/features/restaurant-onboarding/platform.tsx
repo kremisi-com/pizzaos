@@ -3,13 +3,13 @@
 import { SentryPanel, type SentryControl } from "./sentry";
 import { AgentsOverview } from "./agents";
 import { BRAND_ASSETS } from "@pizzaos/brand";
-import type { PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
+import type { CommercialStore, PlatformAiUsage, RestaurantPlatformOverview, RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview } from "@pizzaos/domain";
 import { BrandLogo, Button } from "@pizzaos/ui";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { CommercialControls, type CommercialActions } from "./commercial-controls";
-import { CommercialDirectory, type TransferActions } from "./demo-transfer";
+import { DemoTransfer, type TransferActions } from "./demo-transfer";
 import { DuplicateStore, type CopyActions } from "./duplicate-store";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
@@ -92,6 +92,7 @@ function successMessage(change: Change) {
 }
 
 function usePlatformState(api: PlatformActions, actorId: string) {
+  const [transferDrafts] = useState<TransferDrafts>(() => new Map());
   const [view, setView] = useState<RestaurantPlatformOverview | null>(null);
   const [period, setPeriod] = useState(currentMonth);
   const [dates, setDates] = useState(period);
@@ -224,7 +225,7 @@ function usePlatformState(api: PlatformActions, actorId: string) {
   const revokeAgentAccess = useCallback(() => {
     setView(current => current && { ...current, canReadAgents: false });
   }, []);
-  return { actorId, api, revokeAgentAccess, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
+  return { actorId, api, revokeAgentAccess, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, transferDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
 }
 
 const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
@@ -309,10 +310,20 @@ function AiUsageCard() {
   </section>;
 }
 
-function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[]; selected?: string }) {
-  if (!rows.length) return <p>Nessuna pizzeria trovata.</p>;
+type Demo = Extract<CommercialStore, { environment: "sandbox" }>;
+type Environment = RestaurantPlatformOverview["environment"];
+
+function EnvironmentBadge({ environment }: { environment: Environment }) {
+  return environment === "sandbox" ? <span className={consoleStyles.sandbox}>Sandbox</span>
+    : environment === "production" ? <span className={consoleStyles.published}>Produzione</span> : null;
+}
+
+function RestaurantsTable({ rows, selected, environment, demos = [], demo }: {
+  rows: RestaurantStoreOverview[]; selected?: string; environment?: Environment; demos?: Demo[]; demo?: string;
+}) {
+  if (!rows.length && !demos.length) return <p>Nessuna pizzeria trovata.</p>;
   return <div className={styles.tableWrap}><table className={`${styles.table} ${consoleStyles.table}`}>
-    <thead><tr><th>Pizzeria</th><th>Avanzamento</th><th>Canone</th><th>Stripe ordini</th><th>Fine periodo</th></tr></thead>
+    <thead><tr><th>Pizzeria</th>{environment && <th>Ambiente</th>}<th>Avanzamento</th><th>Canone</th><th>Stripe ordini</th><th>Fine periodo</th></tr></thead>
     <tbody>{rows.map(row => {
       const current = rowKey(row) === selected;
       const stage = publicationLabel(row);
@@ -323,16 +334,41 @@ function RestaurantsTable({ rows, selected }: { rows: RestaurantStoreOverview[];
           {row.email && <small>{row.email}</small>}
           {row.siteVisibility?.hidden && <small>Sito oscurato</small>}
         </th>
+        {environment && <td><EnvironmentBadge environment={environment} /></td>}
         <td><span className={stage === stages[3] ? consoleStyles.published : undefined}>{stage}</span></td>
         <td>{row.billingStatus ? billingLabels[row.billingStatus] : "—"}</td>
         <td>{row.connectStatus ? stripeLabels[row.connectStatus] : "—"}</td>
         <td>{row.periodEndsAt ? formatDate(row.periodEndsAt) : "—"}</td>
       </tr>;
-    })}</tbody>
+    })}
+    {demos.map(row => <tr key={"demo:" + row.id} className={row.id === demo ? consoleStyles.selected : undefined}>
+      <th scope="row"><Link className={styles.textButton} id={`platform-demo-${row.id}`}
+        aria-current={row.id === demo ? "true" : undefined}
+        href={navigation.restaurants.href + "?" + new URLSearchParams({ demo: row.id })}>{row.name}</Link></th>
+      <td><EnvironmentBadge environment="sandbox" /></td>
+      <td>{row.linked ? "Già registrata" : "Demo"}</td><td>—</td><td>—</td><td>—</td>
+    </tr>)}</tbody>
   </table></div>;
 }
 
-function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
+type TransferDrafts = Map<string, import("@pizzaos/domain").StoreCopyOptions>;
+
+function DemoDetail({ row, drafts }: { row: Demo; drafts: TransferDrafts }) {
+  const { actorId, api, refresh, busy, reading, readError } = usePlatform();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  return <section className={`${consoleStyles.card} ${consoleStyles.detail}`} aria-labelledby="platform-demo-title">
+    <div className={styles.pageTitle}>
+      <h2 id="platform-demo-title" tabIndex={-1} ref={heading}>{row.name}</h2>
+      <Link aria-label="Chiudi dettaglio" className={consoleStyles.close} href={navigation.restaurants.href}>×</Link>
+    </div>
+    <p><EnvironmentBadge environment="sandbox" /> {row.linked ? "Già registrata" : "Demo"}</p>
+    <DemoTransfer id={row.id} linked={row.linked} api={api} actorId={actorId} drafts={drafts}
+      disabled={Boolean(busy || reading || readError)} refresh={refresh} />
+  </section>;
+}
+
+function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOverview; environment: Environment }) {
   const { actorId, api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, inviteStripe, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
@@ -363,6 +399,7 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
       {publicationLabel(detail)}
     </span>{detail.publication?.status === "pilot" && detail.subdomain && <small className={consoleStyles.pilot}>{stages[4]}</small>}</p>
     <dl className={consoleStyles.facts}>
+      {environment && <div><dt>Ambiente</dt><dd><EnvironmentBadge environment={environment} /></dd></div>}
       {detail.subdomain && <div><dt>Sottodominio ordini</dt><dd>{detail.subdomain}</dd></div>}
       <div><dt>Canone</dt><dd>{detail.billingStatus ? billingLabels[detail.billingStatus] : "—"}</dd></div>
       <div><dt>Stripe ordini</dt><dd>{detail.connectStatus ? stripeLabels[detail.connectStatus] : "—"}</dd></div>
@@ -436,35 +473,47 @@ function RestaurantDetail({ detail }: { detail: RestaurantStoreOverview }) {
   </section>;
 }
 
-function Restaurants({ view, selected }: { view: RestaurantPlatformOverview; selected: string }) {
-  const { actorId, api, refresh, busy, reading, readError } = usePlatform();
+function Restaurants({ view, selected, demo }: { view: RestaurantPlatformOverview; selected: string; demo?: string }) {
+  const { actorId, transferDrafts } = usePlatform();
+  const [environment, filterEnvironment] = useState("");
+  const demos = view.environment === "production"
+    ? view.commercialStores?.filter((row): row is Demo => row.environment === "sandbox") ?? [] : [];
   const [query, setQuery] = useState("");
   const [billing, setBilling] = useState("");
   const [connect, setConnect] = useState("");
   const [stage, setStage] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const previousSelection = useRef(selected);
+  const selection = selected ? "restaurant-" + selected : demo ? "demo-" + demo : "";
+  const previousSelection = useRef(selection);
   const normalized = query.trim().toLocaleLowerCase("it-IT");
   const rows = view.restaurants.filter(row =>
+    (!environment || view.environment === environment) &&
     (!normalized || [row.name, row.email, row.subdomain].some(value => value?.toLocaleLowerCase("it-IT").includes(normalized))) &&
     (!billing || row.billingStatus === billing) && (!connect || row.connectStatus === connect) &&
     (!stage || publicationLabel(row) === stage));
-  const detail = view.restaurants.find(row => rowKey(row) === selected);
+  const detail = selected ? view.restaurants.find(row => rowKey(row) === selected) : undefined;
+  const demoDetail = !selected && demo ? demos.find(row => row.id === demo) : undefined;
+  const visibleDemos = demos.filter(row => (!environment || environment === "sandbox") && !billing && !connect
+    && (!stage || stage === (row.linked ? "Già registrata" : "Demo"))
+    && row.name.toLocaleLowerCase("it-IT").includes(normalized));
 
   useEffect(() => {
-    if (!selected && previousSelection.current) {
-      const link = document.getElementById(`platform-restaurant-${previousSelection.current}`);
+    if (!selection && previousSelection.current) {
+      const link = document.getElementById(`platform-${previousSelection.current}`);
       (link ?? search.current)?.focus();
     }
-    previousSelection.current = selected;
-  }, [selected]);
+    previousSelection.current = selection;
+  }, [selection]);
 
-  return <div className={detail ? consoleStyles.split : undefined}>
+  return <div className={detail || demoDetail ? consoleStyles.split : undefined}>
     <section className={consoleStyles.card} aria-label="Pizzerie">
       <div className={`${styles.filters} ${consoleStyles.filterGrid}`}>
         <label>Cerca<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+        {view.environment === "production" && <label>Ambiente<select value={environment} onChange={event => filterEnvironment(event.target.value)}>
+          <option value="">Tutti</option><option value="sandbox">Sandbox</option><option value="production">Produzione</option>
+        </select></label>}
         <label>Avanzamento<select value={stage} onChange={event => setStage(event.target.value)}>
-          <option value="">Tutti</option>{stages.map(label => <option key={label}>{label}</option>)}
+          <option value="">Tutti</option>{(view.environment === "production" ? [...stages, "Demo", "Già registrata"] : stages).map(label => <option key={label}>{label}</option>)}
         </select></label>
         <label>Canone<select value={billing} onChange={event => setBilling(event.target.value)}>
           <option value="">Tutti</option>
@@ -475,12 +524,11 @@ function Restaurants({ view, selected }: { view: RestaurantPlatformOverview; sel
           {Object.entries(stripeLabels).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
         </select></label>
       </div>
-      {view.commercialStores && <CommercialDirectory rows={view.commercialStores} api={api} actorId={actorId}
-        disabled={Boolean(busy || reading || readError)} refresh={refresh} query={normalized} />}
-      <RestaurantsTable rows={rows} selected={selected} />
+      <RestaurantsTable rows={rows} selected={selected} environment={view.environment} demos={visibleDemos} demo={demo} />
     </section>
-    {detail && <RestaurantDetail key={rowKey(detail)} detail={detail} />}
-    {selected && !detail && <p role="status">Nessuna pizzeria trovata.</p>}
+    {detail && <RestaurantDetail key={rowKey(detail)} detail={detail} environment={view.environment} />}
+    {demoDetail && <DemoDetail key={JSON.stringify([actorId, demoDetail.id])} row={demoDetail} drafts={transferDrafts} />}
+    {selection && !detail && !demoDetail && <p role="status">Nessuna pizzeria trovata.</p>}
   </div>;
 }
 
@@ -516,7 +564,7 @@ function RefreshButton() {
   </Button>;
 }
 
-export function RestaurantPlatformScreen({ section, selected = "", integrations, marketing }: { section: PlatformSection; selected?: string; integrations?: ReactNode; marketing?: ReactNode }) {
+export function RestaurantPlatformScreen({ section, selected = "", demo, integrations, marketing }: { section: PlatformSection; selected?: string; demo?: string; integrations?: ReactNode; marketing?: ReactNode }) {
   const independent = section === "agents" || section === "integrations" || section === "marketing";
   const { view, reading, readError, api, actorId, revokeAgentAccess } = usePlatform();
   return <div className={consoleStyles.shell}>
@@ -562,7 +610,7 @@ export function RestaurantPlatformScreen({ section, selected = "", integrations,
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />
       </section>}
-      {view && !readError && section === "restaurants" && <Restaurants view={view} selected={selected} />}
+      {view && !readError && section === "restaurants" && <Restaurants view={view} selected={selected} demo={demo} />}
       {view && !readError && section === "billing" && <PlatformInvoices view={view} />}
     </main>
   </div>;

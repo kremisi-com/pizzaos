@@ -629,6 +629,28 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(first.statusCode, first.body).toBe(200);
   expect(first.json()).toMatchObject({ registration: { stage: "preparation" }, plan: { amountCents: 4900 } });
   const trialId: string = first.json().registration.storeId;
+  const directoryRead = vi.fn(async () => [{ id: "demo", name: "Roma", environment: "sandbox" as const, linked: false }]);
+  const commercial = (releaseTarget: "sandbox" | "production" | "pilot") => createRestaurantOnboarding({
+    pool, stripe, repository, ordering, superadminEmails: [superadmin.email], releaseTarget,
+    configuration: { adminOrigin, priceId: "price_grow", connectClientId: "ca_fixture",
+      environment: releaseTarget === "production" ? "production" : "test", connectWebhookSecret: "whsec_fixture" },
+    transfers: { directory: directoryRead, transact: unused }
+  }).port;
+  const sandbox = commercial("sandbox");
+  await expect(sandbox.trial(owner, trial)).rejects.toMatchObject({ code: "forbidden" });
+  await expect(sandbox.saveRegistration(owner, details)).rejects.toMatchObject({ code: "forbidden" });
+  await expect(sandbox.checkout(owner)).rejects.toMatchObject({ code: "forbidden" });
+  const pilot = await commercial("pilot").platform(superadmin, {});
+  expect(pilot.environment).toBeUndefined();
+  expect(pilot.sentryPilot).toBe(true);
+  expect(await sandbox.platform(superadmin, {})).toMatchObject({ environment: "sandbox", sentryPilot: false });
+  const directory = await commercial("production").platform(superadmin, {});
+  expect(directory.environment).toBe("production");
+  expect(directory.commercialStores).toEqual([{ id: "demo", name: "Roma", environment: "sandbox", linked: false }]);
+  expect(directoryRead).toHaveBeenCalledExactlyOnceWith(superadmin.id);
+  expect(directory.restaurants.map(row => row.storeId)).toEqual(expect.arrayContaining([trialId, storeId]));
+  await expect(commercial("production").saveRegistration(foreignOwner, { ...details, address: "via ROMA 1 Milano" }))
+    .rejects.toMatchObject({ code: "revision_conflict" });
   await expect(port.saveRegistration(foreignOwner, { ...trial.details, address: "via ROMA 2 Milano" })).rejects.toMatchObject({ code: "revision_conflict" });
   expect((await submit()).json().registration.storeId).toBe(trialId);
   await expect(port.trial(foreignOwner, { ...trial, requestId: randomUUID(),
@@ -690,4 +712,19 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
     billingStatus: "active", commercial: { method: "stripe", plan: "essential", amountCents: 4900 },
     invoices: [{ paidCents: 4900 }]
   });
+  const production = commercial("production");
+  const growAttempts = await Promise.allSettled([
+    production.saveRegistration(foreignOwner, { ...details, address: "Via Roma 456, Milano" }),
+    production.saveRegistration(collaborator, { ...details, address: "via ROMA 456 Milano" })
+  ]);
+  expect(growAttempts.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  const winner = growAttempts[0].status === "fulfilled" ? foreignOwner : collaborator;
+  const address = winner === foreignOwner ? "Via Roma 456, Milano" : "via ROMA 456 Milano";
+  const growReplay = await production.saveRegistration(winner, { ...details, address });
+  expect(growReplay.registration?.storeId).toBeNull();
+  expect((await pool.query("SELECT owner_id, provisioned FROM pizzaos_restaurant_onboarding WHERE trial_location=$1",
+    ["viaroma456milano"])).rows).toEqual([{ owner_id: winner.id, provisioned: false }]);
+  expect(growAttempts.find(result => result.status === "rejected")?.reason).toMatchObject({ code: "revision_conflict" });
+  await expect(production.trial(owner, { ...trial, requestId: randomUUID(), details: { ...details, address: "Via Roma 456 Milano" } }))
+    .rejects.toMatchObject({ code: "revision_conflict" });
 }, 60000);

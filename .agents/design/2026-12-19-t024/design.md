@@ -1,5 +1,33 @@
 # T024 — preparazione tecnica, rischio critico
 
+## Estensione approvata · tre destinazioni
+
+### Requisiti e accettazione
+
+Il pilota tecnico riceve automaticamente main, conserva dati e sedi correnti e
+resta escluso dalle conversioni. A regime usa pilot.pizzaos.app. Le pizzerie
+provano una versione stabile su sandbox.pizzaos.app anche dopo il passaggio a
+produzione. Su pizzaos.app la registrazione pubblica con prova e Grow assistito
+con pagamento confermato creano direttamente una sede operativa, senza demo
+automatica. L'ambiente non implica pubblicazione o attivazione degli ordini.
+Prima del cambio approvato gli indirizzi pubblici restano sul pilota.
+
+### Contratto di rilascio
+
+Solo una promozione manuale può selezionare la versione già verificata nel
+pilota per sandbox e poi in sandbox per produzione. Rifiutare SHA discordante,
+prova mancante, destinazione non isolata, progetto errato e rilascio concorrente.
+Una verifica locale, la creazione delle risorse e una build non certificano la
+pubblicazione. Non riassegnare domini, abilitare incassi o invii reali senza
+conferma. Dopo una risposta incerta rileggere il provider prima di riprendere.
+
+### Progetto interno
+
+Conservare il rilascio esistente e la sua identità GitHub Production. Separare
+progetti, code, credenziali, inventario, dati e prove per le due destinazioni
+commerciali. I controlli iniziali descritti sotto si applicano finché manca la
+verifica dei collegamenti effettivi. Nessun segreto negli artefatti.
+
 ## Requisiti e accettazione indipendente
 
 Una revisione può servire tre destinazioni. Il pilota tecnico esistente rimane test.
