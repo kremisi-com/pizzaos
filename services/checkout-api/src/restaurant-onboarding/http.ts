@@ -6,6 +6,7 @@ import type {
   PlatformAiUsage, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView,
   RestaurantSiteVisibility, RestaurantSiteVisibilityChange, RestaurantStoreOverview
 } from "@pizzaos/domain";
+import { powerInput } from "./pc-power";
 import { changeInput } from "./sentry";
 import { OrderingError } from "../ordering-service";
 
@@ -20,6 +21,7 @@ export interface RestaurantOnboardingPort {
   inviteStripe(actor: IndividualActor, storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
   existingGrowCheckout(actor: IndividualActor, storeId: string): Promise<{ url: string }>;
   platform(actor: IndividualActor, range: { from?: string; to?: string }): Promise<RestaurantPlatformOverview>;
+  power(actor: IndividualActor, change?: import("@pizzaos/domain").PowerChange): Promise<import("@pizzaos/domain").PowerState>;
   sentry(actor: IndividualActor, change?: import("@pizzaos/domain").SentryChange): Promise<import("@pizzaos/domain").SentryState>;
   agentRun(actor: IndividualActor, expectedId?: string | null): Promise<import("@pizzaos/domain").AgentRun | null>;
   agentReports(actor: IndividualActor): Promise<import("@pizzaos/domain").AgentReport[]>;
@@ -216,6 +218,17 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       const current = await actor(request);
       if (!onboarding.transfer) throw new OrderingError("service_unavailable", "Trasferimento non disponibile");
       return onboarding.transfer(current, request.params.id, request.body);
+    });
+    routes.get("/platform/agents/power", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return onboarding.power(await actor(request));
+    });
+    routes.post("/platform/agents/power", async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      const current = await actor(request);
+      const change = powerInput.safeParse(request.body);
+      if (!change.success) invalid();
+      return onboarding.power(current, change.data);
     });
     routes.get("/platform/agents/sentry", async (request, reply) => {
       reply.header("Cache-Control", "private, no-store");

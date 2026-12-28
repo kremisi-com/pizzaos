@@ -1,5 +1,13 @@
 # Onboarding e canone PizzaOS
 
+## PC Andrea
+
+GET e POST /platform/agents/power sul solo pilota controllano il programma
+riservato al superadmin abilitato. Il publisher esistente usa agents_power
+per comunicare il contatto e leggere lo stato. Contratto, permessi, orari
+e recupero nel [disegno](../../../../.agents/design/2026-12-28-pc-power/design.md).
+La riga pizzaos_agent_power è conservata con gli altri dati degli agenti.
+
 ## Rapporti degli agenti
 
 GET /v1/pilot/restaurant-onboarding/platform/agents restituisce AgentReport[]

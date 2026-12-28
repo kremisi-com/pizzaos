@@ -1,0 +1,24 @@
+.panel {
+  margin-bottom: 20px;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 14px;
+  background: white;
+  color: var(--pizzaos-brand-navy);
+}
+.panel h2 { margin: 0; font-size: 1.25rem; }
+.panel fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.panel button, .panel input { font: inherit; color: inherit; }
+.panel button { background: white; border: 1px solid var(--pizzaos-color-border); padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+.panel button[type=submit] { background: var(--pizzaos-brand-navy); color: white; }
+.panel button:disabled { opacity: .55; cursor: default; }
+.panel button:enabled:hover { border-color: currentColor; }
+.row, .panel dl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.panel dl { background: var(--pizzaos-color-background-accent); padding: 12px 16px; border-radius: 10px; }
+.panel dl > div { flex: 1 1 190px; }
+.panel dd { margin: 3px 0 0; font-weight: 600; }
+.panel dt, .panel label, .panel small { font-size: .88rem; }
+.panel input[type=checkbox] { accent-color: var(--pizzaos-brand-navy); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 12px; margin: 12px 0 16px; align-items: end; }
+.grid label { display: grid; gap: 6px; min-width: 0; }
+.grid input { border-radius: 8px; border: 1px solid var(--pizzaos-color-border); padding: 8px; min-width: 0; height: 42px; box-sizing: border-box; width: 100%; }

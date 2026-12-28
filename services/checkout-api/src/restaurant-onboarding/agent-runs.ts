@@ -27,14 +27,13 @@ export async function authorized(db: Pool | PoolClient, principal: Principal) {
   return grant.rowCount === 1;
 }
 
-async function transaction<T>(pool: Pool, principal: Principal, action: (db: PoolClient) => Promise<T>) {
+export async function agentTransaction<T>(pool: Pool, principal: Principal, action: (db: PoolClient) => Promise<T>) {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
     await db.query("SELECT pg_advisory_xact_lock(62188814)");
     if (!await authorized(db, principal)) throw new OrderingError("forbidden", "Accesso riservato.");
-    await db.query(`UPDATE pizzaos_agent_runs SET result='{"failed":true}'
-      WHERE result IS NULL AND started_at < now() - interval '90 minutes'`);
+
     const value = await action(db);
     await db.query("COMMIT");
     return value;
@@ -42,6 +41,14 @@ async function transaction<T>(pool: Pool, principal: Principal, action: (db: Poo
     await db.query("ROLLBACK");
     throw error;
   } finally { db.release(); }
+}
+
+async function transaction<T>(pool: Pool, principal: Principal, action: (db: PoolClient) => Promise<T>) {
+  return agentTransaction(pool, principal, async db => {
+    await db.query(`UPDATE pizzaos_agent_runs SET result='{"failed":true}'
+      WHERE result IS NULL AND started_at < now() - interval '90 minutes'`);
+    return action(db);
+  });
 }
 
 async function latest(db: PoolClient): Promise<AgentRun | null> {
@@ -121,6 +128,10 @@ export function claim(pool: Pool, publisher: Publisher, attempt: string) {
       "SELECT result IS NULL AS active FROM pizzaos_agent_runs WHERE attempt=$1", [attempt]);
     if (existing.rowCount && !existing.rows[0].active) return { state: "closed" };
     if (!existing.rowCount) {
+      // A new local analysis must not start between the final check and Windows entering S4.
+      const sleep = await db.query(`SELECT 1 FROM pizzaos_agent_power WHERE contact->>'reason'='ready'
+        AND (contact->>'observedAt')::timestamptz > clock_timestamp() - interval '45 seconds'`);
+      if (sleep.rowCount) return { state: "idle" };
       const current = await latest(db);
       if (current?.status === "running") return { state: "idle" };
       if (current?.status !== "queued") {

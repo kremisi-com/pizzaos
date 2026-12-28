@@ -45,6 +45,8 @@ export const restaurantOnboardingApi = {
     request<DemoTransferResult>(`/platform/demos/${encodeURIComponent(id)}/transfer`, "POST", input),
   duplicateStore: (storeId: string, input: StoreCopyRequest) =>
     request<StoreCopyResult>(`${storePath(storeId)}/duplicate`, "POST", input, undefined, "/api/pilot/v1/pilot"),
+  power: (signal: AbortSignal, change?: import("@pizzaos/domain").PowerChange) =>
+    request<import("@pizzaos/domain").PowerState>("/platform/agents/power", change ? "POST" : "GET", change, signal),
   sentry: (signal: AbortSignal, change?: import("@pizzaos/domain").SentryChange) =>
     request<import("@pizzaos/domain").SentryState>("/platform/agents/sentry", change ? "POST" : "GET", change, signal),
   agentRun: (signal: AbortSignal, expectedId?: string | null) =>

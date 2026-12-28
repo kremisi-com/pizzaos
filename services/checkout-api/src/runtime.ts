@@ -130,7 +130,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       } : undefined
     });
     if (mcpOrigin && adminOrigin) {
-      registerAgentMcp(app, pool, config.superadminEmails, mcpOrigin.origin, config.environment === "test");
+      registerAgentMcp(app, pool, config.superadminEmails, mcpOrigin.origin, config.environment === "test", config.releaseTarget);
       const resource = mcpOrigin.origin + "/mcp";
       // Token transactions hold a connection during permission reads on the operational pool.
       oauthPool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 4_000 });
