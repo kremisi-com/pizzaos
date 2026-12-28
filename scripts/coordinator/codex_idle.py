@@ -1,8 +1,8 @@
 """Conservative local check. Only event headers and completion flags are used."""
 
-from pathlib import Path
 import os
 import re
+from pathlib import Path
 
 EVENT = re.compile(
     rb'^\{"timestamp":"[^"]+",(?:"ordinal":\d+,)?"type":"event_msg","payload":\{"type":"([^"]+)"'
@@ -11,13 +11,14 @@ TURN = re.compile(rb'"turn_id":"([0-9a-f-]{36})"')
 _finished = {}
 
 
-def finished(path):
+def finished(path, boot=b""):
     # A missing start, an incomplete write or an unrecognised final record is inconclusive.
-    last = None
+    outstanding = set()
+    started = set()
     idle = False
     with path.open("rb") as stream:
         for line in stream:
-            if not line.endswith(b"\n"):
+            if not line.endswith(b"\n") or not line.rstrip().endswith(b"}}"):
                 return False
             header = line[:320]
             event = EVENT.match(header)
@@ -31,10 +32,14 @@ def finished(path):
             if not turn:
                 return False
             if kind == b"task_started":
-                last = turn[1]
+                started.add(turn[1])
+                # No process from before this Windows boot can still be running.
+                if not boot or header[14:33] >= boot:
+                    outstanding.add(turn[1])
             else:
-                idle = last == turn[1]
-    return idle
+                idle = turn[1] in started
+                outstanding.discard(turn[1])
+    return idle and not outstanding
 
 
 def snapshot(folder):
@@ -54,13 +59,13 @@ def snapshot(folder):
     return result
 
 
-def inactive(folder):
+def inactive(folder, boot=b""):
     before = snapshot(folder)
     if not before:
         return False
     for path, stamp in before.items():
-        if _finished.get(path) != stamp:
-            if not finished(path):
+        if _finished.get(path) != (stamp, boot):
+            if not finished(path, boot):
                 return False
-            _finished[path] = stamp
+            _finished[path] = (stamp, boot)
     return before == snapshot(folder)

@@ -19,7 +19,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
   const reader = { id: "reader", email: "reader@example.test", name: "Reader" };
   const key = "a".repeat(64);
   const api = Fastify();
-  registerAgentMcp(api, pool, [reader.email], "https://example.test", true);
+  registerAgentMcp(api, pool, [reader.email], "https://example.test", true, "pilot");
   const call = (name: string, args: object, secret = key) => api.inject({
     method: "POST", url: agentPath, headers: { authorization: "Bearer " + secret },
     payload: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
@@ -40,6 +40,13 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     const { plan: powerPlan, night } = await pcPower(pool, reader);
     expect(powerPlan).toEqual({ enabled: true, wake: "08:00", start: "23:00", idle: 30, interval: 15, cutoff: 60, warning: 60 });
     const contact = { reason: "warning", observedAt: new Date().toISOString(), revision: 1 };
+    const preview = Fastify();
+    registerAgentMcp(preview, pool, [reader.email], "https://example.test", true);
+    try {
+      const tools = await preview.inject({ method: "POST", url: agentPath, headers: { authorization: "Bearer " + key },
+        payload: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
+      expect(tools.json().result.tools.map((tool: { name: string }) => tool.name)).not.toContain("agents_power");
+    } finally { await preview.close(); }
     expect((await call("agents_power", { ...contact, enabled: false })).json().result.isError).toBe(true);
     expect((await invoke("agents_power", contact)).contact).toEqual(contact);
     expect((await call("agents_power", contact)).json().result.isError).toBe(true);

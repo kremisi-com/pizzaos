@@ -2,20 +2,31 @@
 
 import datetime as dt
 import json
-from pathlib import Path
 import re
+import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
+from pathlib import Path
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import runner
 
-DEFAULT = dict(enabled=True, wake="08:00", start="23:00", idle=30, warning=60, interval=15, cutoff=60)
+DEFAULT = {
+    "enabled": True,
+    "wake": "08:00",
+    "start": "23:00",
+    "idle": 30,
+    "warning": 60,
+    "interval": 15,
+    "cutoff": 60,
+}
 CACHE = runner.HOME / "power-plan.json"
-BOUNDS = dict(idle=(1, 720), warning=(30, 300), interval=(5, 120), cutoff=(15, 240))
+BOUNDS = {"idle": (1, 720), "warning": (30, 300), "interval": (5, 120), "cutoff": (15, 240)}
 
 
 def minutes(clock):
@@ -48,7 +59,7 @@ def schedule(plan, local):
     when = dt.datetime.combine(morning, dt.time.fromisoformat(plan["wake"]))
     offset = now + (1440 if now < wake else 0) - start
     active = 0 <= offset <= 1440 - start + wake - plan["cutoff"]
-    slot = (morning.isoformat(), offset) if active and offset % plan["interval"] == 0 else None
+    slot = (morning.isoformat(), offset, local.fold) if active and offset % plan["interval"] == 0 else None
     return morning.isoformat(), when.timestamp(), slot
 
 
@@ -60,8 +71,8 @@ def read_plan():
 
 
 def contact(reason, revision):
-    sent = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    report = dict(reason=reason, revision=revision, observedAt=sent)
+    sent = dt.datetime.now(dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    report = {"reason": reason, "revision": revision, "observedAt": sent}
     state = runner.rpc("agents_power", **report)
     validate(state["plan"])
     if (
@@ -126,45 +137,49 @@ class Supervisor:
         done = threading.Event()
 
         def monitor():
-            try:
-                while not done.wait(5):
-                    if not self.fresh(
-                        contact("warning", self.revision), night, target
-                    ) or self.windows.blocker(self.plan["idle"]):
-                        cancelled.set()
-                        return
-            except Exception:
-                cancelled.set()
+            while not done.wait(5):
+                if not self.fresh(contact("warning", self.revision), night, target) or self.windows.blocker(
+                    self.plan["idle"]
+                ):
+                    cancelled.set()
+                    return
 
         if not self.fresh(contact("warning", self.revision), night, target):
             return "cancelled"
-        thread = threading.Thread(target=monitor)
-        thread.start()
-        start = time.time()
-        try:
-            self.windows.warning(self.plan["warning"], cancelled)
-        finally:
-            done.set()
-            thread.join()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = pool.submit(monitor)
+            start = time.time()
+            try:
+                self.windows.warning(self.plan["warning"], cancelled)
+            finally:
+                done.set()
+            worker.result()
         elapsed = time.time() - start
         if cancelled.is_set() or not self.plan["warning"] <= elapsed <= self.plan["warning"] + 15:
             return "cancelled"
         blocked = self.guard(night, target)
         if blocked:
             return blocked
+        final_wall, final_tick = time.time(), time.monotonic()
         if not self.fresh(contact("ready", self.revision), night, target):
             return "cancelled"
         if self.guard(night, target):
+            return "cancelled"
+        if not 0 <= time.time() - final_wall <= 10 or time.monotonic() - final_tick > 10:
             return "cancelled"
         self.windows.hibernate()
         return "ready"
 
     def cycle(self):
-        self.apply()
+        try:
+            self.apply()
+        except (OSError, RuntimeError):
+            self.reason = "unknown"
         previous = self.revision
         state = self.sync(self.reason)
         night, target, slot = schedule(self.plan, dt.datetime.now())
         self.tried = {entry for entry in self.tried if entry[0] == night}
+        self.apply()
         if not self.plan["enabled"]:
             reason = "disabled"
         elif not self.windows.italian_clock() or not self.timer.verified(target):
@@ -196,7 +211,18 @@ class Supervisor:
         while True:
             try:
                 self.cycle()
-            except Exception as error:
+            except (
+                OSError,
+                RuntimeError,
+                HTTPException,
+                subprocess.SubprocessError,
+                LookupError,
+                ValueError,
+                TypeError,
+                AttributeError,
+                OverflowError,
+                ImportError,
+            ) as error:
                 self.reason = "unknown"
                 try:
                     (runner.HOME / "power-error.txt").write_text(
@@ -209,6 +235,7 @@ class Supervisor:
 
 def main():
     import msvcrt
+
     import windows_power
 
     with (runner.HOME / "power.lock").open("a+b") as lock:

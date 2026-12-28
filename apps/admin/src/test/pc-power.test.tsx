@@ -1,9 +1,10 @@
 import { defaultPowerPlan, type PowerChange, type PowerState } from "@pizzaos/domain";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PcPowerPanel } from "../features/restaurant-onboarding/pc-power";
 
-afterEach(cleanup);
+beforeEach(() => { vi.spyOn(document, "hasFocus").mockReturnValue(true); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const initial: PowerState = { plan: defaultPowerPlan, revision: 1, now: "2026-12-28T22:00:00Z",
   hold: false, night: "2026-12-29", busy: false, contact: null };
 const input = () => screen.getByLabelText(/Inattività/) as HTMLInputElement;
@@ -49,6 +50,26 @@ it("mantiene la bozza, non invia orari indipendenti e riconcilia la risposta per
     { expected: initial.plan, patch: { idle: 35 } }
   ]);
   expect(input().value).toBe("35");
+});
+
+it("nasconde i dati fino alla nuova verifica e conserva i soli vincoli modificati", async () => {
+  const plan = { ...defaultPowerPlan, start: "07:00", wake: "04:00" };
+  const control = vi.fn().mockResolvedValueOnce(initial).mockRejectedValueOnce(Error("offline"))
+    .mockResolvedValue({ ...initial, plan });
+  render(<PcPowerPanel control={control} onDenied={vi.fn()} />);
+  await screen.findByText("PC Andrea");
+  fireEvent.change(input(), { target: { value: "35" } });
+  fireEvent.blur(window);
+  expect(screen.queryByText("PC Andrea")).toBeNull();
+  fireEvent.focus(window);
+  await screen.findByRole("alert");
+  expect(screen.queryByText("PC Andrea")).toBeNull();
+  fireEvent.click(screen.getByText("Riprova"));
+  await screen.findByDisplayValue("07:00");
+  fireEvent.change(screen.getByLabelText("Inizio controlli"), { target: { value: "06:00" } });
+  fireEvent.click(save());
+  await screen.findByText(/Modifica non confermata/);
+  expect(control.mock.calls.at(-1)?.[1]).toEqual({ expected: plan, patch: { idle: 35, start: "06:00" } });
 });
 
 it("rifiuta il rebase dello stesso campo e ignora la lettura superata", async () => {

@@ -1,5 +1,6 @@
 import type { PowerChange, PowerPlan, PowerState } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
+import { useUnsavedChanges } from "../unsaved-changes";
 import styles from "./pc-power.module.css";
 
 export type PowerControl = (signal: AbortSignal, change?: PowerChange) => Promise<PowerState>;
@@ -25,13 +26,21 @@ export function PcPowerPanel({ control, onDenied }: { control: PowerControl; onD
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
+  useUnsavedChanges(Boolean(draft || busy));
   const send = useRef<(change?: PowerChange) => void>(() => {});
   useEffect(() => {
     let request: AbortController | undefined;
     let timer: number | undefined;
     let pending: PowerChange | undefined;
     let writing = false;
-    function reload() { if (!document.hidden && !writing) void refresh(); }
+    function hide() {
+      window.clearTimeout(timer);
+      request?.abort();
+      writing = false;
+      setState(undefined);
+    }
+    function reload() { if (!document.hidden && document.hasFocus() && !writing) void refresh(); }
+    function visibility() { if (document.hidden) hide(); else reload(); }
     async function refresh(change?: PowerChange) {
       if (writing) return;
       window.clearTimeout(timer);
@@ -69,6 +78,7 @@ export function PcPowerPanel({ control, onDenied }: { control: PowerControl; onD
           await refresh();
           return;
         }
+        setState(undefined);
         setOffline(true);
       }
       writing = false;
@@ -78,12 +88,14 @@ export function PcPowerPanel({ control, onDenied }: { control: PowerControl; onD
     send.current = change => void refresh(change);
     reload();
     window.addEventListener("focus", reload);
-    document.addEventListener("visibilitychange", reload);
+    window.addEventListener("blur", hide);
+    document.addEventListener("visibilitychange", visibility);
     return () => {
       request?.abort();
       window.clearTimeout(timer);
       window.removeEventListener("focus", reload);
-      document.removeEventListener("visibilitychange", reload);
+      window.removeEventListener("blur", hide);
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, [control, onDenied]);
 
@@ -97,9 +109,11 @@ export function PcPowerPanel({ control, onDenied }: { control: PowerControl; onD
   function edit<K extends keyof PowerPlan>(key: K, value: PowerPlan[K]) {
     setMessage("");
     setDraft(old => {
-      const expected = { ...plan, ...old?.expected };
+      const expected = { ...plan };
       const patch = { ...old?.patch };
-      if (!Object.hasOwn(patch, key)) expected[key] = plan[key];
+      if (old) for (const dirty of Object.keys(old.patch) as (keyof PowerPlan)[]) {
+        Object.assign(expected, { [dirty]: old.expected[dirty] });
+      }
       if (value === expected[key]) delete patch[key];
       else patch[key] = value;
       return Object.keys(patch).length ? { expected, patch } : undefined;

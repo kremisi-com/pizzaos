@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { ReleaseTarget } from "@pizzaos/domain";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import { AGENT_TOOLS } from "./agents-registry";
 export const gatePath = "/v1/pilot/sentry/check";
 export const agentPath = "/mcp/agents";
 
-export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: string[], origin: string, pilot = false) {
+export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: string[], origin: string, pilot = false, releaseTarget?: ReleaseTarget) {
   if (pilot) app.post(gatePath, { bodyLimit: 256 }, async (request, reply) => {
     reply.header("cache-control", "private, no-store");
     const target = candidate.safeParse(request.body);
@@ -40,7 +41,7 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         async () => answer(await roadmap(pool, publisher)));
       server.registerTool(AGENT_TOOLS[5], { inputSchema: roadmapInput },
         async input => answer(await roadmap(pool, publisher, input)));
-      server.registerTool(AGENT_TOOLS[6], { inputSchema: contactInput },
+      if (releaseTarget === "pilot") server.registerTool(AGENT_TOOLS[6], { inputSchema: contactInput },
         async input => answer(await pcPower(pool, publisher, input)));
     }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

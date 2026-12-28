@@ -1,15 +1,15 @@
 """Windows adapters for pc_power. No credentials, window titles or forced shutdown."""
 
 import ctypes as c
-from ctypes import wintypes as wt
 import json
 import math
 import os
-from pathlib import Path
 import re
 import subprocess
 import time
 import winreg
+from ctypes import wintypes as wt
+from pathlib import Path
 
 import codex_idle
 import runner
@@ -187,7 +187,8 @@ def processes():
     })
     $busy = @($all | Where-Object { $_.Name -in @('TiWorker.exe','SetupHost.exe','TrustedInstaller.exe') })
     @{
-      desktop=@($desktop.ProcessId)
+      desktop=@($desktop | ForEach-Object { $_.ProcessId })
+      boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss")
       shell=@(($all | Where-Object { $_.ExecutablePath -eq "$env:SystemRoot\explorer.exe" }).ProcessId)
       input=@(($all | Where-Object { $_.ExecutablePath -like "$env:SystemRoot\SystemApps\*\TextInputHost.exe" }).ProcessId)
       foreign=@($all | Where-Object { $_.SessionId -ne 0 -and $_.SessionId -ne $session -and $_.Name -eq 'winlogon.exe' }).Count
@@ -221,7 +222,8 @@ def blocker(minutes):
     if personal_window(info):
         return "windows"
     if info["uncertain"] or (
-        info["desktop"] and not codex_idle.inactive(Path.home() / ".codex" / "sessions")
+        info["desktop"]
+        and not codex_idle.inactive(Path.home() / ".codex" / "sessions", info["boot"].encode("ascii"))
     ):
         return "codex"
     if any((runner.HOME / ("pending." + ext)).exists() for ext in ("json", "tmp", "invalid")):
@@ -234,6 +236,13 @@ def blocker(minutes):
 def warning(seconds, cancelled):
     import tkinter as tk
 
+    try:
+        countdown(tk, seconds, cancelled)
+    except tk.TclError as error:
+        raise RuntimeError("warning unavailable") from error
+
+
+def countdown(tk, seconds, cancelled):
     root = tk.Tk()
     try:
         root.title("PizzaOS")

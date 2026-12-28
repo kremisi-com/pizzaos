@@ -19,7 +19,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/pc-power.tsx",
-          "digest": "5d3c68e54790a8fb552bf67c4032ea42532d20cc620f56c3476f76a9955909d5"
+          "digest": "4355a7c02a552a929602ea308193964a358037556211ecbfd274e1b7347db1e0"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
@@ -51,7 +51,7 @@
         },
         {
           "path": "services/checkout-api/src/mcp/agents.ts",
-          "digest": "e00cfaae4e7b073e99204b725e83f7f767aca3a3028faeeb18189683a329902e"
+          "digest": "337a61ee0a55660c224bd7658d58aba6664ea1398e215566c7907f7a8673985c"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
@@ -68,6 +68,10 @@
         {
           "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
           "digest": "3cd23c0e0dfc83838f3973582454ae12758903aafaabaf86830c8aeaeb05499b"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "e16f4bd412947d23bf8f5d4b83eb3dd15fb68e6e7169d7e91bd93378aa0ca381"
         },
         {
           "path": "services/checkout-api/src/schema.sql",

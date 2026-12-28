@@ -1,8 +1,9 @@
 import datetime as dt
 import json
-from pathlib import Path
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import codex_idle
@@ -21,16 +22,21 @@ class DailyPlan(unittest.TestCase):
                 self.assertEqual(when.date(), date + dt.timedelta(days=int(minute >= 480)))
                 self.assertEqual(bool(slot), (minute >= 1380 or minute <= 420) and minute % 15 == 0)
 
+    def test_repeated_hour_checks_both_slots(self):
+        early = dt.datetime(2027, 10, 31, 2, 15, fold=0)
+        late = early.replace(fold=1)
+        self.assertNotEqual(pc.schedule(pc.DEFAULT, early)[2], pc.schedule(pc.DEFAULT, late)[2])
+
     def test_bounds_and_types(self):
         for change in (
-            dict(enabled=1),
-            dict(wake="25:00"),
-            dict(wake="23:00"),
-            dict(idle=False),
-            dict(start="07:00"),
-            dict(cutoff=0),
-            dict(warning=300, interval=5),
-            dict(command="sleep"),
+            {"enabled": 1},
+            {"wake": "25:00"},
+            {"wake": "23:00"},
+            {"idle": False},
+            {"start": "07:00"},
+            {"cutoff": 0},
+            {"warning": 300, "interval": 5},
+            {"command": "sleep"},
         ):
             with self.assertRaises((ValueError, TypeError)):
                 pc.validate({**pc.DEFAULT, **change})
@@ -55,6 +61,8 @@ class DailyPlan(unittest.TestCase):
                 start,
                 event("task_complete"),
                 start + event("task_complete", "b"),
+                start + event("task_started", "b") + event("task_complete", "b"),
+                start + event("task_complete")[:-3] + "\n",
                 start + event("task_complete") + "malformed",
                 start + event("unknown"),
             ):
@@ -69,9 +77,48 @@ class DailyPlan(unittest.TestCase):
             self.assertTrue(codex_idle.inactive(folder))
 
     def test_no_stale_contact(self):
-        with patch.object(pc.runner, "rpc", return_value={"contact": None, "plan": pc.DEFAULT}):
-            with self.assertRaises(ValueError):
-                pc.contact("day", 1)
+        with (
+            patch.object(pc.runner, "rpc", return_value={"contact": None, "plan": pc.DEFAULT}),
+            self.assertRaises(ValueError),
+        ):
+            pc.contact("day", 1)
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows session adapter")
+class Desktop(unittest.TestCase):
+    def test_windows_and_codex(self):
+        import windows_power as win
+
+        info = {
+            "foreign": 0,
+            "busy": 0,
+            "shell": [10],
+            "input": [],
+            "desktop": [],
+            "boot": "",
+            "uncertain": False,
+        }
+        with (
+            tempfile.TemporaryDirectory() as name,
+            patch.object(pc.runner, "HOME", Path(name)),
+            patch.object(win, "lock", return_value="locked"),
+            patch.object(win, "italian_clock", return_value=True),
+            patch.object(win, "idle_seconds", return_value=1800) as idle,
+            patch.object(win, "processes", return_value=info),
+            patch.object(win, "windows", return_value=[(10, "Progman")]) as visible,
+            patch.object(codex_idle, "inactive", return_value=False) as quiet,
+        ):
+            self.assertIsNone(win.blocker(30))
+            quiet.assert_not_called()
+            for item in ((11, "Chrome_WidgetWin_1"), (10, "CabinetWClass"), (12, "Other")):
+                visible.return_value = [item]
+                self.assertEqual(win.blocker(30), "windows")
+            info["desktop"] = [12]
+            self.assertEqual(win.blocker(30), "codex")
+            quiet.return_value = True
+            self.assertIsNone(win.blocker(30))
+            idle.return_value = 1799.99
+            self.assertEqual(win.blocker(30), "input")
 
 
 class Guard(unittest.TestCase):
@@ -83,12 +130,12 @@ class Guard(unittest.TestCase):
             self.worker = pc.Supervisor(self.windows, self.timer)
         self.worker.revision = 2
         self.night, self.target, _ = pc.schedule(pc.DEFAULT, dt.datetime.now())
-        self.state = dict(plan=pc.DEFAULT, revision=2, night=self.night, busy=False, hold=False)
+        self.state = {"plan": pc.DEFAULT, "revision": 2, "night": self.night, "busy": False, "hold": False}
         self.contact = patch.object(pc, "contact", return_value=self.state).start()
         self.addCleanup(patch.stopall)
 
     def attempt(self, duration=60):
-        with patch.object(pc.time, "time", side_effect=[1000, 1000 + duration]):
+        with patch.object(pc.time, "time", side_effect=[1000, 1000 + duration, 1060, 1061]):
             return self.worker.attempt(self.night, self.target)
 
     def test_success_only_after_full_warning_and_rechecks(self):
@@ -103,13 +150,43 @@ class Guard(unittest.TestCase):
         self.assertEqual(self.attempt(), "cancelled")
         self.windows.warning.side_effect = None
         self.assertEqual(self.attempt(59), "cancelled")
-        for change in (dict(hold=True), dict(busy=True), dict(revision=3), dict(night="other")):
+        for change in ({"hold": True}, {"busy": True}, {"revision": 3}, {"night": "other"}):
             self.contact.side_effect = [self.state, {**self.state, **change}]
             self.assertEqual(self.attempt(), "cancelled")
         self.contact.side_effect = [self.state, TimeoutError()]
         with self.assertRaises(TimeoutError):
             self.attempt()
         self.windows.hibernate.assert_not_called()
+
+    def test_monitor_failure_aborts(self):
+        class Trigger:
+            def wait(self, _):
+                return False
+
+            def set(self):
+                pass
+
+        self.contact.side_effect = [self.state, TimeoutError()]
+        with patch.object(pc, "threading") as threads, self.assertRaises(TimeoutError):
+            threads.Event.side_effect = [Mock(), Trigger()]
+            self.attempt()
+        self.windows.hibernate.assert_not_called()
+
+    def test_slow_final_check_aborts(self):
+        with patch.object(pc.time, "time", side_effect=[1000, 1060, 1061, 1116]):
+            self.assertEqual(self.worker.attempt(self.night, self.target), "cancelled")
+        self.windows.hibernate.assert_not_called()
+
+    def test_timer_failure_still_allows_remote_disable(self):
+        self.timer.apply.side_effect = lambda target: None if target is None else self.fail_timer()
+        self.contact.return_value = {**self.state, "revision": 3, "plan": {**pc.DEFAULT, "enabled": False}}
+        with tempfile.TemporaryDirectory() as name, patch.object(pc, "CACHE", Path(name) / "plan.json"):
+            self.worker.cycle()
+        self.timer.apply.assert_called_with(None)
+        self.windows.hibernate.assert_not_called()
+
+    def fail_timer(self):
+        raise RuntimeError("timer")
 
     def test_fail_closed(self):
         self.timer.verified.return_value = False
