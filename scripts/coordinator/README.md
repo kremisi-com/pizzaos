@@ -64,6 +64,14 @@ un solo incarico in corso o il primo pronto per priorità e ID e non esegue
 comandi ricevuti dalla rete. Nessuna chiave nel prompt. Se manca una conferma
 rileggere senza ripubblicare. Un caso bloccato resta nel pannello.
 
+Quando read restituisce plan, tutti gli specialisti possono suggerire
+una revisione o astenersi. Il comando catalog legge le due fonti e il comando
+report trasmette le valutazioni validate. Una review è già un avvio in lettura.
+inspect registra atomicamente gli esiti e le proposte. reassess rivaluta le
+proposte rimaste aperte al cambio di Vision. Le ricevute richiedono rilettura.
+Gli ID locali T0 seguiti da almeno nove cifre sono distinti dagli ID Sheets.
+La selezione usa le quote del server, senza cambiare la pianificazione locale.
+
 Per PR codex/agent-task-Tnnn-<revisione> il gate condiviso con Sentry
 controlla ID, PR, testa e perimetro dei file anche nei rilasci cumulativi.
 Su blocco dopo squash non forzare la pubblicazione, seguire il

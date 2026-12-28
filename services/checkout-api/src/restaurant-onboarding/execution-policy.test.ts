@@ -14,6 +14,7 @@ const grant = { revision: 1, day, at: "", operation: ref.operation,
   value: transition(read([]), { ...ref, action: "authorize" }) };
 const start = workInput.parse({ ...ref, action: "start", scopeChecked: true, readOnly: false, operation: randomUUID(),
   risk: "standard", agent: "qa", policy: 0, expected: 1 });
+if (start.action !== "start") throw Error("start");
 const running = { revision: 2, day, at: "", operation: start.operation, value: transition(read([grant]), start) };
 
 describe("Esecuzione degli incarichi", () => {
@@ -22,7 +23,7 @@ describe("Esecuzione degli incarichi", () => {
     for (const h of [8, 20]) expect(transition(read([grant], h), start)).toMatchObject({ stage: "running" });
     const old = { ...running, day: "2026-12-28", value: { ...running.value, id: "T002", scope: read([]).tasks[1].scope } };
     expect(() => transition(read([grant, old]), start)).toThrow();
-    expect(() => transition(read([grant, running, running, running]), start)).toThrow();
+    expect(() => transition(read([grant, ...Array(12).fill(running)]), start)).toThrow();
     expect(transition(read([grant, running, running, { ...running, day: old.day }]), start)).toMatchObject({ agent: "qa" });
     expect(() => transition(read([running, grant]), start)).toThrow();
   });
@@ -75,7 +76,7 @@ describe("Esecuzione degli incarichi", () => {
     const inspect = { ...ref, action: "inspect" as const, tests: true as const, independent: true as const,
       expected: 4, policy: 0, head: change.head, readOnly: true as const };
     expect(() => transition(read([{ ...running, revision: 4, value: correction }]), inspect)).toThrow();
-    const audit = transition(read([grant]), workInput.parse({ ...start, readOnly: true }));
+    const audit = transition(read([grant]), { ...start, readOnly: true });
     const inspection = read([{ ...running, value: audit }]);
     expect(() => transition(inspection, change)).toThrow();
     const inspected = transition(inspection, { ...inspect, expected: 2 });

@@ -1,5 +1,9 @@
 # @pizzaos/domain
 
+ExecutionState include Planning per Vision e Roadmap del pilota. ExecutionChange
+espone soltanto i comandi del lettore designato. Le attestazioni del publisher
+restano sul contratto privato del servizio.
+
 `RestaurantPlatformOverview.environment` indica l’ambiente commerciale delle sedi locali. L’omissione indica assenza di classificazione commerciale. Solo la produzione può affiancare le demo sandbox autorizzate in `commercialStores`. La prova del canone è indipendente dall’ambiente.
 
 `PlatformIntegrationsApi` definisce registro estendibile, modalità per ambiente e patch expected/value superadmin, senza segreti. `PhoneVerificationApi` avvia/legge/controlla richieste SMS/WhatsApp; approvazione e commit contatto sono distinti. Lo stato terminale `superseded` indica una prova sostituita da una nuova richiesta, non più controllabile o consumabile. Contatto e profilo espongono canali/stato e accettano la prova per il cambio telefono. [Flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).

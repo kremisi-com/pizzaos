@@ -46,3 +46,19 @@ class Execution(TestCase):
         response = execute(rpc, dict(guard=select(self.state)["guard"], change=dict(action="block")))
         self.assertEqual(response["confirmed"]["stage"], "blocked")
         self.assertEqual(len(writes), 1)
+
+
+    def test_planner_and_budget(self):
+        plan = dict(visionRevision=0, vision={}, limits={}, proposals=[], reviews=[], version=2,
+                    catalog="sheet", interventionOpen=False, reviewOpen=True)
+        self.state["planning"] = plan
+        self.assertEqual(select(self.state)["state"], "plan")
+        plan["reviewOpen"] = False
+        self.assertEqual(select(self.state)["state"], "idle")
+        plan["proposals"] = [dict(id="T0000000001", decision="auto", vision=0, revision=3)]
+        plan["visionRevision"] = 4
+        self.assertEqual(select(self.state)["state"], "reassess")
+        plan["interventionOpen"] = True
+        self.state["tasks"].append(job("T0000000001", "P1", "revoked"))
+        self.state["tasks"][-1]["revision"] = 5
+        self.assertEqual(select(self.state)["task"]["id"], "T003")

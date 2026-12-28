@@ -20,7 +20,7 @@ export const agentPublicRoutes = [agentPath, gatePath, executionGate] as const;
 export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: string[], origin: string, pilot = false, releaseTarget?: ReleaseTarget) {
   if (pilot && releaseTarget === "pilot") app.post(executionGate, { bodyLimit: 256 }, async (request, reply) => {
     reply.header("cache-control", "private, no-store");
-    const target = candidate.extend({ id: z.string().regex(/^T\d+$/) }).safeParse(request.body);
+    const target = candidate.extend({ id: z.string().regex(/^T\d+$/), categories: z.array(z.string().max(20)).max(4).optional() }).safeParse(request.body);
     return reply.code(target.success && !request.headers.origin && await executionPermits(pool, emails, target.data) ? 204 : 403).send();
   });
   if (pilot) app.post(gatePath, { bodyLimit: 256 }, async (request, reply) => {

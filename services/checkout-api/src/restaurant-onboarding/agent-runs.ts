@@ -1,6 +1,7 @@
+import { invalidateDuplicates } from "./planning";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { AgentRun, IndividualActor } from "@pizzaos/domain";
+import type { Vision, AgentRun, IndividualActor } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { OrderingError } from "../ordering-service";
@@ -116,10 +117,21 @@ export function roadmap(pool: Pool, publisher: Publisher, input?: z.infer<typeof
     await db.query("INSERT INTO pizzaos_agent_roadmap_versions VALUES ($1)", [input.modifiedAt]);
     if (!unchanged) {
       const next = reportContent.parse({ ...report, tasks });
+      await invalidateDuplicates(db, tasks);
       await db.query("INSERT INTO pizzaos_agent_reports VALUES ($1,$2)", [base.captured, next]);
     }
     return { state: "confirmed" };
   });
+}
+
+async function withObjectives(db:PoolClient, attempt:string, content:unknown) {
+  const report = reportContent.parse(content);
+  const { rows:[row] } = await db.query<{ vision:Vision }>(`SELECT content->'planning'->'vision' AS vision
+    FROM pizzaos_agent_execution WHERE content->'planning' ? 'vision'
+    AND created_at <= (SELECT started_at FROM pizzaos_agent_runs WHERE attempt=$1)
+    ORDER BY revision DESC LIMIT 1`, [attempt]);
+  if (row) report.objectives = [...row.vision.goals.split("\n"),row.vision.priorities,row.vision.constraints];
+  return report;
 }
 
 export function claim(pool: Pool, publisher: Publisher, attempt: string) {
@@ -144,7 +156,7 @@ export function claim(pool: Pool, publisher: Publisher, attempt: string) {
         (base_at,base_content)=(SELECT captured_at,content FROM pizzaos_agent_reports ORDER BY captured_at DESC LIMIT 1) WHERE result IS NULL`, [attempt]);
     }
     const { rows } = await db.query(`SELECT base_content AS content FROM pizzaos_agent_runs WHERE attempt=$1`, [attempt]);
-    return { state: "claimed", report: reportContent.parse(rows[0]?.content) };
+    return { state: "claimed", report: await withObjectives(db,attempt,rows[0]?.content) };
   });
 }
 
@@ -162,7 +174,7 @@ export function finish(pool: Pool, publisher: Publisher, attempt: string, value:
         await db.query("UPDATE pizzaos_agent_runs SET result=$2 WHERE attempt=$1", [attempt, { failed: true }]);
         return { state: "conflict" };
       }
-      const previous = reportContent.parse(run.content);
+      const previous = await withObjectives(db,attempt,run.content);
       const captured: Date = run.captured;
       const agents = previous.agents.map(item => {
         const update = result.assessments.find(a => a.id === item.id);

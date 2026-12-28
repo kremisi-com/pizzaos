@@ -45,3 +45,34 @@ test("gruppo e rilascio cumulativo richiedono la stessa prova", async () => {
   for (const status of [200, 403, 503]) await assert.rejects(checkTargets(targets, async () => ({ status })));
   await assert.rejects(checkTargets(targets, async () => { throw Error("offline"); }));
 });
+
+test("classifica la patch effettiva delle proposte autonome", () => {
+  function scope(...files) {
+    const agent = { ...pr, changed_files: files.length, head: { ref: "codex/agent-task-T0000000001-4", sha:fix } };
+    const api = path => path.includes("/files?") ? files : agent;
+    return queueTargets("refs/heads/gh-readonly-queue/main/pr-2-" + base, api)[0].categories;
+  }
+  const css = { status:"modified", filename:"apps/admin/src/features/restaurant-onboarding/platform.module.css",
+    patch:"-gap: 0;\n+gap: 8px;",changes:2 };
+  const tests = { status:"added",filename:"apps/admin/src/test/detail.test.ts",
+    patch:"+it('checks', () => {\n+  expect(result).toBe(true);\n+});",changes:3 };
+  const component = { status:"modified",filename:"apps/admin/src/features/menu/components/details.tsx",
+    patch:"-const n = 1;\n+const count = 1;\n-return n;\n+return count;",changes:4 };
+  assert.deepEqual(scope(css),["Grafica"]);
+  assert.deepEqual(scope(css,tests),[]);
+  assert.deepEqual(scope(tests),["Test"]);
+  assert.deepEqual(scope(component,tests),["Pulizia del codice"]);
+  const meta = { filename:".agents/product-definition/mcp-coverage/change.json",status:"added",patch:"+{}",changes:1 };
+  assert.deepEqual(scope(component,tests,meta),["Pulizia del codice"]);
+  assert.deepEqual(scope(css,meta),["Grafica"]);
+  for (const expression of ["{ n }","obj.n","<b>n</b>","n.n"]) {
+    const patch = "-const n = 1;\n+const count = 1;\n-return " + expression + ";\n+return " + expression.replaceAll("n","count") + ";";
+    assert.deepEqual(scope({ ...component,patch },tests,meta),[]);
+  }
+  assert.deepEqual(scope({ ...component,patch:"-Salva\n+Elimina",changes:2 },tests),[]);
+  assert.deepEqual(scope({ ...component,filename:"apps/admin/src/features/identity/components/sign-in-screen.tsx" },tests),[]);
+  assert.deepEqual(scope(component,{ ...tests,patch:"+// comment",changes:1 }),[]);
+  assert.deepEqual(scope({ ...css,patch:"-gap: 0;\n+display: none;" }),[]);
+  assert.deepEqual(scope({ ...css,changes:3 }),[]);
+  assert.deepEqual(scope({ status:"added",filename:"docs/testing/example.md",changes:1,patch:"+example" }),["Documentazione"]);
+});

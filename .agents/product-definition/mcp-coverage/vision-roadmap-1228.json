@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Vision e Roadmap del pilota",
+      "reason": "Solo agents_execution sul publisher privato legge Vision e quote e registra le revisioni. Le modifiche di Vision, quote e decisioni restano nel pannello del SuperAdmin. Nessuno strumento operatore o cliente.",
+      "coverage": "exposed",
+      "tools": [
+        "agents_execution"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.module.css",
+          "digest": "51decbbcf6c50d3a9381cc10d2932267b3ad5153b3e6b43456d5d5e7fcb5809b"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.tsx",
+          "digest": "311855a0ad426033f08d489d6720d6feeeb769cf78d208e80f517d065eb5ace8"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/planning.tsx",
+          "digest": "2a9d96da45ba050af929496636ce04e268aaf51ef451ac20e5a3cc8098956551"
+        },
+        {
+          "path": "packages/domain/src/execution.ts",
+          "digest": "fa165d359288be23469356001eb08bab0cd481212c10f9f28494086ea8893a3c"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "f7d8d4a5c3be8f5f6f225689c76a8afcd29c272faa60cefa4cb28a08f75ad60a"
+        },
+        {
+          "path": "packages/domain/src/planning.ts",
+          "digest": "be3b935dd4dcb9edb97ed827165b9c7763c589a3cee38f3af24d80832ec12ede"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "216e0ae5a915598d3c799205d4c73c8129af20ee71b750e370929ceb309f340b"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
+          "digest": "3cf1737ca3c15843f339053aa6fdad73cd3cca53cffaf80ff71869c49543e422"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-policy.ts",
+          "digest": "16b35269c890f7c6871a2e55ce89f494af6d7b5335167e22ac996f6d9eb301c4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution.ts",
+          "digest": "0c1ef656f54ee770b67cdf7faba1b3e835857329553870d4009f1948a7dd8fcc"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/planning-actions.ts",
+          "digest": "7d465a5e18bd66ca5807cce2bb77add1725a604264833cc33ef6671f4ec88f30"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/planning.ts",
+          "digest": "b8265eae750c7d96de9a855f87c568a04ce5149e28837921275e3fef47f30d05"
+        }
+      ]
+    }
+  ]
+}
