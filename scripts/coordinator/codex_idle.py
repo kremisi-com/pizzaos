@@ -1,5 +1,6 @@
 """Conservative local check. Only event headers and completion flags are used."""
 
+import datetime as dt
 import os
 import re
 from pathlib import Path
@@ -9,6 +10,20 @@ EVENT = re.compile(
 )
 TURN = re.compile(rb'"turn_id":"([0-9a-f-]{36})"')
 _finished = {}
+
+
+def before_boot(header, boot):
+    if not boot:
+        return False
+    stamp = header.split(b'"', 4)[3]
+    if not re.fullmatch(rb"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z", stamp):
+        return False
+    try:
+        started = dt.datetime.fromisoformat(stamp.decode("ascii"))
+        booted = dt.datetime.strptime(boot.decode("ascii"), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=dt.UTC)
+        return started < booted
+    except ValueError:
+        return False
 
 
 def finished(path, boot=b""):
@@ -34,7 +49,7 @@ def finished(path, boot=b""):
             if kind == b"task_started":
                 started.add(turn[1])
                 # No process from before this Windows boot can still be running.
-                if not boot or header[14:33] >= boot:
+                if not before_boot(header, boot):
                     outstanding.add(turn[1])
             else:
                 idle = turn[1] in started

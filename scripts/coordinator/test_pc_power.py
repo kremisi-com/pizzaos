@@ -68,6 +68,16 @@ class DailyPlan(unittest.TestCase):
             ):
                 path.write_text(data)
                 self.assertFalse(codex_idle.inactive(folder))
+            for stamp, idle in (
+                ("2026-12-27T23:30:00Z", True),
+                ("2026-12-27T23:30:00-05:00", False),
+                ("2026-12-28T00:00:00Z", False),
+                ("0", False),
+            ):
+                path.write_text(
+                    start.replace("now", stamp) + event("task_started", "b") + event("task_complete", "b")
+                )
+                self.assertEqual(codex_idle.inactive(folder, b"2026-12-28T00:00:00"), idle)
             path.write_text(start + event("task_complete"))
             self.assertTrue(codex_idle.inactive(folder))
             other = folder / "rollout-b.jsonl"
