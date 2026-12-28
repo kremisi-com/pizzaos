@@ -316,22 +316,40 @@ describe("schermata pubblica modifica ordine", () => {
 
   it("dopo risposta additions persa e reload ritenta lo stesso payload e chiave anche con draft modificato", async () => {
     const { api } = fixture(); const { draft, raw } = seed();
-    vi.mocked(api.additions!).mockRejectedValueOnce(new Error("Risposta additions persa"));
+    const response = deferred<void>();
+    vi.mocked(api.additions!).mockImplementationOnce(async () => {
+      await response.promise;
+      throw new Error("Risposta additions persa");
+    });
     const first = render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={vi.fn()} />);
+    const cashNotice = "L’esito dell’aggiunta è da verificare. Recuperalo prima di riprovare.";
     fireEvent.click(await verifyQuote());
+    expect(api.additions).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /Conferma aggiunta .*in contanti/ })).toHaveProperty("disabled", true);
+    expect(screen.queryByText(cashNotice)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recupera esito aggiunta" })).toBeNull();
+    response.resolve();
     await screen.findByText(/Risposta additions persa/);
+    expect(screen.getByText(cashNotice)).toBeTruthy();
+    expect(screen.queryByText(/finché il pagamento non sarà confermato/)).toBeNull();
     expect(readOrderModification(window.localStorage)?.cart.lines).toEqual(additions);
     const originalCall = structuredClone(vi.mocked(api.additions!).mock.calls[0]);
     expect(originalCall).toEqual(["ordine", { lines: additions, fingerprint: "delta-verificato", idempotencyKey: expect.any(String) }]);
     expect(originalCall[1].idempotencyKey.length).toBeGreaterThan(0);
     first.unmount();
     const changed: OrderModificationDraft = { ...draft, cart: { ...draft.cart, lines: [{ ...additions[0], quantity: 3, notes: "Modifica successiva" }] } };
+    const cart = render(<OrderModificationScreen api={api} draft={draft} view="cart" onExit={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Recupera esito aggiunta" });
+    expect(link.getAttribute("href")).toBe("/ordina/checkout");
+    expect(screen.getByText(cashNotice)).toBeTruthy();
+    cart.unmount();
     writeOrderModification(window.localStorage, changed);
     const saved = readOrderModification(window.localStorage);
     if (!saved) throw new Error("Il nuovo draft deve sopravvivere al reload");
     const onRecovered = vi.fn();
     render(<OrderModificationScreen api={api} draft={saved} view="checkout" onExit={onRecovered} />);
-    const recover = await screen.findByRole("button", { name: "Recupera pagamento aggiunta" });
+    const recover = await screen.findByRole("button", { name: "Recupera esito aggiunta" });
+    expect(screen.getByText(cashNotice)).toBeTruthy();
     await waitFor(() => expect(recover).toHaveProperty("disabled", false));
     fireEvent.click(recover);
     await waitFor(() => expect(api.additions).toHaveBeenCalledTimes(2));
@@ -427,7 +445,10 @@ describe("schermata pubblica modifica ordine", () => {
     vi.mocked(api.reconcile).mockResolvedValue({ order: order({ method: "card", payment: "paid", quote: quote.quote,
       additions: [{ ...pending, payment: "paid", applied: true }], revision: 3 }) });
     render(<OrderModificationScreen api={api} draft={draft} view="checkout" onExit={onExit} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Recupera pagamento aggiunta" }));
+    const recover = await screen.findByRole("button", { name: "Recupera pagamento aggiunta" });
+    expect(screen.getByText(/Non verrà applicata finché il pagamento non sarà confermato/)).toBeTruthy();
+    expect(screen.queryByText(/L’esito dell’aggiunta è da verificare/)).toBeNull();
+    fireEvent.click(recover);
     await waitFor(() => expect(api.reconcile).toHaveBeenCalledWith("ordine"));
     await waitFor(() => expect(onExit).toHaveBeenCalledWith("ordine"));
     expect(api.additions).not.toHaveBeenCalled();

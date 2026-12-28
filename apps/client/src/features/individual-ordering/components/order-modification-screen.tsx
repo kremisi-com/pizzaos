@@ -7,7 +7,7 @@ import { CartProductRow, IndividualCartScreen } from "../../cart";
 import { appendMenuLine, MealCompositionDetails, MenuCartEntry, OperationalMenu, useMenuPreferences } from "../../menu";
 import { useStoreClientTheme } from "../../identity";
 import { endOrderModification, readOrderModification, writeOrderModification, type OrderModificationDraft } from "../order-modification";
-import { OrderAdditionPayment } from "./order-addition-payment";
+import { cashAdditionRecovery, OrderAdditionPayment } from "./order-addition-payment";
 import styles from "./order-modification.module.css";
 
 export function OrderModificationScreen({ api, draft, view, preferencesApi, refreshVersion = 0, blocked = false, onExit }: {
@@ -134,7 +134,10 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
     {error && <div className={styles.content}><p className={styles.error} role="alert">{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Riprova</button></div>}
     {blocked && <p className={styles.content} role="alert">Concludi il flusso del gruppo prima di modificare l&apos;ordine.</p>}
     {order && valid && !["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && <p className={styles.content} role="status">L&apos;ordine non consente più aggiunte. Puoi tornare al carrello standard.</p>}
-    {recovering && view !== "checkout" && <div className={styles.content}><p className={styles.notice}>Pagamento dell&apos;aggiunta in verifica. Non inviare un&apos;altra aggiunta.</p><a className={styles.link} href="/ordina/checkout">Recupera pagamento aggiunta</a></div>}
+    {recovering && order && view !== "checkout" && <div className={styles.content}>
+      <p className={styles.notice}>{order.method === "cash" ? cashAdditionRecovery.notice : "Pagamento dell'aggiunta in verifica. Non inviare un'altra aggiunta."}</p>
+      <a className={styles.link} href="/ordina/checkout">{order.method === "cash" ? cashAdditionRecovery.action : "Recupera pagamento aggiunta"}</a>
+    </div>}
     {(view === "cart" || view === "all") && <IndividualCartScreen cart={cart} store={store} avoid={preferences.avoid} disabled={!editable || locked}
       onChange={change} modification={{ header: context, purchased, purchasedCount: order?.quote.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0 }} />}
     {(view === "menu" || view === "all") && <div className={styles.content} id="il-menu"><h1>Il menu</h1>

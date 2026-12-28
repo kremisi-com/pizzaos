@@ -114,6 +114,8 @@ Verifica locale dell’incremento dell’11 dicembre 2026: 790 test client e 2.0
 
 ## Modifica ordine nel carrello
 
+Se si perde la risposta a un’aggiunta in contanti, il servizio può averla già applicata. Anche dopo la ricarica, menu, carrello e checkout indicano che l’esito va verificato. **Recupera esito aggiunta** riutilizza al checkout la richiesta originale con la stessa chiave, senza richiedere un pagamento online o ripetere l’aggiunta. Per la carta rimangono il recupero del pagamento e la conferma del delta. Verifica in `order-modification.contract.test.tsx`.
+
 Da Ordini, **Aggiungi prodotti** apre `/ordina/carrello` in modalità **Modifica ordine**, dopo la rilettura di sessione, ordine e contesto gruppo. Il carrello standard resta conservato integralmente nel suo draft: le sue righe non diventano aggiunte. Le righe già inviate sono mostrate dagli snapshot autorevoli, con quantità, prezzi, personalizzazioni e note, senza controlli di modifica o rimozione. Il menu e le schede prodotto normali compongono solo le nuove righe; il carrello permette di cambiarne quantità, personalizzazioni e note o rimuoverle.
 
 Menu, carrello e checkout mantengono il contesto esplicito e **Annulla modifica ordine**. Il pulsante elimina soltanto la composizione delle aggiunte e ripristina il carrello standard; non annulla l'ordine né un eventuale pagamento pendente. Dopo la conferma riuscita delle aggiunte il contesto termina e il carrello standard resta disponibile. Il gruppo non si apre/trasferisce durante questa modalità; una scheda con il carrello standard superato non può sovrascrivere quello conservato.
