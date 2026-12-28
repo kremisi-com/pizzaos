@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Recupero delle aggiunte in contanti",
+      "reason": "Il messaggio e il comando di recupero sono nel checkout del cliente. La richiesta e le operazioni esposte restano invariate.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-addition-payment.tsx",
+          "digest": "b6467e85435a90c1a4bcc30698ca27fed30bb594695b1641a1f3eca049c33c63"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-modification-screen.tsx",
+          "digest": "2650406f9f17b3a571123ad22e2aaced50a27b0bbe35a98479200f457ffe195d"
+        }
+      ]
+    }
+  ]
+}

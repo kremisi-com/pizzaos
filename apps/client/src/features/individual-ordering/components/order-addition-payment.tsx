@@ -11,6 +11,11 @@ import styles from "./order-modification.module.css";
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 interface Attempt { customerId: string; input: IndividualAdditionRequest; }
 
+export const cashAdditionRecovery = {
+  action: "Recupera esito aggiunta",
+  notice: "L’esito dell’aggiunta è da verificare. Recuperalo prima di riprovare.",
+};
+
 /** Shared canonical delta payment. An uncertain request retains its original payload. */
 export function OrderAdditionPayment({ api, order, lines, products = [], stripeAccount, disabled = false, revision = "", dock = false, onChanged, onApplied, onLocked, onBusyChange, beforeSubmit }: {
   api: IndividualApi; order: IndividualOrder; lines: IndividualLine[]; disabled?: boolean; revision?: string;
@@ -24,8 +29,8 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
   const [verified, setVerified] = useState<{ signature: string; value: IndividualAdditionQuote } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [operation, setOperation] = useState<"submit" | "recover" | null>(null);
+  const busy = operation !== null;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -82,7 +87,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
   async function settle(resume: boolean) {
     if (inFlight.current || !api.additions || (!resume && (!quote || disabled || pending || attemptRef.current))) return;
     if (beforeSubmit && !beforeSubmit()) return;
-    inFlight.current = true; setBusy(true); setConfirming(true); setError(""); setNotice("");
+    inFlight.current = true; setOperation(resume ? "recover" : "submit"); setError(""); setNotice("");
     try {
       let original = attemptRef.current;
       if (!resume && quote) {
@@ -110,13 +115,16 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       if (["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "invalid_input", "invalid_transition", "ordering_suspended", "payment_method_unavailable", "online_payment_required"].includes(code)) { forget(); setVerified(null); }
       await onChanged().catch(() => undefined);
-    } finally { inFlight.current = false; if (current.current) { setBusy(false); setConfirming(false); } }
+    } finally { inFlight.current = false; if (current.current) setOperation(null); }
   }
   const summaryLines = attempt?.input.lines ?? pending?.lines ?? lines;
   const canonical = quote ?? (pending ? { quote: pending.quote, deltaCents: pending.deltaCents } : null);
   const newLines = canonical?.quote.lines.slice(-summaryLines.length);
-  const action = pending || attempt
-    ? <button type="button" disabled={busy} onClick={() => void settle(true)}>Recupera pagamento aggiunta</button>
+  const showRecovery = (pending || attempt) && !(order.method === "cash" && operation === "submit");
+  const action = showRecovery
+    ? <button type="button" disabled={busy} onClick={() => void settle(true)}>
+      {order.method === "cash" ? cashAdditionRecovery.action : "Recupera pagamento aggiunta"}
+    </button>
     : <button type="button" disabled={disabled || busy || !quote || (order.method === "card" && !ready)} onClick={() => void settle(false)}>{order.method === "card" ? `Conferma e paga aggiunta${quote ? ` · ${money(quote.deltaCents)}` : ""}` : `Conferma aggiunta${quote ? ` ${money(quote.deltaCents)}` : ""} in contanti`}</button>;
   return <section className={styles.payment} aria-label="Conferma aggiunta" aria-busy={busy || verifying}>
     {summaryLines.length > 0 && <section className={styles.additionSummary} aria-label="Riepilogo da confermare">
@@ -139,8 +147,10 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
     {error && <p className={styles.error} role="alert">{error}</p>}
     {error && !pending && !attempt && <button className={styles.retry} type="button" disabled={disabled || busy || verifying} onClick={() => setRetry(value => value + 1)}>Riprova</button>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
-    {(quote || pending || attempt || confirming) && order.method === "card" && <IndividualStripeFields onReady={onReady} stripeAccount={pending?.stripeAccount ?? stripeAccount ?? order.stripeAccount} />}
-    {(pending || attempt) && <p className={styles.notice}>L&apos;aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato.</p>}
+    {(quote || pending || attempt || busy) && order.method === "card" && <IndividualStripeFields onReady={onReady} stripeAccount={pending?.stripeAccount ?? stripeAccount ?? order.stripeAccount} />}
+    {showRecovery && <p className={styles.notice}>
+      {order.method === "cash" ? cashAdditionRecovery.notice : "L'aggiunta è in verifica. Non verrà applicata finché il pagamento non sarà confermato."}
+    </p>}
     {dock ? <OrderActionDock label="Da aggiungere" amount={canonical?.deltaCents ?? null}>{action}</OrderActionDock> : action}
   </section>;
 }
