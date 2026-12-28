@@ -15,6 +15,7 @@ export interface ExecutionRecord {
   reason?: typeof executionBlocks[number];
   agent?: AgentId;
   risk?: "light" | "standard";
+  readOnly?: boolean;
   corrections: number;
   pr?: number;
   head?: string;

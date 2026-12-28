@@ -27,7 +27,7 @@
         },
         {
           "path": "packages/domain/src/execution.ts",
-          "digest": "9d1250e13945d2563fa892a0b88bb540b48964c7f429542d6993ac46242f5838"
+          "digest": "0baff36b6868f91e8b9a09db82de15915a48df0b37fae904b819d2ad2539c38d"
         },
         {
           "path": "packages/domain/src/index.ts",
@@ -51,11 +51,11 @@
         },
         {
           "path": "services/checkout-api/src/mcp/agents.ts",
-          "digest": "b1e19d07aa37e878f40d10735f5b78f26f2d16a055997a31de0e5e8d5fffb053"
+          "digest": "c17c8912ef4a3a9559cc3127301d3ed00f607c42ef2a41d0f6a2cac7e649f5a8"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/execution-policy.ts",
-          "digest": "66228c6bb702785783159006a01c092fca86c25b187c658d232104eb82f6c596"
+          "digest": "e203a410368d91cfd6f73447d234a01d5b0d866958e4531421ac5cd05cdf71c0"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/execution.ts",
@@ -68,6 +68,10 @@
         {
           "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
           "digest": "36a127285e828de7207bd769ae7e62ad72eb5689e3d43da65aa03a72d4f22275"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "1c15e68615aee4ec78662af37ed59bcb34269615099acc8403e097e084ebe274"
         },
         {
           "path": "services/checkout-api/src/schema.sql",

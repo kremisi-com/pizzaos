@@ -16,7 +16,7 @@ const worker = { ...reference, policy: z.int().nonnegative() };
 const checks = { head: sha, tests: z.literal(true), independent: z.literal(true) };
 export const workInput = z.discriminatedUnion("action", [
   z.strictObject({ ...worker, action: z.literal("start"), agent, risk: z.enum(["light", "standard"]),
-    scopeChecked: z.literal(true) }),
+    scopeChecked: z.literal(true), readOnly: z.boolean() }),
   z.strictObject({ ...worker, action: z.literal("block"), reason: z.enum(executionBlocks) }),
   z.strictObject({ ...worker, action: z.literal("correct") }),
   z.strictObject({ ...worker, action: z.literal("verify"), ...checks, pr: z.int().positive(), ci: z.int().positive() }),
@@ -28,7 +28,7 @@ export const workInput = z.discriminatedUnion("action", [
 export type Change = z.infer<typeof workInput> | z.infer<typeof executionChange>;
 type Task = AgentReport["tasks"][number];
 
-function prerequisites(task: Task, tasks: Task[]) {
+function dependencies(task: Task, tasks: Task[]) {
   if (task.dependencies === "—") return [];
   const deps = new Set<string>();
   for (const token of task.dependencies.split(",")) {
@@ -38,7 +38,24 @@ function prerequisites(task: Task, tasks: Task[]) {
     if (end < start || end - start >= tasks.length) return [task.dependencies];
     for (let i = start; i <= end; i++) deps.add("T" + String(i).padStart(3, "0"));
   }
-  return [...deps].filter(id => !tasks.some(t => t.id === id && t.status === "Completata"));
+  return [...deps];
+}
+
+function prerequisites(task: Task, tasks: Task[]) {
+  const resolved = new Set<string>();
+  const path = new Set([task.id]);
+  function completed(id: string): boolean {
+    if (path.has(id)) return false;
+    if (resolved.has(id)) return true;
+    const previous = tasks.find(t => t.id === id);
+    if (!previous || previous.status !== "Completata") return false;
+    path.add(id);
+    const valid = dependencies(previous, tasks).every(completed);
+    path.delete(id);
+    if (valid) resolved.add(id);
+    return valid;
+  }
+  return dependencies(task, tasks).filter(id => !completed(id));
 }
 
 export const inProgress = (record?: ExecutionRecord) => record &&
@@ -53,10 +70,10 @@ export function snapshot(tasks: Task[], history: ExecutionEvent[], day: string, 
       const scope = createHash("sha256").update(JSON.stringify(task)).digest("hex");
       const event = history.find(e => "id" in e.value && e.value.id === task.id);
       const old = event && "id" in event.value ? event.value : undefined;
-      const current: ExecutionRecord | undefined = old && (inProgress(old) || old.stage === "authorized")
-        && (old.scope !== scope || changed.has(task.id))
-        ? { ...old, stage: "blocked", reason: "Requisiti modificati" } : old;
       const eligible = ["In corso", "Da avviare"].includes(task.status) && task.priority !== "Futuro";
+      const current: ExecutionRecord | undefined = old && ((old.scope !== scope && (eligible || old.stage !== "completed"))
+          || ((inProgress(old) || old.stage === "authorized") && changed.has(task.id)))
+        ? { ...old, stage: "blocked", reason: "Requisiti modificati" } : old;
       return { task, eligible, scope, revision: event?.revision ?? 0, current, waiting: prerequisites(task, tasks) };
     }) };
 }
@@ -88,7 +105,7 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   if (change.action === "start") {
     if (!queued || !state.open || state.tasks.some(t => inProgress(t.current))
       || ![task.owner, ...task.collaborators].includes(change.agent)) conflict();
-    return { ...current, stage: "running", agent: change.agent, risk: change.risk };
+    return { ...current, stage: "running", agent: change.agent, risk: change.risk, readOnly: change.readOnly };
   }
   if (!active) conflict();
   if (change.action === "complete") {
@@ -96,12 +113,17 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
     return { ...current, stage: "completed", run: change.run, release: change.release };
   }
   if (change.action === "correct") {
+    if (current.readOnly !== false) conflict();
     if (current.corrections >= 2) return { ...current, stage: "blocked", reason: "Due correzioni fallite" };
-    return { id: current.id, scope: current.scope, agent: current.agent, risk: current.risk,
+    return { id: current.id, scope: current.scope, agent: current.agent, risk: current.risk, readOnly: false,
       corrections: current.corrections + 1, stage: "correction" };
   }
   if (current.stage === "verified") conflict();
-  if (change.action === "inspect") return { ...current, stage: "completed", head: change.head };
+  if (change.action === "inspect") {
+    if (current.readOnly !== true) conflict();
+    return { ...current, stage: "completed", head: change.head };
+  }
+  if (current.readOnly !== false) conflict();
   if (state.history.some(e => "id" in e.value && e.value.id !== task.id && e.value.pr === change.pr)) conflict();
   return { ...current, stage: "verified", pr: change.pr, head: change.head, ci: change.ci };
 }

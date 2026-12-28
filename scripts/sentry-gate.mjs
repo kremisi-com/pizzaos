@@ -21,7 +21,7 @@ export async function checkTargets(targets, request = fetch) {
 // Enforce the most sensitive exclusions independently of the worker's risk assessment.
 function checkExecutionFiles(pr, api) {
   const files = api("pulls/" + pr.number + "/files?per_page=100");
-  const forbidden = /(^|\/)(?:\.github|\.codex|\.agents\/(?:skills|product-definition\/coordination)|AGENTS\.md|scripts\/coordinator|scripts\/(?:pilot-|sentry-gate)|schema\.sql|database-schema|execution(?:\.|-)|agent-runs\.|agents-registry\.|pc-power\.|sentry\.|mcp\/agents\.|\.env|[^/]*(?:credential|secret|stripe|payment|oauth|auth-config|permission))/i;
+  const forbidden = /(^|\/)(?:\.github|\.codex|\.agents\/(?:skills|product-definition\/coordination)|AGENTS\.md|scripts|restaurant-onboarding\/(?:service|http)\.|runtime\.|http-app\.|database-|schema\.sql|database-schema|execution(?:\.|-)|agent-runs\.|agents-registry\.|pc-power\.|sentry\.|mcp\/agents\.|\.env|[^/]*(?:credential|secret|stripe|payment|oauth|auth-config|permission))/i;
   if (!Array.isArray(files) || !files.length || files.length !== pr.changed_files ||
     files.some(f => !f.filename || forbidden.test(f.filename) || (f.previous_filename && forbidden.test(f.previous_filename))))
     throw Error("Perimetro dell'incarico non verificato");
@@ -55,7 +55,12 @@ export function releaseTargets(head, api = read, git = (...args) => exec("git", 
     if (!sha.test(commit)) throw Error("Revisione non verificata");
     const prs = api("commits/" + commit + "/pulls").filter(pr => pr.merge_commit_sha === commit && pr.merged_at);
     if (prs.length !== 1) throw Error("Provenienza non verificata");
-    return target(prs[0], api);
+    const summary = prs[0];
+    if (!summary.head.ref?.startsWith("codex/agent-task-")) return target(summary, api);
+    const detail = api("pulls/" + summary.number);
+    if (detail.number !== summary.number || !detail.merged_at || detail.merge_commit_sha !== commit ||
+        detail.head.ref !== summary.head.ref || detail.head.sha !== summary.head.sha) throw Error("Incarico non verificato");
+    return target(detail, api);
   });
 }
 

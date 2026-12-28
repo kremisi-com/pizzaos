@@ -12,7 +12,7 @@ const first = read([]).tasks[0];
 const ref = { id: task.id, scope: first.scope, expected: 0, operation: randomUUID() };
 const grant = { revision: 1, day, at: "", operation: ref.operation,
   value: transition(read([]), { ...ref, action: "authorize" }) };
-const start = workInput.parse({ ...ref, action: "start", scopeChecked: true, operation: randomUUID(),
+const start = workInput.parse({ ...ref, action: "start", scopeChecked: true, readOnly: false, operation: randomUUID(),
   risk: "standard", agent: "qa", policy: 0, expected: 1 });
 const running = { revision: 2, day, at: "", operation: start.operation, value: transition(read([grant]), start) };
 
@@ -33,6 +33,10 @@ describe("Esecuzione degli incarichi", () => {
       const row = snapshot([{ ...task, dependencies }, ...tasks.slice(1)], [], day, 8, new Set()).tasks[0];
       expect(row.waiting.length).toBeGreaterThan(0);
       if (dependencies === "T002–T004") expect(row.waiting).toEqual(["T003"]);
+    }
+    for (const dependencies of ["T001", "T003", "T003 se necessario", "T999", "T002"]) {
+      const indirect = [{ ...task, dependencies: "T002" }, { ...tasks[1], dependencies }, tasks[2]];
+      expect(snapshot(indirect, [], day, 8, new Set()).tasks[0].waiting).toEqual(["T002"]);
     }
     const blocked = read([grant]);
     blocked.tasks[0].waiting = ["T003"];
@@ -67,6 +71,19 @@ describe("Esecuzione degli incarichi", () => {
     const next = read([{ ...running, revision: 3, value: verified }]);
     const complete = { ...ref, action: "complete" as const, expected: 3, policy: 0, pr: 1,
       head: change.head, release: "d".repeat(40), online: true as const, run: 44 };
+    const correction = transition(next, { ...ref, action: "correct", expected: 3, policy: 0 });
+    const inspect = { ...ref, action: "inspect" as const, tests: true as const, independent: true as const,
+      expected: 4, policy: 0, head: change.head, readOnly: true as const };
+    expect(() => transition(read([{ ...running, revision: 4, value: correction }]), inspect)).toThrow();
+    const audit = transition(read([grant]), workInput.parse({ ...start, readOnly: true }));
+    const inspection = read([{ ...running, value: audit }]);
+    expect(() => transition(inspection, change)).toThrow();
+    const inspected = transition(inspection, { ...inspect, expected: 2 });
+    expect(inspected).toMatchObject({ stage: "completed" });
+    const updated = snapshot([{ ...task, criterion: "Seconda prova" }], [{ ...running, value: inspected }], day, 8, new Set());
+    expect(updated.tasks[0].current?.reason).toBe("Requisiti modificati");
+    expect(transition(updated, { ...ref, action: "authorize", expected: 2, scope: updated.tasks[0].scope }))
+      .toMatchObject({ stage: "authorized" });
     expect(() => transition(next, { ...complete, pr: 2 })).toThrow();
     expect(workInput.safeParse({ ...complete, online: false }).success).toBe(false);
     expect(transition(next, complete)).toMatchObject({ stage: "completed", run: 44 });

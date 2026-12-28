@@ -35,6 +35,13 @@ del publisher del solo pilota, separato dai controlli umani. Le prove sono
 attestazioni del processo locale. La pipeline verifica i controlli GitHub e
 rilegge il permesso per la coppia PR e SHA prima delle fasi di pubblicazione.
 
+All'avvio readOnly è obbligatorio e immutabile. Per sola verifica servono
+una revisione indipendente e prove sullo SHA esaminato. Un incarico di
+sviluppo non può essere completato con inspect, nemmeno dopo una correzione.
+Il controllo del rilascio risolve il dettaglio della PR dallo squash e rifiuta
+file sensibili o un elenco incompleto. La classificazione del rischio residuo
+rimane responsabilità del coordinatore e della revisione indipendente.
+
 ## Progetto interno
 
 Registro degli eventi in PostgreSQL conservato al reset, appendibile dal ruolo

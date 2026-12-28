@@ -4,7 +4,9 @@ import Fastify from "fastify";
 import { Pool } from "pg";
 import { expect, it } from "vitest";
 import { databaseSchemaSql } from "./database-schema/schema";
-import { agentPath, registerAgentMcp } from "./mcp/agents";
+import { buildOrderingApp } from "./http-app";
+import { fixture } from "./promotions/promotions.test-fixture";
+import { agentPath, agentPublicRoutes, registerAgentMcp } from "./mcp/agents";
 import { execution } from "./restaurant-onboarding/execution";
 import { pcPower } from "./restaurant-onboarding/pc-power";
 import { sentryState } from "./restaurant-onboarding/sentry";
@@ -19,7 +21,9 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
   const pool = new Pool({ connectionString: database, options: "-c search_path=" + schema });
   const reader = { id: "reader", email: "reader@example.test", name: "Reader" };
   const key = "a".repeat(64);
-  const api = Fastify();
+  const { service } = await fixture();
+  const api = buildOrderingApp({ service, authenticate: async () => null,
+    authorizeProxy: () => false, mcpPublicRoutes: new Set(agentPublicRoutes) });
   registerAgentMcp(api, pool, [reader.email], "https://example.test", true, "pilot");
   const call = (name: string, args: object, secret = key) => api.inject({
     method: "POST", url: agentPath, headers: { authorization: "Bearer " + secret },
@@ -205,7 +209,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     const granted = await Promise.allSettled([execution(pool, reader, grant), execution(pool, reader, grant)]);
     expect(granted.filter(x => x.status === "fulfilled")).toHaveLength(1);
     expect((await invoke("agents_execution", {})).tasks[0].current.stage).toBe("authorized");
-    const start = { ...grant, expected: 1, policy: 0, action: "start", scopeChecked: true,
+    const start = { ...grant, expected: 1, policy: 0, action: "start", scopeChecked: true, readOnly: false,
       risk: "standard", agent: "tech", operation: randomUUID() };
     const pause = { action: "pause" as const, expected: 0, operation: randomUUID() };
     await execution(pool, reader, pause);
@@ -214,7 +218,7 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect((await call("agents_execution", { change: start })).json().result.isError).toBe(true);
     // Fixture already started before the test, independently of local clock.
     await pool.query("INSERT INTO pizzaos_agent_execution VALUES (4,$1,clock_timestamp(),$2)", [randomUUID(), {
-      id: grant.id, scope: grant.scope, stage: "running", agent: "tech", risk: "standard", corrections: 0
+      id: grant.id, scope: grant.scope, stage: "running", agent: "tech", readOnly: false, risk: "standard", corrections: 0
     }]);
     const verify = { id: grant.id, scope: grant.scope, policy: 3, expected: 4, operation: randomUUID(), action: "verify",
       pr: 432, head: "a".repeat(40), ci: 22, independent: true, tests: true };

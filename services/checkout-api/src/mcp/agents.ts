@@ -14,9 +14,11 @@ import { AGENT_TOOLS } from "./agents-registry";
 
 export const gatePath = "/v1/pilot/sentry/check";
 export const agentPath = "/mcp/agents";
+const executionGate = "/v1/pilot/execution/check";
+export const agentPublicRoutes = [agentPath, gatePath, executionGate] as const;
 
 export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: string[], origin: string, pilot = false, releaseTarget?: ReleaseTarget) {
-  if (pilot && releaseTarget === "pilot") app.post("/v1/pilot/execution/check", { bodyLimit: 256 }, async (request, reply) => {
+  if (pilot && releaseTarget === "pilot") app.post(executionGate, { bodyLimit: 256 }, async (request, reply) => {
     reply.header("cache-control", "private, no-store");
     const target = candidate.extend({ id: z.string().regex(/^T\d+$/) }).safeParse(request.body);
     return reply.code(target.success && !request.headers.origin && await executionPermits(pool, emails, target.data) ? 204 : 403).send();
