@@ -4,8 +4,27 @@ F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Conne
 
 ## Agenti AI
 
-Nel pilota il SuperAdmin abilitato gestisce Esecuzione autonoma. Parte attiva
-senza incarichi. Autorizza solo attività singole da avviare o in corso.
+Nel pilota il SuperAdmin abilitato gestisce Vision, Roadmap ed Esecuzione autonoma.
+Il foglio conserva i propri incarichi da autorizzare singolarmente. Le nuove
+proposte degli agenti vivono nel pannello. Solo il lettore SuperAdmin designato
+può salvare obiettivi, priorità, vincoli e quote. Vision e limiti usano bozze
+separate. Una risposta persa viene riconciliata con la ricevuta, un conflitto
+mantiene la bozza da annullare o riesaminare. Una nuova Vision ferma gli avvii
+basati su quella precedente e richiede rivalutazione delle proposte ancora aperte.
+Il rapporto giornaliero riceve gli obiettivi in vigore al suo avvio.
+
+Ogni specialista valuta se una revisione sia utile. Il coordinatore sceglie
+in base a Vision e modifiche recenti. Una revisione in lettura produce da zero
+al massimo configurato di proposte motivate, mai altre revisioni. Confronto
+semantico con proposte e foglio da parte del coordinatore e di un revisore
+indipendente, unicità di titolo o criterio normalizzati verificata dal servizio.
+Un duplicato successivo nel foglio blocca la proposta anche se poi rimosso.
+La selezione automatica riguarda solo categorie abilitate e rischio basso.
+Una modifica manuale richiede nuova approvazione. Rinvia sospende fino alla
+decisione di Andrea. Rifiuta non consente ripresa. Nessun rinvio supera un
+blocco. Le decisioni superate o senza prove non possono avviare lavoro.
+Le categorie tecniche ammesse e i limiti sono descritti nel
+[contratto](../../design/2026-12-28-vision-roadmap/design.md).
 Pausa, Riprendi e Revoca richiedono conferma del server. Il registro conserva
 avvii, agente, correzioni, blocchi, verifiche e riferimenti a PR e rilascio.
 Il consenso riguarda i requisiti visualizzati. Una modifica li invalida.
@@ -14,7 +33,8 @@ fra responsabile e collaboratori. Le dipendenze devono risultare completate
 nel registro. Gli intervalli includono tutti gli ID. Condizioni incerte
 restano in attesa. I casi critici o ambigui si fermano nel pannello.
 
-Solo il pilota, una task in corso, tre avvii al giorno a Roma dalle 08 incluse
+Solo il pilota, una task in corso, limite iniziale di 16 avvii al giorno,
+massimo 4 revisioni e 12 interventi a Roma dalle 08 incluse
 alle 21 escluse. Due correzioni fallite bloccano l'incarico. Per ogni modifica
 servono controlli locali, revisione indipendente, CI, coda e verifica online.
 Pausa e revoca impediscono nuovi passi ai controlli successivi. Un effetto
@@ -23,7 +43,7 @@ la roadmap. I rapporti consultivi mantengono il proprio comando e storico.
 [Contratto e limiti](../../design/2026-12-28-coordinator-execution/design.md).
 Prove in execution-policy.test.ts, agent-runs.contract.test.ts, execution.test.tsx,
 test_execution.py, sentry-gate.test.mjs e individual-ordering.spec.ts con dati
-simulati. Un incarico reale richiede autorizzazione esplicita nel pannello.
+simulati. planning.test.ts verifica anche le quote e i cambi di Vision. Il primo ciclo reale con proposte richiede verifica separata.
 
 Nel pilota il superadmin abilitato agli agenti gestisce PC Andrea. Il programma
 giornaliero italiano mantiene il PC sveglio dalle 08 alle 23 anche a sessione

@@ -1,31 +1,34 @@
 import { createHash } from "node:crypto";
 import { executionBlocks, type AgentReport, type ExecutionEvent, type ExecutionRecord, type ExecutionState } from "@pizzaos/domain";
 import { z } from "zod";
-import { OrderingError } from "../ordering-service";
+import { automatic, conflict, duplicate, finding, ownerPlan, project, additionalTasks, reviewRequest, reassess } from "./planning";
+import type { PlanningEvent } from "@pizzaos/domain";
 import { agent } from "./agent-reports";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const base = { operation: z.uuid(), expected: z.int().nonnegative() };
 const reference = { ...base, id: z.string().regex(/^T\d+$/), scope: z.string().regex(/^[a-f0-9]{64}$/) };
-export const executionChange = z.union([
+const manual = z.union([
   z.strictObject({ ...base, action: z.enum(["pause", "resume"]) }),
   z.strictObject({ ...reference, action: z.enum(["authorize", "revoke"]) })
 ]);
 
+export const executionChange = z.union([manual, ...ownerPlan]);
 const worker = { ...reference, policy: z.int().nonnegative() };
 const checks = { head: sha, tests: z.literal(true), independent: z.literal(true) };
-export const workInput = z.discriminatedUnion("action", [
+const actions = z.discriminatedUnion("action", [
   z.strictObject({ ...worker, action: z.literal("start"), agent, risk: z.enum(["light", "standard"]),
     scopeChecked: z.literal(true), readOnly: z.boolean() }),
   z.strictObject({ ...worker, action: z.literal("block"), reason: z.enum(executionBlocks) }),
   z.strictObject({ ...worker, action: z.literal("correct") }),
-  z.strictObject({ ...worker, action: z.literal("verify"), ...checks, pr: z.int().positive(), ci: z.int().positive() }),
+  z.strictObject({ ...worker, action: z.literal("verify"), equivalence: z.literal(true).optional(), ...checks, pr: z.int().positive(), ci: z.int().positive() }),
   z.strictObject({ ...worker, action: z.literal("complete"), pr: z.int().positive(), head: sha,
     release: sha, run: z.int().positive(), online: z.literal(true) }),
-  z.strictObject({ ...worker, action: z.literal("inspect"), ...checks, readOnly: z.literal(true) })
+  z.strictObject({ ...worker, action: z.literal("inspect"), findings: z.array(finding).max(26).optional(), ...checks, readOnly: z.literal(true) })
 ]);
 
-export type Change = z.infer<typeof workInput> | z.infer<typeof executionChange>;
+export const workInput = z.discriminatedUnion("action", [...actions.options, reviewRequest, reassess]);
+export type Change = z.infer<typeof actions> | z.infer<typeof manual>;
 type Task = AgentReport["tasks"][number];
 
 function dependencies(task: Task, tasks: Task[]) {
@@ -61,26 +64,33 @@ function prerequisites(task: Task, tasks: Task[]) {
 export const inProgress = (record?: ExecutionRecord) => record &&
   ["running", "correction", "verified"].includes(record.stage);
 
-export function snapshot(tasks: Task[], history: ExecutionEvent[], day: string, hour: number, changed: Set<string>): ExecutionState {
+export function snapshot(sheets: Task[], history: ExecutionEvent[], day: string, hour: number, changed: Set<string>, events: PlanningEvent[] = []): ExecutionState {
+  const planning = project(events, history, sheets, day, hour);
+  const tasks = [...sheets, ...additionalTasks(planning, sheets)];
   const policy = history.find(event => "paused" in event.value);
   const paused = Boolean(policy && "paused" in policy.value && policy.value.paused);
   const today = history.filter(e => e.day === day && "stage" in e.value && e.value.stage === "running").length;
-  return { policy: policy?.revision ?? 0, paused, today, history, open: hour >= 8 && hour < 21 && today < 3,
+  return { planning, policy: policy?.revision ?? 0, paused, today, history, open: planning.interventionOpen || planning.reviewOpen,
     tasks: tasks.map(task => {
-      const scope = createHash("sha256").update(JSON.stringify(task)).digest("hex");
+      const proposal = planning.proposals.find(p => p.id === task.id);
+      const review = planning.reviews.find(r => r.id === task.id);
+      const item = proposal ?? review;
+      const scope = createHash("sha256").update(JSON.stringify(review ? [review.id,planning.visionRevision] : item ? [task, item, planning.visionRevision] : task)).digest("hex");
       const event = history.find(e => "id" in e.value && e.value.id === task.id);
-      const old = event && "id" in event.value ? event.value : undefined;
-      const eligible = ["In corso", "Da avviare"].includes(task.status) && task.priority !== "Futuro";
-      const current: ExecutionRecord | undefined = old && ((old.scope !== scope && (eligible || old.stage !== "completed"))
+      const grant = proposal && ["auto","approved"].includes(proposal.decision);
+      const invalid = item && (item.vision !== planning.visionRevision || (proposal && (
+        sheets.some(t => duplicate(proposal,t)) || (proposal.decision === "auto" && (!automatic(proposal,planning.limits) || events.some(e => e.revision > proposal.revision && "limits" in e.value && !automatic(proposal,e.value.limits)))))));
+      const last = event && "id" in event.value ? event.value : undefined;
+      const renewed = proposal && proposal.revision > (event?.revision ?? 0);
+      const old: ExecutionRecord | undefined = renewed ? grant ? { id:task.id, scope, stage:"authorized", corrections:0 } : undefined : last;
+      const eligible = item ? !invalid && Boolean(review || grant) : ["In corso", "Da avviare"].includes(task.status) && task.priority !== "Futuro";
+      const current: ExecutionRecord | undefined = old && ((item ? (invalid || old.scope !== scope) && (inProgress(old) || old.stage === "authorized") : old.scope !== scope && (eligible || old.stage !== "completed"))
           || ((inProgress(old) || old.stage === "authorized") && changed.has(task.id)))
         ? { ...old, stage: "blocked", reason: "Requisiti modificati" } : old;
-      return { task, eligible, scope, revision: event?.revision ?? 0, current, waiting: prerequisites(task, tasks) };
+      return { task, eligible, scope, revision: renewed ? proposal.revision : event?.revision ?? 0, current, waiting: prerequisites(task, tasks) };
     }) };
 }
 
-export function conflict(): never {
-  throw new OrderingError("revision_conflict", "Lo stato è cambiato o l’azione non è consentita. Verifica prima di riprovare.");
-}
 
 export function transition(state: ExecutionState, change: Change): ExecutionEvent["value"] {
   if (!("id" in change)) {
@@ -92,9 +102,11 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   if (!row || row.scope !== change.scope || row.revision !== change.expected) conflict();
   const { task, current } = row;
   const active = inProgress(current);
+  const proposal = state.planning.proposals.find(p => p.id === task.id);
+  const review = state.planning.reviews.find(p => p.id === task.id);
   const queued = current?.stage === "authorized";
   if (change.action === "authorize") {
-    if (!row.eligible || active || queued || (current?.stage === "completed" && current.scope === row.scope)) conflict();
+    if (proposal || review || !row.eligible || active || queued || (current?.stage === "completed" && current.scope === row.scope)) conflict();
     return { id: change.id, scope: row.scope, stage: "authorized", corrections: 0 };
   }
   if (!current || !(active || queued)) conflict();
@@ -103,7 +115,8 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   if (change.action === "block") return { ...current, stage: "blocked", reason: change.reason };
   if (!row.eligible || row.waiting.length) conflict();
   if (change.action === "start") {
-    if (!queued || !state.open || state.tasks.some(t => inProgress(t.current))
+    if (review || (proposal && (change.readOnly || (proposal.decision === "auto" && change.risk !== "light")))) conflict();
+    if (!queued || !state.planning.interventionOpen || state.tasks.some(t => inProgress(t.current))
       || ![task.owner, ...task.collaborators].includes(change.agent)) conflict();
     return { ...current, stage: "running", agent: change.agent, risk: change.risk, readOnly: change.readOnly };
   }
@@ -120,10 +133,11 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   }
   if (current.stage === "verified") conflict();
   if (change.action === "inspect") {
-    if (current.readOnly !== true) conflict();
+    if (current.readOnly !== true || (review ? !change.findings || change.head !== review.head : Boolean(change.findings))) conflict();
     return { ...current, stage: "completed", head: change.head };
   }
   if (current.readOnly !== false) conflict();
+  if (proposal?.category === "Pulizia del codice" && !change.equivalence) conflict();
   if (state.history.some(e => "id" in e.value && e.value.id !== task.id && e.value.pr === change.pr)) conflict();
   return { ...current, stage: "verified", pr: change.pr, head: change.head, ci: change.ci };
 }

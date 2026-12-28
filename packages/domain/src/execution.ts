@@ -1,3 +1,4 @@
+import type { Planning, PlanningCommand } from "./planning";
 import type { AgentId, AgentReport } from "./restaurant-onboarding";
 
 export const executionBlocks = ["Rischio critico", "Requisiti incerti", "Fuori perimetro",
@@ -5,6 +6,7 @@ export const executionBlocks = ["Rischio critico", "Requisiti incerti", "Fuori p
   "Requisiti modificati", "Prove insufficienti"] as const;
 export type ExecutionStage = "authorized" | "running" | "correction" | "verified" | "completed" | "revoked" | "blocked";
 export type ExecutionChange = { operation: string; expected: number } & (
+  PlanningCommand |
   { action: "pause" | "resume" } |
   { action: "authorize" | "revoke"; id: string; scope: string }
 );
@@ -31,6 +33,7 @@ export interface ExecutionEvent {
   value: ExecutionRecord | { paused: boolean };
 }
 export interface ExecutionState {
+  planning: Planning;
   paused: boolean;
   policy: number;
   today: number;

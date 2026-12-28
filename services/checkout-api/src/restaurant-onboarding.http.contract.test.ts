@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { snapshot } from "./restaurant-onboarding/execution-policy";
 import { defaultPowerPlan } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
@@ -82,7 +83,7 @@ async function setup() {
     }),
     execution: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);
-      return { paused: false, policy: 0, today: 0, open: true, history: [], tasks: [] };
+      return snapshot([], [], "", 8, new Set());
     }),
     power: vi.fn(async (actor: IndividualActor) => {
       requireActor(actor, root);

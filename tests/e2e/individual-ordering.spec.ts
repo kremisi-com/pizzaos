@@ -478,7 +478,12 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
       history.unshift({ revision, at: now, operation: change.operation, value: change.id
         ? { id: change.id, stage: "authorized" } : { paused } });
     }
-    return route.fulfill({ json: { paused, policy, today: 0, open: false, history, tasks: [
+    return route.fulfill({ json: { paused, policy, today: 0, open: false, history, planning: {
+      vision:{ goals:"Prima pizzeria",priorities:"P0",constraints:"Pilota" }, visionRevision:0, limitsRevision:0,
+      limits:{ total:16, reviews:4, interventions:12, proposals:3, categories:["Grafica"] },
+      history:[], proposals:[], reviews:[], reviewsToday:0, interventionsToday:0, reviewOpen:false, interventionOpen:false,
+      version:0,catalog:""
+    }, tasks: [
       { revision: taskRevision, scope, waiting: [], eligible: true, task: { id: "T001", title: "Test", priority: "P0",
         owner: "tech", collaborators: [], criterion: "Verifica", dependencies: "—" },
         current: taskRevision ? { stage: "authorized" } : undefined }
@@ -500,6 +505,11 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
   });
   await page.goto(adminOrigin + "/piattaforma/agenti");
   const execution = page.getByRole("region", { name: "Esecuzione autonoma" });
+  await expect(execution.getByText("Avvii oggi · 0/16")).toBeVisible();
+  await execution.getByText("Vision", { exact:true }).click();
+  await expect(execution.getByLabel("Obiettivi")).toHaveValue("Prima pizzeria");
+  await execution.getByText("Categorie automatiche · Avvii al giorno").click();
+  await expect(execution.getByRole("spinbutton", { name:"Revisioni al giorno" })).toHaveValue("4");
   await execution.locator("summary").filter({ hasText: /^Autorizza$/ }).click();
   await execution.getByText("P0 · T001 · Test").click();
   await execution.getByRole("button", { name: "Autorizza" }).click();

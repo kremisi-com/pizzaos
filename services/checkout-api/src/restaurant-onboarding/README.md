@@ -1,6 +1,6 @@
 # Onboarding e canone PizzaOS
 
-## PC Andrea
+## Esecuzione autonoma
 
 GET e POST /platform/agents/execution solo pilota e SuperAdmin abilitato.
 Il contratto ExecutionChange richiede operation UUID ed expected della politica
@@ -9,6 +9,13 @@ Solo agents_execution sul MCP del publisher riceve le attestazioni di esecuzione
 Il controllo /v1/pilot/execution/check risponde solo 204 o rifiuto per ID, PR
 e SHA. Un conflitto impone di rileggere il registro immutabile.
 [Contratto](../../../../.agents/design/2026-12-28-coordinator-execution/design.md).
+
+Lo stesso registro immutabile conserva Vision, quote e decisioni del lettore
+designato. Il publisher può proporre revisioni, rivalutare e registrare esiti,
+senza usare i comandi riservati all’operatore. I permessi per categoria sono
+controllati anche sulla patch della PR. [Contratto](../../../../.agents/design/2026-12-28-vision-roadmap/design.md).
+
+## PC Andrea
 
 GET e POST /platform/agents/power sul solo pilota controllano il programma
 riservato al superadmin abilitato. Il publisher esistente usa agents_power

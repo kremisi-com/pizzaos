@@ -269,6 +269,38 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     const latestVersion = (await read()).version;
     expect((await sync({ ...late, expected: latestVersion })).state).toBe("invalid");
     expect((await read()).version).toBe(latestVersion);
+    // Independent edits coexist, competing owners cannot both save the same revision.
+    const plan = (await execution(pool,reader)).planning;
+    const save = { action:"vision" as const, expected:0, vision:{ ...plan.vision,priorities:"Prima priorità" } };
+    expect((await call("agents_execution",{ change:{ ...save,operation:randomUUID() } })).json().result.isError).toBe(true);
+    const saves = await Promise.allSettled([
+      execution(pool,reader,{ ...save,operation:randomUUID() }),
+      execution(pool,reader,{ ...save,vision:{ ...save.vision,priorities:"Altra priorità" },operation:randomUUID() }),
+      execution(pool,reader,{ action:"limits",expected:0,limits:{ ...plan.limits,total:11 },operation:randomUUID() })
+    ]);
+    expect(saves.filter(s => s.status==="fulfilled")).toHaveLength(2);
+    const now = (await execution(pool,reader)).planning;
+    expect(now.limits.total).toBe(11);
+    const proposal = { id:"T0000000999",parent:"T0000000998",vision:now.visionRevision,decision:"auto",
+      title:"Allinea pulsanti",criterion:"Spazio uniforme",priority:"P1",goal:"Pilota",reason:"Leggibilità",
+      proof:"Spazio mancante",category:"Grafica",risk:"light",agent:"product" };
+    await pool.query("INSERT INTO pizzaos_agent_execution VALUES ($1,$2,clock_timestamp(),$3)",
+      [now.version+1,randomUUID(),{ planning:{ proposal } }]);
+    const autonomous = (await execution(pool,reader)).tasks.find(r => r.task.id===proposal.id);
+    expect(autonomous?.current?.stage).toBe("authorized");
+    const authorized = { ...autonomous?.current,stage:"verified",agent:"product",pr:45,head:"e".repeat(40) };
+    await pool.query("INSERT INTO pizzaos_agent_execution VALUES ($1,$2,clock_timestamp(),$3)",
+      [now.version+2,randomUUID(),authorized]);
+    const categoryGate = (categories:string[]) => api.inject({ method:"POST",url:"/v1/pilot/execution/check",
+      payload:{ id:proposal.id,pr:45,head:authorized.head,categories } });
+    expect((await categoryGate(["Test"])).statusCode).toBe(403);
+    expect((await categoryGate(["Grafica"])).statusCode).toBe(204);
+    const collision = { ...extra,expected:latestVersion,modifiedAt:"2026-01-05T10:00:00.000Z",
+      tasks:extra.tasks.map(t => t.id==="T079" ? { ...t,title:proposal.title } : t) };
+    expect((await sync(collision)).state).toBe("confirmed");
+    expect((await categoryGate(["Grafica"])).statusCode).toBe(403);
+    expect((await sync({ ...extra,expected:(await read()).version,modifiedAt:"2026-01-06T10:00:00.000Z" })).state).toBe("confirmed");
+    expect((await categoryGate(["Grafica"])).statusCode).toBe(403);
     await pool.query("DELETE FROM pizzaos_agent_reader");
     expect((await call("agents_execution", {})).statusCode).toBe(403);
     expect((await call("agents_roadmap_read", {})).statusCode).toBe(403);
