@@ -1,4 +1,7 @@
+import { classifyReleaseTarget, commercialReleaseEnabled, type ReleaseTarget } from "@pizzaos/domain";
+
 export interface RuntimeConfiguration {
+  releaseTarget?: ReleaseTarget;
   databaseUrl: string;
   authSecret: string;
   proxySecret: string;
@@ -23,6 +26,13 @@ export interface RuntimeConfiguration {
 
 /** Validate server configuration without opening resources or revealing values. */
 export function readRuntimeConfiguration(env: Record<string, string | undefined>): RuntimeConfiguration {
+  const releaseTarget = classifyReleaseTarget(env);
+  if (!releaseTarget && (env.PIZZAOS_RELEASE_TARGET !== undefined || env.VERCEL_ENV === "production")) {
+    throw new Error("PIZZAOS_RELEASE_TARGET non coerente con PIZZAOS_ENVIRONMENT.");
+  }
+  if (releaseTarget && releaseTarget !== "pilot" && !commercialReleaseEnabled(releaseTarget)) {
+    throw new Error("Rilascio commerciale non abilitato.");
+  }
   const required = (name: string): string => {
     const value = env[name]?.trim();
     if (!value) throw new Error(`Configurazione obbligatoria: ${name}`);
@@ -68,6 +78,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   const demoHandoff = handoffSecret && handoffSecret.length >= 32 && landingOrigin
     ? { secret: handoffSecret, origin: landingOrigin } : undefined;
   return {
+    ...(releaseTarget && { releaseTarget }),
     databaseUrl, authSecret, proxySecret, origins, orderingDomain, orderingAuthOrigin, superadminEmails, environment, reservationMs,
     googleClientId: required("AUTH_GOOGLE_ID"), googleClientSecret: required("AUTH_GOOGLE_SECRET"),
     smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"), stripeSecretKey,

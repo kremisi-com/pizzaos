@@ -1,0 +1,39 @@
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        required: true
+        options: [sandbox, production]
+      source_run:
+        type: string
+        description: ID del rilascio verificato nell'ambiente precedente
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && (inputs.target == 'sandbox' || inputs.target == 'production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: pizzaos-${{ inputs.target }}-release
+    environment:
+      name: pizzaos-${{ inputs.target }}
+      deployment: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node scripts/commercial-preflight.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIZZAOS_RELEASE_TARGET: ${{ inputs.target }}
+          PIZZAOS_RELEASE_BINDING: ${{ vars.PIZZAOS_RELEASE_BINDING }}
+          SOURCE_RUN: ${{ inputs.source_run }}

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ambienti delle pizzerie e controllo delle iscrizioni",
+      "reason": "Elenco e trasferimento riservati al pannello SuperAdmin. Le verifiche di rilascio, l'isolamento delle demo e i vincoli di iscrizione sono controlli del servizio, senza nuove azioni MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/pizzerie/page.tsx",
+          "digest": "e99cfff4c76e2924bc3e3b043609f95fcd75d556bb290f5ba9bf24333caf87d1"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "ed724615c8e6bfb77a210bfb694ae396c5e666d3f7a57b3313124b69ac924ab9"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/demo-transfer.tsx",
+          "digest": "af43484ce044b2fa4bd0f3e9f17a9689d403005812d3476c632deb573caa09c4"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.module.css",
+          "digest": "4e3a5ea02285a4f0aa5a4837d16b5b9f930372cb1009f01e67ce3c543336ee45"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "b2d8c910c780b324f56b51b2817d9cfa57ea5ce3240b2c7aeb1dd8f08e9dc44a"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "22e94b3133a09424e2b4ada7bb3f980b1f1c3122aac7e3633d062b2f3c5eda0b"
+        },
+        {
+          "path": "services/checkout-api/src/commercial-demo.ts",
+          "digest": "e9a3bc19a0d5a0a418affda020dd87eb9f52f409b53eaa8fe0b1fb37bab2ff72"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "70f07974824119d4b39e4961b0a61d087ee94ff861dfb73ab85a768ee485628e"
+        },
+        {
+          "path": "services/checkout-api/src/runtime-config.ts",
+          "digest": "c376f59ca189b2718513f2daaaefa0964e76bd8135acafe9fc42246c3df1ecf4"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "51bd63b77d58b8178a939537ccd9c4159815bfcaa82345ee81fd685cf475de49"
+        }
+      ]
+    }
+  ]
+}

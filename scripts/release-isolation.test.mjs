@@ -4,8 +4,32 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { assertPilot, pilotLandingArgs, planCommercialRelease } from "./release-isolation.mjs";
 import { pilotProjects } from "./pilot-release.mjs";
+import { checkPromotion, destinations } from "./commercial-preflight.mjs";
 
 const sha = "a".repeat(40);
+
+test("manual checks require a successful release job on the same main revision in the preceding environment", () => {
+  const repo = { full_name: "kremisi-com/pizzaos" };
+  const job = { name: "release", conclusion: "success", head_sha: sha };
+  const run = { id: 21, run_attempt: 2, status: "completed", conclusion: "success", head_branch: "main",
+    head_sha: sha, event: "push", repository: repo, head_repository: repo, path: ".github/workflows/pilot-release.yml" };
+  const candidate = { target: "sandbox", binding: destinations.sandbox, ref: "refs/heads/main", runId: "21", sha };
+  const check = (input = {}, source = {}, result = {}) => checkPromotion({ ...candidate, ...input }, path => {
+    if (path === "actions/runs/21") return { ...run, ...source };
+    assert.equal(path, "actions/runs/21/attempts/2/jobs?per_page=100");
+    return { total_count: 1, jobs: [{ ...job, ...result }] };
+  });
+  assert.equal(check().source, "pilot");
+  const production = { target: "production", binding: destinations.production };
+  assert.throws(() => check(production));
+  assert.equal(check(production, { event: "workflow_dispatch", path: ".github/workflows/sandbox-release.yml" }).source, "sandbox");
+  for (const patch of [{ target: "pilot" }, { binding: destinations.production }, { ref: "refs/tags/main" },
+    { sha: "b".repeat(40) }, { runId: "21/jobs" }]) assert.throws(() => check(patch));
+  for (const patch of [{ path: ".github/workflows/commercial-preflight.yml" }, { head_repository: {} },
+    { head_branch: "other" }, { conclusion: "failure" }, { event: "pull_request" }]) assert.throws(() => check({}, patch));
+  assert.throws(() => check({}, {}, { conclusion: "skipped" }));
+  assert.throws(() => check({}, {}, { head_sha: "b".repeat(40) }));
+});
 const databaseHost = "ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech";
 const fields = (keys, value) => Object.fromEntries(keys.split(" ").map(key => [key, value(key)]));
 function profile(name) {

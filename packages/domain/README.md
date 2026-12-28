@@ -1,5 +1,7 @@
 # @pizzaos/domain
 
+`RestaurantPlatformOverview.environment` indica l’ambiente commerciale delle sedi locali. L’omissione indica assenza di classificazione commerciale. Solo la produzione può affiancare le demo sandbox autorizzate in `commercialStores`. La prova del canone è indipendente dall’ambiente.
+
 `PlatformIntegrationsApi` definisce registro estendibile, modalità per ambiente e patch expected/value superadmin, senza segreti. `PhoneVerificationApi` avvia/legge/controlla richieste SMS/WhatsApp; approvazione e commit contatto sono distinti. Lo stato terminale `superseded` indica una prova sostituita da una nuova richiesta, non più controllabile o consumabile. Contatto e profilo espongono canali/stato e accettano la prova per il cambio telefono. [Flusso proprietario](../../.agents/product-definition/flows/platform-integrations.md).
 
 `StorePromotionsAdminApi` e `StorePromotionsClientApi` distinguono offerte editoriali e attivazioni dai coupon di `PromotionsApi`. Patch expected/value della bozza, pubblicazione/sospensione revisionate, riordino atomico; `IndividualLine.promotionActivationId` conserva soltanto il riferimento della singola unità. Contesti pubblici/attivati espongono configurazione ammessa, mai autorità economica browser. [Flusso proprietario](../../.agents/product-definition/flows/promotions-and-loyalty.md#promozioni-attivabili-della-sede).

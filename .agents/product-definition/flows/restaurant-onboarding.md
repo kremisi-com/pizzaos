@@ -44,10 +44,26 @@ Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test
 
 ## Conversione demo commerciale
 
-Il pannello SuperAdmin può ricevere un elenco commerciale distinto dal pilota,
-filtrabile per ambiente e stato. La classificazione del deploy non abilita la
-conversione. T024 non è verificato e il runtime resta privo di adattatore.
-Non ci sono conversioni reali disponibili.
+Nell’admin di produzione, **Pizzerie** mostra le registrazioni locali come
+Produzione e le demo autorizzate come Sandbox. Ambiente e Avanzamento si
+combinano con la ricerca. Aprire una demo mostra solo il suo trasferimento.
+Gli ID dei due ambienti possono coincidere. Cambiando dettaglio si conservano
+le scelte della scheda per operatore e demo, ma serve una nuova anteprima.
+Dopo il collegamento la demo resta in elenco e continua a funzionare nella
+sandbox indipendentemente dalla sede di produzione.
+
+La prova gratuita è una condizione del canone. La registrazione pubblica con
+prova e il percorso Grow assistito dopo pagamento confermato creano direttamente
+una sede di produzione, senza creare una demo. Il primo salvataggio Grow in
+produzione riserva lo stesso indirizzo normalizzato utilizzato dalla prova e
+dal trasferimento. Un altro titolare riceve un conflitto. Le registrazioni
+di collaudo nel pilota rimangono nel pilota. La sandbox rifiuta iscrizioni e
+avvio del checkout di registrazione.
+
+La schermata commerciale e i controlli di isolamento sono verificabili con
+fixture locali. T024 non è verificato. Il runtime blocca le destinazioni
+commerciali e non dispone dell’adattatore di trasferimento reale. Il pilota
+non mostra le sedi come commerciali.
 
 Da una demo sandbox il SuperAdmin seleziona i gruppi di **Duplica sede** e
 verifica l'anteprima, inclusi account di produzione verificato e indirizzo.
@@ -66,6 +82,9 @@ richiede la stessa riserva di indirizzo di registrazione e un'installazione
 atomica con media, verifica e ricevuta. Solo pannello, nessuna azione MCP.
 
 Le prove `demo-transfer*.test.*` usano attestazioni e persistenza di prova.
+`restaurant-onboarding.lifecycle.test.ts` copre anche il conflitto su indirizzo.
+`restaurant-onboarding-ui.contract.test.tsx` e `individual-ordering.spec.ts`
+verificano elenco, dettaglio e copie con ID coincidenti usando risposte simulate.
 Prima di qualsiasi abilitazione servono T024 verificato, sorgente autenticata
 con media isolati, archivio di produzione per installazione e ricevute,
 verifica indipendente dei permessi in entrambi gli ambienti e collaudo online.
