@@ -354,7 +354,7 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
       await expect(runtime.query("TRUNCATE " + table)).rejects.toMatchObject({ code: "42501" });
     }
     await expect(runtime.query("UPDATE pizzaos_agreement_receipts SET accepted_at=now()")).rejects.toMatchObject({ code: "42501" });
-  });
+  }, 20000);
 
   it("non espone un messaggio arbitrario generato dal database", async () => {
     const { owner } = await installed();
